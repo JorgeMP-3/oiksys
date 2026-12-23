@@ -1,0 +1,7 @@
+# Each person's tools live here while they are being made; each one is its own repository (publicar.md).
+herramientas/
+node_modules/
+dist/
+# ./devkit preparar writes the oiksys/ folder of the templates and examples (a real tool does commit it).
+plantillas/*/oiksys/
+ejemplos/*/oiksys/

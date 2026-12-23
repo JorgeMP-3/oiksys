@@ -1,0 +1,136 @@
+/* @oiksys/ui · the brand's tokens for Tailwind 4. A single source: the values live in /_shell/v1/shell.css, which every
+   module page loads (contract oiksys-shell.v1). Here they are only named for Tailwind with `@theme inline`, so the
+   utilities write var(--ox-*) and the shell changes light, dark and the warm or cool background without recompiling the
+   module. No values copied by hand. Import it after `@import "tailwindcss";` in the module's CSS. */
+
+/* The classes of the primitives live here, outside the module's folder: Tailwind has to see them. */
+@source "./components";
+
+/* `dark:` follows the shell: the chosen theme (data-theme) and, if there is none, the system's. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & {
+      @slot;
+    }
+  }
+  :root[data-theme="dark"] & {
+    @slot;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--ox-font);
+  --font-mono: var(--ox-mono);
+
+  --color-bg: var(--ox-bg);
+  --color-surface: var(--ox-surface);
+  --color-surface-2: var(--ox-surface-2);
+  --color-surface-3: var(--ox-surface-3);
+  --color-raised: var(--ox-raised);
+  --color-line: var(--ox-line);
+  --color-line-strong: var(--ox-line-strong);
+  --color-fg: var(--ox-fg);
+  --color-fg-2: var(--ox-fg-2);
+  --color-fg-3: var(--ox-fg-3);
+  --color-seg-on: var(--ox-seg-on);
+  --color-accent: var(--ox-accent);
+  --color-accent-hover: var(--ox-accent-hover);
+  --color-accent-press: var(--ox-accent-press);
+  --color-accent-ink: var(--ox-accent-ink);
+  --color-accent-soft: var(--ox-accent-soft);
+  --color-hero-num: var(--ox-hero-num);
+  --color-hero-bar: var(--ox-hero-bar);
+  --color-good: var(--ox-good);
+  --color-good-soft: var(--ox-good-soft);
+  --color-warn: var(--ox-warn);
+  --color-warn-soft: var(--ox-warn-soft);
+  --color-bad: var(--ox-bad);
+  --color-bad-soft: var(--ox-bad-soft);
+  --color-learn: var(--ox-learn);
+  --color-learn-soft: var(--ox-learn-soft);
+  --color-focus: var(--ox-focus);
+  --color-focus-halo: var(--ox-focus-halo);
+  --color-scrim: var(--ox-scrim);
+  --color-chart-line: var(--ox-chart-line);
+  --color-chart-area: var(--ox-chart-area);
+  --color-chart-grid: var(--ox-chart-grid);
+  --color-chart-ref: var(--ox-chart-ref);
+  --color-chart-axis: var(--ox-chart-axis);
+  --color-chart-cursor: var(--ox-chart-cursor);
+  --color-chart-1: var(--ox-chart-1);
+  --color-chart-2: var(--ox-chart-2);
+  --color-chart-3: var(--ox-chart-3);
+  --color-chart-4: var(--ox-chart-4);
+  --color-chart-5: var(--ox-chart-5);
+
+  --text-xs: var(--ox-t-xs);
+  --text-s: var(--ox-t-s);
+  --text-m: var(--ox-t-m);
+  --text-b: var(--ox-t-b);
+  --text-card: var(--ox-t-card);
+  --text-lead: var(--ox-t-lead);
+  --text-h1: var(--ox-t-h1);
+  --text-kpi: var(--ox-t-kpi);
+  --text-hero: var(--ox-t-hero);
+
+  /* The named levels, with their line height, spacing and weight: text-display, text-title, text-subtitle, text-body,
+     text-small and text-caps (small capitals: add `uppercase`). */
+  --text-display: var(--ox-t-display);
+  --text-display--line-height: var(--ox-lh-tight);
+  --text-display--letter-spacing: var(--ox-ls-display);
+  --text-display--font-weight: var(--ox-w-bold);
+  --text-title: var(--ox-t-title);
+  --text-title--line-height: var(--ox-lh-snug);
+  --text-title--letter-spacing: var(--ox-ls-title);
+  --text-title--font-weight: var(--ox-w-semibold);
+  --text-subtitle: var(--ox-t-subtitle);
+  --text-subtitle--line-height: var(--ox-lh-snug);
+  --text-subtitle--letter-spacing: var(--ox-ls-title);
+  --text-subtitle--font-weight: var(--ox-w-semibold);
+  --text-body: var(--ox-t-body);
+  --text-body--line-height: var(--ox-lh-body);
+  --text-small: var(--ox-t-small);
+  --text-small--line-height: var(--ox-lh-snug);
+  --text-caps: var(--ox-t-caps);
+  --text-caps--line-height: var(--ox-lh-snug);
+  --text-caps--letter-spacing: var(--ox-ls-caps);
+  --text-caps--font-weight: var(--ox-w-semibold);
+
+  /* The brand's radii with Tailwind's names: rounded-s and rounded-l already mean «start» and «left». xs 4 · sm 6 · md
+     8 (controls) · lg 12 (cards) · xl 16 (dialogs); rounded-full for pills. */
+  --radius-xs: var(--ox-r-xs);
+  --radius-sm: var(--ox-r-s);
+  --radius-md: var(--ox-r-m);
+  --radius-lg: var(--ox-r-l);
+  --radius-xl: var(--ox-r-xl);
+
+  --shadow-1: var(--ox-sh-1);
+  --shadow-2: var(--ox-sh-2);
+  --shadow-pop: var(--ox-sh-pop);
+  --shadow-seg: var(--ox-sh-seg);
+
+  /* Control and row heights: h-control, h-control-sm, h-control-lg, h-row, h-row-dense, h-row-head. */
+  --spacing-control: var(--ox-h);
+  --spacing-control-sm: var(--ox-h-sm);
+  --spacing-control-lg: var(--ox-h-lg);
+  --spacing-row: var(--ox-row);
+  --spacing-row-dense: var(--ox-row-dense);
+  --spacing-row-head: var(--ox-row-head);
+  /* Spaces with a meaning (the rest, Tailwind's 4 px scale): p-card, gap-grid, gap-section, px-page. */
+  --spacing-card: var(--ox-pad-card);
+  --spacing-grid: var(--ox-gap);
+  --spacing-section: var(--ox-gap-section);
+  --spacing-page: var(--ox-page-x);
+}
+
+/* What Radix Select puts in an inline <style> (the CSP rejects it): oiksysUi() removes it and it goes here. */
+@layer base {
+  [data-radix-select-viewport] {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  [data-radix-select-viewport]::-webkit-scrollbar {
+    display: none;
+  }
+}
