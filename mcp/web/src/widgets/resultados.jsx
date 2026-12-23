@@ -9,10 +9,10 @@ import { resultados } from './resultados.js';
 import '../../../../public/_shell/v1/shell.css';
 import './widget.css';
 
-// Por debajo de 420 px las celdas estrechan su margen: dos importes de nueve cifras en dólares caben a 360 px.
+// Below 420 px the cells have less margin: two amounts of nine figures in dollars fit in 360 px.
 const ESTRECHA = 'max-[419px]:px-1.5 max-[419px]:first:pl-2 max-[419px]:last:pr-2';
 
-// Cabecera de fila: un <th> con el aspecto de una celda, no el de la cabecera de columna.
+// Row header: a <th> that looks like a cell, not like a column header.
 const Fila = ({ children }) => (
   <th scope="row" className={`h-row px-3 py-1.5 text-left align-middle font-normal whitespace-nowrap first:pl-4 group-data-[dense]/table:h-row-dense ${ESTRECHA}`}>
     {children}

@@ -1,3 +1,3 @@
 #!/bin/sh
-# ./devkit — crear, probar y comprobar herramientas para OikSys (bin/devkit.mjs). Solo necesita Node 24.
+# ./devkit: create, try and check tools for OikSys (bin/devkit.mjs). It only needs Node 24.
 exec node "$(dirname "$0")/bin/devkit.mjs" "$@"

@@ -51,7 +51,7 @@ class UpGate(unittest.TestCase):
         self.assertIn('up -d', log)
         result, _ = self.run_up(LOADED, running='sha256:' + 'c' * 64)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('no corre la imagen pedida', result.stderr)
+        self.assertIn('does not run the image asked for', result.stderr)
 
     def test_bash_still_runs_it_where_there_is_bash(self):
         # oiksys-plane runs it as `bash up.sh`; the alpine image has only sh, which the other tests use.
@@ -59,7 +59,7 @@ class UpGate(unittest.TestCase):
             with self.subTest(shell=shell):
                 result, _ = self.run_up(LOADED, shell=shell)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('plane-mcp corre ' + LOADED, result.stdout)
+                self.assertIn('plane-mcp runs ' + LOADED, result.stdout)
                 self.assertNotIn('compose', self.run_up('sha256:' + 'A' * 64, shell=shell)[1])
 
     def test_compose_reads_the_script_directory_dotenv_from_another_cwd(self):

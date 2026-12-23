@@ -9,8 +9,8 @@ import { marca, aplicarContexto } from './contexto.js';
 import '../../../../public/_shell/v1/shell.css';
 import './widget.css';
 
-// La insignia corta por los espacios; una palabra solo se parte si es larga. Si se partiera siempre, la tabla
-// encogería la columna del estado hasta una letra y «En diseño» saldría en sílabas.
+// The badge breaks at spaces, and inside a word only if it is long. If it always broke, the table would shrink the
+// state's column to one letter and «En diseño» would come out in syllables.
 const PALABRA_LARGA = /\S{12,}/;
 
 function Estado({ estado }) {
@@ -35,8 +35,8 @@ function Filas({ datos }) {
     ));
   }
   if (!datos.filas.length) {
-    // Solo se habla de lo que se ve: la llamada pudo entrar con un cursor, así que una página vacía, aunque sea la
-    // última, no dice nada del resto del proyecto.
+    // It only talks about what is shown: the call may have come with a cursor, so an empty page, even the last one,
+    // says nothing about the rest of the project.
     return datos.hayMas
       ? <TableEmpty colSpan={3} title="En esta página no hay piezas en curso" description="Hay más resultados: pide a tu asistente la página siguiente." />
       : <TableEmpty colSpan={3} title="No hay piezas en curso en estos resultados" />;

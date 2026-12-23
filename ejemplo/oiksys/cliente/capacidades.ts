@@ -1,5 +1,5 @@
-// @oiksys/cliente · generado por el devkit desde el catálogo de capacidades (catalogo/capacidades.openapi.json).
-// Catálogo 1. No se edita a mano: ./devkit preparar lo vuelve a escribir.
+// @oiksys/cliente, written by the kit from the catalogue of capabilities (catalogo/capacidades.openapi.json).
+// Catalogue 1. Do not edit it: ./devkit preparar writes it again.
 
 export type anuncios_anuncios_v1_json_Totales = {
   schema: "oiksys-ads.totals.v1";
@@ -117,7 +117,7 @@ export type anuncios_anuncios_v1_json_Encargos = {
 /** El router responde error.code; algunas rutas administrativas responden error como cadena. Puede incluir campos adicionales como version o client_id. */
 export type bff_bff_v1_json_Error = Record<string, unknown>;
 
-/** Cada capacidad: su ruta en OikSys, sus parámetros de consulta y lo que pide a quien mira. */
+/** Each capability: its path in OikSys, its query parameters and the permissions it asks for. */
 export const CAPACIDADES = {
   "anuncios.totales": { version: "1", ruta: "/api/anuncios/v1/clients/{client_id}/totals", query: ["period","from","to"], permisos: ["anuncios:leer"], contrato: "oiksys-ads.totals.v1", tipo: "lectura", publicada: true },
   "crm.resultados": { version: "1", ruta: "/api/anuncios/v1/clients/{client_id}/crm", query: ["period","from","to"], permisos: ["anuncios:leer"], contrato: "oiksys-ads.crm.v1", tipo: "lectura", publicada: true },
@@ -133,7 +133,7 @@ export const CAPACIDADES = {
 
 export type IdCapacidad = keyof typeof CAPACIDADES;
 
-/** Los parámetros de cada capacidad: los de la ruta, obligatorios; los de consulta, opcionales. */
+/** The parameters of each capability: the ones in the path are required, the query ones optional. */
 export interface Parametros {
   "anuncios.totales": { client_id: string; period?: "today" | "yesterday" | "last_7_days" | "last_30_days" | "month" | "lifetime" | "custom"; from?: string; to?: string };
   "crm.resultados": { client_id: string; period?: "today" | "yesterday" | "last_7_days" | "last_30_days" | "month" | "lifetime" | "custom"; from?: string; to?: string };
@@ -147,7 +147,7 @@ export interface Parametros {
   "bff.my-pieces": { cursor_pending?: string; cursor_to_review?: string };
 }
 
-/** Lo que responde cada capacidad (el cuerpo de su 200). */
+/** What each capability answers (the body of its 200). */
 export interface Respuestas {
   "anuncios.totales": anuncios_anuncios_v1_json_Totales;
   "crm.resultados": anuncios_anuncios_v1_json_ResultadosCrm;

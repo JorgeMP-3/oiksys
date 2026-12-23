@@ -10,22 +10,22 @@ import '../../../../public/_shell/v1/shell.css';
 import './widget.css';
 
 const COLUMNAS = 5;
-// Las cifras no se parten. Por debajo de 420 px no caben cinco columnas: el veredicto baja a la celda del anuncio,
-// con su palabra, y su columna se oculta (también para el lector de pantalla, que lo oye con el nombre). Ahí el
-// margen de las celdas también se estrecha, y el CPL, que pasa a ser la última columna visible, cierra la fila.
+// Figures never wrap. Below 420 px five columns do not fit: the verdict moves into the ad's cell, with its word, and
+// its column is hidden (from screen readers too, which hear it with the name). There the cells also have less margin,
+// and CPL, now the last column shown, closes the row.
 const CELDA = 'px-1.5 py-1.5 first:pl-2 last:pr-2 min-[420px]:px-2 min-[420px]:first:pl-3 min-[420px]:last:pr-3';
 const ULTIMA_ESTRECHA = 'max-[419px]:pr-2';
 const ANCHA = 'hidden min-[420px]:table-cell';
 
 function Cifra({ grupos, clave }) {
   if (!grupos.length) return <span className="text-fg-3">—</span>;
-  // Varios grupos (otra moneda, definición u origen) van uno debajo de otro: nunca se suman.
+  // Several groups (another currency, definition or source) go one below the other: they are never added.
   return grupos.map((grupo, n) => (
     <span key={n} className="block">{grupo[clave] ?? <span className="text-fg-3">—</span>}</span>
   ));
 }
 
-// Bajo el nombre, sin el punto: la palabra y el color bastan, y la columna del anuncio queda más estrecha.
+// Under the name, without the dot: the word and the colour are enough, and the ad's column stays narrower.
 function Veredicto({ veredicto, punto = true }) {
   if (!veredicto) return <span className="text-fg-3">—</span>;
   return <Badge tone={veredicto.tono} dot={punto}>{veredicto.nombre}</Badge>;
@@ -42,7 +42,7 @@ function Filas({ datos }) {
     ));
   }
   if (!datos.filas.length) {
-    // Solo se habla de lo que se ve: la llamada pudo entrar con un cursor o con filtros.
+    // It only talks about what is shown: the call may have come with a cursor or filters.
     return datos.hayMas
       ? <TableEmpty colSpan={COLUMNAS} title="En esta página no hay anuncios" description="Hay más resultados: pide a tu asistente la página siguiente." />
       : <TableEmpty colSpan={COLUMNAS} title="No hay anuncios en estos resultados" />;

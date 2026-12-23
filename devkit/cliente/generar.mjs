@@ -52,15 +52,15 @@ function resolver(documento, nodo) {
 export function generarCapacidades(catalogo = cargarCatalogo(), { unpublished = false } = {}) {
   const { documento, capacidades } = catalogo;
   const out = [
-    "// @oiksys/cliente · generado por el devkit desde el catálogo de capacidades (catalogo/capacidades.openapi.json).",
-    `// Catálogo ${documento.info.version}. No se edita a mano: ./devkit preparar lo vuelve a escribir.`,
+    "// @oiksys/cliente, written by the kit from the catalogue of capabilities (catalogo/capacidades.openapi.json).",
+    `// Catalogue ${documento.info.version}. Do not edit it: ./devkit preparar writes it again.`,
     "",
   ];
   for (const [nombre, s] of Object.entries(documento.components.schemas)) {
     if (s.description) out.push(`/** ${s.description} */`);
     out.push(`export type ${nombre} = ${tipo(s)};`, "");
   }
-  out.push("/** Cada capacidad: su ruta en OikSys, sus parámetros de consulta y lo que pide a quien mira. */");
+  out.push("/** Each capability: its path in OikSys, its query parameters and the permissions it asks for. */");
   out.push("export const CAPACIDADES = {");
   for (const c of capacidades) {
     const query = c.parametros.filter((p) => p.en === "query").map((p) => p.nombre);
@@ -71,7 +71,7 @@ export function generarCapacidades(catalogo = cargarCatalogo(), { unpublished = 
   }
   out.push("} as const;", "", "export type IdCapacidad = keyof typeof CAPACIDADES;", "");
 
-  out.push("/** Los parámetros de cada capacidad: los de la ruta, obligatorios; los de consulta, opcionales. */");
+  out.push("/** The parameters of each capability: the ones in the path are required, the query ones optional. */");
   out.push("export interface Parametros {");
   for (const c of capacidades) {
     const op = documento.paths[c.ruta][c.metodo.toLowerCase()];
@@ -81,7 +81,7 @@ export function generarCapacidades(catalogo = cargarCatalogo(), { unpublished = 
   }
   out.push("}", "");
 
-  out.push("/** Lo que responde cada capacidad (el cuerpo de su 200). */");
+  out.push("/** What each capability answers (the body of its 200). */");
   out.push("export interface Respuestas {");
   for (const c of capacidades) {
     const op = documento.paths[c.ruta][c.metodo.toLowerCase()];
