@@ -23,5 +23,12 @@ chromium = "151.0.7922.34"    # installed by playwright-core 1.62.1 (revision 12
 version = "18.4"              # a real server: in production, and for the tests of several connections
 image = "docker.io/library/postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"
 
+[python]
+version = "3.12.10"           # the connector for agents (mcp/) and its tests, inside its image
+
+[connector_images]            # the same as mcp/Dockerfile
+node = "docker.io/library/node@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d"
+python = "docker.io/library/python:3.12.10-alpine@sha256:4bbf5ef9ce4b273299d394de268ad6018e10a9375d7efc7c2ce9501a6eb6b86c"
+
 [tested_on]
 linux = "Ubuntu 26.04"
