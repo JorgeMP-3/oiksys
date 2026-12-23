@@ -1,0 +1,43 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "panel-cliente",
+  "titulo": "Panel de cliente",
+  "descripcion": "Consulta anuncios, resultados del CRM y piezas de un cliente.",
+  "tipo": "herramienta-ligera",
+  "ruta": "/m/panel-cliente/",
+  "version": "0.1.0",
+  "dueno": {
+    "nombre": "Persona de ejemplo",
+    "correo": "persona@ejemplo.invalid"
+  },
+  "capacidades": [
+    {
+      "id": "bff.clientes",
+      "version": "1"
+    },
+    {
+      "id": "anuncios.totales",
+      "version": "1"
+    },
+    {
+      "id": "crm.resultados",
+      "version": "1"
+    },
+    {
+      "id": "plane.encargos",
+      "version": "1"
+    },
+    {
+      "id": "plane.encargo",
+      "version": "1"
+    }
+  ],
+  "permisos": [
+    "anuncios:leer",
+    "plane:leer"
+  ],
+  "datos_propios": null,
+  "publicacion": {
+    "nivel": "personal"
+  }
+}
