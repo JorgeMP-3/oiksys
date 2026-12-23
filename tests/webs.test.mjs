@@ -291,6 +291,11 @@ test("HTTPS sibling origins in Chromium enforce Vista CSP and host-only NEXO ses
 
 test("revoking a token during an upload cancels materialization; simultaneous ingest is bounded",async t=>{
   const f=await fixture(t),owner=await f.login(),{body:created}=await f.create(owner),bytes=artifact();
+  // The first upload holds the only place from the moment it has checked that its version does not exist.
+  const store=f.server.websStore,hasVersion=store.hasVersion;
+  const holding=new Promise(resolve=>{store.hasVersion=async(...args)=>{
+    const result=await hasVersion.apply(store,args);store.hasVersion=hasVersion;setImmediate(resolve);return result;
+  };});
   let finish;
   const completed=new Promise((resolve,reject)=>{
     const req=httpRequest({host:"127.0.0.1",port:f.server.address().port,path:"/api/webs/demo/ingest?label=inflight&source_type=upload",method:"POST",
@@ -299,7 +304,7 @@ test("revoking a token during an upload cancels materialization; simultaneous in
       });req.on("error",reject);
     finish=()=>req.end(bytes.subarray(10));req.write(bytes.subarray(0,10));
   });
-  await once(f.server,"request");
+  await holding;
   assert.equal((await f.ingest(created.publish_token,"other")).status,429);
   assert.equal((await f.request("/api/webs/demo/publish-token",{session:owner,method:"DELETE"})).status,200);
   finish();assert.equal(await completed,401);

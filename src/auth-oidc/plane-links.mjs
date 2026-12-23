@@ -1,19 +1,18 @@
-// Kit de relleno del vínculo con Plane (oidc-link.v1, L3 de #506), dentro del contenedor del BFF y con su
-// configuración (OIKSYS_BFF_PLANE_LINK_*). Las personas que ya tienen login de OikSys y Plane antes de L3 no pasan
-// por una orden de admin: este kit les crea el vínculo en Plane. Con copia, comparación antes y después y vuelta:
-//
-//   comparar                      lo que Plane debería tener (del mapa del BFF) frente a lo que tiene; no escribe
-//   copia <fichero>               guarda lo que Plane tiene hoy (GET), 0600; es la copia previa del relleno
-//   rellenar <copia> <mapa>       si Plane sigue igual que en la copia, crea los vínculos que faltan; no retira nada
-//                                 (lo que sobra solo se informa)
-//   deshacer <mapa>               retira exactamente los vínculos que ese relleno marcó como creados
-//
-// El mapa es un diario (una línea JSON por anotación, con fsync) que se abre antes de escribir nada en Plane: si
-// ya existe, o no se puede crear, el relleno para sin tocar Plane (NO APTO de cx4 en #536). Por cada vínculo: GET
-// (sigue faltando), «intento», POST y su resultado. Solo un 201 «created» recibido de verdad es «creado»: es lo único
-// que deshacer retira. Un 200 «exists» (otro lo creó entre el GET y el POST) o una respuesta perdida o rara es
-// «incierto»: puede ser de otro, y nunca se atribuye por lo que diga un GET (segundo NO APTO de cx4). deshacer no
-// retira un incierto ni una intención que quedó sin resultado: los lista para que los decida una persona.
+// Kit that fills in the link with Plane (oidc-link.v1, #506), inside the BFF's container and with its configuration
+// (OIKSYS_BFF_PLANE_LINK_*). People who had both an OikSys login and Plane before it do not go through an
+// administrator's order: this kit creates their link in Plane. With a copy, a comparison before and after, and a way
+// back.
+// `comparar`: what Plane should have (from the BFF's map) against what it has; it writes nothing.
+// `copia <file>` saves what Plane has today (GET), 0600; it is the copy before filling in.
+// `rellenar <copy> <map>`: if Plane is still as in the copy, it creates the missing links; it withdraws nothing (what
+// is left over is only reported).
+// `deshacer <map>` withdraws exactly the links that that filling marked as created.
+// The map is a journal (one JSON line per entry, with fsync) that is opened before anything is written in Plane: if it
+// already exists, or cannot be created, the filling stops without touching Plane (#536). For each link: GET (it is
+// still missing), «intento», POST and its result. Only a 201 «created» really received is «creado»: it is the only
+// thing that `deshacer` withdraws. A 200 «exists» (somebody else created it between the GET and the POST) or a lost or
+// odd answer is «incierto»: it may be somebody else's, and it is never attributed from what a GET says. `deshacer` does
+// not withdraw an uncertain one or an intention left without a result: it lists them for a person to decide.
 import { open, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { constants } from "node:fs";
@@ -31,7 +30,8 @@ const key = link => `${link.subject}\n${link.plane_user_id}`;
 const tidy = links => links.map(({ subject, plane_user_id }) => ({ subject, plane_user_id }))
   .sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
 
-// Faltan: lo que el BFF quiere y Plane no tiene. Sobran: lo que Plane tiene y el BFF no quiere (no se toca).
+// Missing: what the BFF wants and Plane does not have. Left over: what Plane has and the BFF does not want (not
+// touched).
 export function compare(want, have) {
   const has = new Set(have.map(key)), wants = new Set(want.map(key));
   return { faltan: tidy(want.filter(link => !has.has(key(link)))), sobran: tidy(have.filter(link => !wants.has(key(link)))),
@@ -39,17 +39,17 @@ export function compare(want, have) {
 }
 
 async function writePrivate(path, value) {
-  // Nuevo y 0600: ni pisa una copia anterior ni la deja legible a otros.
+  // New and 0600: it neither overwrites an earlier copy nor leaves it readable to others.
   const file = await open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
   try { await file.writeFile(JSON.stringify(value, null, 2) + "\n"); } finally { await file.close(); }
 }
-// Un error del POST es seguro (Plane no escribió) si no llegó a salir o si Plane respondió con su error de contrato
-// (4xx). Sin respuesta, con una respuesta rara o con un 5xx, puede que sí escribiera: incierto.
+// An error of the POST is safe (Plane did not write) if it never went out or if Plane answered with its error of the
+// contract (4xx). With no answer, an odd answer or a 5xx, it may have written: uncertain.
 const seguro = error => error instanceof PlaneLinkError && (["token_unavailable", "invalid_link"].includes(error.code)
   || (error.status >= 400 && error.status < 500));
 
-// El diario del relleno: nuevo y 0600 (O_EXCL: si ya existe, no se toca Plane), y cada anotación con fsync del
-// fichero (y del directorio, al crearlo) antes de seguir.
+// The journal of the filling: new and 0600 (O_EXCL: if it already exists, Plane is not touched), and each entry with an
+// fsync of the file (and of the directory, when creating it) before going on.
 async function diario(path, cabecera) {
   const file = await open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW | constants.O_APPEND, 0o600);
   const anotar = async valor => { await file.write(JSON.stringify(valor) + "\n"); await file.sync(); };
@@ -61,8 +61,8 @@ async function diario(path, cabecera) {
   return { anotar, cerrar: () => file.close() };
 }
 
-// Lee el diario: la cabecera y, por vínculo, su última anotación. Una última línea a medias (corte al escribirla)
-// se ignora; una a medias en otro sitio, no.
+// Reads the journal: the header and, for each link, its last entry. A last line cut short (a stop while writing it) is
+// ignored; one cut short elsewhere is not.
 async function leerDiario(path) {
   const lineas = (await readFile(path, "utf8")).split("\n");
   if (lineas.at(-1) === "") lineas.pop();
@@ -77,7 +77,7 @@ async function leerDiario(path) {
   for (const nota of notas) {
     if (!validLink(nota) || !["intento", "creado", "existia", "incierto", "fallo"].includes(nota.paso)) throw new Error(`${path}: anotación rara`);
     const k = key(nota);
-    // «existia» viene del GET previo, sin intento; lo que resuelve un POST, no.
+    // «existia» comes from the earlier GET, with no attempt; what a POST resolves does not.
     if (nota.paso !== "intento" && nota.paso !== "existia" && estado.get(k)?.paso !== "intento") throw new Error(`${path}: resultado sin intento`);
     estado.set(k, { subject: nota.subject, plane_user_id: nota.plane_user_id, persona: nota.persona ?? estado.get(k)?.persona, paso: nota.paso });
   }
@@ -118,7 +118,7 @@ export async function run(argv, { db, planeLink }) {
     }
     const rows = await new IdentityMap({ db }).list();
     const quiere = [...wanted(rows, appIssuer).values()], { faltan, sobran } = compare(quiere, now);
-    // La generación ata la foto al vínculo que sigue vigente al tomar el cerrojo.
+    // The generation ties the snapshot to the link that is still in force when the lock is taken.
     const personas = new Map(rows.filter(r => r.status === "active" && r.issuer === appIssuer)
       .map(r => [key(r), { id: r.id, generation: r.generation }]));
     let d;
@@ -136,7 +136,7 @@ export async function run(argv, { db, planeLink }) {
               AND u.status='active' AND u.plane_user_id=$5`,
             [appIssuer, link.subject, expected?.id ?? null, expected?.generation ?? null, link.plane_user_id]);
           if (!vigente) { fallos.push({ plane_user_id: link.plane_user_id, error: "identidad_cambiada" }); return; }
-          // El POST y su diario quedan dentro del mismo cerrojo que retirar/desactivar.
+          // The POST and its journal stay inside the same lock as withdrawing or deactivating.
           if (presente) { await d.anotar({ paso: "existia", ...link }); cuenta.ya_estaban++; return; }
           await d.anotar({ paso: "intento", ...link });
           let paso, error = null;
@@ -153,8 +153,9 @@ export async function run(argv, { db, planeLink }) {
     return { code: fallos.length || inciertos.length ? 1 : 0, out: JSON.stringify({ ...cuenta, fallos, inciertos, sobran: sobran.length,
       despues: { faltan: despues.faltan.length, sobran: despues.sobran.length, iguales: despues.iguales } }) };
   }
-  // deshacer: solo lo que ese relleno marcó como creado (un 201 suyo), con el trío completo (un 409 link_mismatch no
-  // toca el de otra persona). Un incierto o una intención sin resultado nunca se retira: se lista, y sale con error.
+  // deshacer: only what that filling marked as created (a 201 of its own), with the whole trio (a 409 link_mismatch
+  // does not touch another person's). An uncertain one or an intention with no result is never withdrawn: it is listed,
+  // and the command exits with an error.
   const { cabecera, vinculos } = await leerDiario(args[0]);
   if (cabecera.issuer !== client.issuer || cabecera.workspace !== client.workspace) return { code: 1, out: "el mapa es de otro issuer o workspace" };
   const creados = vinculos.filter(v => v.paso === "creado");

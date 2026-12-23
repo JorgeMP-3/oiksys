@@ -1,17 +1,19 @@
 import { forgetPerson } from "../views.mjs";
-// Mapa de identidad de OikSys (#153): (issuer, sub) verificado → user.id estable, según oiksys.identity.v1.
-// - Quien ya existe conserva como user.id el UUID de su usuario de Plane; el sub del IdP no lo sustituye.
-// - Nunca se enlaza ni se busca por correo, y entrar no crea personas: el vínculo lo da un admin.
-// - Un vínculo no se reasigna: para cambiarlo hay que retirarlo antes, y queda auditado.
-// En la base bff del Postgres de OikSys (#164), con el mismo esquema e interfaz que tenía en SQLite.
+// OikSys's identity map (#153): verified (issuer, sub) → stable user.id, as in oiksys.identity.v1.
+// - Whoever already exists keeps the UUID of their Plane user as user.id; the sub of the identity provider does not
+//   replace it.
+// - It never links or looks up by address, and signing in creates no people: an administrator gives the link.
+// - A link is not reassigned: to change it, it has to be withdrawn first, and that is audited.
+// In the bff database of OikSys's PostgreSQL (#164).
 import { randomUUID } from "node:crypto";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const RUN = /^[A-Za-z0-9._-]{1,64}$/;  // nombre de una ejecución del kit de adopción
+const RUN = /^[A-Za-z0-9._-]{1,64}$/;  // the name of a run of the adoption kit
 const ISSUER = /^https:\/\/[a-z0-9.-]+(?::\d+)?\/[\x21-\x7e]*$/;
-// Forma de dirección, no validación: la que acepta el cliente de Anuncios (`directorio_correo._email`), que invalida
-// la lista entera si una sola no la cumple. ASCII imprimible, 254 como mucho, una sola @ con las dos partes y un
-// punto en el dominio, sin los caracteres que una cabecera de correo trataría aparte. Lo demás va a sin_correo.
+// The shape of an address, not a validation: the one accepted by the client in Anuncios (`directorio_correo._email`),
+// which invalidates the whole list if a single one does not comply. Printable ASCII, 254 at most, a single @ with both
+// parts and a dot in the domain, without the characters that a mail header would treat apart. Anything else goes to
+// sin_correo.
 const EMAIL = /^[\x21-\x3f\x41-\x7e]+@[\x21-\x3f\x41-\x7e]+\.[\x21-\x3f\x41-\x7e]+$/;
 const shapedEmail = value => typeof value === "string" && value.length <= 254 && EMAIL.test(value) && !/[<>(),;:"\\[\]]/.test(value);
 
@@ -25,7 +27,7 @@ const validActor = actor => check(typeof actor === "string" && UUID.test(actor),
 
 export class IdentityMap {
   constructor({ db, now = Date.now }) { this.db = db; this.now = now; }
-  // Las escrituras del mapa se serializan entre instancias, como hacía BEGIN IMMEDIATE en SQLite.
+  // The writes of the map are serialized between instances.
   tx(fn) {
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('oiksys.identity-map'))");
@@ -38,8 +40,8 @@ export class IdentityMap {
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [this.now(), actor, action, issuer, subject, user_id, plane_user_id, issuance]);
   }
 
-  // Login: solo un vínculo existente de una persona activa. null = no hay sesión (sin crear nada). `generation` es
-  // la del vínculo resuelto: lo que se escriba después por este login (el correo) va atado a ella.
+  // Sign-in: only an existing link of an active person. null = there is no session (and nothing is created).
+  // `generation` is that of the resolved link: what this sign-in writes afterwards (the address) is tied to it.
   async resolve(issuer, subject) {
     validKey(issuer, subject);
     const [row] = await this.db.query(`UPDATE oiksys_identities i SET last_seen = $3 FROM oiksys_users u
@@ -47,13 +49,13 @@ export class IdentityMap {
     return row ? { id: row.id, plane_user_id: row.plane_user_id ?? null, generation: row.generation } : null;
   }
 
-  // Correo del vínculo (oiksys.directorio.v1, #446): en cada login propio, el claim `email` solo si el IdP lo da
-  // verificado; si no llega, no está verificado o no tiene forma de dirección, se borra (no se conserva el anterior).
-  // Lo escribe solo el vínculo (issuer, subject) de ese login, y cada cambio va a la auditoría sin la dirección: el
-  // actor es la propia persona. Devuelve true si cambió algo.
-  // `resolved` es lo que dio resolve() a este login: {id, generation}. Si entre tanto el vínculo se retiró, se
-  // recreó (para otra persona o para la misma) o la persona se dio de baja, no se escribe nada y falla con
-  // `identity_changed`: los claims de un login no van nunca a otro vínculo (NO APTO de cxj en 2870c1e).
+  // The address of the link (oiksys.directorio.v1, #446): on each own sign-in, the `email` claim only if the identity
+  // provider gives it verified; if it does not arrive, is not verified or does not have the shape of an address, it is
+  // deleted (the earlier one is not kept). Only the link (issuer, subject) of that sign-in writes it, and each change
+  // goes to the audit without the address: the actor is the person. Returns true if something changed. `resolved` is
+  // what resolve() gave this sign-in: {id, generation}. If meanwhile the link was withdrawn or created again (for
+  // another person or the same one) or the person was removed, nothing is written and it fails with `identity_changed`:
+  // the claims of a sign-in never go to another link.
   async recordEmail(issuer, subject, { email, email_verified } = {}, resolved) {
     validKey(issuer, subject);
     check(resolved && typeof resolved.id === "string" && typeof resolved.generation === "string", "identity_changed");
@@ -72,7 +74,7 @@ export class IdentityMap {
     });
   }
 
-  // Persona que ya existe en Plane: su user.id ES el UUID de Plane, y queda enlazada a él.
+  // A person who already exists in Plane: their user.id IS the Plane UUID, and they are linked to it.
   async linkPlaneUser(issuer, subject, planeUserId, actor) {
     validKey(issuer, subject); validActor(actor);
     check(typeof planeUserId === "string" && UUID.test(planeUserId), "invalid_user");
@@ -88,7 +90,7 @@ export class IdentityMap {
     });
   }
 
-  // Persona sin cuenta de Plane: UUID nuevo de OikSys. Se puede enlazar a Plane más adelante.
+  // A person with no Plane account: a new OikSys UUID. They can be linked to Plane later.
   async createUser(issuer, subject, actor) {
     validKey(issuer, subject); validActor(actor);
     return this.tx(async q => {
@@ -124,9 +126,9 @@ export class IdentityMap {
     });
   }
 
-  // `expected` ({user_id, generation}, opcionales): solo se retira si el vínculo sigue siendo de esa persona y de
-  // esa generación, en la misma sentencia y bajo el candado del mapa. Si entre la lectura y la orden se retiró y
-  // se enlazó a otra persona (o se recreó), no se toca nada y devuelve false (NO APTO de cxj en #471).
+  // `expected` ({user_id, generation}, optional): it is only withdrawn if the link still belongs to that person and
+  // that generation, in the same statement and under the map's lock. If between the read and the order it was withdrawn
+  // and linked to another person (or created again), nothing is touched and it returns false (#471).
   async unlink(issuer, subject, actor, { user_id = null, generation = null } = {}) {
     validKey(issuer, subject); validActor(actor);
     check([user_id, generation].every(v => v === null || (typeof v === "string" && UUID.test(v))), "invalid_request");
@@ -135,16 +137,17 @@ export class IdentityMap {
         AND ($3::text IS NULL OR user_id::text = $3) AND ($4::text IS NULL OR generation::text = $4) RETURNING user_id`, [issuer, subject, user_id, generation]);
       if (!row) return false;
       await this.audit(q, actor, "identity_unlinked", row.user_id, issuer, subject);
-      // La adopción va con esa generación del vínculo: retirarlo la cierra, y uno recreado después ya no es suyo.
+      // The adoption goes with that generation of the link: withdrawing it closes it, and one created again later is no
+      // longer its own.
       await q.run("UPDATE oiksys_adoptions SET undone_at = $3, undone_by = $4 WHERE issuer = $1 AND subject = $2 AND undone_at IS NULL",
         [issuer, subject, this.now(), actor]);
       return true;
     });
   }
 
-  // Adopción de E2 (oiksys#131): persona nueva con id = UUID de Plane y su login, apuntados a la ejecución del kit
-  // en la misma transacción. Repetir con la misma ejecución devuelve `adopted: false` (una respuesta perdida). Si
-  // la persona, el UUID o el login ya existían por otra vía, `preexisting`: no se hacen suyos.
+  // Adoption (oiksys#131): a new person with id = Plane UUID and their login, recorded under the run of the kit in the
+  // same transaction. Repeating with the same run returns `adopted: false` (a lost answer). If the person, the UUID or
+  // the login already existed in another way, `preexisting`: they are not taken over.
   async adopt(issuer, subject, planeUserId, run, actor) {
     validKey(issuer, subject); validActor(actor);
     check(typeof planeUserId === "string" && UUID.test(planeUserId), "invalid_user");
@@ -170,10 +173,9 @@ export class IdentityMap {
     });
   }
 
-  // Vuelta atrás de una adopción: retira el login y desactiva a la persona en una transacción, solo si esa misma
-  // ejecución la creó con ese login, el vínculo es la misma generación (la pone la base, también si otro BFF lo
-  // recrea), la persona sigue activa y no tiene otro login.
-  // Si no, `not_adopted` y no toca nada.
+  // Undoing an adoption: it withdraws the login and deactivates the person in one transaction, only if that same run
+  // created them with that login, the link is the same generation (the database sets it, also if another BFF creates it
+  // again), the person is still active and has no other login. Otherwise `not_adopted`, and nothing is touched.
   async undoAdoption(issuer, subject, planeUserId, run, actor) {
     validKey(issuer, subject); validActor(actor);
     check(typeof planeUserId === "string" && UUID.test(planeUserId) && typeof run === "string" && RUN.test(run), "invalid_request");
@@ -207,16 +209,16 @@ export class IdentityMap {
     });
   }
 
-  // Lectura para el admin: personas, sus vínculos y su Plane. `userId` filtra a una persona.
+  // Reading for the administrator: people, their links and their Plane. `userId` filters one person.
   async list(userId) {
     return this.db.query(`SELECT u.id, u.plane_user_id, u.status, i.issuer, i.subject, i.generation, i.last_seen FROM oiksys_users u
       LEFT JOIN oiksys_identities i ON i.user_id = u.id ${userId ? "WHERE u.id = $1" : ""} ORDER BY u.id, i.issuer`, userId ? [userId] : []);
   }
 
-  // Órdenes de administración (#217). `actor` lo pone quien llama desde una sesión verificada, nunca los datos.
-  // `authorized(tx)` vuelve a comprobar al actor dentro de la transacción que escribe, con bff.ajustes (el bloqueo
-  // de las revocaciones de rol y de ajustes, #213) y el del mapa tomados: una escritura pendiente no sobrevive a
-  // que le quiten la administración, desactiven a la persona o retiren su vínculo. Orden: bff.ajustes y el mapa.
+  // Administration orders (#217). Whoever calls sets `actor` from a verified session, never the data. `authorized(tx)`
+  // checks the actor again inside the transaction that writes, with bff.ajustes (the lock of the revocations of role
+  // and of the settings, #213) and that of the map taken: a pending write does not survive losing the administration,
+  // the deactivation of the person or the withdrawal of their link. Order: bff.ajustes and then the map.
   async administer(order, data, actor, authorized, { before = async () => {}, after = async () => {} } = {}) {
     check(data && typeof data === "object" && !Array.isArray(data), "invalid_request");
     const { issuer, subject, plane_user_id, user_id, ejecucion } = data;
@@ -236,7 +238,7 @@ export class IdentityMap {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('oiksys.identity-map'))");
       check(await authorized(tx) === true, "forbidden");
-      // Sobre la misma transacción: los tx() de cada orden la reutilizan en vez de abrir otra.
+      // Over the same transaction: the tx() of each order reuses it instead of opening another.
       await before(tx, order, data);
       const result = await orders(new IdentityMap({ db: tx, now: this.now }))[order]();
       await after(tx, order, data, result);

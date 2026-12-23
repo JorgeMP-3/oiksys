@@ -1,8 +1,8 @@
--- Versión del alcance efectivo de oiksys.permisos.v1 (`permisos_version` de /internal/permisos/v1/clientes, #664).
--- Una fila por cada escritura que puede cambiar lo que una persona puede hacer: plantillas de rol, excepciones,
--- asignación de rol y estado de la persona (alta, baja, invitada, vínculo de Plane). La ponen triggers en la misma
--- transacción que la escritura, sea cual sea quien escriba. La versión es el número de filas que ve la foto: sube con
--- cada cambio confirmado y dos fotos con la misma versión han visto los mismos cambios. Solo añade: sin datos de nadie.
+-- Version of the effective scope of oiksys.permisos.v1 (`permisos_version` of /internal/permisos/v1/clientes, #664).
+-- One row for each write that can change what a person may do: templates of roles, exceptions, assignment of a role and
+-- state of the person (added, removed, guest, Plane link). Triggers put it in the same transaction as the write,
+-- whoever writes. The version is the number of rows that the snapshot sees: it goes up with each confirmed change, and
+-- two snapshots with the same version have seen the same changes. It only adds: nobody's data.
 CREATE TABLE permisos_cambios (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tabla text NOT NULL,
@@ -16,7 +16,8 @@ BEGIN
   RETURN NULL;
 END $$;
 
--- Por fila y solo si cambia lo que cuenta: un upsert que no cambia nada (roles.seen en cada entrada) no sube la versión.
+-- By row and only if what counts changes: an upsert that changes nothing (roles.seen on each sign-in) does not raise
+-- the version.
 CREATE TRIGGER permisos_rol_cambio AFTER INSERT OR DELETE ON permisos_rol FOR EACH ROW EXECUTE FUNCTION permisos_cambio();
 CREATE TRIGGER permisos_rol_cambio_upd AFTER UPDATE ON permisos_rol FOR EACH ROW
   WHEN ((OLD.role, OLD.app, OLD.action, OLD.clients) IS DISTINCT FROM (NEW.role, NEW.app, NEW.action, NEW.clients)) EXECUTE FUNCTION permisos_cambio();

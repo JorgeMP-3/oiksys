@@ -1,6 +1,6 @@
 import { layout } from "./render.mjs";
 
-// Cabecera .ox-ph como el resto del shell (#421); el antetítulo es el grupo de la barra.
+// The header .ox-ph, like the rest of the shell (#421); the line above the title is the group of the bar.
 export const websSection = `<section data-view="webs" hidden><header class="ox-ph"><div><p class="ox-eyebrow">Herramientas</p><h1 class="ox-h1">Webs</h1><p class="ox-lede">Propuestas, versiones y decisiones de las webs del equipo.</p></div></header><div data-webs></div></section>`;
 
 export function websGuide({ logo, apps, site }) {

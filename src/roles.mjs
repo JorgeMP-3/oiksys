@@ -1,4 +1,4 @@
-// Roles de presentación; jamás cambian el token ni las pertenencias de Plane.
+// Display roles; they never change the token or the memberships of Plane.
 import { DEFAULT_ADMIN_ROLES } from "./ajustes.mjs";
 import { forgetPerson } from "./views.mjs";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -8,7 +8,7 @@ export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_A
   return { role, is_owner: owner, can_manage_roles: owner || adminRoles.includes(role) };
 }
 export class RoleStore {
-  // settings: los ajustes de la plataforma (src/ajustes.mjs). Quién administra sale de ahí (#205).
+  // settings: the settings of the platform (src/ajustes.mjs). Who administers comes from there (#205).
   constructor(db, matrix, ownerIds, now = Date.now, settings = null) {
     if (!Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Lista fija de propietarios inválida");
     this.db = db; this.matrix = matrix; this.owners = new Set(ownerIds); this.now = now; this.settings = settings;
@@ -25,10 +25,10 @@ export class RoleStore {
     const row = [identity.id, identity.display_name ?? "", Boolean(identity.is_guest)];
     const upsert = `INSERT INTO identities VALUES ($1, $2, $3)
       ON CONFLICT (user_id) DO UPDATE SET name=excluded.name, is_guest=excluded.is_guest`;
-    // Quien entra por primera vez como invitada no conserva lo sembrado por adelantado (#328, NO APTO 3 de cx4 a
-    // #524): sin fila en identities, sus excepciones solo pudieron venir de la siembra, y si un día pasara a equipo
-    // revivirían sin que nadie se las diera. Se retiran por permisos (mismo candado, auditoría y versión que un PUT;
-    // NO APTO 4): o la excepción entra antes y se retira aquí, o permisos.update ve la fila y da 400.
+    // Whoever first signs in as a guest does not keep what was seeded in advance (#328): with no row in identities,
+    // their exceptions could only come from the seeding, and if one day they became team they would revive without
+    // anybody giving them. They are withdrawn through permisos (the same lock, audit and version as a PUT): either the
+    // exception comes in first and is withdrawn here, or permisos.update sees the row and gives 400.
     const fresh = (localGuest === undefined ? identity.is_guest : localGuest === true) && this.permisos
       && !(await this.db.query("SELECT 1 FROM identities WHERE user_id=$1", [identity.id])).length;
     const legacyGuest = localGuest === undefined && identity.is_guest === true;
@@ -43,7 +43,7 @@ export class RoleStore {
     const effectiveIdentity = localGuest === undefined ? identity : { ...identity, is_guest: localGuest, local_membership: true };
     return { ...effectiveIdentity, ...await this.effective(effectiveIdentity) };
   }
-  // levels: el acceso del rol que da la base (src/acceso.mjs); sin él, la semilla de content/roles.json.
+  // levels: the access of the role given by the database (src/acceso.mjs); without it, the seed of content/roles.json.
   canSee(identity, section, levels = null) {
     if (!identity.role) return ["home", "results", "studio", "paid"].includes(section);
     return ["full", "partial"].includes((levels ?? this.matrix.roles.find(role => role.id === identity.role)?.access)?.[section]);
@@ -67,22 +67,22 @@ export class RoleStore {
     }
     return resolved;
   }
-  // Capacidad vigente de una persona por su id de OikSys, solo con la base (#225): sin fila, nadie administra.
+  // Current capability of a person by their OikSys id, only with the database (#225): with no row, nobody administers.
   async canManage(userId) {
     const mode = await this.membership?.current();
     const [row] = mode === '1' ? [] : await this.db.query("SELECT is_guest FROM identities WHERE user_id=$1", [userId]);
     const guest = mode === '1' ? await this.membership.resolve(userId, null, this.db, false, mode) : row ? Boolean(row.is_guest) : null;
     return guest === false && (await this.effective({ id: userId, is_guest: false })).can_manage_roles;
   }
-  // oiksys.people.v1 en lectura (#205, E1): lo justo para casar con Plane. Un nombre con @ (el correo de un
-  // invitado puesto como nombre) no sale.
+  // oiksys.people.v1, reading (#205): just enough to match with Plane. A name with @ (a guest's address used as a name)
+  // does not come out.
   async directory(actor) {
     const users = await this.list(actor);
     return users && users.map(u => ({ id: u.id, display_name: typeof u.display_name === "string" && !u.display_name.includes("@") ? u.display_name : "",
       role: u.role ?? null, is_guest: u.is_guest === true }));
   }
-  // oiksys.clients.v1 (#205, oiksys#133): los clientes invitados aparte del equipo, siempre y solo para quien
-  // administra. Lo mínimo: id y nombre; un nombre con @ (el correo puesto como nombre) sale vacío.
+  // oiksys.clients.v1 (#205, oiksys#133): the guest clients apart from the team, always and only for whoever
+  // administers. The minimum: id and name; a name with @ (the address used as a name) comes out empty.
   async clients(actor) {
     if (!actor.can_manage_roles) return null;
     const mode = await this.membership?.current();
@@ -102,13 +102,13 @@ export class RoleStore {
     if (targetGuest !== false || role === "client" || !this.matrix.roles.some(r => r.id === role) || (this.owners.has(userId) && !actor.is_owner))
       return { status: 400, body: { error: "invalid_role_assignment" } };
     return this.db.tx(async tx => {
-      // El mismo bloqueo que los ajustes serializa la autorización con ambas formas de revocarla.
+      // The same lock as the settings serializes the authorization with both ways of revoking it.
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       if (authorized && !await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
       if (!(await this.effective(actor, tx)).can_manage_roles) return { status: 403, body: { error: "forbidden" } };
       if (await this.membership?.current(tx) === '1' && await this.membership.resolve(userId, null, tx, true, '1') !== false)
         return { status: 400, body: { error: "invalid_role_assignment" } };
-      // El rol anterior se lee bajo el mismo bloqueo de fila que la escritura: la auditoría no se cruza.
+      // The earlier role is read under the same row lock as the write: the audit does not cross over.
       const [previous] = await tx.query("SELECT role FROM role_assignments WHERE user_id=$1 FOR UPDATE", [userId]);
       if (this.mfa) {
         const values = await this.settings.values(tx);

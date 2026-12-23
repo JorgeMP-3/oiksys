@@ -13,13 +13,13 @@ export function architectureText(source) {
     const [heading, separator, ...rows] = block.split("\n");
     const columns = cells(heading);
     if (!cells(separator).every(c => /^:?-+:?$/.test(c)) || rows.some(row => cells(row).length !== columns.length)) throw new Error("Invalid ownership table");
-    // En el móvil cada fila es una tarjeta: data-label da el nombre de su columna y los roles mantienen la tabla.
+    // On the phone each row is a card: data-label gives the name of its column and the roles keep the table.
     return `<div class="nx-ownership"><table role="table"><thead><tr role="row">${columns.map(c=>`<th scope="col" role="columnheader">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr role="row">${cells(row).map((c,i)=>i ? `<td role="cell" data-label="${esc(columns[i])}">${esc(c)}</td>` : `<th scope="row" role="rowheader">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }).join("\n");
 }
 
-// Ficha compacta: lo que solo cuenta esta página (dónde está, de qué datos tira y cómo se conecta),
-// con su ilustración pequeña. Lo demás de la app está en su ficha de Aplicaciones.
+// A compact card: what only this page tells (where it is, which data it draws on and how it is connected), with its
+// small illustration. The rest about the app is in its card in Aplicaciones.
 const miniApp = (app) => `<article class="nx-app-mini" id="app-${esc(app.id)}" aria-labelledby="app-${esc(app.id)}-t">
 <div class="nx-app-mini-art"${arts[app.id] ? ` data-art data-art-src="/art/${esc(app.id)}.js"` : ""}>${arts[app.id] ?? vignettes[app.id] ?? ""}</div>
 <h3 id="app-${esc(app.id)}-t"><img src="/brand/apps/${esc(app.id)}.svg" alt="" width="28" height="28">${esc(app.name)}</h3>
@@ -37,6 +37,6 @@ export function architecturePage({ model, text, apps, site, logo }) {
 </div></section>
 <section class="section" aria-labelledby="architecture-components"><div class="wrap"><h2 id="architecture-components">Personas, módulos y fuentes</h2><div class="nx-component-grid">${model.nodes.filter(n=>!n.app).map(node=>`<article class="nx-component" id="${esc(node.target)}" aria-labelledby="${esc(node.target)}-t"><h3 id="${esc(node.target)}-t">${esc(node.name)}</h3><p>${esc(node.what)}</p></article>`).join("")}</div></div></section>
 <section class="section soft" id="que-vive-donde"><div class="wrap nx-architecture-text">${architectureText(text)}</div></section>`;
-  // Las fichas compactas llevan su ilustración: sus estilos y quien las anima, como en Aplicaciones.
+  // The compact cards carry their illustration: its styles and what animates it, as in Aplicaciones.
   return layout({ title:`Cómo se conecta todo · ${site.title}`, body:`<div data-art-runner="/art.js">${body}</div>`, logo, apps, site, active:"conexiones", head:'<link rel="stylesheet" href="/art.css">' });
 }

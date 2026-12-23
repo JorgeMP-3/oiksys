@@ -12,7 +12,7 @@ const yes = async () => true;
 // Another suite can temporarily keep committed rows beyond the stable output horizon.
 async function waitForStableOutput(db) {
   if (!process.env.OIKSYS_TEST_PG_URL) return;
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + 60000;
   while (true) {
     const [row] = await db.query(`SELECT COALESCE(bool_and(txid < pg_snapshot_xmin(pg_current_snapshot())), true) AS stable
       FROM eventos_salida`);

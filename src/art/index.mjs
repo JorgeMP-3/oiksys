@@ -1,5 +1,5 @@
-// Una ilustración por aplicación (src/art/<id>.mjs) con su animación en public/art/<id>.js y sus
-// estilos en public/art/<id>.css. Las piezas comunes, en elements.mjs y public/art/base.css.
+// One illustration per application (src/art/<id>.mjs) with its animation in public/art/<id>.js and its styles in
+// public/art/<id>.css. The common pieces, in elements.mjs and public/art/base.css.
 import plane from "./plane.mjs";
 import grapheus from "./grapheus.mjs";
 import analysis from "./analysis.mjs";

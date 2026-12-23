@@ -1,4 +1,4 @@
-// Entrada de emergencia: el código solo se emite en la orden local, nunca mediante HTTP.
+// Emergency sign-in: the code is only issued by the local command, never over HTTP.
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { IdentityMap } from "./identity-map.mjs";

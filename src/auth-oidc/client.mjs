@@ -1,6 +1,6 @@
-// Cliente OIDC directo del BFF contra el Login de OikSys (Authentik), #153. Código + PKCE S256 + Basic.
-// Como oauth-client.mjs: ningún destino lo decide el navegador ni un documento remoto. No hay discovery:
-// el issuer y las rutas son de configuración; el canje y las claves van por la red interna.
+// Direct OIDC client of the BFF against the OikSys login (Authentik), #153. Code + PKCE S256 + Basic. Like
+// oauth-client.mjs: neither the browser nor a remote document decides any destination. There is no discovery: the
+// issuer and the paths come from configuration; the exchange and the keys go over the internal network.
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { INSTALLATION } from "../installation.mjs";
 
@@ -39,7 +39,7 @@ export class OidcClient {
     if (callback.protocol !== "https:" || callback.href !== redirectUri || callback.search || callback.hash) throw new Error("Callback OIDC inválido");
     if (!/^[A-Za-z0-9._-]+$/.test(clientId)) throw new Error("client_id inválido");
     Object.assign(this, { issuer, clientId, redirectUri, fetch: fetchImpl, now, internalOrigin });
-    // Authentik: authorize y token son globales; las claves, por proveedor.
+    // Authentik: authorize and token are global; the keys, by provider.
     this.authorizeEndpoint = iss.origin + "/application/o/authorize/";
     this.paths = { token: "/application/o/token/", jwks: `/application/o/${slug}/jwks/` };
     this.authorization = "Basic " + Buffer.from(encodeURIComponent(clientId) + ":" + encodeURIComponent(secret)).toString("base64");
@@ -70,7 +70,7 @@ export class OidcClient {
         chunks.push(Buffer.from(bytes));
       }
       const text = Buffer.concat(chunks).toString("utf8"), value = text ? JSON.parse(text) : {};
-      // Un 4xx del canje es credencial o código inválido; lo demás, indisponibilidad (no se confunden).
+      // A 4xx of the exchange is an invalid credential or code; anything else, unavailability (they are not mixed up).
       if (response.status >= 400 && response.status < 500) throw new OidcError(400, value.error === "invalid_grant" ? "invalid_grant" : "invalid_request");
       if (!response.ok) throw new OidcError(503);
       return value;
@@ -91,7 +91,7 @@ export class OidcClient {
         try {
           const key = createPublicKey({ key: { kty: "RSA", n: jwk.n, e: jwk.e }, format: "jwk" });
           if (key.asymmetricKeyDetails.modulusLength >= 2048) keys.set(jwk.kid, key);
-        } catch { /* Una clave rota no tumba las demás. */ }
+        } catch { /* One broken key does not bring the others down. */ }
       }
       this.keys = keys; this.keysAt = this.now();
     }
@@ -119,7 +119,7 @@ export class OidcClient {
     return claims;
   }
 
-  // Devuelve solo lo verificado del ID token. Los tokens de acceso de Authentik no se guardan: la sesión es del BFF.
+  // Returns only what was verified in the ID token. Authentik's access tokens are not stored: the session is the BFF's.
   async exchange({ code, verifier, nonce }) {
     if (typeof code !== "string" || !code || code.length > 2048) throw new OidcError(400, "invalid_callback");
     const value = await this.request("token", { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: this.redirectUri });
@@ -127,7 +127,7 @@ export class OidcClient {
     const claims = await this.verifyIdToken(value.id_token, nonce);
     return { issuer: claims.iss, subject: claims.sub,
       email: typeof claims.email === "string" && claims.email.length <= 320 ? claims.email.toLowerCase() : null,
-      // Verificado solo si el IdP lo afirma: ni el dominio ni la cuenta lo infieren.
+      // Verified only if the identity provider says so: neither the domain nor the account implies it.
       email_verified: claims.email_verified === true,
       mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
       name: typeof claims.name === "string" ? claims.name.slice(0, 200) : null };

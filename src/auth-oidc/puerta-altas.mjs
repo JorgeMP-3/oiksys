@@ -1,4 +1,4 @@
-// Puerta de altas dentro de IAM: nunca sigue redirecciones ni entrega la credencial a otro origen.
+// The door for new people inside IAM: it never follows redirects or gives the credential to another origin.
 export class PuertaError extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }

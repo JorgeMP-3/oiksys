@@ -1,6 +1,6 @@
--- Estado de la lectura de Jev (oiksys.jev-lectura.v1, #634): la última foto que deja el productor del host al acabar
--- cada pasada. Una sola fila, sustituida entera en cada PUT. Es telemetría: no se audita. Solo agregados, ya validados.
--- Aditiva: el binario anterior (esquema mínimo 13) sigue aceptando la base.
+-- State of Jev's reading (oiksys.jev-lectura.v1, #634): the last snapshot left by the host's producer when each pass
+-- ends. A single row, replaced whole on each PUT. It is telemetry: it is not audited. Only totals, already validated.
+-- Additive: the earlier binary (minimum schema 13) still accepts the database.
 CREATE TABLE jev_estado (
   id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   documento text NOT NULL,

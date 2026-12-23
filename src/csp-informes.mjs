@@ -36,19 +36,19 @@ function normalizar(body, modern) {
   const local = ["localhost", "127.0.0.1"].includes(page.hostname);
   if (!((page.protocol === "https:" && [SHELL_HOST, IAM_HOST].includes(page.hostname)) || (page.protocol === "http:" && local))) return null;
   const doc = page.hostname === IAM_HOST ? "iam" : "shell";
-  // Solo nombres de rutas conocidos: un segmento arbitrario puede ser un identificador o dato personal.
+  // Only names of known paths: an arbitrary segment may be an identifier or personal data.
   const path = doc === "iam" ? "/" : paginaDeInforme(page.pathname);
   let origin = null;
   if (["inline", "eval", "wasm-eval", "data", "blob", "self"].includes(blocked)) origin = blocked;
   else try {
     const u = new URL(blocked);
     if (["http:", "https:"].includes(u.protocol) && u.hostname.length <= 253 && !isIP(u.hostname.replace(/^\[|\]$/g, ""))) origin = u.origin;
-  } catch { /* Algunos navegadores solo informan un esquema. */ }
+  } catch { /* Some browsers only report a scheme. */ }
   return { directiva: directive, origen_bloqueado: origin, pagina: page.origin + path, documento: doc };
 }
 
-// Tras un rechazo no se lee ni se drena nada más: se deja de escuchar, se pide cerrar la conexión y el socket se destruye
-// al enviar la respuesta. Así un cuerpo sin fin no cuesta trabajo al BFF después del 413, 415 o 429.
+// After a refusal nothing more is read or drained: it stops listening, asks to close the connection and the socket is
+// destroyed when the answer is sent. So an endless body costs the BFF no work after the 413, 415 or 429.
 function cortar(req, res, error) {
   req.removeAllListeners("data");
   req.pause();

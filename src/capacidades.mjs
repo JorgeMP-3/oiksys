@@ -3,7 +3,7 @@ import { APPS, ACTIONS, APP_ACTIONS } from './permisos.mjs';
 import { accionDeEquipo } from './herramientas.mjs';
 import { installationFile } from './installation.mjs';
 
-// La salida solo copia campos públicos conocidos; jamás copia puertas ni el OpenAPI completo.
+// The output only copies known public fields; it never copies gates or the whole OpenAPI.
 export function leerCatalogo(foto) {
   if (!foto || !/^[0-9a-f]{40}$/.test(foto.oiksys_sha ?? '') || foto.catalogo?.openapi !== '3.1.0'
     || foto.catalogo?.info?.['x-oiksys-catalogo'] !== 'oiksys-capacidades.v1'
@@ -42,7 +42,8 @@ export function leerCatalogo(foto) {
 
 export async function disponibles(foto, permisos, persona) {
   const catalogo = leerCatalogo(foto);
-  // Una sola transacción: el mismo cálculo que /internal/permisos/v1/clientes, con el mismo registro y permisos.
+  // A single transaction: the same computation as /internal/permisos/v1/clientes, with the same registry and
+  // permissions.
   return permisos.snapshot(async tx => {
     await permisos.comprobarCatalogo(persona, tx);
     const cache = new Map(), visibles = [];

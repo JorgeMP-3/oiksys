@@ -1,4 +1,4 @@
--- Solicitudes duraderas: la puerta es idempotente por id y el BFF conserva el rol antes de enviar el correo.
+-- Lasting requests: the door is idempotent by id and the BFF keeps the role before it sends the mail.
 CREATE TABLE invitations (
   id text PRIMARY KEY,
   user_id text NOT NULL UNIQUE REFERENCES oiksys_users (id),

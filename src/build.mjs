@@ -4,7 +4,7 @@ import { clientPage } from "./render-client.mjs";
 import { incidenciasPage } from "./render-incidencias.mjs";
 import { issuesPage } from "./render-frame-issues.mjs";
 import { movilGuidePage, movilPage } from "./render-movil.mjs";
-// Genera el sitio estático en dist/ a partir de content/ y public/.
+// Generates the static site in dist/ from content/ and public/.
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { hashOf } from "./asset-hash.mjs";
 import { existsSync } from "node:fs";
@@ -51,8 +51,8 @@ export function guidesWithVideos(guides, hasVideo) {
   }) };
 }
 
-// Los logos se incrustan con el gris de la palabra como currentColor, para que se lea en claro y en
-// oscuro. El amarillo no cambia. El símbolo es el mismo con los dos nombres; la palabra, no (oiksys#10).
+// The logos are embedded with the grey of the word as currentColor, so that they read in light and in dark. The yellow
+// does not change. The symbol is the same with both names; the word is not (oiksys#10).
 export async function loadSvg(name, label = "{company} {MARCA}", brand = "nexo") {
   const svg = await readFile(join(root, "public/brand", brand, name), "utf8");
   return svg
@@ -63,8 +63,8 @@ export async function loadSvg(name, label = "{company} {MARCA}", brand = "nexo")
     .trim();
 }
 
-// Los ficheros que el HTML enlaza con un nombre fijo llevan ?v=<hash de su contenido>: si
-// cambian, el navegador y Cloudflare piden el nuevo en vez de servir el de su caché.
+// The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
+// Cloudflare ask for the new one instead of serving their cached one.
 export const VERSIONED = ["/_shell/v1/shell.css", "/vistas.css", "/paginas.css", "/styles.css", "/webs.css", "/nexo-theme.css", "/nexo-ui.css", "/app.js", "/nexo-ui.js", "/nexo-pre.js", "/nexus.js", "/art.js", "/art.css", "/shell.js", "/chrome.js", "/welcome.js", "/client.js", "/profile.js", "/profile-model.js", "/incidencias.js", "/incidencias.css", "/movimiento.js", "/movil.js", "/movil.css", "/_frame/v1/pre.js", "/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/entry.css", "/_frame/v1/frame.js", "/_frame/v1/page.js", "/_frame/v1/guides.js", "/_frame/v1/connect.js", "/_frame/v1/report.js", "/_frame/v1/dept.js", "/_frame/v1/pieces.js", "/_frame/v1/webs.js", "/_frame/v1/webs.css", "/_frame/v1/plan.js", "/_frame/v1/clients.js", "/_frame/v1/profile.js", "/_frame/v1/issues.js", "/_frame/v1/entry.js", "/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png"];
 
 const POR_MARCA = new RegExp(`([^\\\\/]+)\\.(${NOMBRES.map(carpeta).join("|")})\\.webp$`);
@@ -96,14 +96,14 @@ export function cssWithBase(css, basePath = "/") {
     (_, before, quote, path, after) => `url(${before}${quote}${base}${path.slice(1)}${quote}${after})`);
 }
 
-// Una salida con un nombre visible. Por defecto, Nexo: la de hoy (tests y la copia /nexo/ de Plane).
+// One output with one visible name. By default, Nexo (the tests and the /nexo/ copy for Plane).
 export async function build(outDir = join(root, "dist"), { basePath = process.env.PORTAL_BASE_PATH ?? "/", pluginsFile = process.env.NEXO_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public"), marca = "Nexo" } = {}) {
   basePath = normalizeBasePath(basePath);
-  marcar("", marca); // Un nombre desconocido cancela antes de tocar nada.
+  marcar("", marca); // An unknown name cancels before anything is touched.
   // The installation's addresses in the prose too, from the same site.json.
   const contentText = (text) => installationText(marcar(text, marca)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
   const brand = marca === "Nexo" ? "nexo" : carpeta(marca);
-  // Validar antes de borrar dist: un input ausente o inválido cancela el build completo.
+  // Validate before deleting dist: a missing or invalid input cancels the whole build.
   const plugins = await loadPlugins(pluginsFile), matrix = await readJson("content/roles.json");
   const [apps, routes, news, logo, symbol, allGuides, issuesApp, websApp] = await Promise.all([
     readContent("content/apps.json"),
@@ -124,7 +124,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   // The company that runs the installation goes first in the frame's brand, with OikSys under it (#1270).
   const companyLogo = installation(site).logo ? await readFile(join(installationPublic, installation(site).logo), "utf8") : "";
   const frameBrand = brandLockup({ site, lockup: frameLockup, logo: companyLogo });
-  // Incidencias tiene ficha en Aplicaciones, pero no entra en el catálogo del perfil (apps.json).
+  // Incidencias has a card in Aplicaciones, but it does not enter the catalogue of the profile (apps.json).
   const extra = [...(site.issuesEnabled ? [issuesApp] : []), websApp];
   const welcomeOptions = { apps: [...apps, ...extra], guides, matrix, plugins, site, logo };
   const architectureFile = apps[0]?.architecture;
@@ -148,9 +148,9 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     const [, video, own] = POR_MARCA.exec(file) ?? [];
     if (own === carpeta(marca)) await cp(join(videoDir, file), join(outDir, "guias/video", `${video}.webp`));
   }
-  // Los estilos de las ilustraciones van en un solo fichero: los comunes y, detrás, los de cada app.
+  // The styles of the illustrations go in a single file: the common ones and, after them, those of each app.
   const artCss = (await readdir(join(root, "public/art"))).filter(f => f.endsWith(".css")).sort((a, b) => (a === "base.css" ? -1 : b === "base.css" ? 1 : a.localeCompare(b)));
-  // Los scripts del portal escriben el nombre con marcadores; cada salida lleva el suyo, antes de versionar.
+  // The portal's scripts write the name with markers; each output gets its own, before the versions are added.
   for (const file of await readdir(outDir, { recursive: true })) {
     if (!/\.(?:js|json|webmanifest)$/.test(file) || file.startsWith("vendor/")) continue;
     const source = await readFile(join(outDir, file), "utf8");
@@ -161,7 +161,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   }
   await writeFile(join(outDir, "art.css"), (await Promise.all(artCss.map(f => readFile(join(root, "public/art", f), "utf8")))).join("\n"));
   await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));
-  // Contrato v1 del shell para los módulos: la barra ya pintada, con el nombre visible de esta salida.
+  // Contract v1 of the shell for the modules: the bar already painted, with the visible name of this output.
   await writeFile(join(outDir, "_shell/v1/nav.json"), JSON.stringify({ version: 1, rail: withBase(marcar(rail({ logo, site, matrix }), marca), basePath) }));
   await writeFile(join(outDir, "build-metadata.json"), JSON.stringify({ plugins: plugins.source }));
   await writeFile(join(outDir, "search-index.json"), marcar(JSON.stringify(searchIndex({ apps, extra, guides, site })), marca));
@@ -169,7 +169,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   await writeFile(join(outDir, "guias/videos.json"), JSON.stringify(videosManifest(guides)));
 
   const pages = {
-    // En la raíz, la portada sin sesión; bajo /nexo/ (proxy de Plane) sigue la portada personal.
+    // At the root, the front page with no session; under /nexo/ (Plane's proxy) the personal front page stays.
     "index.html": publicHomePage({ apps, site, logo, symbol }),
     // The new frame behind OIKSYS_BFF_NEW_FRAME (#946): without the flag the BFF does not serve them.
     "next/index.html": framePage({ site, lockup: frameBrand }),
@@ -298,7 +298,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   return { outDir, pages: Object.keys(pages), example: Boolean(news.example) };
 }
 
-// Para el BFF: una salida por nombre visible, dist/oiksys y dist/nexo; el servidor sirve la del ajuste.
+// For the BFF: one output per visible name, dist/oiksys and dist/nexo; the server serves that of the setting.
 export async function buildAll(distDir = join(root, "dist"), options = {}) {
   await rm(distDir, { recursive: true, force: true });
   const results = [];
@@ -307,7 +307,7 @@ export async function buildAll(distDir = join(root, "dist"), options = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  // La copia /nexo/ de Plane es una sola salida; el portal en la raíz lleva las dos.
+  // The /nexo/ copy for Plane is a single output; the portal at the root has both.
   const results = normalizeBasePath(process.env.PORTAL_BASE_PATH ?? "/") === "/" ? await buildAll() : [await build()];
   for (const { outDir, pages, example } of results) console.log(`${pages.length} páginas en ${outDir}${example ? " (noticias de ejemplo)" : ""}`);
 }

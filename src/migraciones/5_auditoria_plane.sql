@@ -1,3 +1,3 @@
--- Auditoría del mapa de identidad (#217): el evento que enlaza una persona con Plane guarda también el UUID
--- de Plane elegido, para reconstruir qué cuenta se vinculó aunque cambie después.
+-- Audit of the identity map (#217): the event that links a person with Plane also keeps the chosen Plane UUID, to
+-- reconstruct which account was linked even if it changes later.
 ALTER TABLE oiksys_identity_audit ADD COLUMN plane_user_id text;

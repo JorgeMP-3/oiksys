@@ -1,14 +1,13 @@
-// El BFF como suscriptor de Eventos (oiksys.eventos.v1, oiksys-app#672, F2 del plan del tejido).
-//
-// - Recibir: POST /internal/eventos/v1/recibir, solo por el listener interno (peer «proxy»; el proxy deja pasar solo a
-//   las ranuras de Eventos) y con la firma de Standard Webhooks de la suscripción (§7 y §8 del contrato). Guarda el
-//   aviso fino (tipo, cliente y su oiksys.ref) y responde 2xx; lo repetido por `webhook-id` y suscripción y lo atrasado por
-//   `secuencia` no tienen efecto.
-// - Enseñar: GET /api/inicio/avisos, con la sesión. El permiso se comprueba al leer, no al recibir: solo salen los
-//   clientes que esa persona puede `leer` en la app del tipo (oiksys.permisos.v1), y nunca un aviso sin cliente.
-//
-// Apagado (OIKSYS_BFF_EVENTOS=0, por defecto) las dos rutas dan 404 y no se escribe nada; solo se poda lo que quedara
-// de cuando estuvo encendido, a los 30 días.
+// The BFF as a subscriber of Eventos (oiksys.eventos.v1, oiksys-app#672).
+// - Receive: POST /internal/eventos/v1/recibir, only through the internal listener (peer «proxy»; the proxy only lets
+//   the slots of Eventos through) and with the Standard Webhooks signature of the subscription (§7 and §8 of the
+//   contract). It stores the thin notice (type, client and its oiksys.ref) and answers 2xx; what is repeated by
+//   `webhook-id` and subscription, and what is late by `secuencia`, have no effect.
+// - Show: GET /api/inicio/avisos, with the session. The permission is checked when reading, not when receiving: only
+//   the clients that person may `leer` in the app of the type come out (oiksys.permisos.v1), and never a notice with no
+//   client.
+// Off (OIKSYS_BFF_EVENTOS=0, by default) both paths give 404 and nothing is written; only what was left from when it
+// was on is pruned, after 30 days.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { CLIENT_ID } from "./clientes.mjs";
 
@@ -18,10 +17,10 @@ export const SECRETOS_SCHEMA = "oiksys.eventos.secretos.v1";
 export const RECIBIR = "/internal/eventos/v1/recibir";
 export const MAX_SOBRE = 16 * 1024;
 export const TOLERANCIA_S = 5 * 60;
-// 30 días: lo mínimo para descartar repetidos (§8.5), más que los ~3 días de reintentos. El Inicio enseña 7.
+// 30 days: the minimum to discard repeated ones (§8.5), more than the ~3 days of retries. Inicio shows 7.
 export const RETENCION_MS = 30 * 24 * 3600 * 1000;
 export const VENTANA_MS = 7 * 24 * 3600 * 1000;
-// La poda por su cuenta, como mucho una vez por hora: así la retención se cumple también con el flag apagado.
+// The pruning by itself, once an hour at most: so the retention is kept with the flag off too.
 export const PODA_CADA_MS = 3600 * 1000;
 export const MAX_GRUPOS = 8;
 const EVENTO_ID = /^ev_[0-9a-hjkmnp-tv-z]{26}$/, SUSCRIPCION = /^[a-z0-9-]{3,64}$/;
@@ -31,16 +30,17 @@ const TIPO = /^[a-z]+(?:_[a-z]+)*\.[a-z]+(?:_[a-z]+)*\.[a-z]+(?:_[a-z]+)*$/;
 const ENTIDAD_ID = /^[a-z]+:[A-Za-z0-9._:-]{1,200}$|^cl_[0-9a-hjkmnp-tv-z]{26}$/;
 
 const fecha = v => typeof v === "string" && FECHA.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z"));
-// Lo que el Inicio sabe enseñar. `app` es la de oiksys.permisos.v1 que gobierna leer el tipo (§11 del contrato);
-// `detalle` copia de `datos` solo lo que se pinta, ya validado. Un tipo que no está aquí se acepta y no se enseña.
-// `suscripcion` ata el tipo a la suscripción del BFF que lo trae (modulos/eventos/suscripciones.toml): llegado por
-// otra, se acepta y no se enseña. Así «bff-inicio-anuncios apagada» no depende solo de que Eventos reparta bien.
+// What Inicio knows how to show. `app` is that of oiksys.permisos.v1 that governs reading the type (§11 of the
+// contract); `detalle` copies from `datos` only what is painted, already validated. A type that is not here is accepted
+// and not shown. `suscripcion` ties the type to the BFF's subscription that brings it
+// (modulos/eventos/suscripciones.toml): if it arrives through another, it is accepted and not shown. So
+// «bff-inicio-anuncios off» does not depend only on Eventos delivering well.
 export const TIPOS = {
   "crm.resultados.actualizados@1": {
     suscripcion: "bff-inicio-crm", app: "crm", titulo: "Resultados del CRM actualizados",
     detalle: d => ({ origen: ["manual", "crmnav"].includes(d?.origen) ? d.origen : null,
       desde: fecha(d?.desde) ? d.desde : null, hasta: fecha(d?.hasta) ? d.hasta : null }),
-    // El CRM aún no tiene una página por cliente: se abre el módulo.
+    // The CRM has no page per client yet: the module is opened.
     enlace: () => "/crm/",
   },
   "anuncios.cliente.hueco_crm_detectado@1": {
@@ -63,7 +63,7 @@ export const APPS = [...new Set(Object.values(TIPOS).map(t => t.app))];
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code, expected: true }); };
 const plain = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
-// Standard Webhooks: el secreto es lo que sigue a `whsec_`, en base64.
+// Standard Webhooks: the secret is what follows `whsec_`, in base64.
 export function clave(secreto) {
   if (typeof secreto !== "string" || !secreto.startsWith("whsec_")) throw new Error("secreto");
   const texto = secreto.slice(6), bytes = Buffer.from(texto, "base64");
@@ -73,7 +73,7 @@ export function clave(secreto) {
 export function firmar(secreto, id, timestamp, cuerpo) {
   return "v1," + createHmac("sha256", clave(secreto)).update(`${id}.${timestamp}.`).update(cuerpo).digest("base64");
 }
-// true si alguna entrada `v1,` de la cabecera coincide con alguno de los secretos (rotación: hasta dos de cada lado).
+// true if some `v1,` entry of the header matches one of the secrets (rotation: up to two on each side).
 export function verificar(secretos, { id, timestamp, firma }, cuerpo, ahoraMs) {
   if (typeof id !== "string" || !/^\d{1,12}$/.test(timestamp ?? "") || typeof firma !== "string" || firma.length > 1024) return false;
   if (Math.abs(Math.floor(ahoraMs / 1000) - Number(timestamp)) > TOLERANCIA_S) return false;
@@ -86,8 +86,9 @@ export function verificar(secretos, { id, timestamp, firma }, cuerpo, ahoraMs) {
   return ok;
 }
 
-// El fichero de secretos del BFF (OIKSYS_BFF_EVENTOS_SECRETOS_FILE, lo pone quien opera el servidor): la misma forma que el de Eventos,
-// solo con las suscripciones cuyo destino es el BFF. Uno o dos `whsec_` de 32 bytes por suscripción.
+// The BFF's file of secrets (OIKSYS_BFF_EVENTOS_SECRETOS_FILE, put by whoever operates the server): the same shape as
+// that of Eventos, only with the subscriptions whose destination is the BFF. One or two `whsec_` of 32 bytes for each
+// subscription.
 export function parseSecretos(texto) {
   const datos = JSON.parse(texto);
   if (!plain(datos) || datos.schema !== SECRETOS_SCHEMA || Object.keys(datos).length !== 2 || !plain(datos.suscripciones)
@@ -102,7 +103,7 @@ export function parseSecretos(texto) {
   return out;
 }
 
-// El sobre (§2): lo que el BFF necesita, comprobado. Lo que no conoce lo ignora (§8.8). null si no vale.
+// The envelope (§2): what the BFF needs, checked. It ignores what it does not know (§8.8). null if it is not valid.
 export function leerSobre(sobre, webhookId) {
   if (!plain(sobre) || sobre.schema_version !== SCHEMA || !EVENTO_ID.test(sobre.id ?? "") || sobre.id !== webhookId) return null;
   if (typeof sobre.tipo !== "string" || !TIPO.test(sobre.tipo) || !Number.isSafeInteger(sobre.version_tipo) || sobre.version_tipo < 1) return null;
@@ -113,27 +114,28 @@ export function leerSobre(sobre, webhookId) {
   if (typeof sobre.ocurrido_en !== "string" || !INSTANTE.test(sobre.ocurrido_en) || Number.isNaN(Date.parse(sobre.ocurrido_en))) return null;
   if (!plain(sobre.datos)) return null;
   const clave_ = `${sobre.tipo}@${sobre.version_tipo}`, tipo = TIPOS[clave_];
-  // oiksys.ref (oiksys.modelo.v1 §4): tipo, id y cliente. Ni nombres ni cifras.
+  // oiksys.ref (oiksys.modelo.v1 §4): type, id and client. No names or figures.
   const ref = { tipo: e.tipo, id: e.id, ...(e.cliente ? { cliente: e.cliente } : {}) };
   return { id: sobre.id, tipo: sobre.tipo, version_tipo: sobre.version_tipo, cliente: e.cliente, ref, entidad_id: e.id,
     secuencia: sobre.secuencia, ocurrido_en: Date.parse(sobre.ocurrido_en),
-    // Se enseña solo un tipo conocido y con cliente: sin cliente no hay permiso que comprobar.
+    // Only a known type with a client is shown: with no client there is no permission to check.
     conocido: Boolean(tipo && e.cliente), detalle: tipo ? tipo.detalle(sobre.datos) : {} };
 }
 
 export class EventosStore {
   constructor(db, permisos, now = Date.now) { this.db = db; this.permisos = permisos; this.now = now; this.podadoEn = -Infinity; }
-  // «guardado», «repetido» (mismo id y suscripción) o «atrasado» (secuencia no mayor que la última de ese tipo y entidad en esa
-  // suscripción). Lo atrasado, lo desconocido y lo que llega por una suscripción que no es la del tipo se guardan sin
-  // enseñar: así un reintento del mismo id también se reconoce.
+  // «guardado», «repetido» (the same id and subscription) or «atrasado» (a sequence not greater than the last one of
+  // that type and entity in that subscription). What is late, unknown or arrives through a subscription that is not
+  // that of the type is stored without being shown: so a retry of the same id is recognized too.
   async recibir(aviso, suscripcion) {
     return this.db.tx(async tx => {
-      // En fila por entidad: dos entregas de la misma entidad no deciden «atrasado» a la vez.
+      // One by one for each entity: two deliveries of the same entity do not decide «atrasado» at the same time.
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.eventos:' || $1 || ':' || $2))", [aviso.tipo, aviso.entidad_id]);
       if ((await tx.query("SELECT 1 FROM eventos_avisos WHERE id=$1 AND suscripcion=$2", [aviso.id, suscripcion])).length) return "repetido";
       let mostrar = aviso.conocido && TIPOS[`${aviso.tipo}@${aviso.version_tipo}`].suscripcion === suscripcion, efecto = "guardado";
       if (aviso.secuencia !== null) {
-        // Solo cuenta lo llegado por la misma suscripción: lo de otra no puede dejar atrasado lo que sí le toca.
+        // Only what arrived through the same subscription counts: that of another cannot make late what does belong to
+        // it.
         const [{ ultima }] = await tx.query(`SELECT max(secuencia) AS ultima FROM eventos_avisos
           WHERE tipo=$1 AND entidad_id=$2 AND suscripcion=$3 AND secuencia IS NOT NULL`, [aviso.tipo, aviso.entidad_id, suscripcion]);
         if (ultima !== null && Number(ultima) >= aviso.secuencia) { mostrar = false; efecto = "atrasado"; }
@@ -144,13 +146,13 @@ export class EventosStore {
         [aviso.id, suscripcion, aviso.tipo, aviso.version_tipo, aviso.cliente, JSON.stringify(aviso.ref), aviso.entidad_id,
           aviso.secuencia, JSON.stringify(aviso.detalle), mostrar, aviso.ocurrido_en, ahora]);
       if (!inserted.length) return "repetido";
-      // Retención corta, en la misma escritura: nada de un temporizador más.
+      // Short retention, in the same write: no further timer.
       await tx.run("DELETE FROM eventos_avisos WHERE recibido_en < $1", [ahora - RETENCION_MS]);
       return efecto;
     });
   }
-  // La retención sin depender de que llegue algo ni del flag: el BFF la llama desde su temporizador (oiksys-app#691).
-  // Filas borradas, o 0 si ya podó hace menos de una hora.
+  // The retention, without depending on something arriving or on the flag: the BFF calls it from its timer
+  // (oiksys-app#691). Deleted rows, or 0 if it pruned less than an hour ago.
   async podar() {
     const ahora = this.now();
     if (ahora - this.podadoEn < PODA_CADA_MS) return 0;
@@ -158,8 +160,8 @@ export class EventosStore {
     this.podadoEn = ahora;
     return borradas;
   }
-  // Los avisos de los 7 últimos días que esta persona puede leer, agrupados por cliente y tipo (el más reciente
-  // manda). El alcance se lee ahora, con oiksys.permisos.v1: quitar un cliente a alguien lo quita de su Inicio ya.
+  // The notices of the last 7 days that this person may read, grouped by client and type (the newest wins). The scope
+  // is read now, with oiksys.permisos.v1: taking a client away from somebody takes it out of their Inicio at once.
   async inicio(personaId) {
     const alcance = new Map();
     // Only consult edit permissions when a visible CRM gap event exists in the window.
@@ -203,9 +205,9 @@ async function cuerpo(req) {
 }
 const header = (req, name) => { const v = req.headers[name]; return typeof v === "string" ? v : undefined; };
 
-// eventos: { secretos: Map<suscripción, [whsec_…]> } o null (apagado: 404). isProxy(req): la conexión viene del peer
-// «proxy». Responde 200 con el efecto; 401 sin firma válida; 400 con un sobre que no cumple. Cualquier otro error, 503:
-// Eventos reintenta y no se pierde nada.
+// eventos: { secretos: Map<subscription, [whsec_…]> } or null (off: 404). isProxy(req): the connection comes from the
+// peer «proxy». It answers 200 with the effect; 401 with no valid signature; 400 with an envelope that does not comply.
+// Any other error, 503: Eventos retries and nothing is lost.
 export function createEventosService({ store, eventos, isProxy, now = Date.now }) {
   return async function handleEventos(req, res) {
     const path = (req.url ?? "").split("?")[0];

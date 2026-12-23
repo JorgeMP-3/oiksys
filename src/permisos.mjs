@@ -1,13 +1,13 @@
-// Permisos de cada persona por aplicación, cliente y acción (oiksys.permisos.v1, oiksys-app#255). El rol es la
-// plantilla y cada persona puede tener excepciones; lo no dado se deniega. Lo consultan el MCP y los módulos por el
-// listener interno del proxy, con su credencial de servicio; cada API de destino vuelve a comprobarlo.
+// Each person's permissions by application, client and action (oiksys.permisos.v1, oiksys-app#255). The role is the
+// template and each person may have exceptions; what is not given is denied. The MCP and the modules ask for them
+// through the internal listener of the proxy, with their service credential; each destination API checks them again.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
 
 export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
-// Catálogo fijo: añadir una app es aditivo dentro de v1. El MCP no tiene áreas propias: lo que un agente puede en P
-// es lo que su persona puede en P y en «mcp».
+// A fixed catalogue: adding an app is additive within v1. The MCP has no areas of its own: what an agent may do in P is
+// what its person may in P and in «mcp».
 export const APPS = [
   { id: "plane", label: "Plane", por_cliente: true },
   { id: "anuncios", label: "Anuncios", por_cliente: true },
@@ -39,8 +39,8 @@ export function scope(appId, clients) {
   const target = app(appId);
   if (!target) return undefined;
   if (clients === "*") return "*";
-  // [] es «quitado» en cualquier app, también en las que no van por cliente (MCP): una excepción que quita se guarda
-  // y deniega; null, en cambio, vuelve a la plantilla (NO APTO de cx4 en 6d087b7).
+  // [] is «taken away» in any app, also in those that are not by client (MCP): an exception that takes away is stored
+  // and denies; null, instead, returns to the template.
   if (Array.isArray(clients) && clients.length === 0) return [];
   if (!target.por_cliente || !Array.isArray(clients) || clients.length > MAX_CLIENTS
     || clients.some(c => typeof c !== "string" || !(UUID.test(c) || CLIENT_ID.test(c)))) return undefined;
@@ -51,19 +51,20 @@ function stored(appId, text) { try { return scope(appId, JSON.parse(text)); } ca
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function put(tree, key, appId, action, value) { ((tree[key] ??= {})[appId] ??= {})[action] = value; }
 
-// El registro de clientes, como lo necesita el puente: cada ID, su estado y todos los proyectos de Plane que ha tenido.
+// The registry of clients, as the bridge needs it: each ID, its state and every Plane project it has had.
 const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history
   FROM oiksys_clients c`;
 
 export class PermisosStore {
-  // roles: el RoleStore, que da el rol vigente de cada persona con la misma foto de la transacción.
+  // roles: the RoleStore, which gives each person's current role with the same snapshot as the transaction.
   constructor(db, matrix, roles, now = Date.now) {
     this.db = db; this.roles = roles; this.now = now;
-    // roles.seen retira por aquí lo sembrado a quien entra por primera vez como invitada (#328).
+    // roles.seen withdraws through here what was seeded for somebody who first signs in as a guest (#328).
     if (roles && !roles.permisos) roles.permisos = this;
     this.editable = matrix.roles.filter(r => r.id !== "client").map(r => ({ id: r.id, label: r.label }));
   }
-  // Filas que ya no valen (rol, app o acción que salieron del catálogo, alcance mal formado) no cuentan: deniegan.
+  // Rows that are no longer valid (a role, app or action that left the catalogue, a badly formed scope) do not count:
+  // they deny.
   async templates(handle = this.db, role = null) {
     const out = {}, rows = await handle.query(`SELECT role, app, action, clients FROM permisos_rol${role ? " WHERE role=$1" : ""}`, role ? [role] : []);
     for (const row of rows) {
@@ -72,9 +73,9 @@ export class PermisosStore {
     }
     return out;
   }
-  // Una excepción que existe pero no se entiende (alcance ilegible tras una migración, una fila puesta a mano) no es
-  // una excepción ausente: deniega ([]) y nunca deja caer a la plantilla del rol (NO APTO de cx4 en 27f6b94). Sale en
-  // `invalid` para que el panel la vea y la pueda reparar.
+  // An exception that exists but cannot be understood (a scope unreadable after a migration, a row put by hand) is not
+  // a missing exception: it denies ([]) and never falls back to the template of the role. It comes out in `invalid` so
+  // that the panel sees it and can repair it.
   async exceptionRows(handle = this.db, userId = null) {
     const tree = {}, invalid = [];
     const rows = await handle.query(`SELECT user_id, app, action, clients FROM permisos_persona WHERE NOT EXISTS (SELECT 1 FROM sonda_principales s WHERE s.id=permisos_persona.user_id)${userId ? " AND user_id=$1" : ""}`, userId ? [userId] : []);
@@ -131,8 +132,8 @@ export class PermisosStore {
     });
   }
 
-  // authorized(tx): el rol vigente del actor, leído otra vez dentro de la transacción (invitado o no, rol, sesión y
-  // ancla OIDC), o null. Es currentActor de src/acceso.mjs.
+  // authorized(tx): the actor's current role, read again inside the transaction (guest or not, role, session and OIDC
+  // anchor), or null. It is currentActor of src/acceso.mjs.
   async update(actor, body, authorized, registro = null) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
     const changes = body?.changes, seen = new Set(), invalid = { status: 400, body: { error: "invalid_permissions" } };
@@ -172,7 +173,7 @@ export class PermisosStore {
       clean.push({ kind: c.kind, subject, app: c.app, action: c.action, clients: value });
     }
     return this.db.tx(async tx => {
-      // El mismo bloqueo que ajustes, roles y acceso: quién administra no cambia a mitad de esta escritura.
+      // The same lock as settings, roles and access: who administers does not change in the middle of this write.
       await this.lock(tx);
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.tool_registry'))");
       for (const c of clean.filter(c => c.herramienta && c.permitido !== null)) {
@@ -182,24 +183,24 @@ export class PermisosStore {
       const targets = clean.filter(c => c.kind === "persona").map(c => c.subject);
       if (targets.length && (await tx.query("SELECT 1 FROM sonda_principales WHERE id = ANY($1)", [targets])).length) return invalid;
       if (!me) return { status: 403, body: { error: "forbidden" } };
-      // Nadie se da permisos a sí mismo: ni sus excepciones ni, si su rol no es admin, su plantilla. Un propietario sí.
+      // Nobody gives permissions to themselves: neither their exceptions nor, if their role is not admin, their
+      // template. An owner may.
       if (!me.is_owner && clean.some(c => c.kind === "persona" ? c.subject === actor.id.toLowerCase() : c.subject === me.role && me.role !== "admin"))
         return { status: 403, body: { error: "own_permissions" } };
-      // Retirar una excepción (clients: null) vale siempre, sea quien sea: borrar no concede nada. Así se puede deshacer
-      // lo sembrado a quien después entró como invitada, o la vuelta de la siembra (#328, NO APTO 3 de cx4 a #524).
-      // Lo que se comprueba es quién recibe una concesión.
+      // Withdrawing an exception (clients: null) is always valid, whoever it is: deleting grants nothing. So what was
+      // seeded for somebody who later signed in as a guest can be undone, or the seeding itself (#328). What is checked
+      // is who receives a grant.
       const people = clean.filter(c => c.kind === "persona" && (c.herramienta ? c.permitido !== null : c.clients !== null)).map(c => c.subject);
       if (people.length) {
         if (await this.roles.membership?.current(tx) === '1') {
           for (const id of people) if (await this.roles.membership.resolve(id, null, tx, true, '1') !== false) return invalid;
         } else {
         const team = new Set((await tx.query("SELECT user_id FROM identities WHERE user_id = ANY($1) AND NOT is_guest FOR SHARE", [people])).map(r => r.user_id));
-        // También quien está vinculado a Plane en el login propio y aún no ha entrado (sin fila en identities): la
-        // siembra de M2 le deja sus excepciones por adelantado. No le valen hasta que entre
-        // como equipo: person() da null sin identities, y si entra como invitado sale como cliente, sin permisos.
-        // Solo si su id de OikSys es su UUID de Plane (las adoptadas): «Entrar con Plane» escribe identities con el UUID
-        // de Plane, así que a quien los tiene distintos (crear + vincular) no le llegaría nunca. Esas, 400 (NO APTO 2 de
-        // cx4 a #524); si las hay, las cubre otro corte (#328).
+        // Also whoever is linked to Plane in the own login and has not signed in yet (no row in identities): the
+        // seeding leaves their exceptions ready. They do not count until the person signs in as team: person() gives
+        // null without identities, and if they sign in as a guest they come out as a client, with no permissions. Only
+        // if their OikSys id is their Plane UUID (the adopted ones): «Entrar con Plane» writes identities with the
+        // Plane UUID, so it would never reach whoever has them different (created and then linked). Those, 400 (#328).
         const pending = people.filter(id => !team.has(id));
         const unseen = pending.length ? new Set((await tx.query(`SELECT u.id FROM oiksys_users u WHERE u.id = ANY($1)
           AND u.status = 'active' AND u.plane_user_id = u.id AND NOT EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id)
@@ -323,7 +324,7 @@ export class PermisosStore {
     }
   }
 
-  // El shell valida el nombre contra el registro publicado; una lectura fallida se propaga a su llamador.
+  // The shell validates the name against the published registry; a failed read propagates to its caller.
   async puedeUsarHerramienta(personaId, nombre, handle = this.db) {
     if (!UUID.test(personaId ?? "") || !UUID.test(nombre ?? "")) return false;
     if (handle === this.db) return this.snapshot(tx => this.puedeUsarHerramienta(personaId, nombre, tx));
@@ -341,16 +342,16 @@ export class PermisosStore {
     return role.permitido;
   }
 
-  // Candado de toda escritura en permisos_*: la versión es el número de filas de permisos_audit, y quien la compara
-  // (update) y quien la sube tienen que ir en fila.
+  // Lock of every write in permisos_*: the version is the number of rows of permisos_audit, and whoever compares it
+  // (update) and whoever raises it have to go one after the other.
   async lock(tx) { await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))"); }
-  // Escribe y audita los cambios ya validados; cada fila de auditoría sube la versión. Solo con el candado tomado.
+  // Writes and audits the changes already validated; each audit row raises the version. Only with the lock taken.
   async write(tx, actorId, clean, templates, exceptions, unreadable) {
       const broken = new Set(unreadable.map(i => [i.user_id, i.app, i.action].join("\u0000")));
       for (const c of clean) {
         const table = c.kind === "rol" ? "permisos_rol" : "permisos_persona", column = c.kind === "rol" ? "role" : "user_id";
         const before = (c.kind === "rol" ? templates : exceptions)[c.subject]?.[c.app]?.[c.action] ?? null;
-        // Una excepción ilegible se reescribe o se borra siempre, aunque lo pedido coincida con lo que hoy deniega.
+        // An unreadable exception is always rewritten or deleted, even if what is asked matches what is denied today.
         if (same(before, c.clients) && !(c.kind === "persona" && broken.has([c.subject, c.app, c.action].join("\u0000")))) continue;
         if (c.clients === null) await tx.run(`DELETE FROM ${table} WHERE ${column}=$1 AND app=$2 AND action=$3`, [c.subject, c.app, c.action]);
         else await tx.run(`INSERT INTO ${table} VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (${column}, app, action)
@@ -361,8 +362,8 @@ export class PermisosStore {
           c.app, c.action, before === null ? null : JSON.stringify(before), c.clients === null ? null : JSON.stringify(c.clients), this.now()]);
       }
   }
-  // Lo sembrado por adelantado a quien entra por primera vez como invitada (#328, NO APTO 3 y 4 de cx4 a #524): se
-  // retira por el mismo camino que un PUT (write, con su auditoría y su versión). Lo llama roles.seen con el candado.
+  // What was seeded in advance for somebody who first signs in as a guest (#328): it is withdrawn in the same way as a
+  // PUT (write, with its audit and its version). roles.seen calls it with the lock.
   async retirarLatentes(tx, userId) {
     const { tree, invalid } = await this.exceptionRows(tx, userId);
     const clean = Object.entries(tree[userId] ?? {}).flatMap(([app, actions]) =>
@@ -374,7 +375,7 @@ export class PermisosStore {
       .map(herramienta => ({ kind: "persona", subject: userId, herramienta, permitido: null })));
   }
 
-  // Permisos efectivos de una persona, con la fuente de cada uno. null: desconocida, dada de baja o invitada.
+  // Effective permissions of a person, with the source of each one. null: unknown, removed or a guest.
   async person(userId, handle = this.db) {
     if (typeof userId !== "string" || !UUID.test(userId)) return null;
     const id = userId.toLowerCase();
@@ -396,7 +397,7 @@ export class PermisosStore {
     const guest = mode === '1' ? await this.roles.membership.resolve(id, null, handle, false, mode) : row ? Boolean(row.is_guest) : null;
     if (guest === null) return null;
     if (guest) return { member_type: "client", role: "client", permisos: {}, sources: {} };
-    // Una baja en el login propio cierra también sus permisos, aunque un módulo aún tenga una aserción suya.
+    // A removal in the own login closes their permissions too, even if a module still has an assertion of theirs.
     if ((await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
     const { role } = await this.roles.effective({ id, is_guest: false }, handle);
     const template = role ? (await this.templates(handle, role))[role] ?? {} : {}, own = (await this.exceptions(handle, id))[id] ?? {};
@@ -405,7 +406,7 @@ export class PermisosStore {
       const fromPerson = own[appId]?.[action], value = fromPerson !== undefined ? fromPerson : template[appId]?.[action];
       if (value === undefined) continue;
       ((sources[appId] ??= {})[action] = fromPerson !== undefined ? "persona" : "rol");
-      // [] es «quitado»: decide, pero no se concede nada.
+      // [] is «taken away»: it decides, but nothing is granted.
       if (value === "*" || value.length) ((permisos[appId] ??= {})[action] = value);
     }
     return { member_type: "team", role: role ?? null, permisos, sources };
@@ -413,8 +414,8 @@ export class PermisosStore {
   async snapshot(callback) {
     return this.db.tx(async tx => { await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"); return callback(tx); });
   }
-  // El descubrimiento distingue una revocación explícita de un alcance ilegible, incluso con catálogo vacío.
-  // Las APIs de permisos conservan su regla existente: una excepción ilegible deniega sin caer al rol.
+  // Discovery tells an explicit revocation from an unreadable scope, even with an empty catalogue. The APIs of
+  // permissions keep their existing rule: an unreadable exception denies without falling back to the role.
   async comprobarCatalogo(userId, tx) {
     const person = await this.person(userId, tx);
     if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
@@ -428,12 +429,12 @@ export class PermisosStore {
     await tx.query(REGISTRY);
     await tx.query("SELECT count(*)::int AS n FROM permisos_cambios");
   }
-  // «¿Puede X hacer A sobre el cliente C en la app P?». Sin cliente, solo con "*". C es un UUID de proyecto de Plane o
-  // un ID de cliente `cl_` (puente del tiempo 1, oiksys-app#297): los dos, y cada elemento de la lista guardada, se
-  // reducen a la clave canónica del registro de clientes (oiksys.client-registry.v1, «Puente de permisos») con
-  // `plane_history`, leído en la misma foto que los permisos. Un `cl_` que no existe deniega, también con "*"; un UUID
-  // que no es de ningún cliente solo coincide consigo mismo, como antes. Con cliente, el registro se lee siempre y
-  // antes que nada: si no se puede, falla (503) aunque la respuesta fuera a ser «no» (NO APTO de cxj en 0849da0).
+  // «May X do A on the client C in the app P?». With no client, only with "*". C is the UUID of a Plane project or a
+  // client ID `cl_` (bridge of time 1, oiksys-app#297): both, and each element of the stored list, are reduced to the
+  // canonical key of the registry of clients (oiksys.client-registry.v1, «Bridge of permissions») with `plane_history`,
+  // read in the same snapshot as the permissions. A `cl_` that does not exist denies, also with "*"; a UUID that is of
+  // no client only matches itself, as before. With a client, the registry is always read, and before anything else: if
+  // it cannot be, it fails (503) even if the answer was going to be «no».
   async check(userId, appId, action, client = null, tx = null) {
     const read = async tx => {
       const index = client === null ? null : registryIndex(await tx.query(REGISTRY));
@@ -445,11 +446,12 @@ export class PermisosStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
-  // «¿Qué clientes puede X ver (o editar…) en la app P?» (oiksys-app#662): los `cl_` de los clientes activos que abre su
-  // alcance, reducido con el puente y el registro leído en la misma foto que los permisos, antes que nada (si no se
-  // puede, 503). Lleva las versiones con las que se redujo: la `revision` del registro y la del alcance efectivo, las
-  // filas de `permisos_cambios` (migración 15), que suben con plantillas, excepciones, asignación de rol y estado de la
-  // persona (NO APTO de cx6 a #664: con la `version` del panel, un cambio de rol o una baja no la movían).
+  // «Which clients may X see (or edit…) in the app P?» (oiksys-app#662): the `cl_` of the active clients that their
+  // scope opens, reduced with the bridge and the registry read in the same snapshot as the permissions, before anything
+  // else (if it cannot be, 503). It carries the versions it was reduced with: the `revision` of the registry and that
+  // of the effective scope, the rows of `permisos_cambios` (migration 15), which go up with templates, exceptions, the
+  // assignment of a role and the state of the person (#664: with the panel's `version`, a change of role or a removal
+  // did not move it).
   async clients(userId, appId, action, tx = null) {
     const read = async tx => {
       const [{ revision }] = await tx.query("SELECT revision FROM oiksys_client_registry"), registry = await tx.query(REGISTRY);
@@ -481,11 +483,11 @@ export class PermisosStore {
   }
 }
 
-// Credenciales de servicio: {nombre: {token_sha256, apps: ["*"] | [app…], scopes?: ["identidad:resolve"],
-// directorio?: "read", jev?: "productor"}}. Solo se guarda el hash. `directorio: "read"` es el alcance de
-// oiksys.directorio.v1 (#446): se da servicio a servicio y `apps: ["*"]` no lo implica. `jev: "productor"` es el de
-// oiksys.jev-lectura.v1 (#634): leer los ajustes de Jev y dejar su estado; con él, `apps` puede ir vacío. Otras claves (client_registry, la de
-// oiksys.client-registry.v1) las lee su propio analizador.
+// Service credentials: {name: {token_sha256, apps: ["*"] | [app…], scopes?: ["identidad:resolve"], directorio?: "read",
+// jev?: "productor"}}. Only the hash is stored. `directorio: "read"` is the scope of oiksys.directorio.v1 (#446): it is
+// given service by service and `apps: ["*"]` does not imply it. `jev: "productor"` is that of oiksys.jev-lectura.v1
+// (#634): reading Jev's settings and leaving its state; with it, `apps` may be empty. Its own parser reads other keys
+// (client_registry, that of oiksys.client-registry.v1).
 export function parseServices(text) {
   const raw = JSON.parse(text), out = new Map();
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Object.keys(raw).length) throw new Error("invalid_permisos_services");
@@ -521,7 +523,7 @@ function send(req, res, body) {
   res.writeHead(200, { ...headers, "content-type": "application/json; charset=utf-8" }).end(text);
 }
 
-// services: el Map de parseServices, o null (API apagada: 404). isProxy(req): la conexión viene del peer «proxy».
+// services: the Map of parseServices, or null (API off: 404). isProxy(req): the connection comes from the peer «proxy».
 export function createPermisosService({ store, services, isProxy }) {
   return async function handlePermisos(req, res) {
     const url = req.url ?? "", path = url.split("?")[0];
@@ -571,7 +573,7 @@ export function createPermisosService({ store, services, isProxy }) {
       const persona = params.get("persona"), agent = params.get("agente"), appId = params.get("app"), action = params.get("accion"), client = params.get("cliente");
       if ((agent === null ? !UUID.test(persona ?? "") : persona !== null || !AGENT_ID.test(agent)) || !app(appId) || !actionsFor(appId).includes(action) || (client !== null && (!(UUID.test(client) || CLIENT_ID.test(client)) || !app(appId).por_cliente)))
         fail(400, "invalid_request");
-      // «clientes» solo tiene sentido en una app por cliente: en el MCP, la pregunta es «comprobar» sin cliente.
+      // «clientes» only makes sense in an app by client: in the MCP, the question is «comprobar» with no client.
       if (list && !app(appId).por_cliente) fail(400, "invalid_request");
       if (!service.apps.includes(appId)) fail(403, "app_forbidden");
       if (agent !== null) return send(req, res, { schema_version: PERMISOS_SCHEMA, ...await store.checkAgent(agent, appId, action, client) }), true;

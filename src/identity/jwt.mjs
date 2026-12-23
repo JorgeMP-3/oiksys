@@ -4,9 +4,9 @@ import { INSTALLATION } from '../installation.mjs';
 export const IDENTITY_ISSUER = INSTALLATION.identityIssuer;
 export const IDENTITY_TYPE = 'oiksys.identity.v1+jwt';
 export const IDENTITY_TTL = 15;
-// Sonda (Tableros #24): una aserción del proceso firmante para que un kit de despliegue compruebe que el JWK que
-// publica el núcleo es el de la clave que el BFF activo tiene cargada. Su audiencia no es la de ningún módulo, no
-// lleva tipo de persona ni roles y dura 5 s: no autoriza nada en ningún sitio.
+// Probe (Tableros #24): an assertion of the signing process so that a deployment kit can check that the JWK published
+// by the core is that of the key the active BFF has loaded. Its audience is that of no module, it carries no type of
+// person or roles and lasts 5 s: it authorizes nothing anywhere.
 export const PROBE_AUDIENCE = 'oiksys-sonda';
 export const PROBE_TTL = 5;
 export const IDENTITY_MODULES = Object.freeze({ anuncios: Object.freeze(['team']), tableros: Object.freeze(['team']), equipo: Object.freeze(['team']), crm: Object.freeze(['team']), issues: Object.freeze(['team']) });

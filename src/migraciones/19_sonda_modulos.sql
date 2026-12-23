@@ -1,4 +1,4 @@
--- Principales efímeros reservados a la sonda; no son personas ni tienen vínculo de login.
+-- Short-lived principals reserved for the probe; they are not people and have no login link.
 CREATE TABLE sonda_principales (
   id text PRIMARY KEY, cliente text NOT NULL REFERENCES oiksys_clients(id),
   concedido boolean NOT NULL, expires bigint NOT NULL
@@ -7,7 +7,7 @@ CREATE TABLE sonda_sesiones (
   id text PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
   principal text NOT NULL REFERENCES sonda_principales(id) ON DELETE CASCADE
 );
--- Un principal reservado nunca se puede convertir en persona ni recibir un rol por otro camino.
+-- A reserved principal can never become a person or receive a role in another way.
 CREATE FUNCTION sonda_impedir_persona() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE persona text;
 BEGIN

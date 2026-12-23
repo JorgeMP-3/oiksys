@@ -1,20 +1,20 @@
-// Ilustración de Plane: el tablero de una campaña. El puntero lleva «Piezas Tiguan» de «En curso» a
-// «Hecho», se posa con su visto bueno y el progreso del proyecto sube. Aquí está todo en su sitio
-// final; la entrada (public/art/plane.js) parte de antes del arrastre.
+// Illustration of Plane: the board of a campaign. The pointer takes «Piezas Tiguan» from «En curso» to «Hecho», it
+// lands with its tick and the progress of the project goes up. Here everything is in its final place; the entrance
+// (public/art/plane.js) starts from before the drag.
 import { art, backdrop, dotsPattern, win, check, cursor, shadowFilter, shadow } from "./elements.mjs";
 
 const COLS = [40, 178, 316], CW = 124, CY = 92;   // columnas: x, ancho y arriba
 const TW = 112, TH = 48;                          // tarjeta de tarea
-const slot = (i) => 120 + i * 56;                 // y de cada hueco de la columna
+const slot = (i) => 120 + i * 56;                 // y of each slot of the column
 
-// Estado de una columna, como en Plane: círculo vacío, a medias o hecho.
+// State of a column, as in Plane: an empty circle, half full or done.
 const status = {
   todo: (cx, cy) => `<circle class="pl-st-todo" cx="${cx}" cy="${cy}" r="5"/>`,
   doing: (cx, cy) => `<circle class="pl-st-doing" cx="${cx}" cy="${cy}" r="5"/><path class="pl-st-half" d="M${cx} ${cy - 2.6}a2.6 2.6 0 0 1 0 5.2z"/>`,
   done: (cx, cy) => `<circle class="pl-st-done" cx="${cx}" cy="${cy}" r="5.6"/><path class="pl-st-mark" d="M${cx - 2.5} ${cy}l1.7 1.7 3.3-3.4"/>`,
 };
 
-// Contador de una columna. Si cambia, van los dos números: el de antes, oculto, sale en la entrada.
+// Counter of a column. If it changes, both numbers are there: the earlier one, hidden, comes out in the entrance.
 const count = (x, now, before = "") => {
   const at = `x="${x + CW - 12}" y="${CY + 17}" text-anchor="end"`;
   return before
@@ -25,7 +25,7 @@ const count = (x, now, before = "") => {
 const column = (x, name, st, counter) => `<rect class="pl-col" x="${x}" y="${CY}" width="${CW}" height="230" rx="10"/>
   ${status[st](x + 14, CY + 13)}<text class="a-text a-text-sm pl-col-t" x="${x + 25}" y="${CY + 17}">${name}</text>${counter}`;
 
-// Tarea: título, etiqueta y responsable. Coordenadas absolutas: la animación solo desplaza su grupo.
+// A task: title, label and assignee. Absolute coordinates: the animation only moves its group.
 const task = (x, y, title, tag, who) => `<g class="pl-task">
   <rect class="pl-card" x="${x}" y="${y}" width="${TW}" height="${TH}" rx="7"/>
   <text class="a-text a-text-sm" x="${x + 10}" y="${y + 19}">${title}</text>
@@ -33,13 +33,13 @@ const task = (x, y, title, tag, who) => `<g class="pl-task">
   <text class="a-text a-text-xs pl-tag-t" x="${x + 16}" y="${y + 37.4}">${tag}</text>
   <circle class="pl-who pl-who-${who}" cx="${x + TW - 15}" cy="${y + 34}" r="6.5"/></g>`;
 
-// La tarea que se arrastra, ya en «Hecho»: sombra al levantarla, borde de selección y visto bueno.
+// The task that is dragged, already in «Hecho»: shadow on lifting it, border of selection and tick.
 const [hx, hy] = [COLS[2] + 6, slot(0)];
 const moved = `<g class="pl-drag"><rect class="pl-lift" x="${hx + 4}" y="${hy + 10}" width="${TW - 8}" height="${TH}" rx="9" filter="url(#art-plane-blur)"/>
   <g class="pl-tilt">${task(hx, hy, "Piezas Tiguan", "Meta", "a")}<rect class="pl-sel" x="${hx - 0.5}" y="${hy - 0.5}" width="${TW + 1}" height="${TH + 1}" rx="7.5"/></g>
   <circle class="pl-halo" cx="${hx + TW - 3}" cy="${hy + 3}" r="7.5"/>${check(hx + TW - 3, hy + 3, 7.5, "pl-ok")}</g>`;
 
-// Progreso del proyecto: anillo que empieza arriba (pathLength 100) y su porcentaje.
+// Progress of the project: a ring that starts at the top (pathLength 100) and its percentage.
 const ring = (cx, cy, r) => `M${cx} ${cy - r}a${r} ${r} 0 1 1 0 ${2 * r}a${r} ${r} 0 1 1 0 ${-2 * r}`;
 
 const body = `${backdrop("plane", { dots: true })}

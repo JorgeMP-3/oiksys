@@ -1,4 +1,4 @@
-// Contrato N1 nexo-oauth-v1: ningún destino lo decide una petición del navegador.
+// Contract nexo-oauth-v1: no request of the browser decides any destination.
 import { INSTALLATION } from "./installation.mjs";
 export const INTERNAL_ORIGIN = "http://plane-mcp:8000";
 export const ISSUER = INSTALLATION.mcp;
@@ -25,7 +25,7 @@ export class OAuthClient {
     this.now = now;
   }
   async request(path, { form, json, accessToken } = {}) {
-    // Lista cerrada. No discovery público, URLs del usuario ni redirects (tampoco internos).
+    // A closed list. No public discovery, URLs of the user or redirects (internal ones neither).
     const target = new URL(path, INTERNAL_ORIGIN);
     const paths = ["/oauth/token", "/oauth/revoke", "/nexo/me", "/nexo/hoy", "/nexo/resultados", "/nexo/estudio", "/nexo/estudio-orientacion", "/nexo/estudio-aporta-ia", "/nexo/paid", "/nexo/recepcion", "/nexo/notificaciones", "/nexo/avisos", "/nexo/plan", "/nexo/planificador", "/nexo/estudio/format-approvals/"];
     if (target.origin !== INTERNAL_ORIGIN || target.hash || target.username || target.password
@@ -38,7 +38,7 @@ export class OAuthClient {
         body: form ? new URLSearchParams(form).toString() : json ? JSON.stringify(json) : undefined,
         redirect: "error", signal: AbortSignal.timeout(20_000) });
     } catch (error) {
-      // Sin conexión establecida la petición no salió: reintentarla es seguro (un refresh no se gastó).
+      // With no connection established the request did not go out: retrying it is safe (a refresh was not spent).
       throw new OAuthError(503, UNSENT.has(error?.cause?.code) ? "upstream_unreachable" : "upstream_unavailable");
     }
     if (response.status >= 300 && response.status < 400) throw new OAuthError(503);

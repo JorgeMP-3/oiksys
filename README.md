@@ -84,7 +84,8 @@ It takes a few minutes and ends with `fail 0`. Some tests are skipped, each with
 With Docker, this starts a PostgreSQL for the tests, runs them all and removes it:
 
 ```sh
-docker run -d --name oiksys-test-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:5433:5432 postgres:18.4-alpine -c max_connections=300
+docker run -d --name oiksys-test-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:5433:5432 \
+  postgres:18.4-alpine -c max_connections=300 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
 OIKSYS_TEST_PG_URL=postgres://postgres:test@127.0.0.1:5433/postgres pnpm test
 docker rm -f oiksys-test-db
 ```

@@ -1,11 +1,11 @@
-// Ida y vuelta del login OIDC, sin HTTP: el enganche en server.mjs (P2/r1047) firma el flujo en su cookie
-// con store.signFlow, como el login de hoy, y llama a estas dos funciones.
+// The round trip of the OIDC sign-in, without HTTP: the hook in server.mjs signs the flow in its cookie with
+// store.signFlow, like the other sign-in, and calls these two functions.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { OidcError } from "./client.mjs";
 
 export const FLOW_TTL = 300_000;
 const token = () => randomBytes(32).toString("base64url");
-// Longitud en bytes, no en caracteres: un state con Unicode no puede llegar a timingSafeEqual con tamaños distintos.
+// Length in bytes, not in characters: a state with Unicode cannot reach timingSafeEqual with different sizes.
 const same = (a, b) => {
   if (typeof a !== "string" || typeof b !== "string") return false;
   const x = Buffer.from(a), y = Buffer.from(b);
@@ -17,8 +17,8 @@ export function startLogin(client, now = Date.now(), reauthenticate = false) {
   return { flow, location: client.authorizationUrl({ ...flow, reauthenticate }) };
 }
 
-// `flow` es el que volvió firmado en la cookie; `params`, los del callback. Un error del IdP o un cancelar
-// se distinguen de un callback falso, y ninguno de los dos crea sesión.
+// `flow` is the one that came back signed in the cookie; `params`, those of the callback. An error of the identity
+// provider or a cancel is told apart from a false callback, and neither creates a session.
 export async function finishLogin(client, flow, params, now = Date.now()) {
   if (!flow || flow.v !== "oidc1" || !Number.isSafeInteger(flow.expires) || flow.expires <= now
       || ["state", "code", "error", "iss"].some(k => params.getAll(k).length > 1)

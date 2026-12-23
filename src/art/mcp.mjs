@@ -1,27 +1,26 @@
-// Ilustración de MCP de Plane: pides algo en tu asistente, el conector (MCP) lleva la llamada a
-// Plane y allí aparece la pieza nueva. El conector, en el centro, es la bisagra de la escena.
+// Illustration of the Plane MCP: you ask your assistant for something, the connector (MCP) takes the call to Plane and
+// the new piece appears there. The connector, in the centre, is the hinge of the scene.
 import { art, backdrop, dotsPattern, win, bar, check, spark } from "./elements.mjs";
 
 const n = (v) => Math.round(v * 10) / 10;
 
-// Bocadillo de chat: esquinas redondas salvo la de abajo a la derecha, más cerrada (lo dices tú).
+// A chat bubble: round corners except the lower right one, tighter (you say it).
 const bubble = (x, y, w, h, r = 12, t = 4) => `<path class="mcp-bubble" d="M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - t}A${t} ${t} 0 0 1 ${x + w - t} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z"/>`;
 
-// Tarjeta de un tablero de Plane: anillo de estado y dos líneas.
+// A card of a Plane board: ring of state and two lines.
 const planeCard = (y, widths, cls = "") => `<g class="mcp-card${cls ? ` ${cls}` : ""}"><rect class="a-surface a-edge" x="324" y="${y}" width="120" height="34" rx="8"/>
   <circle class="mcp-state" cx="335" cy="${y + 12}" r="3.5"/>${bar(344, y + 9, widths[0])}${bar(344, y + 21, widths[1], "a-fill-line mcp-faint")}</g>`;
 
-// Icono de una app sobre una ficha neutra (el de appIcon es amarillo sobre amarillo y, tan
-// pequeño, no se lee).
+// Icon of an app over a neutral card (that of appIcon is yellow over yellow and, so small, cannot be read).
 const tile = (id, cx, cy, size = 26) => `<rect class="mcp-tile" x="${n(cx - size / 2)}" y="${n(cy - size / 2)}" width="${size}" height="${size}" rx="7"/><image href="/brand/apps/${id}.svg" x="${n(cx - size * 0.36)}" y="${n(cy - size * 0.36)}" width="${n(size * 0.72)}" height="${n(size * 0.72)}"/>`;
 
-// Conector: un enchufe con las patas hacia Plane, dentro de su ficha.
+// The connector: a plug with its prongs towards Plane, inside its card.
 const plug = (cx, cy) => `<path class="mcp-glyph" d="M${cx - 5} ${cy - 6}h7a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-7zM${cx + 4.5} ${cy - 3}h4.5M${cx + 4.5} ${cy + 3}h4.5M${cx - 5} ${cy}h-4.5"/>`;
 
-const Y = 138; // la altura del cable: de la llamada en el asistente a la pieza en Plane
+const Y = 138; // the height of the cable: from the call in the assistant to the piece in Plane
 
-// Sombra suave de lo que flota. La de elements.mjs se recorta en piezas bajas y anchas (su
-// región es un 160 % del alto); esta cubre el lienzo entero.
+// A soft shadow for what floats. That of elements.mjs is cut off in low and wide pieces (its region is 160 % of the
+// height); this one covers the whole canvas.
 const shadow = `filter="url(#art-mcp-shadow)"`;
 const shadowDef = `<filter id="art-mcp-shadow" filterUnits="userSpaceOnUse" x="-40" y="-40" width="560" height="380"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1a1a1a" flood-opacity="0.1"/></filter>`;
 

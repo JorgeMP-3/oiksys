@@ -1,4 +1,4 @@
-// Una sesión de sonda solo vale dentro de forward_auth y para sus dos rutas de lectura.
+// A probe session only counts inside forward_auth and for its two read paths.
 import { randomUUID } from 'node:crypto';
 import { CLIENT_ID } from '../clientes.mjs';
 import { SessionStore } from '../session-store.mjs';
@@ -66,7 +66,7 @@ export async function startProbe({ db, key, module, client, file, registry, now 
 async function removePrincipal(tx, id, at, action) {
   const [exists] = await tx.query('SELECT 1 FROM sonda_principales WHERE id=$1', [id]);
   if (!exists) return;
-  // Las fotos de identidad no cuelgan de sessions con cascada: se retiran antes que sus sesiones.
+  // The identity snapshots do not hang from sessions with a cascade: they are withdrawn before their sessions.
   await tx.run('DELETE FROM identity_snapshots WHERE session_id IN (SELECT id FROM sonda_sesiones WHERE principal=$1)', [id]);
   await tx.run('DELETE FROM sessions WHERE id IN (SELECT id FROM sonda_sesiones WHERE principal=$1)', [id]);
   const rows = await tx.query('DELETE FROM permisos_persona WHERE user_id=$1 RETURNING app,action,clients', [id]);

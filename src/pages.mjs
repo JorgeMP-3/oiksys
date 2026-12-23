@@ -1,6 +1,6 @@
-// Páginas del portal v4: portada sin sesión, Aplicaciones, Guías y Noticias, y el bloque
-// «Así funciona NEXO» del Inicio con sesión. Contenido estático (content/) o real (releases):
-// aquí no se inventa nada. El CSP del build prohíbe JS y estilos en línea.
+// Pages of the portal: the front page with no session, Aplicaciones, Guías and Noticias, and the block «Así funciona
+// NEXO» of Inicio with a session. Static content (content/) or real (releases): nothing is invented here. The CSP of
+// the build forbids inline JS and styles.
 import { layout, icon, esc, resolveUrl, hostOf, diagramWide, diagramTall, renderMarkdown, sortNews, GROUPS } from "./render.mjs";
 import { vignettes } from "./vignettes.mjs";
 import { arts } from "./art/index.mjs";
@@ -14,12 +14,12 @@ const pageHead = (title, lead, extra = "") => `<section class="nx-page-head"><di
 const filters = (label, items) => `<div class="nx-filters" role="group" aria-label="${esc(label)}" data-filters>${items.map(([id, name], i) => `<button type="button" data-filter="${esc(id)}" aria-pressed="${i === 0}">${esc(name)}</button>`).join("")}</div>`;
 const doors = (items, cls = "") => `<ul class="nx-explore${cls}">${items.map(([ic, t, p, href]) => `<li><a href="${href}">${icon(ic)}<span><b>${esc(t)}</b><small>${esc(p)}</small></span>${ARROW}</a></li>`).join("")}</ul>`;
 
-// --- Entrada sin sesión --------------------------------------------------------------------------
-// Una sola app (#96): sin sesión solo existe esta página; lo demás pide entrar y vuelve a donde se pidió
-// (public/app.js pasa ese `next` a «Entrar»; el BFF lo valida). Es la entrada animada de #182.
+// --- Sign-in, with no session ---
+// A single app (#96): with no session only this page exists; the rest asks to sign in and returns to where it was asked
+// for (public/app.js passes that `next` to «Entrar»; the BFF validates it). It is the animated entrance of #182.
 export function publicHomePage({ apps, site, logo, symbol }) {
-  // Centrada: el titular arriba y, debajo, la marca con las apps a su alrededor. Animada por
-  // public/nexus.js: cada línea del titular sale de su máscara y el botón no espera.
+  // Centred: the headline above and, below, the brand with the apps around it. Animated by public/nexus.js: each line
+  // of the headline comes out of its mask and the button does not wait.
   const line = (text, cls = "") => `<span class="nx-line${cls}"><span data-entrada-linea>${text}</span></span>`;
   const body = `<section class="hero nx-hero" data-entrada-escena><button class="nx-skip" type="button" data-entrada-saltar>Saltar <kbd>Esc</kbd></button><div class="wrap nx-hero-center">
   <div class="nx-hero-copy"><span class="chip" data-entrada-aparece>Portal del equipo</span>
@@ -35,8 +35,8 @@ export function publicHomePage({ apps, site, logo, symbol }) {
   return layout({ title: site.title, body, logo, apps, site, active: "inicio", team: false });
 }
 
-// --- Aplicaciones -------------------------------------------------------------------------------
-// Cada arista y cada nodo del mapa dicen qué unen, para iluminar una ruta al pasar por ella.
+// --- Aplicaciones ---
+// Each edge and each node of the map say what they join, to light up a route when passing over it.
 const EDGES = {
   wide: ["Meta Ads|Pasarela de Meta", "Pasarela de Meta|Anuncios", "MCP de Plane|Plane", "Claude y ChatGPT|MCP de Plane", "Correo para agentes|Claude y ChatGPT", "Mac del diseñador|MCP de Plane", "ClickUp|Claude y ChatGPT", "ClickUp|MCP de Plane", "MCP de Plane|Grapheus"],
   tall: ["Meta Ads|Pasarela de Meta", "Pasarela de Meta|Anuncios", "MCP de Plane|Plane", "Claude y ChatGPT|MCP de Plane", "Mac del diseñador|MCP de Plane", "Correo para agentes|Claude y ChatGPT", "ClickUp|Claude y ChatGPT", "ClickUp|MCP de Plane"],
@@ -56,7 +56,7 @@ const GROUP_TEXT = { equipo: "Accesos del equipo, cada uno con sus permisos." };
 
 export function applicationArticle(a, n, site, guide) {
   const href = resolveUrl(a.url, site), host = a.host ?? hostOf(href);
-  // La cabecera va antes que la ilustración: en el móvil, primero se ve qué app es.
+  // The header goes before the illustration: on the phone, which app it is comes first.
     return `<article class="nx-app" id="app-${esc(a.id)}" aria-labelledby="app-${esc(a.id)}-t">
   <header class="nx-app-head">${icon(a.id)}<div><h3 id="app-${esc(a.id)}-t">${esc(a.name)}</h3><p>${esc(a.tagline)}${host ? ` <span class="host">${esc(host)}</span>` : ""}</p></div></header>
   <div class="nx-app-art"${arts[a.id] ? ` data-art data-art-src="/art/${esc(a.id)}.js"` : ""}>${arts[a.id] ?? vignettes[a.id] ?? icon(a.id, "lg")}</div>
@@ -73,7 +73,7 @@ export function applicationArticle(a, n, site, guide) {
 
 export function applicationsPage({ apps, extra = [], guides, site, logo, routes }) {
   const all = [...apps, ...extra];
-  // La ficha de Guías de cada app: vídeo si ya está grabado, si no su guion.
+  // The card in Guías of each app: a video if it is already recorded, otherwise its script.
   const guideOf = { plane: "plane", correo: "correo", mcp: "claude", clickup: "clickup", issues: "incidencias" };
   const byId = Object.fromEntries(guides.guides.map((g) => [g.id, g]));
   const body = pageHead("Aplicaciones", "Qué hace cada herramienta, para qué la usamos y cómo se entra. Abajo, el mapa de cómo se conectan.")
@@ -85,13 +85,13 @@ export function applicationsPage({ apps, extra = [], guides, site, logo, routes 
   return layout({ title: `Aplicaciones · ${site.title}`, body: `<div data-art-runner="/art.js">${body}</div>`, logo, apps, site, active: "aplicaciones", head: '<link rel="stylesheet" href="/art.css">' });
 }
 
-// --- Guías --------------------------------------------------------------------------------------
-// El reproductor es el mismo en Guías y en Inicio; el vídeo no se descarga hasta pulsar.
+// --- Guías ---
+// The player is the same in Guías and in Inicio; the video is not downloaded until it is pressed.
 export const PLAYER = `<dialog class="nx-player" aria-labelledby="player-title"><div class="nx-player-box"><header><h2 id="player-title"></h2><button class="nx-icon-btn" type="button" data-player-close aria-label="Cerrar el vídeo">${CLOSE}</button></header><video controls playsinline preload="none"></video><ol class="nx-chapters" data-player-chapters></ol></div></dialog>`;
 export function videosManifest(guides) {
   return Object.fromEntries(guides.guides.filter((g) => g.video).map((g) => [g.id, { title: g.title, src: `guias/video/${g.video}.mp4`, poster: `guias/video/${g.video}.webp`, track: `guias/video/${g.video}.vtt`, chapters: g.chapters, ...(g.captions_burned === true ? { captions_burned: true } : {}) }]));
 }
-// En Guías, cada vídeo va dentro de la sección de su herramienta: un nivel más y sin repetirla.
+// In Guías, each video goes inside the section of its tool: one more level, and without repeating it.
 export function videoCard(g, tools, featured = false, { level = 3, tool = true } = {}) {
   const soon = !g.video;
   const art = soon
@@ -109,7 +109,7 @@ const count = (list) => {
 };
 export function guidesPage({ apps, guides, site, logo }) {
   const [featured, ...rest] = guides.guides;
-  // Una sección por herramienta, en el orden de los filtros; en el móvil, cada una es una fila que se desliza.
+  // One section per tool, in the order of the filters; on the phone, each one is a row that slides.
   const groups = Object.entries(guides.tools).map(([tool, name]) => [tool, name, rest.filter((g) => g.tool === tool)]).filter(([, , list]) => list.length);
   const body = pageHead("Guías", "Vídeos cortos de cómo se usa cada herramienta, grabados por el equipo, y las guías escritas para conectar tu asistente.",
     filters("Filtrar por herramienta", [["all", "Todas"], ...Object.entries(guides.tools)]))
@@ -120,7 +120,7 @@ export function guidesPage({ apps, guides, site, logo }) {
   return layout({ title: `Guías · ${site.title}`, body, logo, apps, site, active: "guias" });
 }
 
-// --- Noticias: las releases de GitHub, tal cual. Sin releases leídas, un estado vacío. ------------
+// --- Noticias: the GitHub releases, as they are. With no releases read, an empty state. ---
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export function newsroomPage({ apps, news, site, logo }) {
   const items = news.example ? [] : sortNews(news.items);
@@ -142,7 +142,7 @@ export function newsroomPage({ apps, news, site, logo }) {
   return layout({ title: `Noticias · ${site.title}`, body, logo, apps, site, active: "noticias" });
 }
 
-// --- «Así funciona NEXO» en el Inicio con sesión ----------------------------------------------
+// --- «Así funciona NEXO» in Inicio with a session ---
 export function introBlock(guides) {
   const v = guides.guides.find((g) => g.id === "nexo");
   if (!v?.video) return "";
@@ -154,7 +154,7 @@ export function introBlock(guides) {
 </aside>`;
 }
 
-// Índice del buscador (Ctrl K): apps, páginas y guías. Rutas sin base; el cliente añade la suya.
+// Index of the search box (Ctrl K): apps, pages and guides. Paths with no base; the client adds its own.
 export function searchIndex({ apps, extra = [], guides, site }) {
   return [
     ...[...apps, ...extra].map((a) => ({ kind: "App", name: a.name, text: a.tagline, href: resolveUrl(a.url, site), icon: a.id })),

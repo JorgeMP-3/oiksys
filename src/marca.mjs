@@ -1,24 +1,22 @@
-// Nombre visible del producto (oiksys#10): OikSys o Nexo, según un ajuste de Plane. Lo que ve una persona
-// se escribe con {marca} («Nexo» hoy) o {MARCA} («NEXO» hoy) y el build saca una salida por nombre.
+// Visible name of the product (oiksys#10): OikSys or Nexo, by a setting of Plane. What a person sees is written with
+// {marca} («Nexo» today) or {MARCA} («NEXO» today) and the build makes one output per name.
 import { INTERNAL_ORIGIN } from "./oauth-client.mjs";
 import { companyText } from "./installation.mjs";
 
 export const NOMBRES = ["OikSys", "Nexo"];
 export const POR_DEFECTO = "OikSys";
-export const TTL = 30_000; // El MCP guarda el nombre otros 30 s: un cambio llega en menos de un minuto.
+export const TTL = 30_000; // The MCP keeps the name for 30 s more: a change arrives in less than a minute.
 
 export const carpeta = nombre => nombre.toLowerCase();
 
-/** El texto con el nombre puesto: {marca} tal cual, {MARCA} en mayúsculas. */
+/** The text with the name in place: {marca} as it is, {MARCA} in capitals. */
 export function marcar(text, nombre) {
   if (!NOMBRES.includes(nombre)) throw new Error("Nombre visible desconocido: " + nombre);
   return companyText(text).replaceAll("{marca}", nombre).replaceAll("{MARCA}", nombre.toUpperCase());
 }
 
-/**
- * El nombre que da Plane a través del MCP (GET plane-mcp:8000/marca), leído como mucho una vez cada TTL (30 s).
- * Si no responde o responde otra cosa, POR_DEFECTO durante ese TTL.
- */
+/** The name that Plane gives through the MCP (GET plane-mcp:8000/marca), read at most once every TTL (30 s). If it does
+    not answer, or answers something else, POR_DEFECTO during that TTL. */
 export function nombreVisible({ fetchImpl = fetch, now = Date.now } = {}) {
   let cached = null;
   let pending = null;
@@ -28,7 +26,7 @@ export function nombreVisible({ fetchImpl = fetch, now = Date.now } = {}) {
       const response = await fetchImpl(`${INTERNAL_ORIGIN}/marca`, { redirect: "error", headers: {}, signal: AbortSignal.timeout(3000) });
       const given = response.ok ? (await response.json())?.nombre : null;
       if (NOMBRES.includes(given)) nombre = given;
-    } catch { /* El MCP no responde: el nombre por defecto. */ }
+    } catch { /* The MCP does not answer: the default name. */ }
     cached = { nombre, at: now() };
     return nombre;
   }

@@ -1,4 +1,4 @@
-// Puente temporal M2: el UUID de Plane no es la identidad de OikSys.
+// Temporary bridge: the Plane UUID is not the OikSys identity.
 import { authenticatedService } from '../permisos.mjs';
 import { UUID } from '../roles.mjs';
 

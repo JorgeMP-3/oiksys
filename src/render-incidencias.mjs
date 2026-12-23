@@ -1,10 +1,10 @@
 import { esc, layout } from "./render.mjs";
 
-// Incidencias dentro de NEXO: misma cabecera, tema y marca que el resto del portal. La página es
-// estática; public/incidencias.js lee y escribe con la API del módulo `issues` (/api/issues/*), que recibe la
-// identidad del shell por el proxy (I1, #280). Sin sesión de {marca}, «Entrar» lleva a la entrada del shell.
-// Todo lo que depende de la sesión se pinta dentro de [data-ix], que reserva el alto: CLS 0.
-// `entry` is where «Entrar» goes when the session has ended and `home` where «Ir a Inicio» goes.
+// Incidencias inside NEXO: the same header, theme and brand as the rest of the portal. The page is static;
+// public/incidencias.js reads and writes with the API of the module `issues` (/api/issues/*), which receives the
+// identity of the shell through the proxy (#280). With no session of {marca}, «Entrar» leads to the sign-in of the
+// shell. Everything that depends on the session is painted inside [data-ix], which reserves the height: CLS 0. `entry`
+// is where «Entrar» goes when the session has ended and `home` where «Ir a Inicio» goes.
 const incidenciasBody = ({ entry, home, projects }) => `<section class="ix-head"><div class="wrap"><header class="ox-ph"><div><p class="ox-eyebrow">Portal</p><h1 class="ox-h1">Incidencias</h1><p class="ox-lede">Pide algo en un proyecto y consulta las incidencias que te han compartido.</p></div></header></div></section>
 <section class="section soft ix" aria-busy="true" data-ix data-projects="${esc(JSON.stringify(projects))}" data-state="loading"><div class="wrap">
 <p class="ix-status" role="status" data-ix-status>Comprobando tu acceso a Incidencias…</p>

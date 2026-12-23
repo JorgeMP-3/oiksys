@@ -1,24 +1,24 @@
-// Portada sin sesión: NEXO en el centro y las aplicaciones a su alrededor, unidas por haces finos por
-// los que viaja la luz. El símbolo es el de simbolo-nexo.svg (anillo y dos ondas), sin redibujar.
-// Hay dos escenarios del mismo dibujo, ancho (escritorio) y alto (móvil); el CSS enseña uno. El SVG
-// se pinta en su estado final: así se ve sin JavaScript, con movimiento reducido o ya visto.
-// public/nexus.js (GSAP) lo hace entrar, una vez por sesión del navegador.
+// Front page with no session: NEXO in the centre and the applications around it, joined by thin beams where the light
+// travels. The symbol is that of simbolo-nexo.svg (ring and two waves), not redrawn. There are two stages of the same
+// drawing, wide (desktop) and tall (phone); the CSS shows one. The SVG is painted in its final state: so it is seen
+// with no JavaScript, with reduced motion or once already seen. public/nexus.js (GSAP) brings it in, once per browser
+// session.
 import { esc } from "./render.mjs";
 
-// De izquierda a derecha: lo que vive dentro de Plane, el equipo en el centro, lo del asistente de IA.
+// From left to right: what lives inside Plane, the team in the centre, what belongs to the AI assistant.
 const ORDER = ["plane", "anuncios", "crm", "tableros", "administracion", "correo", "mcp"];
 const ARC = [180, 148, 114, 90, 66, 32, 0];
 const LAYOUTS = {
-  // En el ancho, las apps forman un arco bajo NEXO.
+  // On the wide one, the apps form an arc under NEXO.
   wide: { W: 1200, H: 460, C: [600, 165], hub: 112, halo: 146, symbol: 158, tile: 68, labels: true,
     at: (i) => [600 + 440 * Math.cos((ARC[i] * Math.PI) / 180), 165 + 225 * Math.sin((ARC[i] * Math.PI) / 180)] },
-  // En el móvil, cuatro encima y tres debajo.
+  // On the phone, four above and three below.
   tall: { W: 380, H: 600, C: [190, 300], hub: 74, halo: 96, symbol: 98, tile: 56, labels: false,
     at: (i) => (i < 4 ? [55 + i * 90, 58] : [80 + (i - 4) * 110, 542]) },
 };
 const r1 = (n) => Math.round(n * 10) / 10;
 
-// Los trazos del símbolo: el anillo y las dos ondas.
+// The strokes of the symbol: the ring and the two waves.
 export function symbolParts(svg) {
   const d = /fill="#FBBE0A"[^>]*\sd="([^"]*)"/.exec(svg)?.[1];
   const sub = d?.split(/(?=M)/).map((s) => s.trim()).filter(Boolean) ?? [];
@@ -26,7 +26,7 @@ export function symbolParts(svg) {
   return { ring: sub[0], waves: [sub[1], sub[2]] };
 }
 
-// Un haz de la app al halo de NEXO: sale recto de la app y entra en el halo en dirección al centro.
+// A beam from the app to the halo of NEXO: it leaves the app straight and enters the halo towards the centre.
 function beam(node, { C, halo, tile }) {
   const dx = C[0] - node[0], dy = C[1] - node[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
   const s = [node[0] + ux * (tile / 2 + 6), node[1] + uy * (tile / 2 + 6)], e = [C[0] - ux * halo, C[1] - uy * halo];

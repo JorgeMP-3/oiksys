@@ -1,14 +1,11 @@
-// oiksys.directorio.v1 (oiksys-app#446, contrato en docs/contracts/oiksys-directorio-v1.md): a quién le llega el
-// correo de un módulo. Las personas del equipo a las que oiksys.permisos.v1 da una acción sobre al menos un cliente,
-// con su alcance efectivo y el correo verificado de su vínculo nativo. Solo por el listener interno, a un servicio
-// con credencial y alcance `directorio: "read"`.
-//
-// Además, `nombres` (#466): solo el nombre visible de esas personas, sin correo ni alcance, para que un módulo diga
-// quién escribió algo (los comentarios de Anuncios guardan solo el ID de OikSys del autor).
-//
-// Datos personales: el correo solo sale en el cuerpo de un 200 de `destinatarios` a ese servicio. Este módulo no
-// escribe en ningún registro, y un error responde solo con su código: nunca con la dirección ni con el mensaje de la
-// base.
+// oiksys.directorio.v1 (oiksys-app#446, contract in docs/contracts/oiksys-directorio-v1.md): who receives the mail of a
+// module. The people of the team to whom oiksys.permisos.v1 gives an action on at least one client, with their
+// effective scope and the verified address of their native link. Only through the internal listener, to a service with
+// a credential and the scope `directorio: "read"`. Also `nombres` (#466): only the visible name of those people, with
+// no address or scope, so that a module can say who wrote something (the comments of Anuncios keep only the author's
+// OikSys ID). Personal data: the address only comes out in the body of a 200 of `destinatarios` to that service. This
+// module writes to no log, and an error answers only with its code: never with the address or the message of the
+// database.
 import { createHash } from "node:crypto";
 import { APPS, ACTIONS, authenticatedService } from "./permisos.mjs";
 
@@ -16,8 +13,8 @@ export const DIRECTORIO_SCHEMA = "oiksys.directorio.v1";
 const PREFIX = "/internal/directorio/v1/", PATH = PREFIX + "destinatarios", NOMBRES = PREFIX + "nombres";
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code, expected: true }); };
 
-// El correo del vínculo nativo de cada persona activa: solo el del emisor del login propio, nunca de otro vínculo.
-// La clave es el ID de OikSys (oiksys_users.id), el mismo que lleva la sesión OIDC y el `sub` de identity.v1.
+// The address of each active person's native link: only that of the issuer of the own login, never of another link. The
+// key is the OikSys ID (oiksys_users.id), the same one in the OIDC session and in the `sub` of identity.v1.
 async function emails(tx, issuer) {
   if (!issuer) return new Map();
   const rows = await tx.query(`SELECT u.id, i.email FROM oiksys_users u JOIN oiksys_identities i ON i.user_id = u.id
@@ -25,14 +22,14 @@ async function emails(tx, issuer) {
   return new Map(rows.map(row => [row.id, row.email]));
 }
 
-// La lista, de una sola foto (la de permisos.v1). `store` es el PermisosStore: la resolución por persona es la misma
-// que da /internal/permisos/v1/personas, así que una excepción por persona cambia `clientes` aquí también.
+// The list, from a single snapshot (that of permisos.v1). `store` is the PermisosStore: the resolution by person is the
+// one that /internal/permisos/v1/personas gives, so an exception of a person changes `clientes` here too.
 export async function destinatarios(store, tx, appId, action, issuer) {
   const team = await tx.query(await store.roles.membership?.current(tx) === '1' ? "SELECT user_id, name FROM identities ORDER BY user_id" : "SELECT user_id, name FROM identities WHERE NOT is_guest ORDER BY user_id");
   const correo = await emails(tx, issuer), personas = [], sinCorreo = [];
   for (const row of team) {
     const found = await store.person(row.user_id, tx);
-    // null: dada de baja o desconocida; «client»: invitado. Ninguno sale.
+    // null: removed or unknown; «client»: a guest. Neither comes out.
     if (found?.member_type !== "team") continue;
     const clientes = found.permisos[appId]?.[action];
     if (clientes === undefined) continue;
@@ -44,10 +41,11 @@ export async function destinatarios(store, tx, appId, action, issuer) {
   return { schema_version: DIRECTORIO_SCHEMA, app: appId, accion: action, personas, sin_correo: sinCorreo };
 }
 
-// Los nombres de las personas del equipo a las que permisos.v1 da alguna acción de esa app, sobre al menos un cliente:
-// las mismas que podrían salir en `destinatarios` con alguna acción, sin correo ni alcance. Sin login propio también
-// salen (el nombre no depende del correo). El nombre va recortado; quien no tiene uno que mostrar (vacío, solo espacios
-// o con `@`, que sería un correo) no sale, y el módulo lo trata como sin nombre (NO APTO de #509 a e530372).
+// The names of the people of the team to whom permisos.v1 gives some action of that app on at least one client: the
+// same who could come out in `destinatarios` with some action, with no address or scope. They come out without the own
+// login too (the name does not depend on the address). The name is trimmed; whoever has none to show (empty, only
+// spaces or with `@`, which would be an address) does not come out, and the module treats them as having no name
+// (#509).
 export async function nombres(store, tx, appId) {
   const team = await tx.query(await store.roles.membership?.current(tx) === '1' ? "SELECT user_id, name FROM identities ORDER BY user_id" : "SELECT user_id, name FROM identities WHERE NOT is_guest ORDER BY user_id");
   const personas = [];
@@ -61,8 +59,8 @@ export async function nombres(store, tx, appId) {
   return { schema_version: DIRECTORIO_SCHEMA, app: appId, personas };
 }
 
-// services: el Map de parseServices, o null (API apagada: 404). isProxy(req): la conexión viene del peer «proxy».
-// issuer(): el emisor del login propio configurado, o null (sin login propio, nadie tiene correo).
+// services: the Map of parseServices, or null (API off: 404). isProxy(req): the connection comes from the peer «proxy».
+// issuer(): the issuer of the own login configured, or null (without the own login, nobody has an address).
 export function createDirectorioService({ store, services, isProxy, issuer = () => null }) {
   return async function handleDirectorio(req, res) {
     const url = req.url ?? "", path = url.split("?")[0];
@@ -89,7 +87,8 @@ export function createDirectorioService({ store, services, isProxy, issuer = () 
       if (req.headers["if-none-match"] === etag) res.writeHead(304, headers).end();
       else res.writeHead(200, { ...headers, "content-type": "application/json; charset=utf-8" }).end(text);
     } catch (error) {
-      // Lo que no es un error previsto (la base, un fallo de la resolución) es 503: nunca una lista vieja ni vacía.
+      // Whatever is not an expected error (the database, a failure of the resolution) is 503: never an old or an empty
+      // list.
       const status = error?.expected === true ? error.status : 503;
       if (!res.headersSent) res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" })
         .end(JSON.stringify({ error: { code: status === 503 ? "unavailable" : error.code } }));

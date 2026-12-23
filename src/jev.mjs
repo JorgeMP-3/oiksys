@@ -1,12 +1,11 @@
-// La lectura de Jev del productor del host (oiksys.jev-lectura.v1, #634; contrato en docs/contracts/oiksys-jev-lectura-v1.md).
-//
-// - Ajustes: los interruptores de imágenes y fotogramas son ajustes del BFF (oiksys.config.v1, grupo «jev»), con su
-//   auditoría. El productor los lee al empezar cada pasada con GET /internal/jev/v1/ajustes.
-// - Estado: al acabar, el productor deja una foto de agregados (gasto, techos y el último resultado) con
-//   PUT /internal/jev/v1/estado. Es telemetría: se sustituye entera, no se audita y no puede cambiar ningún ajuste.
-//
-// Las dos rutas, solo por el listener interno (peer «proxy») y con una credencial de servicio con `jev: "productor"`.
-// El panel lee el estado con GET /api/admin/jev, solo quien administra.
+// Jev's reading by the host's producer (oiksys.jev-lectura.v1, #634; contract in
+// docs/contracts/oiksys-jev-lectura-v1.md).
+// - Settings: the switches of images and frames are settings of the BFF (oiksys.config.v1, group «jev»), with their
+//   audit. The producer reads them when each pass starts, with GET /internal/jev/v1/ajustes.
+// - State: when it ends, the producer leaves a snapshot of totals (spending, limits and the last result) with PUT
+//   /internal/jev/v1/estado. It is telemetry: it is replaced whole, is not audited and cannot change any setting.
+// Both paths, only through the internal listener (peer «proxy») and with a service credential with `jev: "productor"`.
+// The panel reads the state with GET /api/admin/jev, only whoever administers.
 export const JEV_SCHEMA = "oiksys.jev-lectura.v1";
 export const ESTADO_SCHEMA = "oiksys.jev-estado.v1";
 export const FRESCURA_MS = 26 * 3600 * 1000;
@@ -14,11 +13,11 @@ export const MAX_BYTES = 4096;
 const FUTURO_MS = 5 * 60 * 1000;
 const PREFIX = "/internal/jev/v1/", AJUSTES = PREFIX + "ajustes", ESTADO = PREFIX + "estado";
 
-// Cerrados: un presupuesto o un experimento nuevo se añade aquí (y en el contrato) antes de que el productor lo mande.
+// Closed lists: a new budget or experiment is added here (and in the contract) before the producer sends it.
 export const PRESUPUESTOS = ["mensual", "visual_mensual", "visual_diario"];
 export const EXPERIMENTOS = ["fotogramas"];
 const RESULTADOS = ["ok", "aviso", "budget_exhausted"], ORIGENES = ["bff", "ultimo_bueno", "config_json"];
-// Nano-USD: enteros exactos. 10^12 son 1.000 USD, muy por encima de cualquier techo.
+// Nano-USD: exact integers. 10^12 are 1,000 USD, far above any limit.
 const NANO_MAX = 10 ** 12;
 
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code, expected: true }); };
@@ -26,7 +25,7 @@ const plain = value => value !== null && typeof value === "object" && !Array.isA
 const exactKeys = (value, keys) => plain(value) && Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));
 const nano = value => Number.isSafeInteger(value) && value >= 0 && value <= NANO_MAX;
 const count = (value, max = 1000) => Number.isSafeInteger(value) && value >= 0 && value <= max;
-// Fecha ISO con zona: la que escribe `date -Is` o Python con isoformat().
+// An ISO date with a zone: the one written by `date -Is` or by Python with isoformat().
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function lista(value, ids, keys, check) {
@@ -39,7 +38,8 @@ function lista(value, ids, keys, check) {
   return true;
 }
 
-// El documento entero, o null si no cumple. `now` acota generado_en: ni del futuro ni más viejo que la frescura.
+// The whole document, or null if it does not comply. `now` bounds generado_en: neither in the future nor older than the
+// freshness.
 export function validEstado(doc, now) {
   if (!exactKeys(doc, ["schema_version", "generado_en", "pasada", "ajustes", "presupuestos", "experimentos", "resultado"])) return null;
   if (doc.schema_version !== ESTADO_SCHEMA || typeof doc.generado_en !== "string" || !ISO.test(doc.generado_en)) return null;
@@ -67,7 +67,7 @@ async function body(req) {
 
 export class JevStore {
   constructor(db, settings, now = Date.now) { this.db = db; this.settings = settings; this.now = now; }
-  // Lo que lee el productor: los dos interruptores vigentes y la versión de los ajustes, de la misma foto.
+  // What the producer reads: the two switches in force and the version of the settings, from the same snapshot.
   async ajustes() {
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
@@ -83,7 +83,7 @@ export class JevStore {
       ON CONFLICT (id) DO UPDATE SET documento = excluded.documento, recibido_en = excluded.recibido_en`, [JSON.stringify(doc), recibido]);
     return { schema_version: "oiksys.jev-recibo.v1", recibido_en: recibido };
   }
-  // Para el panel. Con más de 26 h, o sin estado, no salen cifras: solo cuándo fue el último.
+  // For the panel. After more than 26 h, or with no state, no figures come out: only when the last one was.
   async read(actor) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
     const [row] = await this.db.query("SELECT documento, recibido_en FROM jev_estado WHERE id = 1");
@@ -96,7 +96,7 @@ export class JevStore {
   }
 }
 
-// services: el Map de parseServices, o null (API apagada: 404). isProxy(req): la conexión viene del peer «proxy».
+// services: the Map of parseServices, or null (API off: 404). isProxy(req): the connection comes from the peer «proxy».
 export function createJevService({ store, services, isProxy, authenticate }) {
   return async function handleJev(req, res) {
     const path = (req.url ?? "").split("?")[0];
@@ -116,7 +116,7 @@ export function createJevService({ store, services, isProxy, authenticate }) {
       const result = route === "GET" ? await store.ajustes() : await store.guardar(await body(req));
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }).end(JSON.stringify(result));
     } catch (error) {
-      // Lo que no es un error previsto (la base) es 503: el productor cae a lo último bueno.
+      // Whatever is not an expected error (the database) is 503: the producer falls back to the last good answer.
       const status = error?.expected === true ? error.status : 503;
       if (!res.headersSent) res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" })
         .end(JSON.stringify({ error: { code: status === 503 ? "unavailable" : error.code } }));

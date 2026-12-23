@@ -1329,7 +1329,8 @@ test("CSP: tras 413, 415 o 429 el BFF corta la conexión y no sigue leyendo un c
     let text = "", closed = false, sentAfter = 0;
     socket.on("data", chunk => { text += chunk; });
     socket.on("error", () => {});
-    const done = once(socket, "close").then(() => { closed = true; });
+    // Not events.once: it rejects when the connection is cut with a reset, which is one of the ways to close it.
+    const done = new Promise(resolve => socket.once("close", () => { closed = true; resolve(); }));
     const chunk = n => `${n.toString(16)}\r\n${"x".repeat(n)}\r\n`;
     socket.write(`POST /api/bff/v1/csp-informes HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: ${type}\r\nTransfer-Encoding: chunked\r\n\r\n` + chunk(first));
     for (let i = 0; i < 200 && !closed; i++) {

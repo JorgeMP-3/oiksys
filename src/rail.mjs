@@ -1,18 +1,17 @@
-// Barra lateral de {MARCA} (propuesta de Luciano): General, Departamentos y Portal, plegable y con cajón
-// en el móvil. Es la misma en el shell, en las páginas del equipo y en los módulos, que la reciben ya
-// pintada en /_shell/v1/nav.json. Conserva los ganchos de la cabecera anterior (data-chrome,
-// data-section, data-user-*, data-logout, data-menu-toggle…), que usan chrome.js, shell.js y nexo-ui.js.
-// Las secciones (todo lo que depende del rol) esperan ocultas y su bloque aparece entero de una vez;
-// Portal y la cuenta, que no dependen del rol, van anclados abajo. Así saber el rol no desplaza nada.
-// En el móvil (#442) la barra plegada dice en qué sección estás ([data-rail-here], lo rellena chrome.js). Plegada o en
-// tableta, «Mi perfil», «Salir» y «Entrar» quedan como iconos con su nombre: antes desaparecían.
-// Las secciones «soon» de content/roles.json no se pintan (#420): salen solas cuando cambie su status.
+// Side bar of {MARCA}: General, Departamentos and Portal, which folds and has a drawer on the phone. It is the same in
+// the shell, in the pages of the team and in the modules, which receive it already painted in /_shell/v1/nav.json. It
+// keeps the hooks of the earlier header (data-chrome, data-section, data-user-*, data-logout, data-menu-toggle…), used
+// by chrome.js, shell.js and nexo-ui.js. The sections (everything that depends on the role) wait hidden and their block
+// appears whole at once; Portal and the account, which do not depend on the role, are anchored below. So knowing the
+// role moves nothing. On the phone (#442) the folded bar says which section you are in ([data-rail-here], filled in by
+// chrome.js). Folded or on a tablet, «Mi perfil», «Salir» and «Entrar» stay as icons with their name. The «soon»
+// sections of content/roles.json are not painted (#420): they come out by themselves when their status changes.
 import ROLES from "../content/roles.json" with { type: "json" };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const svg = (paths) => `<svg class="ox-ic" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 
-// Trazo de 1,7 sobre 24 × 24, como los iconos de la propuesta; color con currentColor.
+// A stroke of 1.7 over 24 × 24; colour with currentColor.
 export const ICONS = {
   home: '<path d="M4 11 12 4.5 20 11"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
   plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13h3v3h-3zM14 13.5h3M14 16.5h3"/>',
@@ -47,11 +46,11 @@ export const GROUPS = [["general", "General"], ["departments", "Departamentos"],
 
 /**
  * @param {object} o
- * @param {string} o.logo   SVG del logo, ya leído en el build.
- * @param {object} o.site   content/site.json (issuesEnabled).
- * @param {string} [o.active]  clave de la página del portal que está abierta.
- * @param {boolean} [o.shell]  true en el shell: las secciones se abren por ancla, sin recargar.
- * @param {object} [o.matrix]  content/roles.json.
+ * @param {string} o.logo SVG of the logo, already read in the build.
+ * @param {object} o.site site.json of the installation (issuesEnabled).
+ * @param {string} [o.active] key of the portal's page that is open.
+ * @param {boolean} [o.shell] true in the shell: the sections open by anchor, without reloading.
+ * @param {object} [o.matrix] content/roles.json.
  */
 export function rail({ logo, site, active = "", shell = false, matrix = ROLES }) {
   const at = shell ? "#" : "/#";
@@ -85,8 +84,8 @@ export function rail({ logo, site, active = "", shell = false, matrix = ROLES })
 </aside>`;
 }
 
-// Lo que sirve el proxy cuando un módulo no responde (handle_errors de /<módulo>/*): la barra de
-// siempre y el aviso, sin JavaScript propio. «Reintentar» vuelve a pedir el módulo.
+// What the proxy serves when a module does not answer (handle_errors of /<module>/*): the usual bar and the notice,
+// with no JavaScript of its own. «Reintentar» asks for the module again.
 export function unavailableBody(section, site) {
   return `<section class="ox-down" aria-labelledby="ox-down-title">
 <h1 id="ox-down-title">${esc(section.label)} no está disponible ahora</h1>

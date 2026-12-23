@@ -2,7 +2,7 @@ import { esc, icon, layout } from "./render.mjs";
 import { PLAYER, videoCard } from "./pages.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 
-// Recomendaciones de aprendizaje, no permisos: se conservan los de cada herramienta.
+// Recommendations to learn, not permissions: those of each tool stay.
 export function welcomeForRole(role, { apps, guides, matrix, site }) {
   if (!role || role === "client" || !matrix.roles.some(r => r.id === role)) return { tools: [], videos: [] };
   const creators = ["admin", "management", "studio"].includes(role);
@@ -37,7 +37,7 @@ ${entry.pending.length ? `<p class="shell-small">Próximamente en tu Mac</p><ul 
 <h${heading}>Plugins en tu Mac</h${heading}>${pluginsList}
 <h${heading}>Vídeos para empezar</h${heading}><div class="nx-vgrid">${featured.map(card).join("")}</div>
 <p><a class="more" href="/bienvenida/">Ver tu bienvenida completa</a></p></template>`;
-    // La página completa son tres pasos que se marcan; los demás vídeos del rol siguen aquí, plegados.
+    // The whole page is three steps that are ticked; the other videos of the role are still here, folded.
     const more = videos.filter(g => !featured.includes(g));
     const step = (id, n, title, body) => `<li class="nx-welcome-step" data-welcome-step="${id}"><div class="nx-step-head"><h2><span class="nx-step-n" aria-hidden="true">${n}</span>${title}</h2><button class="nx-step-done" type="button" data-step-done aria-pressed="false">Hecho</button></div>${body}</li>`;
     return `<template data-welcome-role="${esc(role.id)}">${intro}<p class="nx-steps-progress" data-steps-progress aria-live="polite"></p>

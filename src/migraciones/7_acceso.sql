@@ -1,5 +1,5 @@
--- Acceso de cada rol a cada sección (oiksys.access.v1, oiksys#140). Las secciones y la semilla siguen en
--- content/roles.json; aquí solo lo que se cambió desde el panel. Sin fila, vale la semilla.
+-- Access of each role to each section (oiksys.access.v1, oiksys#140). The sections and the seed stay in
+-- content/roles.json; here, only what was changed from the panel. With no row, the seed counts.
 CREATE TABLE role_access (
   role text NOT NULL, section text NOT NULL, level text NOT NULL CHECK (level IN ('full', 'partial', 'none')),
   updated_by text NOT NULL, updated_at bigint NOT NULL, PRIMARY KEY (role, section)

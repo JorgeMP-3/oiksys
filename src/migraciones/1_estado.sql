@@ -1,8 +1,8 @@
--- Estado del BFF que antes vivía en sessions.sqlite (#164). Mismos nombres y columnas que en SQLite,
--- para que el paso de datos sea directo, más lo que necesitan dos instancias a la vez.
+-- State of the BFF that used to live in sessions.sqlite (#164). The same names and columns as in SQLite, so that the
+-- data move directly, plus what two instances at once need.
 
--- Sesiones: tokens cifrados con AES-GCM (AAD = id). generation y el lease de refresco coordinan
--- un único refresco por sesión entre instancias, sin mutex en memoria.
+-- Sessions: tokens encrypted with AES-GCM (AAD = id). generation and the refresh lease coordinate a single refresh per
+-- session between instances, with no mutex in memory.
 CREATE TABLE sessions (
   id text PRIMARY KEY,
   tokens text NOT NULL,
@@ -17,7 +17,7 @@ CREATE INDEX sessions_expires ON sessions (expires);
 CREATE TABLE flows (id text PRIMARY KEY, expires bigint NOT NULL);
 CREATE TABLE nexo_cancelled_flows (id text PRIMARY KEY, expires bigint NOT NULL);
 
--- Cola duradera de revocaciones; lease_until reparte el drenaje entre instancias.
+-- A lasting queue of revocations; lease_until shares the draining between instances.
 CREATE TABLE revocations (id text PRIMARY KEY, tokens text NOT NULL, lease_until bigint NOT NULL DEFAULT 0);
 
 CREATE TABLE identity_snapshots (jti text PRIMARY KEY, session_id text NOT NULL, expires bigint NOT NULL, body text NOT NULL);
@@ -32,7 +32,7 @@ CREATE TABLE role_audit (
 
 CREATE TABLE profiles (user_id text PRIMARY KEY, data text NOT NULL, updated_at bigint NOT NULL);
 
--- Webs: metadatos y decisiones; los ficheros de cada versión viven en el volumen compartido.
+-- Webs: metadata and decisions; the files of each version live in the shared volume.
 CREATE TABLE webs_settings (
   id integer PRIMARY KEY CHECK (id = 1), revision integer NOT NULL, permissions text NOT NULL, storage_warning_bytes bigint NOT NULL
 );

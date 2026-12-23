@@ -1,4 +1,4 @@
-// Se ejecuta con docker exec en el BFF; cookies y cuerpos viven solo en memoria.
+// It is run with docker exec in the BFF; cookies and bodies live only in memory.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { RegistroHerramientas } from '../herramientas.mjs';
@@ -78,7 +78,7 @@ try {
   }
   }
 } catch (error) {
-  // Los errores de transporte y de base pueden incluir URL o credenciales: nunca se imprimen.
+  // The transport and database errors may include a URL or credentials: they are never printed.
   console.error(/^([^:]+: HTTP \d+, esperado \d+|filtrado incorrecto)$/.test(error.message) ? error.message : 'Sonda fallida; comprobar servicio y configuración');
   process.exitCode = 1;
 } finally {

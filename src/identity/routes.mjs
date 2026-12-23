@@ -19,12 +19,12 @@ export function agentesPath(pathname) {
   if (normal !== pathname) return null;
   return /^\/agentes\/hermes(?:\/|$)/.test(normal) ? 'hermes' : 'agentes';
 }
-// La sonda solo se pide desde dentro del contenedor del BFF (docker exec del kit): el proxy, los módulos y la red
-// llegan por otra dirección y reciben 404, igual que si no existiera. Los dos listeners del proxy, además, nunca la
-// reenvían (Caddyfile, `@internal`).
+// The probe can only be asked for from inside the BFF's container (the kit's docker exec): the proxy, the modules and
+// the network arrive from another address and get 404, as if it did not exist. Besides, neither listener of the proxy
+// ever forwards it (`@internal`).
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
-// Una aserción con menos de esto de vida no se reutiliza: llegaría caducada al módulo (exp va en segundos
-// y el módulo no da margen) y daría 401. Se emite otra; nunca se alarga la que había (#172).
+// An assertion with less life than this is not reused: it would reach the module expired (exp is in seconds and the
+// module gives no margin) and would give 401. Another is issued; the one there was is never extended (#172).
 export const REUSE_MARGIN = 3_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHADOW_TIMEOUT = 2_000;
@@ -70,11 +70,11 @@ const SECOND_FACTOR_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-u
 const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
   'cache-control': 'private, no-store' }).end(JSON.stringify(body));
 
-// Plane caído en una sesión (#227, P2): una marca en identity_snapshots con la hora de la caída, y fuera las fotos
-// con clientes. La marca no es una aserción (su jti no sale de ningún token) y caduca como las fotos. Emitir con
-// clientes y retirarlos van bajo el mismo bloqueo por sesión: una emisión que leyó Plane antes de la caída ya no
-// guarda su foto. La marca solo avanza: una degradación que llega tarde con una hora anterior no pisa la de una
-// caída más reciente (#227, revalidación de cx4).
+// Plane down in a session (#227): a mark in identity_snapshots with the time of the outage, and the snapshots with
+// clients go away. The mark is not an assertion (its jti comes out in no token) and expires like the snapshots. Issuing
+// with clients and withdrawing them go under the same lock per session: an issue that read Plane before the outage no
+// longer saves its snapshot. The mark only moves forward: a degradation that arrives late with an earlier time does not
+// overwrite that of a more recent outage.
 const MARK = 'degraded:', LOCK = "SELECT pg_advisory_xact_lock(hashtext('identity:'||$1))";
 export async function withdrawClients(db, sessionId, at) {
   await db.tx(async tx => {
@@ -87,25 +87,25 @@ export async function withdrawClients(db, sessionId, at) {
 }
 
 function readIdentity(identity) {
-  // Identidad de OikSys sin Plane (login propio sin Plane conectado, o Plane caído, #226): plane_role null y sin
-  // proyectos. Sale sin clientes, porque quién ve qué cliente lo sigue diciendo Plane: nunca da más acceso.
+  // OikSys identity without Plane (the own login with no Plane connected, or Plane down, #226): plane_role null and no
+  // projects. It comes out with no clients, because Plane still says who sees which client: it never gives more access.
   const local = identity?.plane_role === null && Array.isArray(identity.projects) && identity.projects.length === 0;
   if (!UUID.test(identity?.id) || (!local && ![5, 10, 15, 20].includes(identity.plane_role))
     || !Array.isArray(identity.projects) || identity.projects.length > 500) fail(503, 'identity_unavailable');
   const ids = identity.projects.map(project => project.id);
   if (ids.some(id => !UUID.test(id)) || new Set(ids).size !== ids.length) fail(503, 'identity_unavailable');
-  // /nexo/me has no profile fields. The additive Plane reader will supply them later.
-  // capabilities entra en el hash de authorization_version: retirar la administración cambia la versión (#205).
+  // /nexo/me has no profile fields. The additive Plane reader will supply them later. capabilities is part of the hash
+  // of authorization_version: withdrawing the administration changes the version (#205).
   const client = identity.local_membership ? identity.is_guest : local ? identity.is_guest !== false : identity.plane_role === 5;
   return { user: { id: identity.id, member_type: client ? 'client' : 'team', email: null, email_verified: false, language: 'es' },
     clients: ids.sort().map(id => ({ id, level: 'read' })),
     capabilities: { manage_people: identity.can_manage_roles === true, see_clients: false } };
 }
 
-// `revalidate(session)`, si se da, se llama antes de entregar o leer una aserción ya emitida: lo que cierra una
-// sesión sin borrar su fila todavía (la baja en el mapa del login propio, #153) vale en la siguiente petición.
-// `capabilities(userId)`, si se da, devuelve la capacidad vigente leyendo solo la base del BFF (#225, R1 de cx4):
-// retirar la administración vale en la siguiente petición, sin esperar a que caduque la aserción de 15 s.
+// `revalidate(session)`, if given, is called before an assertion already issued is delivered or read: whatever closes a
+// session without deleting its row yet (a removal in the map of the own login, #153) counts on the next request.
+// `capabilities(userId)`, if given, returns the current capability reading only the BFF's database (#225): withdrawing
+// the administration counts on the next request, without waiting for the 15 s assertion to expire.
 export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientesPanel = '0', panelClients, b2, personalTokenActive, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor (#1530). Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
@@ -121,8 +121,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     fail(403, holder ? SECOND_FACTOR_REQUIRED : 'module_forbidden');
   };
   if (typeof authenticate !== 'function' || typeof isInternalRequest !== 'function') throw new Error('identity_adapter_required');
-  // Snapshots en la base compartida: /me encuentra la aserción aunque la emitiera la otra instancia.
-  // La caché local solo reutiliza la misma aserción; cada uso vuelve a comprobar la sesión en la base.
+  // Snapshots in the shared database: /me finds the assertion even if the other instance issued it. The local cache
+  // only reuses the same assertion; each use checks the session in the database again.
   const db = sessions.db;
   const cache = new Map(), pending = new Map();
   const prune = async () => {
@@ -137,7 +137,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     if (!session || session.id !== local.id || !UUID.test(session.user?.id)) fail(401, 'authentication_required');
     const value = readIdentity(session.user);
     if (membershipMode && await membershipMode() !== sourceMode) fail(503, 'identity_unavailable');
-    // see_clients sale del ajuste vigente (personas.incluir_clientes), y solo para quien administra (#225).
+    // see_clients comes from the setting in force (personas.incluir_clientes), and only for whoever administers (#225).
     if (capabilities) value.capabilities.see_clients = value.capabilities.manage_people && (await capabilities(value.user.id)).see_clients === true;
     if (!signer.allowsMember(module, value.user.member_type)) fail(403, 'module_forbidden');
     let shadow;
@@ -196,8 +196,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       }
       let claims;
       if (path === ME || target !== null) {
-        // Que no resuelva la ranura parada de otro módulo no puede tumbar el /me de este: se anota y se
-        // sigue. Solo si nadie coincide y algún nombre no resolvió, 503; nunca se permite por un fallo.
+        // That another module's stopped slot does not resolve cannot bring down this one's /me: it is noted and we go
+        // on. Only if nobody matches and some name did not resolve, 503; a failure never permits.
         let caller = false, unresolved = false;
         for (const module of signer.modules) {
           try { if (await isInternalRequest(req, module) === true) { caller = true; break; } }
@@ -237,8 +237,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (!local || local.expires <= now()) {
           // Preserve the BFF's invalid-session cleanup; only its 401 continues, anything else (503) stays.
           try { await authenticate(req, res); } catch (error) { if (error.status !== 401) throw error; }
-          // Una página del módulo sin sesión lleva a la entrada, que vuelve a ella tras entrar (#96).
-          // forward_auth entrega esta respuesta tal cual; la API sigue con 401.
+          // A page of the module with no session leads to the sign-in, which returns to it afterwards (#96).
+          // forward_auth delivers this answer as it is; the API stays with 401.
           const next = ['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/') ? safeNext(target.pathname) : null;
           if (next) {
             res.writeHead(302, { location: '/?' + new URLSearchParams({ next }), 'cache-control': 'private, no-store' }).end();
@@ -271,7 +271,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           if (!pending.has(key)) pending.set(key, fresh(req, res, module, local, tool).finally(() => pending.delete(key)));
           return pending.get(key);
         };
-        // Una aserción cuya foto ya no está (la retiró el BFF, o la otra instancia) no se reutiliza.
+        // An assertion whose snapshot is no longer there (the BFF withdrew it, or the other instance did) is not
+        // reused.
         if (entry && !(await db.query('SELECT 1 FROM identity_snapshots WHERE jti=$1', [entry.jti])).length) { cache.delete(key); entry = null; }
         if (!entry || entry.expires - now() < REUSE_MARGIN) entry = await issue();
         if (membershipMode) {
@@ -285,8 +286,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           if (guest !== undefined && (guest ? 'client' : 'team') !== entry.member_type) { cache.delete(key); entry = await issue(); }
           if (guest !== undefined && (guest ? 'client' : 'team') !== entry.member_type) fail(503, 'identity_unavailable');
         }
-        // Una aserción con capacidades que ya no son las vigentes no se reutiliza: se emite otra. Así también
-        // llega en la siguiente petición lo que se concede (activar personas.incluir_clientes, por ejemplo).
+        // An assertion whose capabilities are no longer the current ones is not reused: another is issued. So what is
+        // granted also arrives on the next request (turning on personas.incluir_clientes, for example).
         if (capabilities) {
           const live = await capabilities(entry.user);
           if (live.manage_people !== entry.capabilities.manage_people
@@ -349,7 +350,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         }
         if (value.user.id !== claims.sub || value.authorization_version !== claims.authorization_version
           || Date.parse(value.valid_until) !== claims.exp * 1000) fail(401, 'invalid_identity');
-        // La foto puede tener hasta 15 s: la capacidad solo puede bajar con lo vigente, nunca subir.
+        // The snapshot may be up to 15 s old: with what is in force the capability can only go down, never up.
         if (capabilities) {
           const live = await capabilities(value.user.id), manage = value.capabilities?.manage_people === true && live.manage_people === true;
           value.capabilities = { manage_people: manage, see_clients: manage && value.capabilities?.see_clients === true && live.see_clients === true };

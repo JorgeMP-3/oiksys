@@ -1,4 +1,4 @@
--- Salida propia del registro; compatible con la imagen anterior (solo añade tablas).
+-- The registry's own output; compatible with the earlier image (it only adds tables).
 CREATE TABLE eventos_salida (
   seq bigserial PRIMARY KEY, id text NOT NULL UNIQUE, tipo text NOT NULL, version_tipo integer NOT NULL,
   entidad_id text NOT NULL, secuencia bigint NOT NULL, sobre jsonb NOT NULL,

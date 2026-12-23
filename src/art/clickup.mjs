@@ -1,11 +1,11 @@
-// Ilustración de ClickUp (archivo): tu asistente busca en el archivo de campañas, la del año que
-// pide sale del cajón y se abre, solo para leer. Nada se crea ni se cambia.
+// Illustration of ClickUp (archive): your assistant searches the archive of campaigns, that of the year asked for comes
+// out of the drawer and opens, read-only. Nothing is created or changed.
 import { art, backdrop, dotsPattern, bar, spark } from "./elements.mjs";
 
 const n = (v) => Math.round(v * 10) / 10;
 
-// Carpeta colgada en el cajón: cuerpo y pestaña con el año. El cajón tapa la parte de abajo. La
-// del año que se pide lleva la pestaña encendida encima (así se puede encender sola).
+// A folder hanging in the drawer: body and tab with the year. The drawer covers the lower part. That of the year asked
+// for has the lit tab on top (so it can be lit alone).
 const folder = (top, tabX, year, { cls = "", lit = false, rows = [] } = {}) => {
   const d = `M50 ${top + 6}a6 6 0 0 1 6-6H${tabX}v-10a4 4 0 0 1 4-4h36a4 4 0 0 1 4 4v10H212a6 6 0 0 1 6 6V214H50z`;
   return `<g class="cu-folder${cls ? ` ${cls}` : ""}"><path class="cu-folder-body" d="${d}"/>
@@ -14,23 +14,23 @@ const folder = (top, tabX, year, { cls = "", lit = false, rows = [] } = {}) => {
   ${lit ? `<g class="cu-lit"><path class="cu-lit-edge" d="${d}"/><path class="cu-tab-on" d="M${tabX} ${top}v-10a4 4 0 0 1 4-4h36a4 4 0 0 1 4 4v10z"/><text class="a-text a-text-xs cu-year-on" x="${tabX + 22}" y="${top - 3.6}" text-anchor="middle">${year}</text></g>` : ""}</g>`;
 };
 
-// Ojo de «solo lectura», en su botón amarillo (se lee igual sobre la píldora clara y la oscura).
+// The eye of «solo lectura», on its yellow button (it reads the same over the light pill and the dark one).
 const eye = (cx, cy) => `<circle class="cu-eye-bg" cx="${cx}" cy="${cy}" r="7.5"/><g class="cu-eye"><path class="cu-eye-line" d="M${cx - 4.6} ${cy}c2.3-3.3 6.9-3.3 9.2 0-2.3 3.3-6.9 3.3-9.2 0z"/><circle class="cu-eye-dot" cx="${cx}" cy="${cy}" r="1.4"/></g>`;
 
-// Tarea hecha de la campaña archivada: visto bueno gris y su nombre.
+// A finished task of the archived campaign: a grey tick and its name.
 const task = (y, text) => `<g class="cu-task"><circle class="cu-done" cx="271" cy="${y - 3.5}" r="6"/><path class="cu-done-mark" d="M268.4 ${y - 3.5}l1.8 1.8 3.4-3.6"/><text class="a-text a-text-sm" x="284" y="${y}">${text}</text></g>`;
 
-// Miniatura de un archivo: marco, sol y montaña.
+// Thumbnail of a file: frame, sun and mountain.
 const thumb = (x, y, cls = "") => `<g class="cu-thumb${cls ? ` ${cls}` : ""}"><rect class="cu-thumb-bg" x="${x}" y="${y}" width="44" height="32" rx="6"/>
   <circle class="cu-thumb-ink" cx="${x + 12}" cy="${y + 10}" r="3"/><path class="cu-thumb-ink" d="M${x + 6} ${y + 27}l10-10 7 6 5-4 10 8z"/></g>`;
 
-// Icono de la app sobre una ficha neutra, como en el resto de escenas.
+// Icon of the app over a neutral card, as in the other scenes.
 const tile = (id, cx, cy, size = 28) => `<rect class="cu-tile" x="${n(cx - size / 2)}" y="${n(cy - size / 2)}" width="${size}" height="${size}" rx="8"/><image href="/brand/apps/${id}.svg" x="${n(cx - size * 0.36)}" y="${n(cy - size * 0.36)}" width="${n(size * 0.72)}" height="${n(size * 0.72)}"/>`;
 
-const Y = 154; // el cable que une la carpeta con su ficha
+const Y = 154; // the cable that joins the folder and its card
 
-// Sombra suave de lo que flota. La de elements.mjs se recorta en piezas bajas y anchas (su
-// región es un 160 % del alto); esta cubre el lienzo entero.
+// A soft shadow for what floats. That of elements.mjs is cut off in low and wide pieces (its region is 160 % of the
+// height); this one covers the whole canvas.
 const shadow = `filter="url(#art-clickup-shadow)"`;
 const shadowDef = `<filter id="art-clickup-shadow" filterUnits="userSpaceOnUse" x="-40" y="-40" width="560" height="380"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1a1a1a" flood-opacity="0.1"/></filter>`;
 

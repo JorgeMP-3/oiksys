@@ -1,5 +1,5 @@
--- El permiso de uso de cada herramienta es independiente de los permisos de datos.
--- Solo añade tablas; un binario anterior ignora las filas y no debe servir herramientas sin la guarda nueva.
+-- The permission to use each tool is independent of the permissions on data. It only adds tables; an older binary
+-- ignores the rows and must not serve tools without the new guard.
 CREATE TABLE permisos_herramientas_rol (
   role text NOT NULL, herramienta text NOT NULL, permitido boolean NOT NULL,
   updated_by text NOT NULL, updated_at bigint NOT NULL, PRIMARY KEY (role, herramienta)

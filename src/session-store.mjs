@@ -1,4 +1,4 @@
-// Solo identificadores de sesión en el navegador; tokens cifrados en Postgres (base bff, #164).
+// Only session identifiers in the browser; tokens encrypted in PostgreSQL (database bff, #164).
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
 
@@ -49,18 +49,18 @@ export class SessionStore {
     catch { return null; }
   }
   async active(id) { return (await this.db.query("SELECT 1 FROM sessions WHERE id=$1 AND expires>$2", [id, this.now()])).length === 1; }
-  // Un único refresco por sesión entre instancias: gana quien reclama el lease de la generación vista.
-  // Un lease vencido con dueño NO se vuelve a reclamar: ese refresh pudo gastarse en el AS (resultado
-  // incierto) y repetirlo usaría un token ya rotado. Quien lo encuentra cierra la sesión (server.mjs).
+  // A single refresh per session between instances: whoever claims the lease of the generation seen wins. An expired
+  // lease with an owner is NOT claimed again: that refresh may have been spent at the AS (an uncertain result) and
+  // repeating it would use a token already rotated. Whoever finds it closes the session (server.mjs).
   async claimRefresh(id, generation, owner, lease) {
     return await this.db.run(`UPDATE sessions SET refresh_owner=$3, refresh_until=$4
       WHERE id=$1 AND generation=$2 AND refresh_owner IS NULL`, [id, generation, owner, this.now() + lease]) === 1;
   }
-  // Quien no pudo guardar el resultado vence su lease al momento: los demás lo ven incierto sin esperar.
+  // Whoever could not store the result makes their lease expire at once: the others see it uncertain without waiting.
   async abandonRefresh(id, owner) {
     await this.db.run("UPDATE sessions SET refresh_until=0 WHERE id=$1 AND refresh_owner=$2", [id, owner]);
   }
-  // Solo escribe quien conserva el lease; si la sesión se borró (logout), no la resucita.
+  // Only whoever keeps the lease writes; if the session was deleted (sign-out), it does not bring it back.
   async finishRefresh(id, owner, tokens) {
     return await this.db.run(`UPDATE sessions SET tokens=$3, generation=generation+1, refresh_owner=NULL, refresh_until=NULL
       WHERE id=$1 AND refresh_owner=$2`, [id, owner, this.encrypt(tokens, id)]) === 1;
@@ -72,24 +72,24 @@ export class SessionStore {
     return this.db.run("UPDATE sessions SET tokens=$2 WHERE id=$1", [id, this.encrypt(tokens, id)]);
   }
   async remove(id) { await this.db.run("DELETE FROM sessions WHERE id=$1", [id]); }
-  // Retira la sesión y encola lo que la base tiene AHORA, no la copia del llamador: otra instancia pudo
-  // rotar el refresh entre su lectura y este borrado. Sin fila, la copia del llamador solo se encola si
-  // no hay ya una revocación con ese id: una copia vieja nunca pisa otra más nueva. Una sesión del login
-  // propio (provider "oidc") no tiene tokens que revocar; si conectar Plane la convirtió entre la lectura del
-  // llamador y este borrado, la fila actual ya trae los de Plane y se encolan (#216, R3).
+  // Withdraws the session and queues what the database has NOW, not the caller's copy: another instance may have
+  // rotated the refresh between their read and this deletion. With no row, the caller's copy is only queued if there is
+  // no revocation with that id yet: an old copy never overwrites a newer one. A session of the own login (provider
+  // "oidc") has no tokens to revoke; if connecting Plane converted it between the caller's read and this deletion, the
+  // current row already brings Plane's and they are queued (#216).
   async queueRevoke(session) {
     const id = "revoke:" + session.id;
     await this.db.tx(async tx => {
       const [row] = await tx.query("DELETE FROM sessions WHERE id=$1 RETURNING tokens", [session.id]);
       let tokens = session.tokens;
-      if (row) try { tokens = this.decrypt(row.tokens, session.id); } catch { /* fila ilegible: se revoca la copia conocida */ }
+      if (row) try { tokens = this.decrypt(row.tokens, session.id); } catch { /* unreadable row: the known copy is revoked */ }
       if (["oidc", "emergency", "sonda"].includes(tokens?.provider)) return;
       await tx.run("INSERT INTO revocations (id, tokens) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [id, this.encrypt(tokens, id)]);
     });
     return id;
   }
-  // Una fila cada vez, justo antes de enviarla y con dueño: el lease (60 s) cubre una sola petición al AS
-  // (20 s como mucho), así que no vence a mitad de un lote. Si muere su dueño, otra la reintenta al vencer.
+  // One row at a time, just before it is sent and with an owner: the lease (60 s) covers a single request to the AS (20
+  // s at most), so it does not expire in the middle of a batch. If its owner dies, another retries it when it expires.
   async claimRevocation(owner, lease = 60_000) {
     const [row] = await this.db.query(`UPDATE revocations SET lease_until=$1, lease_owner=$2 WHERE id = (
       SELECT id FROM revocations WHERE lease_until<=$3 ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, tokens`, [this.now() + lease, owner, this.now()]);

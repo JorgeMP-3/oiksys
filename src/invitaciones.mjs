@@ -117,9 +117,9 @@ export class Invitations {
     });
     await this.process(id, { due: true });
   }
-  // «Reintentar» (revisión de L2): una invitación que llegó al tope de intentos vuelve a la operación que lo agotó
-  // (invitar, reenviar o anular), con su misma clave y el contador a cero. El tope sigue: otros cinco fallos la
-  // devuelven a «Necesita atención». Un rechazo de IAM (correo ocupado) no se reintenta: la persona quedó desactivada.
+  // «Reintentar»: an invitation that reached the limit of attempts returns to the operation that used it up (invite,
+  // resend or cancel), with its same key and the counter at zero. The limit stays: five more failures take it back to
+  // «Necesita atención». A refusal of IAM (the address is taken) is not retried: the person was left deactivated.
   async retry(actor, id, authorized) {
     check(typeof id === "string" && UUID.test(id), 400, "invalid_invitation");
     await this.db.tx(async tx => {

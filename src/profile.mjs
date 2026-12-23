@@ -1,5 +1,5 @@
-// N2 autentica, valida Origin/CSRF y limita el JSON antes de llamar a este módulo.
-// La identidad procede exclusivamente del token verificado, nunca del cuerpo.
+// The server authenticates, validates Origin/CSRF and limits the JSON before it calls this module. The identity comes
+// only from the verified token, never from the body.
 import { validateProfile } from "../public/profile-model.js";
 export { validateProfile, profileBlocks, recommendations, newsRecommendationId } from "../public/profile-model.js";
 

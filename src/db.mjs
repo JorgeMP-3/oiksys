@@ -1,6 +1,6 @@
-// Postgres del BFF (#164): la base `bff` de oiksys-db. Uso: `node src/db.mjs migrar|version`.
-// Mismo patrón que Anuncios: migraciones numeradas sin huecos, cada una en su transacción y bajo un
-// advisory lock; el código pide una versión mínima y acepta una base más nueva (dos tiempos).
+// The BFF's PostgreSQL (#164): the `bff` database of oiksys-db. Use: `node src/db.mjs migrar|version`. The same pattern
+// as Anuncios: migrations numbered with no gaps, each one in its transaction and under an advisory lock; the code asks
+// for a minimum version and accepts a newer database (two times).
 import { readdir, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import postgres from "postgres";
@@ -8,7 +8,7 @@ import postgres from "postgres";
 export const REQUIRED_SCHEMA = 32;
 const MIGRATIONS = new URL("./migraciones/", import.meta.url);
 
-// Las dos implementaciones dan lo mismo: query → filas, run → filas afectadas, tx → misma interfaz.
+// Both implementations give the same: query → rows, run → affected rows, tx → the same interface.
 function adapter(query, run, tx, close) { return { query, run, tx, close }; }
 
 export function fromPostgres(sql) {
@@ -24,13 +24,13 @@ export function fromPglite(db) {
   const wrap = (handle, transactional) => adapter(
     (text, params = []) => handle.query(text, params).then(result => result.rows),
     (text, params = []) => handle.query(text, params).then(result => result.affectedRows ?? 0),
-    // PGlite tiene una sola conexión: dentro de una transacción se sigue en la misma.
+    // PGlite has a single connection: inside a transaction it goes on in the same one.
     callback => transactional ? callback(wrap(handle, true)) : db.transaction(inner => callback(wrap(inner, true))),
     () => db.close());
   return wrap(db, false);
 }
 
-// bigint (ms y contadores) como Number en las dos: caben de sobra en 2^53.
+// bigint (ms and counters) as Number in both: they fit easily in 2^53.
 export const BIGINT = { to: 20, from: [20], serialize: String, parse: Number };
 
 export function connect({ host, port, database, user, password }) {
@@ -68,7 +68,7 @@ export async function migrate(db) {
   return applied;
 }
 
-// Un query extendido admite una sola sentencia: se parte por «;» fuera de cuerpos $$…$$ y comentarios.
+// An extended query admits a single statement: it is split by «;» outside $$…$$ bodies and comments.
 export function splitStatements(text) {
   const out = []; let current = "", dollar = false;
   for (const line of text.split("\n")) {
@@ -81,7 +81,7 @@ export function splitStatements(text) {
   return out;
 }
 
-// Readiness: la base responde y su esquema es al menos el que necesita este código.
+// Readiness: the database answers and its schema is at least the one this code needs.
 export async function ready(db) { return await schemaVersion(db) >= REQUIRED_SCHEMA; }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

@@ -3,26 +3,26 @@ import { esc, resolveUrl, teamHeader, teamFooter } from "./render.mjs";
 import { introBlock, PLAYER } from "./pages.mjs";
 import { websSection } from "./render-webs.mjs";
 import { INSTALLATION } from "./installation.mjs";
-// Shell con sesión. La barra lateral y el pie son los de todas las páginas del equipo (teamHeader y
-// teamFooter): General, Departamentos y Portal, con las secciones que permite el rol. Las vistas de
-// Resultados, Estudio, Paid y las «Pronto» no cambian: mismos datos, bloques y atributos data-*.
-// W5 (#421): una sola forma para todo el shell, la de /_shell/v1/shell.css: cabecera .ox-ph, tarjetas .ox-card,
-// botones .ox-btn, filtros .ox-sel, segmentados .ox-seg, tablas .ox-table y estados .ox-empty/.ox-error.
+// The shell with a session. The side bar and the footer are those of every page of the team (teamHeader and
+// teamFooter): General, Departamentos and Portal, with the sections that the role allows. The views of Resultados,
+// Estudio, Paid and the «Pronto» ones do not change: the same data, blocks and data-* attributes. A single shape for
+// the whole shell (#421), that of /_shell/v1/shell.css: header .ox-ph, cards .ox-card, buttons .ox-btn, filters
+// .ox-sel, segments .ox-seg, tables .ox-table and states .ox-empty/.ox-error.
 const pageHead = (eyebrow, title, lede, acts = "") => `<header class="ox-ph"><div><p class="ox-eyebrow">${eyebrow}</p><h1 class="ox-h1">${title}</h1><p class="ox-lede">${lede}</p></div>${acts ? `<div class="ox-ph-acts">${acts}</div>` : ""}</header>`;
 const X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>';
 
-// Estados de Inicio (#614). Cada bloque que espera datos va en un .ox-load (shell.css): su molde, con las mismas
-// clases que sus filas de verdad, y el contenido en la misma celda. El bloque mide lo que mida el mayor de los dos y
-// no salta al llegar los datos. Lo que tiene tope reserva su máximo (Anuncios: 3 cifras, 5 clientes y la nota;
-// Avisos: 6 fichas); las listas, 3 filas; «Confirmar roles», 2. Lo que suele partirse reserva 2 renglones, y lo que
-// solo se parte en el móvil, el segundo solo allí (.is-m2). Cada molde está medido contra su fila de verdad.
+// States of Inicio (#614). Each block that waits for data goes in an .ox-load (shell.css): its mould, with the same
+// classes as its real rows, and the content in the same cell. The block measures what the larger of the two measures
+// and does not jump when the data arrive. What has a limit reserves its maximum (Anuncios: 3 figures, 5 clients and the
+// note; Avisos: 6 tiles); the lists, 3 rows; «Confirmar roles», 2. What usually wraps reserves 2 lines, and what only
+// wraps on the phone, the second one only there (.is-m2). Each mould is measured against its real row.
 const sk = (w, more = "") => `<span class="ox-skel is-text ${w}${more}"></span>`;
 const m2 = w => sk(w, " is-m2");
 const repeat = (n, html) => html.repeat(n);
 const MOLDE = {
   anuncios: () => {
-    // Bajo la cifra, la píldora del cambio (20 px, como .ox-delta) y su referencia, que siempre dice lo mismo: va como
-    // texto transparente sobre barras, así que se parte en el móvil donde se parte la de verdad.
+    // Under the figure, the pill of the change (20 px, like .ox-delta) and its reference, which always says the same:
+    // it goes as transparent text over bars, so on the phone it wraps where the real one does.
     const kpi = num => `<div class="ox-kpi"><span class="ox-kpi-l">${sk("is-45")}</span><span class="${num}">${sk("is-60")}</span><span class="ox-kpi-d"><span class="ox-skel is-round nx-mold-delta"></span><span class="ox-kpi-s"><span class="ox-skel nx-mold-txt">frente a los 30 días anteriores</span></span></span></div>`;
     const cols = ["Gasto", "Leads", "CPL", "Leads vs. anterior"];
     return `<div class="ox-ads-hero">${kpi("ox-hero-n")}${kpi("ox-kpi-n")}${kpi("ox-kpi-n")}</div><div class="ox-ads-table"><table class="ox-table is-dense"><thead><tr><th>${sk("is-45")}</th>${cols.map(() => `<th class="num">${sk("is-60")}</th>`).join("")}</tr></thead><tbody>${repeat(5, `<tr><th>${sk("is-75")}</th>${cols.map((c, i) => `<td class="num" data-l="${c}">${i === cols.length - 1 ? '<span class="ox-skel is-round nx-mold-delta"></span>' : sk("is-60")}</td>`).join("")}</tr>`)}</tbody></table></div><p class="shell-small">${sk("is-45")}</p>`;
@@ -34,16 +34,16 @@ const MOLDE = {
   notificaciones: () => `<ul class="nx-notif-list"><li class="nx-notif-group"><h3>${sk("is-w4")}</h3><ul class="nx-notif-entries">${repeat(3, `<li><div class="nx-notif"><span class="nx-notif-avatar"></span><span class="nx-notif-text">${sk("is-75")} ${m2("is-60")}<small>${sk("is-45")}</small></span><span></span></div></li>`)}</ul></li></ul>`,
   roles: () => repeat(2, `<div class="shell-role-row"><strong>${sk("is-60")}</strong><small>${sk("is-60")}</small><span class="ox-skel nx-mold-select"></span><span class="ox-skel nx-mold-btn"></span></div>`),
 };
-// La caja del molde lleva la clase de la caja real cuando esta ordena a sus hijos (rejilla, huecos, margen): así cada
-// fila cae a la misma altura.
+// The box of the mould carries the class of the real box when that one arranges its children (grid, gaps, margin): so
+// each row falls at the same height.
 const CAJA = { anuncios: "nx-ads-summary-body", plan: "nx-plan-box" };
 const molde = name => `<div class="ox-load-skel nx-mold${CAJA[name] ? " " + CAJA[name] : ""}" aria-hidden="true">${MOLDE[name]()}</div>`;
 const carga = (name, content, cls = "") => `<div class="ox-load${cls ? " " + cls : ""}" data-load="${name}" data-state="loading">${molde(name)}${content}</div>`;
-// En la primera pintura, el mismo molde sin gancho: shell.js no debe encontrarlo al buscar el bloque de verdad.
+// In the first paint, the same mould with no hook: shell.js must not find it when it looks for the real block.
 const solo = (name, cls = "") => `<div class="ox-load${cls ? " " + cls : ""}" data-state="loading">${molde(name)}</div>`;
-// Primera pintura: mientras llegan la sesión y el perfil, Inicio ya tiene su forma (las tarjetas con su título y sus
-// moldes). Son nodos aparte, sin ganchos data-*, así que pasar a la página de verdad no cuenta como salto.
-// nexo-pre.js oculta la tarjeta de Anuncios a quien no la ve y, fuera de Inicio, deja solo la cabecera.
+// First paint: while the session and the profile arrive, Inicio already has its shape (the cards with their title and
+// their moulds). They are separate nodes, with no data-* hooks, so passing to the real page does not count as a jump.
+// nexo-pre.js hides the card of Anuncios from whoever does not see it and, outside Inicio, leaves only the header.
 const cardTitle = (title, extra = "") => `<div class="nx-brief-row"><h2 class="nx-brief-title">${title}</h2>${extra}</div>`;
 const workTitle = (title, text) => `<header class="ox-card-h"><h3 class="ox-card-t">${title}</h3></header><p class="ox-card-s">${text}</p>`;
 const HOY_S = "Tus piezas asignadas. Siempre personales, también al ver el equipo.";
@@ -61,7 +61,7 @@ const firstPaint = dock => `<div class="nx-shell-loading" role="status"><span cl
 
 export function shellPage({ logo, site, roles, apps = [], guides = { guides: [] }, welcome = "" }) {
   const cards = (key, title, text) => `<article class="ox-card work-card" data-panel-block="${key}" data-state="loading"><header class="ox-card-h"><h3 class="ox-card-t">${title}</h3></header><p class="ox-card-s">${text}</p><div data-panel-content role="status"><p class="shell-small">Cargando…</p></div><button class="ox-btn is-secondary is-sm" type="button" data-next-list="${key}" hidden>Siguiente página</button></article>`;
-  // Filtros de Estudio y Paid como los de Anuncios: la etiqueta dentro de la caja y una sola fila a 1280.
+  // Filters of Estudio and Paid like those of Anuncios: the label inside the box and a single row at 1280.
   const filters = section => `<form data-piece-filters="${section}" class="ox-filters shell-piece-filters" aria-label="Filtros de piezas"><label class="ox-sel"><span>Proyecto</span><select name="project_id" data-projects><option value="">Todo mi equipo visible</option></select></label><label class="ox-sel"><span>Piezas</span><select name="mine"><option value="0">Equipo visible</option><option value="1">Solo las mías</option></select></label>${section==="studio"?'<label class="ox-sel"><span>Tipo</span><select name="kind"><option value="all">Todos</option><option value="design">Diseño</option><option value="video">Vídeo</option></select></label>':""}<div class="ox-sel shell-dates" role="group" aria-label="Fechas"><span>Fechas</span><input name="from" type="date" aria-label="Desde"><span aria-hidden="true">–</span><input name="to" type="date" aria-label="Hasta"></div><button class="ox-btn is-secondary is-sm" type="submit">Aplicar</button></form><p class="shell-small">El alcance personal filtra las piezas. Las métricas y alertas conservan el acceso de Plane.</p>`;
   const dock = apps.map((a, i) => `<li><a href="${esc(resolveUrl(a.url, site))}"><img src="/brand/apps/${esc(a.id)}.svg" alt="" width="30" height="30"><span>${esc(a.name)}</span><kbd>${i + 1}</kbd></a></li>`).join("");
   const preferences = roles.sections.filter(s => s.preferences).map(s => `<a class="more" href="${esc(s.preferences.href)}" data-preference-section="${esc(s.id)}">${esc(s.preferences.label)}</a>`).join("");

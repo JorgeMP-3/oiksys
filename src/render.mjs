@@ -1,6 +1,5 @@
-// Funciones puras: datos → HTML. Sin E/S, para poder probarlas.
-// Títulos a dos pesos, chips, botones
-// amarillos, tarjetas de radio 12 px, paneles de radio 20 px y bandas en el gris de NEXO.
+// Pure functions: data → HTML. No I/O, so that they can be tested. Titles in two weights, chips, yellow buttons, cards
+// with a radius of 12 px, panels with a radius of 20 px and bands in NEXO's grey.
 import ROLES from "../content/roles.json" with { type: "json" };
 import { rail } from "./rail.mjs";
 import { INSTALLATION } from "./installation.mjs";
@@ -14,8 +13,8 @@ export function esc(value) {
     .replaceAll("'", "&#39;");
 }
 
-// Resuelve {planeUrl}, {vaultUrl}, {mcpUrl}, {correoUrl} y {workspace}. Sin slug de
-// workspace, los enlaces profundos de Plane caen a la raíz de Plane.
+// Resolves {planeUrl}, {vaultUrl}, {mcpUrl}, {correoUrl} and {workspace}. With no slug of the workspace, the deep links
+// of Plane fall back to the root of Plane.
 export function resolveUrl(template, site) {
   if (template.includes("{workspace}") && !site.workspaceSlug) return site.planeUrl;
   return template
@@ -26,15 +25,15 @@ export function resolveUrl(template, site) {
     .replaceAll("{workspace}", encodeURIComponent(site.workspaceSlug ?? ""));
 }
 
-// El dominio que se enseña en la tarjeta: lo que la persona reconoce en la barra del navegador.
+// The domain shown on the card: what the person recognizes in the browser's bar.
 export function hostOf(url) {
   return /^https?:\/\//.test(url) ? new URL(url).host : "";
 }
 
-// Markdown mínimo y seguro para las notas de release: se escapa todo primero y
-// solo se reconstruyen párrafos, listas, títulos, `código`, **negrita** y enlaces http(s).
-// Una dirección https suelta en el texto (ya escapado) también es un enlace: hasta el primer espacio o comilla,
-// sin la puntuación con que acaba la frase. Dentro de `código` o de un enlace escrito no se toca.
+// A minimal and safe Markdown for the release notes: everything is escaped first and only paragraphs, lists, titles,
+// `code`, **bold** and http(s) links are rebuilt. A loose https address in the text (already escaped) is a link too: up
+// to the first space or quote, without the punctuation that ends the sentence. Inside `code` or a written link it is
+// not touched.
 const BARE = "https:\\/\\/(?:(?!&(?:quot|#39|lt|gt);)[^\\s<>])+";
 const INLINE = new RegExp("`([^`]+)`|\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|" + BARE, "g");
 export function renderMarkdown(source) {
@@ -101,16 +100,16 @@ const SUN_MOON =
 const COPY_BUTTON = (target) =>
   `<button class="btn btn-sm" type="button" data-copy="${target}"><img src="/brand/apps/copiar.svg" alt="" width="18" height="18"><span>Copiar</span></button>`;
 
-// Grupos del menú de aplicaciones: dicen dónde vive cada app.
+// Groups of the menu of applications: they say where each app lives.
 export const GROUPS = [
   { id: "plane", title: "Dentro de Plane", text: "Una cuenta y unos permisos para las tres." },
   { id: "ia", title: "Para tu asistente de IA", text: "Conectores para Claude y ChatGPT." },
   { id: "equipo", title: "Del equipo", text: "Va aparte de las demás." },
 ];
 
-// --- Navegación y pie de {MARCA} con sesión: los mismos en el shell y en las páginas del equipo ----
-// La navegación es la barra lateral de src/rail.mjs. Las secciones del shell se abren por su ancla:
-// dentro del shell, sin recargar; desde una página, volviendo a «/».
+// --- Navigation and footer of {MARCA} with a session: the same in the shell and in the pages of the team ---
+// The navigation is the side bar of src/rail.mjs. The sections of the shell open by their anchor: inside the shell,
+// without reloading; from a page, going back to «/».
 export function teamHeader({ logo, site, active = "", shell = false }) {
   return rail({ logo, site, active, shell, matrix: ROLES });
 }
@@ -118,8 +117,8 @@ export function teamFooter() {
   return `<footer class="shell-footer"><div class="wrap"><span>{COMPANY} {MARCA}</span><a href="/bienvenida/" data-welcome-link hidden>Tu bienvenida</a><a href="/guias/">Guías</a><a href="/conectar/">Guías de conexión</a><a href="${esc(INSTALLATION.plane)}/">Abrir Plane ↗</a></div></footer>`;
 }
 
-// `team: false` es la entrada sin sesión (#96): la marca y el tema, sin menú, buscador ni pie, porque
-// todo lo demás pide sesión.
+// `team: false` is the sign-in with no session (#96): the brand and the theme, with no menu, search box or footer,
+// because everything else asks for a session.
 export function layout({ title, body, logo, apps = [], site, active = "", head = "", team = true, module = "" }) {
   return `<!doctype html>
 <html lang="es">
@@ -161,8 +160,8 @@ ${team ? `${teamFooter()}</div></div>` : ""}
 `;
 }
 
-// Diagrama de cómo se conecta todo. Dos dibujos del mismo mapa: ancho para escritorio y
-// alto para el móvil, para que el texto no encoja. La lista de rutas lo cuenta en palabras.
+// Diagram of how everything is connected. Two drawings of the same map: wide for the desktop and tall for the phone, so
+// that the text does not shrink. The list of routes tells it in words.
 function dgNode(x, y, w, h, label, sub, cls = "") {
   const cx = x + w / 2;
   return `<g class="dg-node${cls ? ` ${cls}` : ""}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/><text class="dg-label" x="${cx}" y="${y + h / 2 - (sub ? 3 : -5)}">${esc(label)}</text>${sub ? `<text class="dg-sub" x="${cx}" y="${y + h / 2 + 15}">${esc(sub)}</text>` : ""}</g>`;
@@ -212,7 +211,7 @@ function architectureDiagram(model, tall) {
       const right=to.column>from.column,fx=right?from.x+from.w:from.x,tx=right?to.x:to.x+to.w,mx=(fx+tx)/2;
       start=[fx,fy];end=[tx,ty];c1=[mx,fy];c2=[mx,ty];
     }
-    // Las conexiones nuevas rodean las tarjetas de Plane en el diagrama de escritorio.
+    // The new connections go around the cards of Plane in the desktop diagram.
     const bends = { "gateway:anuncios": [[1030,454],[984,1034]], "walcu:crm": [[982,613],[798,1143]], "archivo-clickup:tableros": [[988,171],[1032,1287]] };
     if (bends[key]) [c1,c2] = bends[key];
     const point = axis => (1-t)**3*start[axis]+3*(1-t)**2*t*c1[axis]+3*(1-t)*t*t*c2[axis]+t**3*end[axis];
@@ -353,8 +352,8 @@ export function claudeSteps(name, url, after) {
 <p class="aside untested">Ruta contrastada con la <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" rel="noopener">ayuda de Claude</a>, consultada el 23 oct 2026. Aún no se han probado con una cuenta real.</p>`;
 }
 
-// Ruta de la ayuda de OpenAI «Connecting custom MCP servers in ChatGPT», consultada el
-// 23 oct 2026: se añade desde Plugins y ya no hace falta el modo desarrollador.
+// The way given by OpenAI's help «Connecting custom MCP servers in ChatGPT», looked up on 23 Oct 2026: it is added from
+// Plugins and the developer mode is no longer needed.
 const OPENAI_HELP = "https://developers.openai.com/api/docs/guides/custom-mcp-server";
 
 export function chatgptSteps(name, url, after, { dcr = true } = {}) {

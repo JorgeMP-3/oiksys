@@ -1,8 +1,8 @@
 import { esc, layout } from "./render.mjs";
 import { INSTALLATION } from "./installation.mjs";
-// Vista /movil/ (#144): la entrada de la app instalada. Dos pestañas abajo, como una app: Avisos
-// (contadores de nexo-avisos.v1 y notificaciones de Plane) y Cliente (resumen contra oiksys-ads.v1).
-// Todo se pinta con /movil.js; aquí solo va la estructura, con el sitio reservado para que nada salte.
+// The view /movil/ (#144): the way into the installed app. Two tabs below, like an app: Avisos (counters of
+// nexo-avisos.v1 and notifications of Plane) and Cliente (a summary against oiksys-ads.v1). /movil.js paints
+// everything; here there is only the structure, with the place reserved so that nothing jumps.
 const PWA_HEAD = `<link rel="manifest" href="/manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="{marca}"><link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">`;
 
 const BELL = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>`;
@@ -33,7 +33,7 @@ export function movilPage({ logo }) {
 </div><script src="/movil.js" type="module"></script></body></html>`;
 }
 
-// Guía «Instala {marca} en tu móvil» (/guias/movil/): iPhone con Safari y Android con Chrome.
+// The guide «Instala {marca} en tu móvil» (/guias/movil/): iPhone with Safari and Android with Chrome.
 export function movilGuidePage({ apps, site, logo }) {
   const body = `<section class="band band-hero">
   <div class="wrap">

@@ -36,7 +36,8 @@ export class Webs {
     if (await this.store.hasVersion(web,label)) fail(409,"version_exists");
     // Bound decompression and materialization memory to one artifact in this BFF.
     if (this.ingesting) fail(429,"ingest_busy"); this.ingesting = true;
-    // Staging oculto (empieza por punto: ni LABEL ni validPath lo sirven) en el mismo volumen que el destino.
+    // Hidden staging (it starts with a dot: neither LABEL nor validPath serve it) in the same volume as the
+    // destination.
     const staging = join(this.directory,web.slug,".staging-"+randomUUID()), destination = join(this.directory,web.slug,label);
     try {
       const archive = await readArchive(req);
@@ -46,13 +47,13 @@ export class Webs {
         await mkdir(resolve(target,".."),{recursive:true,mode:0o700});
         await writeFile(target,bytes,{flag:"wx",mode:0o444});
       }
-      // Dos instancias comparten el volumen: el bloqueo de (web, label) ordena carpeta y fila.
+      // Two instances share the volume: the lock of (web, label) orders folder and row.
       const version = await this.store.db.tx(async tx => {
         await tx.query("SELECT pg_advisory_xact_lock(hashtext('webs:'||$1||':'||$2))",[web.id,label]);
         if (user) { await this.store.require("publish",user,tx); await this.store.get(slug,user,tx); }
         else await this.store.authorizeToken(slug,bearer,tx);
         if (await this.store.hasVersion(web,label,tx)) fail(409,"version_exists");
-        // Con el bloqueo y sin fila, una carpeta con ese nombre es un resto de un intento caído.
+        // With the lock and no row, a folder with that name is what is left of an attempt that failed.
         await rm(destination,{recursive:true,force:true});
         await rename(staging,destination);
         try { return await this.store.addVersion(web,label,{type,ref},archive,tx); }

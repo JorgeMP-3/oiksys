@@ -1,21 +1,21 @@
-// Ilustración de Vaultwarden: la bóveda del equipo, con una colección compartida y sus accesos
-// ocultos, y al lado el inicio de sesión del navegador que la extensión rellena con uno de ellos.
-// El dibujo es el estado final; public/art/vault.js lo pone en marcha.
+// Illustration of Vaultwarden: the team's vault, with a shared collection and its hidden entries, and beside it the
+// browser's sign-in that the extension fills with one of them. The drawing is the final state; public/art/vault.js sets
+// it in motion.
 import { art, backdrop, dotsPattern, shadowFilter, shadow, win, avatar, cursor } from "./elements.mjs";
 
 const n = (v) => Math.round(v * 10) / 10;
 
-// Contraseña oculta: solo puntos, nunca una que parezca de verdad.
+// A hidden password: only dots, never one that looks real.
 const masked = (x, cy, count = 8, { gap = 7.5, r = 2.1, cls = "v-dot" } = {}) =>
   Array.from({ length: count }, (_, i) => `<circle class="${cls}" cx="${n(x + i * gap)}" cy="${cy}" r="${r}"/>`).join("");
 
-// Iconos de trazo fino: candado, carpeta compartida, copiar y llave.
+// Icons of thin stroke: padlock, shared folder, copy and key.
 const lockIcon = (x, y) => `<g class="v-icon v-icon-muted"><rect x="${x}" y="${y + 4.5}" width="9" height="7" rx="1.8"/><path d="M${x + 2} ${y + 4.5}v-1.8a2.5 2.5 0 0 1 5 0v1.8"/></g>`;
 const folderIcon = (x, y) => `<g class="v-icon"><path d="M${x} ${y + 3}a2 2 0 0 1 2-2h4l2 2.4h6a2 2 0 0 1 2 2V${y + 13}a2 2 0 0 1-2 2H${x + 2}a2 2 0 0 1-2-2z"/><circle cx="${x + 9}" cy="${y + 8.4}" r="1.6"/><path d="M${x + 5.6} ${y + 13}a3.4 3.4 0 0 1 6.8 0"/></g>`;
 const copyIcon = (x, y) => `<g class="v-icon"><rect x="${x + 3}" y="${y}" width="7.5" height="9" rx="1.8"/><path d="M${x} ${y + 3.2}v6.3a1.8 1.8 0 0 0 1.8 1.8h5.2"/></g>`;
 const keyIcon = (cx, cy) => `<g class="v-key"><circle cx="${n(cx - 2.6)}" cy="${cy}" r="2.3"/><path d="M${n(cx - 0.3)} ${cy}h5m-1.6 0v2.4"/></g>`;
 
-// La colección: accesos de los concesionarios. El segundo es el que se rellena.
+// The collection: entries of the dealers. The second is the one that is filled in.
 const ROWS = [["G", "Google Ads", 62], ["M", "Meta Business", 52], ["W", "Web Autodemo", 70], ["C", "CRM Ejemplo", 46]];
 const ACTIVE = 1, X = 28, Y = 36, WW = 262, WH = 232, ROW0 = 116, RH = 36;
 
@@ -28,7 +28,7 @@ function row([letter, name, user], i) {
   ${on ? `<g class="v-btn"><rect class="v-btn-bg" x="242" y="${cy - 11}" width="22" height="22" rx="6"/>${copyIcon(247.5, cy - 5.6)}</g>` : ""}</g>`;
 }
 
-// Inicio de sesión en el navegador: el usuario ya está, la contraseña la pone la extensión.
+// Sign-in in the browser: the user is already there, the extension puts the password.
 const LX = 274, LY = 104, LW = 178, LH = 148, FX = LX + 14, FW = LW - 28, PCY = 196;
 const login = `<g class="v-login" ${shadow("vault")}><rect class="a-surface a-edge" x="${LX}" y="${LY}" width="${LW}" height="${LH}" rx="12"/>
   <text class="a-text" x="${FX}" y="${LY + 24}">Iniciar sesión</text><text class="a-text a-text-xs a-muted" x="${FX}" y="${LY + 38}">Meta Business</text>
@@ -38,7 +38,7 @@ const login = `<g class="v-login" ${shadow("vault")}><rect class="a-surface a-ed
   <g class="v-filled">${masked(FX + 11, PCY, 8, { gap: 8, r: 2.3, cls: "v-dot is-ink" })}</g>
   <g class="v-go"><rect class="v-go-bg" x="${FX}" y="218" width="${FW}" height="22" rx="6"/><text class="a-text a-text-sm v-go-text" x="${FX + FW / 2}" y="232.6" text-anchor="middle">Entrar</text></g></g>`;
 
-// La llave de la extensión: sale del acceso de la bóveda y se queda en el campo que ha rellenado.
+// The key of the extension: it leaves the entry of the vault and stays in the field it filled in.
 const token = `<g class="v-token"><circle cx="424" cy="${PCY}" r="8.5"/>${keyIcon(424, PCY)}</g>`;
 
 const vault = `<g class="v-vault" ${shadow("vault")}>${win(X, Y, WW, WH)}

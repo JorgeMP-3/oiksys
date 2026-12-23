@@ -1,6 +1,6 @@
-// Vínculos del login propio (#153), en solo lectura: node src/auth-oidc/vinculos.mjs ver [<id>], dentro del
-// contenedor del BFF. Dar, retirar o desactivar va por POST /api/admin/identities con sesión de admin: así la
-// auditoría guarda a la persona que lo hizo, verificada por su sesión, y no un UUID que se pueda teclear (#217).
+// Links of the own login (#153), read-only: node src/auth-oidc/vinculos.mjs ver [<id>], inside the BFF's container.
+// Giving, withdrawing or deactivating goes through POST /api/admin/identities with an administrator's session: so the
+// audit keeps the person who did it, verified by their session, and not a UUID that anybody could type (#217).
 import { pathToFileURL } from "node:url";
 import { IdentityMap } from "./identity-map.mjs";
 

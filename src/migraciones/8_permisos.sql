@@ -1,6 +1,6 @@
--- Permisos de cada persona por aplicación, cliente y acción (oiksys.permisos.v1, oiksys-app#255). El rol es la
--- plantilla y cada persona puede tener excepciones. Sin fila, nada: lo no dado se deniega. El alcance es "*" o una
--- lista JSON de IDs de cliente: la tabla rechaza lo que no sea "*" o una lista (el BFF valida además cada ID).
+-- Each person's permissions by application, client and action (oiksys.permisos.v1, oiksys-app#255). The role is the
+-- template and each person may have exceptions. No row, nothing: what is not given is denied. The scope is "*" or a
+-- JSON list of client IDs: the table refuses anything that is not "*" or a list (the BFF also validates each ID).
 CREATE TABLE permisos_rol (
   role text NOT NULL, app text NOT NULL, action text NOT NULL CHECK (action IN ('leer', 'editar', 'borrar')),
   clients text NOT NULL CHECK (clients = '"*"' OR jsonb_typeof(clients::jsonb) = 'array'),

@@ -1,4 +1,4 @@
--- Generación del vínculo Plane→persona: cambia si se retira o se sustituye, incluso con un BFF anterior.
+-- Generation of the link Plane→person: it changes if it is withdrawn or replaced, also with an older BFF.
 ALTER TABLE oiksys_users ADD COLUMN plane_link_generation uuid;
 UPDATE oiksys_users SET plane_link_generation = gen_random_uuid() WHERE plane_user_id IS NOT NULL;
 CREATE FUNCTION oiksys_plane_link_generation() RETURNS trigger AS $$

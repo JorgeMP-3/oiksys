@@ -1,5 +1,6 @@
-// Registro del panel de Administración (oiksys.audit.v1, oiksys#137): lee, sin escribir nada, las tablas de
-// auditoría que guarda el BFF (también la del acceso rol×sección, oiksys#140). Sin correos ni el subject del login: quién, cuándo, qué y sobre quién.
+// The log of the Administration panel (oiksys.audit.v1, oiksys#137): it reads, without writing anything, the audit
+// tables kept by the BFF (also that of the access by role×section, oiksys#140). With no addresses or subject of the
+// login: who, when, what and about whom.
 export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
 const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|ajuste|cliente|identidad|invitacion|membresia|mfa|permiso|rol):(\d{1,19})$/;
 
@@ -11,7 +12,7 @@ export function auditQuery(search) {
   if (!Number.isInteger(limit) || limit < 1 || limit > AUDIT_MAX) return null;
   if (!params.has("before")) return { limit, before: null };
   const match = CURSOR.exec(params.get("before"));
-  // Fuera del rango de bigint sería un 503 de la base (R2 de cx4): es un cursor que no dimos, 400.
+  // Outside the range of bigint it would be a 503 of the database: it is a cursor we did not give, 400.
   if (!match || Number(match[1]) > Number.MAX_SAFE_INTEGER || BigInt(match[3]) > 9223372036854775807n) return null;
   return { limit, before: [Number(match[1]), match[2], match[3]] };
 }
@@ -40,13 +41,13 @@ export async function auditLog(db, { limit, before }) {
       UNION ALL SELECT changed_at, 'membresia', id, actor_id, user_id, 'membership_changed', NULL, previous_type, new_type,
         NULL, NULL, NULL, NULL FROM local_membership_audit
     ) e ${where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, before ? [limit + 1, ...before] : [limit + 1]);
-  // El sujeto es el id que se auditó (R1 de cx4): vincular después con Plane no lo cambia. Su nombre se busca por ese
-  // id y, si no está, por su UUID de Plane.
+  // The subject is the id that was audited: linking with Plane later does not change it. Its name is looked up by that
+  // id and, if it is not there, by its Plane UUID.
   const page = rows.slice(0, limit), ids = [...new Set(page.flatMap(row => [row.actor, row.target, row.alias]).filter(Boolean))];
   const names = new Map(ids.length
     ? (await db.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [ids])).map(row => [row.user_id, name(row.name)]) : []);
   const person = (id, alias = null) => id ? { id, display_name: names.get(id) || (alias && names.get(alias)) || "" } : null;
-  // Registro de clientes (oiksys.client-registry.v1, #261): el cliente con su nombre de hoy.
+  // Registry of clients (oiksys.client-registry.v1, #261): the client with today's name.
   const clientIds = [...new Set(page.filter(row => row.kind === "cliente").map(row => row.key))];
   const clients = new Map(clientIds.length
     ? (await db.query("SELECT id, name FROM oiksys_clients WHERE id = ANY($1)", [clientIds])).map(row => [row.id, row.name]) : []);

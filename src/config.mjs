@@ -29,8 +29,9 @@ export async function privateFile(path) {
     return { data: await file.readFile(), identity: `${info.dev}:${info.ino}` };
   } finally { await file.close(); }
 }
-// Credenciales de servicio para leer el registro de clientes (oiksys.client-registry.v1, #261): el mismo fichero que
-// oiksys.permisos.v1 (#255). Sin fichero, la lectura de servicio no existe; necesita el peer «proxy» de la identidad.
+// Service credentials to read the registry of clients (oiksys.client-registry.v1, #261): the same file as
+// oiksys.permisos.v1 (#255). With no file, the reading for services does not exist; it needs the peer «proxy» of the
+// identity.
 export async function loadClientRegistryConfig(env = process.env, identity, others = []) {
   if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return null;
   if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
@@ -38,9 +39,9 @@ export async function loadClientRegistryConfig(env = process.env, identity, othe
   if (others.includes(file.identity)) throw new Error("Los externos no pueden compartir inode");
   return { services: parseRegistryServices(file.data.toString("utf8")) };
 }
-// Avisos de Eventos en el Inicio (oiksys.eventos.v1, #672): solo con OIKSYS_BFF_EVENTOS=1, que exige la identidad de
-// módulos (el peer «proxy») y el fichero privado de secretos de las suscripciones del BFF, aparte de los demás.
-// Apagado (0 o sin definir), null: la ruta de recibir y la del Inicio dan 404 y no se lee ningún fichero.
+// Notices of Eventos in Inicio (oiksys.eventos.v1, #672): only with OIKSYS_BFF_EVENTOS=1, which requires the identity
+// of the modules (the peer «proxy») and the private file with the secrets of the BFF's subscriptions, apart from the
+// rest. Off (0 or undefined), null: the path that receives and that of Inicio give 404 and no file is read.
 export async function loadEventosConfig(env = process.env, identity, others = []) {
   if (![undefined, "", "0", "1"].includes(env.OIKSYS_BFF_EVENTOS)) throw new Error("OIKSYS_BFF_EVENTOS inválido");
   if (env.OIKSYS_BFF_EVENTOS !== "1") return null;
@@ -49,9 +50,9 @@ export async function loadEventosConfig(env = process.env, identity, others = []
   if (others.includes(file.identity)) throw new Error("Los externos no pueden compartir inode");
   return { secretos: parseSecretos(file.data.toString("utf8")) };
 }
-// Herramientas del equipo en /m/<nombre>/ (corte 3 de módulos del equipo): solo con OIKSYS_BFF_HERRAMIENTAS=1, que exige
-// el directorio montado de solo lectura con los bundles publicados (OIKSYS_BFF_HERRAMIENTAS_DIR, ruta absoluta). Apagado
-// (0 o sin definir), null: /m/* y /api/herramientas/v1 dan 404 y el menú no cambia.
+// Tools of the team in /m/<name>/: only with OIKSYS_BFF_HERRAMIENTAS=1, which requires the directory with the published
+// bundles mounted read-only (OIKSYS_BFF_HERRAMIENTAS_DIR, an absolute path). Off (0 or undefined), null: /m/* and
+// /api/herramientas/v1 give 404 and the menu does not change.
 export function loadHerramientasConfig(env = process.env) {
   if (![undefined, "", "0", "1"].includes(env.OIKSYS_BFF_ACCIONES_EQUIPO)) throw new Error("OIKSYS_BFF_ACCIONES_EQUIPO inválido");
   if (![undefined, "", "0", "1"].includes(env.OIKSYS_BFF_HERRAMIENTAS_B2)) throw new Error("OIKSYS_BFF_HERRAMIENTAS_B2 inválido");
@@ -62,7 +63,7 @@ export function loadHerramientasConfig(env = process.env) {
   return { dir, ...(env.OIKSYS_BFF_HERRAMIENTAS_B2 === "1" ? { b2: true } : {}),
     ...(env.OIKSYS_BFF_ACCIONES_EQUIPO === "1" ? { acciones: true } : {}) };
 }
-// La contraseña llega en un fichero privado; el resto, por entorno con los valores de oiksys-db.
+// The password arrives in a private file; the rest, from the environment with the values of oiksys-db.
 export async function loadDatabaseConfig(env = process.env) {
   const host = env.NEXO_PG_HOST ?? "oiksys-db", port = Number(env.NEXO_PG_PORT ?? 5432);
   const database = env.NEXO_PG_DATABASE ?? "bff", user = env.NEXO_PG_USER ?? "bff";
@@ -72,10 +73,10 @@ export async function loadDatabaseConfig(env = process.env) {
   if (!password) throw new Error("Contraseña de Postgres vacía");
   return { host, port, database, user, password };
 }
-// Login propio (#153): apagado si no hay secreto del cliente. El issuer sale de la instalación (src/installation.mjs) y,
-// como el origen interno, se puede fijar por entorno; el callback no, porque el BFF solo sirve su propio origen.
-// NEXO_OIDC_ENTRADA: con el login propio cargado, «1» abre la entrada (botón y /auth/oidc/*); sin ella, o con «0»,
-// la entrada queda cerrada y solo sigue la administración de vínculos (/api/admin/identities).
+// Own login (#153): off if there is no client secret. The issuer comes from the installation (src/installation.mjs)
+// and, like the internal origin, can be set from the environment; the callback cannot, because the BFF only serves its
+// own origin. NEXO_OIDC_ENTRADA: with the own login loaded, «1» opens the sign-in (button and /auth/oidc/*); without
+// it, or with «0», the sign-in stays closed and only the administration of links goes on (/api/admin/identities).
 export async function loadOidcConfig(env = process.env, others = []) {
   if (![undefined, "0", "1"].includes(env.NEXO_OIDC_ENTRADA)) throw new Error("Flag de entrada propia inválido");
   if (env.NEXO_OIDC_CLIENT_SECRET_FILE === undefined) {
@@ -87,8 +88,8 @@ export async function loadOidcConfig(env = process.env, others = []) {
   return { entrada: env.NEXO_OIDC_ENTRADA === "1", client: new OidcClient({ secret: file.data.toString("utf8").trim(),
     issuer: env.NEXO_OIDC_ISSUER ?? OIDC_ISSUER, internalOrigin: env.NEXO_OIDC_INTERNAL_ORIGIN ?? OIDC_INTERNAL_ORIGIN }) };
 }
-// Credenciales de los servicios que consultan oiksys.permisos.v1 (#255): sin fichero, la API de servicio no existe.
-// Necesita la identidad de módulos, que da el peer «proxy».
+// Credentials of the services that ask oiksys.permisos.v1 (#255): with no file, the API for services does not exist. It
+// needs the identity of the modules, which gives the peer «proxy».
 export async function loadPermisosConfig(env = process.env, identity, others = []) {
   if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return null;
   if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
@@ -96,8 +97,8 @@ export async function loadPermisosConfig(env = process.env, identity, others = [
   if (others.includes(file.identity)) throw new Error("Los externos no pueden compartir inode");
   return { services: parseServices(file.data.toString("utf8")) };
 }
-// Vínculo del login con Plane (oidc-link.v1, L3 de #506): apagado sin el token. Necesita el login propio (de él sale
-// el subject) y la CA del canal TLS de Equipo. El token se comprueba al arrancar y se relee en cada petición.
+// Link of the login with Plane (oidc-link.v1, #506): off without the token. It needs the own login (the subject comes
+// from it) and the CA of Equipo's TLS channel. The token is checked at the start and read again on each request.
 export async function loadPlaneLinkConfig(env = process.env, { oidc, workspace } = {}, others = []) {
   const vars = ["OIKSYS_BFF_PLANE_LINK_TOKEN_FILE", "OIKSYS_BFF_PLANE_LINK_CA_FILE", "OIKSYS_BFF_PLANE_LINK_URL", "OIKSYS_BFF_PLANE_LINK_ISSUER"];
   if (env.OIKSYS_BFF_PLANE_LINK_TOKEN_FILE === undefined) {

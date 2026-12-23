@@ -1,16 +1,17 @@
-// Acceso rol×sección (oiksys.access.v1, oiksys#140). Las secciones salen del build (content/roles.json); el acceso,
-// de la base bff sobre esa semilla. Si la base no responde, vale la semilla: nunca se abre más de lo que abría.
+// Access by role×section (oiksys.access.v1, oiksys#140). The sections come from the build (content/roles.json); the
+// access, from the bff database over that seed. If the database does not answer, the seed counts: it never opens more
+// than it did.
 export const ACCESS_SCHEMA = "oiksys.access.v1";
 export const LEVELS = ["full", "partial", "none"];
-// Solo las secciones que el propio BFF sirve y comprueba (/api/sections/*, canSee). Los módulos (Anuncios,
-// Tableros, Administración…) quedan fijos: su entrada la decide identity.v1 en el proxy, y Administración,
-// can_manage_roles. Llevar la matriz a los módulos sería otro corte, con cambio de contrato (cc1, 30-10).
+// Only the sections that the BFF itself serves and checks (/api/sections/*, canSee). The modules (Anuncios, Tableros,
+// Administración…) stay fixed: identity.v1 decides their entry in the proxy, and can_manage_roles that of
+// Administración. Taking the matrix to the modules would be another step, with a change of contract.
 export const BFF_SECTIONS = ["home", "plan", "results", "studio", "paid"];
 
-// Quién es la persona ahora, dentro de la transacción de una escritura: invitado o no (no al empezar la petición), su
-// rol, su sesión viva y su ancla OIDC. Devuelve su rol vigente, o null si ya no es del equipo. FOR SHARE hace que un
-// logout o un paso a invitado esperen a la escritura o la dejen sin fila: nunca terminan entre esta comprobación y
-// el INSERT (cx4, #247).
+// Who the person is now, inside the transaction of a write: a guest or not (not when the request started), their role,
+// their live session and their OIDC anchor. Returns their current role, or null if they are no longer in the team. FOR
+// SHARE makes a sign-out, or becoming a guest, wait for the write or leave it with no row: they never finish between
+// this check and the INSERT (#247).
 export async function currentPerson(tx, roles, identity, sessionId, at, anchorHolds) {
   const mode = await roles.membership?.current(tx);
   const [person] = mode === '1' ? [] : await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR SHARE", [identity.id]);
@@ -19,18 +20,18 @@ export async function currentPerson(tx, roles, identity, sessionId, at, anchorHo
   if (guest !== false || !live || !await anchorHolds()) return null;
   return roles.effective({ ...identity, is_guest: guest }, tx);
 }
-// Lo mismo, para quien administra: su rol vigente si en esta transacción puede gestionar roles, o null.
+// The same, for whoever administers: their current role if in this transaction they may manage roles, or null.
 export async function currentActor(tx, roles, identity, sessionId, at, anchorHolds) {
   const me = await currentPerson(tx, roles, identity, sessionId, at, anchorHolds);
   return me?.can_manage_roles ? me : null;
 }
 
 export class AccessStore {
-  // roles: el RoleStore, que dice quién administra con la misma foto de la transacción.
+  // roles: the RoleStore, which says who administers with the same snapshot as the transaction.
   constructor(db, seed, roles, now = Date.now) {
     this.db = db; this.seed = seed; this.roles = roles; this.now = now;
     this.sections = seed.sections.map(s => ({ id: s.id, label: s.label, editable: BFF_SECTIONS.includes(s.id) }));
-    // «client» es automático para los invitados y se gobierna con «Los clientes pueden entrar»: no se edita aquí.
+    // «client» is automatic for guests and is governed by «Los clientes pueden entrar»: it is not edited here.
     this.editable = seed.roles.filter(r => r.id !== "client").map(r => ({ id: r.id, label: r.label }));
   }
   seedFor(role) { return { ...(this.seed.roles.find(r => r.id === role)?.access ?? {}) }; }
@@ -41,7 +42,7 @@ export class AccessStore {
         out[row.role][row.section] = row.level;
     return out;
   }
-  // El acceso de un rol para canSee. Sin base, la semilla.
+  // The access of a role for canSee. With no database, the seed.
   async forRole(role) {
     if (!role) return null;
     try { return (await this.matrix())[role] ?? this.seedFor(role); }
@@ -58,9 +59,9 @@ export class AccessStore {
         seed: Object.fromEntries(this.editable.map(r => [r.id, this.seedFor(r.id)])) } };
     });
   }
-  // authorized(tx): todo lo que hace válido al actor, otra vez dentro de la transacción (invitado o no, rol, sesión y
-  // ancla OIDC); devuelve su rol vigente o null. Salir, darse de baja o pasar a invitado con el cuerpo a medias no
-  // deja escribir (R3 y siguientes de cx4, #247).
+  // authorized(tx): everything that makes the actor valid, again inside the transaction (guest or not, role, session
+  // and OIDC anchor); it returns their current role or null. Signing out, being removed or becoming a guest halfway
+  // through the body does not let them write (#247).
   async update(actor, body, authorized) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
     const changes = body?.changes, seen = new Set();
@@ -73,12 +74,12 @@ export class AccessStore {
       seen.add(key);
     }
     return this.db.tx(async tx => {
-      // El mismo bloqueo que ajustes y roles: quién administra no cambia a mitad de esta escritura.
+      // The same lock as settings and roles: who administers does not change in the middle of this write.
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
-      // authorized devuelve el rol vigente del actor, leído en esta transacción, o null.
+      // authorized returns the actor's current role, read in this transaction, or null.
       const me = await authorized(tx);
       if (!me) return { status: 403, body: { error: "forbidden" } };
-      // Un rol que no es admin no se cambia su propio acceso (cc1, 30-10).
+      // A role other than admin does not change its own access.
       if (!me.is_owner && me.role !== "admin" && changes.some(c => c.role === me.role)) return { status: 403, body: { error: "own_role" } };
       const current = await this.version(tx);
       if (current !== body.version) return { status: 409, body: { error: "version_conflict", version: current } };

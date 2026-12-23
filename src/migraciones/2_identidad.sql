@@ -1,5 +1,5 @@
--- Mapa de identidad de OikSys (#153), que antes vivía en SQLite: (issuer, sub) → user.id estable.
--- Mismas tablas y restricciones; la auditoría gana un id para conservar el orden.
+-- OikSys's identity map (#153), which used to live in SQLite: (issuer, sub) → stable user.id. The same tables and
+-- constraints; the audit gains an id to keep the order.
 CREATE TABLE oiksys_users (
   id text PRIMARY KEY, plane_user_id text UNIQUE,
   status text NOT NULL CHECK (status IN ('active', 'disabled')), created bigint NOT NULL

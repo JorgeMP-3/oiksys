@@ -174,7 +174,8 @@ test("bienvenida: cierre por persona/rol, página recuperable, Ver como y reprod
   await page.locator("[data-player-close]").click();
   // La propuesta del perfil no elige la bienvenida: solo el rol confirmado del BFF.
   assert.equal((await handleProfile({ method: "PUT", userId: identity.id, db: f.server.db, body: { proposed_role: "paid" } })).status, 200);
-  await page.reload(); assert.equal(await welcome.locator('[data-welcome-tool="tableros"]').count(), 1);
+  await page.reload(); await welcome.waitFor({ state: "visible" });
+  assert.equal(await welcome.locator('[data-welcome-tool="tableros"]').count(), 1);
   assert.equal(await welcome.locator('[data-welcome-tool="anuncios"]').count(), 0);
   const other = await f.login("paid"); await cookie(other.cookie); await page.goto(PUBLIC_ORIGIN + "/shell/"); await welcome.waitFor({ state: "visible" });
   assert.equal(await welcome.locator('[data-plugin-install="demo-paid"]').count(), 1);

@@ -1,23 +1,23 @@
-// Ilustración de Incidencias: a la izquierda, el formulario con el que se pide algo en un proyecto;
-// a la derecha, «Mis incidencias», donde la nueva ya está «En curso» y tiene respuesta. El dibujo es
-// el estado final; public/art/issues.js cuenta cómo la petición vuela del formulario a la lista.
+// Illustration of Incidencias: on the left, the form used to ask for something in a project; on the right, «Mis
+// incidencias», where the new one is already «En curso» and has an answer. The drawing is the final state;
+// public/art/issues.js tells how the request flies from the form to the list.
 import { art, backdrop, dotsPattern, shadowFilter, shadow, card, win, avatar, cursor } from "./elements.mjs";
 
 const n = (v) => Math.round(v * 10) / 10;
 
-// Estados, como en Plane: pendiente (círculo), en curso (medio lleno) y hecha (con la marca).
+// States, as in Plane: pending (circle), in progress (half full) and done (with the mark).
 const todo = (cx, cy) => `<circle class="i-st-todo" cx="${cx}" cy="${cy}" r="6"/>`;
 const doing = (cx, cy) => `<g class="i-st-doing"><circle cx="${cx}" cy="${cy}" r="6"/><path d="M${cx} ${cy - 3.4}a3.4 3.4 0 0 1 0 6.8z"/></g>`;
 const done = (cx, cy) => `<g class="i-st-done"><circle cx="${cx}" cy="${cy}" r="6.5"/><path d="M${cx - 2.7} ${cy}l1.9 1.9 3.5-3.6"/></g>`;
 
-// Píldora de estado con su punto, alineada a la derecha en x.
+// A pill of state with its dot, aligned to the right at x.
 function pill(right, y, text, cls, attrs = "") {
   const w = n(text.length * 5.6 + 26), x = n(right - w);
   const dot = `cx="${n(x + 11)}" cy="${y + 10}" r="3"`;
   return `<g class="i-pill ${cls}"${attrs}><rect x="${x}" y="${y}" width="${w}" height="20" rx="10"/>${cls === "is-doing" ? `<circle class="i-pulse" ${dot} opacity="0"/>` : ""}<circle class="i-pill-dot" ${dot}/><text class="a-text a-text-xs" x="${n(x + 19)}" y="${y + 13.4}">${text}</text></g>`;
 }
 
-// El formulario: proyecto, título ya escrito, descripción y «Enviar».
+// The form: project, title already written, description and «Enviar».
 const FX = 28, FY = 44, FW = 178, FH = 214, IX = FX + 14, IW = FW - 28;
 const form = `<g class="i-form" ${shadow("issues")}>${card(FX, FY, FW, FH, "", 12)}
   <text class="a-text" x="${IX}" y="${FY + 26}">Nueva incidencia</text>
@@ -30,7 +30,7 @@ const form = `<g class="i-form" ${shadow("issues")}>${card(FX, FY, FW, FH, "", 1
   <path class="i-clip" d="M${IX + 9} 228.5l-4.6 4.6a3 3 0 0 0 4.2 4.2l6-6a5 5 0 0 0-7-7l-5.6 5.6"/>
   <g class="i-send"><rect class="i-send-bg" x="${IX + IW - 72}" y="220" width="72" height="26" rx="7"/><text class="a-text a-text-sm i-send-text" x="${IX + IW - 36}" y="236.8" text-anchor="middle">Enviar</text></g></g>`;
 
-// La lista: la nueva arriba, con su respuesta en hilo, y dos anteriores ya hechas.
+// The list: the new one above, with its answer in a thread, and two earlier ones already done.
 const LX = 222, LY = 30, LW = 230, LH = 240, RX = LX + 6, RW = LW - 12, SX = LX + 24, TX = LX + 38, PR = LX + LW - 14;
 const fresh = `<g class="i-new"><rect class="a-surface" x="${RX}" y="94" width="${RW}" height="38" rx="8"/><rect class="i-new-on" x="${RX}" y="94" width="${RW}" height="38" rx="8"/>
   ${todo(SX, 113)}${doing(SX, 113)}

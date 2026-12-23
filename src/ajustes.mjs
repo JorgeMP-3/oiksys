@@ -1,6 +1,6 @@
-// Ajustes de la plataforma por oiksys.config.v1 (#205, C1a). El panel de administración reúne estos y los de
-// cada módulo, pero cada dueño guarda los suyos: aquí solo viven los del BFF. Los propietarios fijos no son
-// un ajuste: siguen en su fichero y no se cambian desde el panel, para que nunca falte quien administre.
+// Settings of the platform through oiksys.config.v1 (#205). The Administration panel gathers these and those of each
+// module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
+// their file and are not changed from the panel, so that there is always somebody to administer.
 export const SCHEMA = "oiksys.config.v1";
 export const DEFAULT_ADMIN_ROLES = ["admin", "management", "administration"];
 
@@ -13,15 +13,16 @@ export function descriptor(matrix) {
       help: "También se exige siempre a quien administra.", options: roles },
     { key: "personas.incluir_clientes", type: "boolean", label: "Clientes en el directorio", default: false, group: "clientes",
       help: "Si los clientes invitados de Plane aparecen en la lista de personas." },
-    // Clientes aparte (#205, oiksys#133). Con false, un invitado no ve sus datos en OikSys; Plane no cambia.
+    // Clients apart (#205, oiksys#133). With false, a guest does not see their data in OikSys; Plane does not change.
     { key: "clientes.pueden_entrar", type: "boolean", label: "Los clientes pueden entrar", default: true, group: "clientes",
       help: "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia." },
-    // Un solo botón (corte final de L3, #506): se enciende en la release que abre la entrada propia (#416) y se
-    // apaga desde aquí sin desplegar. Sin la entrada propia abierta no hace nada: la portada sigue con «Entrar con Plane».
+    // A single button (#506): it is switched on in the release that opens the own sign-in (#416) and switched off from
+    // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con
+    // Plane».
     { key: "entrada.un_boton", type: "boolean", label: "Un solo botón: «Entrar»", default: false,
       help: "Con la entrada propia abierta, la portada muestra solo «Entrar», con la cuenta de OikSys. «Entrar con Plane» deja la portada y queda en /auth/login para administrar en una emergencia. Con «no», los dos botones." },
-    // Lectura de Jev del productor del host (#634, oiksys.jev-lectura.v1): la lee al empezar cada pasada. De fábrica,
-    // lo que tenía el config.json del host el 05-11: imágenes sí, fotogramas no, que cuestan más. Los presupuestos y los techos siguen en el host.
+    // Jev's reading by the host's producer (#634, oiksys.jev-lectura.v1): it reads it when each pass starts. At first:
+    // images yes, frames no, because they cost more. The budgets and the limits stay on the host.
     { key: "jev.imagenes", type: "boolean", label: "Imágenes de los anuncios", default: true, group: "jev",
       help: "Jev ve la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },
     { key: "jev.fotogramas", type: "boolean", label: "Fotogramas de los vídeos", default: false, group: "jev",
@@ -42,15 +43,15 @@ export class SettingsStore {
   async values(handle = this.db) {
     const rows = await handle.query("SELECT key, value FROM settings");
     const stored = new Map(rows.map(row => [row.key, JSON.parse(row.value)]));
-    // Un valor guardado que ya no vale (p. ej. un rol que salió de la matriz) cae al de fábrica.
+    // A saved value that is no longer valid (for example, a role that left the matrix) falls back to the first one.
     return Object.fromEntries(this.settings.map(s => [s.key, stored.has(s.key) && valid(s, stored.get(s.key)) ? stored.get(s.key) : s.default]));
   }
-  // La versión cuenta los cambios auditados: el PUT la compara para no pisar un cambio de otra persona.
+  // The version counts the audited changes: the PUT compares it so as not to overwrite somebody else's change.
   async version(handle = this.db) { return (await handle.query("SELECT count(*)::int AS n FROM settings_audit"))[0].n; }
   async read(actor) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
     return this.db.tx(async tx => {
-      // Los valores y su versión pertenecen a la misma foto, aunque otro administrador escriba.
+      // The values and their version belong to the same snapshot, even if another administrator writes.
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const values = await this.values(tx);
       return { status: 200, body: { schema_version: SCHEMA, owner: "bff", version: await this.version(tx), can_edit: true,
@@ -71,9 +72,10 @@ export class SettingsStore {
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       if (authorized && !await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
-      // Comparte bloqueo con las asignaciones: una revocación no deja autoridad en un PUT pendiente.
+      // It shares the lock with the assignments: a revocation leaves no authority in a pending PUT.
       const before = await this.values(tx);
-      // Los fotogramas van sobre las imágenes (el productor da error si no): se comprueba con lo vigente, bajo el bloqueo.
+      // The frames go on top of the images (otherwise the producer fails): it is checked against what is in force,
+      // under the lock.
       const jev = { ...before, ...changes };
       if (jev["jev.fotogramas"] === true && jev["jev.imagenes"] !== true)
         return { status: 400, body: { error: "invalid_settings", key: "jev.fotogramas" } };

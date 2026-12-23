@@ -1,4 +1,4 @@
-// Salida del registro: el sobre se fija con la versión, en su misma transacción.
+// Output of the registry: the envelope is fixed with the version, in the same transaction.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { newClientId } from "./clientes.mjs";
 

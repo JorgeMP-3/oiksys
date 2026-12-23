@@ -92,7 +92,7 @@ export class WebsStore {
       || (body.source.type === "github" ? typeof body.source.repository!=="string" || !/^https:\/\/github\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(body.source.repository ?? "") : body.source.repository !== undefined)) fail(400,"invalid_request");
     const token = await this.allowed("publish",user) ? randomToken() : null, date = this.now(), id = randomUUID();
     await this.db.tx(async tx => {
-      // ON CONFLICT: dos instancias creando el mismo slug no fallan con 503, una recibe 409.
+      // ON CONFLICT: two instances creating the same slug do not fail with 503, one gets 409.
       if(!await tx.run("INSERT INTO webs VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (slug) DO NOTHING",
         [id,body.slug,body.name.trim(),body.project_id ?? null,JSON.stringify(body.source),user.id,date,date,token ? tokenHash(token) : ""])) fail(409,"slug_exists");
       await this.audit(tx,user,"web_created",id,null,{slug:body.slug});
@@ -127,7 +127,7 @@ export class WebsStore {
   }
   async hasVersion(web, label, q = this.db) { return (await q.query("SELECT 1 FROM webs_versions WHERE web_id=$1 AND label=$2",[web.id,label])).length === 1; }
   async decisions(version) { return this.db.query("SELECT * FROM webs_decisions WHERE version_id=$1 ORDER BY id",[version.id]); }
-  // Llamado dentro de la transacción de Webs.ingest, que ya tiene el bloqueo de (web, label).
+  // Called inside the transaction of Webs.ingest, which already has the lock of (web, label).
   async addVersion(web, label, source, archive, q = this.db) {
     const date = this.now();
     if (!await q.run("INSERT INTO webs_versions VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (web_id,label) DO NOTHING",

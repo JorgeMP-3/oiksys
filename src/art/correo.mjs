@@ -1,23 +1,23 @@
-// Ilustración de Correo para agentes: tu buzón, las reglas que tú pones y el agente que contesta.
-// Como el envío está apagado, la respuesta se queda en Borradores, firmada como de un agente.
+// Illustration of mail for agents: your mailbox, the rules you set and the agent that answers. As sending is off, the
+// answer stays in Borradores, signed as an agent's.
 import { art, backdrop, dotsPattern, win, bar, check, spark } from "./elements.mjs";
 
-// Interruptor de una regla: encendido (amarillo, bola a la derecha) o apagado.
+// The switch of a rule: on (yellow, ball on the right) or off.
 const toggle = (x, y, on, cls) => `<g class="co-toggle ${cls}"><rect class="co-track" x="${x}" y="${y}" width="24" height="13" rx="6.5"/>
   <rect class="co-track-on" x="${x}" y="${y}" width="24" height="13" rx="6.5"${on ? "" : ` opacity="0"`}/>
   <circle class="co-knob" cx="${on ? x + 17.5 : x + 6.5}" cy="${y + 6.5}" r="4.6"/></g>`;
 
-// Una fila de la bandeja: persona, remitente y asunto (o líneas simuladas).
+// A row of the inbox: person, sender and subject (or simulated lines).
 const row = (y, { initials = "", name = "", subject = "", time = "", widths = [70, 110], cls = "" } = {}) => `<g class="co-row${cls ? ` ${cls}` : ""}">
   <circle class="co-face" cx="132" cy="${y + 21}" r="10"/>${initials ? `<text class="a-text a-text-xs co-initials" x="132" y="${y + 24.5}" text-anchor="middle">${initials}</text>` : ""}
   ${name ? `<text class="a-text a-text-sm" x="150" y="${y + 18}">${name}</text><text class="a-text a-text-xs a-muted" x="150" y="${y + 32}">${subject}</text><text class="a-text a-text-xs a-muted" x="312" y="${y + 18}" text-anchor="end">${time}</text>`
     : `${bar(150, y + 12, widths[0])}${bar(150, y + 25, widths[1], "a-fill-line co-faint")}`}</g>`;
 
-// Candado pequeño para el botón de enviar, que está bloqueado por la regla.
+// A small padlock for the send button, which the rule blocks.
 const lock = (x, y) => `<g class="co-lock"><rect x="${x}" y="${y + 4}" width="9" height="7" rx="1.6"/><path d="M${x + 2} ${y + 4}v-1.6a2.5 2.5 0 0 1 5 0v1.6"/></g>`;
 
-// Sombra suave de lo que flota. La de elements.mjs se recorta en piezas bajas y anchas (su
-// región es un 160 % del alto); esta cubre el lienzo entero.
+// A soft shadow for what floats. That of elements.mjs is cut off in low and wide pieces (its region is 160 % of the
+// height); this one covers the whole canvas.
 const shadow = `filter="url(#art-correo-shadow)"`;
 const shadowDef = `<filter id="art-correo-shadow" filterUnits="userSpaceOnUse" x="-40" y="-40" width="560" height="380"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1a1a1a" flood-opacity="0.1"/></filter>`;
 

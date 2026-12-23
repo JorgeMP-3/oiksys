@@ -1,8 +1,9 @@
--- Avisos de Eventos para el Inicio (oiksys.eventos.v1, oiksys-app#672, F2): el BFF como suscriptor. Una fila por
--- evento recibido, con su `id` como clave de idempotencia (§8.5). Aviso fino: tipo, cliente y su oiksys.ref, y del
--- `datos` solo lo que se pinta; nunca el cuerpo ni datos de personas. `mostrar` es false para lo atrasado por
--- `secuencia` y lo que el Inicio no sabe enseñar: se guarda igual para reconocer un reintento. Se conserva 30 días (lo
--- borra la propia recepción) y el Inicio enseña 7. Aditiva: el binario anterior (esquema mínimo 15) acepta la base.
+-- Notices of Eventos for Inicio (oiksys.eventos.v1, oiksys-app#672): the BFF as a subscriber. One row per event
+-- received, with its `id` as the idempotency key (§8.5). A thin notice: type, client and its oiksys.ref, and from
+-- `datos` only what is painted; never the body or personal data. `mostrar` is false for what is late by `secuencia` and
+-- for what Inicio does not know how to show: it is stored all the same, to recognize a retry. It is kept 30 days (the
+-- reception itself deletes it) and Inicio shows 7. Additive: the earlier binary (minimum schema 15) accepts the
+-- database.
 CREATE TABLE eventos_avisos (
   id text PRIMARY KEY CHECK (id ~ '^ev_[0-9a-hjkmnp-tv-z]{26}$'),
   suscripcion text NOT NULL,

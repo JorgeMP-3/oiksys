@@ -1,7 +1,7 @@
 import { PuertaError } from "./auth-oidc/puerta-altas.mjs";
 import { UUID } from "./roles.mjs";
 
-// Todos los llamadores mantienen bff.ajustes hasta terminar: así una degradación retrasada no deshace un ascenso.
+// Every caller keeps bff.ajustes until it finishes: so a delayed demotion does not undo a promotion.
 export class MfaSync {
   constructor({ db, roles, puerta, issuer, now = Date.now }) {
     Object.assign(this, { db, roles, puerta, issuer, now });

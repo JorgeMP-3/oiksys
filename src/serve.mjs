@@ -14,7 +14,7 @@ import { POR_DEFECTO, carpeta } from "./marca.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
 const defaultDist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
-// Un único rango de bytes (bytes=a-b, a- o -n), como lo pide un <video> para saltar a un capítulo.
+// A single range of bytes (bytes=a-b, a- or -n), as a <video> asks for it to jump to a chapter.
 export function byteRange(header, size) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
   if (!m || (!m[1] && !m[2])) return null;
@@ -120,7 +120,7 @@ export function createPortalServer({ dist = defaultDist, basePath = process.env.
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? 4321);
   const base = normalizeBasePath(process.env.PORTAL_BASE_PATH ?? "/");
-  // Con las dos salidas de buildAll, la del nombre que se pida (oiksys#10): PORTAL_MARCA=Nexo para ver la otra.
+  // With the two outputs of buildAll, that of the name asked for (oiksys#10): PORTAL_MARCA=Nexo to see the other.
   const branded = join(defaultDist, carpeta(process.env.PORTAL_MARCA ?? POR_DEFECTO));
   const dist = existsSync(branded) ? branded : defaultDist;
   createPortalServer({ dist, basePath: base }).listen(port, "127.0.0.1", () => console.log(`Portal en http://localhost:${port}${base} (${dist})`));

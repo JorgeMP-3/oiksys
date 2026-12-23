@@ -1,6 +1,6 @@
-// Registro de clientes de OikSys (oiksys.client-registry.v1, #261). El BFF es su dueño: cada cliente tiene un ID
-// propio (`cl_` + 26 base32 de Crockford, opaco y nunca reutilizado) y cero o un vínculo vigente con un proyecto de
-// Plane, versionado y con historial. Los módulos lo leen por el listener interno; lo edita quien administra.
+// OikSys's registry of clients (oiksys.client-registry.v1, #261). The BFF owns it: each client has its own ID (`cl_` +
+// 26 of Crockford's base32, opaque and never reused) and zero or one current link to a Plane project, versioned and
+// with history. The modules read it through the internal listener; whoever administers edits it.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { emitirCliente } from "./eventos-salida.mjs";
 
@@ -9,7 +9,7 @@ export const CLIENT_ID = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
 const PLANE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 
-// 128 bits aleatorios en 26 caracteres de 5 bits (los dos primeros bits, a cero).
+// 128 random bits in 26 characters of 5 bits (the first two bits, zero).
 export function newClientId(bytes = randomBytes(16)) {
   let value = BigInt("0x" + Buffer.from(bytes).toString("hex")), out = "";
   for (let i = 0; i < 26; i++) { out = ALPHABET[Number(value & 31n)] + out; value >>= 5n; }
@@ -55,7 +55,7 @@ const view = row => ({
 export class ClientRegistry {
   constructor(db, now = Date.now, salida = false) { this.db = db; this.now = now; this.salida = salida; }
 
-  // Todo el registro, de una sola foto. Lo mismo para el panel y para los módulos.
+  // The whole registry, from a single snapshot. The same for the panel and for the modules.
   async list() {
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
@@ -74,8 +74,8 @@ export class ClientRegistry {
       to: row.valid_to === null ? null : iso(row.valid_to), actor: row.actor, reason: row.reason ?? null })) };
   }
 
-  // `authorized(tx)` lo da quien llama: vuelve a comprobar dentro de la transacción, bajo bff.ajustes, que el
-  // actor sigue administrando (rol, sesión, ancla). Sin eso no se escribe.
+  // Whoever calls gives `authorized(tx)`: it checks again inside the transaction, under bff.ajustes, that the actor
+  // still administers (role, session, anchor). Without it nothing is written.
   async write(authorized, work) {
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
@@ -87,7 +87,7 @@ export class ClientRegistry {
 
   async link(tx, id, previous, project, actor, reason, at) {
     if (project) {
-      // El primer cliente al que se vincula un proyecto es su dueño para siempre; a otro, nunca.
+      // The first client a project is linked to owns it for ever; it never goes to another.
       await tx.run("INSERT INTO oiksys_plane_owners VALUES ($1, $2, $3) ON CONFLICT (project_id) DO NOTHING", [project, id, at]);
       const [owner] = await tx.query("SELECT client_id FROM oiksys_plane_owners WHERE project_id=$1", [project]);
       if (owner.client_id !== id) throw new RegistryError(409, "plane_project_taken", { client_id: owner.client_id });
@@ -147,8 +147,8 @@ export class ClientRegistry {
     });
   }
 
-  // Alta inicial (deploy/bff/sembrar-clientes.mjs): idempotente por proyecto de Plane. Con un proyecto ya
-  // vinculado no crea nada y avisa si el nombre difiere. `apply: false` lo hace todo y deshace al final.
+  // First load (src/sembrar-clientes.mjs): idempotent by Plane project. With a project already linked it creates
+  // nothing, and warns if the name differs. `apply: false` does everything and undoes it at the end.
   async seed(entries, { actor = "sembrar-clientes", apply = false } = {}) {
     if (!Array.isArray(entries) || !entries.length) throw invalid();
     const list = entries.map(entry => { onlyKeys(entry, ["plane_project_id", "name"]); return { project: checkProject(entry.plane_project_id), name: checkName(entry.name) }; });
@@ -175,9 +175,9 @@ export class ClientRegistry {
   }
 }
 
-// Lectura de servicio (oiksys.client-registry.v1, «Lectura de los servicios»): la misma credencial por servicio que
-// oiksys.permisos.v1, en su fichero (OIKSYS_PERMISOS_SERVICES_FILE), con la clave opcional client_registry: "read".
-// Solo se guarda el SHA-256. Devuelve {nombre: {hash, read}}; un servicio sin la clave existe pero no lee (403).
+// Reading for services (oiksys.client-registry.v1, «Reading, for services»): the same credential per service as
+// oiksys.permisos.v1, in its file (OIKSYS_PERMISOS_SERVICES_FILE), with the optional key client_registry: "read". Only
+// the SHA-256 is stored. Returns {name: {hash, read}}; a service without the key exists but does not read (403).
 export function parseRegistryServices(text) {
   const raw = JSON.parse(text), out = new Map(), hashes = new Set();
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Object.keys(raw).length) throw new Error("invalid_registry_services");
@@ -190,7 +190,7 @@ export function parseRegistryServices(text) {
   }
   return out;
 }
-// El servicio de un Authorization: Bearer, o null.
+// The service of an Authorization: Bearer, or null.
 export function registryService(services, authorization) {
   const bearer = /^Bearer ([\x21-\x7e]{16,512})$/.exec(authorization ?? "")?.[1];
   if (!bearer) return null;
@@ -198,8 +198,8 @@ export function registryService(services, authorization) {
   return [...services.values()].find(service => timingSafeEqual(service.hash, given)) ?? null;
 }
 
-// Puente de permisos del tiempo 1 (oiksys.client-registry.v1, «Puente de permisos»): implementación de referencia
-// para oiksys.permisos.v1. `index` sale de registryIndex(lista del registro). Deniega por defecto.
+// Bridge of permissions of time 1 (oiksys.client-registry.v1, «Bridge of permissions»): the reference implementation
+// for oiksys.permisos.v1. `index` comes from registryIndex(list of the registry). It denies by default.
 export function registryIndex(clients) {
   const ids = new Set(), byProject = new Map();
   for (const client of clients) {
@@ -215,17 +215,18 @@ function canonical(value, { ids, byProject }) {
   return null;
 }
 export function clientAllowed(scope, asked, index) {
-  // Primero lo preguntado: un cl_ que no existe (o algo que no es ni cl_ ni UUID) se deniega antes de mirar el
-  // alcance, también con "*". Un UUID huérfano sí se evalúa, como hoy.
+  // First, what is asked: a cl_ that does not exist (or something that is neither a cl_ nor a UUID) is denied before
+  // looking at the scope, also with "*". An orphan UUID is evaluated, as today.
   const target = canonical(asked, index);
   if (target === null) return false;
   if (scope === "*") return true;
   return Array.isArray(scope) && scope.some(entry => canonical(entry, index) === target);
 }
 
-// Los `cl_` de los clientes activos que abre un alcance (GET /internal/permisos/v1/clientes, oiksys-app#662). La misma
-// reducción que clientAllowed: un UUID que no es de ningún cliente y un `cl_` que no existe no salen; con "*", todos los
-// activos. `clients` es el registro entero (id, state, plane_history), leído en la misma foto que el alcance.
+// The `cl_` of the active clients that a scope opens (GET /internal/permisos/v1/clientes, oiksys-app#662). The same
+// reduction as clientAllowed: a UUID that is of no client and a `cl_` that does not exist do not come out; with "*",
+// all the active ones. `clients` is the whole registry (id, state, plane_history), read in the same snapshot as the
+// scope.
 export function allowedClients(scope, clients) {
   const active = clients.filter(c => c.state === "active").map(c => c.id).sort();
   if (scope === "*") return { todos: true, clientes: active };

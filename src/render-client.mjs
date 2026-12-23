@@ -1,7 +1,7 @@
 import { esc } from "./render.mjs";
 
 export function clientPage({ logo, guides }) {
-  // La ficha pública de Plane (P1) explica consulta; las guías de gestión son internas.
+  // The public card of Plane explains reading; the guides about managing are internal.
   const planeGuides = guides.guides.filter(guide => guide.id === "plane" && guide.tool === "plane");
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tu proyecto · {company} {marca}</title><meta name="description" content="Tus proyectos en Plane y las guías para empezar."><link rel="icon" href="/brand/favicon.svg"><link rel="preload" href="/brand/rubik-latin-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/nexo-theme.css"><link rel="stylesheet" href="/nexo-ui.css"></head>
 <body class="nexo-shell nx"><div class="shell-layout" data-client-shell>

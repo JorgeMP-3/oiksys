@@ -1,13 +1,11 @@
-// Herramientas del equipo (B1) en /m/<nombre>/ (corte 3 del plan de módulos del equipo, oiksys/planes/2026-11-modulos-del-equipo).
-// Cada herramienta es una pieza que se registra (su manifiesto publicado), se sirve (sus ficheros estáticos), se
-// autentica (la sesión de quien mira) y se autoriza (su nivel de publicación y el permiso del panel) por sí misma.
-// Aquí no hay lógica de ninguna herramienta: el BFF solo lee un directorio montado de solo lectura,
-//
-//   <raíz>/<nombre>/<versión>/   el bundle revisado (dist/) y su oiksys-modulo.json
-//   <raíz>/<nombre>/actual       enlace a la versión activa; volver atrás es apuntarlo a la anterior
-//
-// y lo publica el operador sin redesplegar el BFF. Las lecturas no pasan por aquí: las hace el navegador del shell con
-// la sesión de quien mira (public/herramientas/rele.js), y el módulo dueño vuelve a comprobar el permiso.
+// Tools of the team (B1) in /m/<name>/. Each tool is a piece that is registered (its published manifest), served (its
+// static files), authenticated (the session of whoever is looking) and authorized (its publication level and the
+// permission of the panel) by itself.
+// There is no logic of any tool here: the BFF only reads a directory mounted read-only, with <root>/<name>/<version>/
+// (the reviewed bundle, dist/, and its oiksys-modulo.json) and <root>/<name>/actual (a link to the active version; to
+// go back is to point it at the previous one), and the operator publishes it without deploying the BFF again.
+// The reads do not go through here: the shell's browser makes them with the session of whoever is looking
+// (public/herramientas/rele.js), and the owning module checks the permission again.
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
@@ -23,8 +21,8 @@ const texto = (v, max) => typeof v === "string" && v.trim().length > 0 && v.leng
 const objeto = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const exactas = (v, claves, opcionales = []) => objeto(v) && Object.keys(v).every(k => claves.includes(k) || opcionales.includes(k)) && claves.every(k => Object.hasOwn(v, k));
 
-// oiksys-modulo.v1 tal como lo sirve el shell: solo B1 (herramienta-ligera), sin datos propios. Devuelve una copia
-// limpia o null. Más estricto que el contrato donde el shell lo necesita: un `id` de capacidad no se repite.
+// oiksys-modulo.v1 as the shell serves it: only B1 (herramienta-ligera), with no data of its own. Returns a clean copy
+// or null. Stricter than the contract where the shell needs it: a capability `id` is not repeated.
 export function validarManifiesto(m, { b2 = false } = {}) {
   const full = b2 && m?.tipo === "modulo-completo";
   if (!exactas(m, CAMPOS, full ? ["servidor", "area", "bloques"] : ["area", "bloques"]) || m.schema !== "oiksys-modulo.v1" || typeof m.nombre !== "string" || !NOMBRE.test(m.nombre)
@@ -76,7 +74,7 @@ export function validarManifiesto(m, { b2 = false } = {}) {
     ...(full ? { tipo: m.tipo, datos_propios: { ...m.datos_propios }, servidor: { ...m.servidor } } : {}) };
 }
 
-// Los ficheros que se sirven de un bundle. Lo demás (mapas de fuentes, el manifiesto, ficheros sin extensión) da 404.
+// The files of a bundle that are served. The rest (source maps, the manifest, files with no extension) give 404.
 export const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
   ".ico": "image/x-icon", ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8" };
@@ -86,10 +84,10 @@ const dentro = (raiz, ruta) => ruta.startsWith(raiz + sep);
 export class RegistroHerramientas {
   constructor({ dir, db, b2 = false, now = Date.now, ttl = 30_000 }) { this.dir = dir; this.b2 = b2; this.registry = db ? new ToolRegistry(db) : null; this.now = now; this.ttl = ttl; this.cache = null; }
 
-  // La versión activa de una herramienta. Sin enlaces salvo `actual`: <raíz>/<nombre> y la versión tienen que ser
-  // carpetas de verdad (lstat), y `actual`, un enlace cuyo destino es solo el nombre de una versión hermana, igual a la
-  // `version` de su manifiesto. Ya resuelto, todo tiene que quedar dentro de <raíz real>/<nombre>/<versión>/. Lo demás:
-  // no publicada (null). publicadas() y lo que se sirve salen de aquí, así que no pueden diferir.
+  // The active version of a tool. No links except `actual`: <root>/<name> and the version have to be real folders
+  // (lstat), and `actual`, a link whose target is only the name of a sibling version, equal to the `version` of its
+  // manifest. Once resolved, everything has to stay inside <real root>/<name>/<version>/. Anything else: not published
+  // (null). publicadas() and what is served come from here, so they cannot differ.
   async activa(nombre, handle = undefined) {
     if (typeof nombre !== "string" || !NOMBRE.test(nombre) || RESERVADOS.has(nombre)) return null;
     const raiz = await realpath(this.dir);
@@ -131,7 +129,8 @@ export class RegistroHerramientas {
     return lista;
   }
 
-  // Un fichero de la versión activa, por su ruta dentro del bundle (sin la barra inicial). null si no existe o no se sirve.
+  // A file of the active version, by its path inside the bundle (without the first slash). null if it does not exist or
+  // is not served.
   async fichero(nombre, relativa) {
     const partes = relativa.split("/");
     if (!partes.length || partes.some(p => !SEGMENTO.test(p)) || !Object.hasOwn(TIPOS, extname(relativa).toLowerCase())
@@ -139,7 +138,7 @@ export class RegistroHerramientas {
     const activa = await this.activa(nombre);
     if (!activa || activa.manifiesto.publicacion.nivel === "personal") return null;
     try {
-      // Ningún enlace dentro del bundle: la ruta real tiene que ser exactamente la pedida, y un fichero.
+      // No link inside the bundle: the real path has to be exactly the one asked for, and a file.
       const pedida = join(activa.dir, ...partes), ruta = await realpath(pedida);
       if (ruta !== pedida || !dentro(activa.dir, ruta) || !(await lstat(ruta)).isFile()) return null;
       return { datos: await readFile(ruta), tipo: TIPOS[extname(ruta).toLowerCase()], manifiesto: activa.manifiesto };
@@ -147,9 +146,9 @@ export class RegistroHerramientas {
   }
 }
 
-// ¿Puede esta persona usar la herramienta? Su nivel de publicación y, además, el permiso del panel
-// (`herramientas:<nombre>:usar`, PermisosStore.puedeUsarHerramienta). Deniega por defecto; un fallo al leer el permiso
-// lanza (quien llama responde 503), nunca se toma por un sí ni por un no.
+// May this person use the tool? Its publication level and, besides, the permission of the panel
+// (`herramientas:<name>:usar`, PermisosStore.puedeUsarHerramienta). It denies by default; a failure to read the
+// permission throws (whoever calls answers 503), and is never taken for a yes or a no.
 export async function puedeUsar(persona, manifiesto, permiso) {
   if (!persona || persona.is_guest || persona.role === "client" || typeof persona.id !== "string" || !UUID_PATTERN.test(manifiesto?.id ?? "")) return false;
   const { nivel, roles } = manifiesto.publicacion;
@@ -160,12 +159,13 @@ export async function puedeUsar(persona, manifiesto, permiso) {
   return permitido;
 }
 
-// El catálogo que atiende la caja: solo las lecturas de la parte del equipo (oiksys-capacidades.v1 §6), con su ruta, sus
-// parámetros de ruta y los de consulta que admite. Lee la foto del catálogo que empaqueta el BFF (catalogo/capacidades.json,
-// oiksys-app#708); sin foto o con una foto inválida, vacío: la caja no atiende nada.
+// The catalogue that the box attends: only the reads of the team's part (oiksys-capacidades.v1 §6), with their path,
+// their path parameters and the query ones they admit. It reads the snapshot of the catalogue packed by the BFF
+// (catalogo/capacidades.json, oiksys-app#708); with no snapshot or an invalid one, empty: the box attends nothing.
 const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const escapar = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// El patrón de un parámetro de ruta, entero (anclado), o null si el catálogo no lo concreta. Uno que no compila invalida la foto.
+// The pattern of a path parameter, whole (anchored), or null if the catalogue does not state it. One that does not
+// compile invalidates the snapshot.
 function patronDe(schema) {
   if (schema === undefined) return null;
   if (!objeto(schema)) throw new Error();
@@ -220,7 +220,7 @@ export function catalogoDeCaja(foto) {
         || cap.visibilidad !== "equipo" || (action ? method !== "post" || cap.acceso !== "persona" : method !== "get" || cap.tipo !== "lectura" || !["persona", "propio"].includes(cap.acceso)) || cap.estabilidad !== "estable"
         || cap.datos_personales !== false || typeof cap.id !== "string" || !CAPACIDAD.test(cap.id) || op.operationId !== cap.id
         || typeof cap.version !== "string" || !/^[1-9][0-9]{0,3}$/.test(cap.version) || ruta.split("/")[2] !== cap.dueno) throw new Error();
-      // Los de la operación mandan sobre los de la ruta (OpenAPI); un $ref solo a #/components/parameters/<nombre>.
+      // Those of the operation win over those of the path (OpenAPI); a $ref only to #/components/parameters/<name>.
       const declarados = new Map();
       for (const p of [...(Array.isArray(item.parameters) ? item.parameters : []), ...(Array.isArray(op.parameters) ? op.parameters : [])].map(parametro)) {
         if (!objeto(p) || typeof p.name !== "string" || !["path", "query"].includes(p.in)) throw new Error();
@@ -229,8 +229,9 @@ export function catalogoDeCaja(foto) {
       const enRuta = [...ruta.matchAll(/\{([a-z_][a-z0-9_]*)\}/g)].map(m => m[1]);
       const query = [...declarados.values()].filter(p => p.in === "query").map(p => p.name);
       if (query.some(q => !/^[a-z_][a-z0-9_]{0,63}$/.test(q)) || new Set([...enRuta, ...query]).size !== enRuta.length + query.length) throw new Error();
-      // Cada parámetro de ruta, con el patrón de su tipo en el catálogo si lo declara (pattern, format uuid o enum). El relé
-      // exige además, siempre, un segmento ASCII sin «.», «/», «\» ni «%» al principio ni codificaciones.
+      // Each path parameter, with the pattern of its type in the catalogue if it declares one (pattern, format uuid or
+      // enum). The relay also always requires an ASCII segment with no «.», «/», «\» or «%» at the start, and no
+      // encodings.
       const patrones = {};
       for (const nombre of enRuta) {
         const patron = patronDe(declarados.get(`path:${nombre}`)?.schema);
@@ -244,7 +245,7 @@ export function catalogoDeCaja(foto) {
   return capacidades;
 }
 
-// Lo que el relé del navegador necesita de una herramienta: sus capacidades declaradas que están en el catálogo de la caja.
+// What the browser's relay needs from a tool: its declared capabilities that are in the catalogue of the box.
 export function configDeCaja(manifiesto, catalogo, { accionesHabilitadas = false } = {}) {
   const capacidades = {}, acciones = {};
   for (const { id, version } of manifiesto.capacidades) {
@@ -256,17 +257,17 @@ export function configDeCaja(manifiesto, catalogo, { accionesHabilitadas = false
     ...(manifiesto.tipo === "modulo-completo" ? { propia: true } : {}) };
 }
 
-// CSP del documento de una herramienta y de cada fichero suyo. `sandbox allow-scripts` hace opaco su origen también si
-// se abre fuera del marco: sin cookies ni sesión. Sin red (`connect-src 'none'`), sin formularios ni base, y lo que carga
-// solo de su propia carpeta y de las hojas y scripts públicos del shell.
-// Las fuentes del marco nuevo (/_frame/v1/fonts/, ficheros estáticos y versionados) se admiten para que una herramienta
-// pinte con su letra cuando la caja le dice el aspecto (oiksys-caja.v1, «The look of the frame»); nada más de /_frame/.
-// The only files of the shell the BFF opens to another origin (Access-Control-Allow-Origin: *), for the frame of a
-// tool, whose origin is opaque and whose fonts are always fetched with CORS: the .woff2 files that are direct
-// children of /brand/ and of /_frame/v1/fonts/. It is tested on the path the server serves, after decoding and
-// normalising it, never on the request target as written: «/_frame/v1/fonts/..%2Fpre.js» is «/_frame/v1/pre.js».
+// CSP of the document of a tool and of each of its files. `sandbox allow-scripts` makes its origin opaque also if it is
+// opened outside the frame: no cookies or session. No network (`connect-src 'none'`), no forms or base, and what it
+// loads only from its own folder and from the public sheets and scripts of the shell. The fonts of the new frame
+// (/_frame/v1/fonts/, static and versioned files) are admitted so that a tool paints with its type when the box tells
+// it the look (oiksys-caja.v1, «The look of the frame»); nothing else of /_frame/. The only files of the shell the BFF
+// opens to another origin (Access-Control-Allow-Origin: *), for the frame of a tool, whose origin is opaque and whose
+// fonts are always fetched with CORS: the .woff2 files that are direct children of /brand/ and of /_frame/v1/fonts/. It
+// is tested on the path the server serves, after decoding and normalising it, never on the request target as written:
+// «/_frame/v1/fonts/..%2Fpre.js» is «/_frame/v1/pre.js».
 export const OPEN_FONT = /^\/(?:brand|_frame\/v1\/fonts)\/[^/]+\.woff2$/;
-// La guarda de RTC y marcos hijos (public/herramientas/guarda.js): primer script de cada documento de una herramienta.
+// The guard of RTC and child frames (public/herramientas/guarda.js): the first script of each document of a tool.
 export const GUARDA = "/herramientas/guarda.js";
 export function cspHerramienta(origen, nombre) {
   const suya = `${origen}/m/${nombre}/`, shell = `${origen}/_shell/v1/`;
@@ -275,16 +276,16 @@ export function cspHerramienta(origen, nombre) {
     "worker-src 'none'", "manifest-src 'none'", "object-src 'none'", "form-action 'none'", "base-uri 'none'",
     `frame-ancestors ${origen}`, "sandbox allow-scripts"].join("; ") + "; report-uri /api/bff/v1/csp-informes";
 }
-// CSP de todo lo que no es el documento de la herramienta (código, estilos, imágenes…): abierto suelto, un SVG o lo que
-// sea no corre nada ni navega. Como recurso de su documento se usa igual: esta CSP no le afecta.
+// CSP of everything that is not the document of the tool (code, styles, images…): opened alone, an SVG or anything else
+// runs nothing and does not navigate. As a resource of its document it is used just the same: this CSP does not affect
+// it.
 export const CSP_FICHERO = "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes";
-// El documento de la herramienta con la guarda como primer script: detrás del doctype (o al principio), antes que
-// cualquier otro <script> del documento, aunque vaya antes de <head>.
-// Una raíz de sombra declarativa (<template shadowrootmode>, o el viejo shadowroot) en el HTML estático crea su
-// contenido sin que lo vea el MutationObserver de la guarda: un iframe srcdoc ahí dentro tendría WebRTC entero. Así que
-// no se sirve ni se empaqueta ningún .html que diga «shadowroot» en cualquier forma (mayúsculas, «/» o espacios entre
-// atributos dan igual: la palabra no se puede partir). Y solo UTF-8 limpio, sin NUL: otra codificación (un BOM de
-// UTF-16 manda sobre la cabecera) la escondería. Devuelve el texto o null.
+// The document of the tool with the guard as its first script: after the doctype (or at the start), before any other
+// <script> of the document, even if it goes before <head>. A declarative shadow root (<template shadowrootmode>, or the
+// old shadowroot) in static HTML creates its content without the guard's MutationObserver seeing it: an iframe srcdoc
+// in there would have the whole of WebRTC. So no .html that says «shadowroot» in any form is served or packed
+// (capitals, «/» or spaces between attributes make no difference: the word cannot be split). And only clean UTF-8, with
+// no NUL: another encoding (a UTF-16 BOM wins over the header) would hide it. Returns the text or null.
 export function documentoAdmisible(datos) {
   let texto;
   try { texto = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(datos); } catch { return null; }
@@ -295,8 +296,8 @@ export function conGuarda(html) {
   const doctype = /^\uFEFF?\s*<!doctype[^>]*>/i.exec(html);
   return doctype ? html.slice(0, doctype[0].length) + etiqueta + html.slice(doctype[0].length) : etiqueta + html;
 }
-// CSP de la página del shell que la enmarca: la del shell con un único cambio, el marco solo puede cargar (y navegar
-// dentro de) la carpeta de esa herramienta. Así el marco no puede irse a otro sitio con datos en la URL.
+// CSP of the page of the shell that frames it: that of the shell with a single change, the frame can only load (and
+// navigate inside) the folder of that tool. So the frame cannot go to another place with data in the URL.
 export function cspPagina(cspShell, origen, nombre) {
   const marco = `frame-src ${origen}/m/${nombre}/`, partes = cspShell.split(";").map(d => d.trim()).filter(d => d && !/^child-src\b/.test(d));
   const i = partes.findIndex(d => /^frame-src\b/.test(d));
@@ -305,8 +306,8 @@ export function cspPagina(cspShell, origen, nombre) {
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// La página del shell para una herramienta: la barra de siempre (oiksys-shell.v1, por shell.js) y el marco. Nada de diseño:
-// el marco ocupa el contenido. El src lo pone caja.js después de escuchar su primer `load`.
+// The page of the shell for a tool: the usual bar (oiksys-shell.v1, through shell.js) and the frame. No design: the
+// frame takes the content. caja.js sets the src after listening for its first `load`.
 export function paginaHerramienta(manifiesto, config) {
   const datos = JSON.stringify(config).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
   return `<!doctype html>

@@ -1,5 +1,5 @@
-// Lee las releases de GitHub y escribe el news.json de la instalación para el build.
-// Usa `gh` con la sesión de quien construye: el token nunca llega al HTML.
+// Reads the GitHub releases and writes the installation's news.json for the build. It uses `gh` with the session of
+// whoever builds: the token never reaches the HTML.
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";

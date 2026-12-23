@@ -1,7 +1,8 @@
-// Alta inicial del registro de clientes (oiksys.client-registry.v1, #261) desde los clientes de Anuncios.
-// Uso, dentro de la ranura del BFF: node src/sembrar-clientes.mjs [--aplicar] < clientes.json
-// clientes.json = [{"plane_project_id": "<UUID>", "name": "…"}], sacado de la base anuncios con una consulta de
-// solo lectura (docs/runbooks/registro-clientes.md). Sin --aplicar es un ensayo: lo hace todo y lo deshace.
+// First load of the registry of clients (oiksys.client-registry.v1, #261) from the clients of Anuncios.
+// Use, inside the slot of the BFF: node src/sembrar-clientes.mjs [--aplicar] < clientes.json
+// clientes.json = [{"plane_project_id": "<UUID>", "name": "…"}], taken from the anuncios database with a read-only
+// query.
+// Without --aplicar it is a rehearsal: it does everything and undoes it.
 import { text } from "node:stream/consumers";
 import { connect } from "./db.mjs";
 import { loadDatabaseConfig } from "./config.mjs";
