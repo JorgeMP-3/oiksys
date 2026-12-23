@@ -51,7 +51,7 @@ async function open(t,aporta,{version="v1",width=1280,aiStatus=200}={}){
 }
 const cells=async box=>(await box.locator("tbody tr").evaluateAll(rows=>rows.map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g," ").trim()))));
 
-for(const version of ["v1","v2"])test(`Estudio ${version}: no ofrece ni consulta la comparación de Grapheus`,{skip:!browserModule},async t=>{
+for(const version of ["v1","v2"])test(`Estudio ${version}: neither offers nor asks for the comparison of Grapheus`,{skip:!browserModule},async t=>{
   const {page,box,calls,errors}=await open(t,ok,{version});
   await page.locator('[data-panel-block="pending"][data-state="ready"]').waitFor();
   assert.equal(await box.count(),0);
@@ -59,7 +59,7 @@ for(const version of ["v1","v2"])test(`Estudio ${version}: no ofrece ni consulta
   assert.deepEqual(errors,[]);
 });
 
-test("aporta_ia: con memoria frente a sin, Jev a 14 días y QA visual, legible y sin ceros inventados",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("aporta_ia: with memory against without, Jev at 14 days and visual QA, readable and with no invented zeros",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {page,errors,box}=await open(t,ok);await box.getByText(ok.lectura,{exact:true}).waitFor();
   assert.equal(await box.locator("[data-aporta-window]").textContent(),"Propuestas creadas del 1 oct 2026 al 22 oct 2026. Jev, a 14 días de cada anuncio.");
   assert.match(await box.textContent(),/26 piezas en la muestra: 13 con memoria, 12 sin memoria y 1 sin saber\./);
@@ -76,7 +76,7 @@ test("aporta_ia: con memoria frente a sin, Jev a 14 días y QA visual, legible y
   assert.deepEqual(errors,[]);
 });
 
-test("aporta_ia: por debajo de min_piezas no se compara y lo no disponible dice por qué",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("aporta_ia: below min_piezas nothing is compared and what is not available says why",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {errors,box}=await open(t,scarce);await box.getByText(scarce.lectura,{exact:true}).waitFor();
   const rows=await cells(box);
   assert.equal(rows[0][1],"67 % 8 de 12 revisadas");
@@ -88,7 +88,7 @@ test("aporta_ia: por debajo de min_piezas no se compara y lo no disponible dice 
   assert.deepEqual(errors,[]);
 });
 
-test("aporta_ia: muestra caída o campo ausente (imagen anterior)",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("aporta_ia: shows a failure or a missing field (earlier image)",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const fallen=await open(t,down);await fallen.box.getByText("No se puede leer la muestra de Grapheus.",{exact:true}).waitFor();
   assert.match(await fallen.box.locator(".nx-aporta-reason").textContent(),/^Grapheus no responde ahora\.$/);
   assert.equal(await fallen.box.locator("table").count(),0);
@@ -99,7 +99,7 @@ test("aporta_ia: muestra caída o campo ausente (imagen anterior)",{skip:"Graphe
   assert.deepEqual([...fallen.errors,...old.errors],[]);
 });
 
-test("aporta_ia: QA nueva cuenta valoraciones humanas y desglosa peticiones sin inferir errores",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("aporta_ia: new QA counts human ratings and breaks down requests without inferring errors",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {page,errors,box}=await open(t,humanQa);await box.getByText(ok.lectura,{exact:true}).waitFor();
   assert.deepEqual(await box.locator(".nx-aporta-human li").allTextContents(),[
     "Señales confirmadas por una persona: 5",
@@ -114,7 +114,7 @@ test("aporta_ia: QA nueva cuenta valoraciones humanas y desglosa peticiones sin 
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
 });
 
-test("aporta_ia: QA sin_datos y contadores n=0 no se presentan como cero problemas",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("aporta_ia: QA sin_datos and counters n=0 are not presented as zero problems",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const value={...humanQa,qa_visual:{...humanQa.qa_visual,state:"sin_datos",evaluadas:0,sin_evaluar:0,senalados:0,claridad_sin_evaluar:0,sin_valorar:0,
     confirmados:{state:"sin_datos",n:0},descartados:{state:"sin_datos",n:0},
     escapados:{state:"sin_datos",legal:0,cifras:0,evaluables:0,peticiones:0,sin_motivo:0,sin_qa_previa:0}}};
@@ -125,7 +125,7 @@ test("aporta_ia: QA sin_datos y contadores n=0 no se presentan como cero problem
   assert.doesNotMatch(await qa.textContent(),/\b0\b|no disponible/i);assert.deepEqual(errors,[]);
 });
 
-test("aporta_ia: sin valoraciones o sin muestra evaluable conserva la cobertura y los motivos",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("aporta_ia: with no ratings or no sample to assess it keeps the coverage and the reasons",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const value={...humanQa,qa_visual:{...humanQa.qa_visual,confirmados:{state:"sin_datos",n:0},descartados:{state:"unavailable",reason:"source_unavailable"},
     escapados:{state:"sin_datos",legal:0,cifras:0,evaluables:0,peticiones:3,sin_motivo:2,sin_qa_previa:1}}};
   const {errors,box}=await open(t,value);await box.getByText(ok.lectura,{exact:true}).waitFor();
@@ -135,7 +135,7 @@ test("aporta_ia: sin valoraciones o sin muestra evaluable conserva la cobertura 
   assert.doesNotMatch(await box.locator(".nx-aporta-human").textContent(),/Legal: 0|cifras: 0/);assert.deepEqual(errors,[]);
 });
 
-for(const width of [1440,375])test(`Estudio v1 Chromium ${width}: bloque embebido sin petición adicional`,{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+for(const width of [1440,375])test(`Estudio v1 Chromium ${width}: embedded block with no extra request`,{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {page,box,calls,errors}=await open(t,ok,{width});await box.getByText(ok.lectura,{exact:true}).waitFor();
   assert.equal(calls.length,0);assert.equal(await box.locator("summary").isVisible(),false);
   assert.equal(await box.locator("[data-aporta-disclosure]").getAttribute("open"),"");
@@ -143,7 +143,7 @@ for(const width of [1440,375])test(`Estudio v1 Chromium ${width}: bloque embebid
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
 });
 
-for(const width of [1440,375])test(`Estudio v2 Chromium ${width}: cerrado hasta abrir, una lectura y paginación independiente`,{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+for(const width of [1440,375])test(`Estudio v2 Chromium ${width}: closed until opened, one read and independent paging`,{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {page,box,calls,controls,errors}=await open(t,humanQa,{version:"v2",width});
   await box.locator("summary").waitFor({state:"visible"});await box.scrollIntoViewIfNeeded();
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -162,7 +162,7 @@ for(const width of [1440,375])test(`Estudio v2 Chromium ${width}: cerrado hasta 
   if(process.env.APORTA_SCREENSHOTS){await mkdir(process.env.APORTA_SCREENSHOTS,{recursive:true});await box.screenshot({path:join(process.env.APORTA_SCREENSHOTS,`estudio-v2-${width}.png`)});}
 });
 
-test("Estudio v2: 404/503 de la sección nueva quedan en el bloque, con reintento",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("Estudio v2: 404/503 of the new section stay in the block, with a retry",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   for(const aiStatus of [404,503]){
     const {page,box,calls,controls,errors}=await open(t,ok,{version:"v2",aiStatus});
     await box.locator("summary").click();await box.getByText("No disponible ahora.",{exact:true}).waitFor();
@@ -175,7 +175,7 @@ test("Estudio v2: 404/503 de la sección nueva quedan en el bloque, con reintent
   }
 });
 
-test("Estudio v2: filtros sin cursores, respuestas antiguas descartadas y vuelta a v1",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("Estudio v2: filters with no cursors, old answers discarded and back to v1",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {page,box,calls,controls,errors}=await open(t,ok,{version:"v2"}),form=page.locator('[data-piece-filters="studio"]');
   await box.locator("summary").waitFor({state:"visible"});
   await form.locator('[name="mine"]').selectOption("1");await form.locator('[name="kind"]').selectOption("video");
@@ -192,7 +192,7 @@ test("Estudio v2: filtros sin cursores, respuestas antiguas descartadas y vuelta
   assert.equal(calls.length,2);assert.equal(await box.locator("summary").isVisible(),false);assert.deepEqual(errors,[]);
 });
 
-test("Estudio v2: cerrar sesión descarta la comparación aún en vuelo",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("Estudio v2: signing out discards the comparison still in flight",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {page,box,controls,errors}=await open(t,ok,{version:"v2"});
   let release;const gate=new Promise(resolve=>release=resolve);
   controls.aiHandler=async route=>{await gate;return route.fulfill({json:{schema_version:"nexo-estudio-aporta-ia.v1",aporta_ia:ok}});};

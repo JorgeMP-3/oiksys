@@ -37,7 +37,7 @@ async function setup(t, { marca = "Nexo" } = {}) {
   return { open };
 }
 
-test("#187: barra lateral con sesión tardía conserva Buscar y CLS 0 a 1280 px en ambos temas", { skip: !browserModule }, async t => {
+test("#187: the side bar with a late session keeps Buscar and CLS 0 at 1280 px in both themes", { skip: !browserModule }, async t => {
   const { open } = await setup(t, { marca: "OikSys" });
   for (const theme of ["light", "dark"]) for (const path of ["/bienvenida/", "/aplicaciones/", "/guias/", "/conexiones/", "/incidencias/", "/shell/"]) {
     const { promise: sessionReady, resolve: releaseSession } = Promise.withResolvers();
@@ -59,7 +59,7 @@ test("#187: barra lateral con sesión tardía conserva Buscar y CLS 0 a 1280 px 
   }
 });
 
-test("Páginas del equipo: el rol decide los departamentos, sin desplazar nada y sin errores", { skip: !browserModule }, async t => {
+test("Pages of the team: the role decides the departments, without shifting anything and with no errors", { skip: !browserModule }, async t => {
   const { open } = await setup(t);
   for (const width of [1280, 390]) for (const path of ["/aplicaciones/", "/guias/", "/conexiones/"]) {
     const { page, errors } = await open(path, { width, role: "agile", delay: 300 });
@@ -83,7 +83,7 @@ test("Páginas del equipo: el rol decide los departamentos, sin desplazar nada y
   }
 });
 
-test("Móvil: «Menú» abre el cajón de la barra, se cierra con Escape y al elegir, y el tema se recuerda", { skip: !browserModule }, async t => {
+test("Phone: «Menú» opens the drawer of the bar, it closes with Escape and on choosing, and the theme is remembered", { skip: !browserModule }, async t => {
   const { open } = await setup(t);
   const { page, errors } = await open("/guias/", { width: 390 });
   const toggle = page.locator("[data-menu-toggle]"), portal = page.locator("#nx-nav"), depts = page.locator("[data-chrome] .ox-sections");
@@ -110,7 +110,7 @@ test("Móvil: «Menú» abre el cajón de la barra, se cierra con Escape y al el
   assert.deepEqual(errors, []); await page.close();
 });
 
-test("Sin sesión: la barra ofrece «Entrar» y no enseña departamentos ni «Salir»", { skip: !browserModule }, async t => {
+test("With no session: the bar offers «Entrar» and shows neither departments nor «Salir»", { skip: !browserModule }, async t => {
   const { open } = await setup(t);
   const { page, errors } = await open("/aplicaciones/", { role: null });
   await page.locator("[data-chrome] [data-login]").waitFor({ state: "visible" });
@@ -120,7 +120,7 @@ test("Sin sesión: la barra ofrece «Entrar» y no enseña departamentos ni «Sa
   assert.deepEqual(errors, []); await page.close();
 });
 
-test("Shell: la misma barra lateral; los departamentos cambian la vista sin recargar", { skip: !browserModule }, async t => {
+test("Shell: the same side bar; the departments change the view without reloading", { skip: !browserModule }, async t => {
   const { open } = await setup(t);
   const { page, errors } = await open("/shell/#home", { role: "admin" });
   await page.locator('nav [data-section="results"]').waitFor({ state: "visible" });
@@ -133,7 +133,7 @@ test("Shell: la misma barra lateral; los departamentos cambian la vista sin reca
   assert.deepEqual(errors.filter(e => !/request_failed|authentication_required/.test(e)), []); await page.close();
 });
 
-test("#420: la sección activa queda a la vista dentro de la barra, también a 1280 × 720", { skip: !browserModule }, async t => {
+test("#420: the active section stays in view inside the bar, also at 1280 × 720", { skip: !browserModule }, async t => {
   const { open } = await setup(t, { marca: "OikSys" });
   for (const [path, id] of [["/_shell/no-disponible/administration/", "administration"], ["/shell/#webs", "webs"]])
     for (const [width, height] of [[1440, 900], [1280, 900], [1280, 720]]) {
@@ -149,7 +149,7 @@ test("#420: la sección activa queda a la vista dentro de la barra, también a 1
     }
 });
 
-test("#420: «Pronto» no se abre por su ancla: /shell/#team lleva a Inicio", { skip: !browserModule }, async t => {
+test("#420: «Pronto» does not open by its anchor: /shell/#team leads to Inicio", { skip: !browserModule }, async t => {
   const { open } = await setup(t);
   const { page, errors } = await open("/shell/#team", { role: "admin", delay: 0 });
   await page.locator('[data-view="home"]').waitFor({ state: "visible" });
@@ -158,7 +158,7 @@ test("#420: «Pronto» no se abre por su ancla: /shell/#team lleva a Inicio", { 
   assert.deepEqual(errors, []); await page.close();
 });
 
-test("#420: las pestañas de Aplicaciones avisan de que hay más; la elegida sigue a la vista", { skip: !browserModule }, async t => {
+test("#420: the tabs of Aplicaciones say that there is more; the chosen one stays in view", { skip: !browserModule }, async t => {
   const { open } = await setup(t);
   for (const width of [1024, 1280, 1440]) {
     const { page, errors } = await open("/aplicaciones/", { width, role: "admin", delay: 0 });
@@ -183,7 +183,7 @@ test("#420: las pestañas de Aplicaciones avisan de que hay más; la elegida sig
   }
 });
 
-test("#420: «Mi perfil» en la barra fuera del shell; en el shell, /#perfil abre el editor", { skip: !browserModule }, async t => {
+test("#420: «Mi perfil» in the bar outside the shell; in the shell, /#perfil opens the editor", { skip: !browserModule }, async t => {
   const { open } = await setup(t);
   const routes = page => page.route("**/api/profile", r => r.fulfill({ json: { profile: { ...emptyProfile(), status: "complete", theme: "light" }, csrf_token: "synthetic-csrf" } }));
   for (const path of ["/aplicaciones/", "/guias/", "/_shell/no-disponible/ads/"]) {

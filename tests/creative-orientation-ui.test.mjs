@@ -27,7 +27,7 @@ function sample(){
   return {schema_version:"nexo-estudio-orientacion.v1",generated_at:"2026-10-24T12:00:00Z",workspace_slug:"ejemplo",filters:{project_ids:[],assignee_ids:[],kind:"all"},orientacion_creativa:value,next_cursor:{}};
 }
 
-test("F5: traducciones cubren todo State/Reason/Unit del contrato Plane-v2#1354",()=>{
+test("F5: translations cover the whole State/Reason/Unit of the contract Plane-v2#1354",()=>{
   // Normative vocabulary of §3 of the contract; not derived from the implementation.
   assert.deepEqual(Object.keys(ORIENTATION_STATES).sort(),["ok","sin_datos","unavailable"]);
   assert.deepEqual(Object.keys(ORIENTATION_REASONS).sort(),["analysis_not_available","insufficient_sample","no_observations","read_limit","source_invalid","source_not_instrumented","source_unavailable"]);
@@ -63,7 +63,7 @@ async function open(t,{response=sample(),width=1440}={}){
 }
 const settle=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 
-for(const width of [1440,375])test(`F5 Chromium ${width}: diferido hasta abrir, espera estable y métricas por unidad`,{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+for(const width of [1440,375])test(`F5 Chromium ${width}: deferred until opened, a stable wait and metrics by unit`,{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   let release;const gate=new Promise(resolve=>release=resolve);
   const f=await open(t,{width,response:async route=>{await gate;return route.fulfill({json:sample()});}}),{page,box,calls,errors,nextOrientation}=f;
   await box.scrollIntoViewIfNeeded();await settle(page);assert.equal(calls.length,0,"incluso al alcanzar el bloque cerrado");
@@ -85,7 +85,7 @@ for(const width of [1440,375])test(`F5 Chromium ${width}: diferido hasta abrir, 
   assert.deepEqual(errors,[]);
 });
 
-test("F5 Chromium: sin_datos conserva recuentos; cada parte conserva su estado",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("F5 Chromium: sin_datos keeps counts; each part keeps its state",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const response=sample(),v=response.orientacion_creativa;
   v.state="sin_datos";v.reason="insufficient_sample";
   v.revision.state="sin_datos";v.revision.reason="insufficient_sample";
@@ -100,7 +100,7 @@ test("F5 Chromium: sin_datos conserva recuentos; cada parte conserva su estado",
   assert.doesNotMatch(await box.textContent(),/\b0\s*%|\b0 segundos/);assert.deepEqual(errors,[]);
 });
 
-test("F5 Chromium: unavailable mínimo, error de transporte y reintento sin inventar ceros",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("F5 Chromium: minimal unavailable, transport error and retry without inventing zeros",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const response=sample(),v=response.orientacion_creativa;v.state="unavailable";v.reason="source_unavailable";
   for(const [key,unit] of [["cobertura","piece"],["candidatas","candidate"],["revision","review_cycle"],["tiempos","second"],["jev_14d","ad"],["qa_humana","finding"]])v[key]=part(unit,{},"source_unavailable");
   const {box,page,errors,setReply}=await open(t,{response:route=>route.fulfill({status:409,json:{error:{code:"read_limit"}}})});
@@ -111,7 +111,7 @@ test("F5 Chromium: unavailable mínimo, error de transporte y reintento sin inve
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
 });
 
-test("F5 Chromium: filtros actuales, sin duplicados ni respuesta antigua tras cambiar o salir",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("F5 Chromium: current filters, with no duplicates or old answer after changing or leaving",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const {box,page,calls,errors,setReply,nextOrientation}=await open(t),form=page.locator('[data-piece-filters="studio"]');
   await form.locator('[name="mine"]').selectOption("1");await form.locator('[name="kind"]').selectOption("video");
   await form.getByRole("button",{name:"Aplicar",exact:true}).click();await settle(page);assert.equal(calls.length,0);
@@ -126,7 +126,7 @@ test("F5 Chromium: filtros actuales, sin duplicados ni respuesta antigua tras ca
   await page.locator('nav [data-section="home"]').click();await settle(page);assert.equal(calls.length,2);assert.deepEqual(errors,[]);
 });
 
-test("F5 Chromium: texto hostil, enlaces ajenos y cierre de sesión limpian sin reinserción",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
+test("F5 Chromium: hostile text, foreign links and signing out clean up with no reinsertion",{skip:"Grapheus congelado: bloque retirado de Estudio"},async t=>{
   const response=sample();response.orientacion_creativa.href="https://evil.test/";
   response.orientacion_creativa.candidatas.nivel0.cohortes[0].motivos=[part("operation",{code:'<img src=x onerror="throw 1">',required_level:1,n:metric(2,"operation")})];
   const {box,page,errors,setReply,nextOrientation}=await open(t,{response});await box.locator("summary").click();

@@ -10,12 +10,12 @@ const json = async (path) => JSON.parse(await readFile(new URL(`../${path}`, imp
 const apps = await json("content/apps.json"), site = await json("deploy/example/site.json");
 const ids = [...apps.map((a) => a.id), ...(site.issuesEnabled ? ["issues"] : []), "webs"];
 
-test("cada app de Aplicaciones tiene su ilustración", () => {
+test("each app of Aplicaciones has its illustration", () => {
   for (const id of ids) assert.ok(arts[id] || ["anuncios", "crm", "tableros", "administracion"].includes(id), `falta el recurso de ${id}`);
 });
 
 for (const id of Object.keys(arts)) {
-  test(`${id}: lienzo, ids, enlaces y CSP`, () => {
+  test(`${id}: canvas, ids, links and CSP`, () => {
     const svg = arts[id];
     assert.match(svg, new RegExp(`^<svg class="art art-${id}" viewBox="0 0 480 300" aria-hidden="true" focusable="false">`));
     assertCspSafeHtml(svg, id);
@@ -25,7 +25,7 @@ for (const id of Object.keys(arts)) {
     for (const [, href] of svg.matchAll(/\shref="([^"]+)"/g)) assert.match(href, /^(#art-|\/brand\/|\/art\/)/, `recurso externo: ${href}`);
   });
 
-  test(`${id}: su animación exporta intro y sus estilos van bajo .art-${id}`, async () => {
+  test(`${id}: its animation exports intro and its styles go under .art-${id}`, async () => {
     const mod = await import(`../public/art/${id}.js`);
     assert.equal(typeof mod.intro, "function");
     if (mod.idle) assert.equal(typeof mod.idle, "function");
@@ -36,7 +36,7 @@ for (const id of Object.keys(arts)) {
   });
 }
 
-test("no hay ficheros de ilustración sueltos", async () => {
+test("there are no loose illustration files", async () => {
   const js = (await readdir(new URL("../public/art/", import.meta.url))).filter((f) => f.endsWith(".js")).map((f) => f.slice(0, -3));
   assert.deepEqual(js.sort(), Object.keys(arts).sort());
 });

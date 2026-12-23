@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { available, fromPglite, migrate, ready, schemaVersion, splitStatements } from '../src/db.mjs';
 
-test('la 10 se aplica sobre acceso, permisos y registro existentes sin cambiar sus datos', async t => {
+test('migration 10 is applied over existing access, permissions and register without changing their data', async t => {
   const pg = await PGlite.create(), db = fromPglite(pg);
   t.after(() => db.close());
   const migrations = await available();

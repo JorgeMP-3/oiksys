@@ -60,7 +60,7 @@ async function setup(t, viewport) {
 }
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-  test(`invitado ${viewport.width}: solo Tu proyecto, sus enlaces y guía Plane, sin lectores internos`, { skip: !browserModule }, async t => {
+  test(`guest ${viewport.width}: only Tu proyecto, its links and the Plane guide, with no internal readers`, { skip: !browserModule }, async t => {
     const f = await setup(t, viewport), { page } = f, requests = [], errors = [], failures = [];
     page.on("request", request => requests.push(new URL(request.url()).pathname));
     page.on("pageerror", error => errors.push(error.message));
@@ -101,7 +101,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   });
 }
 
-test("Tu proyecto: sin proyectos y sesión caducada; miembro conserva menú y vista previa de cliente", { skip: !browserModule }, async t => {
+test("Tu proyecto: with no projects and an expired session; a member keeps the menu and the client preview", { skip: !browserModule }, async t => {
   const f = await setup(t, { width: 390, height: 844 }), { page } = f;
   f.state.projects = [];
   await page.goto(PUBLIC_ORIGIN + "/");

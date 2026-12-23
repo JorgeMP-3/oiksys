@@ -136,7 +136,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
   return { p, state, errors };
 }
 
-test("panel (#205): pestañas y altas y bajas; una escritura incierta deja el bloque en solo lectura hasta «Comprobar» (R5 de cx4)", { skip: !browserModule }, async t => {
+test("panel (#205): tabs and deactivations; an uncertain write leaves the block read-only until «Comprobar»", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -273,7 +273,7 @@ test("panel (#205): pestañas y altas y bajas; una escritura incierta deja el bl
   }
 });
 
-test("enlazar login (#416): pide el UUID, confirma con nombre y sub abreviado, y la fila se rehace desde la lista", { skip: !browserModule }, async t => {
+test("link a login (#416): asks for the UUID, confirms with the name and the shortened sub, and the row is rebuilt from the list", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -378,7 +378,7 @@ test("enlazar login (#416): pide el UUID, confirma con nombre y sub abreviado, y
   assert.deepEqual(other.errors, []);
 });
 
-test("enlazar login con un BFF de L2 (#506): ofrece el rol opcional y lo manda con la orden", { skip: !browserModule }, async t => {
+test("link a login with a BFF with invitations (#506): offers the optional role and sends it with the order", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -477,7 +477,7 @@ for (const registryStatus of [403, 503]) for (const additive of [false, true])
     assert.deepEqual(errors, []);
   });
 
-test("Plane caído y nadie en OikSys (NO APTO de #655): error «No se ha podido consultar Plane» con Reintentar, no «Nadie»", { skip: !browserModule }, async t => {
+test("Plane down and nobody in OikSys (#655): the error «No se ha podido consultar Plane» with Reintentar, not «Nadie»", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -501,7 +501,7 @@ test("Plane caído y nadie en OikSys (NO APTO de #655): error «No se ha podido 
   assert.deepEqual(errors, []);
 });
 
-test("Plane caído (Equipo sin 5xx): Personas enseña las de OikSys con una línea de error y «Reintentar»; lo demás sigue", { skip: !browserModule }, async t => {
+test("Plane down (Equipo without 5xx): Personas shows those of OikSys with an error line and «Reintentar»; the rest goes on", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -548,7 +548,7 @@ test("Plane caído (Equipo sin 5xx): Personas enseña las de OikSys con una lín
   }
 });
 
-test("lectura de Jev (#634): avisos, interruptores, gasto y techos; sin datos recientes no hay cifras", { skip: !browserModule }, async t => {
+test("Lectura de Jev (#634): notices, switches, spending and limits; with no recent data there are no figures", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -603,7 +603,7 @@ test("lectura de Jev (#634): avisos, interruptores, gasto y techos; sin datos re
 });
 
 
-test("permisos: asigna y revoca el uso de una herramienta en la pantalla actual", { skip: !browserModule }, async t => {
+test("permissions: gives and revokes the use of a tool in the current screen", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const { p, state, errors } = await page(browser); state.herramientas = true;
@@ -626,7 +626,7 @@ test("permisos: asigna y revoca el uso de una herramienta en la pantalla actual"
   assert.deepEqual(errors, []);
 });
 
-test('baja: Plane pendiente queda visible y se reintenta con confirmación', { skip: !browserModule }, async t => {
+test('deactivation: Plane pending stays visible and is retried with confirmation', { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
   const { p, state, errors } = await page(browser);
@@ -652,7 +652,7 @@ test('baja: Plane pendiente queda visible y se reintenta con confirmación', { s
 });
 
 
-test("reactivación durante la baja: Personas guía la recuperación y permite comprobarla", { skip: !browserModule }, async t => {
+test("reactivation during the deactivation: Personas guides the recovery and lets it be checked", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
   const { p, state, errors } = await page(browser);
@@ -673,7 +673,7 @@ test("reactivación durante la baja: Personas guía la recuperación y permite c
 });
 
 
-test("lectura posterior pendiente: Personas no oculta la comprobación de la baja ya enviada", { skip: !browserModule }, async t => {
+test("a later read pending: Personas does not hide the check of the deactivation already sent", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
   const { p, state, errors } = await page(browser);
@@ -689,7 +689,7 @@ test("lectura posterior pendiente: Personas no oculta la comprobación de la baj
 });
 
 
-test("recuperación pendiente no bloquea otra baja y ambas permanecen visibles", { skip: !browserModule }, async t => {
+test("a pending recovery does not block another deactivation and both stay visible", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
   const { p, state, errors } = await page(browser);

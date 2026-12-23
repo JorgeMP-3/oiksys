@@ -127,7 +127,7 @@ async function medir(browser, origin, { ruta, lista, width, estado, inverso }) {
   return { cls: saltos.reduce((sum, s) => sum + s.v, 0), saltos, errors };
 }
 
-test("Estados (#614): Inicio, Administración, Aplicaciones y Guías cargan sin mover nada (CLS 0), con datos, vacío y error, a 1440 y 390", { skip: !browserModule, timeout: 600_000 }, async t => {
+test("States (#614): Inicio, Administración, Aplicaciones and Guías load without moving anything (CLS 0), with data, empty and error, at 1440 and 390", { skip: !browserModule, timeout: 600_000 }, async t => {
   const { chromium } = await import(browserModule), directory = await tempDir(t, "estados-cls-");
   await build(directory);
   const server = createPortalServer({ dist: directory }); server.listen(0, "127.0.0.1"); await once(server, "listening");

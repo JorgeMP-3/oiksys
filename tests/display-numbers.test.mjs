@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { metricValue } from "../public/display-numbers.js";
 
-test("dinero, enteros y porcentajes en español; null es «Sin lectura»", () => {
+test("money, integers and percentages in Spanish; null is «Sin lectura»", () => {
   assert.match(metricValue("spend", "1174.00", "EUR"), /^1\.174\s€$/);
   assert.match(metricValue("spend", "18640.00", "EUR"), /^18\.640\s€$/);
   assert.match(metricValue("spend", "18640.00"), /^18\.640\s€$/, "sin moneda, euros (#421: € siempre)");
@@ -17,7 +17,7 @@ test("dinero, enteros y porcentajes en español; null es «Sin lectura»", () =>
   assert.match(metricValue("spend", "10.00", "eur"), /^10,00\s€$/, "una moneda mal formada no rompe el formato");
 });
 
-test("un solo formateador del dinero en todo el shell (#421)", async () => {
+test("a single formatter of money in the whole shell (#421)", async () => {
   const { dinero } = await import("../public/dinero.js");
   assert.match(dinero(13.55), /^13,55\s€$/);
   assert.match(dinero("172"), /^172,00\s€$/);

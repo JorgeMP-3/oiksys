@@ -8,7 +8,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 const browserModule=process.env.PROFILE_BROWSER_MODULE;
 const id="00000000-0000-4000-8000-000000000001";
 
-test("Hoy, haz esto: parcial con Jev apagado, siete acciones, enlaces seguros, refresco y cierre de sesión",{skip:!browserModule},async t=>{
+test("Hoy, haz esto: partial with Jev off, seven actions, safe links, refresh and signing out",{skip:!browserModule},async t=>{
   const {chromium}=await import(browserModule),dir=await tempDir(t, "nexo-plan-");
   await build(dir);const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});
   server.listen(0,"127.0.0.1");await once(server,"listening");

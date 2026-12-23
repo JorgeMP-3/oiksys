@@ -12,7 +12,7 @@ function firma(secreto, id, timestamp, cuerpo) {
   return 'v1,' + createHmac('sha256', clave).update(`${id}.${timestamp}.`).update(Buffer.from(cuerpo, 'utf8')).digest('base64');
 }
 
-test('los vectores compartidos dan la misma firma en Node', () => {
+test('the shared vectors give the same signature in Node', () => {
   assert.equal(vectores.schema, 'oiksys.eventos.vectores-firma.v1');
   assert.ok(vectores.casos.length >= 3);
   for (const caso of vectores.casos) {

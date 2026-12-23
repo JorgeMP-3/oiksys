@@ -14,7 +14,7 @@ import { ADMINISTRATORS, administratorNames, nameAdministrators, namedSentence, 
 const body = (...names) => ({ schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) });
 const answer = (status, value) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => { if (value === undefined) throw new SyntaxError("not JSON"); return value; } });
 
-test("los nombres: solo los de una respuesta que cumple el contrato, en su orden", () => {
+test("the names: only those of an answer that meets the contract, in its order", () => {
   assert.deepEqual(administratorNames(body("Ana", " Luis ", "")), ["Ana", "Luis"]);
   assert.deepEqual(administratorNames(body()), []);
   for (const other of [null, undefined, "Ana", [], {}, { administrators: [{ name: "Ana" }] }, { schema_version: "oiksys.bff-administrators.v2", administrators: [{ name: "Ana" }] },
@@ -22,7 +22,7 @@ test("los nombres: solo los de una respuesta que cumple el contrato, en su orden
     { schema_version: "oiksys.bff-administrators.v1", administrators: [null] }]) assert.deepEqual(administratorNames(other), [], JSON.stringify(other));
 });
 
-test("a quién: uno, «A o B», «A, B o C» y, con más de tres, los tres primeros «u otra persona»", () => {
+test("whom: one, «A o B», «A, B o C» and, with more than three, the first three «u otra persona»", () => {
   const who = (...names) => whoAdministers(names, T.admins);
   assert.deepEqual([who(), who("Ana"), who("Ana", "Luis"), who("Ana", "Luis", "Marta")], ["", "Ana", "Ana o Luis", "Ana, Luis o Marta"]);
   assert.equal(who("Ana", "Luis", "Marta", "Pablo"), "Ana, Luis, Marta u otra persona que administra {marca}");
@@ -36,7 +36,7 @@ test("a quién: uno, «A o B», «A, B o C» y, con más de tres, los tres prime
   for (const template of [T.standIn.denied.named, T.role.waitsNamed, T.role.changeNamed]) assert.equal(template.split("{who}").length, 2, template);
 });
 
-test("la lectura: una petición a la ruta del contrato; todo lo que no son nombres se lee como «nadie»", async () => {
+test("the read: one request to the route of the contract; everything that is not names is read as nobody", async () => {
   const asked = [];
   const names = await readAdministrators(async (url, options) => { asked.push([url, options.credentials, options.cache, options.signal instanceof AbortSignal]); return answer(200, body("Ana"))(); });
   assert.deepEqual([names, asked], [["Ana"], [[ADMINISTRATORS, "same-origin", "no-store", true]]]);
@@ -53,7 +53,7 @@ test("la lectura: una petición a la ruta del contrato; todo lo que no son nombr
   assert.deepEqual(node, { textContent: "Pídeselo a <i>Ana</i> y vuelve a entrar desde el menú." });
 });
 
-test("construido: el modelo con el nombre del producto puesto, y «sin acceso» lo pide solo después del puente", async (t) => {
+test("built: the model with the name of the product in place, and «sin acceso» only asks for it after the bridge", async (t) => {
   const dist = await tempDir(t, "frame-admins-");
   await build(dist, { marca: "OikSys" });
   const frame = join(dist, "_frame/v1");

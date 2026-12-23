@@ -13,7 +13,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const text = (path) => readFile(join(root, path), "utf8");
 
-test("el shell v1 solo llama al puente con la marca del marco nuevo, y si falla pinta la barra de siempre", async () => {
+test("the v1 shell only calls the bridge with the mark of the new frame, and if it fails it paints the usual bar", async () => {
   const v1 = await text("public/_shell/v1/shell.js"), frame = await text("public/_frame/v1/shell.js");
   const [, mark] = frame.match(/export const FRAME_MARK = "([a-z:]+)";/) ?? [];
   assert.equal(mark, "ok:frame");
@@ -29,7 +29,7 @@ test("el shell v1 solo llama al puente con la marca del marco nuevo, y si falla 
   assert.match(frame, /if \(event\.target\.closest\("\[data-ok-back\]"\)\) return remember\(false\);/);
 });
 
-test("pre.js del shell v1 anuncia el raíl nuevo solo con la marca, y shell.css le guarda el sitio con las medidas del marco", async () => {
+test("pre.js of the v1 shell announces the new rail only with the mark, and shell.css keeps its place with the measures of the frame", async () => {
   const pre = await text("public/_shell/v1/pre.js");
   const run = (storage) => {
     const document = { documentElement: { dataset: {} } };
@@ -62,7 +62,7 @@ test("pre.js del shell v1 anuncia el raíl nuevo solo con la marca, y shell.css 
   for (const selector of selectors) assert.match(selector, /^:root\[data-ok-frame="next"\] \.ox-app(\.ox-app)?:not\(:has\(> \.ox-rail\)/, selector);
 });
 
-test("bridge.css solo toca la página con el puente puesto y el raíl nuevo, con tokens que existen", async () => {
+test("bridge.css only touches the page with the bridge in place and the new rail, with tokens that exist", async () => {
   const sheet = (await text("public/_frame/v1/bridge.css")).replace(/\/\*[\s\S]*?\*\//g, ""), tokens = await text("public/_frame/v1/tokens.css");
   const selectors = [...sheet.matchAll(/(?:^|[{}])\s*([^{}@]+?)\s*\{/g)].map((m) => m[1].trim()).flatMap((s) => s.split(",").map((part) => part.trim()));
   assert.ok(selectors.length >= 6);
@@ -88,7 +88,7 @@ test("bridge.css solo toca la página con el puente puesto y el raíl nuevo, con
   assert.match(await text("public/_frame/v1/frame.css"), /\.ok \.ok-top \{[^}]*min-height: 3\.5rem;/);
 });
 
-test("con la marca el contenido del módulo pinta con los tokens del marco: cada propiedad v1, a su token", async () => {
+test("with the mark the content of the module paints with the tokens of the frame: each v1 property, to its token", async () => {
   const strip = (sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, "");
   const sheet = strip(await text("src/frame-first-paint.css")), tokens = await text("public/_frame/v1/tokens.css");
   const v1 = (await Promise.all(["public/_shell/v1/shell.css", "public/styles.css", "public/nexo-ui.css"].map(text))).join("\n");
@@ -153,7 +153,7 @@ function firstPaint(pre, stored, { dark = false } = {}) {
   return { dataset, sandbox, listeners, observers, media, v1Rail };
 }
 
-test("sin la marca, el shell v1 servido es el de siempre: shell.css más un bloque que no casa y pre.js que no escribe nada", async (t) => {
+test("without the mark, the served v1 shell is the usual one: shell.css plus a block that does not match and a pre.js that writes nothing", async (t) => {
   const { css, pre } = await served(t);
   const { START, selectors } = await import("../src/frame-first-paint.mjs");
   // shell.css: today's file, byte for byte, and then the block; the block cannot touch a page without the mark.
@@ -186,7 +186,7 @@ test("sin la marca, el shell v1 servido es el de siempre: shell.css más un bloq
   assert.deepEqual({ ...blocked.document.documentElement.dataset }, { nexoJs: "" }, "sin almacenamiento, ni marca ni nada del marco");
 });
 
-test("con la marca, la página v1 nace con el aspecto del marco: los tokens de tokens.css y el tema y el modo de su pre.js", async (t) => {
+test("with the mark, the v1 page is born with the look of the frame: the tokens of tokens.css and the theme and mode of its pre.js", async (t) => {
   const { css, pre, get } = await served(t);
   const { START, markedTokens } = await import("../src/frame-first-paint.mjs");
   const tokens = await get("/_frame/v1/tokens.css"), block = css.slice(css.indexOf(START));
@@ -218,7 +218,7 @@ test("con la marca, la página v1 nace con el aspecto del marco: los tokens de t
   assert.match(await get("/_frame/v1/bridge.js"), /if \(!globalThis\.oiksysTheme\) pre\(\);/);
 });
 
-test("las parejas v1 de fondo y tinta que el mapeo dejaría ilegibles llegan a 4,5:1 en las cuatro paletas", async () => {
+test("the v1 pairs of background and ink that the mapping would leave unreadable reach 4.5:1 in the four palettes", async () => {
   const strip = (sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, "");
   const sheet = strip(await text("src/frame-first-paint.css")), tokens = strip(servedTokens);
   const values = (selector) => { const at = tokens.indexOf(`${selector} {`); return Object.fromEntries([...tokens.slice(tokens.indexOf("{", at) + 1, tokens.indexOf("}", at)).matchAll(/--ok-([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])); };
@@ -257,7 +257,7 @@ test("las parejas v1 de fondo y tinta que el mapeo dejaría ilegibles llegan a 4
   assert.deepEqual(users.sort(), [".chip", ".tag", ".vg-nexo"]);
 });
 
-test("pre.default.js es el pre.js servido con la marca puesta delante: quien llega primero a un módulo queda marcado", async (t) => {
+test("pre.default.js is the served pre.js with the mark put before it: whoever reaches a module first is marked", async (t) => {
   const { pre, get } = await served(t);
   const first = 'try { localStorage.setItem("ok:frame", "next"); } catch {}\n', byDefault = await get("/_shell/v1/pre.default.js");
   assert.ok(byDefault.startsWith(first), "empieza por la línea que pone la marca");
@@ -274,7 +274,7 @@ test("pre.default.js es el pre.js servido con la marca puesta delante: quien lle
   assert.deepEqual({ ...blocked.document.documentElement.dataset }, { nexoJs: "" });
 });
 
-test("si al final toca la barra v1 (marco apagado, puente caído, invitado), la página vuelve entera al aspecto v1", async (t) => {
+test("if in the end the v1 bar is due (frame off, bridge down, guest), the page returns whole to the v1 look", async (t) => {
   const { pre } = await served(t);
   const sourcePre = await text("public/_shell/v1/pre.js");
   for (const stored of [{ theme: "light", "ok:mode": "dark", "ok:theme": "oiksys" }, { "ok:mode": "dark" }, { theme: "dark", "oiksys:rail": "mini" }]) {
@@ -303,7 +303,7 @@ test("si al final toca la barra v1 (marco apagado, puente caído, invitado), la 
   assert.equal(page.sandbox.oiksysTheme, other);
 });
 
-test("el BFF sirve el puente con una sola hoja y pre.js dentro de un módulo; pregunta antes de tocar la página", async (t) => {
+test("the BFF serves the bridge with a single sheet and pre.js inside a module; it asks before touching the page", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   // What the bridge asks for besides the frame's own modules (which the browser keeps: their addresses carry the
   // hash of their content): one stylesheet with the three it needs, in order, and pre.js as a function of a module.
@@ -485,7 +485,7 @@ function assertPutBack(page, why) {
   assert.deepEqual([...page.live], [], why + ": ningún listener de página");
 }
 
-test("el puente pone el raíl nuevo entero o deja la página v1 como estaba, también si falla después de tocarla", async (t) => {
+test("the bridge puts the new rail whole or leaves the v1 page as it was, also if it fails after touching it", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   const realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; for (const name of ["document", "localStorage", "chromeLoads", "matchMedia", "addEventListener", "oiksysTheme"]) delete globalThis[name]; });
@@ -537,7 +537,7 @@ test("el puente pone el raíl nuevo entero o deja la página v1 como estaba, tam
 // With search on, the bridge shows the top bar above the module's content on a wide screen and the content moves
 // down by its height. The browser remembers that search was on, and the next page keeps that place from its first
 // paint: nothing jumps when the bar arrives.
-test("con el buscador encendido la última vez, la página v1 nace con el sitio de su barra; sin la marca o sin la clave, nada", async (t) => {
+test("with the search box on the last time, the v1 page is born with the place of its bar; without the mark or the key, nothing", async (t) => {
   const { css, pre, f } = await served(t);
   const { START } = await import("../src/frame-first-paint.mjs");
   const realFetch = globalThis.fetch;
@@ -586,7 +586,7 @@ test("con el buscador encendido la última vez, la página v1 nace con el sitio 
 
 // The buttons of a v1 page under the bridge (an app's sheet, a guide) are the frame's button: its shape and
 // colours come from frame.css, so the two cannot drift apart.
-test("con la marca, los botones de una ficha o una guía son el botón del marco, sin tocar las hojas v1", async () => {
+test("with the mark, the buttons of a card or a guide are the button of the frame, without touching the v1 sheets", async () => {
   const strip = (sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, "");
   const mapping = strip(await text("src/frame-first-paint.css")), frame = strip(await text("public/_frame/v1/frame.css"));
   const declarations = (sheet, selector) => {

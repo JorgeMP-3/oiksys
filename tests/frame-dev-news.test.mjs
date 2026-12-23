@@ -7,7 +7,7 @@ import { NEWS_MODES, withNews } from "../deploy/example/news-preview.mjs";
 
 const PAGE = '<!doctype html><html><head><title>Noticias · OikSys</title></head><body class="ok"><div class="ok-main"><div class="ok-top">bar</div>\n<main class="ok-sheet" id="ok-main">\n<div class="ok-state"><b>empty</b></div>\n</main>\n</div><script src="/x.js?v=1"></script></body></html>';
 
-test("las noticias sintéticas tienen la forma de content/news.json", async () => {
+test("the synthetic news have the shape of content/news.json", async () => {
   const example = JSON.parse(await readFile(new URL("../deploy/example/news.json", import.meta.url), "utf8")).items[0];
   for (const [mode, items] of Object.entries(NEWS_MODES)) for (const item of items) {
     assert.deepEqual(Object.keys(item).sort(), Object.keys(example).sort(), mode);
@@ -21,7 +21,7 @@ test("las noticias sintéticas tienen la forma de content/news.json", async () =
   assert.ok(NEWS_MODES.ok.some((item) => /^- /m.test(item.body) && /\]\(https:/.test(item.body)) && NEWS_MODES.ok.some((item) => item.body === ""));
 });
 
-test("withNews cambia solo el <main> de la página servida; un modo sin noticias la deja como está", async () => {
+test("withNews changes only the <main> of the served page; a mode with no news leaves it as it is", async () => {
   assert.equal(await withNews(PAGE, "vacio", "OikSys"), PAGE);
   assert.equal(await withNews(PAGE, "otra-cosa", "OikSys"), PAGE);
   const page = await withNews(PAGE, "ok", "OikSys");

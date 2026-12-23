@@ -163,7 +163,7 @@ test("PKCE callback, host cookie, issuer and encrypted persistent session",async
   assert.equal((await f.authenticated(login.flow,login.callback)).status,400); assert.equal(f.counts.code,1);
 });
 
-test("una sola app (#96): sin sesión solo la entrada; cada página vuelve tras entrar y los datos piden sesión",async t=>{
+test("a single app (#96): with no session only the sign-in; each page returns after signing in and the data asks for a session",async t=>{
   const f=await fixture(t,{staticFiles:{"aplicaciones/index.html":"team apps","apps/plane/index.html":"plane card","guias/video/x.mp4":"video","guias/videos.json":"[]",
     "search-index.json":"[]","roles.json":"{}","profile-catalog.json":"{}","_shell/v1/nav.json":"{}","notes.txt":"x","styles.css":"body{}","app.js":"//",
     "manifest.webmanifest":"{}","incidencias/index.html":"team issues","brand/favicon.svg":"<svg/>","brand/rubik.woff2":"font"}});
@@ -232,7 +232,7 @@ test("native guest gets Tu proyecto before any team HTML; native membership, not
   assert.equal((await f.authenticated(guest.cookie,"/shell/")).status,503,"sin identidad vigente no se sirve el menú interno");
 });
 
-test("la página sin acceso es visible con sesión de cliente, sin abrir otras páginas de equipo (#428)", async t => {
+test("the no-access page is visible with a client session, without opening other team pages (#428)", async t => {
   const out = await tempDir(t, "sin-acceso-build-");
   await build(out);
   const html = await readFile(join(out, "_shell/sin-acceso/tableros/index.html"), "utf8");
@@ -428,7 +428,7 @@ test("static traversal/symlink never serves state or key files",async t=>{
   assert.equal((await f.request("/healthz")).status,200);
 });
 
-test("static video: MIME de vídeo y subtítulos, y rangos de bytes para saltar a un capítulo",async t=>{
+test("static video: MIME of video and subtitles, and byte ranges to jump to a chapter",async t=>{
   const bytes=Buffer.from("0123456789abcdef");
   const f=await fixture(t,{staticFiles:{"guias/video/x.mp4":bytes,"guias/video/x.vtt":"WEBVTT\n"}}),{cookie}=await f.login();
   assert.equal((await f.request("/guias/video/x.mp4")).status,401,"los vídeos son del equipo");
@@ -483,7 +483,7 @@ for(const [section,upstream,schema,field] of [["studio-orientation","estudio-ori
   assert.equal(new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/resultados").query).get("granularity"),"week");
 });
 
-test("Inicio: notificaciones y avisos sin filtros, solo con Inicio, y avisos recortados por rol",async t=>{
+test("Inicio: notifications and notices with no filters, only with Inicio, and notices cut by role",async t=>{
   const f=await fixture(t), owner=await f.login(), member=await f.login(MEMBER), guest=await f.login(GUEST);
   for(const [section,native] of [["notifications","/nexo/notificaciones"],["notices","/nexo/avisos"]]){
     assert.equal((await f.authenticated(owner.cookie,"/api/sections/"+section)).status,200);
@@ -506,7 +506,7 @@ test("Inicio: notificaciones y avisos sin filtros, solo con Inicio, y avisos rec
   assert.deepEqual(await (await f.authenticated(member.cookie,"/api/sections/notices")).json(),{schema_version:"nexo-avisos.v1",workspace_slug:"demo",inbox:{count:4,more:false}});
 });
 
-test("Plan: el BFF fija áreas por rol antes del ranking y rechaza datos de áreas ocultas",async t=>{
+test("Plan: the BFF fixes areas by role before the ranking and rejects data of hidden areas",async t=>{
   const f=await fixture(t),owner=await f.login(),member=await f.login(MEMBER),guest=await f.login(GUEST);
   const body=areas=>({schema_version:"nexo-plan.v1",workspace_slug:"demo",state:"partial",areas,items:[],sources:{hoy:{state:"available"}},more:false});
   f.control.sectionBody=body(["hoy","ofertas","recepcion"]);
@@ -536,7 +536,7 @@ test("read_limit survives the private BFF boundary without revoking the session"
   assert.equal((await f.authenticated(login.cookie,"/auth/session")).status,200);
 });
 
-test("Por clasificar: solo proyectos y su cursor hacia /nexo/recepcion; el cliente no lo ve",async t=>{
+test("Por clasificar: only projects and their cursor towards /nexo/recepcion; the client does not see it",async t=>{
   const f=await fixture(t), login=await f.login(), guest=await f.login(GUEST);
   assert.equal((await f.authenticated(login.cookie,"/api/sections/inbox")).status,200);
   assert.equal(new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/recepcion").query).toString(),"workspace=demo");
@@ -744,7 +744,7 @@ async function on(f, server, cookie, path, options = {}) {
   return fetch(`http://127.0.0.1:${server.address().port}${path}`, { redirect: "manual", ...options, headers: { cookie, ...options.headers } });
 }
 
-test("P2: la misma cookie y el mismo CSRF valen en las dos instancias; el logout en una cierra la otra", async t => {
+test("P2: the same cookie and the same CSRF work in both instances; the logout in one closes the other", async t => {
   const f = await fixture(t), b = await f.instance(), login = await f.login();
   const a1 = await (await f.authenticated(login.cookie, "/auth/session")).json();
   const b1 = await on(f, b, login.cookie, "/auth/session");
@@ -756,7 +756,7 @@ test("P2: la misma cookie y el mismo CSRF valen en las dos instancias; el logout
   assert.equal((await f.authenticated(login.cookie, "/auth/session")).status, 401);
 });
 
-test("P2: un solo refresco por sesión aunque lleguen peticiones a las dos instancias a la vez", async t => {
+test("P2: a single refresh per session even if requests reach both instances at once", async t => {
   const f = await fixture(t), b = await f.instance(), login = await f.login();
   f.advance(3600_000);
   const gate = Promise.withResolvers(); f.control.refreshGate = gate;
@@ -770,7 +770,7 @@ test("P2: un solo refresco por sesión aunque lleguen peticiones a las dos insta
   const [row] = await f.db.query("SELECT refresh_owner FROM sessions"); assert.equal(row.refresh_owner, null);
 });
 
-test("P2: un logout en la otra instancia durante el refresco no resucita la sesión y revoca los tokens nuevos", async t => {
+test("P2: a logout in the other instance during the refresh does not bring the session back and revokes the new tokens", async t => {
   const f = await fixture(t), b = await f.instance(), login = await f.login();
   const { csrf_token } = await (await f.authenticated(login.cookie, "/auth/session")).json();
   f.advance(3600_000);
@@ -787,7 +787,7 @@ test("P2: un logout en la otra instancia durante el refresco no resucita la sesi
   assert.deepEqual(queued, ["refresh-1-synthetic", "refresh-2-synthetic"], "se revocan los tokens viejos y los del refresco perdido");
 });
 
-test("P2: con el AS inalcanzable el refresco da 503 sin borrar la cookie y se repite al volver", async t => {
+test("P2: with the authorization server unreachable the refresh gives 503 without deleting the cookie and is repeated when it returns", async t => {
   const f = await fixture(t), login = await f.login();
   f.advance(3600_000); f.control.unreachable = true;
   const down = await f.authenticated(login.cookie, "/auth/session");
@@ -798,7 +798,7 @@ test("P2: con el AS inalcanzable el refresco da 503 sin borrar la cookie y se re
   assert.equal(f.counts.refresh, 1, "el refresh que no salió no contó; el bueno se hizo una vez");
 });
 
-test("P2: si la base cae, las rutas privadas dan 503 sin borrar la cookie y la salud lo dice", async t => {
+test("P2: if the database is down, the private routes give 503 without deleting the cookie and the health says so", async t => {
   const f = await fixture(t), login = await f.login();
   const down = () => Promise.reject(new Error("synthetic database outage"));
   const broken = { query: down, run: down, tx: down, close: async () => {} };
@@ -811,7 +811,7 @@ test("P2: si la base cae, las rutas privadas dan 503 sin borrar la cookie y la s
   assert.deepEqual(health, { status: "ok", slot: null, version: null });
 });
 
-test("P2: la cola de revocaciones se reparte; dos instancias no revocan dos veces", async t => {
+test("P2: the queue of revocations is shared out; two instances do not revoke twice", async t => {
   const f = await fixture(t), b = await f.instance(), login = await f.login();
   const { csrf_token } = await (await f.authenticated(login.cookie, "/auth/session")).json();
   f.control.revokeFailure = true;
@@ -826,7 +826,7 @@ test("P2: la cola de revocaciones se reparte; dos instancias no revocan dos vece
   assert.equal((await f.server.sessionStore.pendingRevocations()).length, 0);
 });
 
-test("ajustes de la plataforma (oiksys.config.v1, #205): Administración administra; versión, validación y auditoría",async t=>{
+test("platform settings (oiksys.config.v1, #205): Administración administers; version, validation and audit",async t=>{
   const f=await fixture(t), owner=await f.login(), member=await f.login(MEMBER), guest=await f.login(GUEST);
   const csrf=async login=>(await (await f.authenticated(login.cookie,"/auth/session")).json()).csrf_token;
   const send=async (login,path,method,body)=>f.authenticated(login.cookie,path,{method,headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":await csrf(login),"content-type":"application/json"},body:JSON.stringify(body)});
@@ -862,7 +862,7 @@ test("ajustes de la plataforma (oiksys.config.v1, #205): Administración adminis
 });
 
 for (const revoked of ["role", "setting"]) for (const endpoint of ["config", "roles"]) {
-  test(`un PUT de ${endpoint} con cuerpo pendiente pierde la autoridad revocada por ${revoked}`, async t => {
+  test(`a PUT of ${endpoint} with a pending body loses the authority revoked by ${revoked}`, async t => {
     const f = await fixture(t), owner = await f.login(), member = await f.login(MEMBER);
     const csrf = async login => (await (await f.authenticated(login.cookie, "/auth/session")).json()).csrf_token;
     const send = async (path, body) => f.authenticated(owner.cookie, path, { method: "PUT",
@@ -896,7 +896,7 @@ for (const revoked of ["role", "setting"]) for (const endpoint of ["config", "ro
   });
 }
 
-test("configuración: no hay autopromoción, el CSRF pertenece a la sesión y los propietarios sobreviven sin roles administradores", async t => {
+test("configuration: no self-promotion, the CSRF belongs to the session and the owners survive with no administering roles", async t => {
   const f = await fixture(t), owner = await f.login(), member = await f.login(MEMBER), guest = await f.login(GUEST);
   const csrf = async login => (await (await f.authenticated(login.cookie, "/auth/session")).json()).csrf_token;
   const ownerToken = await csrf(owner), memberToken = await csrf(member);
@@ -921,7 +921,7 @@ test("configuración: no hay autopromoción, el CSRF pertenece a la sesión y lo
   assert.equal((await put(owner, "/api/admin/config", { version: 1, values: { "administran.roles": ["administration"] } }, ownerToken)).status, 200);
 });
 
-test("directorio mínimo para Personas (oiksys.people.v1, #225): sin propuestas ni banderas, y nunca un correo por nombre",async t=>{
+test("minimal directory for Personas (oiksys.people.v1, #225): no proposals or flags, and never an address as a name",async t=>{
   const f=await fixture(t); f.control.names={[GUEST]:"cliente@ejemplo.test"};
   const owner=await f.login(), member=await f.login(MEMBER), guest=await f.login(GUEST);
   const csrf=(await (await f.authenticated(owner.cookie,"/auth/session")).json()).csrf_token;
@@ -940,7 +940,7 @@ test("directorio mínimo para Personas (oiksys.people.v1, #225): sin propuestas 
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/people",{method:"POST",headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":csrf}})).status,405);
 });
 
-test("clientes aparte (oiksys.clients.v1, #205): siempre y sin correos para quien administra; apagarlos corta sus datos, no su salida",async t=>{
+test("clients apart (oiksys.clients.v1, #205): always and with no addresses for whoever administers; switching them off cuts their data, not their way out",async t=>{
   const f=await fixture(t,{staticFiles:{"guias/video/x.mp4":"privado-video","guias/videos.json":"[\"privado\"]"}}); f.control.names={[GUEST]:"cliente@ejemplo.test"};
   const owner=await f.login(), member=await f.login(MEMBER), guest=await f.login(GUEST);
   const csrf=(await (await f.authenticated(owner.cookie,"/auth/session")).json()).csrf_token;
@@ -986,7 +986,7 @@ test("clientes aparte (oiksys.clients.v1, #205): siempre y sin correos para quie
   assert.equal(out.status,200,"el cliente puede salir");
 });
 
-test("la baja no cierra una sesión solo de Plane: su alcance es el login propio (#235, R4 de cx4)",async t=>{
+test("deactivating does not close a session only of Plane: its scope is the own login (#235)",async t=>{
   const f=await fixture(t), member=await f.login(MEMBER);
   assert.equal((await f.authenticated(member.cookie,"/auth/session")).status,200);
   // What «Dar de baja» leaves (order `desactivar`): the OikSys person of that Plane UUID, disabled.
@@ -994,7 +994,7 @@ test("la baja no cierra una sesión solo de Plane: su alcance es el login propio
   assert.equal((await f.authenticated(member.cookie,"/auth/session")).status,200,"sin login propio, la baja no la toca: se corta en Plane");
 });
 
-test("registro (oiksys.audit.v1, oiksys#137): solo lectura, solo para quien administra, sin correos y por páginas",async t=>{
+test("audit (oiksys.audit.v1, oiksys#137): read-only, only for whoever administers, with no addresses and by pages",async t=>{
   const f=await fixture(t); f.control.names={[OWNER]:"Propietaria",[MEMBER]:"miembro@ejemplo.test"};
   const owner=await f.login(), member=await f.login(MEMBER);
   const csrf=(await (await f.authenticated(owner.cookie,"/auth/session")).json()).csrf_token;
@@ -1030,7 +1030,7 @@ test("registro (oiksys.audit.v1, oiksys#137): solo lectura, solo para quien admi
   assert.deepEqual((await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries.length,3,"leer no escribe");
 });
 
-test("acceso rol×sección (oiksys.access.v1, oiksys#140): solo secciones del BFF, con versión y auditoría, y canSee lo usa",async t=>{
+test("access by role and section (oiksys.access.v1, oiksys#140): only sections of the BFF, with version and audit, and canSee uses it",async t=>{
   const f=await fixture(t); f.control.names={[OWNER]:"Propietaria",[MEMBER]:"Miembro"};
   const owner=await f.login(), member=await f.login(MEMBER);
   const csrfOf=async cookie=>(await (await f.authenticated(cookie,"/auth/session")).json()).csrf_token;
@@ -1079,7 +1079,7 @@ test("acceso rol×sección (oiksys.access.v1, oiksys#140): solo secciones del BF
   assert.equal((await send(owner.cookie,csrf,"/api/admin/access","POST",{})).status,405);
 });
 
-test("permisos (oiksys.permisos.v1, #255): el panel lee y escribe con CSRF, queda en el registro y la API de servicio no existe sin configurar",async t=>{
+test("permissions (oiksys.permisos.v1, #255): the panel reads and writes with CSRF, it stays in the audit and the service API does not exist until configured",async t=>{
   const f=await fixture(t); f.control.names={[OWNER]:"Propietaria",[MEMBER]:"Miembro"};
   const owner=await f.login(), member=await f.login(MEMBER);
   const csrf=(await (await f.authenticated(owner.cookie,"/auth/session")).json()).csrf_token;
@@ -1103,7 +1103,7 @@ test("permisos (oiksys.permisos.v1, #255): el panel lee y escribe con CSRF, qued
     assert.equal((await f.request(`/internal/permisos/v1/personas/${MEMBER}`,{headers:{...(cookie?{cookie}:{}),authorization:"Bearer "+"x".repeat(40)}})).status,404);
 });
 
-test("acceso: un PUT con cuerpo retenido no escribe si el actor pasa a invitado antes de terminar (P1 de cx4, #247)", async t => {
+test("access: a PUT with its body held back does not write if the actor becomes a guest before it ends (#247)", async t => {
   const f = await fixture(t), owner = await f.login(), member = await f.login(MEMBER);
   const csrf = async login => (await (await f.authenticated(login.cookie, "/auth/session")).json()).csrf_token;
   const send = async (path, body) => f.authenticated(owner.cookie, path, { method: "PUT",
@@ -1173,7 +1173,7 @@ for (const membershipMode of ["0", "1"]) for (const method of ["POST", "PATCH"])
     assert.deepEqual(await registry(), before, "nothing written: same clients, versions and revision");
   });
 
-test("registro (R1 de cx4, #242): una persona creada sin Plane y vinculada después conserva su id y su nombre",async t=>{
+test("audit (#242): a person created without Plane and linked later keeps their id and their name",async t=>{
   const f=await fixture(t), owner=await f.login();
   const A="00000000-0000-4000-8000-0000000000a1", B="00000000-0000-4000-8000-0000000000b2", C="00000000-0000-4000-8000-0000000000c3";
   await f.db.run("INSERT INTO identities VALUES ($1, 'Persona Sintética', false)",[A]);
@@ -1192,7 +1192,7 @@ test("registro (R1 de cx4, #242): una persona creada sin Plane y vinculada despu
   assert.deepEqual((await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries[0].target,{id:C,display_name:"Plane de C"});
 });
 
-test("registro de clientes (oiksys.client-registry.v1, #261): el panel lo edita y un módulo lo lee por dentro",async t=>{
+test("register of clients (oiksys.client-registry.v1, #261): the panel edits it and a module reads it from inside",async t=>{
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const identity = { signer: createIdentitySigner({ privateKey, kid: "test-key" }),
     isInternalRequest: async (req, purpose) => req.headers["x-test-peer"] === purpose };
@@ -1248,13 +1248,13 @@ test("registro de clientes (oiksys.client-registry.v1, #261): el panel lo edita 
   assert.ok(audit.entries.some(e=>e.kind==="cliente"&&e.action==="client_renamed"&&e.client.id===client.id));
 });
 
-test("registro de clientes sin identidad de módulos o sin fichero de servicios: la ruta interna no existe",async t=>{
+test("register of clients with no module identity or no services file: the internal route does not exist",async t=>{
   const f=await fixture(t);
   assert.equal((await f.request("/internal/client-registry/v1/clients",{headers:{authorization:"Bearer token-anuncios-sintetico"}})).status,404);
 });
 
 
-test("conexión MCP: sesión del shell, persona vinculada y aserción específica; cerrado por defecto", async t => {
+test("MCP connection: shell session, linked person and specific assertion; closed by default", async t => {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const identity = { signer: createIdentitySigner({ privateKey, kid: "test-key" }), isInternalRequest: async () => false };
   const f = await fixture(t, { identity, mcpConnect: true });
@@ -1290,7 +1290,7 @@ test("conexión MCP: sesión del shell, persona vinculada y aserción específic
   assert.equal((await off.request(path)).status, 404);
 });
 
-test("CSP: informes públicos acotados, normalizados y visibles solo para administración", async t => {
+test("CSP: public reports limited, normalized and visible only for administration", async t => {
   const f = await fixture(t), owner = await f.login(), member = await f.login(MEMBER);
   const path = "/api/bff/v1/csp-informes", admin = "/api/admin/csp-informes";
   const post = (body, type = "application/csp-report") => f.request(path, { method: "POST", headers: { "content-type": type, cookie: "privado=secreto", authorization: "Bearer secreto" }, body });
@@ -1321,7 +1321,7 @@ test("CSP: informes públicos acotados, normalizados y visibles solo para admini
   assert.equal((await (await f.authenticated(owner.cookie, admin)).json()).recientes.length, 100);
 });
 
-test("CSP: tras 413, 415 o 429 el BFF corta la conexión y no sigue leyendo un cuerpo por partes", async t => {
+test("CSP: after 413, 415 or 429 the BFF cuts the connection and does not go on reading a body in parts", async t => {
   const { connect } = await import("node:net");
   const f = await fixture(t), port = f.server.address().port;
   // Sends the header and a first block, and then goes on sending blocks until the server closes.

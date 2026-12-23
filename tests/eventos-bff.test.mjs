@@ -83,7 +83,7 @@ async function receptor(t, { eventos = { secretos: new Map([["bff-inicio-crm", [
 }
 const efecto = async response => { assert.equal(response.status, 200, await response.clone().text()); return (await response.json()).efecto; };
 
-test("firma: los vectores compartidos con Python verifican en el BFF, y nada más", () => {
+test("signature: the vectors shared with Python verify in the BFF, and nothing else", () => {
   assert.equal(vectores.schema, "oiksys.eventos.vectores-firma.v1");
   for (const caso of vectores.casos) {
     const cuerpo = Buffer.from(caso.cuerpo, "utf8"), cabeceras = { id: caso.id, timestamp: String(caso.timestamp), firma: caso.firma };
@@ -102,7 +102,7 @@ test("firma: los vectores compartidos con Python verifican en el BFF, y nada má
   }
 });
 
-test("secretos: la forma de Eventos, con uno o dos whsec_ de 32 bytes por suscripción", () => {
+test("secrets: the shape of Eventos, with one or two whsec_ of 32 bytes per subscription", () => {
   const ok = parseSecretos(JSON.stringify({ schema: "oiksys.eventos.secretos.v1", suscripciones: { "bff-inicio-crm": [SECRETO, OTRO] } }));
   assert.deepEqual([...ok], [["bff-inicio-crm", [SECRETO, OTRO]]]);
   const corto = "whsec_" + Buffer.alloc(24).toString("base64");
@@ -114,7 +114,7 @@ test("secretos: la forma de Eventos, con uno o dos whsec_ de 32 bytes por suscri
     assert.throws(() => parseSecretos(JSON.stringify(malo)));
 });
 
-test("flag: apagado (por defecto), no se lee ningún fichero; encendido, exige identidad y su fichero privado", async () => {
+test("flag: off (by default), no file is read; on, it requires an identity and its private file", async () => {
   assert.equal(await loadEventosConfig({}, null), null);
   assert.equal(await loadEventosConfig({ OIKSYS_BFF_EVENTOS: "0", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: "/no/existe" }, null), null);
   await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "si" }, {}));
@@ -122,7 +122,7 @@ test("flag: apagado (por defecto), no se lee ningún fichero; encendido, exige i
   await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, {}));
 });
 
-test("recibir: apagado o fuera del listener interno, 404 y no se escribe nada", async t => {
+test("receive: off or outside the internal listener, 404 and nothing is written", async t => {
   const apagado = await receptor(t, { eventos: null });
   const response = await entregar(apagado.url, sobre({ cliente: apagado.A }));
   assert.deepEqual([response.status, await response.json()], [404, { error: { code: "not_found" } }]);
@@ -132,7 +132,7 @@ test("recibir: apagado o fuera del listener interno, 404 y no se escribe nada", 
   assert.deepEqual(await fuera.filas(), []);
 });
 
-test("recibir: la firma de la suscripción, el sobre y su tamaño", async t => {
+test("receive: the signature of the subscription, the envelope and its size", async t => {
   const { url, filas, A } = await receptor(t);
   const ev = sobre({ cliente: A });
   for (const [over, code] of [[{ secreto: OTRO }, 401], [{ suscripcion: "otra" }, 401], [{ ts: Math.floor(NOW / 1000) - 600 }, 401],
@@ -157,7 +157,7 @@ test("recibir: la firma de la suscripción, el sobre y su tamaño", async t => {
   assert.equal((await filas()).length, 2);
 });
 
-test("recibir: lo repetido por webhook-id y lo atrasado por secuencia, 2xx sin efecto", async t => {
+test("receive: what is repeated by webhook-id and what is late by sequence, 2xx with no effect", async t => {
   const { url, filas, db, A } = await receptor(t);
   const ev = sobre({ cliente: A });
   assert.equal(await efecto(await entregar(url, ev)), "guardado");
@@ -188,7 +188,7 @@ test("recibir: lo repetido por webhook-id y lo atrasado por secuencia, 2xx sin e
   assert.doesNotMatch(JSON.stringify(fila), /cambio|crmnav","via|automatizacion/);
 });
 
-test("recibir: retención de 30 días, borrada por la propia recepción", async t => {
+test("receive: retention of 30 days, deleted by the reception itself", async t => {
   const base = await personas(t);
   let now = NOW;
   const store = new EventosStore(base.db, base.permisos, () => now);
@@ -203,7 +203,7 @@ test("recibir: retención de 30 días, borrada por la propia recepción", async 
 });
 
 // The BFF ties each type to its subscription and does not depend only on Eventos sharing out (#691).
-test("recibir: un tipo que llega por una suscripción que no es la suya se acepta y no se enseña ni deja nada atrasado", async t => {
+test("receive: a type that arrives through a subscription that is not its own is accepted, not shown, and leaves nothing late", async t => {
   const { url, store, put, filas, A } = await receptor(t);
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "leer", clients: "*" }]);
   const ad = `anuncios:${randomUUID()}`, anuncio = n => ({ ...sobre({ cliente: A }), tipo: "anuncios.anuncio.detectado", emisor: "anuncios",
@@ -223,7 +223,7 @@ test("recibir: un tipo que llega por una suscripción que no es la suya se acept
   assert.equal((await filas()).find(f => f.id === crm.id).mostrar, false);
 });
 
-test("recibir: el mismo evento por otra suscripción no impide la entrega correcta", async t => {
+test("receive: the same event through another subscription does not prevent the right delivery", async t => {
   const { url, store, db, A } = await receptor(t);
   const ev = sobre({ cliente: A });
   assert.equal(await efecto(await entregar(url, ev, { suscripcion: "bff-inicio-anuncios", secreto: OTRO })), "guardado");
@@ -235,7 +235,7 @@ test("recibir: el mismo evento por otra suscripción no impide la entrega correc
   assert.equal((await store.inicio(ANA)).avisos[0].cuantos, 1);
 });
 
-test("migración 17: conserva entregas existentes y admite el mismo evento por otra suscripción", async t => {
+test("migration 17: keeps existing deliveries and admits the same event through another subscription", async t => {
   const db = fromPglite(await PGlite.create());
   t.after(() => db.close());
   await db.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
@@ -267,7 +267,7 @@ function comprobarSuscripciones(toml) {
     Object.fromEntries([...delBff].flatMap(([id, tipos]) => tipos.map(tipo => [tipo, id]))));
 }
 
-test("TIPOS: cada tipo del Inicio, con la suscripción del BFF que lo trae en suscripciones.toml", async () => {
+test("TIPOS: each type of Inicio, with the subscription of the BFF that brings it in suscripciones.toml", async () => {
   const toml = await readFile(new URL("../modulos/eventos/suscripciones.toml", import.meta.url), "utf8");
   comprobarSuscripciones(toml);
   const duplicado = toml.replace('tipos = ["crm.resultados.actualizados@1"]',
@@ -277,7 +277,7 @@ test("TIPOS: cada tipo del Inicio, con la suscripción del BFF que lo trae en su
 });
 
 // The retention does not depend on something arriving, nor on the flag (#691).
-test("podar: borra lo de más de 30 días, como mucho una vez por hora", async t => {
+test("prune: deletes what is older than 30 days, once an hour at most", async t => {
   const base = await personas(t);
   let now = NOW;
   const store = new EventosStore(base.db, base.permisos, () => now);
@@ -293,7 +293,7 @@ test("podar: borra lo de más de 30 días, como mucho una vez por hora", async t
   assert.deepEqual((await base.db.query("SELECT id FROM eventos_avisos")).map(r => r.id), [nuevo.id]);
 });
 
-test("Inicio: cada persona ve solo los clientes que puede leer, comprobado al leer y no al recibir", async t => {
+test("Inicio: each person sees only the clients they may read, checked on reading and not on receiving", async t => {
   const { url, store, put, A, B, ARCH, db } = await receptor(t);
   for (const ev of [sobre({ cliente: A, horas: 3 }), sobre({ cliente: A, horas: 1 }), sobre({ cliente: B, horas: 2 }),
     sobre({ cliente: ARCH, horas: 1 }), sobre({ cliente: A, horas: 8 * 24 })]) assert.equal(await efecto(await entregar(url, ev)), "guardado");
@@ -353,7 +353,7 @@ async function bff(t, eventos) {
   return { ...base, origin, as };
 }
 
-test("BFF apagado: la ruta de recibir y la del Inicio dan 404, la sesión no ofrece avisos y no se escribe nada", async t => {
+test("BFF off: the route to receive and that of Inicio give 404, the session offers no notices and nothing is written", async t => {
   const { origin, as, A, db } = await bff(t, null);
   assert.equal((await entregar(origin + RECIBIR, sobre({ cliente: A }))).status, 404);
   assert.equal((await as(ANA, "/api/inicio/avisos")).status, 404);
@@ -362,7 +362,7 @@ test("BFF apagado: la ruta de recibir y la del Inicio dan 404, la sesión no ofr
   assert.deepEqual(await db.query("SELECT id FROM eventos_avisos"), []);
 });
 
-test("BFF apagado: su temporizador poda lo que quedó de cuando estuvo encendido", async t => {
+test("BFF off: its timer prunes what was left from when it was on", async t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const { db, A } = await bff(t, null);
   const fila = (ev, recibido) => db.run(`INSERT INTO eventos_avisos (id, suscripcion, tipo, version_tipo, cliente, ref, entidad_id, secuencia, detalle,
@@ -374,7 +374,7 @@ test("BFF apagado: su temporizador poda lo que quedó de cuando estuvo encendido
   assert.deepEqual((await db.query("SELECT id FROM eventos_avisos")).map(r => r.id), [nuevo.id]);
 });
 
-test("BFF encendido, de punta a punta: Eventos entrega, Ana lo ve en su Inicio y Bea no", async t => {
+test("BFF on, from end to end: Eventos delivers, Ana sees it in her Inicio and Bea does not", async t => {
   const { origin, as, A, B } = await bff(t, { secretos: new Map([["bff-inicio-crm", [SECRETO]]]) });
   const ev = sobre({ cliente: A });
   assert.deepEqual([(await entregar(origin + RECIBIR, ev)).status, (await entregar(origin + RECIBIR, ev)).status], [200, 200]);
@@ -391,7 +391,7 @@ test("BFF encendido, de punta a punta: Eventos entrega, Ana lo ve en su Inicio y
   void B;
 });
 
-test("Meta ≠ CRM solo se enseña con editar en ese cliente, y falla cerrado si permisos falla", async t => {
+test("Meta ≠ CRM is only shown with editar on that client, and fails closed if the permissions fail", async t => {
   const { A, put, store } = await receptor(t);
   const ev = sobre({ cliente: A, tipo: "anuncios.cliente.hueco_crm_detectado", emisor: "anuncios", secuencia: 739000,
     entidad: { tipo: "cliente", id: A, cliente: A }, datos: { desde: "2026-10-01", hasta: "2026-10-07" } });

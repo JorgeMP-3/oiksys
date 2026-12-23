@@ -78,7 +78,7 @@ async function captured(work) {
   return out.join("\n");
 }
 
-test("directorio: la entrada del kit 1 la aceptan los dos analizadores, sin otra credencial", () => {
+test("directory: both parsers accept the entry of kit 1, with no other credential", () => {
   const anuncios = parseServices(SERVICES).get("anuncios");
   assert.deepEqual([anuncios.apps, anuncios.scopes, anuncios.directorio], [["anuncios", "plane"], ["identidad:resolve"], true]);
   assert.equal(parseRegistryServices(SERVICES).get("anuncios").read, true);
@@ -92,7 +92,7 @@ test("directorio: la entrada del kit 1 la aceptan los dos analizadores, sin otra
     assert.throws(() => parseServices(JSON.stringify({ x: { token_sha256: "f".repeat(64), apps: ["anuncios"], directorio: value } })), undefined, JSON.stringify(value));
 });
 
-test("directorio: personas del equipo con la acción, su alcance efectivo y su correo verificado; nadie más", async t => {
+test("directory: people of the team with the action, their effective scope and their verified address; nobody else", async t => {
   const { store, put } = await setup(t);
   const get = await serve(t, store);
   const response = await get(ask(), tokens.anuncios);
@@ -118,7 +118,7 @@ test("directorio: personas del equipo con la acción, su alcance efectivo y su c
   for (const body of [after, editar]) for (const id of [GUEST, BAJA]) assert.ok(!JSON.stringify(body).includes(id), id);
 });
 
-test("directorio: el correo es el del último login verificado del vínculo nativo, y cae con el vínculo", async t => {
+test("directory: the address is that of the last verified login of the native link, and falls with the link", async t => {
   const { store, map } = await setup(t);
   const get = await serve(t, store);
   const list = async () => (await get(ask(), tokens.anuncios)).json();
@@ -135,7 +135,7 @@ test("directorio: el correo es el del último login verificado del vínculo nati
   assert.deepEqual([none.personas, none.sin_correo.length], [[], 4]);
 });
 
-test("directorio: alcance propio, credencial, peer, método y parámetros", async t => {
+test("directory: own scope, credential, peer, method and parameters", async t => {
   const { store } = await setup(t);
   const get = await serve(t, store);
   const fails = async (path, token, status, code, method) => {
@@ -165,7 +165,7 @@ test("directorio: alcance propio, credencial, peer, método y parámetros", asyn
 // #466: the names to say who wrote a comment. The same people who would have some action of the app, only with their
 // name: never the address, the scope, a guest or a deactivated person.
 const NOMBRES = "/internal/directorio/v1/nombres";
-test("directorio: nombres de quienes tienen alguna acción de la app, sin correo ni alcance", async t => {
+test("directory: names of whoever has some action of the app, with no address or scope", async t => {
   const { store, put } = await setup(t);
   const get = await serve(t, store);
   const response = await get(`${NOMBRES}?app=anuncios`, tokens.anuncios);
@@ -188,7 +188,7 @@ test("directorio: nombres de quienes tienen alguna acción de la app, sin correo
   assert.deepEqual((await (await get(`${NOMBRES}?app=crm`, tokens.crm)).json()).personas, [], "crm, con su alcance, lee su app");
 });
 
-test("directorio: nombres recorta el nombre y deja fuera a quien solo tiene espacios (NO APTO de #509 a e530372)", async t => {
+test("directory: nombres trims the name and leaves out whoever only has spaces (#509)", async t => {
   const { db, store } = await setup(t);
   await db.run("UPDATE identities SET name = $2 WHERE user_id = $1", [PAID, "  Paid con espacios  "]);
   await db.run("UPDATE identities SET name = $2 WHERE user_id = $1", [NOROLE, "   "]);
@@ -199,7 +199,7 @@ test("directorio: nombres recorta el nombre y deja fuera a quien solo tiene espa
   assert.ok(personas.every(p => typeof p.display_name === "string" && p.display_name === p.display_name.trim() && p.display_name));
 });
 
-test("directorio: nombres pide el mismo alcance, credencial, peer y parámetros", async t => {
+test("directory: nombres asks for the same scope, credential, peer and parameters", async t => {
   const { store } = await setup(t);
   const get = await serve(t, store);
   const fails = async (path, token, status, code, method) => {
@@ -217,7 +217,7 @@ test("directorio: nombres pide el mismo alcance, credencial, peer y parámetros"
   assert.equal((await outside(`${NOMBRES}?app=anuncios`, tokens.anuncios)).status, 404);
 });
 
-test("directorio: ETag y 304; un cambio de permisos o de correo cambia el ETag", async t => {
+test("directory: ETag and 304; a change of permissions or address changes the ETag", async t => {
   const { store, map, put } = await setup(t);
   const get = await serve(t, store);
   const first = await get(ask(), tokens.anuncios), etag = first.headers.get("etag");
@@ -234,7 +234,7 @@ test("directorio: ETag y 304; un cambio de permisos o de correo cambia el ETag",
   assert.equal((await get(ask(), tokens.anuncios, { "if-none-match": etag2 })).status, 200);
 });
 
-test("directorio: si no puede resolver, 503 sin lista; el correo nunca va a un error ni a la consola", async t => {
+test("directory: if it cannot resolve, 503 with no list; the address never goes to an error or to the console", async t => {
   const { store } = await setup(t);
   const leak = mail(PAID);
   let output = "";
@@ -267,7 +267,7 @@ test("directorio: si no puede resolver, 503 sin lista; el correo nunca va a un e
   assert.ok(!output.includes("ejemplo.test"), "nada en la consola: " + output);
 });
 
-test("directorio: una dirección que el cliente de Anuncios rechazaría no se guarda; va a sin_correo y no tumba la lista", async t => {
+test("directory: an address that the client of Anuncios would reject is not saved; it goes to sin_correo and does not bring the list down", async t => {
   const { db, store, map } = await setup(t);
   const get = await serve(t, store);
   // The rules of `anuncios.directorio_correo._email`: if only one fails, Anuncios invalidates the whole list.
@@ -283,7 +283,7 @@ test("directorio: una dirección que el cliente de Anuncios rechazaría no se gu
   assert.equal(last.action, "email_cleared_invalid");
 });
 
-test("directorio: los claims de un login no van a otro vínculo si cambió entre resolver y guardar (NO APTO de cxj en 2870c1e)", async t => {
+test("directory: the claims of a login do not go to another link if it changed between resolving and saving", async t => {
   const SUB = "sub-" + PAID, old = "anterior@ejemplo.test";
   // What happens between resolve() and recordEmail() in the callback.
   const races = {

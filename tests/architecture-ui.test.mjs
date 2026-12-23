@@ -8,7 +8,7 @@ import { createPortalServer } from "../src/serve.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
-test("Cómo se conecta todo: CSP propia, mapa y fichas accesibles y CLS0 en escritorio/móvil", {skip:!browserModule}, async t => {
+test("Cómo se conecta todo: its own CSP, accessible map and cards and CLS 0 on desktop and phone", {skip:!browserModule}, async t => {
   const {chromium} = await import(browserModule), out = await tempDir(t, "architecture-ui-");
   await build(out);
   const server = createPortalServer({dist:out});server.listen(0,"127.0.0.1");await once(server,"listening");

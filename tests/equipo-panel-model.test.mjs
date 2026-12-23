@@ -8,7 +8,7 @@ const config = { schema_version: "oiksys.config.v1", owner: "bff", version: 4, c
   { key: "algo.futuro", type: "color", value: "#fff" },
 ] };
 
-test("panel (#205): lee oiksys.config.v1 y deja fuera los tipos que aún no sabe dibujar", () => {
+test("panel (#205): reads oiksys.config.v1 and leaves out the types it cannot draw yet", () => {
   const parsed = parseConfig(config);
   assert.equal(parsed.version, 4); assert.equal(parsed.canEdit, true);
   assert.deepEqual(parsed.settings.map(s => s.key), ["administran.roles", "personas.incluir_clientes"]);
@@ -18,7 +18,7 @@ test("panel (#205): lee oiksys.config.v1 y deja fuera los tipos que aún no sabe
   assert.deepEqual(OWNERS.map(o => o.url), ["/api/admin/config"]);
 });
 
-test("panel (#205): solo manda lo que cambia, y el orden de los roles no cuenta como cambio", () => {
+test("panel (#205): only sends what changes, and the order of the roles does not count as a change", () => {
   const { settings } = parseConfig(config);
   assert.deepEqual(changes(settings, { "administran.roles": ["administration", "admin"], "personas.incluir_clientes": false }), {});
   const draft = { "administran.roles": toggleRole(["admin", "administration"], "paid", true), "personas.incluir_clientes": true };
@@ -27,7 +27,7 @@ test("panel (#205): solo manda lo que cambia, y el orden de los roles no cuenta 
   assert.deepEqual(putBody(4, { "personas.incluir_clientes": true }), { version: 4, values: { "personas.incluir_clientes": true } });
 });
 
-test("panel (#205): cada respuesta tiene su frase; un 409 pide revisar, no reintenta solo", () => {
+test("panel (#205): each answer has its sentence; a 409 asks for a review, it does not retry by itself", () => {
   for (const status of [200, 400, 401, 403, 409, 503]) assert.ok(message(status).length > 10);
   assert.match(message(409), /otra vez/);
   assert.equal(message(502), message(503));
@@ -41,7 +41,7 @@ const E = "e0000000-0000-4000-8000-000000000001", G = "f0000000-0000-4000-8000-0
 const plane = people => ({ schema_version: "oiksys-team.personas.v1", plane: { people } });
 const p = (id, role, active, name) => ({ id, display_name: name ?? null, first_name: null, last_name: null, role, active });
 
-test("personas (#205, E1): cruza OikSys y Plane y pone primero los desajustes", () => {
+test("people (#205): crosses OikSys and Plane and puts the mismatches first", () => {
   const ours = parseOikSys({ schema_version: "oiksys.people.v1", users: [
     { id: A, display_name: "Ana", role: "admin", is_guest: false },
     { id: B, display_name: "Bea", role: null, is_guest: false },
@@ -57,7 +57,7 @@ test("personas (#205, E1): cruza OikSys y Plane y pone primero los desajustes", 
   assert.equal(compare(ours, theirs, { includeClients: true }).find(r => r.id === G).issue, "solo_plane");
 });
 
-test("personas: un Plane con otro esquema no se pinta, y los mensajes dicen qué falta", () => {
+test("people: a Plane with another schema is not painted, and the messages say what is missing", () => {
   assert.throws(() => parsePlane({ schema_version: "otro", plane: { people: [] } }));
   assert.throws(() => parseOikSys({}));
   assert.throws(() => parseOikSys({ users: [] }), "la respuesta vieja de /api/admin/roles no vale");
@@ -67,7 +67,7 @@ test("personas: un Plane con otro esquema no se pinta, y los mensajes dicen qué
   assert.deepEqual(PEOPLE_URLS, { oiksys: "/api/admin/people", plane: "/api/equipo/v1/personas" });
 });
 
-test("personas (#225, R2 de cx4): solo plane_unavailable enseña OikSys; 401, 403 o identidad cierran el bloque", () => {
+test("people (#225): only plane_unavailable shows OikSys; 401, 403 or identity close the block", () => {
   const ours = { status: 200, body: { schema_version: "oiksys.people.v1", users: [{ id: A, display_name: "Ana", role: "admin", is_guest: false }] } };
   const err = (status, code) => ({ status, body: code ? { error: { code } } : null });
   const ok = peopleView(ours, { status: 200, body: plane([p(A, "admin", true, "ana")]) });
@@ -93,7 +93,7 @@ const ISS = "https://id.oiksys.example/application/o/oiksys-app/";
 const U = n => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
 const plan = (enlaces, ejecucion = "e1") => JSON.stringify({ schema: "oiksys-team.adopcion.v1", ejecucion, enlaces });
 
-test("adopción (#205, E2): el plan del kit se valida entero y sin correos", () => {
+test("adoption (#205): the plan of the kit is validated whole and with no addresses", () => {
   const links = parseAdoption(plan([{ issuer: ISS, subject: "a1b2", plane_user_id: U(1) }, { issuer: ISS, subject: "c3d4", plane_user_id: U(2) }]));
   assert.deepEqual(links.map(l => l.plane_user_id), [U(1), U(2)]);
   for (const bad of [
@@ -108,7 +108,7 @@ test("adopción (#205, E2): el plan del kit se valida entero y sin correos", () 
   ]) assert.throws(() => parseAdoption(bad), bad.slice(0, 40));
 });
 
-test("adopción: órdenes con la ejecución; el mensaje distingue creada, reintento, previa e incierta", () => {
+test("adoption: orders with the run; the message tells apart created, retry, earlier and uncertain", () => {
   const links = parseAdoption(plan([{ issuer: ISS, subject: "a1", plane_user_id: U(1) }]));
   const order = { issuer: ISS, subject: "a1", plane_user_id: U(1), ejecucion: "e1" };
   assert.deepEqual(adoptionOrders(links, "enlazar"), [{ orden: "adoptar", ...order }]);

@@ -30,7 +30,7 @@ import { CSP } from "../src/serve.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
 
-test("frameRoute: sin el flag /next/ no existe; con él, entrada sin sesión y marco con ella", () => {
+test("frameRoute: without the flag /next/ does not exist; with it, sign-in with no session and frame with one", () => {
   for (const path of ["/", "/nextel/", "/anuncios/", "/_frame/v1/frame.css", "/siguiente/next/"]) assert.equal(frameRoute(path, { enabled: true, live: true }), null, path);
   for (const live of [false, true]) {
     for (const path of ["/next", "/next/", "/next/index.html", "/next/entrada/index.html", "/next/x"]) assert.deepEqual(frameRoute(path, { enabled: false, live }), { status: 404 }, path);
@@ -47,7 +47,7 @@ test("frameRoute: sin el flag /next/ no existe; con él, entrada sin sesión y m
 // (tests/roles-what-each-sees.test.mjs): it is left out of the comparison here. And (tests/frame-menu-no-role.test.mjs): without a role, the frame also opens
 // Anuncios, CRM and Tableros to whoever may read them (`readable`). The v1 rail never has those grants, so the parity
 // holds without them, and with them for every role and every guest.
-test("el menú decide igual que la barra v1 para cada rol, sin rol y para un invitado", async () => {
+test("the menu decides the same as the v1 bar for each role, with no role and for a guest", async () => {
   const chrome = await readFile(join(root, "public/chrome.js"), "utf8");
   const source = chrome.match(/export (function sectionVisible\([\s\S]*?\n\})/)?.[1];
   assert.ok(source, "chrome.js ya no exporta sectionVisible");
@@ -79,13 +79,13 @@ test("el menú decide igual que la barra v1 para cada rol, sin rol y para un inv
   assert.deepEqual(menuFor({ matrix, user: { role: "paid" }, issues: false }).help.map((i) => i.id), ["aplicaciones", "guias", "noticias", "conexiones"]);
 });
 
-test("las herramientas tienen su grupo, con la misma guarda de ruta que en v1", () => {
+test("the tools have their group, with the same path guard as in v1", () => {
   const tools = [{ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, { nombre: "x", titulo: "Mala", ruta: "/m/../admin/" }, { nombre: "y", ruta: "/m/sin-titulo/" }, null];
   assert.deepEqual(menuFor({ matrix, user: { role: "paid" }, tools }).tools, [{ id: "m:ejemplo", label: "Ejemplo", href: "/m/ejemplo/", icon: "apps" }]);
   assert.deepEqual(menuFor({ matrix, user: { role: "paid" }, tools: "no" }).tools, []);
 });
 
-test("el menú va por áreas: Inicio y Plan arriba, y cada área con sus aplicaciones y sus nombres", () => {
+test("the menu goes by areas: Inicio and Plan above, and each area with its applications and their names", () => {
   const labels = { ...ES.frame.entries, ...ES.frame.help };
   const menu = menuFor({ matrix, user: { role: "admin", can_manage_roles: true }, labels, pages: PAGES, plane: "https://plane.ejemplo.invalid/demo/" });
   const names = (items) => items.map((item) => item.label);
@@ -113,7 +113,7 @@ test("el menú va por áreas: Inicio y Plan arriba, y cada área con sus aplicac
   assert.deepEqual(menuFor({ matrix: none, user: { role: "solo", is_guest: true }, labels, plane }).areas, []);
 });
 
-test("un enlace antiguo a una sección de la portada v1 (/#plan) lleva a su página; los propios de Inicio, no", async () => {
+test("an old link to a section of the v1 front page (/#plan) leads to its page; those of Inicio itself, no", async () => {
   const pages = (await import("../public/_frame/v1/pages.js")).default;
   assert.equal(pageOfFragment("#plan", pages), "/next/planificador/");
   assert.equal(pageOfFragment("#results", pages), "/next/resultados/");
@@ -125,7 +125,7 @@ test("un enlace antiguo a una sección de la portada v1 (/#plan) lleva a su pág
   assert.match(script, /const moved = pageOfFragment\(location\.hash, PAGES\);\nif \(moved\) location\.replace\(moved\);\nconst session = moved \? null : await startFrame\(\);/);
 });
 
-test("la instalación sale de site.json; un tema desconocido es oiksys", () => {
+test("the installation comes from site.json; an unknown theme is oiksys", () => {
   assert.deepEqual(installation({ installation: { name: "Empresa Ejemplo", theme: "company", plane: "https://plane.oiksys.example" } }), { name: "Empresa Ejemplo", theme: "company", plane: "https://plane.oiksys.example", logo: "", newInterfaceUntil: "" });
   assert.deepEqual(installation({ installation: { name: "X", theme: "<script>" } }), { name: "X", theme: "oiksys", plane: "", logo: "", newInterfaceUntil: "" });
   assert.deepEqual(installation({}), { name: "", theme: "oiksys", plane: "", logo: "", newInterfaceUntil: "" });
@@ -138,7 +138,7 @@ const PLANE = { plane: "https://plane.example", workspace: "demo" };
 const plan = (items, sources = { hoy: { state: "available" } }, extra = {}) => ({ schema_version: "nexo-plan.v1", state: "available", more: false, sources, items, ...extra });
 const action = (section, extra = {}) => ({ title: `De ${section}`, reason: "Porque sí", href: "/demo/projects/p/issues/1", urgent: false, scope: "own", date: "2026-11-11", source: { section }, ...extra });
 
-test("Te toca hoy: siete como mucho, en el orden del BFF; Jev y ofertas solo para quien ve Paid", () => {
+test("Te toca hoy: seven at most, in the order of the BFF; Jev and offers only for whoever sees Paid", () => {
   const now = new Date("2026-11-11T10:00:00Z");
   const items = [action("hoy", { urgent: true }), action("hoy-jev"), action("paid", { scope: "shared" }), action("recepcion", { date: "2026-11-10" }), ...Array.from({ length: 6 }, () => action("hoy"))];
   const paid = workBlock(plan(items), { ...PLANE, seesPaid: true, now });
@@ -149,7 +149,7 @@ test("Te toca hoy: siete como mucho, en el orden del BFF; Jev y ofertas solo par
   assert.deepEqual(other.rows.map((r) => r.source), ["hoy", "recepcion", "hoy", "hoy", "hoy", "hoy", "hoy"]);
 });
 
-test("Te toca hoy: caído, al día y fuentes que no responden son estados distintos", () => {
+test("Te toca hoy: down, up to date and sources that do not answer are different states", () => {
   for (const bad of [null, {}, { schema_version: "otro", items: [] }, plan("no"), plan([], {}, { state: "unavailable" })]) assert.deepEqual(workBlock(bad, { ...PLANE, seesPaid: true }), { kind: "down" });
   assert.deepEqual(workBlock(plan([]), { ...PLANE, seesPaid: true }), { kind: "ready", rows: [], groups: [], missing: [], partial: false, more: false });
   const sources = { hoy: { state: "available" }, ofertas: { state: "unavailable" }, recepcion: { state: "partial" } };
@@ -163,7 +163,7 @@ test("Te toca hoy: caído, al día y fuentes que no responden son estados distin
   assert.deepEqual(row, { title: null, reason: null, href: null, urgent: false, source: "hoy", shared: false, date: null });
 });
 
-test("Te toca hoy: un enlace solo vale dentro del espacio de la persona en el Plane de la instalación", () => {
+test("Te toca hoy: a link is only valid inside the person's workspace in the installation's Plane", () => {
   assert.equal(planeLink("/demo/projects/p/issues/1?x=1", PLANE), "https://plane.example/demo/projects/p/issues/1?x=1");
   for (const bad of ["/otro/projects/p", "//evil.example/demo/", "https://evil.example/demo/", "/demo/../otro/", "/demo\\x", "demo/x", "", null, 7]) assert.equal(planeLink(bad, PLANE), null, String(bad));
   assert.equal(planeLink("/demo/x", { plane: "", workspace: "demo" }), null);
@@ -176,7 +176,7 @@ const group = (currency, spend, leads) => ({ groups: [{ currency, definition_id:
 const ok = (value) => ({ status: "fulfilled", value }), ko = (status) => ({ status: "rejected", reason: Object.assign(new Error("http"), { status }) });
 const A = { id: "a", name: "Cliente A" }, B = { id: "b", name: "Cliente B" };
 
-test("Inicio: un cliente sin respuesta o en otra moneda se nombra y marca las cifras como incompletas", () => {
+test("Inicio: a client with no answer or in another currency is named and marks the figures as incomplete", () => {
   const whole = adsBlock([A, B], [ok(group("EUR", 100, 10)), ok(group("EUR", 50, 5))]);
   assert.deepEqual([whole.kind, whole.partial, whole.failed, whole.otherGroups, whole.summary.clients, whole.summary.leads], ["ready", false, [], 0, 2, 15]);
   const failed = adsBlock([A, B], [ok(group("EUR", 100, 10)), ko(503)]);
@@ -186,7 +186,7 @@ test("Inicio: un cliente sin respuesta o en otra moneda se nombra y marca las ci
   assert.deepEqual(adsBlock([A, B], [ok({ groups: [] }), ko(503)]), { kind: "empty", failed: ["Cliente B"] });
 });
 
-test("Inicio: Anuncios caído, sin acceso o con 401 no es el final de la sesión del portal", () => {
+test("Inicio: Anuncios down, with no access or with 401 is not the end of the portal session", () => {
   assert.deepEqual(adsBlock([A, B], [ko(503), ko(401)]), { kind: "down" });
   assert.deepEqual(adsBlock([A, B], [ko(403), ko(403)]), { kind: "denied" });
   assert.deepEqual(adsBlock([A, B], [ko(403), ko(503)]), { kind: "down" });
@@ -194,7 +194,7 @@ test("Inicio: Anuncios caído, sin acceso o con 401 no es el final de la sesión
   assert.deepEqual([403, 401, 503, undefined].map((status) => adsFailure({ status }).kind), ["denied", "down", "down", "down"]);
 });
 
-test("la sesión solo termina con un 401 del BFF; salir solo se da por hecho si el BFF lo dice", async () => {
+test("the session only ends with a 401 of the BFF; signing out is only taken as done if the BFF says so", async () => {
   assert.deepEqual([401, 403, 500, 503, undefined].map((status) => sessionProblem({ status })), ["ended", "unavailable", "unavailable", "unavailable", "unavailable"]);
   assert.equal(sessionProblem(new TypeError("fetch failed")), "unavailable");
   assert.deepEqual([{ ok: true, status: 200 }, { ok: false, status: 401 }, { ok: false, status: 403 }, { ok: false, status: 503 }, null].map(signedOut), [true, true, false, false, false]);
@@ -209,7 +209,7 @@ test("la sesión solo termina con un 401 del BFF; salir solo se da por hecho si 
   assert.doesNotMatch(inicio, /sessionEnd|401/);
 });
 
-test("Avisos: un contador por lo que espera en un departamento que la persona ve; nada a cero ni estimado", () => {
+test("Avisos: a counter for what waits in a department the person sees; nothing at zero or estimated", () => {
   const value = { schema_version: "nexo-avisos.v1", inbox: { count: 2, more: false }, to_review: { count: 4, more: true }, alerts: { count: 3, more: false }, offer_alerts: { count: 0, more: false }, ready_to_publish: { count: 1 } };
   const all = noticesBlock(value, () => true);
   // By importance: the alerts first, what has come in last.
@@ -223,7 +223,7 @@ test("Avisos: un contador por lo que espera en un departamento que la persona ve
   for (const bad of [null, {}, { schema_version: "otro", inbox: { count: 1 } }]) assert.deepEqual(noticesBlock(bad, () => true), { kind: "down" });
 });
 
-test("Notificaciones: por días, quién hizo qué y a qué cambió; solo enlaza dentro del espacio de la persona", () => {
+test("Notificaciones: by days, who did what and what it changed to; it only links inside the person's workspace", () => {
   const now = new Date("2026-11-11T12:00:00+01:00"), link = (href) => planeLink(href, PLANE), labels = ES.inicio.notifications.labels;
   const block = notificationsBlock({ schema_version: "nexo-notificaciones.v1", href: "/demo/notifications/", unread: { total: 2, mentions: 1 }, items: [
     { created_at: "2026-11-11T09:00:00+01:00", read: false, kind: "mention", actor: { display_name: " Ana " }, work_item: { key: "DEMO-12", name: "Carrusel", href: "/demo/projects/p/issues/12/" }, project: { name: "Cliente" } },
@@ -248,7 +248,7 @@ test("Notificaciones: por días, quién hizo qué y a qué cambió; solo enlaza 
   assert.deepEqual(notificationsBlock({ schema_version: "nexo-notificaciones.v1", items: [] }, { link, labels, now }), { kind: "ready", unread: 0, href: null, groups: [] });
 });
 
-test("Por clasificar: el canal, de quién, dónde está y la página siguiente; sin total inventado", () => {
+test("Por clasificar: the channel, who from, where it is and the next page; with no invented total", () => {
   const link = (href) => planeLink(href, PLANE), labels = ES.inicio.inbox.labels;
   const block = inboxBlock({ schema_version: "nexo-recepcion.v1", total: 3, next_cursor: { items: "c2" }, items: [
     { channel: "whatsapp", received_at: "2026-11-10T09:00:00+00:00", last_message_at: "2026-11-10T09:30:00+00:00", title: "Conversación", summary: "Quiero la oferta", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/" },
@@ -264,7 +264,7 @@ test("Por clasificar: el canal, de quién, dónde está y la página siguiente; 
   assert.deepEqual(inboxBlock({ schema_version: "otra", items: [] }, { link, labels }), { kind: "down" });
 });
 
-test("Por clasificar desde el módulo Recepción: propuesta, enlace solo a /reception/#rcp_… en la misma pestaña", () => {
+test("Por clasificar from the module Recepción: proposal, link only to /reception/#rcp_… in the same tab", () => {
   const labels = ES.inicio.inbox.labels, id = "rcp_" + "a".repeat(26);
   const block = receptionBlock({ schema_version: "oiksys.reception.summary.v1", pending_total: 2, next_cursor: "c2", items: [
     { id, channel: "mail", last_message_at: "2026-11-10T09:30:00+00:00", title: "Oferta", sender_display: "Ventas", forwarded: true, client_name: "Motor Norte", unassigned: false, href: `/reception/#${id}` },
@@ -283,7 +283,7 @@ test("Por clasificar desde el módulo Recepción: propuesta, enlace solo a /rece
   }
 });
 
-test("Inicio es el panel: los avisos arriba, el día y las notificaciones, la organización, y los clientes con Recepción al lado", async () => {
+test("Inicio is the panel: the notices above, the day and the notifications, the organization, and the clients with Recepción beside them", async () => {
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = framePage({ site, lockup: "<svg></svg>" });
   const at = (mark) => { const i = html.indexOf(mark); assert.notEqual(i, -1, mark); return i; };
@@ -308,7 +308,7 @@ test("Inicio es el panel: los avisos arriba, el día y las notificaciones, la or
   assert.doesNotMatch(html, /style=|<script(?![^>]* src=)/);
 });
 
-test("el BFF: sin el flag, 404 con y sin sesión; lo demás, como siempre", async (t) => {
+test("the BFF: without the flag, 404 with and without a session; the rest, as always", async (t) => {
   const f = await bff(t, { construir: true });
   const cookie = await f.sesion(ANA);
   for (const path of ["/next", "/next/", "/next/index.html", "/next/entrada/index.html"]) {
@@ -319,7 +319,7 @@ test("el BFF: sin el flag, 404 con y sin sesión; lo demás, como siempre", asyn
   assert.equal((await f.pedir("/", cookie)).status, 200);
 });
 
-test("el BFF con el flag: entrada sin sesión, marco con sesión, y nada más bajo /next/", async (t) => {
+test("the BFF with the flag: sign-in with no session, frame with a session, and nothing else under /next/", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   const entry = await f.pedir("/next/");
   assert.equal(entry.status, 200);
@@ -383,7 +383,7 @@ test("el BFF con el flag: entrada sin sesión, marco con sesión, y nada más ba
 
 // --- Pages of the shell ported to the new frame: Noticias is the first ----------------------------------------
 
-test("frameRoute: una página portada pide sesión, y sin ella la entrada devuelve a la persona a esa página", () => {
+test("frameRoute: a ported page asks for a session, and without it the sign-in returns the person to that page", () => {
   assert.deepEqual(PAGES, { home: "/next/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", paid: "/next/paid-media/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
     conexiones: "/next/conexiones/", conectar: "/next/conectar/", "conectar-plane": "/next/conectar/plane/", "conectar-correo": "/next/conectar/correo/", "conectar-clickup": "/next/conectar/clickup/", incidencias: "/next/incidencias/",
     clients: "/next/clientes/", tray: "/next/bandeja/", tools: "/next/herramientas/",
@@ -403,13 +403,13 @@ test("frameRoute: una página portada pide sesión, y sin ella la entrada devuel
   assert.match("/next/noticias/", /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/);
 });
 
-test("el menú lleva a la página portada y deja en la de siempre lo que no lo está", () => {
+test("the menu leads to the ported page and leaves in the usual one what is not", () => {
   const menu = menuFor({ matrix, user: { role: "paid" }, issues: true, pages: PAGES });
   assert.deepEqual(Object.fromEntries(menu.help.map((item) => [item.id, item.href])),
     { aplicaciones: "/next/aplicaciones/", guias: "/next/guias/", noticias: "/next/noticias/", incidencias: "/next/incidencias/", conexiones: "/next/conexiones/" });
 });
 
-test("Noticias en el marco nuevo: por meses, la más reciente primero, con filtro solo si hay de varias clases", () => {
+test("Noticias in the new frame: by months, the most recent first, with a filter only if there are several kinds", () => {
   const site = { installation: { name: "Empresa Ejemplo", theme: "company" } }, apps = [{ id: "plane", name: "Plane" }];
   const page = (news) => newsPage({ site, lockup: "<svg></svg>", news, apps });
   const html = page({ items: [
@@ -433,7 +433,7 @@ test("Noticias en el marco nuevo: por meses, la más reciente primero, con filtr
   assert.doesNotMatch(empty, /De ejemplo|data-ok-filter-value/);
 });
 
-test("el BFF con el flag sirve Noticias en el marco nuevo solo con sesión de equipo", async (t) => {
+test("the BFF with the flag serves Noticias in the new frame only with a team session", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   const without = await f.pedir("/next/noticias/");
   assert.deepEqual([without.status, without.headers.get("location")], [302, "/next/?next=%2Fnext%2Fnoticias%2F"]);
@@ -451,7 +451,7 @@ test("el BFF con el flag sirve Noticias en el marco nuevo solo con sesión de eq
   assert.equal((await off.pedir("/next/noticias/", await off.sesion(ANA))).status, 404);
 });
 
-test("Guías en el marco nuevo: un vídeo destacado, un grupo por herramienta, las escritas y el reproductor", async () => {
+test("Guías in the new frame: a main video, a group per tool, the written ones and the player", async () => {
   const guides = JSON.parse(await readFile(join(root, "content/guides.json"), "utf8"));
   const html = guidesPage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>", guides });
   assert.match(html, /<body class="ok" data-ok-issues="0" data-ok-current="guias">/);
@@ -478,7 +478,7 @@ test("Guías en el marco nuevo: un vídeo destacado, un grupo por herramienta, l
   assert.doesNotMatch(html, /\sstyle=|<style|\.mp4/);
 });
 
-test("el BFF con el flag sirve Guías en el marco nuevo, con su guion versionado", async (t) => {
+test("the BFF with the flag serves Guías in the new frame, with its versioned script", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   assert.equal((await f.pedir("/next/guias/")).headers.get("location"), "/next/?next=%2Fnext%2Fguias%2F");
   const html = await (await f.pedir("/next/guias/", await f.sesion(ANA))).text();
@@ -492,7 +492,7 @@ test("el BFF con el flag sirve Guías en el marco nuevo, con su guion versionado
   assert.doesNotMatch(await (await f.pedir("/next/guias/", await f.sesion(GUEST))).text(), /data-ok-menu/);
 });
 
-test("Aplicaciones en el marco nuevo: una ficha por aplicación, en sus grupos, con su entrada y su guía", async (t) => {
+test("Aplicaciones in the new frame: one card per application, in its groups, with its entry and its guide", async (t) => {
   const read = async (file) => JSON.parse(await readFile(join(root, "content", file), "utf8"));
   const [apps, guides] = await Promise.all([read("apps.json"), read("guides.json")]);
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
@@ -513,7 +513,7 @@ test("Aplicaciones en el marco nuevo: una ficha por aplicación, en sus grupos, 
   assert.deepEqual(titles, [...new Set(apps.map((a) => a.group))]);
 });
 
-test("Mi perfil en el marco nuevo: el tema y el modo se eligen en Aspecto, no en la barra", async (t) => {
+test("Mi perfil in the new frame: the theme and the mode are chosen in Aspecto, not in the bar", async (t) => {
   const site = { installation: { name: "Empresa Ejemplo", theme: "company" } };
   // The bar leads to Mi perfil and to signing out, and nothing of appearance: neither in the pages of the shell nor in
   // those of the modules.
@@ -561,7 +561,7 @@ test("Mi perfil en el marco nuevo: el tema y el modo se eligen en Aspecto, no en
   assert.equal((await f.pedir("/_frame/v1/profile-model.js", await f.sesion(ANA))).status, 200);
 });
 
-test("Agente de WhatsApp: solo con número verificado o aceptado; aceptar o revocar lleva el vínculo y su versión", () => {
+test("WhatsApp agent: only with a verified or accepted number; accepting or revoking carries the link and its version", () => {
   const binding = { state: "verified", last_four: "4821", binding_id: "33333333-3333-4333-8333-333333333333", version: 2 };
   assert.deepEqual(whatsappBlock(binding), { action: "opt_in", lastFour: "4821", invite: true, request: { action: "opt_in", binding_id: binding.binding_id, version: 2 } });
   assert.deepEqual(whatsappBlock({ ...binding, state: "opted_in" }), { action: "revoke", lastFour: "4821", invite: false, request: { action: "revoke", binding_id: binding.binding_id, version: 2 } });
@@ -571,7 +571,7 @@ test("Agente de WhatsApp: solo con número verificado o aceptado; aceptar o revo
   assert.deepEqual([401, 403, 409, 503, 0].map(whatsappFailure), ["ended", "failed", "failed", "failed", "failed"]);
 });
 
-test("Resultados en el marco nuevo: el formulario de hoy, y el menú lleva a él", () => {
+test("Resultados in the new frame: today's form, and the menu leads to it", () => {
   const html = resultsPage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
   assert.match(html, /data-ok-current="results">/);
   assert.match(html, /href="\/#results">Volver al de siempre/);
@@ -588,7 +588,7 @@ test("Resultados en el marco nuevo: el formulario de hoy, y el menú lleva a él
   assert.equal(entry("webs", menuFor({ matrix, user: { role: "paid" }, pages: { ...PAGES, webs: undefined } })).href, "/#webs");
 });
 
-test("el informe: por qué no se ha podido leer y cómo se nombran sus filas", () => {
+test("the report: why it could not be read and how its rows are named", () => {
   assert.equal(reportFailure({ status: 401 }), "ended");
   assert.equal(reportFailure({ status: 403 }), "denied");
   assert.equal(reportFailure({ status: 409, code: "read_limit" }), "too-big");
@@ -633,7 +633,7 @@ test("Results serves the seven-day default and reads that comparison through the
   assert.doesNotMatch(await (await f.pedir("/next/resultados/", await f.sesion(GUEST))).text(), /data-ok-menu/);
 });
 
-test("Planificador en el marco nuevo: el tablero vacío que rellena plan.js, con el Plane de la instalación", async () => {
+test("Planificador in the new frame: the empty board that plan.js fills in, with the installation's Plane", async () => {
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = plannerPage({ site, lockup: "<svg></svg>" });
   assert.match(html, /data-ok-current="plan">/);
@@ -649,7 +649,7 @@ test("Planificador en el marco nuevo: el tablero vacío que rellena plan.js, con
   assert.equal(menuFor({ matrix, user: { role: "paid" }, pages: PAGES }).top.find((item) => item.id === "plan").href, "/next/planificador/");
 });
 
-test("el BFF con el flag sirve el Planificador en el marco nuevo, con su guion y el modelo de hoy", async (t) => {
+test("the BFF with the flag serves the Planificador in the new frame, with its script and today's model", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   assert.equal((await f.pedir("/next/planificador/")).headers.get("location"), "/next/?next=%2Fnext%2Fplanificador%2F");
   const html = await (await f.pedir("/next/planificador/", await f.sesion(ANA))).text();
@@ -661,7 +661,7 @@ test("el BFF con el flag sirve el Planificador en el marco nuevo, con su guion y
   assert.doesNotMatch(await (await f.pedir("/next/planificador/", await f.sesion(GUEST))).text(), /data-ok-menu/);
 });
 
-test("Paid Media en el marco nuevo: los filtros de hoy y una tarjeta por lista", async () => {
+test("Paid Media in the new frame: today's filters and one card per list", async () => {
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = departmentPage({ site, lockup: "<svg></svg>", section: "paid" });
   assert.match(html, /data-ok-current="paid">/);
@@ -678,7 +678,7 @@ test("Paid Media en el marco nuevo: los filtros de hoy y una tarjeta por lista",
   assert.equal(menuFor({ matrix, user: { role: "paid" }, pages: PAGES }).areas.find((area) => area.id === "paid").items[0].href, "/next/paid-media/");
 });
 
-test("las listas de un departamento: lo que falta no es vacío, y cada fila dice lo que trae", () => {
+test("the lists of a department: what is missing is not empty, and each row says what it brings", () => {
   // A list that did not arrive, with an error or not available, is not shown as empty.
   for (const value of [undefined, null, {}, { error: { code: "x" }, items: [] }, { state: "unavailable", items: [] }, { items: "x" }]) assert.deepEqual(blockOf(value), { kind: "down" });
   assert.deepEqual(blockOf([]), { kind: "ready", items: [] });
@@ -724,7 +724,7 @@ test("las listas de un departamento: lo que falta no es vacío, y cada fila dice
   assert.deepEqual([unknown.state, unknown.until, unknown.ads, unknown.links], ["Validez no disponible", null, "Anuncios activos: sin lectura", []]);
 });
 
-test("el BFF con el flag sirve Paid Media y Estudio en el marco nuevo", async (t) => {
+test("the BFF with the flag serves Paid Media and Estudio in the new frame", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   assert.equal((await f.pedir("/next/paid-media/")).headers.get("location"), "/next/?next=%2Fnext%2Fpaid-media%2F");
   const html = await (await f.pedir("/next/paid-media/", await f.sesion(ANA))).text();
@@ -759,7 +759,7 @@ function saidIn(html) {
   return [...main.matchAll(/<(h[1-4]|li|p|td|th|dt|dd|figcaption|code)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => text(m[2])).filter(Boolean);
 }
 
-test("el BFF con el flag sirve Cómo se conecta y las guías de conectores en el marco nuevo, con lo mismo que las de siempre", async (t) => {
+test("the BFF with the flag serves Cómo se conecta and the guides of connectors in the new frame, with the same as the usual ones", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true }), cookie = await f.sesion(ANA);
   const pages = { "/conexiones/": "conexiones", "/conectar/": "guias", "/conectar/plane/": "guias", "/conectar/correo/": "guias", "/conectar/clickup/": "guias" };
   for (const [today, current] of Object.entries(pages)) {
@@ -811,7 +811,7 @@ test("el BFF con el flag sirve Cómo se conecta y las guías de conectores en el
   for (const today of Object.keys(pages)) assert.equal((await off.pedir("/next" + today, await off.sesion(ANA))).status, 404, today);
 });
 
-test("Webs en el marco nuevo: la pantalla de hoy, con su sitio, su hoja y las clases del marco", async () => {
+test("Webs in the new frame: today's screen, with its site, its sheet and the classes of the frame", async () => {
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = websPage({ site, lockup: "<svg></svg>" });
   assert.match(html, /data-ok-current="webs"/);
@@ -841,7 +841,7 @@ test("Webs en el marco nuevo: la pantalla de hoy, con su sitio, su hoja y las cl
   assert.match(await readFile(join(root, "public/_frame/v1/webs.js"), "utf8"), /guide: PAGES\["guia-webs"\]/);
 });
 
-test("el BFF con el flag sirve Webs en el marco nuevo, con el módulo de hoy versionado; la API de Webs no cambia", async (t) => {
+test("the BFF with the flag serves Webs in the new frame, with today's module versioned; the API of Webs does not change", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   assert.equal((await f.pedir("/next/webs/")).headers.get("location"), "/next/?next=%2Fnext%2Fwebs%2F");
   assert.equal((await f.pedir("/next/webs")).headers.get("location"), "/next/webs/");

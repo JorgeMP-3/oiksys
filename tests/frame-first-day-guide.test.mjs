@@ -24,7 +24,7 @@ const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 const textOf = (html) => html.replace(/<[^>]+>/g, "");
 
-test("la guía existe solo en el marco nuevo, con sesión, y es la primera de las escritas de Guías", async (t) => {
+test("the guide exists only in the new frame, with a session, and is the first of the written ones in Guías", async (t) => {
   assert.equal(FIRST_DAY_GUIDE, "/next/guias/primer-dia/");
   assert.ok(!Object.values(PAGES).includes(FIRST_DAY_GUIDE), "no es una entrada del menú ni entra en la tabla del cambio");
   assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { enabled: false, live: true }), { status: 404 });
@@ -50,7 +50,7 @@ test("la guía existe solo en el marco nuevo, con sesión, y es la primera de la
   assert.doesNotMatch(await (await on.pedir("/guias/", cookie)).text(), /primer-dia|Tu primer día/, "la página de Guías de siempre no la lista");
 });
 
-test("los apartados del primer día, en su orden, con los nombres del menú y de las páginas", () => {
+test("the parts of the first day, in their order, with the names of the menu and of the pages", () => {
   const html = mainOf(firstDayGuidePage({ site, lockup: "", matrix })), text = textOf(html);
   assert.equal([...html.matchAll(/<h2 class="ok-h2" id="ok-s-[a-z]+">([^<]+)<\/h2>/g)].map((m) => m[1]).join(" | "),
     "Entrar | El menú | Inicio y Mi vista | Para qué sirve cada aplicación | Si ves «Sin acceso» | Si algo falla | Tu agente de IA | Si ya usabas {marca}");
@@ -86,7 +86,7 @@ test("los apartados del primer día, en su orden, con los nombres del menú y de
   assert.ok(textOf(bare).includes("Se despliega con Aplicaciones, Guías, Noticias y Cómo se conecta."));
 });
 
-test("cada aplicación: los módulos de la matriz en el orden del menú, más Plane desde Estudio", () => {
+test("each application: the modules of the matrix in the order of the menu, plus Plane from Estudio", () => {
   const apps = firstDayApps({ matrix, site });
   assert.deepEqual(apps.map((app) => [app.id, app.label, app.place, app.href]), [
     ["plane", "Plane", "Estudio", installation(site).plane],
@@ -111,7 +111,7 @@ test("cada aplicación: los módulos de la matriz en el orden del menú, más Pl
   assert.deepEqual(firstDayApps({ matrix: extra, site })[0], { id: "nueva", label: "Nueva", place: T.interfaceGuide.top, href: "/nueva/", text: "Una aplicación nueva del equipo." });
 });
 
-test("«Sin acceso» nombra a quien administra cuando el BFF lo dice; si no, se queda la frase de siempre", async (t) => {
+test("«Sin acceso» names who administers when the BFF says so; if not, the usual sentence stays", async (t) => {
   const dist = await tempDir(t, "frame-first-day-guide-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });

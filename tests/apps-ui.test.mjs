@@ -9,7 +9,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const user = { id: "00000000-0000-4000-8000-000000000001", display_name: "Persona de demostración", role: "studio", is_guest: false, can_manage_roles: false, projects: [] };
 
-test("Aplicaciones: en el móvil, cada ficha empieza por la app; el escritorio no cambia; sin desplazamientos", { skip: !browserModule }, async t => {
+test("Aplicaciones: on the phone, each card starts with the app; the desktop does not change; no shifts", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule), directory = await tempDir(t, "apps-ui-");
   await build(directory);
   const server = createPortalServer({ dist: directory }); server.listen(0, "127.0.0.1"); await once(server, "listening");

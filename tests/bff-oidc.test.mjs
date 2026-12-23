@@ -263,7 +263,7 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   assert.equal(f.plane.length,before);
 });
 
-test("apagado por defecto: sin config.oidc no hay rutas /auth/oidc/*", async t => {
+test("off by default: without config.oidc there are no /auth/oidc/* routes", async t => {
   const { request, plane } = await fixture(t, { oidc: false });
   for (const path of ["/auth/oidc/login", "/auth/oidc/callback?code=x&state=y"]) {
     const response = await request(path);
@@ -274,7 +274,7 @@ test("apagado por defecto: sin config.oidc no hay rutas /auth/oidc/*", async t =
   assert.equal(plane.length, 0);
 });
 
-test("una sesión OIDC sin MFA no administra, tampoco si gana el rol después", async t => {
+test("an OIDC session with no MFA does not administer, not even if it gains the role later", async t => {
   const { request, login, map, db, claims, sessionCookie, connect } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);
@@ -291,7 +291,7 @@ test("una sesión OIDC sin MFA no administra, tampoco si gana el rol después", 
   assert.equal((await request("/auth/session", { headers: { cookie: strong } })).status, 200, "conectar Plane conserva el MFA de la sesión");
 });
 
-test("un admin que acaba el alta sin amr recibe el aviso y vuelve a autenticarse", async t => {
+test("an admin who ends the sign-up with no amr receives the notice and signs in again", async t => {
   const { request, login, map, db, claims, sessionCookie } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1, 'Admin', false)", [PLANE]);
@@ -304,7 +304,7 @@ test("un admin que acaba el alta sin amr recibe el aviso y vuelve a autenticarse
   assert.equal(new URL(again.headers.get("location")).searchParams.get("prompt"), "login");
 });
 
-test("encendido: /auth/metodos lo ofrece a la portada, sin sesión y sin datos de nadie", async t => {
+test("on: /auth/metodos offers it to the front page, with no session and nobody's data", async t => {
   const { request } = await fixture(t);
   const response = await request("/auth/metodos");
   assert.equal(response.status, 200);
@@ -312,7 +312,7 @@ test("encendido: /auth/metodos lo ofrece a la portada, sin sesión y sin datos d
   assert.equal(response.headers.getSetCookie().length, 0);
 });
 
-test("un solo botón (L3 de #506): `unico` solo con la entrada abierta y entrada.un_boton; se apaga sin desplegar", async t => {
+test("a single button (#506): `unico` only with the sign-in open and entrada.un_boton; it is switched off without deploying", async t => {
   const { request, db, instance, config } = await fixture(t);
   const metodos = async (get = request) => (await get("/auth/metodos")).json();
   assert.equal((await metodos()).unico, false, "por defecto, los dos botones");
@@ -325,7 +325,7 @@ test("un solo botón (L3 de #506): `unico` solo con la entrada abierta y entrada
   assert.equal((await request("/auth/login")).status, 302, "«Entrar con Plane» sigue en /auth/login");
 });
 
-test("entrada cerrada (NEXO_OIDC_ENTRADA=0): sin botón ni /auth/oidc/*, pero los vínculos se siguen administrando", async t => {
+test("sign-in closed (NEXO_OIDC_ENTRADA=0): no button or /auth/oidc/*, but the links are still administered", async t => {
   const { request, login, map, sessionCookie, db, instance, config } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1, 'Propietaria', false)", [OWNER]);
@@ -345,7 +345,7 @@ test("entrada cerrada (NEXO_OIDC_ENTRADA=0): sin botón ni /auth/oidc/*, pero lo
   assert.ok((await list.json()).identities.some(row => row.subject === SUB && row.id === OWNER));
 });
 
-test("sin vínculo no hay sesión, aunque el IdP diga que sí", async t => {
+test("with no link there is no session, even if the identity provider says yes", async t => {
   const { login, sessionCookie, count, map } = await fixture(t);
   const { location, callback } = await login();
   assert.equal(location.origin + location.pathname, "https://id.oiksys.test/application/o/authorize/");
@@ -358,7 +358,7 @@ test("sin vínculo no hay sesión, aunque el IdP diga que sí", async t => {
   assert.equal(await map.resolve(ISSUER, SUB), null);
 });
 
-test("con vínculo: sesión con el UUID de Plane, sin pasar por Plane", async t => {
+test("with a link: a session with the Plane UUID, without going through Plane", async t => {
   const { request, login, map, db, plane, sessionCookie } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   // The last thing Plane said of this person (their login today): a member of the team, with their name.
@@ -387,7 +387,7 @@ test("con vínculo: sesión con el UUID de Plane, sin pasar por Plane", async t 
   assert.equal(plane.length, 0, "ni /nexo/me ni secciones contra el AS de Plane");
 });
 
-test("quien nunca entró por Plane cuenta como invitado", async t => {
+test("whoever never came in through Plane counts as a guest", async t => {
   const { request, login, map, sessionCookie } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
@@ -398,7 +398,7 @@ test("quien nunca entró por Plane cuenta como invitado", async t => {
   assert.equal(await (await request("/", { headers: { cookie } })).text(), "guest project template");
 });
 
-test("retirar el vínculo o desactivar a la persona cierra la sesión en la siguiente petición", async t => {
+test("withdrawing the link or deactivating the person closes the session on the next request", async t => {
   const { request, login, map, sessionCookie, count } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   for (const cut of [() => map.unlink(ISSUER, SUB, ADMIN), () => map.setStatus(PLANE, "disabled", ADMIN)]) {
@@ -415,7 +415,7 @@ test("retirar el vínculo o desactivar a la persona cierra la sesión en la sigu
   }
 });
 
-test("salir borra la sesión sin encolar revocaciones", async t => {
+test("signing out deletes the session without queueing revocations", async t => {
   const { request, login, map, sessionCookie, count } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
@@ -427,7 +427,7 @@ test("salir borra la sesión sin encolar revocaciones", async t => {
   assert.equal((await request("/auth/session", { headers: { cookie } })).status, 401);
 });
 
-test("callback repetido, sin cookie, cruzado, cancelado o de un flujo de Plane: 400 y sin sesión", async t => {
+test("a repeated callback, with no cookie, crossed, cancelled or of a Plane flow: 400 and no session", async t => {
   const { request, login, map, sessionCookie, count } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const first = await login();
@@ -450,7 +450,7 @@ test("callback repetido, sin cookie, cruzado, cancelado o de un flujo de Plane: 
   assert.equal(sessionCookie(await (await login()).callback()) !== undefined, true);
 });
 
-test("tras la baja o el apagado, el primer fichero privado ya da 401 (GET, HEAD y Range)", async t => {
+test("after the deactivation or the switch-off, the first private file already gives 401 (GET, HEAD and Range)", async t => {
   const { request, login, map, sessionCookie, instance, count } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const variants = {
@@ -476,7 +476,7 @@ test("tras la baja o el apagado, el primer fichero privado ya da 401 (GET, HEAD 
   }
 });
 
-test("apagar el login propio invalida las sesiones OIDC que ya había", async t => {
+test("switching off the own login invalidates the OIDC sessions there were", async t => {
   const { login, map, sessionCookie, instance } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
@@ -484,7 +484,7 @@ test("apagar el login propio invalida las sesiones OIDC que ya había", async t 
   assert.equal((await off("/auth/session", { headers: { cookie } })).status, 401);
 });
 
-test("conectar Plane: la misma sesión pasa a leer Plane, solo con el usuario que el mapa le da", async t => {
+test("connecting Plane: the same session goes on to read Plane, only with the user that the map gives it", async t => {
   const { request, login, map, plane, planeAs, connect, sessionCookie } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
@@ -509,7 +509,7 @@ test("conectar Plane: la misma sesión pasa a leer Plane, solo con el usuario qu
   assert.equal((await connect(cookie)).status, 409, "ya conectada");
 });
 
-test("conectada a Plane, la sesión sigue anclada al mapa (también tras refrescar y en ficheros privados)", async t => {
+test("connected to Plane, the session is still anchored to the map (also after refreshing and in private files)", async t => {
   const { request, login, map, plane, connect, sessionCookie, instance, count, db } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const variants = {
@@ -535,7 +535,7 @@ test("conectada a Plane, la sesión sigue anclada al mapa (también tras refresc
   }
 });
 
-test("conectar Plane exige sesión OIDC propia y una persona enlazada a Plane", async t => {
+test("connecting Plane requires an own OIDC session and a person linked to Plane", async t => {
   const { request, login, map, connect, sessionCookie, planeAs } = await fixture(t);
   planeAs.on = true;
   assert.equal((await request("/auth/plane/connect")).status, 401);
@@ -562,7 +562,7 @@ const verify = (request, cookie, method = "GET", csrf = "") => request("/interna
   "x-forwarded-method": method, "x-forwarded-uri": "/api/anuncios/clients", ...(method === "GET" ? {} : { origin: "https://oiksys.example", "x-csrf-token": csrf }) } });
 const me = (request, token) => request("/internal/identity/v1/me", { headers: { "x-oiksys-identity": token } });
 
-test("identity.v1: tras la baja, la aserción en caché no vale ni en verify ni en /me (#216, R1)", async t => {
+test("identity.v1: after the deactivation, the cached assertion is not valid in verify or in /me (#216, R1)", async t => {
   const { request, login, map, connect, sessionCookie, count, db } = await fixture(t, { identity: true });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cuts = {
@@ -590,7 +590,7 @@ test("identity.v1: tras la baja, la aserción en caché no vale ni en verify ni 
   }
 });
 
-test("persona creada sin Plane y enlazada después: al conectar sigue siendo la del mapa (#216, R2)", async t => {
+test("a person created without Plane and linked later: on connecting it is still that of the map (#216, R2)", async t => {
   const { request, login, map, connect, sessionCookie, db } = await fixture(t, { identity: true });
   const { id } = await map.createUser(ISSUER, SUB, ADMIN);
   await map.linkPlane(id, PLANE, ADMIN);
@@ -609,7 +609,7 @@ test("persona creada sin Plane y enlazada después: al conectar sigue siendo la 
   assert.deepEqual((await db.query("SELECT user_id FROM identities ORDER BY user_id")).map(row => row.user_id), [id], "roles y nombre, con el id de OikSys");
 });
 
-test("carrera conectar/salir: si conectar gana, los tokens de Plane quedan a revocar (#216, R3)", async t => {
+test("race of connecting and signing out: if connecting wins, the Plane tokens are left to revoke (#216, R3)", async t => {
   const { request, login, map, connect, sessionCookie, count, hold, planeAs } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
@@ -634,7 +634,7 @@ test("carrera conectar/salir: si conectar gana, los tokens de Plane quedan a rev
   assert.equal(await count("revocations"), 0, "el drenaje borra la fila de revocations antes de 5 s, tras revocar en el AS");
 });
 
-test("vínculos por /api/admin/identities: solo admin, el actor es la sesión y el cuerpo no lo cambia (#217)", async t => {
+test("links through /api/admin/identities: only admin, the actor is the session and the body does not change it (#217)", async t => {
   const { request, login, map, sessionCookie, db, instance } = await fixture(t);
   const OTHER_SUB = "otra-persona", TARGET = "00000000-0000-4000-8000-000000000003";
   const post = (cookie, csrf, body, headers = {}) => request("/api/admin/identities", { method: "POST",
@@ -677,7 +677,7 @@ test("vínculos por /api/admin/identities: solo admin, el actor es la sesión y 
   assert.equal((await (await instance({ oidc: null }))("/api/admin/identities", { headers: { cookie: admin.cookie } })).status, 401);
 });
 
-test("vínculo con Plane (L3 de #506): enlazar y reactivar lo crean, la baja y retirar lo retiran; si Plane falla, la orden sigue", async t => {
+test("link with Plane (#506): linking and reactivating create it, deactivating and withdrawing remove it; if Plane fails, the order goes on", async t => {
   const { login, map, sessionCookie, db, request: first, instance } = await fixture(t);
   const calls = [], plane = { failing: false };
   const client = {
@@ -733,7 +733,7 @@ test("vínculo con Plane (L3 de #506): enlazar y reactivar lo crean, la baja y r
   assert.deepEqual(plain, { orden: "activar", resultado: true });
 });
 
-test('enlazar con rol coordina MFA, rol auditado y vínculo de Plane', async t => {
+test('linking with a role coordinates MFA, audited role and Plane link', async t => {
   const { login, map, sessionCookie, db, request: first, instance } = await fixture(t);
   const subject = '00000000-0000-4000-8000-000000000009', target = '00000000-0000-4000-8000-000000000003';
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
@@ -773,7 +773,7 @@ const WRITES = {
     nothing: async f => assert.equal((await f.db.query("SELECT count(*)::int AS n FROM oiksys_clients"))[0].n, 0) },
 };
 for (const [target, write] of Object.entries(WRITES))
-for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`a mitad de un POST de ${target}, ${name}: 403, sin escribir ni auditar (#217, #261)`, async t => {
+for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a POST of ${target}, ${name}: 403, without writing or auditing (#217, #261)`, async t => {
   const f = await fixture(t), { request, login, map, sessionCookie, db, connect } = f;
   // An admin who is not an owner: their authority comes from role_assignments and from their OIDC anchor.
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
@@ -810,7 +810,7 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`a mitad de un POST d
 
 // With Plane completely down, OikSys goes on with its own identity (#226).
 for (const [down, label] of [["red", "sin red hacia plane-mcp (el refresco no sale)"], ["nexo", "plane-mcp vivo y /nexo/* 503 con el token vigente"]])
-  test(`Plane caído, ${label}: la sesión conectada sigue con su persona de OikSys y solo falla lo de Plane (#226)`, async t => {
+  test(`Plane down, ${label}: the connected session goes on with its OikSys person and only what belongs to Plane fails (#226)`, async t => {
     const { request, login, map, connect, sessionCookie, planeAs, count } = await fixture(t, { identity: true });
     await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
     if (down === "nexo") planeAs.expiresIn = 3600;
@@ -842,7 +842,7 @@ for (const [down, label] of [["red", "sin red hacia plane-mcp (el refresco no sa
     assert.equal((await request("/auth/session", { headers: { cookie } })).status, 401);
   });
 
-test("login propio sin Plane: los módulos reciben la identidad de OikSys, sin clientes (#226)", async t => {
+test("own login without Plane: the modules receive the OikSys identity, with no clients (#226)", async t => {
   const { request, login, map, sessionCookie, db, plane } = await fixture(t, { identity: true });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);
@@ -859,7 +859,7 @@ test("login propio sin Plane: los módulos reciben la identidad de OikSys, sin c
   assert.equal((await verify(request, fresh)).status, 403);
 });
 
-test("refresco ya rotado que no se pudo guardar: no es Plane caído, la sesión conectada se cierra (#227, P1)", async t => {
+test("a rotated refresh that could not be saved: it is not Plane down, the connected session is closed (#227, P1)", async t => {
   const { request, login, map, connect, sessionCookie, count, hold } = await fixture(t, { identity: true });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   for (const cached of [false, true]) {
@@ -884,7 +884,7 @@ test("refresco ya rotado que no se pudo guardar: no es Plane caído, la sesión 
 });
 
 for (const down of ["red", "nexo"])
-  test(`Plane caído (${down}): una aserción previa con clientes deja de valer en verify y en /me, en las dos instancias (#227, P2)`, async t => {
+  test(`Plane down (${down}): an earlier assertion with clients is no longer valid in verify or in /me, in both instances (#227, P2)`, async t => {
     const { request, instance, login, map, connect, sessionCookie, planeAs } = await fixture(t, { identity: true });
     await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
     if (down === "nexo") planeAs.expiresIn = 3600;
@@ -909,7 +909,7 @@ for (const down of ["red", "nexo"])
     }
   });
 
-test("Plane cae mientras se emite una aserción con clientes: esa foto no se guarda (#227, P2, carrera)", async t => {
+test("Plane goes down while an assertion with clients is issued: that snapshot is not saved (#227, P2, race)", async t => {
   const { request, login, map, connect, sessionCookie, planeAs, hold } = await fixture(t, { identity: true });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   planeAs.expiresIn = 3600;
@@ -935,7 +935,7 @@ test("Plane cae mientras se emite una aserción con clientes: esa foto no se gua
   assert.deepEqual((await (await me(request, asserted.headers.get("x-oiksys-identity"))).json()).clients, []);
 });
 
-test("dos degradaciones en orden inverso: la marca de la caída más reciente no se pisa (#227, P2, reproducción de cx4)", async t => {
+test("two degradations in reverse order: the mark of the most recent outage is not overwritten (#227, P2)", async t => {
   const { request, instance, login, map, connect, sessionCookie, planeAs, hold, db } = await fixture(t, { identity: true });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   planeAs.expiresIn = 3600;
@@ -973,7 +973,7 @@ test("dos degradaciones en orden inverso: la marca de la caída más reciente no
   assert.ok(late.status !== 204 || value.status !== 200 || body.clients.length === 0, "no debe entregar clientes tras detectar la caída");
 });
 
-test("clientes apagados (#235, R1 y R2 de cx4): un invitado OIDC no lee ficheros privados ni conecta Plane; encendidos, como antes", async t => {
+test("clients switched off (#235): an OIDC guest neither reads private files nor connects Plane; switched on, as before", async t => {
   const { request, login, map, sessionCookie, db } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   // Plane said last that this person is a guest: a known client (who has never entered is #1436, below).
@@ -1094,7 +1094,7 @@ for (const [label, known] of [["Plane said guest", "identities"], ["Administraci
     assert.equal((await request("/auth/plane/connect", { headers: { cookie } })).status, 403);
   });
 
-test("clientes apagados (#235, R1 de cx4, 2.ª ronda): conectada a Plane y recién pasada a invitada, ni el primer fichero", async t => {
+test("clients switched off (#235): connected to Plane and just turned into a guest, not even the first file", async t => {
   const { request, login, map, sessionCookie, db, connect, planeAs } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
@@ -1112,7 +1112,7 @@ test("clientes apagados (#235, R1 de cx4, 2.ª ronda): conectada a Plane y reci�
   }
 });
 
-test("clientes apagados con Plane caído (#235, 3.ª ronda, decisión B de cc1): vale la última clasificación; al volver Plane se aplica la nueva, y «Dar de baja» corta ya", async t => {
+test("clients switched off with Plane down (#235): the last classification holds; when Plane returns the new one applies, and «Dar de baja» cuts at once", async t => {
   const { request, login, map, sessionCookie, db, connect, planeAs } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
@@ -1148,7 +1148,7 @@ test("clientes apagados con Plane caído (#235, 3.ª ronda, decisión B de cc1):
   assert.notEqual((await file()).status, 200, "ni un fichero más");
 });
 
-for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`a mitad de un PUT de acceso, ${name}: 403, sin cambio ni auditoría (#247, R3 de cx4)`, async t => {
+for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PUT of access, ${name}: 403, with no change or audit (#247)`, async t => {
   const f = await fixture(t), { request, login, map, sessionCookie, db, connect } = f;
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1, 'Admin', false)", [PLANE]);
@@ -1178,7 +1178,7 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`a mitad de un PUT de
   assert.equal((await db.query("SELECT count(*)::int AS n FROM role_access_audit"))[0].n, 0);
 });
 
-test("el correo del directorio (#446): lo pone un login con email verificado y lo borra uno sin él, sin la dirección en la auditoría", async t => {
+test("the address of the directory (#446): a login with a verified email sets it and one without deletes it, without the address in the audit", async t => {
   const { login, map, db, sessionCookie, claims } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const email = async () => (await db.query("SELECT email, email_verified_at FROM oiksys_identities WHERE issuer=$1 AND subject=$2", [ISSUER, SUB]))[0];
@@ -1223,7 +1223,7 @@ test("el correo del directorio (#446): lo pone un login con email verificado y l
   assert.ok(!(await failed.text()).includes("ejemplo.test"));
 });
 
-test("el correo del directorio (#446): si el vínculo cambia entre resolver y guardar, ni correo ni sesión (NO APTO de cxj en 2870c1e)", async t => {
+test("the address of the directory (#446): if the link changes between resolving and saving, neither address nor session", async t => {
   const { login, map, db, sessionCookie, claims, hold, count } = await fixture(t);
   const OTHER = "00000000-0000-4000-8000-000000000003";
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
@@ -1251,7 +1251,7 @@ test("el correo del directorio (#446): si el vínculo cambia entre resolver y gu
   assert.equal((await db.query("SELECT email FROM oiksys_identities WHERE issuer=$1 AND subject=$2", [ISSUER, SUB]))[0].email, "otra@ejemplo.test");
 });
 
-test("invitaciones por el BFF: rol y vínculo para MCP antes de responder, con actor y CSRF de sesión", async t => {
+test("invitations through the BFF: role and link for MCP before answering, with actor and CSRF of the session", async t => {
   const { request, login, map, sessionCookie, db, instance } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1,'Propietaria',false)", [OWNER]);
@@ -1392,7 +1392,7 @@ test('previous BFF suspends invitation writes and delivery retries while preserv
   assert.equal(await f.count('oiksys_users'), people);
 });
 
-test('enlazar login crea identidad y rol antes de entrar; Plane corrige si es invitada', async t => {
+test('linking a login creates identity and role before coming in; Plane corrects it if they are a guest', async t => {
   const { request, login, map, sessionCookie, db, claims, connect, planeAs } = await fixture(t);
   const { RoleStore } = await import('../src/roles.mjs');
   const { SettingsStore } = await import('../src/ajustes.mjs');
@@ -1430,7 +1430,7 @@ test('enlazar login crea identidad y rol antes de entrar; Plane corrige si es in
   assert.deepEqual((await permisos.person(PLANE)).permisos, {});
 });
 
-test('enlazar con rol administrador falla cerrado si IAM no quita su excepción MFA', async t => {
+test('linking with an administrator role fails closed if the identity service does not remove its MFA exception', async t => {
   const { request, login, map, sessionCookie, db, instance } = await fixture(t);
   const subject = '00000000-0000-4000-8000-000000000009';
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
@@ -1454,7 +1454,7 @@ test('enlazar con rol administrador falla cerrado si IAM no quita su excepción 
 // With the permissions given in advance (#328): the person linked in Plane by the adoption who never came in receives
 // their exceptions before coming in; they come in, connect Plane and the MCP authorizes them without anybody doing
 // anything else, and with no role.
-test("M2 omitidos (b): sembrada antes de entrar, al entrar y conectar Plane el MCP la autoriza sola", async t => {
+test("given in advance (#328): before coming in; on coming in and connecting Plane the MCP authorizes them by itself", async t => {
   const { login, map, connect, sessionCookie, instance, db, planeAs } = await fixture(t, { identity: true });
   const TOKEN = "mcp-" + "m".repeat(40);
   const internal = await instance({ permisos: { services: parseServices(JSON.stringify({
@@ -1489,7 +1489,7 @@ test("M2 omitidos (b): sembrada antes de entrar, al entrar y conectar Plane el M
 // in identities with the Plane UUID, and the MCP asks by the OikSys id: what was given in advance would never reach
 // them (#524). So it is limited to whoever has both equal: for this person, 400 and nothing saved, so that nothing is
 // promised that does not happen.
-test("M2 omitidos (b): con el id de OikSys distinto del UUID de Plane no se siembra por adelantado (400)", async t => {
+test("given in advance (#328): with an OikSys id that differs from the Plane UUID it is not given in advance (400)", async t => {
   const { request, map, db, planeAs } = await fixture(t, { identity: true });
   const { id } = await map.createUser(ISSUER, SUB, ADMIN);
   await map.linkPlane(id, PLANE, ADMIN);
@@ -1517,7 +1517,7 @@ test("M2 omitidos (b): con el id de OikSys distinto del UUID de Plane no se siem
 // Somebody with permissions given in advance who comes in with Plane as a guest (#524). What was given is deleted on
 // that first sign-in (with audit), does not come back if Plane makes them a member later, and withdrawing it through
 // the API is valid (undoing the advance uses that PUT): 200, not 400.
-test("M2 omitidos (b): sembrada que entra como invitada pierde lo sembrado, no revive al pasar a equipo y la vuelta va", async t => {
+test("given in advance (#328): whoever comes in as a guest loses it, it does not come back on joining the team and undoing works", async t => {
   const { request, map, db, planeAs } = await fixture(t, { identity: true });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const roles = new RoleStore(db, matrix, [OWNER], Date.now, new SettingsStore(db, matrix));
@@ -1549,7 +1549,7 @@ test("M2 omitidos (b): sembrada que entra como invitada pierde lo sembrado, no r
 
 // If saving the connection of Plane fails, or a logout takes the session first, roles.seen cannot have registered the
 // person, because that would activate what was given in advance (#524).
-for (const caso of ["falla", "logout"]) test(`M2 omitidos (b): si la conexión de Plane no se guarda (${caso}), lo sembrado no se activa`, async t => {
+for (const caso of ["falla", "logout"]) test(`given in advance (#328): if the Plane connection is not saved (${caso}), what was given does not become active`, async t => {
   const { login, map, connect, sessionCookie, db, hold, planeAs, request } = await fixture(t, { identity: true });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const roles = new RoleStore(db, matrix, [OWNER], Date.now, new SettingsStore(db, matrix));
@@ -1577,7 +1577,7 @@ for (const caso of ["falla", "logout"]) test(`M2 omitidos (b): si la conexión d
 // A person linked in Plane (adoption) and with no row in `identities` because they never came into the portal (#328).
 // The MCP asks the BFF the same as in a real installation: identidad:resolve and comprobar mcp·leer. With no earlier
 // exceptions, coming in gives them no role: the MCP arrives when the panel assigns them a template.
-test("M2 omitidos (b): sin excepciones previas, entra y conecta Plane, y recupera el MCP al recibir un rol con MCP", async t => {
+test("nothing given in advance (#328): they come in and connect Plane, and get the MCP on receiving a role with MCP", async t => {
   const { request, login, map, connect, sessionCookie, instance, db, planeAs } = await fixture(t, { identity: true });
   const TOKEN = "mcp-" + "m".repeat(40);
   const internal = await instance({ permisos: { services: parseServices(JSON.stringify({
@@ -1637,7 +1637,7 @@ test("M2 omitidos (b): sin excepciones previas, entra y conecta Plane, y recuper
 
 // A guest of Plane (role 5) never returns to the MCP by coming in: the BFF treats them as a client and the MCP only
 // accepts the team.
-test("M2 omitidos (b): un invitado de Plane que entra queda como cliente y sin MCP", async t => {
+test("nothing given in advance (#328): a Plane guest who comes in stays a client and without MCP", async t => {
   const { login, map, connect, sessionCookie, instance, planeAs } = await fixture(t, { identity: true });
   const TOKEN = "mcp-" + "m".repeat(40);
   const internal = await instance({ permisos: { services: parseServices(JSON.stringify({
@@ -2031,7 +2031,7 @@ async function agentesPerson(f) {
   };
 }
 
-test("agente · administrar: Agentes pide el segundo factor sea cual sea la sesión; lo demás sigue abierto (#1530)", async t => {
+test("agente · administrar: Agentes asks for the second factor whatever the session is; the rest is still open (#1530)", async t => {
   const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, connect } = f;
   const { own, template } = await agentesPerson(f);
   claims.amr = ["pwd"];
@@ -2079,7 +2079,7 @@ test("agente · administrar: Agentes pide el segundo factor sea cual sea la sesi
   assert.equal(await session(guest), 200);
 });
 
-test("agente · administrar: una aserción de Agentes en caché no sobrevive a la concesión, con Plane conectado (#1530)", async t => {
+test("agente · administrar: a cached assertion of Agentes does not survive the grant, with Plane connected (#1530)", async t => {
   const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, connect, db } = f;
   const { own, template } = await agentesPerson(f);
   claims.amr = ["pwd"];
@@ -2104,7 +2104,7 @@ test("agente · administrar: una aserción de Agentes en caché no sobrevive a l
   assert.equal((await cached())[0], 403);
 });
 
-test("agente · administrar: si la consulta de permisos falla, solo Agentes se cierra (#1530)", async t => {
+test("agente · administrar: if asking for the permissions fails, only Agentes closes (#1530)", async t => {
   const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, hold } = f;
   await agentesPerson(f);
   claims.amr = ["pwd"];
@@ -2138,7 +2138,7 @@ async function factorPage(response) {
   assert.doesNotMatch(html, /<script/i);
   return html;
 }
-test("agente · administrar: sin el factor, el titular ve el motivo solo en Hermes; lo demás no cambia (#1544, oiksys#977)", async t => {
+test("agente · administrar: without the factor, the holder sees the reason only in Hermes; the rest does not change (#1544, oiksys#977)", async t => {
   const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, db } = f;
   const { own } = await agentesPerson(f);
   claims.amr = ["pwd"];
@@ -2184,7 +2184,7 @@ test("agente · administrar: sin el factor, el titular ve el motivo solo en Herm
   assert.deepEqual(await refusal(await navigate(request, guest, "/agentes/hermes/equipo/")), generic);
 });
 
-test("agente · administrar: una sesión solo de Plane del titular ve el motivo en Hermes (#1544, oiksys#977)", async t => {
+test("agente · administrar: a session only of Plane of the holder sees the reason in Hermes (#1544, oiksys#977)", async t => {
   const f = await fixture(t, withAgentes()), { request } = f;
   const { own } = await agentesPerson(f);
   await own("*");
@@ -2194,7 +2194,7 @@ test("agente · administrar: una sesión solo de Plane del titular ve el motivo 
   await factorPage(await navigate(request, plane, "/agentes/hermes/equipo/"));
 });
 
-test("sin agente · administrar, la sesión y la conexión con Plane siguen como hoy, con y sin MFA (#1530)", async t => {
+test("without agente · administrar, the session and the connection with Plane go on as today, with and without MFA (#1530)", async t => {
   for (const amr of [["pwd"], ["pwd", "mfa"]]) {
     const label = amr.join("+");
     const { request, login, map, db, claims, sessionCookie, connect } = await fixture(t, withAgentes());

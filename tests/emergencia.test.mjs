@@ -40,7 +40,7 @@ async function fixture(t) {
   return { db, request, issue, issued, consume, cookieOf, alive, by, roles: server.roleStore, now, plane, advance: ms => { time += ms; } };
 }
 
-test("emisión local, canje único y acceso sin Authentik, con auditoría", async t => {
+test("local issue, single exchange and access without Authentik, with audit", async t => {
   const f = await fixture(t);
   assert.equal((await f.request("/auth/session")).status, 401);
   const start = await f.request("/auth/oidc/login"), destination = new URL(start.headers.get("location"));
@@ -85,7 +85,7 @@ test("emisión local, canje único y acceso sin Authentik, con auditoría", asyn
   assert.equal((await f.request("/auth/session", { headers: { cookie } })).status, 401);
 });
 
-test("caduca, no revive una baja y solo permite un ganador concurrente", async t => {
+test("it expires, does not revive a deactivation and only allows one concurrent winner", async t => {
   const f = await fixture(t);
   const expired = await f.issue(ADMIN); f.advance(600_000);
   assert.equal((await f.consume(expired)).status, 400);
@@ -99,7 +99,7 @@ test("caduca, no revive una baja y solo permite un ganador concurrente", async t
   assert.deepEqual(statuses, [200, 400]);
 });
 
-test("retirar el permiso invalida tanto el enlace como la sesión", async t => {
+test("withdrawing the permission invalidates both the link and the session", async t => {
   const f = await fixture(t);
   await f.db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,$3)", [OTHER, ADMIN, Date.now()]);
   const code = await f.issue(OTHER), result = await f.consume(code);
@@ -111,7 +111,7 @@ test("retirar el permiso invalida tanto el enlace como la sesión", async t => {
   assert.equal((await f.request("/auth/session", { headers: { cookie } })).status, 401);
 });
 
-test("la sesión de emergencia sigue administrando, pero no abre Agentes a quien tiene agente · administrar (#1530)", async t => {
+test("the emergency session still administers, but does not open Agentes for whoever has agente · administrar (#1530)", async t => {
   const f = await fixture(t);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1,'agente','administrar','\"*\"',$1,1)", [ADMIN]);
   const cookie = (await f.consume(await f.issue(ADMIN))).headers.get("set-cookie").split(";")[0];
@@ -127,7 +127,7 @@ test("la sesión de emergencia sigue administrando, pero no abre Agentes a quien
 const audit = async (db, reference) => (await db.query("SELECT action FROM oiksys_identity_audit WHERE issuance=$1 ORDER BY id", [reference])).map(r => r.action);
 const noSecret = (report, ...secrets) => { for (const secret of secrets) assert.ok(!JSON.stringify(report).includes(secret), "no credential in the report"); };
 
-test("una emisión lleva su referencia en el código, la sesión y el registro; cerrarla tras perder la respuesta (#1544)", async t => {
+test("an issue carries its reference in the code, the session and the audit; closing it after losing the answer (#1544)", async t => {
   const f = await fixture(t);
   const { code, reference } = await f.issued(ADMIN);
   assert.match(reference, /^emg_[0-9a-f]{16}$/);
@@ -157,7 +157,7 @@ test("una emisión lleva su referencia en el código, la sesión y el registro; 
   assert.deepEqual(await f.db.query("SELECT 1 FROM sessions WHERE id=$1", [session.id]), []);
 });
 
-test("cerrar una emisión deja intactas las demás sesiones de la misma persona, también las de emergencia (#1544)", async t => {
+test("closing an issue leaves the other sessions of the same person intact, the emergency ones too (#1544)", async t => {
   const f = await fixture(t);
   const a = await f.issued(ADMIN), b = await f.issued(ADMIN);
   const first = f.cookieOf(await f.consume(a.code)), second = f.cookieOf(await f.consume(b.code));
@@ -175,7 +175,7 @@ test("cerrar una emisión deja intactas las demás sesiones de la misma persona,
   assert.equal((await close(f.by(b.reference))).sessions_removed, 0);
 });
 
-test("revocar un código sin usar solo toca ese código; caducado se lee como expired (#1544)", async t => {
+test("revoking an unused code only touches that code; expired it reads as expired (#1544)", async t => {
   const f = await fixture(t);
   const a = await f.issued(ADMIN), b = await f.issued(ADMIN);
   const revoked = await revoke(f.by(a.reference));
@@ -221,7 +221,7 @@ async function previousRedeem(f, code) {
   });
 }
 
-test("vuelta: un código v32 canjeado por la imagen anterior queda unknown, también al caducar; pending acota la vuelta (#1545)", async t => {
+test("rollback: a v32 code exchanged by the earlier image stays unknown, also on expiring; pending limits the rollback (#1545)", async t => {
   const f = await fixture(t);
   const crossed = await f.issued(ADMIN);
   await f.issued(ADMIN); await f.issued(ADMIN); // two codes that only expire
@@ -247,7 +247,7 @@ test("vuelta: un código v32 canjeado por la imagen anterior queda unknown, tamb
   assert.equal(await f.alive(live), 401);
 });
 
-test("un canje rechazado queda rejected, sin sesión y de un solo uso; pending asienta los caducados (#1545)", async t => {
+test("a rejected exchange stays rejected, with no session and single use; pending settles the expired ones (#1545)", async t => {
   const f = await fixture(t);
   await f.db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,$3)", [OTHER, ADMIN, Date.now()]);
   const refused = await f.issued(OTHER);
@@ -280,7 +280,7 @@ test("un canje rechazado queda rejected, sin sesión y de un solo uso; pending a
   assert.equal((await status(f.by(unsettled.reference))).state, "unknown");
 });
 
-test("un código emitido por la imagen anterior, sin referencia, se sigue canjeando (#1545)", async t => {
+test("a code issued by the earlier image, with no reference, can still be exchanged (#1545)", async t => {
   const f = await fixture(t);
   const legacy = "l".repeat(43);
   await f.db.run("INSERT INTO emergency_codes VALUES ($1,$2,$3)", [tokenHash(legacy), ADMIN, f.now() + 600_000]);
@@ -290,7 +290,7 @@ test("un código emitido por la imagen anterior, sin referencia, se sigue canjea
   assert.deepEqual(await pending({ db: f.db, now: f.now }), { usable: [], redeemed_open: [], unknown: [], expired: 0, closed: 0, revoked: 0, rejected: 0 });
 });
 
-test("la orden status|close|revoke|pending corre sobre la base sola y no imprime credenciales (#1545)", async t => {
+test("the command status|close|revoke|pending runs on the database alone and prints no credentials (#1545)", async t => {
   const f = await fixture(t);
   const { code, reference } = await f.issued(ADMIN), cookie = f.cookieOf(await f.consume(code));
   const run = async (action, ref) => {
@@ -313,7 +313,7 @@ test("la orden status|close|revoke|pending corre sobre la base sola y no imprime
   assert.equal(broken, 1);
 });
 
-test("status, close y revoke solo leen la configuración de la base y no repiten errores del entorno (#1545)", async t => {
+test("status, close and revoke only read the configuration of the database and do not repeat errors of the environment (#1545)", async t => {
   const { spawnSync } = await import("node:child_process");
   const dir = await tempDir(t, "emergencia-cli-");
   // No session key and no database password file: a branch that loaded the whole configuration would fail on the key.

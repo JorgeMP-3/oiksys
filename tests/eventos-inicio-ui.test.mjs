@@ -97,7 +97,7 @@ async function setup(t, eventos) {
   return { server, entregar, persona, inicio, norte, sur };
 }
 
-test("Inicio con avisos de Eventos: Ana ve su cliente con su enlace al CRM; Bea, que no lo lleva, no ve el bloque", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 90_000 }, async t => {
+test("Inicio with notices of Eventos: Ana sees her client with its link to the CRM; Bea, who does not have it, does not see the block", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 90_000 }, async t => {
   const { entregar, persona, inicio, norte } = await setup(t, { secretos: new Map([["bff-inicio-crm", [SECRETO]]]) });
   const ana = await persona(P1), bea = await persona(P2);
   assert.deepEqual([await entregar(norte), await entregar(norte)], [200, 200]);
@@ -130,7 +130,7 @@ test("Inicio con avisos de Eventos: Ana ve su cliente con su enlace al CRM; Bea,
   assert.deepEqual(vistaBea.errors, []);
 });
 
-test("Inicio con Eventos apagado: el bloque no existe para nadie y no se pide nada", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 60_000 }, async t => {
+test("Inicio with Eventos off: the block does not exist for anybody and nothing is asked for", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 60_000 }, async t => {
   const { entregar, persona, inicio, norte } = await setup(t, null);
   const ana = await persona(P1);
   assert.equal(await entregar(norte), 404);

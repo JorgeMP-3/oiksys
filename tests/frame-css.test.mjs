@@ -38,7 +38,7 @@ const outsideFrame = (source) => selectorsOf(source).filter((selector) => !insid
 // tokens.css only sets custom properties on the root element, by theme and mode.
 const outsideRoot = (source) => selectorsOf(source).filter((selector) => !/^:root(?::not\(\[data-ok-theme\]\))?(?:\[data-ok-(?:theme|mode)="[a-z]+"\])*$/.test(selector));
 
-test("cada regla vive bajo el ancestro .ok: una página que no lo pide no cambia", async () => {
+test("each rule lives under the ancestor .ok: a page that does not ask for it does not change", async () => {
   const frame = await readFile(join(root, "public/_frame/v1/frame.css"), "utf8");
   assert.ok(selectorsOf(frame).length > 150, `solo ${selectorsOf(frame).length} selectores`);
   assert.deepEqual(outsideFrame(frame), []);
@@ -62,7 +62,7 @@ test("cada regla vive bajo el ancestro .ok: una página que no lo pide no cambia
   for (const [, property] of declared.matchAll(/[{;]\s*([a-z-]+)\s*:/g)) assert.match(property, /^--ok-/, `tokens.css declara ${property}`);
 });
 
-test("los componentes no nombran temas ni colores: todo sale de los tokens", () => {
+test("the components name neither themes nor colours: everything comes from the tokens", () => {
   assert.doesNotMatch(css, /data-ok-theme|data-ok-mode/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
   assert.doesNotMatch(css, /@import|url\(|!important|expression\(/);
@@ -70,7 +70,7 @@ test("los componentes no nombran temas ni colores: todo sale de los tokens", () 
   for (const token of used) if (token !== "--ok-piece") assert.ok(tokens.includes(`${token}:`), `token sin definir: ${token}`);
 });
 
-test("el contrato nombra cada clase y cada token que se publica", async () => {
+test("the contract names each class and each token that is published", async () => {
   const contract = await readFile(join(root, "docs/contracts/oiksys-frame-v1.md"), "utf8");
   const classes = new Set([...css.matchAll(/\.((?:ok|is)-[a-z0-9-]+)/g)].map((m) => m[1]));
   const names = new Set([...tokens.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--ok-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
@@ -78,7 +78,7 @@ test("el contrato nombra cada clase y cada token que se publica", async () => {
   assert.deepEqual([...names].filter((name) => !contract.includes(`\`${name}\``)), []);
 });
 
-test("el cajón se cierra al pasar al ancho de escritorio, en el mismo punto que el CSS", async () => {
+test("the drawer closes on passing to the desktop width, at the same point as the CSS", async () => {
   const sample = await readFile(join(root, "test-support/frame-muestra/muestra.js"), "utf8");
   const [, query] = sample.match(/matchMedia\("(\(min-width: [0-9.]+rem\))"\)\.addEventListener\("change"/) ?? [];
   assert.ok(query, "la muestra no escucha el cambio de ancho");
@@ -109,7 +109,7 @@ test("el cajón se cierra al pasar al ancho de escritorio, en el mismo punto que
   assert.deepEqual([attrs.has("data-open"), main.inert], [false, false]);
 });
 
-test("la muestra solo usa clases que existen y no lleva estilos ni scripts en línea", async () => {
+test("the sample only uses classes that exist and has no inline styles or scripts", async () => {
   const html = await page();
   assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|<script(?![^>]*\ssrc=)/i);
   assert.match(html, /class="ok-lockup"/);
@@ -131,7 +131,7 @@ async function runPre({ stored = {}, dark = false, fallback, throws = false } = 
 }
 const root_ = root;
 
-test("pre.js: tema por defecto de la instalación, modo del sistema y la elección de la persona", async () => {
+test("pre.js: default theme of the installation, mode of the system and the choice of the person", async () => {
   let run = await runPre();
   assert.deepEqual({ ...run.root.dataset }, { okTheme: "oiksys", okMode: "light" });
   run = await runPre({ fallback: "company", dark: true });
@@ -158,7 +158,7 @@ test("pre.js: tema por defecto de la instalación, modo del sistema y la elecci�
   assert.equal(run.root.dataset.okMode, "dark");
 });
 
-test("bajo el ancho del cajón la barra se queda arriba, opaca y por debajo del cajón y de su velo", () => {
+test("below the width of the drawer the bar stays above, opaque and under the drawer and its veil", () => {
   const [, narrow] = css.match(/@media \(max-width: 60rem\) \{([\s\S]*?\n)\}/);
   const [, bar] = narrow.match(/\.ok \.ok-top \{([^}]*)\}/);
   assert.match(bar, /position: sticky; top: 0; z-index: (\d+);/);
@@ -167,21 +167,21 @@ test("bajo el ancho del cajón la barra se queda arriba, opaca y por debajo del 
   assert.ok(z("\\.ok \\.ok-top") < z("\\.ok \\.ok-scrim") && z("\\.ok \\.ok-scrim") < z("\\.ok \\.ok-rail"));
 });
 
-test("«saltar al contenido» solo se ve con el foco, y bajo el ancho del cajón no se ofrece", () => {
+test("«saltar al contenido» is only seen with the focus, and below the width of the drawer it is not offered", () => {
   assert.match(css, /\.ok \.ok-skip \{ position: absolute; z-index: \d+;/);
   assert.match(css, /\.ok \.ok-skip:not\(:focus\) \{[^}]*clip-path: inset\(50%\);/);
   const [, narrow] = css.match(/@media \(max-width: 60rem\) \{([\s\S]*?\n)\}/);
   assert.match(narrow, /\.ok \.ok-skip \{ display: none; \}/);
 });
 
-test("una fila de encabezado con varios enlaces: solo el primero a la vista va al final; los siguientes le siguen", () => {
+test("a header row with several links: only the first one in view goes at the end; the next ones follow it", () => {
   // margin-left: auto on two flex siblings shares the free space between them and leaves the first in the middle.
   assert.match(css, /\.ok \.ok-h2 > \.ok-link \{ margin-left: auto;/);
   // A hidden first link (Inicio hides «Abrir Anuncios» with no client) must not take the auto margin from the next.
   assert.match(css, /\.ok \.ok-h2 > \.ok-link:not\(\[hidden\]\) ~ \.ok-link \{ margin-left: 0; \}/);
 });
 
-test("una tabla con desplazamiento deja sitio al anillo de foco de los enlaces de sus columnas extremas", () => {
+test("a table that scrolls leaves room for the focus ring of the links of its outer columns", () => {
   assert.ok(css.includes(".ok .ok-table-wrap { max-width: calc(100% + 2 * (var(--ok-focus-w) + 2px)); margin-inline: calc(-1 * (var(--ok-focus-w) + 2px)); padding-inline: calc(var(--ok-focus-w) + 2px); }"));
   // The ring is --ok-focus-w wide and 2px away (:focus-visible of the frame).
   assert.match(css, /:where\(\.ok\) :focus-visible \{ outline: var\(--ok-focus-w\) solid var\(--ok-focus\); outline-offset: 2px; \}/);
@@ -191,7 +191,7 @@ test("una tabla con desplazamiento deja sitio al anillo de foco de los enlaces d
 
 // The phone (390 px, the walk of the R5 candidate): Clientes, «Tus clientes» of Inicio and the permissions of Mi perfil
 // scrolled sideways with their last column cut at the edge, and the label of the filter of Clientes wrapped beside it.
-test("en el teléfono una tabla cabe antes de desplazarse y la caja de texto lleva su etiqueta encima", () => {
+test("on the phone a table fits before scrolling and the text box has its label above", () => {
   const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
   // On one line, «Leads frente al periodo anterior» made its column 182 px of a 350 px sheet.
   assert.match(phone, /\.ok \.ok-table thead th \{ white-space: normal;/);
@@ -208,7 +208,7 @@ test("en el teléfono una tabla cabe antes de desplazarse y la caja de texto lle
   assert.doesNotMatch(outside, /thead th \{ white-space: normal|td \.ok-badge \{ white-space: normal|is-inline:has\(> \.ok-input\)/);
 });
 
-test("en el teléfono la acción de un aviso pasa debajo del texto cuando no caben en una línea", () => {
+test("on the phone the action of a notice goes under the text when they do not fit on one line", () => {
   const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
   assert.match(phone, /\.ok \.ok-alert \{ flex-wrap: wrap; \}/);
   // Under the text it starts at the left, not pushed to the end as beside it.
@@ -217,27 +217,27 @@ test("en el teléfono la acción de un aviso pasa debajo del texto cuando no cab
   assert.doesNotMatch(css.replace(/@media \(max-width: 30rem\) \{[\s\S]*?\n\}/, ""), /\.ok-alert \{[^}]*flex-wrap/);
 });
 
-test("en el teléfono «Subir» y «Bajar» del editor de Mi vista quedan en una columna", () => {
+test("on the phone «Subir» and «Bajar» of the editor of Mi vista stay in one column", () => {
   const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
   // The name grows and may wrap; the buttons after it keep their size (at 390 px they stood at six positions).
   assert.match(phone, /\.ok \[data-ok-views\] \.ok-form-row > \.ok-check \{ flex: 1 1 0; min-width: 0; \}/);
   assert.doesNotMatch(css.replace(/@media \(max-width: 30rem\) \{[\s\S]*?\n\}/, ""), /\[data-ok-views\] \.ok-form-row/);
 });
 
-test("la casilla nativa se dibuja para el modo en uso: su color-scheme sale de un token que cambia en oscuro", () => {
+test("the native box is drawn for the mode in use: its color-scheme comes from a token that changes in dark", () => {
   assert.match(css, /\.ok \.ok-check input \{[^}]*accent-color: var\(--ok-action\); color-scheme: var\(--ok-scheme\); \}/);
   const plain = tokens.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.deepEqual([...plain.matchAll(/--ok-scheme: (\w+);/g)].map((m) => m[1]), ["light", "dark"]);
   assert.match(plain, /:root\[data-ok-mode="dark"\] \{\s*--ok-scheme: dark;/);
 });
 
-test("una etiqueta al lado de su caja no se parte: encoge la caja, no las palabras", () => {
+test("a label next to its box does not wrap: the box shrinks, not the words", () => {
   // Clientes at 1280 px with sixteen clients printed «Buscar un / cliente» on two lines beside the box.
   assert.match(css, /\.ok \.ok-field\.is-inline > label \{ flex: none; white-space: nowrap; \}/);
   assert.doesNotMatch(css.slice(css.indexOf("@media print")), /\.ok-field\.is-inline > label \{[^}]*white-space: normal/);
 });
 
-test("en el raíl y en el cajón solo se desplazan las entradas: el pie (Administración, la persona) se queda abajo", () => {
+test("in the rail and in the drawer only the entries scroll: the footer (Administración, the person) stays below", () => {
   // At 1280×800 and 1366×768 the foot was below the fold of a rail that scrolled whole.
   const menu = css.match(/\.ok \.ok-rail > \[data-ok-menu\] \{([^}]*)\}/)?.[1] ?? "";
   assert.match(menu, /flex: 1 1 auto;/, "the list takes the room left");
@@ -282,7 +282,7 @@ function railHintProblems(sheet) {
   return problems;
 }
 
-test("la lista del raíl avisa de que hay más: sombra en el borde que aún esconde entradas, ninguna si todo cabe", () => {
+test("the list of the rail says that there is more: a shadow at the edge that still hides entries, none if everything fits", () => {
   assert.deepEqual(railHintProblems(css), []);
   const mutations = {
     "sin aviso": (s) => s.replace(/\.ok \.ok-rail > \[data-ok-menu\] \{\s*background:[^}]*\}/, ""),
@@ -312,7 +312,7 @@ function tabsAndWayOutProblems(sheet) {
   if (!/(?:^|\n)\.ok \[data-ok-frame-error\] > \.ok-link:first-child \{ display: inline-flex; align-items: center; min-height: var\(--ok-h\);/.test(text)) problems.push("el enlace a Inicio sin marco mide una línea de texto");
   return problems;
 }
-test("las pestañas que no caben avisan con un desvanecido y sin barra; el enlace a Inicio sin marco tiene la altura de un control", async () => {
+test("the tabs that do not fit say so with a fade and no bar; the link to Inicio with no frame has the height of a control", async () => {
   assert.deepEqual(tabsAndWayOutProblems(css), []);
   const mutations = {
     "pestañas sin aviso": (s) => s.replace(".ok .ok-filters .ok-seg, .ok .ok-tabs { animation", ".ok .ok-filters .ok-seg { animation"),
@@ -338,7 +338,7 @@ function restProblems(sheet) {
   if (!/(?:^|\n)\.ok \.ok-list \+ \[data-ok-rest\] \{ margin-top: var\(--ok-sp-3\); \}/.test(text)) problems.push("el botón se pega a la lista");
   return problems;
 }
-test("«Ver N más»: el botón no se estira en la celda del tablero y no se pega a la lista", () => {
+test("«Ver N más»: the button does not stretch in the cell of the board and does not touch the list", () => {
   assert.deepEqual(restProblems(css), []);
   for (const mutate of [(s) => s.replace(".ok .ok-board-cell > .ok-btn { justify-self: start; }", ""), (s) => s.replace(".ok .ok-list + [data-ok-rest] { margin-top: var(--ok-sp-3); }", "")]) {
     const mutated = mutate(css);
@@ -347,7 +347,7 @@ test("«Ver N más»: el botón no se estira en la celda del tablero y no se peg
   }
 });
 
-test("en papel no sale la acción de cada fila: los guiones marcan su párrafo", async () => {
+test("on paper the action of each row does not come out: the scripts mark its paragraph", async () => {
   // «Llevar a proyecto en Plane ↗» (Por clasificar) and «Ver entrega en Plane ↗» (Paid Media) printed once per row.
   const script = (name) => readFile(join(root, "public/_frame/v1", name), "utf8");
   // Por clasificar has one action per row: «Decidir en Recepción» for an item of the module, Plane's link otherwise (#1105).
@@ -430,7 +430,7 @@ function printProblems(sheet, tokenSheet) {
   return problems;
 }
 
-test("impresión: un solo bloque, el último, que oculta el marco y los controles y deja la página en la paleta clara", () => {
+test("printing: a single block, the last one, which hides the frame and the controls and leaves the page in the light palette", () => {
   assert.deepEqual(printProblems(css, tokens), []);
   // The check itself: each mutation must be caught.
   const mutations = {
@@ -481,7 +481,7 @@ test("impresión: un solo bloque, el último, que oculta el marco y los controle
   assert.ok(printProblems(css, unscreened).length > 0, "una paleta oscura fuera de @media screen no se detecta");
 });
 
-test("impresión bajo el puente: el raíl nuevo y su barra no salen en papel", async () => {
+test("printing under the bridge: the new rail and its bar do not come out on paper", async () => {
   const bridge = (await readFile(join(root, "public/_frame/v1/bridge.css"), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
   // bridge.css shows the bar below 60rem with a stronger selector than frame.css: it must take it back on paper itself.
   assert.match(bridge, /@media print \{\s*\.ok\.ok-bridge \{ display: none; \}\s*\}\s*$/);
@@ -501,7 +501,7 @@ function topPersonProblems(sheet) {
   if (!/\.ok \.ok-search-box:not\(\[hidden\]\) ~ \.ok-top-me \{ margin-left: 0; \}/.test(narrow)) problems.push("con el buscador, se separa de él");
   return problems;
 }
-test("la persona en la barra de arriba: solo donde el raíl es un cajón, al final y con sitio para el dedo", () => {
+test("the person in the top bar: only where the rail is a drawer, at the end and with room for the finger", () => {
   assert.deepEqual(topPersonProblems(css), []);
   const mutations = {
     "también junto al raíl": (s) => s.replace(".ok .ok-top-me { display: none; }\n", ""),
@@ -517,7 +517,7 @@ test("la persona en la barra de arriba: solo donde el raíl es un cajón, al fin
   }
 });
 
-test("con el dedo, un segmento de filtro, el título de una fila y los enlaces de un encabezado tienen 44 px", () => {
+test("with the finger, a segment of a filter, the title of a row and the links of a header are 44 px", () => {
   const block = css.match(/@media screen and \(pointer: coarse\) \{([\s\S]*?\n)\}/);
   assert.ok(block, "falta el bloque de pantalla táctil");
   const [, touch] = block;
@@ -542,14 +542,14 @@ test("con el dedo, un segmento de filtro, el título de una fila y los enlaces d
   assert.ok(css.indexOf("@media screen and (pointer: coarse)") < css.indexOf("@media print"));
 });
 
-test("en el teléfono un botón de texto largo se parte dentro del botón en vez de ensanchar la página", () => {
+test("on the phone a button with long text wraps inside the button instead of widening the page", () => {
   const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
   assert.match(phone, /\.ok \.ok-btn \{ max-width: 100%; white-space: normal;[^}]*\}/);
   // Wider than a phone the label keeps its line.
   assert.match(css, /\.ok \.ok-btn \{[^}]*white-space: nowrap;/);
 });
 
-test("barra estrecha: el buscador va al final salvo con la línea de vista previa, que deja el orden del documento", () => {
+test("narrow bar: the search box goes at the end except with the preview line, which leaves the order of the document", () => {
   // Tab walks the document's order (menu, search, the preview line, the person): with the line shown nothing reorders it.
   assert.match(css, /\n  \.ok \.ok-search-box \{ position: static; flex: none; \}\n/);
   assert.match(css, /\n  \.ok \.ok-top:not\(:has\(> \[data-ok-old\]:not\(\[hidden\]\)\)\) > \.ok-search-box \{ margin-left: auto; order: 1; \}\n/);

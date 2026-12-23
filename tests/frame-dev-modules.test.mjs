@@ -12,7 +12,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("la vista previa responde las lecturas de /equipo/ con la forma de su API, y sirve las herramientas del equipo como el BFF", async (t) => {
+test("the preview answers the reads of /equipo/ with the shape of its API, and serves the team's tools like the BFF", async (t) => {
   const port = await new Promise((resolve) => { const probe = createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
   const tmp = await tempDir(t, "frame-dev-");
   const child = spawn(process.execPath, ["--import", "./test-support/tmp.mjs", "test-support/frame-dev.mjs", String(port)], { cwd: root, stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, TMPDIR: tmp } });

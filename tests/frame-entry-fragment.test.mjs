@@ -10,7 +10,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 
-test("la entrada vuelve a la página de la sección que pedía el enlace antiguo; un next pedido a propósito manda", async (t) => {
+test("the sign-in returns to the page of the section that the old link asked for; a next asked for on purpose wins", async (t) => {
   const dist = await tempDir(t, "frame-entry-fragment-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });

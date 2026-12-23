@@ -21,7 +21,7 @@ async function setup(t) {
   return { db, registry: new ClientRegistry(db, () => clock++) };
 }
 
-test("el ID: cl_ + 26 base32 de Crockford, de 128 bits, distinto en cada alta y nunca un UUID", () => {
+test("the ID: cl_ + 26 of Crockford's base32, 128 bits, different on each creation and never a UUID", () => {
   assert.equal(newClientId(Buffer.alloc(16)), "cl_" + "0".repeat(26));
   assert.equal(newClientId(Buffer.alloc(16, 0xff)), "cl_7" + "z".repeat(25));
   const ids = new Set(Array.from({ length: 500 }, () => newClientId()));
@@ -31,7 +31,7 @@ test("el ID: cl_ + 26 base32 de Crockford, de 128 bits, distinto en cada alta y 
   assert.doesNotMatch("cl_" + "i".repeat(26), CLIENT_ID, "sin i, l, o ni u");
 });
 
-test("alta, lectura y revisión: el vínculo vigente y lo que ve un módulo", async t => {
+test("creation, read and revision: the link in force and what a module sees", async t => {
   const { registry } = await setup(t);
   assert.deepEqual(await registry.list(), { schema_version: "oiksys.client-registry.v1", revision: 0, clients: [] });
   const a = await registry.create(ADMIN, { name: "  Concesionario A ", plane_project_id: P1.toUpperCase() }, yes);
@@ -46,7 +46,7 @@ test("alta, lectura y revisión: el vínculo vigente y lo que ve un módulo", as
   assert.deepEqual(list.clients.map(c => c.id), [a.id, b.id].sort());
 });
 
-test("validación del alta y del cambio: 400 invalid_client", async t => {
+test("validation of the creation and of the change: 400 invalid_client", async t => {
   const { registry } = await setup(t);
   for (const body of [null, [], {}, { name: "" }, { name: "  " }, { name: "a@b" }, { name: "x".repeat(201) }, { name: "a\nb" },
     { name: "A", plane_project_id: "no-uuid" }, { name: "A", plane_project_id: "cl_" + "0".repeat(26) }, { name: "A", extra: 1 },
@@ -61,7 +61,7 @@ test("validación del alta y del cambio: 400 invalid_client", async t => {
   assert.equal((await registry.list()).revision, 1, "lo rechazado no sube la revisión");
 });
 
-test("vínculo versionado: cambiar, desvincular, volver; un proyecto es de su primer cliente para siempre", async t => {
+test("versioned link: change, unlink, return; a project belongs to its first client for ever", async t => {
   const { registry } = await setup(t);
   const a = await registry.create(ADMIN, { name: "A", plane_project_id: P1 }, yes);
   const b = await registry.create(ADMIN, { name: "B" }, yes);
@@ -94,7 +94,7 @@ test("vínculo versionado: cambiar, desvincular, volver; un proyecto es de su pr
   await fails(registry.history("cl_nada"), 404, "not_found");
 });
 
-test("409 version_conflict con la versión vigente; nunca se pisa", async t => {
+test("409 version_conflict with the version in force; it is never overwritten", async t => {
   const { registry } = await setup(t);
   const a = await registry.create(ADMIN, { name: "A" }, yes);
   await registry.update(ADMIN, a.id, { version: 1, name: "B" }, yes);
@@ -103,7 +103,7 @@ test("409 version_conflict con la versión vigente; nunca se pisa", async t => {
   assert.equal((await registry.list()).clients[0].name, "B");
 });
 
-test("la autoridad se comprueba dentro de la transacción: sin ella no se escribe nada", async t => {
+test("the authority is checked inside the transaction: without it nothing is written", async t => {
   const { db, registry } = await setup(t);
   let seen = null;
   const no = async tx => { seen = (await tx.query("SELECT count(*)::int AS n FROM oiksys_clients"))[0].n; return false; };
@@ -113,7 +113,7 @@ test("la autoridad se comprueba dentro de la transacción: sin ella no se escrib
   assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_client_audit"))[0].n, 0);
 });
 
-test("la auditoría entra en oiksys.audit.v1 con kind cliente", async t => {
+test("the audit goes into oiksys.audit.v1 with kind cliente", async t => {
   const { db, registry } = await setup(t);
   const a = await registry.create(ADMIN, { name: "A", plane_project_id: P1 }, yes);
   await registry.update(ADMIN, a.id, { version: 1, name: "B", state: "archived" }, yes);
@@ -126,7 +126,7 @@ test("la auditoría entra en oiksys.audit.v1 con kind cliente", async t => {
   assert.match(page.next, /^\d+:cliente:\d+$/);
 });
 
-test("alta inicial: ensayo sin escribir, después idempotente por proyecto y avisa del nombre distinto", async t => {
+test("first load: a trial that writes nothing, then idempotent by project and warns of a different name", async t => {
   const { registry } = await setup(t);
   const entries = [{ plane_project_id: P1, name: "A" }, { plane_project_id: P2, name: "B" }];
   const rehearsal = await registry.seed(entries);
@@ -145,7 +145,7 @@ test("alta inicial: ensayo sin escribir, después idempotente por proyecto y avi
     await fails(registry.seed(bad), 400, "invalid_client");
 });
 
-test("credenciales de servicio: el fichero de permisos con client_registry; solo el hash", () => {
+test("service credentials: the permissions file with client_registry; only the hash", () => {
   const hash = token => createHash("sha256").update(token).digest("hex");
   const services = parseRegistryServices(JSON.stringify({
     anuncios: { token_sha256: hash("token-anuncios-sintetico"), apps: ["anuncios"], client_registry: "read" },
@@ -159,7 +159,7 @@ test("credenciales de servicio: el fichero de permisos con client_registry; solo
     assert.throws(() => parseRegistryServices(JSON.stringify(bad)));
 });
 
-test("puente de permisos: un cl_ inexistente se deniega antes del comodín; sin pertenencia cruzada", async () => {
+test("permissions bridge: a cl_ that does not exist is denied before the wildcard; no crossed membership", async () => {
   const { clientAllowed, registryIndex } = await import("../src/clientes.mjs");
   const A = newClientId(), B = newClientId(), SIN = newClientId(), NADIE = newClientId();
   const P3 = "33333333-3333-4333-8333-333333333333", HUERFANO = "44444444-4444-4444-8444-444444444444";
@@ -184,7 +184,7 @@ test("puente de permisos: un cl_ inexistente se deniega antes del comodín; sin 
 
 // Migration 9 (#272) is applied on a database that is already at the previous one and has data, without touching
 // anything from before. It uses the real migrations of the tree: the chain 1…8 → 9.
-test("la 9 se aplica sobre la base en la versión anterior, con datos, y no toca lo que había", async t => {
+test("migration 9 is applied on a database at the previous version, with data, and does not touch what there was", async t => {
   const base = await PGlite.create({ parsers: { 20: Number } });
   t.after(() => base.close());
   const db = fromPglite(base);

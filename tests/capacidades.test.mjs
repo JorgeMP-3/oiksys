@@ -25,12 +25,12 @@ function foto() {
   }} };
 }
 
-test('la foto incluida en el build es válida y tiene SHA completo', async () => {
+test('the snapshot included in the build is valid and has a complete SHA', async () => {
   const empaquetado = await catalogoEmpaquetado();
   assert.match(leerCatalogo(empaquetado).sha, /^[0-9a-f]{40}$/);
 });
 
-test('foto: rechaza formas no públicas y nunca copia puertas internas', () => {
+test('snapshot: rejects forms that are not public and never copies internal doors', () => {
   const f = foto();
   assert.doesNotMatch(JSON.stringify(leerCatalogo(f)), /\/internal\/secreto/);
   const cap = f.catalogo.paths['/api/anuncios/v1/clients/{client_id}/totals'].get['x-oiksys-capacidad'];
@@ -65,7 +65,7 @@ test('team actions are validated but excluded from the read catalogue', () => {
   assert.equal(catalogoDeCaja(f).size, 0);
 });
 
-test('filtra por la intersección de permisos en una sola foto y falla cerrado', async () => {
+test('filters by the intersection of permissions in a single snapshot and fails closed', async () => {
   const A='cl_00000000000000000000000001', B='cl_00000000000000000000000002', tx={};
   const scopes = { anuncios:{todos:false,clientes:[A,B]}, plane:{todos:false,clientes:[B]} };
   const store={ snapshot: async fn => fn(tx), comprobarCatalogo: async (_id, received) => assert.equal(received, tx), clients: async (_id, app, _action, received) => {
@@ -108,7 +108,7 @@ async function bff(t, enabled, getCatalog = async()=>foto()) {
   return {db,server,base,as,put,A:a.id,B:b.id};
 }
 
-test('BFF HTTP: flag, sesión, invitado, alcance, revocación y error de permisos', async t => {
+test('BFF over HTTP: flag, session, guest, scope, revocation and permissions error', async t => {
   const off=await bff(t,false); assert.equal((await fetch(off.base+'/api/capacidades/v1')).status,404);
   const f=await bff(t,true); assert.equal((await fetch(f.base+'/api/capacidades/v1')).status,401);
   assert.equal((await f.as(GUEST)).status,403); assert.equal((await f.as(USER,'/api/capacidades/v1?x=1')).status,400);
@@ -120,7 +120,7 @@ test('BFF HTTP: flag, sesión, invitado, alcance, revocación y error de permiso
   assert.equal((await f.as(USER)).status,503);
 });
 
-test('descubrimiento interno comparte cálculo y solo admite MCP', async t => {
+test('internal discovery shares the computation and only admits MCP', async t => {
   const path = `/internal/capacidades/v1/personas/${USER}`;
   const call = (f, target=path, token=MCP_TOKEN) => fetch(f.base+target,{headers:{authorization:`Bearer ${token}`}});
   const off = await bff(t,false); assert.equal((await call(off)).status,404);
@@ -139,7 +139,7 @@ test('descubrimiento interno comparte cálculo y solo admite MCP', async t => {
 });
 
 
-test('catálogo vacío: la base de permisos y registro se leen y fallan cerrado', async t => {
+test('empty catalogue: the base of permissions and register are read and fail closed', async t => {
   const empty=()=>{const f=foto();f.catalogo.paths={};return f;};
   const ok=await bff(t,true,async()=>empty());
   assert.deepEqual((await (await ok.as(USER)).json()).capacidades,[]);
@@ -151,7 +151,7 @@ test('catálogo vacío: la base de permisos y registro se leen y fallan cerrado'
   assert.equal((await badRegistro.as(USER)).status,503);
 });
 
-test('alcance ilegible responde 503 sin cambiar la denegación de permisos.v1', async t => {
+test('an unreadable scope answers 503 without changing the denial of permisos.v1', async t => {
   const f=await bff(t,true);
   await f.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["no-es-un-id"]',USER]);
   assert.equal((await f.server.permisosStore.check(USER,'plane','leer')).permitido,false);
@@ -162,7 +162,7 @@ test('alcance ilegible responde 503 sin cambiar la denegación de permisos.v1', 
   assert.equal((await g.as(USER)).status,503);
 });
 
-test('plantilla de rol ilegible también falla cerrado', async t => {
+test('an unreadable role template fails closed too', async t => {
   const f=await bff(t,true);
   await f.put([{kind:'rol',role:'paid',app:'crm',action:'leer',clients:'*'}]);
   await f.db.run("UPDATE permisos_rol SET clients=$1 WHERE role='paid' AND app='crm' AND action='leer'", ['["no-es-un-id"]']);
@@ -170,7 +170,7 @@ test('plantilla de rol ilegible también falla cerrado', async t => {
 });
 
 
-test('clientes del BFF: permiso por persona, revocación y fallo cerrado', async t => {
+test('clients of the BFF: permission by person, revocation and closed failure', async t => {
   const f=await bff(t,true), path='/api/bff/v1/clientes';
   assert.equal((await fetch(f.base+path)).status,401);
   assert.equal((await f.as(GUEST,path)).status,403);
@@ -184,7 +184,7 @@ test('clientes del BFF: permiso por persona, revocación y fallo cerrado', async
 });
 
 
-test('la capacidad del BFF pasa por el catálogo de la caja y su relé', async () => {
+test('the capability of the BFF goes through the catalogue of the box and its relay', async () => {
   const spec=JSON.parse(await readFile(new URL('../openapi/bff.v1.json',import.meta.url),'utf8'));
   const path='/api/bff/v1/clientes';
   const doc=foto(); doc.catalogo.paths={ [path]:spec.paths[path] };
@@ -197,7 +197,7 @@ test('la capacidad del BFF pasa por el catálogo de la caja y su relé', async (
 // The catalogue of the example installation is a sample: it is not pinned to any commit.
 const OIKSYS_SHA = '0'.repeat(40);
 
-test('la foto incorpora encargos y la caja construye sus dos peticiones', async () => {
+test('the snapshot includes encargos and the box builds its two requests', async () => {
   const foto = await catalogoEmpaquetado();
   assert.equal(foto.oiksys_sha, OIKSYS_SHA);
   const caja = catalogoDeCaja(foto), ids = ['plane.encargos', 'plane.encargo'];

@@ -10,7 +10,7 @@ const browserModule = process.env.PROFILE_BROWSER_MODULE;
 // The animated entrance of the front page (#182): it is skipped at once, lasts little, «Entrar» works from the start,
 // once per browser session, never for whoever has already signed in, still with reduced motion and with no layout
 // jumps.
-test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !browserModule }, async t => {
+test("Front page: the animated entrance is short, can be skipped and is not in the way", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule), directory = await tempDir(t, "entrada-");
   await build(directory);
   const server = createPortalServer({ dist: directory }); server.listen(0, "127.0.0.1"); await once(server, "listening");

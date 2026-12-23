@@ -8,7 +8,7 @@ import { testDb } from "../test-support/pg.mjs";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const owner = { id: "00000000-0000-4000-8000-000000000001", is_owner: true, can_manage_roles: true };
 
-test("GET de ajustes mantiene los valores y su versión aunque otro administrador escriba entre las lecturas", {
+test("GET of settings keeps the values and their version even if another administrator writes between the reads", {
   skip: !process.env.OIKSYS_TEST_PG_URL && "requiere conexiones Postgres independientes",
 }, async t => {
   const db = await testDb(t), reached = Promise.withResolvers(), resume = Promise.withResolvers();
@@ -32,7 +32,7 @@ test("GET de ajustes mantiene los valores y su versión aunque otro administrado
     values: { "administran.roles": ["admin", "management", "administration"] } })).status, 409, "la copia antigua no deshace la revocación");
 });
 
-test("dos escrituras con la misma versión solo confirman un cambio y su auditoría", async t => {
+test("two writes with the same version confirm only one change and its audit", async t => {
   const db = await testDb(t), a = new SettingsStore(db, matrix), b = new SettingsStore(db, matrix);
   const results = await Promise.all([a.update(owner, { version: 0, values: { "personas.incluir_clientes": true } }),
     b.update(owner, { version: 0, values: { "administran.roles": [] } })]);
@@ -41,7 +41,7 @@ test("dos escrituras con la misma versión solo confirman un cambio y su auditor
   assert.equal((await db.query("SELECT count(*)::int AS n FROM settings"))[0].n, 1);
 });
 
-for (const endpoint of ["config", "roles"]) test(`un cambio de ${endpoint} que espera el bloqueo no sobrevive a una revocación`, {
+for (const endpoint of ["config", "roles"]) test(`a change of ${endpoint} that waits for the lock does not survive a revocation`, {
   skip: !process.env.OIKSYS_TEST_PG_URL && "requiere conexiones Postgres independientes",
 }, async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);

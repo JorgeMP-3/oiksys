@@ -21,7 +21,7 @@ async function waitForStableOutput(db) {
     await new Promise(resolve => setTimeout(resolve, 25));
   }
 }
-test('salida apagada y eventos de versiones con foto y acciones ordenadas', async t => {
+test('sending off and events of versions with an ordered snapshot and actions', async t => {
   const db = await testDb(t), consultas = [];
   const observada = { ...db, tx: fn => db.tx(tx => fn({ ...tx, query: (sql, p) => { consultas.push(sql); return tx.query(sql,p); }, run: (sql,p) => { consultas.push(sql); return tx.run(sql,p); } })) };
   const off = new ClientRegistry(observada, () => 1761900000000);
@@ -64,7 +64,7 @@ for event in json.load(sys.stdin): validator.validate(event)
   assert.ok(old.id !== client.id);
 });
 
-test('filas estables: una transacción anterior confirmada tarde no se pierde', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requiere Postgres con conexiones independientes'}, async t => {
+test('stable rows: an earlier transaction confirmed late is not lost', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requiere Postgres con conexiones independientes'}, async t => {
   const db = await testDb(t);
   const inicio = await leerSalida(db, null, 10);
   let release, ready, failed;
@@ -217,7 +217,7 @@ test('horizon diagnostics remain bounded with retained read history', {skip: !pr
   } finally { release(); await blocker; }
 });
 
-test('un fallo en la salida o en el registro revierte versión y auditoría', async t => {
+test('a failure in the sending or in the audit reverts version and audit', async t => {
   const db = await testDb(t), registry = new ClientRegistry(db, () => 1761900000000, true);
   const client = await registry.create(actor, {name:'A'}, yes);
   await db.query("ALTER TABLE eventos_salida ADD CONSTRAINT falla_salida CHECK (secuencia <> 2)");
@@ -234,7 +234,7 @@ test('un fallo en la salida o en el registro revierte versión y auditoría', as
   assert.equal((await db.query('SELECT * FROM oiksys_client_audit')).length, 1);
 });
 
-test('ruta solo interna, autenticada y privada', async t => {
+test('a route only internal, authenticated and private', async t => {
   const { createServer } = await import('node:http'), { once } = await import('node:events');
   const { createHash } = await import('node:crypto'), { createSalidaService } = await import('../src/eventos-salida.mjs');
   const db = await testDb(t), token = 'token-sintetico-de-eventos', hash = createHash('sha256').update(token).digest('hex');
@@ -255,7 +255,7 @@ test('ruta solo interna, autenticada y privada', async t => {
   assert.deepEqual((await response.json()).eventos,[]);
 });
 
-test('la retención caduca el cursor anterior sin cambiar el evento siguiente', async t => {
+test('the retention expires the earlier cursor without changing the next event', async t => {
   const db = await testDb(t), registry = new ClientRegistry(db, () => 1761900000000, true);
   await registry.create(actor, {name:'A'}, yes);
   await waitForStableOutput(db);

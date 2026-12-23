@@ -18,7 +18,7 @@ const readJson = async name => JSON.parse(installationText(marcar(await readFile
 const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = JSON.parse(await readFile(new URL("../deploy/example/site.json",import.meta.url),"utf8"));
 const catalog = [...apps, await readJson("incidencias.json"), await readJson("webs.json")];
 
-test("Arquitectura: cada app tiene ficha compacta y nodo en ambas versiones; menú, búsqueda y base conservan los enlaces", async t => {
+test("Architecture: each app has a compact card and a node in both versions; menu, search and base keep the links", async t => {
   const out = await tempDir(t, "architecture-");  await build(out,{basePath:"/nexo/"});
   const html = await readFile(join(out,"conexiones/index.html"),"utf8");
   for (const app of architectureModel(map,catalog,site).apps) {
@@ -61,7 +61,7 @@ test("Arquitectura: cada app tiene ficha compacta y nodo en ambas versiones; men
   assert.match(diagramTall(model),/→ MCP Nexo · API · Solicita lectores con OAuth/);
 });
 
-test("Arquitectura: añadir/quitar/duplicar una app no puede dejar el mapa incompleto", () => {
+test("Architecture: adding, removing or duplicating an app cannot leave the map incomplete", () => {
   const missing = structuredClone(map);missing.apps.pop();
   assert.throws(()=>architectureModel(missing,catalog,site));
   const duplicate = structuredClone(map);duplicate.apps.push(duplicate.apps[0]);
@@ -71,7 +71,7 @@ test("Arquitectura: añadir/quitar/duplicar una app no puede dejar el mapa incom
   assert.throws(()=>architectureModel(invalid,catalog,site));
 });
 
-test("Arquitectura: rechaza IPs privadas, puertos y cadenas con forma de credencial", () => {
+test("Architecture: rejects private IPs, ports and strings shaped like a credential", () => {
   for (const text of ["10.2.3.4","172.16.0.1","172.31.255.2","192.168.1.1","127.0.0.1","localhost","service:8096","Bearer demonstration","ghp_"+"a".repeat(36),"sk-"+"b".repeat(40),"x".repeat(43),"access_token=example",'"client_secret":"example"',"-----BEGIN PRIVATE KEY-----"]) {
     assert.throws(()=>assertPublicArchitecture(text),text);
     const data = structuredClone(map);data.apps[0].connection_text=text;
@@ -87,7 +87,7 @@ test("Arquitectura: rechaza IPs privadas, puertos y cadenas con forma de credenc
 });
 
 
-test("Arquitectura por capas: los extremos existen, cada app tiene un nodo y Plane contiene sus módulos", () => {
+test("Architecture by layers: the ends exist, each app has a node and Plane contains its modules", () => {
   const model=architectureModel(map,catalog,site);
   assert.deepEqual(model.layers.map(l=>l.id),["personas","entradas","motor","fuera"]);
   assert.deepEqual(model.nodes.filter(n=>n.parent==="plane").map(n=>n.id),["piezas","recepcion"]);

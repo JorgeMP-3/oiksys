@@ -65,7 +65,7 @@ async function idp(t) {
 
 const rejects = (promise, code) => assert.rejects(promise, error => error instanceof OidcError && error.code === code);
 
-test("ida y vuelta: PKCE S256, Basic y claims verificados", async t => {
+test("there and back: PKCE S256, Basic and verified claims", async t => {
   const { client, authorize } = await idp(t);
   const { flow, location } = startLogin(client);
   const url = new URL(location);
@@ -79,7 +79,7 @@ test("ida y vuelta: PKCE S256, Basic y claims verificados", async t => {
   assert.deepEqual(result, { issuer: ISSUER, subject: SUB, email: "persona@ejemplo.test", email_verified: true, mfa: false, name: "Persona Sintética" });
 });
 
-test("solo el amr verificado con mfa acredita el segundo factor", async t => {
+test("only the verified amr with mfa proves the second factor", async t => {
   const { client, authorize, state } = await idp(t);
   for (const [amr, expected] of [[['pwd', 'mfa'], true], [['pwd'], false], ['mfa', false], [null, false]]) {
     state.claims = { amr };
@@ -88,7 +88,7 @@ test("solo el amr verificado con mfa acredita el segundo factor", async t => {
   }
 });
 
-test("el callback falso, repetido, caducado o de otro issuer no llega al canje", async t => {
+test("a false, repeated or expired callback, or one of another issuer, does not reach the exchange", async t => {
   const { client, authorize, state } = await idp(t);
   const { flow, location } = startLogin(client);
   const good = authorize(location);
@@ -106,7 +106,7 @@ test("el callback falso, repetido, caducado o de otro issuer no llega al canje",
   assert.equal(state.codes.size, 1, "ningún canje con un callback inválido");
 });
 
-test("ID token: firma, alg, issuer, audiencia, nonce y tiempos fallan cerrado", async t => {
+test("ID token: signature, alg, issuer, audience, nonce and times fail closed", async t => {
   const { client, authorize, state } = await idp(t);
   const now = Math.floor(Date.now() / 1000);
   const cases = [
@@ -130,7 +130,7 @@ test("ID token: firma, alg, issuer, audiencia, nonce y tiempos fallan cerrado", 
   }
 });
 
-test("rotación de clave: un kid nuevo recarga el JWKS una vez, sin bucles", async t => {
+test("key rotation: a new kid reloads the JWKS once, with no loops", async t => {
   const { client, authorize, state } = await idp(t);
   let { flow, location } = startLogin(client);
   await finishLogin(client, flow, authorize(location));
@@ -150,7 +150,7 @@ test("rotación de clave: un kid nuevo recarga el JWKS una vez, sin bucles", asy
   assert.equal(state.jwksHits, 2, "un kid desconocido no fuerza otra recarga antes de 30 s");
 });
 
-test("errores del IdP: código inválido ≠ caída, y nada de redirects", async t => {
+test("errors of the identity provider: an invalid code is not an outage, and no redirects", async t => {
   const { client, authorize, state } = await idp(t);
   let { flow, location } = startLogin(client);
   const params = authorize(location); params.set("code", "inventado");
@@ -168,7 +168,7 @@ test("errores del IdP: código inválido ≠ caída, y nada de redirects", async
   await rejects(finishLogin(down, flow, new URLSearchParams({ code: "c", state: flow.state })), "upstream_unavailable");
 });
 
-test("correo: solo verificado si el IdP lo afirma, y nunca es la clave", async t => {
+test("email address: verified only if the identity provider says so, and never the key", async t => {
   const { client, authorize, state } = await idp(t);
   for (const value of [undefined, "true", 1, false]) {
     state.claims = { email_verified: value };
@@ -177,7 +177,7 @@ test("correo: solo verificado si el IdP lo afirma, y nunca es la clave", async t
   }
 });
 
-test("la configuración no admite destinos ambiguos", () => {
+test("the configuration does not admit ambiguous destinations", () => {
   const base = { secret: SECRET, issuer: ISSUER, redirectUri: CALLBACK };
   assert.throws(() => new OidcClient({ ...base, secret: "corto" }));
   assert.throws(() => new OidcClient({ ...base, issuer: "http://id.oiksys.test/application/o/oiksys-app/" }));
@@ -192,7 +192,7 @@ const PLANE = "00000000-0000-4000-8000-000000000001";
 const map = async t => new IdentityMap({ db: await testDb(t) });
 const fails = (fn, code) => assert.rejects(fn, error => error instanceof IdentityError && error.code === code);
 
-test("mapa: sin vínculo no hay persona, y entrar no crea nada", async t => {
+test("map: with no link there is no person, and signing in creates nothing", async t => {
   const m = await map(t);
   assert.equal(await m.resolve(ISSUER, SUB), null);
   assert.equal((await m.db.query("SELECT COUNT(*)::int AS n FROM oiksys_users"))[0].n, 0);
@@ -200,7 +200,7 @@ test("mapa: sin vínculo no hay persona, y entrar no crea nada", async t => {
   await fails(() => m.resolve(ISSUER, ""), "invalid_identity");
 });
 
-test("mapa: quien existe en Plane conserva su UUID; el vínculo es idempotente y no se reasigna", async t => {
+test("map: whoever exists in Plane keeps their UUID; the link is idempotent and is not reassigned", async t => {
   const m = await map(t);
   assert.deepEqual(await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN), { id: PLANE, created: true });
   assert.deepEqual(await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN), { id: PLANE, created: false });
@@ -214,7 +214,7 @@ test("mapa: quien existe en Plane conserva su UUID; el vínculo es idempotente y
   await fails(() => m.linkPlaneUser(ISSUER, SUB, PLANE, "no-uuid"), "invalid_actor");
 });
 
-test("mapa: persona nueva sin Plane, enlace posterior, baja y retirada auditadas", async t => {
+test("map: a new person without Plane, later link, deactivation and withdrawal audited", async t => {
   const m = await map(t);
   const { id } = await m.createUser(ISSUER, SUB, ADMIN);
   assert.notEqual(id, SUB, "el user.id no es el sub del IdP");
@@ -234,7 +234,7 @@ test("mapa: persona nueva sin Plane, enlace posterior, baja y retirada auditadas
   await assert.rejects(m.db.query("DELETE FROM oiksys_identity_audit"), "la auditoría solo se añade");
 });
 
-test("mapa: adoptar registra la ejecución; repetir en la misma es idempotente y lo previo se rechaza", async t => {
+test("map: adopting records the run; repeating in the same one is idempotent and what came before is rejected", async t => {
   const m = await map(t), other = "00000000-0000-4000-8000-000000000002", RUN = "20261030T120000Z";
   assert.deepEqual(await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), { id: PLANE, adopted: true });
   assert.deepEqual(await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), { id: PLANE, adopted: false }, "reintento tras respuesta perdida");
@@ -247,7 +247,7 @@ test("mapa: adoptar registra la ejecución; repetir en la misma es idempotente y
   await fails(() => m.adopt(ISSUER, SUB, PLANE, "con espacios", ADMIN), "invalid_request");
 });
 
-test("mapa: deshacer la adopción solo toca lo que creó esa ejecución, todo o nada", async t => {
+test("map: undoing the adoption only touches what that run created, all or nothing", async t => {
   const m = await map(t), other = "00000000-0000-4000-8000-000000000002", RUN = "20261030T120000Z";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
   // An earlier link, «linked» again, is not withdrawn or deactivated.
@@ -270,7 +270,7 @@ test("mapa: deshacer la adopción solo toca lo que creó esa ejecución, todo o 
   assert.deepEqual(actions, ["user_adopted", "identity_linked", "identity_linked", "identity_unlinked", "identity_unlinked", "user_disabled"]);
 });
 
-test("mapa: retirar con la persona y la generación leídas no quita el login a otra persona (NO APTO de cxj en #471)", async t => {
+test("map: withdrawing with the person and generation that were read does not take the login from another person (#471)", async t => {
   const m = await map(t), OWNER = "00000000-0000-4000-8000-000000000007", ok = async () => true;
   const read = async () => (await m.list()).find(r => r.issuer === ISSUER && r.subject === SUB);
   await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
@@ -296,7 +296,7 @@ test("mapa: retirar con la persona y la generación leídas no quita el login a 
   for (const bad of [{ user_id: "x" }, { generation: 7 }]) await fails(() => m.administer("retirar", { ...order, ...bad }, ADMIN, ok), "invalid_request");
 });
 
-test("mapa: retirar el login invalida la adopción; deshacer no toca un vínculo recreado después", async t => {
+test("map: withdrawing the login invalidates the adoption; undoing does not touch a link created again later", async t => {
   const m = await map(t), RUN = "20261030T120000Z";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
   // Withdrawing and linking the same pair again by hand is another generation of the link.
@@ -307,7 +307,7 @@ test("mapa: retirar el login invalida la adopción; deshacer no toca un vínculo
   await fails(() => m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), "preexisting", "la adopción no revive");
 });
 
-test("mapa: un BFF anterior que retira y recrea el vínculo (vuelta de ranura) no deja deshacer el nuevo", async t => {
+test("map: an earlier BFF that withdraws and creates the link again (slot rollback) does not let the new one be undone", async t => {
   const m = await map(t), RUN = "20261030T120000Z";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
   // An older BFF does not know oiksys_adoptions; it withdraws and links with its usual statements.
@@ -318,7 +318,7 @@ test("mapa: un BFF anterior que retira y recrea el vínculo (vuelta de ranura) n
   assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: PLANE, plane_user_id: PLANE }, "el vínculo recreado sigue");
 });
 
-test("mapa: la procedencia es de un issuer y una persona activa; otro issuer o una baja no la heredan", async t => {
+test("map: the origin belongs to one issuer and one active person; another issuer or a deactivation does not inherit it", async t => {
   const m = await map(t), RUN = "20261030T120000Z", OTHER = "https://otro.oiksys.test/";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
   // Withdrawing the login of issuer A and linking the same sub with issuer B.
@@ -334,7 +334,7 @@ test("mapa: la procedencia es de un issuer y una persona activa; otro issuer o u
   await fails(() => n.undoAdoption(ISSUER, "s5", p2, RUN, ADMIN), "not_adopted");
 });
 
-test("mapa: dos instancias enlazando a la vez la misma identidad: una vincula y la otra lo encuentra hecho", async t => {
+test("map: two instances linking the same identity at once: one links and the other finds it done", async t => {
   const db = await testDb(t), a = new IdentityMap({ db }), b = new IdentityMap({ db });
   const results = await Promise.all([a.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN), b.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN)]);
   assert.deepEqual(results.map(r => r.created).sort(), [false, true]);

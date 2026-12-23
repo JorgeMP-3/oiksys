@@ -30,14 +30,14 @@ const identities = { identities: [
   { id: E, status: "disabled", issuer: null, subject: null },
 ] };
 
-test("admin (#205): las pestañas existen solo si su trozo está, y la URL elige una que exista", () => {
+test("admin (#205): the tabs exist only if their piece is there, and the URL chooses one that exists", () => {
   assert.deepEqual(TABS.map(t => t.id), ["personas", "altas", "clientes", "adopcion", "ajustes", "jev", "acceso", "permisos", "registro"]);
   assert.equal(pickTab("#altas", ["personas", "altas"]), "altas");
   assert.equal(pickTab("#adopcion", ["personas", "altas"]), "personas");
   assert.equal(pickTab("", []), null);
 });
 
-test("admin (#205): la matriz sin «client», y los nombres con @ no salen", () => {
+test("admin (#205): the matrix without «client», and the names with @ do not show", () => {
   assert.deepEqual(parseMatrix({ roles: [{ id: "admin", label: "Administrador" }, { id: "client", label: "Cliente" }, { id: 3 }] }),
     [{ id: "admin", label: "Administrador" }]);
   assert.throws(() => parseMatrix({}));
@@ -49,7 +49,7 @@ test("admin (#205): la matriz sin «client», y los nombres con @ no salen", () 
   assert.equal(parseRoles({ users: [{ id: ["x"] }] }).length, 0);
 });
 
-test("admin (#205): una fila por persona con su estado; baja y reactivación solo con vínculo de login (R2 de cx4)", () => {
+test("admin (#205): one row per person with their state; deactivating and reactivating only with a login link", () => {
   const people = parseIdentities(identities);
   assert.deepEqual([...people.keys()], [A, B, C, E]);
   assert.deepEqual(people.get(C), { status: "disabled", login: true, links: [
@@ -77,7 +77,7 @@ test("admin (#205): una fila por persona con su estado; baja y reactivación sol
   assert.ok(unknown.every(r => r.status === "unknown" && r.action === null), "si el login propio no responde, no se ofrece nada");
 });
 
-test("admin (#205): sin una sesión completa todo queda en solo lectura (R3 de cx4)", () => {
+test("admin (#205): with no complete session everything stays read-only", () => {
   const ok = { user: { id: D, is_owner: false, role: "administration" }, csrf_token: "t" };
   assert.deepEqual(parseMe(ok), { id: D, owner: false, role: "administration", csrf: "t" });
   assert.deepEqual(parseMe({ ...ok, user: { id: D, is_owner: false, role: null } }), { id: D, owner: false, role: null, csrf: "t" });
@@ -90,7 +90,7 @@ test("admin (#205): sin una sesión completa todo queda en solo lectura (R3 de c
   assert.ok(!parseRoles(roles).some(u => u.name === "Sin is_owner"), "sin is_owner booleano la fila no sale");
 });
 
-test("admin (#205): solo un 200 con el cuerpo esperado afirma algo, y lo incierto deja el bloque en solo lectura (R4 y R5 de cx4)", () => {
+test("admin (#205): only a 200 with the expected body states anything, and what is uncertain leaves the block read-only", () => {
   const sure = (o, re) => { assert.equal(o.settled, true); assert.match(o.message, re); };
   const unsure = o => { assert.equal(o.settled, false); assert.match(o.message, /No sé si se ha hecho/); };
   sure(orderOutcome(200, { orden: "desactivar", resultado: true }, "desactivar"), /^Hecho y registrado/);
@@ -111,7 +111,7 @@ test("admin (#205): solo un 200 con el cuerpo esperado afirma algo, y lo inciert
   assert.match(PENDING, /Comprobar/);
 });
 
-test("admin (#205): lo que se manda y lo que se dice", () => {
+test("admin (#205): what is sent and what is said", () => {
   assert.deepEqual(roleBody(B, "paid"), { user_id: B, role: "paid" });
   assert.deepEqual(orderBody(B, "desactivar"), { orden: "desactivar", user_id: B });
   assert.match(confirmText({ name: "Bea" }, "desactivar"), /se pedirá también la baja de su membresía en Plane/);
@@ -122,7 +122,7 @@ test("admin (#205): lo que se manda y lo que se dice", () => {
   assert.match(accountMessage(403), /No se ha cambiado nada/);
 });
 
-test("bajas: solo muestra intenciones abiertas y distingue cierre y resultado incierto", () => {
+test("deactivations: only shows open intentions and tells apart closing and an uncertain result", () => {
   const body = { schema_version: "oiksys-team.bajas.v1", bajas: [
     { id: C, persona: B, actor: A, estado: "desconocida" }, { id: D, persona: A, actor: A, estado: "hecha" },
   ] };
@@ -146,7 +146,7 @@ test("bajas: solo muestra intenciones abiertas y distingue cierre y resultado in
   assert.match(bajaMessage({ estado: "resuelta", resultado: "plane_ausente" }), /no existe/);
 });
 
-test("clientes (oiksys.clients.v1, #205): aparte, sin correos y por nombre; sus ajustes, solo en su pestaña", async () => {
+test("clients (oiksys.clients.v1, #205): apart, with no addresses and by name; their settings, only in their tab", async () => {
   const { parseConfig } = await import("../modulos/equipo/web/panel-model.js");
   assert.deepEqual(parseClients({ schema_version: "oiksys.clients.v1", clients: [
     { id: C, display_name: "Zeta Motor" }, { id: A, display_name: "ana@cliente.test" }, { id: ["x"], display_name: "X" }] }),
@@ -160,7 +160,7 @@ test("clientes (oiksys.clients.v1, #205): aparte, sin correos y por nombre; sus 
   assert.deepEqual(parseConfig(config, "clientes").settings.map(s => s.key), ["personas.incluir_clientes", "clientes.pueden_entrar"]);
 });
 
-test("clientes (R3 de cx4, #235): guardar la puerta solo afirma con un 200 y su versión; lo incierto, solo lectura", () => {
+test("clients (#235): saving the door only states something with a 200 and its version; what is uncertain, read-only", () => {
   assert.equal(configOutcome(200, { version: 3 }).settled, true);
   for (const status of [400, 401, 403, 409]) assert.equal(configOutcome(status, null).settled, true, String(status));
   for (const [status, body] of [[200, {}], [200, null], [502, null], [0, null], [503, { error: "x" }]]) {
@@ -178,7 +178,7 @@ test("clientes (R3 de cx4, #235): guardar la puerta solo afirma con un 200 y su 
   assert.equal(guest.find(r => r.id === G), undefined);
 });
 
-test("registro (oiksys.audit.v1, oiksys#137): lo mal formado no sale, sin correos, y cada entrada dice quién hizo qué", () => {
+test("audit (oiksys.audit.v1, oiksys#137): what is malformed does not show, with no addresses, and each entry says who did what", () => {
   assert.throws(() => parseAudit({ schema_version: "oiksys.clients.v1", entries: [] }));
   const ana = { id: A, display_name: "Ana" }, bea = { id: B, display_name: "bea@cliente.test" };
   const { entries, next } = parseAudit({ schema_version: "oiksys.audit.v1", next: "1:rol:2", entries: [
@@ -203,7 +203,7 @@ test('membership changes appear in the administration audit', () => {
   assert.equal(describe(entries[0]), 'Ana cambió la clasificación de Bea: sin clasificar → equipo');
 });
 
-test("roles y secciones (oiksys.access.v1, oiksys#140): solo se manda lo que cambia, y las guardas se explican", () => {
+test("roles and sections (oiksys.access.v1, oiksys#140): only what changes is sent, and the guards are explained", () => {
   assert.throws(() => parseAccess({ schema_version: "oiksys.audit.v1" }));
   const read = parseAccess({ schema_version: "oiksys.access.v1", version: 4,
     sections: [{ id: "home", label: "Inicio", editable: true }, { id: "administration", label: "Administración" }, { id: 3 }],
@@ -239,7 +239,7 @@ const permisosBody = () => ({ schema_version: "oiksys.permisos.v1", version: 4,
   exceptions: { [B]: { anuncios: { editar: [P1, P2], leer: [] } }, "no-uuid": { anuncios: { leer: "*" } } },
   invalid: [{ user_id: B, app: "anuncios", action: "borrar" }, { user_id: "x" }] });
 
-test("permisos: lo que no cuadra no sale, y la plantilla y las excepciones se leen tal cual", () => {
+test("permissions: what does not fit does not show, and the template and the exceptions are read as they are", () => {
   assert.throws(() => parsePermisos({ ...permisosBody(), schema_version: "oiksys.access.v1" }));
   const read = parsePermisos(permisosBody());
   const mixed = permisosBody();
@@ -253,7 +253,7 @@ test("permisos: lo que no cuadra no sale, y la plantilla y las excepciones se le
   assert.deepEqual([...read.invalid], [cellKey(B, "anuncios", "borrar")]);
 });
 
-test("permisos: la resolución del panel es la del BFF (persona > rol > nada) y dice de dónde sale", () => {
+test("permissions: the resolution of the panel is that of the BFF (person > role > nothing) and says where it comes from", () => {
   const read = parsePermisos(permisosBody()), draft = structuredClone(read);
   assert.deepEqual(effectiveScope(draft, "paid", B, "anuncios", "editar"), { value: [P1, P2], source: "persona" });
   assert.deepEqual(effectiveScope(draft, "paid", B, "anuncios", "leer"), { value: [], source: "persona" }, "quitar también es excepción");
@@ -265,7 +265,7 @@ test("permisos: la resolución del panel es la del BFF (persona > rol > nada) y 
   assert.equal(scopeLabel([P1, P2], names), "2 clientes: Concesionario Norte, cliente 77777777");
 });
 
-test("permisos: los cambios salen en el formato del PUT, null quita, y una excepción ilegible tocada se repara", () => {
+test("permissions: the changes come out in the format of the PUT, null removes, and an unreadable exception that is touched is repaired", () => {
   const read = parsePermisos(permisosBody()), draft = structuredClone(read);
   assert.deepEqual(permisosChanges(read, draft), []);
   setScope(draft, "rol", "agile", "anuncios", "leer", [P2, P1, P1]);
@@ -283,7 +283,7 @@ test("permisos: los cambios salen en el formato del PUT, null quita, y una excep
   assert.deepEqual(permisosChanges(read, repair), [{ kind: "persona", user_id: B, app: "anuncios", action: "borrar", clients: [] }]);
 });
 
-test("permisos: la guarda propia es la del BFF, y los textos dicen qué pasó", () => {
+test("permissions: the own guard is that of the BFF, and the texts say what happened", () => {
   const me = { id: B, owner: false, role: "paid", csrf: "x" };
   assert.equal(permisosLocked(null, "rol", "agile"), true);
   assert.equal(permisosLocked(me, "persona", B), true, "sus propias excepciones");
@@ -307,7 +307,7 @@ test("permisos: la guarda propia es la del BFF, y los textos dicen qué pasó", 
   assert.deepEqual(parseRegistryClients(registry).map(c => c.id), ["cl_00000000000000000000000001", "cl_00000000000000000000000002"]);
 });
 
-test("registro: los cambios de permisos se cuentan en llano", () => {
+test("audit: the changes of permissions are told in plain words", () => {
   const { entries } = parseAudit({ schema_version: "oiksys.audit.v1", entries: [
     { at: 2, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: null, scope: "rol", role: "paid", app: "anuncios", operation: "leer", before: null, after: "*" },
     { at: 1, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: { id: B, display_name: "Bea" }, scope: "persona", app: "mcp", operation: "editar", before: "*", after: null },
@@ -317,7 +317,7 @@ test("registro: los cambios de permisos se cuentan en llano", () => {
   assert.equal(describe(entries[1], labels), "Ana cambió la excepción de Bea en Agentes (MCP) · Editar: todos los clientes → como su rol");
 });
 
-test("permisos: «Algunos clientes» sigue elegido sin clientes marcados y deja marcar el primero, desde nada, herencia o todos (NO APTO de cx4 en c72c640)", () => {
+test("permissions: «Algunos clientes» stays chosen with no client ticked and lets the first be ticked, from nothing, inherited or all", () => {
   const read = parsePermisos(permisosBody());
   for (const [kind, key, app, action, start] of [["rol", "agile", "anuncios", "leer", "none"], ["persona", B, "anuncios", "borrar", "inherit"], ["rol", "paid", "anuncios", "leer", "all"]]) {
     const draft = structuredClone(read), tree = kind === "rol" ? draft.templates : draft.exceptions;
@@ -339,7 +339,7 @@ test("permisos: «Algunos clientes» sigue elegido sin clientes marcados y deja 
 
 // Enlazar login (#416).
 const SUB = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
-test("enlazar login (#416): el issuer es el del cliente OIDC del BFF y el sub tiene que ser un UUID", () => {
+test("link a login (#416): the issuer is that of the OIDC client of the BFF and the sub has to be a UUID", () => {
   assert.equal(LOGIN_ISSUER, ISSUER, "si cambia el issuer del BFF, cambia aquí");
   assert.equal(parseSubject(SUB), SUB);
   assert.equal(parseSubject("  " + SUB.toUpperCase() + "\n"), SUB, "sin espacios y en minúsculas, como lo da Authentik");
@@ -348,7 +348,7 @@ test("enlazar login (#416): el issuer es el del cliente OIDC del BFF y el sub ti
   assert.equal(shortSub(SUB), "4b1c2d3e…");
 });
 
-test("enlazar login (#416): a quién se ofrece enlazar y retirar", () => {
+test("link a login (#416): who is offered linking and withdrawing", () => {
   const users = parseRoles(roles), me = { id: D, owner: false, csrf: "t" };
   const GEN = "99999999-9999-4999-8999-999999999999";
   const people = new Map([[A, { status: "active", login: true, links: [{ issuer: LOGIN_ISSUER, subject: "a", generation: GEN }] }],
@@ -373,7 +373,7 @@ test("enlazar login (#416): a quién se ofrece enlazar y retirar", () => {
   assert.ok(!accountRows(users, people, me).some(r => r.id === G), "a los invitados, nada");
 });
 
-test("enlazar login (#416): el cuerpo de las órdenes y la confirmación", () => {
+test("link a login (#416): the body of the orders and the confirmation", () => {
   const GEN = "99999999-9999-4999-8999-999999999999", bea = { id: B, name: "Bea", link: { issuer: LOGIN_ISSUER, subject: SUB, generation: GEN } };
   assert.deepEqual(linkBody(bea, SUB), { orden: "enlazar", issuer: LOGIN_ISSUER, subject: SUB, plane_user_id: B, nombre: "Bea" });
   assert.deepEqual(linkBody(bea, SUB, "paid"), { orden: "enlazar", issuer: LOGIN_ISSUER, subject: SUB, plane_user_id: B, nombre: "Bea", role: "paid" });
@@ -385,7 +385,7 @@ test("enlazar login (#416): el cuerpo de las órdenes y la confirmación", () =>
   }
 });
 
-test("enlazar login (#416): una frase para cada respuesta, y solo un 200 con su cuerpo afirma algo", () => {
+test("link a login (#416): a sentence for each answer, and only a 200 with its body states anything", () => {
   const bea = { id: B, name: "Bea" }, ok = (order, resultado) => [200, { orden: order, resultado }];
   const say = (status, body, order = "enlazar") => loginOutcome(status, body, order, bea);
   assert.deepEqual(say(...ok("enlazar", { id: B, created: true })), { message: `Login enlazado y registrado: Bea ya tiene login de ${MARCA}.`, settled: true });
@@ -405,7 +405,7 @@ test("enlazar login (#416): una frase para cada respuesta, y solo un 200 con su 
     assert.deepEqual(say(status, body), { message: "No ha respondido. No sé si se ha hecho.", settled: false }, JSON.stringify([status, body]));
 });
 
-test('permisos: herramientas en la pantalla actual, rol y excepción independientes', () => {
+test('permissions: tools in the current screen, role and exception independent', () => {
   const toolId = '11111111-1111-4111-8111-111111111111';
   const body = { ...permisosBody(), herramientas: [{ id: toolId, nombre: 'resumen-clientes', titulo: 'Resumen', state: 'published' }],
     herramientas_roles: { paid: { [toolId]: true } }, herramientas_personas: { [B]: { [toolId]: false } } };

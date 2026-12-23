@@ -11,7 +11,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 
-test("lo que habla de «el de siempre» sale oculto en el marcado: sin destello en el estado por defecto", () => {
+test("what speaks of the usual one comes out hidden in the markup: no flash in the default state", () => {
   const site = { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup = "<svg></svg>";
   const { top } = frameChrome({ site, lockup, back: "/noticias/" });
   assert.match(top, /<p class="ok-meta ok-top-grow" data-ok-old hidden>[^<]*<a class="ok-link" data-ok-back href="\/noticias\/">Volver al de siempre<\/a><\/p>/);
@@ -30,7 +30,7 @@ test("lo que habla de «el de siempre» sale oculto en el marcado: sin destello 
   assert.doesNotMatch(shown, /de siempre|href="\/#|data-ok-back/);
 });
 
-test("con frame_default en la sesión no se enseña nada que lleve al de siempre; sin esa señal, como hasta ahora", async (t) => {
+test("with frame_default in the session nothing that leads to the usual one is shown; without that signal, as until now", async (t) => {
   const dist = await tempDir(t, "frame-default-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });

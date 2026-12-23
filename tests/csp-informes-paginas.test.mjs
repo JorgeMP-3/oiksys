@@ -5,7 +5,7 @@ import test from "node:test";
 import { paginaDeInforme } from "../src/csp-informes.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 
-test("un informe de una página del marco nuevo se cuenta en esa página; nunca con un identificador", () => {
+test("a report of a page of the new frame is counted on that page; never with an identifier", () => {
   // Every page of the frame is its own bucket, with or without the final slash or a file name.
   for (const path of Object.values(PAGES)) {
     assert.equal(paginaDeInforme(path), path, path);

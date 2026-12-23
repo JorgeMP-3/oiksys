@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {dayGroup,displayRelativeDate} from '../public/display-dates.js';
 
-test('Hoy/Ayer comparan el calendario local, también al cambiar la hora y cruzar medianoche',()=>{
+test('Hoy/Ayer compare the local calendar, also when the clocks change and on crossing midnight',()=>{
   const options={now:new Date('2026-10-25T23:30:00Z'),timeZone:'Europe/Madrid'};
   assert.equal(dayGroup('2026-10-26',options),'Hoy');
   assert.equal(dayGroup('2026-10-25T22:30:00Z',options),'Ayer');

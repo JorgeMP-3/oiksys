@@ -71,7 +71,7 @@ async function setup(t) {
   };
 }
 
-test("Altas: invitar guarda nombre, correo y rol y muestra el envío pendiente", { skip: !browserModule, timeout: 120_000 }, async t => {
+test("Invitations: inviting saves name, address and role and shows the pending sending", { skip: !browserModule, timeout: 120_000 }, async t => {
   const open = await setup(t), { page, errors } = await open("/equipo/#altas", { width: 390, height: 844 });
   let saved = null;
   await page.route("**/api/admin/invitations", async route => {
@@ -100,7 +100,7 @@ const tabState = page => page.locator("[data-adm-tabs]").evaluate(list => {
     selectedInView: sel.left >= box.left - 0.5 && sel.right <= box.right + 0.5, overflowX: getComputedStyle(list).overflowX };
 });
 
-test("Administración en el móvil (#487): las 9 pestañas en una línea que se desplaza, en Personas y Permisos, a 390 y 768, claro y oscuro", { skip: !browserModule, timeout: 300_000 }, async t => {
+test("Administración on the phone (#487): the 9 tabs on one line that scrolls, in Personas and Permisos, at 390 and 768, light and dark", { skip: !browserModule, timeout: 300_000 }, async t => {
   const open = await setup(t);
   for (const [width, height] of [[390, 844], [768, 1024]]) for (const theme of ["light", "dark"]) for (const [vista, path, ready] of [
     ["Personas", "/equipo/", "[data-people-table]:not([hidden])"], ["Permisos", "/equipo/#permisos", ".adm-perm-grid"]]) {
@@ -137,7 +137,7 @@ test("Administración en el móvil (#487): las 9 pestañas en una línea que se 
   }
 });
 
-test("Administración 390 (#487): con el teclado, flechas, Inicio y Fin cambian de pestaña, con foco visible y la pestaña a la vista", { skip: !browserModule, timeout: 120_000 }, async t => {
+test("Administración 390 (#487): with the keyboard, arrows, Home and End change tab, with visible focus and the tab in view", { skip: !browserModule, timeout: 120_000 }, async t => {
   const open = await setup(t);
   const { page, errors } = await open("/equipo/", { width: 390, height: 844 });
   await page.locator("[data-people-table]:not([hidden])").waitFor();

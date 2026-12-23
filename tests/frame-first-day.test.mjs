@@ -18,12 +18,12 @@ const LINK = ES.planeLink, NEED = { error: { code: "plane_link_required", connec
 const PLANNER = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url), "utf8"));
 const GLOBALS = ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch", "FormData"];
 
-test("filtersChosen: los filtros tal como empiezan y la página siguiente de una lista no son filtros elegidos", () => {
+test("filtersChosen: the filters as they start and the next page of a list are not chosen filters", () => {
   for (const query of ["", "mine=0", "mine=0&kind=all", "kind=all&cursor_ready_to_publish=c2", "cursor_to_review=c2"]) assert.equal(filtersChosen(query), false, query);
   for (const query of ["mine=1", "kind=video", "project_id=p1", "from=2026-11-01", "mine=0&to=2026-11-30", "mine=1&cursor_pending=c2"]) assert.equal(filtersChosen(query), true, query);
 });
 
-test("Primer día en una página: qué se ve y qué se quita", async (t) => {
+test("First day in a page: what is seen and what is removed", async (t) => {
   const dist = await tempDir(t, "frame-first-day-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of GLOBALS) delete globalThis[name]; });
@@ -41,7 +41,7 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
     return page;
   }
 
-  await t.test("Inicio sin clientes: ni la entradilla ni «Abrir Anuncios» repiten lo que dice el bloque", async () => {
+  await t.test("Inicio with no clients: neither the lead nor «Abrir Anuncios» repeat what the block says", async () => {
     const copy = await tempDir(t, "frame-first-day-");
     await copyScripts(dist, copy);
     async function inicio(clients) {
@@ -78,7 +78,7 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
   }
   const ASK = LINK.ask.replace("{marca}", "OikSys"), NAMES = (...names) => ({ schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) });
 
-  await t.test("sin enlace para conectarse: el estado nombra a quien administra; sin nombres, la frase de hoy", async () => {
+  await t.test("with no link to connect: the state names who administers; with no names, today's sentence", async () => {
     const named = await work();
     await named.answer("/api/sections/plan", 409, { error: { code: "plane_link_required" } });
     assert.equal(named.host.textContent, LINK.title + ASK);
@@ -97,7 +97,7 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
     assert.deepEqual([self.host.textContent, self.admins().length], [LINK.title + LINK.self + LINK.connect, 0]);
   });
 
-  await t.test("Inicio: sin vínculo, el aviso del rol pasa debajo de «Te toca hoy»; con vínculo, se queda donde está", async () => {
+  await t.test("Inicio: with no link, the notice of the role goes under «Te toca hoy»; with a link, it stays where it is", async () => {
     const unlinked = await work();
     await unlinked.answer("/api/sections/plan", 409, NEED);
     assert.deepEqual(unlinked.after, [unlinked.notice]);
@@ -106,14 +106,14 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
     assert.deepEqual(linked.after, []);
   });
 
-  await t.test("Inicio entero (frame.js): el aviso del rol, debajo de la fila de «Te toca hoy» cuando falta el vínculo", async () => {
+  await t.test("The whole Inicio (frame.js): the notice of the role, under the row of «Te toca hoy» when the link is missing", async () => {
     const page = await opened("frame.js", person({ user: { role: null } }));
     for (let i = 0; i < 10; i++) await settled();
     await page.answer("/api/sections/plan", 409, NEED);
     assert.deepEqual(page.after, [document.querySelector("[data-ok-role-notice]")]);
   });
 
-  await t.test("Mi perfil sin herramientas: dice quién las da y desde dónde", () => {
+  await t.test("Mi perfil with no tools: says who gives them and from where", () => {
     assert.match(ES.permissions.tools.none, /^Todavía no tienes herramientas: te las da quien administra \{marca\}, desde Administración → Permisos\.$/);
   });
 
@@ -128,14 +128,14 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
   };
   const EMPTY_PAID = { schema_version: "nexo-paid.v1", ready_to_publish: { items: [] }, stats: { items: [] }, alerts: { items: [] }, offer_alerts: { items: [] }, next_cursor: {} };
 
-  await t.test("Paid Media sin vínculo de Plane: el estado una vez, sin filtros, sin la nota de alcance y sin las listas", async () => {
+  await t.test("Paid Media with no Plane link: the state once, with no filters, no note of scope and no lists", async () => {
     const page = await opened("dept.js", person(), paid);
     await page.answer("/api/sections/paid", 409, NEED);
     assert.deepEqual(page.before.map((node) => node.textContent), [LINK.title + LINK.self + LINK.connect]);
     assert.deepEqual([page.form.hidden, page.scope.hidden, page.host.hidden], [true, true, true]);
   });
 
-  await t.test("Paid Media vacío: sin filtros elegidos no se culpa a los filtros; con uno elegido, sí", async () => {
+  await t.test("Paid Media empty: with no chosen filters the filters are not blamed; with one chosen, yes", async () => {
     const page = await opened("dept.js", person(), paid);
     await page.answer("/api/sections/paid", 200, EMPTY_PAID);
     assert.deepEqual(["ready", "stats", "alerts", "offer_alerts"].map(page.content), Array(4).fill(ES.dept.blockNone));
@@ -154,14 +154,14 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
   const planner = (page) => { page.host = document.querySelector("[data-ok-plan]"); page.part = (name) => page.host.querySelector(`[data-ok-plan-${name}]`); };
   const P = ES.plan;
 
-  await t.test("Plan del mes sin vínculo de Plane: ni meses, ni «Actualizar», ni filtros; solo lo que falta", async () => {
+  await t.test("Plan del mes with no Plane link: no months, no «Actualizar», no filters; only what is missing", async () => {
     const page = await opened("plan.js", person(), planner);
     await page.answer("/api/sections/planner", 409, NEED);
     assert.equal(page.part("board").textContent, LINK.title + LINK.self + LINK.connect);
     assert.deepEqual([page.part("nav").hidden, page.part("filters").hidden], [true, true]);
   });
 
-  await t.test("Plan del mes vacío: con los filtros como empiezan, sin cifras a cero ni «con estos filtros»; con un filtro, las dos cosas", async () => {
+  await t.test("Plan del mes empty: with the filters as they start, no figures at zero or «con estos filtros»; with a filter, both things", async () => {
     const page = await opened("plan.js", person(), planner);
     const month = new URLSearchParams(page.pending("/api/sections/planner").url.split("?")[1]).get("month");
     await page.answer("/api/sections/planner", 200, { ...PLANNER, month, previous_month: shiftMonth(month, -1), current: [], previous: [], next_cursor: {} });
@@ -181,7 +181,7 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
     page.host = document.querySelector("[data-ok-report]");
   };
 
-  await t.test("Resultados sin proyectos: el estado, y sin el formulario, que no tiene nada que elegir", async () => {
+  await t.test("Resultados with no projects: the state, and without the form, which has nothing to choose", async () => {
     const unlinked = await opened("report.js", person({ session: { plane_connected: false, plane_connectable: true } }), results);
     assert.equal(unlinked.host.textContent, LINK.title + LINK.self + LINK.connect);
     assert.equal(unlinked.form.hidden, true);

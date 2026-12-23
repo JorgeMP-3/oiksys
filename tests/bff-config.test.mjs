@@ -36,7 +36,7 @@ test("external secrets reject symlink, shared inode and readable group modes",as
   await rm(alias);await link(env.NEXO_TOKEN_KEY_FILE,alias);await assert.rejects(()=>loadConfig({...env,NEXO_OWNER_IDS_FILE:alias}),/inode/);
   await chmod(env.NEXO_TOKEN_KEY_FILE,0o640); await assert.rejects(()=>loadConfig(env),/privado/);
 });
-test("login propio (#153): apagado sin su secreto; con él, issuer configurable y secreto propio",async t=>{
+test("own login (#153): off without its secret; with it, a configurable issuer and its own secret",async t=>{
   const {env,dir}=await external(t), secret=join(dir,"oidc");
   assert.equal((await loadConfig(env)).oidc,null);
   await writeFile(secret,"synthetic-"+"o".repeat(48),{mode:0o600});
@@ -49,7 +49,7 @@ test("login propio (#153): apagado sin su secreto; con él, issuer configurable 
   await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:env.NEXO_OAUTH_CLIENT_SECRET_FILE}),/inode/);
   await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:secret}),/privado/);
 });
-test("permisos (#255): sin fichero no hay API de servicio; con él, privado, válido y solo con la identidad de módulos",async t=>{
+test("permissions (#255): with no file there is no service API; with it, private, valid and only with the identity of modules",async t=>{
   const dir=await tempDir(t,"nexo-permisos-"), file=join(dir,"servicios"), identity={isInternalRequest:()=>true};
   assert.equal(await loadPermisosConfig({},identity),null);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"a".repeat(64),apps:["*"]}}),{mode:0o600});
@@ -98,7 +98,7 @@ test("format approval flag defaults off and alone selects the additional scope",
   await assert.rejects(()=>loadConfig({...env,NEXO_FORMAT_APPROVALS_ENABLED:"true"}));
 });
 
-test('la puerta exige login propio y token privado distinto del cliente OIDC', async t => {
+test('the gate requires the own login and a private token different from the OIDC client', async t => {
   const { env, dir } = await external(t), oidc = join(dir, 'oidc'), token = join(dir, 'altas');
   await writeFile(oidc, 'o'.repeat(48), { mode: 0o600 });
   await writeFile(token, 't'.repeat(48), { mode: 0o600 });
@@ -113,7 +113,7 @@ test('la puerta exige login propio y token privado distinto del cliente OIDC', a
   await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /privado/);
 });
 
-test('catálogo: flag apagado por defecto y solo admite 0 o 1', async t => {
+test('catalogue: flag off by default and only admits 0 or 1', async t => {
   const {env}=await external(t);
   assert.equal((await loadConfig(env)).capacidades,false);
   assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'0'})).capacidades,false);

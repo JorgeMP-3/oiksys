@@ -57,7 +57,7 @@ async function fixture(t, fetchA, fetchB = fetchA) {
   return { db, a: servers[0], b: servers[1], request, queued, advance: ms => { clock += ms; } };
 }
 
-test("R1: el logout con una copia vieja encola el refresh vigente de la base, no el suyo", async t => {
+test("R1: the logout with an old copy queues the refresh in force in the database, not its own", async t => {
   const f = await fixture(t, identity), original = await f.a.sessionStore.create(tokens());
   const stale = await f.b.sessionStore.get(original.cookie);
   assert.equal(await f.a.sessionStore.claimRefresh(original.id, 0, "owner-a", 30_000), true);
@@ -70,7 +70,7 @@ test("R1: el logout con una copia vieja encola el refresh vigente de la base, no
   assert.deepEqual(await f.queued(), ["r1"]);
 });
 
-test("R1 por HTTP: logout en B detenido, refresh en A confirmado; el AS acaba sin ningún refresh vivo", async t => {
+test("R1 over HTTP: logout in B held, refresh in A confirmed; the authorization server ends with no live refresh", async t => {
   const as = issuer(), f = await fixture(t, as.fetch), original = await f.a.sessionStore.create(tokens());
   const reached = Promise.withResolvers(), resume = Promise.withResolvers(), queue = f.b.sessionStore.queueRevoke.bind(f.b.sessionStore);
   f.b.sessionStore.queueRevoke = async session => { reached.resolve(); await resume.promise; return queue(session); };
@@ -84,7 +84,7 @@ test("R1 por HTTP: logout en B detenido, refresh en A confirmado; el AS acaba si
   assert.deepEqual(as.revoked, ["r1"]); assert.equal(as.live.size, 0, "r1 revocado: nada queda vivo");
 });
 
-test("R2: si no se puede guardar el refresh ya rotado, no se repite el viejo y el nuevo se revoca", async t => {
+test("R2: if the rotated refresh cannot be saved, the old one is not repeated and the new one is revoked", async t => {
   const as = issuer(), f = await fixture(t, as.fetch), original = await f.a.sessionStore.create(tokens());
   const run = f.db.run;
   f.db.run = async (sql, params) => {
@@ -103,7 +103,7 @@ test("R2: si no se puede guardar el refresh ya rotado, no se repite el viejo y e
   assert.equal(as.live.size, 0); assert.equal(await f.a.sessionStore.byId(original.id), null);
 });
 
-test("R2: persistencia detenida más allá del lease: la otra instancia cierra sin repetir y el resultado tardío se revoca", async t => {
+test("R2: saving held beyond the lease: the other instance closes without repeating and the late result is revoked", async t => {
   const as = issuer(), f = await fixture(t, as.fetch), original = await f.a.sessionStore.create(tokens());
   const reached = Promise.withResolvers(), resume = Promise.withResolvers(), run = f.db.run;
   f.db.run = async (sql, params) => {
@@ -123,7 +123,7 @@ test("R2: persistencia detenida más allá del lease: la otra instancia cierra s
   assert.equal(await f.a.sessionStore.byId(original.id), null);
 });
 
-test("R3: diez revocaciones con envíos lentos y dos instancias: cada token se envía una vez", async t => {
+test("R3: ten revocations with slow sendings and two instances: each token is sent once", async t => {
   const calls = [], reached = Promise.withResolvers(), resume = Promise.withResolvers();
   let countA = 0, f;
   const token = options => new URLSearchParams(options.body).get("token");
@@ -143,7 +143,7 @@ test("R3: diez revocaciones con envíos lentos y dos instancias: cada token se e
   assert.equal((await f.a.sessionStore.pendingRevocations()).length, 0);
 });
 
-test("R3: solo el dueño vigente confirma o devuelve una revocación", async t => {
+test("R3: only the owner in force confirms or gives back a revocation", async t => {
   const f = await fixture(t, identity);
   await f.a.sessionStore.queueRevoke({ id: "sintetica", tokens: tokens("r9") });
   const row = await f.a.sessionStore.claimRevocation("dueño-a");
@@ -155,7 +155,7 @@ test("R3: solo el dueño vigente confirma o devuelve una revocación", async t =
   assert.equal((await f.a.sessionStore.pendingRevocations()).length, 0);
 });
 
-test("R2b: respuesta perdida tras consumir r0: el lease no se libera y la otra instancia no repite el refresh mientras se cierra", async t => {
+test("R2b: answer lost after consuming r0: the lease is not released and the other instance does not repeat the refresh while it closes", async t => {
   const sent = [], live = new Set(["r0"]), reached = Promise.withResolvers(), resume = Promise.withResolvers();
   const fetchImpl = async (url, options) => {
     const path = new URL(url).pathname, form = new URLSearchParams(options.body);
@@ -180,7 +180,7 @@ test("R2b: respuesta perdida tras consumir r0: el lease no se libera y la otra i
   assert.equal(await f.a.sessionStore.byId(original.id), null);
 });
 
-test("R2b: si la petición no llegó a salir, el lease sí se libera y el siguiente intento refresca", async t => {
+test("R2b: if the request never left, the lease is released and the next attempt refreshes", async t => {
   let down = true; const sent = [];
   const fetchImpl = async (url, options) => {
     const path = new URL(url).pathname;
