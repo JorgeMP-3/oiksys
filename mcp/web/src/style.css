@@ -1,0 +1,8 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+@import "@oiksys/ui/tokens.css";
+.page { max-width: 42rem; margin: 3rem auto; padding: 1.5rem; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; }
+.actions { display: flex; gap: .75rem; margin-top: 1.5rem; }
