@@ -467,7 +467,7 @@ test('panel decision: a Plane project UUID never widens a grant (another client\
 });
 
 // Rule of the system: `cl_…` identifies a client, never a Plane project UUID. Today the bridge of oiksys-app#297 is
-// still open (finding 4 of docs/architecture/capability-authorization.md, tracked in oiksys-app#979).
+// still open (finding 4 of docs/capability-authorization.md, tracked in oiksys-app#979).
 finding('panel decision: a Plane project UUID is not accepted as the client of a cl_ grant',
   'comprobar accepts the Plane project UUID of a linked client and answers permitido:true for a grant on its cl_ (src/permisos.mjs:437, src/clientes.mjs:214)',
   async () => {

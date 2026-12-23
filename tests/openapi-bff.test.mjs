@@ -13,7 +13,7 @@ const LINEAS_ROUTER = {
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",
-    'if (path === "/api/views/v1" || path.startsWith("/api/views/v1/")) {': "Views routes use team sessions and role gates; shell presentation, not a capability (docs/architecture/capability-authorization.md, «Views API»).",
+    'if (path === "/api/views/v1" || path.startsWith("/api/views/v1/")) {': "Views routes use team sessions and role gates; shell presentation, not a capability (docs/capability-authorization.md, «Views API»).",
     'const route = path.slice("/api/views/v1".length);': "Views route dispatch; shell presentation, not a capability.",
     "if (path === \"/api/bff/v1/buscar\" && !config.buscador) return json(res, 404, { error: { code: \"not_found\" } });": "Draft search flag.",
     "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Registro de servicio: extraído por rutasBff.",
@@ -299,7 +299,7 @@ function viewsDocumented(doc) {
 }
 
 test('las rutas de Views están en la tabla de autorización (oiksys-views-v1 §9)', async () => {
-  const doc = await read('docs/architecture/capability-authorization.md');
+  const doc = await read('docs/capability-authorization.md');
   const server = await read('src/server.mjs');
   const dispatched = viewsDispatched(server);
   assert.equal(dispatched.length, 9);

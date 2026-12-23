@@ -33,7 +33,7 @@ o se propone otra persistencia, lleva al coordinador la necesidad y una propuest
 de reparto antes de implementarla; una decisión de estructura corresponde a quien dirige el producto.
 No dupliques datos ni traslades lógica al BFF para evitar esa decisión.
 
-Referencias de implementación: [BFF](../../src/server.mjs),
-[sesiones](../../src/session-store.mjs), [roles](../../src/roles.mjs),
-[preferencias](../../src/profile.mjs), [Webs](../../src/webs.mjs),
-[registro de Webs](../../src/webs-store.mjs) y [catálogo](../../content/apps.json). Estado del CRM: ficha (oiksys@main:apps/crm.md); corte de ClickUp: Plane-v2#1486.
+Referencias de implementación: [BFF](../src/server.mjs),
+[sesiones](../src/session-store.mjs), [roles](../src/roles.mjs),
+[preferencias](../src/profile.mjs), [Webs](../src/webs.mjs),
+[registro de Webs](../src/webs-store.mjs) y [catálogo](apps.json).

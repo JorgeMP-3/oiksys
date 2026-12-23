@@ -1,0 +1,3 @@
+# Clientes visibles del BFF: `oiksys.bff-clientes.v1`
+
+`GET /api/bff/v1/clientes`, capacidad `bff.clientes@1`, requiere sesión de equipo. Devuelve `{"schema_version":"oiksys.bff-clientes.v1","clients":[{"id":"cl_…","name":"Nombre comercial"}]}` con los clientes activos del registro que la persona puede leer en Anuncios (`anuncios:leer` de `oiksys.permisos.v1`). Los IDs son de OikSys. Sin concesión devuelve una lista vacía; invitadas reciben 403. Si permisos o registro son ilegibles responde 503. La comprobación y lectura se hacen en la misma transacción. Sin parámetros; respuesta privada sin caché.
