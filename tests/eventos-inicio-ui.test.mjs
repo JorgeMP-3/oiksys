@@ -1,6 +1,6 @@
-// El bloque «Avisos de tus clientes» del Inicio (oiksys-app#672, F2), con navegador: Eventos sintético entrega al BFF
-// real, y cada persona ve solo los clientes que puede leer. Apagado, el bloque no aparece y nadie lo pide.
-// BFF, roles, permisos y registro reales; Plane, identidades y secciones de trabajo sintéticos.
+// The block «Avisos de tus clientes» of Inicio (oiksys-app#672), with a browser: a synthetic Eventos delivers to the
+// real BFF, and each person sees only the clients they may read. Off, the block does not appear and nobody asks for it.
+// BFF, roles, permissions and register are real; Plane, identities and work sections are synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
@@ -41,7 +41,7 @@ async function setup(t, eventos) {
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const origin = `http://127.0.0.1:${server.address().port}`;
-  // Ana lleva el CRM de Concesionario Norte; Bea, el de Talleres del Sur. Las dos son de Paid.
+  // Ana has the CRM of Concesionario Norte; Bea, that of Talleres del Sur. Both are of Paid.
   await server.roleStore.seen({ id: OWNER, is_guest: false, display_name: "Propietaria" });
   const registry = new ClientRegistry(server.db, () => 1), yes = async () => true;
   const norte = (await registry.create(OWNER, { name: "Concesionario Norte", plane_project_id: P1 }, yes)).id;
@@ -56,7 +56,7 @@ async function setup(t, eventos) {
     assert.equal((await server.permisosStore.update(owner, { version, changes: [{ kind: "persona", user_id: id, app: "crm", action: "leer", clients: [proyecto] }] }, as)).status, 200);
     return id;
   }
-  // Eventos sintético: el POST firmado de §7, como el repartidor.
+  // Synthetic Eventos: the signed POST of §7, like the dispatcher.
   async function entregar(cliente) {
     const id = "ev_" + [...randomBytes(26)].map(b => CROCKFORD[b & 31]).join(""), ts = Math.floor(Date.now() / 1000), cambio = randomUUID();
     const body = JSON.stringify({ schema_version: "oiksys.eventos.v1", id, tipo: "crm.resultados.actualizados", version_tipo: 1, emisor: "crm",
@@ -113,9 +113,9 @@ test("Inicio con avisos de Eventos: Ana ve su cliente con su enlace al CRM; Bea,
   assert.match(texto, /En CRM · (Hoy|Ayer), \d{2}:\d{2}/);
   assert.doesNotMatch(texto, /Talleres del Sur/);
   assert.equal(await bloque.locator("img").first().getAttribute("src").then(src => new URL(src, PUBLIC_ORIGIN).pathname), "/brand/apps/crm.svg");
-  // Captura para revisar el diseño (fuera del repositorio): EVENTOS_UI_CAPTURAS=<directorio>.
+  // A screenshot to review the design (outside the repository): EVENTOS_UI_CAPTURAS=<directory>.
   if (process.env.EVENTOS_UI_CAPTURAS) { await bloque.scrollIntoViewIfNeeded(); await vistaAna.page.screenshot({ path: join(process.env.EVENTOS_UI_CAPTURAS, "inicio-ana.png") }); }
-  // En móvil, el mismo bloque, sin salirse.
+  // On the phone, the same block, without going out of the screen.
   const movil = await inicio(ana, 390);
   await movil.page.locator("[data-home-eventos]").waitFor({ state: "visible" });
   assert.ok(await movil.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sin desbordar en 390 px");

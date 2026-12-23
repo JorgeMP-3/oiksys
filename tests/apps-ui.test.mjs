@@ -1,4 +1,4 @@
-// Aplicaciones en el navegador: build local, sesión sintética y nada de Plane.
+// Aplicaciones in the browser: local build, synthetic session and nothing from Plane.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";

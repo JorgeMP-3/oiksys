@@ -173,7 +173,7 @@ test("clientes (R3 de cx4, #235): guardar la puerta solo afirma con un 200 y su 
   assert.match(CUT_NOW, /para quien se ofrezca/, "la baja no es un corte general (R4 de cx4)");
   assert.match(CUT_NOW, /no les ofrece una baja individual ni cierra su sesión/, "ni Plane se presenta como corte general (R5 de cx4)");
   assert.doesNotMatch(CUT_NOW, /se corta en Plane/);
-  // R4 de cx4: a un invitado no se le ofrece la baja, ni con vínculo de login activo.
+  // A guest is not offered being deactivated, not even with an active login link.
   const guest = accountRows(parseRoles(roles), new Map([[G, { status: "active", login: true }]]), { id: D, owner: true, csrf: "t" });
   assert.equal(guest.find(r => r.id === G), undefined);
 });
@@ -217,7 +217,7 @@ test("roles y secciones (oiksys.access.v1, oiksys#140): solo se manda lo que cam
   assert.equal(ownRowLocked({ owner: false, role: "admin" }, "admin"), false);
   assert.equal(ownRowLocked({ owner: true, role: "agile" }, "agile"), false);
   assert.equal(ownRowLocked(null, "agile"), true);
-  // El recorrido de verdad: la sesión de /auth/session, por parseMe, bloquea la fila propia (P2 de cx4, #247).
+  // The real path: the session of /auth/session, through parseMe, blocks one's own row (#247).
   const session = role => ({ user: { id: D, is_owner: false, role }, csrf_token: "t" });
   assert.equal(ownRowLocked(parseMe(session("administration")), "administration"), true);
   assert.equal(ownRowLocked(parseMe(session("administration")), "agile"), false);
@@ -276,7 +276,8 @@ test("permisos: los cambios salen en el formato del PUT, null quita, y una excep
     { kind: "rol", role: "paid", app: "anuncios", action: "editar", clients: null },
     { kind: "persona", user_id: B, app: "anuncios", action: "editar", clients: null },
   ]);
-  // La ilegible hoy vale [] (deniega): sin tocarla no se manda nada; tocada, se manda aunque coincida.
+  // The unreadable one is worth [] today (it denies): untouched, nothing is sent; touched, it is sent even if it is the
+  // same.
   const repair = structuredClone(read);
   setScope(repair, "persona", B, "anuncios", "borrar", []);
   assert.deepEqual(permisosChanges(read, repair), [{ kind: "persona", user_id: B, app: "anuncios", action: "borrar", clients: [] }]);
@@ -321,7 +322,7 @@ test("permisos: «Algunos clientes» sigue elegido sin clientes marcados y deja 
   for (const [kind, key, app, action, start] of [["rol", "agile", "anuncios", "leer", "none"], ["persona", B, "anuncios", "borrar", "inherit"], ["rol", "paid", "anuncios", "leer", "all"]]) {
     const draft = structuredClone(read), tree = kind === "rol" ? draft.templates : draft.exceptions;
     assert.equal(cellChoice(kind, tree[key]?.[app]?.[action], false), start);
-    // Elegir «Algunos clientes»: se guarda la lista vacía y el selector sigue en «some» al repintar.
+    // Choosing «Algunos clientes»: the empty list is saved and the selector is still «some» on painting again.
     setScope(draft, kind, key, app, action, choiceValue(kind, "some", tree[key]?.[app]?.[action]));
     assert.deepEqual(tree[key][app][action], []);
     assert.equal(cellChoice(kind, tree[key][app][action], true), "some", "no vuelve a «Nada»");
@@ -399,7 +400,7 @@ test("enlazar login (#416): una frase para cada respuesta, y solo un 200 con su 
   for (const status of [400, 401, 403, 404]) assert.deepEqual(say(status, { error: { code: "forbidden" } }), { message: accountMessage(status), settled: true });
   assert.match(say(403, null).message, /no tienes permiso/);
   assert.match(say(401, null).message, /sesión ha terminado/);
-  // Sin respuesta, 5xx o un 200 que no es el de esta orden ni de esta persona: no se sabe, y no se afirma nada.
+  // No answer, 5xx or a 200 that is not that of this order or this person: it is not known, and nothing is stated.
   for (const [status, body] of [[0, null], [502, null], [503, { error: { code: "x" } }], ok("retirar", true), ok("enlazar", { id: A, created: true }), ok("enlazar", true)])
     assert.deepEqual(say(status, body), { message: "No ha respondido. No sé si se ha hecho.", settled: false }, JSON.stringify([status, body]));
 });

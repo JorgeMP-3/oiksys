@@ -150,6 +150,9 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-tab-skel { pointer-events: none; }
 .adm-tab-skel .ok-skel { height: 0.85em; }
 .adm-mold .adm-status { margin: var(--ok-sp-2) 0 0; }
+/* The columns of the mould do not depend on its cells, which are empty: painted halfway through a row, they would move
+   when the row ends. */
+.adm-mold .ok-table { table-layout: fixed; }
 /* Empty and error of Personas or of a block of settings: inside the card, in the place reserved by the mould. */
 .adm .adm-load > .ok-state.is-center, .adm-people-body > .ok-state.is-center { margin: 0; }
 .adm-block[data-state="error"]:has(.adm-error) { border-style: solid; box-shadow: var(--ok-shadow-1); }

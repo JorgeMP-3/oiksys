@@ -59,7 +59,7 @@ test("Inicio: sesión y perfil tardíos conservan CLS ≤0,1 y el primer uso del
     assert.ok(scores[1]<=.1, `${width}px: CLS mediano ${scores[1]}, pasadas ${scores.join(", ")}`);
   }
 
-  // Un fallo del perfil no debe dejar tapados Inicio ni el error de sesión.
+  // A failure of the profile must not leave Inicio or the session error covered.
   for(const sessionStatus of [200,401]) {
     const page=await browser.newPage({viewport:{width:1366,height:900}});
     await page.route("**/auth/session",r=>r.fulfill({status:sessionStatus,json:{authenticated:true,workspace:{slug:"demo"},user:{id,role:"studio",display_name:"Demo"}}}));

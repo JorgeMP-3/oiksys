@@ -12,8 +12,8 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { marcar } from "../src/marca.mjs";
 import { installationText } from "../src/installation.mjs";
 
-// El contenido lleva el nombre visible con marcadores; el build por defecto pone «Nexo» (oiksys#10). Las direcciones de
-// la instalación, también (oiksys#612, fila 39): se leen como las lee el build.
+// The content carries the visible name with markers; the default build puts «Nexo» (oiksys#10). The addresses of the
+// installation too (oiksys#612): they are read as the build reads them.
 const readJson = async name => JSON.parse(installationText(marcar(await readFile(new URL(`../content/${name}`,import.meta.url),"utf8"),"Nexo")));
 const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = JSON.parse(await readFile(new URL("../deploy/example/site.json",import.meta.url),"utf8"));
 const catalog = [...apps, await readJson("incidencias.json"), await readJson("webs.json")];
@@ -24,7 +24,7 @@ test("Arquitectura: cada app tiene ficha compacta y nodo en ambas versiones; men
   for (const app of architectureModel(map,catalog,site).apps) {
     assert.equal(html.split(`data-architecture-node="${app.id}"`).length-1,2,app.id);
     assert.equal(html.split(`id="app-${app.id}"`).length-1,1,app.id);
-    // Ficha compacta: lo que solo cuenta esta página y el enlace a su ficha completa en Aplicaciones.
+    // Compact card: what only this page tells and the link to its complete card in Aplicaciones.
     const card = html.slice(html.indexOf(`id="app-${app.id}"`), html.indexOf("</article>", html.indexOf(`id="app-${app.id}"`)));
     assert.match(card, /^id="app-[a-z-]+" aria-labelledby/, app.id);
     assert.ok(card.includes(`href="/nexo/aplicaciones/#app-${app.id}"`), `${app.id}: lleva a su ficha`);
@@ -33,7 +33,7 @@ test("Arquitectura: cada app tiene ficha compacta y nodo en ambas versiones; men
     for (const method of app.connections) assert.ok(html.includes(method),`${app.id}: ${method}`);
   }
   assert.match(html, /href="\/nexo\/conexiones\/" aria-current="page"/);
-  // La tabla de dueños: en el móvil cada fila es una tarjeta, y cada dato lleva el nombre de su columna.
+  // The table of owners: on the phone each row is a card, and each piece of data carries the name of its column.
   const table = html.slice(html.indexOf('<div class="nx-ownership">'), html.indexOf("</table>", html.indexOf('<div class="nx-ownership">')));
   const columns = [...table.matchAll(/<th scope="col" role="columnheader">([^<]+)<\/th>/g)].map(m => m[1]);
   assert.ok(columns.length >= 3);

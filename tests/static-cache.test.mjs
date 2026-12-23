@@ -13,14 +13,14 @@ import { tempDir } from "../test-support/tmp.mjs";
 const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url)));
 const PUBLIC = 'public, max-age=3600, must-revalidate';
 const PRIVATE = 'private, no-store';
-// En el BFF, lo de guias/ es del equipo (#96): pide sesión y no entra en cachés compartidas.
+// In the BFF, what is under guias/ belongs to the team (#96): it asks for a session and does not go into shared caches.
 const TEAM = 'private, max-age=3600, must-revalidate';
 const content = '0123456789abcdef';
 const digest = value => createHash('sha256').update(value).digest('hex');
 async function fixture(t, kind, body = content, { branded = false } = {}) {
   const root = await tempDir(t, 'nexo-cache-');
   const dist = join(root, 'dist');
-  // branded: las dos salidas de buildAll (oiksys#10); sin plane-mcp, el BFF sirve dist/oiksys.
+  // branded: the two outputs of buildAll (oiksys#10); with no plane-mcp, the BFF serves dist/oiksys.
   const outputs = branded ? ['oiksys', 'nexo'].map(name => join(dist, name)) : [dist];
   for (const out of outputs) { await mkdir(join(out, 'guias/video'), { recursive: true }); await mkdir(join(out, '_shell/v1'), { recursive: true }); await mkdir(join(out, '_frame/v1/fonts'), { recursive: true }); }
   const files = { 'index.html': 'public page', 'styles.css': body, 'app.js': body,
@@ -43,8 +43,8 @@ async function fixture(t, kind, body = content, { branded = false } = {}) {
   return request;
 }
 
-// Los módulos cargan los scripts del shell con URL fija (oiksys-shell.v1): se revalidan en cada carga, para que un
-// módulo nuevo no conviva con el script viejo. Lo mismo para el CSS del shell.
+// The modules load the scripts of the shell with a fixed URL (oiksys-shell.v1): they are revalidated on each load, so
+// that a new module does not live with the old script. The same for the CSS of the shell.
 for (const kind of ['preview', 'BFF']) test(`${kind}: los scripts del shell se revalidan siempre`, async t => {
   const request = await fixture(t, kind);
   const script = await request('/_shell/v1/marca.js'), etag = script.headers.get('etag');

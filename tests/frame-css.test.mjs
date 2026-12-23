@@ -115,7 +115,7 @@ test("la muestra solo usa clases que existen y no lleva estilos ni scripts en l�
   assert.match(html, /class="ok-lockup"/);
   const classes = new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => c.startsWith("ok")));
   for (const name of classes) assert.ok(new RegExp(`\\.${name}(?![a-z0-9-])`).test(css), `la muestra usa .${name}, que no está en frame.css`);
-  // Los once componentes del plan, cada uno con su clase raíz.
+  // The eleven components of the plan, each with its root class.
   for (const name of ["ok-rail", "ok-ph", "ok-crumbs", "ok-btn", "ok-link", "ok-input", "ok-select", "ok-seg", "ok-tabs", "ok-card", "ok-metric", "ok-table", "ok-badge", "ok-alert", "ok-dialog"]) assert.ok(classes.has(name), `la muestra no enseña .${name}`);
 });
 
@@ -139,20 +139,20 @@ test("pre.js: tema por defecto de la instalación, modo del sistema y la elecci�
   run = await runPre({ fallback: "company", stored: { "ok:theme": "oiksys", "ok:mode": "light" }, dark: true });
   assert.equal(run.root.dataset.okTheme, "oiksys");
   assert.equal(run.root.dataset.okMode, "light");
-  // Un valor desconocido no se aplica ni se guarda.
+  // An unknown value is not applied or saved.
   run = await runPre({ stored: { "ok:theme": "<x>" }, fallback: "nope" });
   assert.equal(run.root.dataset.okTheme, "oiksys");
   run.api.set({ theme: "company", mode: "dark" });
   assert.deepEqual([run.root.dataset.okTheme, run.root.dataset.okMode, run.store.get("ok:theme")], ["company", "dark", "company"]);
   run.api.set({ theme: "otra", mode: null });
   assert.deepEqual([run.root.dataset.okTheme, run.root.dataset.okMode, run.store.has("ok:theme"), run.store.has("ok:mode")], ["oiksys", "light", false, false]);
-  // Con el almacenamiento bloqueado la elección no se guarda, pero se aplica en este documento.
+  // With the storage blocked the choice is not saved, but it is applied in this document.
   const blocked = await runPre({ fallback: "company", dark: true, throws: true });
   assert.deepEqual([blocked.root.dataset.okTheme, blocked.root.dataset.okMode], ["company", "dark"]);
   assert.deepEqual(JSON.parse(JSON.stringify(blocked.api.set({ theme: "oiksys", mode: "light" }))), { theme: "oiksys", mode: "light", chosen: { theme: "oiksys", mode: "light" } });
   for (const fn of blocked.media.listeners) fn();
   assert.deepEqual([blocked.root.dataset.okTheme, blocked.root.dataset.okMode], ["oiksys", "light"]);
-  // Sin elección de modo, sigue al sistema cuando cambia.
+  // With no choice of mode, it follows the system when it changes.
   run.media.matches = true;
   for (const fn of run.media.listeners) fn();
   assert.equal(run.root.dataset.okMode, "dark");

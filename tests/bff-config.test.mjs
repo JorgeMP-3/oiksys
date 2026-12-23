@@ -15,7 +15,7 @@ async function external(t) {
 test("fixed internal origins and private external owner UUIDs at boot",async t=>{
   const {env}=await external(t), config=await loadConfig(env); assert.deepEqual(config.ownerIds,[OWNER]); assert.equal(config.port,8080); assert.equal(config.websDir,"/srv/nexo/webs");
   assert.equal(config.identity, undefined);
-  // Postgres de OikSys (#164): valores de oiksys-db por defecto y la contraseña solo desde su fichero privado.
+  // The Postgres of OikSys (#164): the values of oiksys-db by default and the password only from its private file.
   assert.deepEqual(config.database,{host:"oiksys-db",port:5432,database:"bff",user:"bff",password:"synthetic-pg-password"});
   assert.equal(config.slot,null);assert.equal((await loadConfig({...env,NEXO_SLOT:"b",NEXO_VERSION:"r1"})).slot,"b");
   // Inicio's hourly timing line (C1b): on unless the variable says 0.

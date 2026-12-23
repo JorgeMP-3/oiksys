@@ -1,4 +1,5 @@
-// Móvil más corto en Aplicaciones y Cómo se conecta, sin quitar contenido: build local y sesión sintética.
+// A shorter phone page in Aplicaciones and Cómo se conecta, without removing content: local build and synthetic
+// session.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -8,7 +9,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const user = { id: "00000000-0000-4000-8000-000000000001", display_name: "Persona de demostración", role: "studio", is_guest: false, can_manage_roles: false, projects: [] };
-// En main (8bc10ce) medían 12,4 y 14,8 pantallas de 844 px: el corte tiene que dejarlas por debajo.
+// They used to measure 12.4 and 14.8 screens of 844 px: the cut has to leave them below.
 const SCREEN = 844;
 
 test("Móvil: enlace al mapa, componentes de dos en dos y dueños en tarjetas; el escritorio no cambia", { skip: !browserModule }, async t => {

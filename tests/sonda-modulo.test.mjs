@@ -68,7 +68,7 @@ test('la sonda solo concede un cliente, oculta los principales y revoca sesiones
   assert.equal((await request('/internal/identity/v1/me', { 'x-oiksys-identity': assertion })).status, 401);
   assert.equal(await sessions.get(probe.sessions[0].cookie), null);
   assert.equal((await db.query('SELECT count(*)::int n FROM permisos_persona'))[0].n, 0);
-  // La foto que emitió /me se retira con la sonda (R1 de la revisión de #795); la auditoría se conserva.
+  // The snapshot that /me gave is withdrawn with the probe (#795); the audit is kept.
   for (const table of ['identity_snapshots', 'sessions', 'sonda_sesiones', 'sonda_principales'])
     assert.equal((await db.query(`SELECT count(*)::int n FROM ${table}`))[0].n, 0, table);
   assert.ok((await db.query("SELECT count(*)::int n FROM oiksys_identity_audit WHERE actor='sonda'"))[0].n > 0);

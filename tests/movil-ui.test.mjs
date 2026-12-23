@@ -1,6 +1,6 @@
-// Vista /movil/ y app instalada (#144) en un navegador real: avisos, resumen de un cliente con fixtures de
-// oiksys-ads.v1, CLS 0 a 390 px en claro y oscuro, y el service worker. Sin datos vivos.
-// MOVIL_CAPTURAS=<carpeta> guarda las capturas de 390 px.
+// The view /movil/ and the installed app (#144) in a real browser: notices, summary of a client with fixtures of
+// oiksys-ads.v1, CLS 0 at 390 px in light and dark, and the service worker. No live data. MOVIL_CAPTURAS=<folder> saves
+// the screenshots at 390 px.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -29,8 +29,8 @@ async function setup(t) {
   return { browser, origin: `http://127.0.0.1:${server.address().port}` };
 }
 
-// Las respuestas del BFF y de Anuncios, sintéticas. `state` cambia lo que responden.
-async function routes(page, state = {}) { // página o contexto: los dos tienen route()
+// The answers of the BFF and of Anuncios, synthetic. `state` changes what they answer.
+async function routes(page, state = {}) { // page or context: both have route()
   const asked = [];
   await page.route("**/auth/session", r => state.signedOut ? r.fulfill({ status: 401, json: { error: "authentication_required" } }) : r.fulfill({ json: SESSION }));
   await page.route("**/auth/logout", r => r.fulfill({ json: { logged_out: true } }));
@@ -126,7 +126,7 @@ test("/movil/: sin sesión, sin Anuncios y sin clientes se dice; en escritorio l
 test("service worker: guarda solo lo que lleva huella y se vacía al salir", { skip: !browserModule }, async t => {
   const { browser, origin } = await setup(t);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await routes(context); // en el contexto: también lo que pasa por el worker
+  await routes(context); // on the context: also what goes through the worker
   const page = await context.newPage();
   await page.goto(origin + "/movil/");
   await page.evaluate(() => navigator.serviceWorker.ready);

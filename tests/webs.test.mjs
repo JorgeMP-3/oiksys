@@ -38,7 +38,7 @@ async function fixture(t) {
   }};
   let server;
   async function start(){server=createBffServer(config,options);server.listen(0,"127.0.0.1");await once(server,"listening");}
-  // Otra instancia con la misma base, clave y volumen de Webs (bff-a y bff-b).
+  // Another instance with the same database, key and volume of Webs (bff-a and bff-b).
   async function instance(){const other=createBffServer(config,options);other.listen(0,"127.0.0.1");await once(other,"listening");t.after(()=>new Promise(resolve=>other.close(resolve)));return other;}
   async function stop(){await new Promise(resolve=>server.close(resolve));}
   await start();t.after(stop);
@@ -221,7 +221,7 @@ test("Webs audit failure rolls back writes; disk failure leaves no version or pa
   await db.query("CREATE TRIGGER synthetic_audit_failure BEFORE INSERT ON webs_admin_audit FOR EACH ROW EXECUTE FUNCTION synthetic_failure()");
   assert.equal((await f.create(owner)).status,503);assert.equal(await count("webs"),0);
   await db.query("DROP TRIGGER synthetic_audit_failure ON webs_admin_audit");const {body:created}=await f.create(owner);
-  // Una carpeta sin fila es el resto de un intento caído: nunca se sirvió y se sustituye bajo el bloqueo.
+  // A folder with no row is what is left of a failed attempt: it was never served and is replaced under the lock.
   await mkdir(join(f.dir,"webs/demo/resto"),{recursive:true});await writeFile(join(f.dir,"webs/demo/resto/index.html"),"resto");
   assert.equal((await f.request("/demo/resto/",{host:"vista.oiksys.example"})).status,404);
   assert.equal((await f.ingest(created.publish_token,"resto")).status,201);
@@ -263,7 +263,7 @@ test("HTTPS sibling origins in Chromium enforce Vista CSP and host-only NEXO ses
     try { const w=new Worker('/demo/v1/app.js'); w.onerror=()=>probes.worker='blocked'; w.onmessage=()=>probes.worker='allowed'; } catch { probes.worker='blocked'; }
     </script>`;
   assert.equal((await f.ingest(created.publish_token,"v1",{raw:gzipSync(tar([{name:"index.html",data:attack},{name:"app.js",data:"postMessage('x')"}]))})).status,201);
-  // Con sesión, «/» es el shell: la página madre del ensayo va en una ruta propia.
+  // With a session, «/» is the shell: the parent page of the trial goes at a path of its own.
   await mkdir(join(f.dir,"padre"));await writeFile(join(f.dir,"padre/index.html"),'<h1>NEXO parent</h1><iframe title="Preview" src="https://vista.oiksys.example/demo/v1/"></iframe>');
   const {chromium}=await import(process.env.PROFILE_BROWSER_MODULE),browser=await chromium.launch({headless:true});t.after(()=>browser.close());
   const context=await browser.newContext();await context.addCookies([{name:"__Host-nexo",value:owner.cookie,url:PUBLIC_ORIGIN,secure:true,httpOnly:true,sameSite:"Lax"}]);

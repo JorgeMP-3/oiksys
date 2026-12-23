@@ -35,7 +35,7 @@ test("build: Rubik y CSS propios en raíz y /nexo/, sin CDN; null sigue siendo n
     const css = await readFile(join(directory, "nexo-theme.css"), "utf8");
     assertCspSafeCss(css);
     assert.match(css, /--shell-font: "Rubik"/);
-    // El shell usa la Rubik local del portal (styles.css), la misma que el resto de páginas.
+    // The shell uses the portal's local Rubik (styles.css), the same as the other pages.
     assert.ok((await readFile(join(directory, "styles.css"), "utf8")).includes(`url("${basePath}brand/rubik-latin-variable.woff2")`));
     const font = await readFile(join(directory, "brand/rubik-latin-variable.woff2"));
     assert.equal(font.subarray(0, 4).toString(), "wOF2");
@@ -53,7 +53,7 @@ test("build: Rubik y CSS propios en raíz y /nexo/, sin CDN; null sigue siendo n
     assert.equal(entries.find(item => item.id === "crm-report").activation_url, null);
     assert.equal(entries.find(item => item.id === "reception-whatsapp").help_url, null);
     assert.ok(entries.every(item => !String(item.activation_url).includes("{")));
-    // Los dos destinos de conexión existen en el HTML; no son enlaces de instalación inventados.
+    // The two destinations of connection exist in the HTML; they are not invented installation links.
     const guide = await readFile(join(directory, "conectar/plane/index.html"), "utf8");
     for (const anchor of ["claude", "chatgpt"]) assert.ok(guide.includes(`id="${anchor}"`));
   }

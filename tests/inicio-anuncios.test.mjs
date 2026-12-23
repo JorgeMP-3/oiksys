@@ -1,4 +1,4 @@
-// Resumen de Paid Media en Inicio (#150): cómo se juntan los totales de oiksys-ads.v1 sin mezclar grupos.
+// Summary of Paid Media in Inicio (#150): how the totals of oiksys-ads.v1 are joined without mixing groups.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resumenPaid, delta, money } from "../public/inicio-anuncios.js";

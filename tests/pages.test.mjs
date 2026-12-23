@@ -1,4 +1,4 @@
-// Páginas del portal v4: contenido estático (content/) o real (releases), nunca inventado.
+// Pages of the portal: static content (content/) or real (releases), never invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
@@ -31,7 +31,7 @@ test("Aplicaciones: cada app con su ilustración, sus pasos, su tecla y el mapa 
   }
   assert.match(html, /href="\/conexiones\/">el mapa/);
   assert.doesNotMatch(html, /id="app-(?:grapheus|analysis|clickup)"/);
-  // Incidencias tiene ficha aquí, pero no entra en el catálogo cerrado del perfil.
+  // Incidencias has a card here, but does not go into the closed catalogue of the profile.
   assert.ok(!apps.some(a => a.id === "issues"));
   assert.ok(!JSON.parse(await read(out, "profile-catalog.json")).apps.some(a => a.id === "issues"));
 });
@@ -53,7 +53,7 @@ test("Guías: los vídeos grabados existen sin copias de edición; los que falta
       assert.ok(!manifest[g.id]);
     }
   }
-  // El vídeo no se descarga al cargar la página: no hay <video> con src en el HTML.
+  // The video is not downloaded when the page loads: there is no <video> with src in the HTML.
   assert.doesNotMatch(html, /<video[^>]*\bsrc=/);
   assert.match(html, /<video controls playsinline preload="none">/);
 });
@@ -130,7 +130,7 @@ test("buscador y vídeos se sirven como ficheros, con rutas del portal y de las 
     const shell = await read(out, "shell/index.html");
     assert.match(shell, new RegExp(`src="${basePath}nexo-pre\\.js\\?v=[0-9a-f]{16}"`), "oculto se decide antes de pintar");
     assert.match(shell, /data-intro/);
-    // Con «Mi perfil» modal, el estado del guardado tiene que estar dentro del diálogo (#421).
+    // With «Mi perfil» modal, the state of the saving has to be inside the dialog (#421).
     assert.match(shell, /<dialog[^>]*data-profile-dialog(?:(?!<\/dialog>)[\s\S])*data-profile-dialog-status[^>]*role="status"/);
   }
 });
@@ -142,7 +142,7 @@ test("Portada: NEXO en el centro con el símbolo del logo y un haz hacia la fich
   const out = await tempDir(t, "v4-home-");  await build(out);
   const home = await read(out, "index.html"), catalog = await read(out, "aplicaciones/index.html");
   assertCspSafeHtml(home, "index.html");
-  // Dos escenarios, ancho y alto, con las mismas apps; cada una lleva a su ficha y tiene su haz dibujado.
+  // Two stages, wide and tall, with the same apps; each one leads to its card and has its beam drawn.
   for (const kind of ["wide", "tall"]) {
     const svg = home.slice(home.indexOf(`nx-stage-${kind}`), home.indexOf("</svg>", home.indexOf(`nx-stage-${kind}`)));
     const ids = [...svg.matchAll(/class="nx-link" href="\/aplicaciones\/#app-([a-z]+)"/g)].map(m => m[1]);
@@ -150,14 +150,15 @@ test("Portada: NEXO en el centro con el símbolo del logo y un haz hacia la fich
     assert.equal((svg.match(/class="nx-beam" d="M[\d. -]+C/g) ?? []).length, ids.length, `${kind}: cada app con su haz`);
     for (const id of ids) assert.ok(catalog.includes(`id="app-${id}"`), `la ficha de ${id} existe`);
   }
-  // La entrada animada: «Saltar» desde el principio, titular con máscaras y «Entrar» sin esperar.
+  // The animated entrance: «Saltar» from the start, headline with masks and «Entrar» without waiting.
   assert.match(home, /<button class="nx-skip" type="button" data-entrada-saltar>Saltar/);
   assert.equal((home.match(/<span class="nx-line[^"]*"><span data-entrada-linea>/g) ?? []).length, 2, "dos líneas del titular");
   assert.match(home, /<a class="btn" href="\/auth\/login" data-entrada-foco data-login>/, "Entrar no lleva nada de la entrada");
-  // Un solo OikSys (#96): sin sesión no hay menú, buscador, pie ni enlaces a páginas del equipo fuera del héroe.
+  // A single OikSys (#96): with no session there is no menu, search box, footer or links to pages of the team outside
+  // the hero.
   const outside = home.replace(/<svg[\s\S]*?<\/svg>/g, "");
   assert.deepEqual([...outside.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1]), ["/", "/auth/login", "/auth/oidc/login"], "solo el logo, «Entrar» y el login propio");
-  // El login propio (#153) sale oculto: solo lo enseña app.js si /auth/metodos dice que está encendido.
+  // The own login (#153) comes out hidden: app.js only shows it if /auth/metodos says it is on.
   assert.match(home, /<a [^>]*href="\/auth\/oidc\/login" hidden data-login-propio>/, "login propio oculto por defecto");
   for (const internal of ["<nav", "<footer", "data-palette-open", "nx-explore"]) assert.ok(!home.includes(internal), `sin ${internal}`);
   assert.match(await read(out, "app.js"), /login\.href = "\/auth\/login\?" \+ new URLSearchParams\(\{ next \}\)/, "«Entrar» conserva la página pedida");
@@ -174,10 +175,10 @@ test("Un solo NEXO: el shell, las páginas del equipo y los módulos comparten b
   const matrix = JSON.parse(await read(out, "roles.json"));
   const header = html => html.slice(html.indexOf('<aside class="ox-rail"'), html.indexOf("</aside>") + 8);
   const shell = await read(out, "shell/index.html");
-  // Dentro del shell las secciones cambian por ancla; desde una página vuelven a «/».
+  // Inside the shell the sections change by anchor; from a page they return to «/».
   const noticias = header(await read(out, "noticias/index.html")).replace(' aria-current="page"', "");
   assert.equal(header(shell).replaceAll('href="#', 'href="/#'), noticias);
-  // Los módulos reciben la misma barra en /_shell/v1/nav.json.
+  // The modules receive the same bar at /_shell/v1/nav.json.
   const nav = JSON.parse(await read(out, "_shell/v1/nav.json"));
   assert.equal(nav.version, 1);
   assert.equal(nav.rail, noticias);
@@ -186,19 +187,20 @@ test("Un solo NEXO: el shell, las páginas del equipo y los módulos comparten b
     assert.match(top, /^<aside class="ox-rail" data-chrome/, path);
     for (const s of matrix.sections) {
       const href = s.status === "module" ? s.href : `/#${s.id}`;
-      // «Pronto» no sale en la barra (#420); vuelve sola cuando cambie su status en content/roles.json.
+      // «Pronto» does not come out in the bar (#420); it returns by itself when its status changes in
+      // content/roles.json.
       if (s.status === "soon") { assert.doesNotMatch(top, new RegExp(`data-section="${s.id}"`), `${path}: ${s.id} está en preparación`); continue; }
       assert.match(top, new RegExp(`<a href="${href}" data-section="${s.id}"[^>]* hidden>`), `${path}: ${s.id} espera al rol`);
     }
     assert.doesNotMatch(top, /Pronto/, `${path}: sin «Pronto» en la barra`);
-    // «Mi perfil» en todas las barras (#420): el botón lo enseña el shell; fuera, el enlace a /#perfil.
+    // «Mi perfil» in all the bars (#420): the shell shows the button; outside, the link to /#perfil.
     assert.match(top, /<button class="nx-link-btn" type="button" data-profile-open title="Mi perfil" hidden><svg[^>]*>.*?<\/svg><span>Mi perfil<\/span><\/button><a class="nx-link-btn" href="\/#perfil" title="Mi perfil" data-profile-link hidden><svg[^>]*>.*?<\/svg><span>Mi perfil<\/span><\/a>/);
     assert.match(top, /<p class="ox-grp">General<\/p><nav aria-label="General"><a href="\/#home"/, "General empieza por Inicio");
     assert.match(top, /<p class="ox-grp">Departamentos<\/p>/);
     assert.match(top, /data-menu-toggle/);
     assert.match(top, /data-rail-toggle/);
     assert.match(top, /<button class="nx-link-btn shell-logout" type="button" title="Salir de [^"]+" data-logout hidden>/);
-    // En el móvil, la sección activa a la vista con el cajón cerrado (#442); la rellena chrome.js.
+    // On the phone, the active section in view with the drawer closed (#442); chrome.js fills it in.
     assert.match(top, /<p class="ox-here" data-rail-here><\/p>/);
     assert.match(top, /<button class="ox-menu nx-menu-btn" type="button" aria-expanded="false" aria-controls="ox-panel" data-menu-toggle>/);
     if (current) assert.match(top, new RegExp(`href="${current}"[^>]* aria-current="page"`), path);
@@ -210,7 +212,8 @@ test("Un solo NEXO: el shell, las páginas del equipo y los módulos comparten b
     assert.doesNotMatch(html, /class="foot"/, `${path}: sin el pie de la portada pública`);
   }
   assert.match(shell, /<link rel="manifest" href="\/manifest\.webmanifest">/);
-  // Sin «Pronto» en el shell (#420): ni su vista ni su columna en «Quién ve qué»; y sin la tarjeta vacía de Jev.
+  // No «Pronto» in the shell (#420): neither its view nor its column in «Quién ve qué»; and without the empty card of
+  // Jev.
   for (const s of matrix.sections.filter((s) => s.status === "soon"))
     assert.doesNotMatch(shell, new RegExp(`data-view="${s.id}"|<th scope="col">${s.label}</th>`), s.id);
   assert.doesNotMatch(shell, /Propuestas de Jev|nx-jev-proposals/);
@@ -223,7 +226,7 @@ test("Un solo NEXO: el shell, las páginas del equipo y los módulos comparten b
   // The 3D illustrations were the first company's: no page names a brand image that the build does not carry.
   for (const file of (await readdir(out, { recursive: true })).filter(name => name.endsWith(".html")))
     for (const [, image] of (await read(out, file)).matchAll(/(?:src|href)="(\/brand\/[^"?]+)/g)) await stat(join(out, image));
-  // Las páginas del equipo, en el sistema B (#182 4/4), con su hoja versionada.
+  // The pages of the team, in the system «Marca» (#182), with their versioned sheet.
   assert.match(await read(out, "aplicaciones/index.html"), /<link rel="stylesheet" href="\/paginas\.css\?v=[0-9a-f]{16}">/);
   const home = await read(out, "index.html");
   assert.doesNotMatch(home, /data-chrome/, "la portada sin sesión conserva su cabecera hasta la entrada");

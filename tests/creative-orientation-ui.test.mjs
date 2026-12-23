@@ -28,7 +28,7 @@ function sample(){
 }
 
 test("F5: traducciones cubren todo State/Reason/Unit del contrato Plane-v2#1354",()=>{
-  // Vocabulario normativo §3 del contrato en 37543a0e; no derivado de la implementación.
+  // Normative vocabulary of §3 of the contract; not derived from the implementation.
   assert.deepEqual(Object.keys(ORIENTATION_STATES).sort(),["ok","sin_datos","unavailable"]);
   assert.deepEqual(Object.keys(ORIENTATION_REASONS).sort(),["analysis_not_available","insufficient_sample","no_observations","read_limit","source_invalid","source_not_instrumented","source_unavailable"]);
   assert.deepEqual(Object.keys(ORIENTATION_UNITS).sort(),["ad","attempt","candidate","finding","operation","piece","ratio","review_cycle","round","rounds_per_review_cycle","second"]);
@@ -56,7 +56,7 @@ async function open(t,{response=sample(),width=1440}={}){
     return route.fulfill({status:503,json:{error:"request_failed"}});
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/shell/#studio`);
-  // La preparación de F5 depende del shell/perfil y su disclosure, no de otra tarjeta.
+  // The preparation depends on the shell, the profile and its disclosure, not on another card.
   await page.locator('[data-nexo-shell]:not([data-session-pending]):not([data-profile-pending]) [data-view="studio"]:not([hidden]) [data-orientation] > summary').waitFor();
   return {page,errors,calls,box:page.locator("[data-orientation]"),setReply:value=>reply=value,
     nextOrientation:()=>once(received,"orientation",{signal:AbortSignal.timeout(6000)})};

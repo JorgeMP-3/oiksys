@@ -1,4 +1,4 @@
-// Resultados: datos sintéticos; no usa Plane ni un BFF vivo.
+// Resultados: synthetic data; it uses neither Plane nor a live BFF.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {once} from "node:events";

@@ -1,4 +1,4 @@
-// Nombre visible (oiksys#10): una salida por nombre y el BFF sirve la del ajuste de Plane.
+// Visible name (oiksys#10): one output per name and the BFF serves that of the Plane setting.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -20,8 +20,8 @@ test("los marcadores conservan la caja de hoy", () => {
   assert.throws(() => marcar("x", "nexo"));
 });
 
-// Lo que puede decir el otro nombre sin ser texto del portal: el pie que Incidencias escribe en GitHub y
-// lee de vuelta, los subtítulos de vídeos ya grabados y los SVG de marca de cada nombre.
+// What may say the other name without being text of the portal: the foot that Incidencias writes in GitHub and reads
+// back, the subtitles of videos already recorded and the brand SVGs of each name.
 const AJENO = file => /\.(?:vtt|srt)$/.test(file) || file.startsWith("brand/") || file.startsWith("vendor/");
 const MARCADOR_DE_INCIDENCIAS = /Creada desde NEXO por/g;
 
@@ -34,14 +34,14 @@ test("dist/oiksys y dist/nexo: cada una dice solo su nombre, con su logo y sus p
     const root = join(dist, carpeta(nombre));
     for (const file of await readdir(root, { recursive: true })) {
       if (!/\.(?:html|js|json|css|webmanifest)$/.test(file) || AJENO(file)) continue;
-      // Los comentarios del código publicado no los lee nadie.
+      // Nobody reads the comments of the published code.
       const text = (await readFile(join(root, file), "utf8")).replace(MARCADOR_DE_INCIDENCIAS, "")
         .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
       assert.doesNotMatch(text, /\{(?:marca|MARCA|company|COMPANY)\}/, `${nombre}: marcador sin poner en ${file}`);
       const found = text.match(new RegExp(`.{0,40}${otro[nombre].source}.{0,20}`));
       assert.equal(found, null, `${nombre}: ${file}: ${found?.[0]}`);
     }
-    // El póster de «Así funciona» enseña el nombre (#443): cada salida lleva el suyo, sin las versiones por marca.
+    // The poster of «Así funciona» shows the name (#443): each output carries its own, without the versions by brand.
     for (const video of ["nexo", "nexo-mini"]) {
       const suyo = posterOf(`${video}.${carpeta(nombre)}.webp`);
       assert.ok((await readFile(join(root, `guias/video/${video}.webp`))).equals(suyo), `${nombre}: ${video}.webp`);
@@ -57,7 +57,7 @@ test("dist/oiksys y dist/nexo: cada una dice solo su nombre, con su logo y sus p
     assert.match(guest, /<a class="logo" href="\/tu-proyecto\/"/);
     assert.match(guest, /<a href="\/tu-proyecto\/">Inicio<\/a>/);
     assert.doesNotMatch(guest, /href="\/"/);
-    // Los módulos toman el nombre de /_shell/v1/marca.js (oiksys-shell.v1): el de esta salida.
+    // The modules take the name from /_shell/v1/marca.js (oiksys-shell.v1): that of this output.
     assert.match(await readFile(join(root, "_shell/v1/marca.js"), "utf8"), new RegExp(`const nombre = "${nombre}";`));
     for (const id of Object.keys(IDENTITY_MODULES)) {
       const page = await readFile(join(root, `_shell/sin-acceso/${id}/index.html`), "utf8");
@@ -78,7 +78,7 @@ test("dist/oiksys y dist/nexo: cada una dice solo su nombre, con su logo y sus p
   assert.match(pages.Nexo.home, /aria-label="Empresa Ejemplo NEXO"/);
   assert.match(pages.OikSys.shell, /<title>Inicio · Empresa Ejemplo OIKSYS<\/title>/);
   assert.match(pages.Nexo.shell, /<title>Inicio · Empresa Ejemplo NEXO<\/title>/);
-  // El mismo script con otro nombre es otro fichero: una caché del nombre anterior no puede servirlo.
+  // The same script with another name is another file: a cache of the earlier name cannot serve it.
   const version = html => html.match(/"\/chrome\.js\?v=([0-9a-f]+)"/)?.[1];
   assert.ok(version(pages.OikSys.shell) && version(pages.Nexo.shell));
   assert.notEqual(version(pages.OikSys.shell), version(pages.Nexo.shell));

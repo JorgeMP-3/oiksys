@@ -50,7 +50,7 @@ test("Bienvenida: CLS ≤0,01 con sesión tardía, cada rol, tamaño y tema", { 
       await page.waitForFunction(() => document.querySelector("[data-user-name]")?.textContent === "Persona de demostración");
       await page.waitForTimeout(600);
       const shifts = await page.evaluate(() => window.layoutShifts);
-      // Ventanas CLS: hasta 5 s, separadas por 1 s sin desplazamientos.
+      // CLS windows: up to 5 s, separated by 1 s with no shifts.
       let score = 0, value = 0, first = 0, last = -Infinity;
       for (const shift of shifts) {
         if (shift.time - last > 1000 || shift.time - first > 5000) { value = 0; first = shift.time; }

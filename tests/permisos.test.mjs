@@ -25,7 +25,7 @@ async function setup(t) {
   for (const [id, role] of [[PAID, "paid"], [ADMIN2, "management"]])
     await db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [id, role, OWNER]);
   const store = new PermisosStore(db, matrix, roles, () => 1000);
-  // authorized: el rol vigente del actor, como hace currentActor en el servidor.
+  // authorized: the actor's role in force, as currentActor does in the server.
   const as = actor => tx => roles.effective({ id: actor.id, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const put = (actor, version, changes) => store.update(actor, { version, changes }, as(actor));
   return { db, roles, store, put };
@@ -95,7 +95,7 @@ test("permisos: resolución persona > rol > denegar, invitados y bajas fuera", a
   assert.deepEqual(await store.check(PAID, "anuncios", "borrar", C1), { permitido: false, fuente: "ninguna" }, "editar no implica borrar");
   assert.deepEqual(await store.check(OTHER, "anuncios", "leer", C1), { permitido: false, fuente: "ninguna" }, "sin rol, sin plantilla");
 
-  // La excepción sustituye a la plantilla: dar más, quitar con [].
+  // The exception replaces the template: give more, remove with [].
   assert.equal((await put(owner, 3, [
     { kind: "persona", user_id: PAID, app: "anuncios", action: "editar", clients: [C1, C2] },
     { kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: [] },
@@ -120,7 +120,7 @@ test("permisos: resolución persona > rol > denegar, invitados y bajas fuera", a
   await db.run("INSERT INTO oiksys_users VALUES ($1, $2, 'disabled', 0)", ["99999999-9999-4999-8999-999999999999", PAID]);
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: false, fuente: "ninguna" }, "dada de baja");
 
-  // Filas que ya no valen no conceden.
+  // Rows that are no longer valid grant nothing.
   await db.run("INSERT INTO permisos_rol VALUES ('agile', 'grapheus', 'leer', '\"*\"', $1, 0), ('agile', 'anuncios', 'leer', '[\"roto\"]', $1, 0)", [OWNER]);
   assert.deepEqual((await store.templates()).agile, undefined);
 });
@@ -129,9 +129,9 @@ test("permisos: una excepción ilegible deniega, no cae al rol, se ve en el pane
   const { db, store, put } = await setup(t);
   assert.equal((await put(owner, 0, [{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }])).status, 200);
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: true, fuente: "rol" });
-  // La tabla ya no admite lo que no es "*" ni una lista…
+  // The table no longer admits what is neither "*" nor a list…
   await assert.rejects(db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', 'roto', $2, 0)", [PAID, OWNER]));
-  // …pero una lista que el BFF no entiende (p. ej. tras una migración) sigue siendo una excepción presente.
+  // …but a list that the BFF does not understand (for example after a migration) is still a present exception.
   await db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', '[\"no-es-un-id\"]', $2, 0)", [PAID, OWNER]);
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: false, fuente: "persona" }, "deniega, no vale la plantilla");
   assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: false, fuente: "persona" });
@@ -139,7 +139,7 @@ test("permisos: una excepción ilegible deniega, no cae al rol, se ve en el pane
   const read = (await store.read(owner)).body;
   assert.deepEqual(read.invalid, [{ user_id: PAID, app: "anuncios", action: "leer" }]);
   assert.deepEqual(read.exceptions[PAID].anuncios.leer, []);
-  // Reparar: pedir lo mismo que hoy deniega ([]) la reescribe; null la borra y vuelve la plantilla.
+  // Repair: asking for the same as it denies today ([]) rewrites it; null deletes it and the template returns.
   assert.deepEqual((await put(owner, 1, [{ kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: [] }])).body, { version: 2 });
   assert.equal((await db.query("SELECT clients FROM permisos_persona WHERE user_id=$1", [PAID]))[0].clients, "[]");
   assert.deepEqual((await store.read(owner)).body.invalid, []);
@@ -178,7 +178,7 @@ test("permisos: el PUT valida, versiona, audita y no deja que nadie se dé permi
   assert.deepEqual((await put(owner, 0, [one])).body, { error: "version_conflict", version: 1 });
   assert.deepEqual((await put(owner, 1, [one])).body, { version: 1 }, "sin cambio efectivo no hay auditoría");
 
-  // management administra (administran.roles de fábrica) pero no es propietario.
+  // management administers (administran.roles by default) but is not an owner.
   const manager = { id: ADMIN2, is_owner: false, role: "management", can_manage_roles: true };
   assert.deepEqual((await put(manager, 1, [{ kind: "persona", user_id: ADMIN2, app: "crm", action: "leer", clients: "*" }])).body, { error: "own_permissions" });
   assert.deepEqual((await put(manager, 1, [{ ...one, role: "management" }])).body, { error: "own_permissions" });
@@ -237,7 +237,7 @@ test("permisos: API de servicio, con credencial, solo sus apps, ETag y 304", asy
   assert.equal(noApps.status, 403);
   assert.deepEqual(await noApps.json(), { error: { code: 'app_forbidden' } });
 
-  // Un cambio cambia el ETag.
+  // A change changes the ETag.
   await put(owner, 2, [{ kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: [] }]);
   const after = await get(`/internal/permisos/v1/personas/${PAID}`, tokens.mcp, { "if-none-match": etag });
   assert.equal(after.status, 200); assert.notEqual(after.headers.get("etag"), etag);
@@ -276,8 +276,8 @@ test("permisos: sin el peer del proxy o sin credenciales configuradas, la API de
     assert.throws(() => parseServices(bad), undefined, bad);
 });
 
-// M2 (#328): la siembra deja por adelantado las excepciones de quien está vinculado a Plane en el
-// login propio y aún no ha entrado (sin fila en identities). No le valen hasta que entra como equipo.
+// The exceptions of whoever is linked to Plane in the own login and has not come in yet (no row in identities) can be
+// given in advance (#328). They are worth nothing until they come in as team.
 test("permisos: excepciones por adelantado para quien está vinculado y aún no ha entrado; no valen hasta que entra", async t => {
   const { db, roles, store, put } = await setup(t);
   const LINKED = "00000000-0000-4000-8000-0000000000a1", OFF = "00000000-0000-4000-8000-0000000000a2",
@@ -289,38 +289,39 @@ test("permisos: excepciones por adelantado para quien está vinculado y aún no 
     await db.run("INSERT INTO oiksys_users VALUES ($1, $2, $3, 0)", [id, plane, status]);
   const seed = user_id => [{ kind: "persona", user_id, app: "mcp", action: "leer", clients: "*" },
     { kind: "persona", user_id, app: "plane", action: "leer", clients: [C1] }];
-  // Una baja, quien no tiene Plane, quien no está en el login propio y un invitado que ya entró siguen siendo 400. Y
-  // quien tiene su id de OikSys distinto de su UUID de Plane (crear + vincular): al entrar con Plane no le llegaría.
+  // A deactivated person, whoever has no Plane, whoever is not in the own login and a guest who already came in are
+  // still 400. And whoever has an OikSys id that differs from their Plane UUID (create + link): on coming in with Plane
+  // it would not reach them.
   for (const id of [OFF, NOPLANE, "00000000-0000-4000-8000-0000000000ff", GUEST, DISTINTO])
     assert.deepEqual((await put(owner, 0, seed(id))).body, { error: "invalid_permissions" }, id);
   assert.deepEqual((await put(owner, 0, seed(LINKED))).body, { version: 2 }, "vinculada y sin entrar: se guarda y se audita");
   assert.deepEqual((await put(owner, 2, seed(GUEST2))).body, { version: 4 });
   assert.deepEqual((await store.read(owner)).body.exceptions[LINKED], { mcp: { leer: "*" }, plane: { leer: [C1] } });
-  // Antes de entrar no le vale nada: sin identities es una persona desconocida.
+  // Before coming in it is worth nothing: with no identities they are an unknown person.
   assert.equal(await store.person(LINKED), null);
   assert.deepEqual(await store.check(LINKED, "mcp", "leer"), { permitido: false, fuente: "ninguna" });
-  // Entra como equipo (roles.seen al conectar Plane): las excepciones valen solas, sin rol.
+  // They come in as team (roles.seen on connecting Plane): the exceptions become valid by themselves, with no role.
   await roles.seen({ id: LINKED, display_name: "Sembrada antes", is_guest: false });
   assert.deepEqual(await store.check(LINKED, "mcp", "leer"), { permitido: true, fuente: "persona" });
   assert.deepEqual(await store.check(LINKED, "plane", "leer", C1), { permitido: true, fuente: "persona" });
   assert.deepEqual(await store.check(LINKED, "plane", "leer", C2), { permitido: false, fuente: "persona" });
-  // Entra como invitado: cliente, sin permisos, aunque tenga excepciones guardadas.
+  // They come in as a guest: client, with no permissions, even with saved exceptions.
   await roles.seen({ id: GUEST2, display_name: "Invitada", is_guest: true });
   assert.deepEqual(await store.check(GUEST2, "mcp", "leer"), { permitido: false, fuente: "ninguna" });
   assert.deepEqual((await store.person(GUEST2)).permisos, {});
-  // Y lo sembrado se borra al entrar como invitada, con su línea de auditoría: no queda latente (NO APTO 3 de cx4).
+  // And what was given in advance is deleted on coming in as a guest, with its audit line: it does not stay latent.
   assert.equal((await store.read(owner)).body.exceptions[GUEST2], undefined);
   assert.deepEqual(await db.query(`SELECT actor_id, target_id, app, action, new_clients FROM permisos_audit
     WHERE actor_id='bff:alta-invitada' ORDER BY app, action`), [
     { actor_id: "bff:alta-invitada", target_id: GUEST2, app: "mcp", action: "leer", new_clients: null },
     { actor_id: "bff:alta-invitada", target_id: GUEST2, app: "plane", action: "leer", new_clients: null }]);
-  // Y si la dan de baja después, tampoco.
+  // And if they are deactivated later, no either.
   await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [LINKED]);
   assert.equal(await store.person(LINKED), null);
 });
 
-// NO APTO 3 de cx4 a #524 (4931477), con su reproducción: lo sembrado a quien después entró como invitada se tiene que
-// poder retirar (clients: null), y la vuelta de la siembra usa ese PUT. Retirar vale siempre; conceder, no.
+// What was given in advance to somebody who then came in as a guest has to be able to be withdrawn (clients: null), and
+// undoing the advance uses that PUT (#524). Withdrawing is always valid; granting, no.
 test("cx4: rollback of preseeded guest", async t => {
   const { db, store, put } = await setup(t);
   const id = "00000000-0000-4000-8000-0000000000a4";
@@ -341,20 +342,21 @@ test("permisos: retirar vale para cualquiera y no concede nada; lo sembrado no r
   const SEED = "00000000-0000-4000-8000-0000000000a6", DISTINTO = "00000000-0000-4000-8000-0000000000a7";
   await db.run("INSERT INTO oiksys_users VALUES ($1, $1, 'active', 0), ($2, '00000000-0000-4000-8000-0000000000b7', 'active', 0)", [SEED, DISTINTO]);
   const retire = user_id => ({ kind: "persona", user_id, app: "mcp", action: "leer", clients: null });
-  // Sin nada que retirar, 200 sin cambio ni auditoría: invitada, ids distintos, sin login propio o desconocida.
+  // With nothing to withdraw, 200 with no change or audit: guest, different ids, with no own login or unknown.
   for (const id of [GUEST, DISTINTO, "00000000-0000-4000-8000-0000000000ff"])
     assert.deepEqual((await put(owner, 0, [retire(id)])).body, { version: 0 }, id);
   assert.deepEqual((await put(owner, 0, [{ ...retire(SEED), clients: "*" }])).body, { version: 1 });
-  // Entra como invitada: se borra; si después Plane la hace miembro, no le vuelve nada sin una concesión nueva.
+  // They come in as a guest: it is deleted; if Plane makes them a member later, nothing returns to them without a new
+  // grant.
   await roles.seen({ id: SEED, display_name: "Invitada", is_guest: true });
   assert.deepEqual((await put(owner, await store.version(), [retire(SEED)])).body, { version: 2 }, "ya no había nada");
   await roles.seen({ id: SEED, display_name: "Ahora equipo", is_guest: false });
   assert.deepEqual(await store.check(SEED, "mcp", "leer"), { permitido: false, fuente: "ninguna" });
 });
 
-// NO APTO 4 de cx4 a #524 (8304d53): la retirada de lo sembrado a la invitada y un PUT van en fila por el candado de
-// permisos, y la retirada sube la versión: el PUT con la versión de antes da 409, aunque sea para otra persona. Con
-// OIKSYS_TEST_PG_URL corre con conexiones reales; sin el candado en roles.seen, ese PUT confirmaría (200).
+// Withdrawing from the guest what was given in advance and a PUT queue on the permissions lock, and the withdrawal
+// raises the version: the PUT with the earlier version gives 409, even if it is for another person (#524). With
+// OIKSYS_TEST_PG_URL it runs with real connections; without the lock in roles.seen, that PUT would confirm (200).
 test("permisos: la retirada de la invitada y un PUT van en fila; el PUT con la versión vieja da 409", async t => {
   const { db, roles, store, put } = await setup(t);
   const SEED = "00000000-0000-4000-8000-0000000000a8";
@@ -365,7 +367,7 @@ test("permisos: la retirada de la invitada y un PUT van en fila; el PUT con la v
   const original = store.retirarLatentes.bind(store);
   store.retirarLatentes = async (tx, id) => { entered(); await gate; return original(tx, id); };
   const seen = roles.seen({ id: SEED, display_name: "Invitada", is_guest: true });
-  await inside;   // la retirada ya tiene el candado y aún no ha escrito
+  await inside;   // the withdrawal already has the lock and has not written yet
   const stale = put(owner, 1, [{ kind: "persona", user_id: PAID, app: "mcp", action: "leer", clients: "*" }]);
   await new Promise(r => setTimeout(r, 300));
   release();

@@ -148,6 +148,9 @@ body.ox .nx-more summary:focus-visible { outline-color: var(--ox-focus); }
    rows do not: the width of the lines inside something that fits its text, and the shape of what in the rows is an
    image or a control. */
 body.ox .nx-mold :is(.ox-kpi, .nx-notice) { justify-items: stretch; }
+/* The rows of a mould do not share out the spare height: painted halfway through a notice, its text would rise when the
+   rest of it arrives. */
+body.ox .nx-mold .nx-notice { align-content: start; }
 /* The mould does not come in with motion (nexo-ui.css makes the cards rise): the first paint and the mould of the block
    are the same shape, and changing one for the other must not be noticed. The real cards do come in. */
 body.ox .nx-mold :is(.nx-notice-grid, .nx-tasks) > li { animation: none; }

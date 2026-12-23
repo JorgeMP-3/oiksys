@@ -82,7 +82,7 @@ test("personas (#225, R2 de cx4): solo plane_unavailable enseña OikSys; 401, 40
   }
   assert.match(peopleView(ours, err(403, "forbidden")).note, /quien administra/);
   for (const status of [401, 403, 503]) assert.equal(peopleView(err(status), err(424, "plane_unavailable")).rows, null, "sin OikSys no hay respaldo");
-  // NO APTO de #655: OikSys vacío y Plane caído no es «nadie»: el panel lo enseña como error, con Reintentar.
+  // OikSys empty and Plane down is not «nobody»: the panel shows it as an error, with Reintentar (#655).
   const vacio = peopleView({ status: 200, body: { schema_version: "oiksys.people.v1", users: [] } }, err(424, "plane_unavailable"));
   assert.deepEqual(vacio.rows, []); assert.equal(vacio.planeDown, true);
 });

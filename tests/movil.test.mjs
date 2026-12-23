@@ -1,4 +1,4 @@
-// PWA y vista /movil/ (#144): manifiesto por nombre, CSP y lo que el service worker guarda y lo que no.
+// PWA and the view /movil/ (#144): manifest by name, CSP and what the service worker keeps and does not keep.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -42,7 +42,7 @@ test("la CSP admite el worker y el manifiesto del propio origen", async t => {
   assert.match(sw.headers.get("content-type"), /^text\/javascript/);
 });
 
-// El service worker en una caja: caches, fetch y eventos falsos, sin navegador.
+// The service worker in a box: fake caches, fetch and events, with no browser.
 async function worker(scope = "https://oiksys.example/") {
   const stores = new Map(), listeners = {}, network = [];
   const store = name => {

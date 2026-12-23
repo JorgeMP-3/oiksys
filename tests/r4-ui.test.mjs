@@ -30,18 +30,18 @@ test('R4: vacío visible y Jev no disponible conservan significado y preferencia
   assert.equal(await page.locator('[data-panel-block="ready"]').isVisible(),true);
   assert.match(await page.locator('[data-panel-block="ready"]').textContent(),/No hay piezas/);
   assert.equal(await page.locator('[data-profile-status]').textContent(),'');assert.equal(writes,0);
-  // Seleccionar el tema ya activo no debe simular un guardado al entrar.
+  // Selecting the theme already active must not simulate a saving on coming in.
   await openProfile(page);await page.locator('[data-shell-theme]').selectOption('light');await page.evaluate(()=>new Promise(requestAnimationFrame));
   assert.equal(writes,0);
   await page.locator('[data-shell-theme]').selectOption('dark');await page.getByText('Preferencias guardadas.',{exact:true}).waitFor();
   // «Tu vista» guarda sin cerrar Mi perfil (#421).
   assert.equal(await page.locator('[data-profile-dialog]').isVisible(),true);await closeProfile(page);
-  // El cambio de vista llega con hashchange: se espera a la vista antes de leer el estado.
+  // The change of view arrives with hashchange: the view is waited for before reading the state.
   await go(page,'nav [data-section="studio"]');await page.waitForFunction(()=>!document.querySelector('[data-view="studio"]').hidden);assert.equal(await page.locator('[data-profile-status]').textContent(),'');
   await go(page,'nav [data-section="paid"]');
   profile={...profile,block_order:['today']};await page.reload();await page.locator('[data-profile-open]').waitFor({state:'visible'});
   assert.equal(await page.locator('[data-panel-block="alerts"]').isVisible(),false);
-  // Workspace distinto del build: los enlaces siguen solo la sesión verificada.
+  // A workspace that differs from the build's: the links follow only the verified session.
   await page.route('**/auth/session',route=>route.fulfill({json:{authenticated:true,workspace:{slug:'otro-espacio'},csrf_token:'synthetic',user:{id:'00000000-0000-4000-8000-000000000001',role:'admin',projects:[]}}}));
   await page.route('**/api/sections/today',route=>route.fulfill({json:{today:{items:[{name:'Pieza del espacio verificado',href:'/otro-espacio/browse/TEST-1/'},{name:'Pieza de otro espacio',href:'/ejemplo/browse/TEST-2/'}],total:2,error:null}}}));
   await page.goto(origin+'/shell/#home');await page.reload();await page.getByText('Pieza del espacio verificado',{exact:true}).waitFor();
@@ -53,7 +53,7 @@ test('R4: vacío visible y Jev no disponible conservan significado y preferencia
   await page.route('**/api/sections/today',route=>route.fulfill({json:{today:{items:[],total:0,error:{code:'unavailable'}}}}));
   await page.reload();await page.waitForFunction(()=>document.querySelector('[data-panel-block="today"]').dataset.state==='error');
   assert.match(await page.locator('[data-panel-block="today"]').textContent(),/no está disponible/);
-  // Inicio precarga Estudio para sus avisos: el 403 se pone antes de cargar, como lo vería la persona.
+  // Inicio loads Estudio in advance for its notices: the 403 is put before loading, as the person would see it.
   await page.route('**/api/sections/studio',route=>route.fulfill({status:403,json:{error:{code:'insufficient_permission'}}}));
   await page.reload();await page.waitForFunction(()=>document.querySelector('[data-panel-block="today"]').dataset.state==='error');
   await go(page,'nav [data-section="studio"]');await page.getByText('Plane no te permite consultar esta sección. Pide acceso al responsable de tu proyecto.',{exact:true}).waitFor();

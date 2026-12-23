@@ -1,4 +1,4 @@
-// Navegador real contra el BFF, con sesiones y /nexo/me sintéticos. Sin datos vivos.
+// A real browser against the BFF, with synthetic sessions and /nexo/me. No live data.
 import { openMenu, openProfile, closeFirstProfile } from "../test-support/menu.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -48,7 +48,7 @@ async function setup(t, viewport) {
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport });
   await context.addCookies([{ name: "__Host-nexo", value: session.cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
-  // Proxy local del origen de despliegue: conserva cookie Secure, CSP y Origin de logout.
+  // Local proxy of the deployment origin: it keeps the Secure cookie, the CSP and the Origin of logout.
   await context.route(PUBLIC_ORIGIN + "/**", async route => {
     const request = route.request(), url = new URL(request.url());
     const response = await fetch(origin + url.pathname + url.search, { method: request.method(),
@@ -81,7 +81,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     assert.equal(await page.locator("[data-session-error]").isVisible(), false);
     assert.doesNotMatch(await page.locator("body").innerText(), /Departamentos|Aplicaciones|Noticias|Resultados|Paid Media|Mi perfil|Confirmar roles/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "sin desbordamiento en móvil");
-    // Los atajos y marcadores antiguos tampoco abren el menú del equipo.
+    // The old shortcuts and bookmarks do not open the team's menu either.
     await page.keyboard.press("Control+k");
     assert.equal(await page.getByRole("dialog").count(), 0);
     for (const path of ["/shell/#results", "/noticias/", "/aplicaciones/", "/guias/"]) {
@@ -107,13 +107,13 @@ test("Tu proyecto: sin proyectos y sesión caducada; miembro conserva menú y vi
   await page.goto(PUBLIC_ORIGIN + "/");
   await page.getByText("Todavía no tienes proyectos compartidos en Plane.", { exact: true }).waitFor();
   assert.equal(await page.locator("[data-client-projects] a").count(), 0);
-  // Clientes apagados desde el panel (#205): el aviso, sin proyectos, y la salida sigue disponible.
+  // Clients switched off from the panel (#205): the notice, with no projects, and the way out is still available.
   await page.route("**/auth/session", route => route.fulfill({ json: { authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "csrf",
     client_access: false, plane_connected: true, plane_connectable: true, user: { id, display_name: "Persona invitada", is_guest: true, projects: [] } } }));
   await page.reload();
   await page.getByText(/Tu acceso a .+ no está activo ahora/).waitFor();
   assert.equal(await page.locator("[data-logout]").isDisabled(), false);
-  // Solo el aviso y la salida (R2 de cx4, #235): ni presentación de proyectos, ni guías, ni «Conectar Plane».
+  // Only the notice and the way out (#235): no presentation of projects, no guides, no «Conectar Plane».
   for (const selector of ["#tu-proyecto", "#guias", "[data-plane-connect]"]) assert.equal(await page.locator(selector).isVisible(), false, selector);
   await page.unroute("**/auth/session");
   // Someone who has never entered through Plane is not a known client yet (#1436): only «Termina de entrar», with its button.
@@ -126,7 +126,7 @@ test("Tu proyecto: sin proyectos y sesión caducada; miembro conserva menú y vi
   await page.unroute("**/auth/session");
   await page.reload();
   await page.getByText("Todavía no tienes proyectos compartidos en Plane.", { exact: true }).waitFor();
-  // Caduca después de recibir el HTML, durante la consulta de sesión del cliente.
+  // It expires after the HTML is received, during the client's session request.
   await page.route("**/auth/session", async route => { f.state.unavailable = true; await route.fallback(); });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("[data-session-error]").waitFor({ state: "visible" });

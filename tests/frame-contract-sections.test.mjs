@@ -39,7 +39,7 @@ async function fixture(t) {
   }};
   let server;
   async function start(){server=createBffServer(config,options);server.listen(0,"127.0.0.1");await once(server,"listening");}
-  // Otra instancia con la misma base, clave y volumen de Webs (bff-a y bff-b).
+  // Another instance with the same database, key and volume of Webs (bff-a and bff-b).
   async function instance(){const other=createBffServer(config,options);other.listen(0,"127.0.0.1");await once(other,"listening");t.after(()=>new Promise(resolve=>other.close(resolve)));return other;}
   async function stop(){await new Promise(resolve=>server.close(resolve));}
   await start();t.after(stop);

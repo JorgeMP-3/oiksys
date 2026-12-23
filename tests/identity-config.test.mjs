@@ -21,7 +21,7 @@ test('identity rejects shared peers across purposes after IPv4/IPv6 normalizatio
     { ...peers, anuncios: ['::ffff:127.0.0.1'] },
     { ...peers, anuncios: ['0:0:0:0:0:0:0:1'] },
     { ...peers, anuncios: ['2001:db8::abcd'], tableros: ['2001:0db8:0:0:0:0:0:ABCD'] },
-    { ...peers, proxy: ['proxy'], anuncios: ['proxy'] },                     // P2: también los nombres
+    { ...peers, proxy: ['proxy'], anuncios: ['proxy'] },                     // The names too
   ];
   for (const overlap of cases) {
     await assert.rejects(loadIdentityConfig({
@@ -64,7 +64,7 @@ test('configured identity requires explicit peers for every purpose and signs on
   await assert.rejects(loadIdentityConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: undefined }));
 });
 
-// P2 (#164): los módulos llaman a /me por el listener interno del proxy, que pone X-Oiksys-Peer.
+// The modules call /me through the internal listener of the proxy, which puts X-Oiksys-Peer (#164).
 const req = (socket, peer) => ({ socket: { remoteAddress: socket }, headers: peer === undefined ? {} : { 'x-oiksys-peer': peer } });
 const dns = table => async name => { if (!table[name]) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }); return table[name].map(address => ({ address })); };
 
@@ -89,7 +89,7 @@ test('P2: nombres de contenedor por DNS de Docker con caché corta, y fallo cerr
   const before = calls;
   assert.equal(await check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), true);
   assert.equal(calls, before, 'dentro del plazo no vuelve a preguntar al DNS');
-  // Cambio de ranura: anuncios-a se para y arranca anuncios-b con otra IP.
+  // Change of slot: anuncios-a stops and anuncios-b starts with another IP.
   table['anuncios-b'] = ['10.0.0.6']; delete table['anuncios-a']; clock += 6_000;
   assert.equal(await check(req('10.0.0.2', '10.0.0.6'), 'anuncios'), true, 'tras la caché, se ve la ranura nueva');
   await assert.rejects(check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), error => error.status === 503, 'IP vieja: no coincide y un nombre no resuelve → 503, nunca permite');

@@ -1,4 +1,5 @@
-// Cliente OIDC, flujo y mapa de identidad (#153) contra un IdP sintético en proceso: firma RS256 real.
+// OIDC client, flow and identity map (#153) against a synthetic identity provider in the same process: real RS256
+// signature.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -10,7 +11,7 @@ import { startLogin, finishLogin } from "../src/auth-oidc/flow.mjs";
 import { IdentityMap, IdentityError } from "../src/auth-oidc/identity-map.mjs";
 
 const ISSUER = "https://id.oiksys.test/application/o/oiksys-app/";
-// resolve() da además la generación del vínculo (#446); aquí solo se compara la persona.
+// resolve() also gives the generation of the link (#446); here only the person is compared.
 const link = found => found && (assert.match(found.generation, /^[0-9a-f-]{36}$/), { id: found.id, plane_user_id: found.plane_user_id });
 const CALLBACK = "https://app.oiksys.test/auth/oidc/callback";
 const SECRET = "synthetic-" + "s".repeat(48);
@@ -53,7 +54,7 @@ async function idp(t) {
   server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => close(server));
   const client = new OidcClient({ secret: SECRET, issuer: ISSUER, redirectUri: CALLBACK,
     internalOrigin: `http://127.0.0.1:${server.address().port}` });
-  // Lo que haría Authentik tras entrar: un código ligado al challenge y al nonce de la petición.
+  // What Authentik would do after signing in: a code bound to the challenge and the nonce of the request.
   const authorize = location => {
     const params = new URL(location).searchParams, code = "code-" + state.codes.size + "-" + Math.random().toString(36).slice(2);
     state.codes.set(code, { challenge: params.get("code_challenge"), nonce: params.get("nonce") });
@@ -96,7 +97,7 @@ test("el callback falso, repetido, caducado o de otro issuer no llega al canje",
     new URLSearchParams([["code", good.get("code")], ["state", flow.state], ["state", flow.state]]),
     new URLSearchParams({ code: good.get("code"), state: flow.state, iss: "https://otro.test/" }),
   ];
-  // Mismo número de caracteres que el state real, más bytes: antes daba RangeError (revisión de #156).
+  // The same number of characters as the real state, more bytes: it used to give a RangeError (#156).
   variants.push(new URLSearchParams({ code: good.get("code"), state: "é".repeat(flow.state.length) }));
   for (const params of variants) await rejects(finishLogin(client, flow, params), "invalid_callback");
   await rejects(finishLogin(client, { ...flow, expires: Date.now() - 1 }, good), "invalid_callback");
@@ -208,7 +209,7 @@ test("mapa: quien existe en Plane conserva su UUID; el vínculo es idempotente y
   await fails(() => m.linkPlaneUser(ISSUER, SUB, other, ADMIN), "identity_taken");
   await fails(() => m.linkPlaneUser(ISSUER, "otro-sub", PLANE, ADMIN), "user_has_identity");
   assert.equal((await m.db.query("SELECT COUNT(*)::int AS n FROM oiksys_users"))[0].n, 1, "el fallo no deja una persona a medias");
-  // Otro IdP (otro issuer) sí puede enlazar a la misma persona.
+  // Another identity provider (another issuer) can link the same person.
   assert.equal((await m.linkPlaneUser("https://otro.oiksys.test/", "x", PLANE, ADMIN)).created, true);
   await fails(() => m.linkPlaneUser(ISSUER, SUB, PLANE, "no-uuid"), "invalid_actor");
 });
@@ -238,7 +239,8 @@ test("mapa: adoptar registra la ejecución; repetir en la misma es idempotente y
   assert.deepEqual(await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), { id: PLANE, adopted: true });
   assert.deepEqual(await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), { id: PLANE, adopted: false }, "reintento tras respuesta perdida");
   await fails(() => m.adopt(ISSUER, SUB, PLANE, "otra-ejecucion", ADMIN), "preexisting");
-  // Enlazado antes por otra vía (otro admin, entre el preflight y el POST): la adopción no lo hace suyo.
+  // Linked before by another way (another administrator, between the preflight and the POST): the adoption does not
+  // make it its own.
   await m.linkPlaneUser(ISSUER, "previo", other, ADMIN);
   await fails(() => m.adopt(ISSUER, "previo", other, RUN, ADMIN), "preexisting");
   await fails(() => m.adopt(ISSUER, "nuevo-sub", other, RUN, ADMIN), "preexisting");
@@ -248,12 +250,12 @@ test("mapa: adoptar registra la ejecución; repetir en la misma es idempotente y
 test("mapa: deshacer la adopción solo toca lo que creó esa ejecución, todo o nada", async t => {
   const m = await map(t), other = "00000000-0000-4000-8000-000000000002", RUN = "20261030T120000Z";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
-  // Reproducción de cx4: un vínculo previo, «enlazado» otra vez, no se retira ni se desactiva.
+  // An earlier link, «linked» again, is not withdrawn or deactivated.
   await m.linkPlaneUser(ISSUER, "previo", other, ADMIN);
   assert.equal((await m.linkPlaneUser(ISSUER, "previo", other, ADMIN)).created, false);
   await fails(() => m.undoAdoption(ISSUER, "previo", other, RUN, ADMIN), "not_adopted");
   assert.deepEqual(link(await m.resolve(ISSUER, "previo")), { id: other, plane_user_id: other }, "el previo sigue");
-  // Otra ejecución, otro sub o una persona con otro login tampoco.
+  // Nor with another run, another sub or a person with another login.
   await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, "otra-ejecucion", ADMIN), "not_adopted");
   await fails(() => m.undoAdoption(ISSUER, "otro", PLANE, RUN, ADMIN), "not_adopted");
   await m.linkPlaneUser("https://otro.oiksys.test/", "x", PLANE, ADMIN);
@@ -275,17 +277,17 @@ test("mapa: retirar con la persona y la generación leídas no quita el login a 
   const seen = await read();
   assert.match(seen.generation, /^[0-9a-f-]{36}$/, "la lista da la generación del vínculo");
   const order = { issuer: ISSUER, subject: SUB, user_id: seen.id, generation: seen.generation };
-  // Intercalación: otra administradora retira ese login y lo enlaza a una propietaria antes de que llegue la orden.
+  // Interleaving: another administrator withdraws that login and links it to an owner before the order arrives.
   await m.unlink(ISSUER, SUB, ADMIN);
   await m.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   assert.equal(await m.administer("retirar", order, ADMIN, ok), false, "la orden vieja no cambia nada");
   assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: OWNER, plane_user_id: OWNER }, "la propietaria conserva su login");
-  // Recreado para la misma persona: otra generación, tampoco.
+  // Created again for the same person: another generation, so no either.
   await m.unlink(ISSUER, SUB, ADMIN);
   await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   assert.equal(await m.administer("retirar", order, ADMIN, ok), false);
   assert.equal((await m.resolve(ISSUER, SUB)).id, PLANE);
-  // Con lo que hay ahora, sí; y solo eso queda en la auditoría como retirada.
+  // With what there is now, yes; and only that is left in the audit as withdrawn.
   const now = await read();
   assert.equal(await m.administer("retirar", { ...order, generation: now.generation }, ADMIN, ok), true);
   assert.equal(await m.resolve(ISSUER, SUB), null);
@@ -297,7 +299,7 @@ test("mapa: retirar con la persona y la generación leídas no quita el login a 
 test("mapa: retirar el login invalida la adopción; deshacer no toca un vínculo recreado después", async t => {
   const m = await map(t), RUN = "20261030T120000Z";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
-  // Reproducción de cx4: retirar y volver a enlazar la misma pareja a mano es otra generación del vínculo.
+  // Withdrawing and linking the same pair again by hand is another generation of the link.
   await m.unlink(ISSUER, SUB, ADMIN);
   await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, RUN, ADMIN), "not_adopted");
@@ -308,7 +310,7 @@ test("mapa: retirar el login invalida la adopción; deshacer no toca un vínculo
 test("mapa: un BFF anterior que retira y recrea el vínculo (vuelta de ranura) no deja deshacer el nuevo", async t => {
   const m = await map(t), RUN = "20261030T120000Z";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
-  // Reproducción de cx4: el BFF de main no conoce oiksys_adoptions; retira y enlaza con sus sentencias de siempre.
+  // An older BFF does not know oiksys_adoptions; it withdraws and links with its usual statements.
   await m.db.query("DELETE FROM oiksys_identities WHERE issuer = $1 AND subject = $2", [ISSUER, SUB]);
   await m.db.query("INSERT INTO oiksys_identities VALUES ($1, $2, $3, $4, NULL)", [ISSUER, SUB, PLANE, Date.now()]);
   await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, RUN, ADMIN), "not_adopted");
@@ -319,12 +321,12 @@ test("mapa: un BFF anterior que retira y recrea el vínculo (vuelta de ranura) n
 test("mapa: la procedencia es de un issuer y una persona activa; otro issuer o una baja no la heredan", async t => {
   const m = await map(t), RUN = "20261030T120000Z", OTHER = "https://otro.oiksys.test/";
   await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN);
-  // Reproducción de cx4: retirar el login del issuer A y enlazar el mismo sub con el issuer B.
+  // Withdrawing the login of issuer A and linking the same sub with issuer B.
   await m.unlink(ISSUER, SUB, ADMIN);
   await m.linkPlaneUser(OTHER, SUB, PLANE, ADMIN);
   await fails(() => m.undoAdoption(OTHER, SUB, PLANE, RUN, ADMIN), "not_adopted");
   await fails(() => m.adopt(OTHER, SUB, PLANE, RUN, ADMIN), "preexisting");
-  // Reintento con la persona dada de baja: no se toma por hecho.
+  // A retry with the person deactivated: it is not taken as done.
   const n = await map(t), p2 = "00000000-0000-4000-8000-000000000005";
   await n.adopt(ISSUER, "s5", p2, RUN, ADMIN);
   await n.setStatus(p2, "disabled", ADMIN);

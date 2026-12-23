@@ -1,6 +1,5 @@
-// Prueba optativa: PROFILE_BROWSER_MODULE=/ruta/playwright/index.mjs node --test tests/profile-guardado-ui.test.mjs
-// Guardado de «Tu vista» dentro del diálogo «Mi perfil» (#421, NO APTO de la revisión de #439):
-// con una respuesta lenta manda la última elección, y un error se dice dentro del diálogo modal.
+// Saving «Tu vista» inside the dialog «Mi perfil» (#421): with a slow answer the last choice wins, and an error is said
+// inside the modal dialog.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -31,7 +30,7 @@ test("Mi perfil: con un guardado lento gana la última elección y el error se d
   await page.route("**/auth/session", route => route.fulfill({ json: { authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "csrf-ui",
     user: { id: userId, display_name: "Alex · Sintético", role: "studio", can_manage_roles: false, projects: [] } } }));
   await page.route("**/api/sections/**", route => route.fulfill({ status: 503, json: { error: "unavailable" } }));
-  // `hold` retiene el próximo PUT hasta `release()`; `fail` responde 503 sin guardar.
+  // `hold` holds back the next PUT until `release()`; `fail` answers 503 without saving.
   const puts = []; let hold = false, fail = false, held, release;
   await page.route("**/api/profile", async route => {
     const req = route.request();
@@ -49,7 +48,7 @@ test("Mi perfil: con un guardado lento gana la última elección y el error se d
   const dialog = page.locator("[data-profile-dialog]"), themeSelect = page.locator("[data-shell-theme]");
   assert.equal(await themeSelect.inputValue(), "light");
 
-  // 1. Oscuro con respuesta lenta y, antes de que llegue, otra vez claro: se guarda y se ve claro.
+  // 1. Dark with a slow answer and, before it arrives, light again: light is saved and seen.
   hold = true;
   const firstHeld = new Promise(resolve => { held = resolve; });
   await themeSelect.selectOption("dark"); await firstHeld;
@@ -64,7 +63,7 @@ test("Mi perfil: con un guardado lento gana la última elección y el error se d
   assert.equal(await page.locator("html").getAttribute("data-theme"), "light", "tema visible: la última elección");
   assert.equal(await themeSelect.inputValue(), "light", "selector: la última elección");
 
-  // 2. El guardado falla con el diálogo abierto: el mensaje está dentro del modal y se ve lo que sigue guardado.
+  // 2. The saving fails with the dialog open: the message is inside the modal and what is still saved is seen.
   fail = true;
   await page.locator("[data-shell-background]").selectOption("warm");
   const message = dialog.getByRole("status").filter({ hasText: "No hemos podido guardar tus preferencias" });
@@ -79,7 +78,7 @@ test("Mi perfil: con un guardado lento gana la última elección y el error se d
   assert.equal(await page.locator("html").getAttribute("data-background"), "neutral", "se ve lo guardado");
   assert.equal(await page.locator("[data-shell-background]").inputValue(), "neutral");
 
-  // 3. Con el diálogo cerrado, el estado vuelve a decirse fuera.
+  // 3. With the dialog closed, the state is said outside again.
   fail = false;
   await page.keyboard.press("Escape"); await dialog.waitFor({ state: "hidden" });
   await page.locator(".theme").click();

@@ -104,7 +104,7 @@ async function fixture(t, { formatApprovalsEnabled = false, staticFiles = {}, id
   };
   const db=await testDb(t), key=randomBytes(32);
   const config={formatApprovalsEnabled,key,secret,ownerIds:[OWNER],matrix,workspace:"demo",websDir:join(temp,"webs"),dist,identity,clientRegistry,mcpConnect,membershipMode, personCacheTtl, homeTiming, ...(tools ? { herramientas: { dir: join(temp, "tools") } } : {})};
-  // Otra instancia con la misma base y la misma clave: lo que serán bff-a y bff-b.
+  // Another instance with the same database and the same key: what bff-a and bff-b will be.
   async function instance() {
     const other=createBffServer(config,{fetchImpl,now:()=>clock,db,timingLog});
     other.listen(0,"127.0.0.1"); await once(other,"listening"); t.after(()=>close(other));
@@ -289,7 +289,7 @@ test("logout response does not wait for a pending revocation",async t=>{
   try {
     const response=f.authenticated(login.cookie,"/auth/logout",{method:"POST",headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":session.csrf_token}});
     await started.promise;
-    // Compara el orden real; un timeout de OAuth tampoco cuenta como respuesta inmediata.
+    // Compares the real order; an OAuth timeout does not count as an immediate answer either.
     const result=await Promise.race([
       response,
       f.server.flushRevocations().then(()=>{throw new Error("revocation finished before logout response");}),
@@ -442,7 +442,7 @@ test("static video: MIME de vídeo y subtítulos, y rangos de bytes para saltar 
   const outside=await f.authenticated(cookie,"/guias/video/x.mp4",{headers:{range:"bytes=99-"}});
   assert.equal(outside.status,416); assert.equal(outside.headers.get("content-range"),"bytes */16"); await outside.arrayBuffer();
   const track=await f.authenticated(cookie,"/guias/video/x.vtt"); assert.equal(track.headers.get("content-type"),"text/vtt; charset=utf-8"); await track.text();
-  // Los vídeos se cachean solo en el navegador de quien ha entrado; conservan la CSP del BFF.
+  // The videos are only cached in the browser of whoever signed in; they keep the CSP of the BFF.
   assert.equal(part.headers.get("cache-control"),"private, max-age=3600, must-revalidate"); assert.ok(part.headers.get("content-security-policy"));
 });
 
@@ -492,14 +492,14 @@ test("Inicio: notificaciones y avisos sin filtros, solo con Inicio, y avisos rec
     for(const invalid of ["mine=1","project_id="+MEMBER,"user_id="+GUEST,"workspace=foreign","cursor_items=x"])
       assert.equal((await f.authenticated(owner.cookie,"/api/sections/"+section+"?"+invalid)).status,400);
     assert.equal(f.calls.filter(call=>call.path===native).length,before,"un filtro rechazado no llega al lector");
-    // El invitado nativo es Cliente: no tiene Inicio.
+    // The native guest is Cliente: they have no Inicio.
     assert.equal((await f.authenticated(guest.cookie,"/api/sections/"+section)).status,403);
   }
   const counts={schema_version:"nexo-avisos.v1",workspace_slug:"demo",inbox:{count:4,more:false},to_review:{count:3,more:false},
     ready_to_publish:{count:1,more:false},alerts:{count:2,more:true},offer_alerts:{state:"unavailable"}};
   f.control.sectionBody=counts;
   assert.deepEqual(await (await f.authenticated(owner.cookie,"/api/sections/notices")).json(),counts);
-  // Administración no ve Estudio ni Paid Media: sus avisos no salen del BFF.
+  // Administración does not see Estudio or Paid Media: their notices do not leave the BFF.
   const ownerSession=await (await f.authenticated(owner.cookie,"/auth/session")).json();
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/roles",{method:"PUT",headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":ownerSession.csrf_token,"content-type":"application/json"},
     body:JSON.stringify({user_id:MEMBER,role:"administration"})})).status,200);
@@ -738,7 +738,7 @@ test("A1: a new login supersedes the previous browser flow without exchanging it
   assert.equal(f.counts.code,0);
 });
 
-// P2 (#164): dos instancias del BFF sobre la misma base y la misma clave, como bff-a y bff-b.
+// Two instances of the BFF on the same database and the same key, like bff-a and bff-b (#164).
 const csrfHeaders = csrf => ({ origin: PUBLIC_ORIGIN, "x-csrf-token": csrf });
 async function on(f, server, cookie, path, options = {}) {
   return fetch(`http://127.0.0.1:${server.address().port}${path}`, { redirect: "manual", ...options, headers: { cookie, ...options.headers } });
@@ -840,7 +840,7 @@ test("ajustes de la plataforma (oiksys.config.v1, #205): Administración adminis
   assert.deepEqual(value("administran.roles"),["admin","management","administration"]);
   assert.equal(value("personas.incluir_clientes"),false);
   assert.ok(!first.settings.find(s=>s.key==="administran.roles").options.some(o=>o.value==="client"),"un cliente nunca administra");
-  // El departamento de Administración da altas y bajas.
+  // The department of Administración activates and deactivates people.
   assert.equal((await send(owner,"/api/admin/roles","PUT",{user_id:MEMBER,role:"administration"})).status,200);
   assert.equal((await me(member)).can_manage_roles,true);
   assert.ok(!(await people(member)).includes(GUEST),"los clientes no salen en el directorio por defecto");
@@ -851,7 +851,7 @@ test("ajustes de la plataforma (oiksys.config.v1, #205): Administración adminis
   for (const values of [{"no.existe":true},{"personas.incluir_clientes":"sí"},{"administran.roles":["client"]},{"administran.roles":["admin","admin"]},{}])
     assert.equal((await send(owner,"/api/admin/config","PUT",{version:1,values})).status,400,JSON.stringify(values));
   assert.equal((await f.authenticated(member.cookie,"/api/admin/config",{method:"PUT",headers:{origin:PUBLIC_ORIGIN,"content-type":"application/json"},body:JSON.stringify({version:1,values:{"personas.incluir_clientes":false}})})).status,403,"sin CSRF");
-  // Quitar a Administración la deja sin panel en la petición siguiente; los propietarios siguen.
+  // Removing Administración leaves it without the panel on the next request; the owners go on.
   assert.equal((await send(member,"/api/admin/config","PUT",{version:1,values:{"administran.roles":["admin"]}})).status,200);
   assert.equal((await me(member)).can_manage_roles,false);
   assert.equal((await f.authenticated(member.cookie,"/api/admin/config")).status,403);
@@ -949,7 +949,7 @@ test("clientes aparte (oiksys.clients.v1, #205): siempre y sin correos para quie
   assert.equal((await f.authenticated(guest.cookie,"/api/profile")).status,200,"antes de apagarlos, el cliente lee lo suyo");
   const files=[["/guias/video/x.mp4",{headers:{range:"bytes=0-3"}}],["/guias/video/x.mp4",{method:"HEAD"}],["/guias/videos.json",{}]];
   for(const [path,options] of files) assert.ok([200,206].includes((await f.authenticated(guest.cookie,path,options)).status),"encendidos: "+path);
-  // Aunque el directorio no incluya clientes (valor por defecto), la pestaña Clientes los ve.
+  // Even if the directory does not include clients (default value), the tab Clientes sees them.
   const list=await f.authenticated(owner.cookie,"/api/admin/clients");
   assert.equal(list.status,200);
   assert.deepEqual(await list.json(),{schema_version:"oiksys.clients.v1",clients:[{id:GUEST,display_name:""}]});
@@ -968,13 +968,14 @@ test("clientes aparte (oiksys.clients.v1, #205): siempre y sin correos para quie
   const team=await (await f.authenticated(member.cookie,"/auth/session")).json();
   assert.equal(team.client_access,true,"el equipo no nota nada");
   assert.notEqual((await f.authenticated(member.cookie,"/api/profile")).status,403);
-  // Ficheros privados (R1 de cx4, #235): el invitado de Plane, 403 en GET, HEAD y Range; el equipo, igual que antes.
+  // Private files (#235): the guest of Plane, 403 on GET, HEAD and Range; the team, the same as before.
   for(const [path,options] of files){
     const response=await f.authenticated(guest.cookie,path,options);
     assert.equal(response.status,403,`invitado ${options.method??"GET"} ${path}`); assert.ok(!(await response.text()).includes("privado"));
     assert.ok([200,206].includes((await f.authenticated(member.cookie,path,options)).status),"equipo: "+path);
   }
-  // Quien entró como equipo y pasa a invitado en Plane ya no lee ni el primer fichero, sin pasar antes por /api/ (R1 de cx4, 2.ª ronda).
+  // Whoever came in as team and becomes a guest in Plane no longer reads even the first file, without going through
+  // /api/ first (#235).
   f.users.set(MEMBER,5);
   for(const [path,options] of files){
     const response=await f.authenticated(member.cookie,path,options);
@@ -988,7 +989,7 @@ test("clientes aparte (oiksys.clients.v1, #205): siempre y sin correos para quie
 test("la baja no cierra una sesión solo de Plane: su alcance es el login propio (#235, R4 de cx4)",async t=>{
   const f=await fixture(t), member=await f.login(MEMBER);
   assert.equal((await f.authenticated(member.cookie,"/auth/session")).status,200);
-  // Lo que deja «Dar de baja» (orden desactivar): la persona de OikSys de ese UUID de Plane, en disabled.
+  // What «Dar de baja» leaves (order `desactivar`): the OikSys person of that Plane UUID, disabled.
   await f.db.run("INSERT INTO oiksys_users (id, plane_user_id, status, created) VALUES ($1, $1, 'disabled', 0)",[MEMBER]);
   assert.equal((await f.authenticated(member.cookie,"/auth/session")).status,200,"sin login propio, la baja no la toca: se corta en Plane");
 });
@@ -1016,7 +1017,7 @@ test("registro (oiksys.audit.v1, oiksys#137): solo lectura, solo para quien admi
   assert.equal(cut.kind,"identidad");
   assert.ok(!JSON.stringify(all).includes("@"),"ni correos ni el subject del login");
 
-  // Por páginas, sin saltos ni repeticiones.
+  // By pages, with no jumps or repetitions.
   const first=await (await f.authenticated(owner.cookie,"/api/admin/audit?limit=2")).json();
   assert.equal(first.entries.length,2); assert.ok(first.next);
   const second=await (await f.authenticated(owner.cookie,"/api/admin/audit?limit=2&before="+encodeURIComponent(first.next))).json();
@@ -1052,18 +1053,18 @@ test("acceso rol×sección (oiksys.access.v1, oiksys#140): solo secciones del BF
   const [entry]=(await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries;
   assert.deepEqual([entry.kind,entry.role,entry.section,entry.before,entry.after,entry.actor.display_name],["acceso","agile","studio","none","full","Propietaria"]);
 
-  // Sin administrar, ni leer ni escribir.
+  // Without administering, neither reading nor writing.
   const memberCsrf=await csrfOf(member.cookie);
   assert.equal((await f.authenticated(member.cookie,"/api/admin/access")).status,403);
   assert.equal((await put(member.cookie,memberCsrf,1,[{role:"paid",section:"studio",level:"none"}])).status,403);
 
-  // Un rol que administra pero no es admin no se cambia su propio acceso; el de otro rol, sí.
+  // A role that administers but is not admin does not change its own access; that of another role, yes.
   assert.equal((await send(owner.cookie,csrf,"/api/admin/roles","PUT",{user_id:MEMBER,role:"administration"})).status,200);
   const own=await put(member.cookie,memberCsrf,1,[{role:"administration",section:"results",level:"full"}]);
   assert.equal(own.status,403); assert.deepEqual(await own.json(),{error:"own_role"});
   assert.equal((await put(member.cookie,memberCsrf,1,[{role:"agile",section:"studio",level:"partial"}])).status,200);
 
-  // Solo las secciones del BFF: los módulos y Administración quedan fijos (alcance acordado con cc1).
+  // Only the sections of the BFF: the modules and Administración stay fixed.
   const fixed=(await (await f.authenticated(owner.cookie,"/api/admin/access")).json()).sections;
   assert.deepEqual(fixed.filter(s=>s.editable).map(s=>s.id),["home","plan","results","studio","paid"]);
   for(const section of ["administration","ads","boards","webs"])
@@ -1097,7 +1098,7 @@ test("permisos (oiksys.permisos.v1, #255): el panel lee y escribe con CSRF, qued
   assert.equal((await f.authenticated(member.cookie,"/api/admin/permisos")).status,403);
   assert.equal((await put(member.cookie,memberCsrf,{version:1,changes:[change]})).status,403);
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/permisos?x=1")).status,400);
-  // Sin credenciales de servicio ni peers, la ruta interna no existe, tampoco con sesión.
+  // With no service credentials or peers, the internal route does not exist, not even with a session.
   for(const cookie of [undefined,owner.cookie])
     assert.equal((await f.request(`/internal/permisos/v1/personas/${MEMBER}`,{headers:{...(cookie?{cookie}:{}),authorization:"Bearer "+"x".repeat(40)}})).status,404);
 });
@@ -1183,7 +1184,7 @@ test("registro (R1 de cx4, #242): una persona creada sin Plane y vinculada despu
   const after=(await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries[0].target;
   assert.deepEqual(before,{id:A,display_name:"Persona Sintética"});
   assert.deepEqual(after,before,"vincular con Plane no cambia el sujeto ni su nombre");
-  // Si el nombre solo se conoce por el UUID de Plane, sale por ahí; el id sigue siendo el auditado.
+  // If the name is only known by the Plane UUID, it comes out through it; the id is still the audited one.
   await f.db.run("INSERT INTO identities VALUES ($1, 'Por Plane', false)",[B]);
   await f.db.run("INSERT INTO oiksys_users (id, plane_user_id, status, created) VALUES ($1, $2, 'active', 0)",[C,"00000000-0000-4000-8000-0000000000d4"]);
   await f.db.run("INSERT INTO identities VALUES ($1, 'Plane de C', false)",["00000000-0000-4000-8000-0000000000d4"]);
@@ -1226,7 +1227,8 @@ test("registro de clientes (oiksys.client-registry.v1, #261): el panel lo edita 
   const links=await (await f.authenticated(owner.cookie,"/api/admin/client-registry/"+client.id+"/plane-links")).json();
   assert.deepEqual(links.links.map(l=>l.project_id),[P]);
   const list=await (await f.authenticated(owner.cookie,"/api/admin/client-registry")).json();
-  // Por dentro: solo desde el peer «proxy» y con la credencial de un servicio que lee el registro; lo mismo que ve el panel.
+  // Inside: only from the peer «proxy» and with the credential of a service that reads the audit; the same as the panel
+  // sees.
   const inner=(headers={},options={})=>f.request("/internal/client-registry/v1/clients",{...options,headers});
   const reader={"x-test-peer":"proxy",authorization:"Bearer token-anuncios-sintetico"};
   assert.equal((await inner()).status,404,"listener público: sin peer proxy");
@@ -1322,7 +1324,7 @@ test("CSP: informes públicos acotados, normalizados y visibles solo para admini
 test("CSP: tras 413, 415 o 429 el BFF corta la conexión y no sigue leyendo un cuerpo por partes", async t => {
   const { connect } = await import("node:net");
   const f = await fixture(t), port = f.server.address().port;
-  // Envía la cabecera y un primer bloque, y luego sigue mandando bloques hasta que el servidor cierre.
+  // Sends the header and a first block, and then goes on sending blocks until the server closes.
   async function porPartes(type, first) {
     const socket = connect(port, "127.0.0.1");
     await once(socket, "connect");

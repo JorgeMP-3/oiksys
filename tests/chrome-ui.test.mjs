@@ -1,4 +1,4 @@
-// Cabecera única de NEXO en el navegador: build local, sesiones sintéticas y nada de Plane.
+// The single header of NEXO in the browser: local build, synthetic sessions and nothing from Plane.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -171,7 +171,7 @@ test("#420: las pestañas de Aplicaciones avisan de que hay más; la elegida sig
     if (scrollW > clientW) {
       await tabs.evaluate(n => n.scrollTo({ left: n.scrollWidth }));
       await page.waitForFunction(() => { const n = document.querySelector(".ox-tabs"); return n.hasAttribute("data-more-start") && !n.hasAttribute("data-more-end"); });
-      // Ir a la última app la marca y la deja a la vista.
+      // Going to the last app marks it and leaves it in view.
       await tabs.evaluate(n => n.scrollTo({ left: 0 }));
       await page.locator('.ox-tabs a[href="#conexiones"]').click();
       await page.waitForFunction(() => document.querySelector('.ox-tabs a[href="#conexiones"]').hasAttribute("aria-current"));

@@ -1,5 +1,5 @@
-// GET /internal/permisos/v1/clientes (oiksys-app#662, #663, tableros#36): los `cl_` de los clientes activos que una
-// persona puede leer o editar en una app, reducidos con el puente del tiempo 1 y el registro en la misma foto.
+// GET /internal/permisos/v1/clientes (oiksys-app#662, #663, tableros#36): the `cl_` of the active clients that a person
+// may read or edit in an app, reduced with the permissions bridge and the register in the same snapshot.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -15,7 +15,7 @@ const OWNER = "00000000-0000-4000-8000-000000000001", PAID = "00000000-0000-4000
   GUEST = "00000000-0000-4000-8000-000000000004", BAJA = "00000000-0000-4000-8000-000000000006",
   NADIE_P = "00000000-0000-4000-8000-0000000000ff";
 const owner = { id: OWNER, is_owner: true, role: "admin", can_manage_roles: true };
-// A pasó de P1 a P2; B es P3; SIN no tiene proyecto; ARCH (P5) está archivado; HUERFANO no es de nadie.
+// A went from P1 to P2; B is P3; SIN has no project; ARCH (P5) is archived; HUERFANO is nobody's.
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222",
   P3 = "33333333-3333-4333-8333-333333333333", HUERFANO = "44444444-4444-4444-8444-444444444444",
   P5 = "55555555-5555-4555-8555-555555555555";
@@ -101,15 +101,15 @@ test("clientes: \"*\" da todos los activos; una lista da sus clientes activos, s
   assert.ok(Number.isInteger(todos.registro_version) && Number.isInteger(todos.permisos_version));
   assert.deepEqual((await de(await get({ persona: PAID, app: "anuncios", accion: "editar" }))).clientes, [], "leer no implica editar");
 
-  // P1 es el proyecto viejo de A; HUERFANO no es de nadie; P5 es del archivado.
+  // P1 is the old project of A; HUERFANO is nobody's; P5 is that of the archived one.
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P1, P3, HUERFANO, P5] }]);
   assert.deepEqual(await de(await leer()).then(b => [b.todos, b.clientes]), [false, sorted([A, B])]);
-  // La excepción manda; [] quita.
+  // The exception wins; [] removes.
   await put([{ kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: [P2] }]);
   assert.deepEqual((await de(await leer())).clientes, [A]);
   await put([{ kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: [] }]);
   assert.deepEqual((await de(await leer())).clientes, []);
-  // Cada servicio, su app: el CRM pregunta por crm y tableros por tableros.
+  // Each service, its app: the CRM asks for crm and tableros for tableros.
   await put([{ kind: "rol", role: "paid", app: "crm", action: "leer", clients: [P3] }, { kind: "rol", role: "paid", app: "tableros", action: "editar", clients: "*" }]);
   assert.deepEqual((await de(await leer(PAID, "crm", tokens.crm))).clientes, [B]);
   assert.deepEqual(await de(await get({ persona: PAID, app: "tableros", accion: "editar" }, tokens.tableros)).then(b => [b.todos, b.clientes]), [true, sorted([A, B, SIN])]);
@@ -172,7 +172,8 @@ test("clientes: ETag y 304; las versiones cambian con el registro y con los perm
   assert.equal(cached.status, 304);
   assert.equal(await cached.text(), "");
 
-  // Cambia el registro aunque la lista no cambie (se renombra un archivado): sube registro_version y cambia el ETag.
+  // The register changes even if the list does not (an archived one is renamed): registro_version goes up and the ETag
+  // changes.
   await registry.update(OWNER, ARCH, { version: ARCH_VERSION, name: "Ya no (2)" }, async () => true);
   const r = await fetch(same.url, { headers: { authorization: "Bearer " + tokens.anuncios, "if-none-match": etag } });
   assert.equal(r.status, 200);
@@ -182,7 +183,7 @@ test("clientes: ETag y 304; las versiones cambian con el registro y con los perm
   assert.equal(v2.permisos_version, v1.permisos_version);
   assert.notEqual(r.headers.get("etag"), etag);
 
-  // Cambia un permiso de otra app: sube permisos_version, el registro no.
+  // A permission of another app changes: permisos_version goes up, the register does not.
   await put([{ kind: "rol", role: "paid", app: "crm", action: "leer", clients: "*" }]);
   const v3 = await (await leer()).json();
   assert.ok(v3.permisos_version > v2.permisos_version);
@@ -190,9 +191,9 @@ test("clientes: ETag y 304; las versiones cambian con el registro y con los perm
   assert.deepEqual(v3.clientes, v1.clientes);
 });
 
-// NO APTO de cx6 a #664: con la versión del panel, un cambio de rol (paid → studio) o una baja cambiaban la lista sin
-// cambiar el par de versiones. Ahora permisos_version sigue a todo lo que cambia el alcance efectivo, lo escriba quien lo
-// escriba (triggers de la migración 15), y dos respuestas con el mismo par traen la misma lista.
+// With the version of the panel, a change of role (paid → studio) or a deactivation changed the list without changing
+// the pair of versions (#664). Now permisos_version follows everything that changes the effective scope, whoever writes
+// it (triggers of migration 15), and two answers with the same pair bring the same list.
 test("clientes: el par de versiones sigue al alcance efectivo: rol, baja, alta e invitada", async t => {
   const { db, roles, as, put, leer, B } = await setup(t);
   const NUEVA = "00000000-0000-4000-8000-000000000007", LOGIN = "99999999-9999-4999-8999-999999999999";
@@ -204,7 +205,7 @@ test("clientes: el par de versiones sigue al alcance efectivo: rol, baja, alta e
   };
   const differ = (a, b, why) => assert.notDeepEqual([a.registro_version, a.permisos_version], [b.registro_version, b.permisos_version], why);
 
-  // La secuencia de cx6: rol paid → studio con RoleStore.confirm.
+  // The sequence: role paid → studio with RoleStore.confirm.
   const paid = await read();
   assert.deepEqual(paid.clientes, [B]);
   assert.equal((await roles.confirm(owner, PAID, "studio", as)).status, 200);
@@ -216,7 +217,7 @@ test("clientes: el par de versiones sigue al alcance efectivo: rol, baja, alta e
   assert.deepEqual(back.clientes, [B]);
   assert.ok(back.permisos_version > studio.permisos_version, "monótona: volver al rol de antes no repite versión");
 
-  // Una baja en el login propio, y su vuelta.
+  // A deactivation in the own login, and its way back.
   await db.run("INSERT INTO oiksys_users VALUES ($1, $2, 'active', 0)", [LOGIN, BAJA]);
   const activa = await read(BAJA);
   assert.deepEqual(activa.clientes, [B]);
@@ -240,14 +241,14 @@ test("clientes: el par de versiones sigue al alcance efectivo: rol, baja, alta e
   assert.deepEqual(invitada.clientes, []);
   differ(alta, invitada, "pasa a invitada");
 
-  // Lo que no cambia el alcance no mueve la versión: volver a entrar, o cambiar de nombre.
+  // What does not change the scope does not move the version: coming in again, or changing the name.
   const quieta = await read();
   await roles.seen({ id: PAID, display_name: "Paid (otro nombre)", is_guest: false });
   await roles.confirm(owner, PAID, "paid", as);
   const igual = await read();
   assert.deepEqual([igual.registro_version, igual.permisos_version], [quieta.registro_version, quieta.permisos_version]);
 
-  // Lo que se pide: mismo par de versiones, misma foto, para cualquier persona.
+  // What is asked for: the same pair of versions, the same snapshot, for any person.
   const fotos = new Map();
   for (const body of seen) {
     const key = [body.user_id, body.registro_version, body.permisos_version].join(" ");

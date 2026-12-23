@@ -6,8 +6,8 @@ const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item]) =>
   Object.keys(item).map(method => `${method.toUpperCase()} ${path}`)));
 
-// Declaraciones de servicio reconocidas y excepciones: shell por sesión/rol,
-// identidad de módulo, webhook firmado, rutas Webs y guardas de perímetro.
+// Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, Webs
+// routes and perimeter guards.
 const LINEAS_ROUTER = {
   "server": {
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
@@ -61,7 +61,7 @@ const LINEAS_ROUTER = {
   }
 };
 
-// Extrae las operaciones del enrutado del BFF, incluidas las que no tienen capacidad.
+// Extracts the operations from the routing of the BFF, including those with no capability.
 function rutasBff(routers) {
   const {server, permisos, directorio, identity, jev, eventosSalida} = routers;
   const found = new Set(), add = (method, path) => found.add(`${method} ${path}`);
@@ -71,7 +71,7 @@ function rutasBff(routers) {
     assert.ok(line, variable); const re = capture(line, /path\.match\((\/.*\/)\)/, variable);
     return new Function(`return ${re}`)();
   }
-  // Cualquier literal de ruta nueva obliga a actualizar el extractor o una excepción razonada.
+  // Any new path literal makes it necessary to update the extractor or a reasoned exception.
   for (const [file, source] of Object.entries(routers)) for (const raw of source.split('\n')) {
     const line = raw.trim();
     if (file === 'server' && (line.includes('personal-tokens') || line.includes('/api/kit/v1/') || line.includes('\\/api\\/kit\\/v1\\/') || line.includes('cap.ruta ==='))) continue;

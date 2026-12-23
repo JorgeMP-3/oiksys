@@ -1,4 +1,4 @@
-// oiksys.eventos.v1 §8 (oiksys-app#672): Node firma igual que el módulo Eventos (Python), con los mismos vectores.
+// oiksys.eventos.v1 §8 (oiksys-app#672): Node signs the same as the module Eventos (Python), with the same vectors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';

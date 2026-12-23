@@ -1,9 +1,8 @@
-// Administración en el móvil (#487): las pestañas del panel son las del marco (.ok-tabs), en una línea que se desplaza
-// con su barra fina, a 390 y 768, en claro y oscuro; en Personas, la tabla se desplaza en su caja con el nombre fijo.
-// Since oiksys-app#1287 the page is «A page of a module» of the frame: the built shell serves /_frame/v1/, and the
-// edge mark that chrome.js of the v1 shell put on the tab list is gone with it. El módulo sale de
-// modulos/equipo/web, como detrás del proxy. Sesión de administradora y APIs sintéticas.
-// Optativa (en oiksys-test): PROFILE_BROWSER_MODULE=/ruta/playwright/index.mjs node --test tests/equipo-movil-ui.test.mjs
+// Administración on the phone (#487): the tabs of the panel are the frame's (.ok-tabs), on one line that scrolls with
+// its thin bar, at 390 and 768, in light and dark; in Personas, the table scrolls in its box with the name fixed. Since
+// oiksys-app#1287 the page is «A page of a module» of the frame: the built shell serves /_frame/v1/, and the edge mark
+// that chrome.js of the v1 shell put on the tab list is gone with it. The module comes from modulos/equipo/web, as
+// behind the proxy. An administrator's session and synthetic APIs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -20,7 +19,7 @@ const web = new URL("../modulos/equipo/web/", import.meta.url);
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, ME = id(1);
 const user = { id: ME, display_name: "Marta Gil", role: "admin", is_owner: true, is_guest: false, can_manage_roles: true, projects: [] };
-// Nombres largos y desajustes: a 390 la tabla de Personas no cabe y «Desajuste» queda fuera de la vista.
+// Long names and mismatches: at 390 the table of Personas does not fit and «Desajuste» is out of view.
 const nombres = ["Marta Gil", "Sergio Navarro Fernández", "Paula Ferrer de la Torre", "Inmaculada Concepción Ruiz", "Bea Martín"];
 const oiksys = nombres.slice(0, 4).map((name, i) => ({ id: id(i + 1), display_name: name }));
 const plane = [
@@ -93,7 +92,7 @@ test("Altas: invitar guarda nombre, correo y rol y muestra el envío pendiente",
   assert.deepEqual(errors, []);
 });
 
-// La lista de pestañas: si se sale, se desplaza; la elegida se ve entera.
+// The list of tabs: if it does not fit, it scrolls; the chosen one is seen whole.
 const tabState = page => page.locator("[data-adm-tabs]").evaluate(list => {
   const box = list.getBoundingClientRect(), sel = list.querySelector('[aria-selected="true"]').getBoundingClientRect();
   return { ox: list.matches(".ok-tabs") && [...list.children].every(c => c.matches("button.ok-tab[role=tab]")), count: list.children.length,
@@ -119,7 +118,7 @@ test("Administración en el móvil (#487): las 9 pestañas en una línea que se 
     if (width === 390) assert.ok(s.overflows, `${at}: a 390 no caben y se desplazan`);
     assert.ok(s.selectedInView, `${at}: la pestaña elegida, entera a la vista`);
     if (vista === "Personas" && width === 390) {
-      // La tabla se desplaza dentro de su caja; al llevarla al final, «Desajuste» se ve y el nombre sigue fijo.
+      // The table scrolls inside its box; on taking it to the end, «Desajuste» is seen and the name stays fixed.
       const wrap = page.locator("[data-people-table]");
       const t1 = await wrap.evaluate(w => { const before = w.scrollWidth > w.clientWidth; w.scrollLeft = w.scrollWidth;
         const box = w.getBoundingClientRect(), last = w.querySelector("thead th:last-child").getBoundingClientRect(), name = w.querySelector("tbody th").getBoundingClientRect();
@@ -159,7 +158,7 @@ test("Administración 390 (#487): con el teclado, flechas, Inicio y Fin cambian 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []); await page.close();
 
-  // Al abrir la última por la URL, la lista ya está desplazada hasta ella (lo anterior queda a la izquierda).
+  // On opening the last one by the URL, the list is already scrolled to it (what comes before stays on the left).
   const deep = await open("/equipo/#registro", { width: 390, height: 844 });
   await deep.page.locator(".adm-audit").waitFor(); await deep.page.waitForTimeout(300);
   assert.ok((await tabState(deep.page)).selectedInView, "#registro: a la vista al cargar");

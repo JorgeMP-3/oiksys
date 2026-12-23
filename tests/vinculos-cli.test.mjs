@@ -1,5 +1,5 @@
-// Vínculos del login propio (#153, #217): la CLI solo lee; las escrituras van por la sesión de admin
-// (tests/bff-oidc.test.mjs). La auditoría del enlace con Plane guarda los dos UUID.
+// Links of the own login (#153, #217): the command only reads; the writes go through the admin's session
+// (tests/bff-oidc.test.mjs). The audit of the link with Plane keeps both UUIDs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { run, USO } from "../src/auth-oidc/vinculos.mjs";

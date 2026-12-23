@@ -1,4 +1,4 @@
-// UI + BFF y SQLite reales; identidades, sitios, claves y archivos exclusivamente sintéticos.
+// Real interface, BFF and database; identities, sites, keys and files, only synthetic.
 import { go } from "../test-support/menu.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";

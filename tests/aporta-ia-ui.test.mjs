@@ -1,5 +1,5 @@
-// «¿Aporta la IA en Grapheus?» en Estudio (aporta_ia de nexo-estudio.v1), con datos sintéticos:
-// con memoria frente a sin, motivos en palabras en lugar de ceros y el umbral de piezas revisadas.
+// «¿Aporta la IA en Grapheus?» in Estudio (aporta_ia of nexo-estudio.v1), with synthetic data: with memory against
+// without, reasons in words instead of zeros and the threshold of reviewed pieces.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {once} from "node:events";

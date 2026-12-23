@@ -42,7 +42,7 @@ test("una release falsa conserva el markdown como texto y escapa script al rende
   }], { repo: "synthetic/release" });
   const page = newsroomPage({ apps: [], news: { items: [item] }, site: { title: "Empresa Ejemplo" }, logo: "" });
   assertCspSafeHtml(page);
-  // La noticia vive en <main>; los <script src> de la página son los del build.
+  // The news lives in <main>; the <script src> of the page are those of the build.
   const html = page.slice(page.indexOf("<main>"), page.indexOf("</main>"));
   assert.ok(html.includes('&lt;script&gt;alert(document.cookie)&lt;/script&gt;'));
   assert.ok(!html.includes('<script'));

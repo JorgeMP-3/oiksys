@@ -7,9 +7,9 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 
-// La entrada animada de la portada (#182): se salta al instante, dura poco, «Entrar» funciona desde el
-// principio, una vez por sesión del navegador, nunca a quien ya ha entrado, quieta con movimiento
-// reducido y sin saltos de maquetación.
+// The animated entrance of the front page (#182): it is skipped at once, lasts little, «Entrar» works from the start,
+// once per browser session, never for whoever has already signed in, still with reduced motion and with no layout
+// jumps.
 test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule), directory = await tempDir(t, "entrada-");
   await build(directory);
@@ -29,15 +29,15 @@ test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !bro
     return { context, page, errors };
   };
   const playing = page => page.evaluate(() => "entrada" in document.documentElement.dataset);
-  // Lo que se ve al final: dónde está cada cosa y que nada quede con estilos de GSAP (salvo el
-  // transform-origin que deja en los SVG, que sin transform no mueve nada).
+  // What is seen at the end: where each thing is and that nothing is left with styles of GSAP (except the
+  // transform-origin it leaves on the SVGs, which moves nothing without a transform).
   const final = page => page.evaluate(() => ({
     boxes: ["h1", ".nx-nexus", ".actions"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }),
     styled: [...document.querySelectorAll(".nx-hero *")].filter(el => el.style.cssText.replace(/transform-origin:[^;]*;?/, "").trim() || (el.matches(".nx-tile, .nx-hub, .nx-wave, .nx-halo-flash") && el.hasAttribute("transform"))).length,
     hidden: [...document.querySelectorAll(".nx-stage-wide, [data-entrada-linea], [data-entrada-aparece]")].filter(el => getComputedStyle(el).visibility !== "visible").length,
   }));
 
-  // Quieta: con movimiento reducido no hay entrada ni «Saltar»; es la referencia del estado final.
+  // Still: with reduced motion there is no entrance or «Saltar»; it is the reference of the final state.
   const quiet = await open({ reducedMotion: "reduce" });
   await quiet.page.goto(origin + "/");
   assert.equal(await playing(quiet.page), false);
@@ -46,7 +46,7 @@ test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !bro
   assert.equal(still.hidden, 0);
   await quiet.context.close();
 
-  // Primera visita: «Saltar» y «Entrar» desde el primer momento; acaba sola en menos de 5 s, sin saltos.
+  // First visit: «Saltar» and «Entrar» from the first moment; it ends by itself in less than 5 s, with no jumps.
   const first = await open();
   const t0 = Date.now();
   await first.page.goto(origin + "/", { waitUntil: "commit" });
@@ -60,20 +60,20 @@ test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !bro
   assert.deepEqual(await final(first.page), still, "acaba exactamente en la portada quieta");
   assert.equal(await first.page.evaluate(() => window.shifts), 0, "CLS 0");
   assert.equal(await first.page.locator("[data-entrada-saltar]").isVisible(), false);
-  // En la misma sesión del navegador ya no vuelve.
+  // In the same browser session it does not come back.
   await first.page.reload();
   assert.equal(await playing(first.page), false);
   assert.deepEqual(first.errors, []);
   await first.context.close();
 
-  // Se salta al momento con Esc, con Intro, con cualquier tecla, con un clic y con «Saltar».
+  // It is skipped at once with Esc, with Enter, with any key, with a click and with «Saltar».
   for (const how of ["Escape", "Enter", "a", "click", "button"]) {
     const { context, page, errors } = await open();
     await page.goto(origin + "/");
     await page.waitForTimeout(400);
     assert.equal(await playing(page), true, `${how}: aún entrando`);
     if (how === "click") await page.mouse.click(40, 860);
-    // «Saltar»: el pointerdown ya la salta y lo esconde antes del click; un clic de verdad en él.
+    // «Saltar»: the pointerdown already skips it and hides it before the click; a real click on it.
     else if (how === "button") { const b = await page.locator("[data-entrada-saltar]").boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); }
     else await page.keyboard.press(how);
     await page.waitForTimeout(50);
@@ -83,7 +83,7 @@ test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !bro
     await context.close();
   }
 
-  // Pedir movimiento reducido a mitad la para: ningún tween activo y la portada quieta (revisión de cx4).
+  // Asking for reduced motion halfway stops it: no active tween and the front page still.
   {
     const { context, page, errors } = await open();
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
@@ -97,8 +97,8 @@ test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !bro
     await context.close();
   }
 
-  // Con la fuente o GSAP retenidos, el titular se ve igual y la entrada acaba antes de 5 s. GSAP que
-  // llega tarde no la vuelve a arrancar (revisión de cx4).
+  // With the font or GSAP held back, the headline is seen all the same and the entrance ends before 5 s. GSAP arriving
+  // late does not start it again.
   for (const held of ["**/*.woff2", "**/vendor/gsap/**"]) {
     const { context, page, errors } = await open(), gate = Promise.withResolvers();
     await page.route(held, async route => { await gate.promise; await route.continue().catch(() => {}); });
@@ -106,7 +106,7 @@ test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !bro
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => !("entrada" in document.documentElement.dataset), null, { timeout: 5000 });
     t.diagnostic(`${held} retenido: acaba en ${Date.now() - t1} ms`);
-    // Sin la fuente el titular ocupa otra caja (tipografía de reserva), pero se ve y nada queda puesto.
+    // Without the font the headline takes another box (fallback font), but it is seen and nothing is left behind.
     const { styled, hidden } = await final(page);
     assert.deepEqual({ styled, hidden }, { styled: 0, hidden: 0 }, `${held}: titular visible y sin estilos`);
     gate.resolve(); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(800);
@@ -115,7 +115,7 @@ test("Portada: la entrada animada es corta, saltable y no estorba", { skip: !bro
     await context.close();
   }
 
-  // Quien ya ha entrado no la ve; «?entrada» la enseña igual.
+  // Whoever has already signed in does not see it; «?entrada» shows it all the same.
   const back = await open({}, () => localStorage.setItem("oiksys:ha-entrado", "1"));
   await back.page.goto(origin + "/");
   assert.equal(await playing(back.page), false);

@@ -1,6 +1,6 @@
-// Herramientas del equipo en /m/<nombre>/ (corte 3 de módulos del equipo), sin navegador: el registro publicado y su
-// vuelta atrás, el relé de la caja (todo lo que no es una lectura declarada se deniega), las CSP y el BFF con el flag
-// apagado y encendido. El navegador va en herramientas-ui.test.mjs. Bundles, personas y catálogo, sintéticos.
+// Tools of the team at /m/<name>/, with no browser: the published registry and its way back, the relay of the box
+// (everything that is not a declared read is denied), the CSPs and the BFF with the flag off and on. The browser goes
+// in herramientas-ui.test.mjs. Bundles, people and catalogue, synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from 'node:crypto';
@@ -38,20 +38,21 @@ test("registro: la versión activa es la del enlace; volver atrás es moverlo; l
   await publicar(raiz, manifiesto("mal-version", { version: "0.3.0" }), {}, { activar: false });
   await activarVersion(raiz, "mal-version", "no-existe");
   await mkdir(join(raiz, "sin-enlace", "0.1.0"), { recursive: true });
-  // Un enlace que sale de su carpeta no vale, aunque apunte a un bundle válido.
+  // A link that leaves its folder is not valid, even if it points to a valid bundle.
   await mkdir(join(raiz, "fuera"), { recursive: true }); await symlink(join(raiz, "resumen", "0.2.0"), join(raiz, "fuera", "actual"));
   assert.deepEqual((await registro.publicadas()).map(m => [m.nombre, m.version]), [["personal-x", "0.1.0"], ["resumen", "0.2.0"]]);
   assert.equal(String((await registro.fichero("resumen", "index.html")).datos), "nueva");
   assert.equal(await registro.fichero("personal-x", "index.html"), null, "personal: nunca se sirve");
   for (const ruta of ["../0.1.0/index.html", "oiksys-modulo.json", ".git/config", "assets/x.map", "assets", "", "a//b.js"])
     assert.equal(await registro.fichero("resumen", ruta), null, ruta);
-  // Volver atrás: el enlace a la anterior, sin tocar nada más. El registro lo ve al caducar su caché (30 s).
+  // Going back: the link to the earlier one, without touching anything else. The registry sees it when its cache
+  // expires (30 s).
   await activarVersion(raiz, "resumen", "0.1.0");
   assert.equal(String((await registro.fichero("resumen", "index.html")).datos), "<!doctype html><title>0.1.0</title>", "los ficheros, en el acto");
   assert.equal((await registro.publicadas()).find(m => m.nombre === "resumen").version, "0.1.0", "the list checks the registry on every read");
   ahora.t += 30_001;
   assert.equal((await registro.publicadas()).find(m => m.nombre === "resumen").version, "0.1.0");
-  // La versión del manifiesto tiene que ser la de su carpeta.
+  // The version of the manifest has to be that of its folder.
   await publicar(raiz, { ...manifiesto("resumen", { version: "0.9.0" }) }, {}, { activar: false });
   await rename(join(raiz, "resumen", "0.9.0"), join(raiz, "resumen", "0.4.0")); await activarVersion(raiz, "resumen", "0.4.0");
   assert.equal(await registro.activa("resumen"), null);
@@ -62,16 +63,16 @@ test("registro: ningún enlace salvo «actual», y «actual» solo a una versió
   await mkdir(raiz); await mkdir(fuera);
   const db = await testDb(t); attachToolFixtures(t, raiz, db);
   const registro = new RegistroHerramientas({ dir: raiz, db, ttl: 0 });
-  // Un bundle válido fuera de la raíz, y caminos para llegar a él con enlaces.
+  // A valid bundle outside the root, and ways to reach it with links.
   await publicar(fuera, manifiesto("ajena"), { "index.html": "de fuera", "assets/app-AbCd1234.js": "fuera" });
-  await symlink(join(fuera, "ajena"), join(raiz, "ajena"));                                // la carpeta de la herramienta, un enlace
+  await symlink(join(fuera, "ajena"), join(raiz, "ajena"));                                // the folder of the tool, a link
   await publicar(raiz, manifiesto("hermana"), {}, { activar: false });
-  await symlink(join(fuera, "ajena", "0.1.0"), join(raiz, "hermana", "0.2.0"));            // una «versión» que es un enlace
+  await symlink(join(fuera, "ajena", "0.1.0"), join(raiz, "hermana", "0.2.0"));            // a «version» that is a link
   await activarVersion(raiz, "hermana", "0.2.0");
   await publicar(raiz, manifiesto("absoluta"), {}, { activar: false });
   await symlink(join(raiz, "absoluta", "0.1.0"), join(raiz, "absoluta", "actual"));          // actual con ruta absoluta
   await publicar(raiz, manifiesto("relativa"), {}, { activar: false });
-  await symlink("../relativa/0.1.0", join(raiz, "relativa", "actual"));                     // actual que sube y baja
+  await symlink("../relativa/0.1.0", join(raiz, "relativa", "actual"));                     // an `actual` that goes up and down
   await publicar(raiz, manifiesto("enlace-dentro"), { "assets/fuera.js": "x" });
   await rm(join(raiz, "enlace-dentro", "0.1.0", "assets", "fuera.js"));
   await symlink(join(fuera, "ajena", "0.1.0", "assets", "app-AbCd1234.js"), join(raiz, "enlace-dentro", "0.1.0", "assets", "fuera.js"));
@@ -81,7 +82,7 @@ test("registro: ningún enlace salvo «actual», y «actual» solo a una versió
   await writeFile(join(fuera, "manifiesto.json"), JSON.stringify(manifiesto("manifiesto-enlace")));
   await symlink(join(fuera, "manifiesto.json"), join(raiz, "manifiesto-enlace", "0.1.0", "oiksys-modulo.json"));
   await publicar(raiz, manifiesto("buena"));
-  // La raíz misma puede ser un enlace (un montaje): lo que cuenta es lo que hay debajo.
+  // The root itself may be a link (a mount): what counts is what is below it.
   await symlink(raiz, join(base, "raiz-enlace"));
   for (const r of [registro, new RegistroHerramientas({ dir: join(base, "raiz-enlace"), db, ttl: 0 })]) {
     await assert.rejects(r.publicadas(), /invalid_bundle_entry/);
@@ -123,7 +124,7 @@ test("catálogo de la caja: solo lecturas de equipo, estables, de persona y sin 
   const conPost = fotoCatalogo(); conPost.catalogo.paths["/api/anuncios/v1/clients"].post = {};
   assert.equal(catalogoDeCaja(conPost).size, 0);
   assert.equal(catalogoDeCaja(null).size, 0);
-  // La caja solo lleva lo que la herramienta declara y existe en el catálogo.
+  // The box only carries what the tool declares and exists in the catalogue.
   const m = validarManifiesto(manifiesto("resumen", { capacidades: [{ id: "anuncios.totales", version: "1" }, { id: "crm.resultados", version: "1" }] }));
   assert.deepEqual(Object.keys(configDeCaja(m, cat).capacidades), ["anuncios.totales"]);
 });
@@ -135,24 +136,24 @@ test("relé: arma la URL de una lectura declarada; todo lo demás, denegado sin 
   assert.deepEqual(peticion(CONFIG, { v: 1, id: "a2", capacidad: "clientes.listar" }, ORIGEN), { id: "a2", url: `${ORIGEN}/api/anuncios/v1/clients` });
   const denegado = (mensaje, status, code) => assert.deepEqual(peticion(CONFIG, mensaje, ORIGEN).respuesta,
     { v: 1, id: mensaje?.id && /^[A-Za-z0-9_-]{1,64}$/.test(mensaje.id) && typeof mensaje === "object" ? mensaje.id : null, ok: false, status, code }, JSON.stringify(mensaje));
-  // Fuera del manifiesto o no es una capacidad.
+  // Outside the manifest, or it is not a capability.
   denegado({ v: 1, id: "b", capacidad: "crm.resultados" }, 403, "caja_fuera_del_manifiesto");
   denegado({ v: 1, id: "b", capacidad: "/api/equipo/v1/personas" }, 403, "caja_fuera_del_manifiesto");
   denegado({ v: 1, id: "b", capacidad: "toString" }, 403, "caja_fuera_del_manifiesto");
   denegado({ v: 1, id: "b", capacidad: "__proto__" }, 403, "caja_fuera_del_manifiesto");
-  // Escribir no existe en el protocolo: un método, una URL o un cuerpo son campos de más.
+  // Writing does not exist in the protocol: a method, a URL or a body are extra fields.
   for (const extra of [{ metodo: "POST" }, { method: "DELETE" }, { url: "/api/anuncios/v1/clients" }, { cuerpo: {} }, { headers: { "x-csrf-token": "x" } }])
     denegado({ v: 1, id: "c", capacidad: "anuncios.totales", params: { client_id: "1" }, ...extra }, 400, "caja_mensaje_invalido");
   // Mal formados.
   for (const m of [null, "texto", [], { id: "d", capacidad: "clientes.listar" }, { v: 2, id: "d", capacidad: "clientes.listar" },
     { v: 1, id: "con espacio", capacidad: "clientes.listar" }, { v: 1, id: "x".repeat(65), capacidad: "clientes.listar" }, { v: 1, id: "e", cancelar: "sí" }])
     denegado(m, 400, "caja_mensaje_invalido");
-  // Parámetros: los de la ruta, obligatorios; solo los de consulta declarados; solo valores simples.
+  // Parameters: those of the path, required; only the declared ones of the query; only simple values.
   for (const params of [{}, { client_id: "" }, { client_id: "1", otro: "x" }, { client_id: "1", since: { a: 1 } }, { client_id: "1", since: "x".repeat(257) },
     { client_id: "1", "Since": "x" }, { client_id: "1", since: NaN }, [], Object.create({ client_id: "1" })])
     denegado({ v: 1, id: "f", capacidad: "anuncios.totales", params }, 400, "caja_parametros_invalidos");
   denegado({ v: 1, id: "g", capacidad: "clientes.listar", params: JSON.parse('{"__proto__": {"x": 1}}') }, 400, "caja_parametros_invalidos");
-  // Un catálogo que apuntara fuera de la API pública de un módulo tampoco sale.
+  // A catalogue that pointed outside the public API of a module does not get out either.
   for (const ruta of ["https://fuera.invalid/api/x/v1/y", "//fuera.invalid/api/x/v1", "/internal/permisos/v1/x", "/api/x/v1/internal/y", "/auth/logout"])
     assert.equal(peticion({ capacidades: { "x.y": { ruta, query: [] } } }, { v: 1, id: "h", capacidad: "x.y" }, ORIGEN).respuesta?.code, "caja_fuera_del_manifiesto", ruta);
 });
@@ -166,7 +167,7 @@ test("relé: un parámetro de ruta no sale de la plantilla declarada (.., codifi
     assert.deepEqual(r, { v: 1, id: "p", ok: false, status: 400, code: "caja_parametros_invalidos" }, JSON.stringify(client_id));
   }
   assert.deepEqual(pedidas, [], "nada de esto llega a pedirse");
-  // El patrón del catálogo manda además: con format uuid o pattern, solo eso; un $ref se resuelve.
+  // The pattern of the catalogue also rules: with format uuid or pattern, only that; a $ref is resolved.
   const foto = fotoCatalogo(), totals = foto.catalogo.paths["/api/anuncios/v1/clients/{client_id}/totals"].get;
   foto.catalogo.components = { parameters: { ClienteId: { name: "client_id", in: "path", required: true, schema: { type: "string", pattern: "cl_[0-9a-z]{4}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" } },
     Periodo: { name: "period", in: "query", schema: { type: "string", enum: ["month"] } } } };
@@ -180,14 +181,16 @@ test("relé: un parámetro de ruta no sale de la plantilla declarada (.., codifi
   totals.parameters = [{ name: "client_id", in: "path", schema: { format: "uuid" } }];
   const uuid = configDeCaja(validarManifiesto(manifiesto()), catalogoDeCaja(foto));
   assert.equal(peticion(uuid, { v: 1, id: "u", capacidad: "anuncios.totales", params: { client_id: "cl_ab12" } }, ORIGEN).respuesta?.code, "caja_parametros_invalidos");
-  // Un $ref que no resuelve, un patrón que no compila o un literal «.» en la ruta invalidan la foto entera.
+  // A $ref that does not resolve, a pattern that does not compile or a literal «.» in the path invalidate the whole
+  // snapshot.
   for (const roto of [[{ $ref: "#/components/parameters/NoEsta" }], [{ $ref: "https://fuera.invalid/p" }], [{ name: "client_id", in: "path", schema: { pattern: "(" } }]]) {
     totals.parameters = roto; assert.equal(catalogoDeCaja(foto).size, 0, JSON.stringify(roto));
   }
   totals.parameters = [];
   foto.catalogo.paths["/api/anuncios/v1/./{client_id}/x"] = foto.catalogo.paths["/api/anuncios/v1/clients/{client_id}/totals"];
   assert.equal(catalogoDeCaja(foto).size, 0);
-  // Y si aun así la ruta armada se normalizara a otra, se deniega: lo que se pide es exactamente la plantilla.
+  // And if the built path were still normalized to another one, it is denied: what is asked for is exactly the
+  // template.
   for (const ruta of ["/api/x/v1/a/../b", "/api/x/v1/./b", "/api/x/v1/%2e%2e/b"])
     assert.equal(peticion({ capacidades: { "x.y": { ruta, query: [] } } }, { v: 1, id: "n", capacidad: "x.y" }, ORIGEN).respuesta?.code, "caja_fuera_del_manifiesto", ruta);
 });
@@ -215,7 +218,7 @@ test("relé: GET con la cookie de quien mira, sin seguir redirecciones; errores 
   const antes = llamadas.length;
   assert.equal((await rele.atender({ v: 1, id: "5", capacidad: "crm.resultados" })).status, 403);
   assert.equal(llamadas.length, antes, "lo denegado no llega a pedirse");
-  // Dos en vuelo como mucho; la tercera, 429; un id repetido en vuelo, 400; cancelar corta la suya.
+  // Two in flight at most; the third, 429; an id repeated in flight, 400; cancelling cuts its own.
   const p1 = rele.atender({ v: 1, id: "l1", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
   const p2 = rele.atender({ v: 1, id: "l2", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
   assert.equal((await rele.atender({ v: 1, id: "l1", capacidad: "clientes.listar" })).status, 400);
@@ -242,7 +245,8 @@ test("relé: antes de cada lectura vuelve a preguntar si se puede usar; retirado
   let rele = nuevo();
   assert.equal((await lee(rele)).ok, true);
   assert.deepEqual(pedidas.splice(0), [`${ORIGEN}/api/herramientas/v1/resumen`, `${ORIGEN}/api/anuncios/v1/clients`], "primero el acceso, después la lectura");
-  // Retirado el permiso con la caja abierta (el BFF da 404): esa lectura y todas las siguientes, denegadas sin pedirse.
+  // With the permission withdrawn while the box is open (the BFF gives 404): that read and all that follow, denied
+  // without being asked for.
   acceso.status = 404;
   assert.deepEqual(await lee(rele, "b"), { v: 1, id: "b", ok: false, status: 403, code: "caja_revocada" });
   await new Promise(r => setTimeout(r));
@@ -250,11 +254,11 @@ test("relé: antes de cada lectura vuelve a preguntar si se puede usar; retirado
   acceso.status = 200;
   assert.deepEqual(await lee(rele, "c"), { v: 1, id: "c", ok: false, status: 403, code: "caja_revocada" }, "no se reabre sola");
   assert.deepEqual(pedidas.splice(0), [`${ORIGEN}/api/herramientas/v1/resumen`], "la lectura no llegó a pedirse");
-  // Sesión caducada (401) o 403, igual. Otra versión publicada: 409 y se cierra.
+  // Session expired (401) or 403, the same. Another version published: 409 and it closes.
   for (const status of [401, 403]) { acceso.status = status; assert.equal((await lee(nuevo())).code, "caja_revocada", String(status)); }
   acceso.status = 200; acceso.version = "0.2.0";
   assert.deepEqual(await lee(nuevo(), "d"), { v: 1, id: "d", ok: false, status: 409, code: "caja_desactualizada" });
-  // Si el acceso no se puede comprobar (503), no se lee, pero tampoco se da por retirado.
+  // If the access cannot be checked (503), it is not read, but it is not taken as withdrawn either.
   acceso.version = "0.1.0"; acceso.status = 503; avisos = 0; rele = nuevo(); pedidas.length = 0;
   assert.deepEqual(await lee(rele, "e"), { v: 1, id: "e", ok: false, status: 503, code: "acceso_no_disponible" });
   acceso.status = 200;
@@ -381,7 +385,7 @@ test("guarda: primer script del documento, detrás del doctype o al principio, a
   assert.equal(conGuarda("<!-- <!doctype html> --><script src=x.js></script>"), `${g}<!-- <!doctype html> --><script src=x.js></script>`);
 });
 
-// G3: una raíz de sombra declarativa en el HTML estático (la guarda no la ve) no se sirve. Cualquier forma de escribirla.
+// A declarative shadow root in the static HTML (the guard does not see it) is not served. Any way of writing it.
 test("documento: sin raíz de sombra declarativa en ninguna forma, y solo UTF-8 limpio", () => {
   const b = t => Buffer.from(t, "utf8");
   assert.equal(documentoAdmisible(b("<!doctype html><title>bien</title><template><p>sin sombra</p></template>")), "<!doctype html><title>bien</title><template><p>sin sombra</p></template>");
@@ -428,7 +432,8 @@ test("BFF con el flag: menú filtrado, página con la caja, documento con sesió
   assert.ok(llamadas.every(([id]) => id === ANA || id === BEA), "el permiso, con la persona de la sesión");
   assert.equal((await pedir("/api/herramientas/v1?persona=" + BEA, ana)).status, 400);
   assert.equal((await pedir("/api/herramientas/v1", null)).status, 401);
-  // El acceso que pregunta el relé antes de cada lectura: nombre y versión activa, solo a quien puede usarla, sin caché.
+  // The access that the relay asks for before each read: name and active version, only for whoever may use it, with no
+  // cache.
   const acceso = await pedir("/api/herramientas/v1/resumen", ana);
   assert.equal(acceso.status, 200);
   assert.equal(acceso.headers.get("cache-control"), "no-store");
@@ -438,12 +443,12 @@ test("BFF con el flag: menú filtrado, página con la caja, documento con sesió
     ["resumen", null, 401], ["resumen?x=1", ana, 400]])
     assert.equal((await pedir("/api/herramientas/v1/" + ruta, quien)).status, status, `${ruta}`);
   assert.equal((await pedir("/api/herramientas/v1/resumen", ana, { method: "POST" })).status, 403, "un POST no pasa (el CSRF del BFF corta antes)");
-  // Retirar el permiso se ve en la siguiente pregunta, sin caché.
+  // Withdrawing the permission is seen on the next question, with no cache.
   permitidos.delete(`${ANA}:resumen`);
   assert.equal((await pedir("/api/herramientas/v1/resumen", ana)).status, 404);
   permitidos.add(`${ANA}:resumen`);
 
-  // La página del shell: solo para quien puede usarla; sin sesión, a la entrada.
+  // The page of the shell: only for whoever may use it; with no session, to the sign-in.
   const pagina = await pedir("/m/resumen/", ana);
   assert.equal(pagina.status, 200);
   assert.equal(pagina.headers.get("content-security-policy"), cspPagina(CSP, PUBLIC_ORIGIN, "resumen"));
@@ -459,8 +464,9 @@ test("BFF con el flag: menú filtrado, página con la caja, documento con sesió
   assert.equal((await pedir("/m/resumen", ana)).headers.get("location"), "/m/resumen/");
   assert.equal((await pedir("/m/resumen/", null)).headers.get("location"), "/?next=%2Fm%2Fresumen%2F");
 
-  // El documento de la herramienta: solo cargado en un marco de esta casa, con sesión y permiso, con su CSP aislada y la
-  // guarda como primer script. Abierto suelto en una pestaña (o desde otro sitio, o sin esas cabeceras), no existe.
+  // The document of the tool: only loaded in a frame of this house, with a session and permission, with its isolated
+  // CSP and the guard as the first script. Opened loose in a tab (or from another site, or without those headers), it
+  // does not exist.
   const enMarco = { headers: { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" } };
   const doc = await pedir("/m/resumen/index.html", ana, enMarco);
   assert.equal(doc.status, 200);
@@ -474,7 +480,7 @@ test("BFF con el flag: menú filtrado, página con la caja, documento con sesió
   for (const cabeceras of [{}, { "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" }, { "sec-fetch-dest": "document", "sec-fetch-site": "none" },
     { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site" }, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-site" }, { "sec-fetch-dest": "embed", "sec-fetch-site": "same-origin" }])
     assert.equal((await pedir("/m/resumen/index.html", ana, { headers: cabeceras })).status, 404, JSON.stringify(cabeceras));
-  // Un documento con raíz de sombra declarativa, aunque esté publicado y se pida desde el marco, no existe.
+  // A document with a declarative shadow root, even if it is published and asked for from the frame, does not exist.
   for (const [i, html] of SOMBRAS.entries()) {
     await writeFile(join(raiz, "resumen", "0.1.0", `sombra${i}.html`), `<!doctype html><body>${html}`);
     assert.equal((await pedir(`/m/resumen/sombra${i}.html`, ana, enMarco)).status, 404, html);
@@ -482,8 +488,8 @@ test("BFF con el flag: menú filtrado, página con la caja, documento con sesió
   }
   assert.equal((await pedir("/m/resumen/index.html", bea, enMarco)).status, 404);
   assert.equal((await pedir("/m/resumen/index.html", null, enMarco)).status, 404);
-  // Sus ficheros: públicos (el marco no lleva cookie), con CORS para el origen opaco y caché si llevan huella; abiertos
-  // sueltos, inertes (CSP sandbox sin scripts) y sin que el navegador adivine el tipo.
+  // Its files: public (the frame carries no cookie), with CORS for the opaque origin and cache if they have a
+  // fingerprint; opened loose, inert (CSP sandbox with no scripts) and without the browser guessing the type.
   const js = await pedir("/m/resumen/assets/app-AbCd1234.js", null);
   assert.equal(js.status, 200);
   assert.equal(js.headers.get("reporting-endpoints"), 'csp="/api/bff/v1/csp-informes"');

@@ -18,7 +18,8 @@ const flow = (lists) => Object.fromEntries(flowOf(lists, context).map((column) =
 test("las columnas siguen el camino de la pieza y cada una sabe de qué lista sale", () => {
   assert.deepEqual(COLUMNS, ["todo", "doing", "review", "approved"]);
   assert.deepEqual(COLUMNS.map((key) => [SOURCE[key], SECTION[SOURCE[key]]]), [["pending", "studio"], ["pending", "studio"], ["to_review", "studio"], ["ready_to_publish", "paid"]]);
-  // Las cinco fases que da `pending` (Plane, nexo_estudio.py), y una que la página no conoce: trabajo abierto, en curso.
+  // The five phases that `pending` gives (Plane, nexo_estudio.py), and one the page does not know: open work, under
+  // way.
   assert.deepEqual(["briefing", "needs_information", "ready_for_design", "producing", "needs_attention", "otra", undefined].map(columnOfPhase),
     ["todo", "todo", "todo", "doing", "doing", "doing", "doing"]);
 });
@@ -26,7 +27,7 @@ test("las columnas siguen el camino de la pieza y cada una sabe de qué lista sa
 test("cada pieza va a su columna, y la que espera revisión no se repite en curso", () => {
   const lists = {
     pending: whole([pending(1, "briefing"), pending(2, "needs_information"), pending(3, "ready_for_design"), pending(4, "producing"), pending(5, "needs_attention"), pending(6, "producing")]),
-    // La pieza 6 espera revisión: Plane la da también en `pending` como «producing».
+    // Piece 6 waits for review: Plane gives it also in `pending` as «producing».
     review: whole([{ work_item: work(6), what: "proposal", since: "2026-11-10T09:00:00+00:00", reviewers: [{ id: uuid(70), display_name: "Carlos" }], href: "/demo/browse/PRU-6/" }]),
     approved: whole({ items: [{ work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", formats: ["1080x1080", "1080x1920"] }] }),
   };
@@ -40,21 +41,21 @@ test("cada pieza va a su columna, y la que espera revisión no se repite en curs
 test("un recuento es entero, «al menos» mientras su lista tiene más páginas, o solo lo que está a la vista", () => {
   const rows = [pending(1, "briefing"), pending(2, "producing")];
   const review = { work_item: work(2), what: "final_package", since: "2026-11-10T09:00:00+00:00", reviewers: [] };
-  // Todo leído: enteros.
+  // Everything read: whole.
   assert.deepEqual(Object.values(flow({ pending: whole(rows), review: whole([]), approved: whole([]) })).map((c) => c.count.bound), ["exact", "exact", "exact", "exact"]);
-  // `pending` tiene más páginas: sus dos columnas son un suelo, y las dos ofrecen «Ver más».
+  // `pending` has more pages: its two columns are a floor, and both offer «Ver más».
   const more = flow({ pending: whole(rows, "c2"), review: whole([]), approved: whole([], "c9") });
   assert.deepEqual([more.todo.count, more.doing.count, more.review.count, more.approved.count],
     [{ n: 1, bound: "atLeast" }, { n: 1, bound: "atLeast" }, { n: 0, bound: "exact" }, { n: 0, bound: "atLeast" }]);
   assert.deepEqual([more.todo.more, more.doing.more, more.review.more, more.approved.more], [true, true, false, true]);
-  // `to_review` tiene más páginas: alguna pieza de «en curso» puede estar en revisión sin que la página lo sepa.
-  // Ni entero ni suelo: lo que está a la vista. «Por hacer» no depende de eso.
+  // `to_review` has more pages: some piece of «en curso» may be in review without the page knowing. Neither whole nor a
+  // floor: what is in view. «Por hacer» does not depend on that.
   const partial = flow({ pending: whole(rows), review: whole([review], "c2"), approved: null });
   assert.deepEqual([partial.todo.count, partial.doing.count, partial.review.count], [{ n: 1, bound: "exact" }, { n: 0, bound: "inView" }, { n: 1, bound: "atLeast" }]);
-  // Lo mismo si la revisión no ha llegado: la columna lo dice y «en curso» no presume de entero.
+  // The same if the review has not arrived: the column says so and «en curso» does not claim to be whole.
   const down = flow({ pending: whole(rows), review: whole(undefined), approved: null });
   assert.deepEqual([down.review.state, down.review.count, down.doing.count], ["down", null, { n: 1, bound: "inView" }]);
-  // Las palabras del recuento.
+  // The words of the count.
   assert.deepEqual(["exact", "atLeast", "inView"].map((bound) => ES.dept.studio.count[bound](3)), ["3", "al menos 3", "3 a la vista"]);
 });
 
@@ -69,12 +70,12 @@ test("una página más se suma a la lista sin repetir piezas; si no llega, lo qu
   const first = whole([pending(1, "briefing"), pending(2, "briefing")], "c2");
   const second = addPage(first, [pending(2, "briefing"), pending(3, "producing")], null);
   assert.deepEqual([second.rows.map((row) => row.work_item.name), second.cursor, second.down], [["Pieza 1", "Pieza 2", "Pieza 3"], null, false]);
-  // Varios formatos de una misma pieza son filas distintas de la revisión.
+  // Several formats of the same piece are different rows of the review.
   const format = (n) => ({ work_item: work(5), what: "format", approval: { execution_id: uuid(n) } });
   assert.equal(addPage(whole([format(1)]), [format(1), format(2)], null).rows.length, 2);
-  // Una página que no llega: la lista conserva sus filas y su cursor, para poder pedirla otra vez.
+  // A page that does not arrive: the list keeps its rows and its cursor, to be able to ask for it again.
   assert.equal(addPage(first, { error: { code: "x" } }, null), first);
-  // La primera que no llega no es una lista vacía.
+  // The first one that does not arrive is not an empty list.
   assert.deepEqual(addPage(emptyList(), undefined, "c2"), { rows: [], cursor: null, down: true });
   assert.deepEqual(addPage(emptyList(), { state: "unavailable", items: [] }), { rows: [], cursor: null, down: true });
 });
@@ -84,13 +85,13 @@ test("la tarjeta: nombre, cliente, tipo, quién la lleva y la fecha, con el retr
   const card = cardOf("todo", item, context);
   assert.deepEqual([card.name, card.href, card.client, card.kind, card.step, card.who], ["Pieza 1", "https://plane.example/demo/browse/PRU-1/", "Prueba Motor", "Vídeo", "Falta información", "La lleva: Ana, Bea"]);
   assert.deepEqual(card.due, { iso: "2026-11-14", late: true, text: "Con retraso: vencía el 14 nov 2026" });
-  // Hoy no es retraso, y mañana tampoco.
+  // Today is not late, and tomorrow is not either.
   assert.deepEqual(cardOf("doing", { ...item, due_date: "2026-11-17" }, context).due, { iso: "2026-11-17", late: false, text: "Entrega: 17 nov 2026" });
   assert.equal(cardOf("doing", { ...item, due_date: "2026-11-18" }, context).due.late, false);
-  // Sin fecha y sin nadie: se dice, no se calla.
+  // With no date and nobody: it is said, not kept quiet.
   const bare = cardOf("todo", pending(2, "briefing"), context);
   assert.deepEqual([bare.due, bare.who, bare.kind, bare.step], [{ iso: null, late: false, text: "Sin fecha de entrega" }, "Sin asignar", "Diseño", "Briefing"]);
-  // Un cliente que no está entre los proyectos de la sesión: su identificador; un enlace de fuera no se enlaza.
+  // A client that is not among the projects of the session: their identifier; a link from outside is not linked.
   const other = cardOf("doing", { work_item: { id: uuid(9), key: "NORTE-12", href: "https://otro.example/x" }, phase: "rara" }, context);
   assert.deepEqual([other.name, other.href, other.client, other.step, other.who, other.due], ["Sin título", null, "NORTE", "Trabajo abierto", null, null]);
 });
@@ -101,13 +102,13 @@ test("en revisión y aprobadas: lo que su lectura trae, y de la pieza lo que `pe
   const review = cardOf("review", row, { ...context, piece });
   assert.deepEqual([review.client, review.kind, review.step, review.who, review.reviewers], ["Prueba Motor", "Vídeo", "Paquete final", "La lleva: Ana", "Revisan: Carlos"]);
   assert.deepEqual([review.due.late, review.since], [true, { iso: "2026-11-10", text: "En revisión desde el 10 nov 2026" }]);
-  // Sin la pieza a mano, la tarjeta no inventa tipo, persona ni fecha.
+  // Without the piece at hand, the card does not invent a type, a person or a date.
   const alone = cardOf("review", row, context);
   assert.deepEqual([alone.kind, alone.who, alone.due, alone.client], [null, null, null, "Prueba Motor"]);
-  // flowOf le da la pieza a la tarjeta de revisión.
+  // flowOf gives the piece to the review card.
   assert.equal(flowOf({ pending: whole([piece]), review: whole([row]), approved: null }, context)[2].cards[0].who, "La lleva: Ana");
   const approved = cardOf("approved", { work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", formats: ["1080x1080", "1080x1920"] }, context);
-  // Una aprobada está hecha: aunque su fila traiga una fecha de entrega pasada, no va «con retraso».
+  // An approved one is done: even if its row brings a past delivery date, it is not «con retraso».
   assert.equal(cardOf("approved", { work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", due_date: "2026-11-01" }, context).due, null);
   assert.deepEqual([approved.since, approved.formats, approved.step, approved.due, approved.who], [{ iso: "2026-11-12", text: "Aprobada el 12 nov 2026" }, "1080x1080 · 1080x1920", null, null, null]);
 });
@@ -128,7 +129,7 @@ test("un enlace abre la página ya filtrada: ?mias=1, ?persona=<id> y la segunda
   assert.deepEqual(opening("?mias=1"), { view: "flow", who: "1" });
   assert.deepEqual(opening(`?persona=${uuid(50).toUpperCase()}`), { view: "flow", who: uuid(50) });
   assert.deepEqual(opening("?vista=rendimiento&mias=1"), { view: "performance", who: "1" });
-  // Lo que no es un identificador no llega a la lectura; con los dos, mandan las mías.
+  // What is not an identifier does not reach the read; with both, mine win.
   for (const search of ["?persona=x", "?persona=", "?mias=si", "?persona=" + uuid(50) + ",", "?vista=otra"]) assert.deepEqual(opening(search), { view: "flow", who: "0" }, search);
   assert.equal(opening(`?mias=1&persona=${uuid(50)}`).who, "1");
 });
@@ -154,7 +155,7 @@ test("los filtros llegan a cada lectura con sus parámetros; Paid Media no tiene
   assert.deepEqual(queries(), { studio: "", paid: "", chosen: false, kind: false });
   assert.deepEqual(queries({ who: "1", project_id: uuid(900), kind: "video" }),
     { studio: `project_id=${uuid(900)}&mine=1&kind=video`, paid: `project_id=${uuid(900)}&mine=1`, chosen: true, kind: true });
-  // Una persona es `assignee_ids`, nunca junto a `mine` (el BFF lo rechaza).
+  // A person is `assignee_ids`, never together with `mine` (the BFF rejects it).
   assert.deepEqual(queries({ who: uuid(50), from: "2026-10-01", to: "2026-10-31" }),
     { studio: `assignee_ids=${uuid(50)}&from=2026-10-01&to=2026-10-31`, paid: `assignee_ids=${uuid(50)}&from=2026-10-01&to=2026-10-31`, chosen: true, kind: false });
   assert.deepEqual(queries({ who: "0", kind: "all", project_id: "", from: "", to: "" }), queries());
@@ -164,9 +165,10 @@ test("los filtros llegan a cada lectura con sus parámetros; Paid Media no tiene
 test("en un portátil las columnas van en una fila de anchos iguales; solo el flujo, solo en pantalla", async () => {
   const css = await readFile(new URL("../public/_frame/v1/frame.css", import.meta.url), "utf8");
   const rule = '.ok .ok-grid[data-ok-dept="studio"]:has(> [data-ok-block="todo"]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }';
-  // Tantas columnas como haya (tres sin la de Paid Media), no cuatro fijas; la segunda vista no tiene «todo» y sigue con la rejilla de siempre.
+  // As many columns as there are (three without that of Paid Media), not a fixed four; the second view has no «todo»
+  // and goes on with the usual grid.
   assert.ok(css.includes(`@media screen and (min-width: 78rem) {\n  ${rule}\n}`), "la regla de la fila no está, o no está dentro de su media de pantalla");
   assert.equal(css.split('[data-ok-dept="studio"]').length - 1, 2, "otra regla toca la rejilla de Piezas");
-  // En una columna estrecha, el aviso de retraso se parte en dos líneas en vez de salirse.
+  // In a narrow column, the late notice wraps into two lines instead of going out.
   assert.ok(css.includes('.ok .ok-grid[data-ok-dept="studio"] .ok-badge { white-space: normal; }'));
 });

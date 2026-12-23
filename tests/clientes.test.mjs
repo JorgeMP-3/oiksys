@@ -1,4 +1,4 @@
-// Registro de clientes de OikSys (oiksys.client-registry.v1, #261).
+// Register of clients of OikSys (oiksys.client-registry.v1, #261).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clientes.mjs";
@@ -78,12 +78,12 @@ test("vínculo versionado: cambiar, desvincular, volver; un proyecto es de su pr
   const unlinked = await registry.update(ADMIN, a.id, { version: 3, plane_project_id: null }, yes);
   assert.equal(unlinked.plane, null);
   assert.deepEqual(unlinked.plane_history, [P1, P2].sort());
-  // Ni desvinculado ni con otro proyecto: P1 y P2 nunca pasan a B (los datos que un módulo guardó bajo ellos son de A).
+  // Neither unlinked nor with another project: P1 and P2 never pass to B (the data a module kept under them is A's).
   for (const project of [P1, P2])
     await assert.rejects(registry.update(ADMIN, b.id, { version: 1, plane_project_id: project }, yes),
       error => error.code === "plane_project_taken" && error.extra.client_id === a.id);
   await assert.rejects(registry.create(ADMIN, { name: "C", plane_project_id: P2 }, yes), error => error.code === "plane_project_taken");
-  // A sí puede volver a su proyecto de antes.
+  // A can return to their earlier project.
   const back = await registry.update(ADMIN, a.id, { version: 4, plane_project_id: P1 }, yes);
   assert.deepEqual([back.plane.project_id, back.plane.link_version], [P1, 4]);
   assert.deepEqual((await registry.list()).clients.find(c => c.id === b.id).plane_history, []);
@@ -138,7 +138,7 @@ test("alta inicial: ensayo sin escribir, después idempotente por proyecto y avi
   const list = await registry.list();
   assert.equal(list.clients.length, 2);
   assert.deepEqual(list.clients.map(c => c.plane.project_id).sort(), [P1, P2]);
-  // Un proyecto que el cliente ya no tiene vigente sigue siendo suyo: no se crea otro cliente para él.
+  // A project that the client no longer has in force is still theirs: another client is not created for it.
   await registry.update(ADMIN, first[0].id, { version: 1, plane_project_id: null }, yes);
   assert.deepEqual((await registry.seed([{ plane_project_id: P1, name: "A" }], { apply: true })).map(r => [r.action, r.id]), [["exists", first[0].id]]);
   for (const bad of [[], [{ plane_project_id: P1, name: "A" }, { plane_project_id: P1, name: "B" }], [{ name: "A" }]])
@@ -163,27 +163,27 @@ test("puente de permisos: un cl_ inexistente se deniega antes del comodín; sin 
   const { clientAllowed, registryIndex } = await import("../src/clientes.mjs");
   const A = newClientId(), B = newClientId(), SIN = newClientId(), NADIE = newClientId();
   const P3 = "33333333-3333-4333-8333-333333333333", HUERFANO = "44444444-4444-4444-8444-444444444444";
-  // A tuvo P1 y ahora tiene P2; B tiene P3; SIN no tiene proyecto.
+  // A had P1 and now has P2; B has P3; SIN has no project.
   const index = registryIndex([{ id: A, plane_history: [P1, P2] }, { id: B, plane_history: [P3] }, { id: SIN, plane_history: [] }]);
   const allowed = (scope, asked) => clientAllowed(scope, asked, index);
-  // El cliente inexistente: ni con "*", ni con listas, ni nombrado tal cual.
+  // The client that does not exist: not with "*", nor with lists, nor named as it is.
   for (const scope of ["*", [NADIE], [P1, NADIE], []]) assert.equal(allowed(scope, NADIE), false, JSON.stringify(scope));
   for (const asked of ["cl_mal", "", null, 42, "no-uuid"]) assert.equal(allowed("*", asked), false);
-  // "*" concede los existentes y el UUID huérfano (compatibilidad con lo de hoy).
+  // "*" grants the existing ones and the orphan UUID (compatible with today's).
   for (const asked of [A, B, SIN, P1, P3, HUERFANO]) assert.equal(allowed("*", asked), true);
-  // Las cuatro combinaciones UUID/cl_ sobre el mismo cliente; P1 sigue siendo de A tras el cambio a P2.
+  // The four combinations of UUID and cl_ on the same client; P1 is still A's after the change to P2.
   for (const [scope, asked] of [[[A], A], [[A], P2], [[P2], A], [[P1], A], [[P1], P2], [[P2.toUpperCase()], P1]]) assert.equal(allowed(scope, asked), true);
-  // Pertenencia cruzada: un permiso sobre A nunca abre B, en ninguna forma.
+  // Crossed membership: a permission on A never opens B, in any form.
   for (const scope of [[A], [P1], [P2]]) for (const asked of [B, P3]) assert.equal(allowed(scope, asked), false);
-  // Cliente sin proyecto: solo "*" o su cl_. UUID huérfano: solo él mismo, nunca un cl_ ni al revés.
+  // A client with no project: only "*" or its cl_. An orphan UUID: only itself, never a cl_ or the other way round.
   assert.equal(allowed([P1, P3], SIN), false); assert.equal(allowed([SIN], SIN), true);
   assert.equal(allowed([HUERFANO], HUERFANO), true); assert.equal(allowed([HUERFANO], A), false); assert.equal(allowed([A], HUERFANO), false);
-  // Denegación por defecto: alcance vacío, mal formado o con un cl_ inexistente que no coincide con nada.
+  // Denied by default: an empty scope, a malformed one or one with a cl_ that does not exist and matches nothing.
   for (const scope of [[], null, undefined, "todo", [NADIE]]) assert.equal(allowed(scope, A), false);
 });
 
-// Plataforma (#272): la 9 se aplica sobre una base que ya está en la anterior y tiene datos, sin tocar nada de
-// lo de antes. Usa las migraciones reales del árbol: la cadena 1…8 → 9 de producción (7_acceso, 8_permisos de #276).
+// Migration 9 (#272) is applied on a database that is already at the previous one and has data, without touching
+// anything from before. It uses the real migrations of the tree: the chain 1…8 → 9.
 test("la 9 se aplica sobre la base en la versión anterior, con datos, y no toca lo que había", async t => {
   const base = await PGlite.create({ parsers: { 20: Number } });
   t.after(() => base.close());

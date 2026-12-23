@@ -19,7 +19,7 @@ test("marca, modelo y concesionario salen de la ficha y del proyecto; sin ficha 
   const prueba = polo.dealers[0];
   assert.deepEqual(prueba.current.map((r) => r.work_item.key), ["PRUEBAH-412"]);
   assert.deepEqual(prueba.previous.map((r) => r.work_item.key), ["PRUEBAH-377", "PRUEBAH-380"]);
-  // El modelo con más gasto del mes va primero dentro de la marca.
+  // The model with most spending of the month goes first within the brand.
   assert.equal(brands[0].models[0].name, "Polo");
 });
 

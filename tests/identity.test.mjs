@@ -93,7 +93,7 @@ async function fixture(t, modules = IDENTITY_MODULES, panel = {}) {
   const session = await sessions.create({ user: { id: USER }, access_token: 'synthetic' });
   const source = { calls: 0, user: { id: USER, plane_role: 20, projects: [{ id: CLIENT, role: 20 }] }, csrf: session.csrf };
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key', modules });
-  // Cada instancia tiene su handler y su caché; comparten base, clave y firmante (bff-a y bff-b).
+  // Each instance has its handler and its cache; they share database, key and signer (bff-a and bff-b).
   async function instance() {
     const own = new SessionStore({ db, key, now: () => clock });
     const handler = createIdentityHandler({ sessions: own, signer, now: () => clock,
@@ -350,7 +350,7 @@ test('sin sesión, una página del módulo lleva a la entrada y vuelve a ella; s
     assert.equal(response.status, 302, uri); assert.equal(response.headers.get('location'), location, uri);
     assert.equal(response.headers.get('cache-control'), 'private, no-store'); assert.equal(response.headers.get('x-oiksys-identity'), null);
   }
-  // Lo que no es una página propia con su ruta limpia, o no es lectura, conserva el 401 del BFF.
+  // What is not a page of its own with its clean path, or is not a read, keeps the 401 of the BFF.
   for (const [uri, method] of [['/api/anuncios/clients', 'GET'], ['/anuncios/', 'POST'], ['/anuncios/informe.csv', 'GET'], ['/anuncios/A', 'GET']]) {
     const response = await f.request('/internal/auth/v1/verify', { ...anonymous, 'x-forwarded-uri': uri, 'x-forwarded-method': method });
     assert.equal(response.status, 401, uri); assert.equal((await response.json()).error.code, 'authentication_required');
@@ -639,7 +639,7 @@ test('#172: una aserción a punto de caducar no se reutiliza; se emite otra con 
   const f = await fixture(t);
   const first = (await f.request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   const { exp } = f.signer.verify(first, f.now());
-  f.advance(exp * 1000 - f.now() - 2_000); // le quedan 2 s: llegaría caducada a un módulo lento
+  f.advance(exp * 1000 - f.now() - 2_000); // it has 2 s left: it would reach a slow module expired
   const second = (await f.request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   assert.notEqual(second, first); assert.equal(f.source.calls, 2);
   assert.ok(f.signer.verify(second, f.now()).exp * 1000 - f.now() > 10_000);
@@ -667,14 +667,14 @@ test('#178 R5: con las ranuras b paradas, /me de Tableros funciona aunque anunci
   assert.equal(await me('10.0.0.5'), 200, 'tableros-a vivo: la ranura parada de Anuncios no le afecta');
   assert.equal(await me('10.0.0.9'), 503, 'un peer que no coincide con nadie mientras un nombre no resuelve: falla cerrado');
   table['anuncios-b'] = ['10.0.0.4']; table['tableros-b'] = ['10.0.0.6'];
-  await new Promise(resolve => setTimeout(resolve, 1_100)); // vence la caché negativa (1 s)
+  await new Promise(resolve => setTimeout(resolve, 1_100)); // the negative cache expires (1 s)
   assert.equal(await me('10.0.0.9'), 404, 'todo resuelve y no coincide: denegado');
   assert.equal(await me('10.0.0.3'), 404, 'anuncios-a con una aserción de Tableros: el aud no le corresponde (peer no autorizado)');
 });
 
 test('sonda (Tableros #24): solo desde el propio contenedor, firmada por el proceso y sin servir a ningún módulo', async t => {
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key' });
-  // Si la sonda tocara la sesión, la base o el peer check, esto lo rompería.
+  // If the probe touched the session, the database or the peer check, this would break it.
   const handler = createIdentityHandler({ sessions: { db: null }, signer, authenticate: async () => assert.fail('sin sesión'),
     isInternalRequest: async () => assert.fail('sin peer check') });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(404).end(); });
@@ -696,14 +696,14 @@ test('sonda (Tableros #24): solo desde el propio contenedor, firmada por el proc
   assert.deepEqual(JSON.parse(Buffer.from(header, 'base64url')), { alg: 'RS256', typ: 'oiksys.identity.v1+jwt', kid: 'test-key' });
   assert.equal(verify('RSA-SHA256', Buffer.from(`${header}.${body}`), keys.publicKey, Buffer.from(signature, 'base64url')), true);
 
-  // Ningún módulo la acepta: ni el verificador del núcleo con las audiencias de los módulos, ni /me.
+  // No module accepts it: neither the core verifier with the audiences of the modules, nor /me.
   assert.throws(() => signer.verify(token, Date.now()), /invalid_identity/);
   assert.throws(() => verifyIdentity(token, { publicKey: keys.publicKey, kid: 'test-key', audiences: Object.keys(IDENTITY_MODULES) }), /invalid_identity/);
   assert.throws(() => createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key', modules: { [PROBE_AUDIENCE]: ['team'] } }));
   const f = await fixture(t);
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 401);
 
-  // Desde otra dirección (el proxy, un módulo) no existe; tampoco con otro método ni con query.
+  // From another address (the proxy, a module) it does not exist; nor with another method or with a query.
   await t.test('another local address gets nothing', { skip: process.platform !== 'linux' && 'needs 127.0.0.2, an address that only Linux has without setup' }, async () => {
     assert.equal((await ask({ localAddress: '127.0.0.2' })).status, 404);
     assert.equal((await ask({ localAddress: '127.0.0.2' })).token, undefined);

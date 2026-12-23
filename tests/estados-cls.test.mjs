@@ -1,6 +1,6 @@
-// Estados (#614): con las respuestas retrasadas por un doble, Inicio, Administración, Aplicaciones y Guías no mueven
-// nada al cargar. El CLS lo mide el navegador (PerformanceObserver, «layout-shift») y tiene que ser 0, con datos, vacío
-// y error, a 1440 y a 390, y con los bloques respondiendo en un orden y en el contrario.
+// States (#614): with the answers delayed by a double, Inicio, Administración, Aplicaciones and Guías move nothing on
+// loading. The browser measures the CLS (PerformanceObserver, «layout-shift») and it has to be 0, with data, empty and
+// error, at 1440 and at 390, and with the blocks answering in one order and in the reverse.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -18,7 +18,8 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, ME = i
 const user = { id: ME, display_name: "Marta Gil", role: "admin", is_owner: true, is_guest: false, can_manage_roles: true, projects: [] };
 const espera = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// Lo que tarda cada respuesta, en ms. En orden inverso, los bloques llegan al revés (la sesión y el perfil, igual).
+// What each answer takes, in ms. In reverse order, the blocks arrive the other way round (the session and the profile,
+// the same).
 const RETRASO = { session: 300, profile: 450, notices: 700, plan: 900, today: 500, inbox: 1100, notifications: 1300, roles: 700, totals: 800, clients: 600, issues: 1500, admin: 700 };
 const retraso = (key, inverso) => key === "session" || key === "profile" ? RETRASO[key] : inverso ? 1800 - RETRASO[key] : RETRASO[key];
 
@@ -57,7 +58,7 @@ const ADMIN = {
 };
 const ADMIN_VACIO = { ...ADMIN, "/api/admin/people": { ...ADMIN["/api/admin/people"], users: [] }, "/api/equipo/v1/personas": { ...ADMIN["/api/equipo/v1/personas"], plane: { people: [] } } };
 
-// El doble: todo lo de fuera se corta; las APIs responden tarde, con datos, vacías o con 503.
+// The double: everything from outside is cut; the APIs answer late, with data, empty or with 503.
 async function doble(context, origin, estado, inverso) {
   const fallo = { status: 503, json: { error: { code: "unavailable" } } };
   await context.route("**/*", async route => {
@@ -95,7 +96,7 @@ async function doble(context, origin, estado, inverso) {
   });
 }
 
-// Cuándo se ha terminado de cargar cada página: sin esqueleto de la primera pintura y ningún bloque a la vista cargando.
+// When each page has finished loading: no skeleton of the first paint and no block in view still loading.
 const LISTA = {
   inicio: () => !document.querySelector(".nx-shell-loading")
     && [...document.querySelectorAll("[data-load]")].filter(node => node.getClientRects().length).every(node => node.dataset.state !== "loading"),

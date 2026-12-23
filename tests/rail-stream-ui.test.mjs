@@ -14,7 +14,7 @@ test("#198: Portal no salta al recibir la barra lateral en fragmentos de HTML", 
   const directory = await tempDir(t, "rail-stream-");
   await build(directory);
   const html = await readFile(join(directory, "bienvenida/index.html"), "utf8");
-  // El corte observado: solo ha llegado el primer enlace de Portal; falta el resto y la cuenta.
+  // The cut that was seen: only the first link of Portal has arrived; the rest and the account are missing.
   const cut = html.indexOf("</a>", html.indexOf('id="nx-nav"')) + 4;
   assert.ok(cut > 4);
   const assets = createPortalServer({ dist: directory });

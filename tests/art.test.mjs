@@ -1,5 +1,5 @@
-// Ilustraciones de Aplicaciones: una por app, en el lienzo común, sin nada que el CSP rechace, con
-// sus ids y estilos bajo su propio prefijo y una animación que se puede cargar.
+// Illustrations of Aplicaciones: one per app, on the common canvas, with nothing the CSP rejects, with their ids and
+// styles under their own prefix and an animation that can be loaded.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";

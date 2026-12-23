@@ -1,4 +1,4 @@
-// La pestaña «Lectura de Jev» de Administración (#634), sin DOM.
+// The tab «Lectura de Jev» of Administración (#634), with no DOM.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { jevAvisos, jevRows, parseJev, sinDatos, usd } from "../modulos/equipo/web/jev-model.js";

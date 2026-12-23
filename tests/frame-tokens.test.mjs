@@ -67,7 +67,7 @@ test("las cuatro paletas definen los mismos colores", () => {
   for (const [name, palette] of Object.entries(PALETTES)) {
     for (const token of COLOURS) assert.ok(isColour(palette[token] ?? ""), `${name}: ${token} = ${palette[token]}`);
   }
-  // Un tema entero cambia la letra y la forma; el modo oscuro solo cambia colores.
+  // A whole theme changes the type and the shape; the dark mode only changes colours.
   assert.ok(THEMES.includes("oiksys") && THEMES.includes("company"), THEMES.join());
   for (const theme of THEMES) {
     for (const token of Object.keys(oiksys)) assert.ok(token in light[theme], `${theme} no define ${token}`);
@@ -77,7 +77,7 @@ test("las cuatro paletas definen los mismos colores", () => {
   // declaration, so «no depth» is a zero transparent shadow in every palette, and on paper.
   for (const [name, palette] of Object.entries(PALETTES)) for (const token of ["--ok-shadow-1", "--ok-shadow-2"]) assert.notEqual(palette[token], "none", `${name}: ${token}`);
   for (const sheet of [css, frameCss]) assert.doesNotMatch(sheet, /--ok-shadow-[12]:\s*none/);
-  // pre.js acepta los mismos temas que define tokens.css.
+  // pre.js accepts the same themes that tokens.css defines.
   assert.deepEqual(JSON.parse(pre.match(/const THEMES = (\[[^\]]+\]);/)[1]).sort(), [...THEMES].sort());
 });
 

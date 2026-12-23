@@ -1,5 +1,5 @@
-// oiksys.jev-lectura.v1 (#634): los ajustes de la lectura de Jev en el BFF, su lectura de servicio y el estado que deja
-// el productor del host. Identidades sintéticas; ningún host ni base viva.
+// oiksys.jev-lectura.v1 (#634): the settings of the reading of Jev in the BFF, its service read and the state left by
+// the producer of the host. Synthetic identities; no live host or database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -83,11 +83,11 @@ test("jev: los ajustes de fábrica son los del config.json del 05-11, y la pasad
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(await response.json(), { schema_version: "oiksys.jev-lectura.v1", version: 0, ajustes: { imagenes: true, fotogramas: false } });
-  // Quien administra enciende los fotogramas: la siguiente lectura del productor ya los ve.
+  // Whoever administers switches on the video frames: the next read of the producer already sees them.
   assert.equal((await settings.update(owner, { version: 0, values: { "jev.fotogramas": true } })).status, 200);
   response = await ask("/internal/jev/v1/ajustes");
   assert.deepEqual((await response.json()).ajustes, { imagenes: true, fotogramas: true });
-  // Y queda en el Registro con quién, cuándo, antes y después.
+  // And it stays in Registro with who, when, before and after.
   const log = await auditLog(db, { limit: 10, before: null });
   const entry = log.entries.find(e => e.kind === "ajuste" && e.key === "jev.fotogramas");
   assert.deepEqual([entry.actor.id, entry.before, entry.after, entry.at], [OWNER, false, true, NOW]);
@@ -125,7 +125,7 @@ test("jev: el estado se guarda entero, no toca los ajustes ni el Registro, y se 
   let response = await ask("/internal/jev/v1/estado", { method: "PUT", body: estado() });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { schema_version: "oiksys.jev-recibo.v1", recibido_en: NOW });
-  // Aunque el documento diga otros interruptores, los ajustes no cambian: el estado es telemetría.
+  // Even if the document says other switches, the settings do not change: the state is telemetry.
   await ask("/internal/jev/v1/estado", { method: "PUT", body: estado({ ajustes: { origen: "ultimo_bueno", imagenes: false, fotogramas: true } }) });
   assert.deepEqual([await settings.values(), await settings.version()], before);
   assert.equal((await auditLog(db, { limit: 10, before: null })).entries.length, 0, "el PUT de estado no se audita");
@@ -142,7 +142,7 @@ test("jev: un estado que no cumple el esquema da 400 y no se guarda", async t =>
     estado({ schema_version: "oiksys.jev-estado.v2" }),
     estado({ generado_en: "ayer" }),
     estado({ generado_en: "2026-11-05T14:50:00+01:00" }), // del futuro
-    estado({ generado_en: "2026-11-04T12:00:00+01:00" }), // más de 26 h
+    estado({ generado_en: "2026-11-04T12:00:00+01:00" }), // more than 26 h
     estado({ pasada: { id: "persona@ejemplo.test", perfil: "x" } }),
     estado({ pasada: { id: "a", perfil: "x", cliente: "Concesionario" } }),
     estado({ ajustes: { origen: "otro", imagenes: true, fotogramas: false } }),

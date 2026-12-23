@@ -11,7 +11,7 @@ const browserModule=process.env.PROFILE_BROWSER_MODULE, shots=process.env.PLANNE
 const id="00000000-0000-4000-8000-000000000001";
 const fixture=JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json",import.meta.url),"utf8"));
 
-// Con PLANNER_CAPTURES=<carpeta> guarda también las capturas (claro y oscuro, escritorio y móvil).
+// With PLANNER_CAPTURES=<folder> it also saves the screenshots (light and dark, desktop and phone).
 test("Planificador: marca, modelo y concesionario, mes anterior al lado, efecto de la decisión y fallo sin cifras viejas",{skip:!browserModule},async t=>{
   const {chromium}=await import(browserModule),dir=await tempDir(t, "nexo-planner-");
   await build(dir,{marca:"OikSys"});const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});

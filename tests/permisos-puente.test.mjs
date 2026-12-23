@@ -1,5 +1,5 @@
-// Puente de permisos del tiempo 1 (oiksys-app#297): «comprobar» acepta un UUID de proyecto de Plane o un ID de
-// cliente `cl_`, y los reduce, con la lista guardada, a la clave canónica del registro de clientes (#272).
+// Permissions bridge (oiksys-app#297): «comprobar» accepts a Plane project UUID or a client id `cl_`, and reduces them,
+// with the saved list, to the canonical key of the register of clients (#272).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -13,7 +13,7 @@ import { testDb } from "../test-support/pg.mjs";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const OWNER = "00000000-0000-4000-8000-000000000001", PAID = "00000000-0000-4000-8000-000000000002";
 const owner = { id: OWNER, is_owner: true, role: "admin", can_manage_roles: true };
-// P1 → P2: el cliente A cambia de proyecto. P3 es de B. SIN no tiene proyecto. HUERFANO no es de nadie.
+// P1 → P2: client A changes project. P3 is B's. SIN has no project. HUERFANO is nobody's.
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222",
   P3 = "33333333-3333-4333-8333-333333333333", HUERFANO = "44444444-4444-4444-8444-444444444444";
 const NADIE = "cl_00000000000000000000000000";
@@ -42,7 +42,7 @@ test("puente: el mismo cliente por UUID (también el de antes del cambio de proy
   assert.equal(await leer(store, A), false, "de fábrica, nada");
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P1] }]);
   for (const client of [P1, P2, A, P1.toUpperCase()]) assert.equal(await leer(store, client), true, client);
-  // La lista nombra el proyecto nuevo: abre también el viejo y el cl_, porque son el mismo cliente.
+  // The list names the new project: it also opens the old one and the cl_, because they are the same client.
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P2] }]);
   for (const client of [P1, P2, A]) assert.equal(await leer(store, client), true, client);
 });
@@ -127,7 +127,7 @@ test("puente: si el registro no se puede leer, «comprobar» falla (503) y nunca
   const down = await ask(A);
   assert.equal(down.status, 503);
   assert.deepEqual(await down.json(), { error: { code: "unavailable" } });
-  // También cuando la respuesta iba a ser «no»: una avería no se disfraza de decisión (NO APTO de cxj en 0849da0).
+  // Also when the answer was going to be «no»: a breakdown is not dressed up as a decision.
   const nunca = await fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/comprobar?` +
     new URLSearchParams({ persona: PAID, app: "anuncios", accion: "borrar", cliente: A }), { headers: { authorization: "Bearer " + tokens.anuncios } });
   assert.equal(nunca.status, 503, "permiso que nunca se dio");

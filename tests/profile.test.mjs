@@ -71,7 +71,7 @@ test("API perfil: identidad servidor, aislamiento entre usuarios, persistencia e
 test("preferencias duraderas en la base compartida, sin correo ni datos de sesión", async t => {
   const db = await testDb(t);
   await new ProfileStore(db).putProfile(alice, { status: "complete", proposed_department: "studio", theme: "dark", background: "cool" });
-  // Otra instancia del BFF abre su propio store sobre la misma base.
+  // Another instance of the BFF opens its own store on the same database.
   const store = new ProfileStore(db);
   assert.equal((await store.getProfile(alice)).proposed_department, "studio");
   assert.equal((await store.getProfile(alice)).theme, "dark");

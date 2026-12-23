@@ -1,4 +1,4 @@
-// Los tests no dejan restos en /tmp: la cuota del usuario es compartida y se llenó con carpetas de tests.
+// The tests leave nothing in /tmp: the user's quota is shared and it was once filled with folders of tests.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";

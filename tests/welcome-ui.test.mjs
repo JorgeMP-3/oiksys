@@ -1,4 +1,4 @@
-// BFF/roles/SQLite reales; identidades, plugins y secciones de trabajo sintéticos.
+// Real BFF, roles and database; identities, plugins and work sections, synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {openProfile} from "../test-support/menu.mjs";
@@ -85,7 +85,8 @@ async function setup(t) {
   return { pageFor, login, server };
 }
 
-// readyState >= 2 como siempre; si no llega, el error dice cómo está el vídeo y qué no entregó el proxy (#112).
+// readyState >= 2 as always; if it does not arrive, the error says how the video is and what the proxy did not deliver
+// (#112).
 async function videoReady(page, failed = []) {
   try { await page.waitForFunction(() => document.querySelector(".nx-player video").readyState >= 2); }
   catch (error) {
@@ -172,7 +173,7 @@ test("bienvenida: cierre por persona/rol, página recuperable, Ver como y reprod
   await chapter.click(); await page.waitForFunction(at => Math.abs(document.querySelector(".nx-player video").currentTime - at) < 1, expected);
   assert.equal(await page.locator(".nx-player video").evaluate(v => v.error), null);
   await page.locator("[data-player-close]").click();
-  // La propuesta del perfil no elige la bienvenida: solo el rol confirmado del BFF.
+  // The proposal of the profile does not choose the welcome: only the role confirmed by the BFF.
   assert.equal((await handleProfile({ method: "PUT", userId: identity.id, db: f.server.db, body: { proposed_role: "paid" } })).status, 200);
   await page.reload(); await welcome.waitFor({ state: "visible" });
   assert.equal(await welcome.locator('[data-welcome-tool="tableros"]').count(), 1);
@@ -237,7 +238,7 @@ test("bienvenida: si la lista de vídeos falla una vez, el siguiente clic la vue
   const failure = page.waitForEvent("requestfailed", r => r.url().endsWith("/guias/videos.json"));
   await welcome.locator('[data-play="plane"]').click(); await failure;
   assert.equal(await page.locator(".nx-player").evaluate(d => d.open), false);
-  // Antes, el fallo se quedaba guardado y este clic tampoco hacía nada.
+  // Before, the failure stayed saved and this click did nothing either.
   await welcome.locator('[data-play="plane"]').click(); await videoReady(page);
   assert.deepEqual(errors, []); await context.close();
 });

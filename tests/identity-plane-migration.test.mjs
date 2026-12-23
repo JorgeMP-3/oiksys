@@ -26,7 +26,7 @@ test('la migración 11 conserva el vínculo de Plane existente y le asigna gener
   assert.equal(row.id, person);
   assert.equal(row.plane_user_id, plane);
   assert.match(row.plane_link_generation, /^[0-9a-f-]{36}$/);
-  // 12 (#446): el correo del vínculo, vacío; un BFF anterior sigue insertando sus cinco valores.
+  // 12 (#446): the address of the link, empty; an earlier BFF goes on inserting its five values.
   await db.run('INSERT INTO oiksys_identities VALUES ($1, $2, $3, $4, NULL)', ['https://id.test/', 'sub', person, 0]);
   const [link] = await db.query('SELECT email, email_verified_at, generation FROM oiksys_identities WHERE subject=$1', ['sub']);
   assert.deepEqual([link.email, link.email_verified_at], [null, null]);

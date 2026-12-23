@@ -41,7 +41,7 @@ test('dos drains solapados hacen una llamada y respetan el siguiente plazo', asy
   } } });
   const { id } = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
   clock += 30000;
-  // Ambas instancias ya han leído la misma fila antes de que una actualice el plazo.
+  // Both instances have already read the same row before one updates the time limit.
   const sharedDb = { tx: fn => db.tx(fn), query: async sql => {
     assert.match(sql, /^SELECT id FROM invitations/);
     return [{ id }];
@@ -176,7 +176,7 @@ test('una invitación aplica el segundo factor exigido al rol desde el primer en
   assert.equal(Object.hasOwn((await store.list())[0], 'enrollment_factor_optional_by_role'), false);
 });
 
-// Revisión de L2, recomendación 2: «Reintentar» para la invitación que llegó al tope de 5, sin quitar el tope.
+// «Reintentar» for the invitation that reached the limit of 5, without removing the limit.
 test('reintentar tras el tope vuelve a invitar con la misma clave y el contador a cero; el tope sigue', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, online = false;
@@ -190,10 +190,11 @@ test('reintentar tras el tope vuelve a invitar con la misma clave y el contador 
   let [row] = await store.list();
   assert.equal(calls.length, 5);
   assert.equal(row.state, 'rejected'); assert.equal(row.retryable, true);
-  // Sin autorización no cambia nada.
+  // With no authorization nothing changes.
   await assert.rejects(store.retry(owner, id, async () => false), { status: 403 });
   assert.equal(calls.length, 5);
-  // Reintentar: una llamada al momento, con la misma solicitud; si IAM sigue caído, otros cinco y vuelve a pedir atención.
+  // Retry: a call at once, with the same request; if the identity service is still down, another five and it asks for
+  // attention again.
   await store.retry(owner, id, async () => true);
   assert.equal(calls.length, 6);
   assert.equal(calls[5].order, 'invitar'); assert.equal(calls[5].data.solicitud, calls[0].data.solicitud);
@@ -202,7 +203,7 @@ test('reintentar tras el tope vuelve a invitar con la misma clave y el contador 
   assert.equal(calls.length, 10);
   [row] = await store.list();
   assert.equal(row.state, 'rejected'); assert.equal(row.retryable, true);
-  // Con IAM de vuelta, el reintento la envía; y ya no se puede reintentar.
+  // With the identity service back, the retry sends it; and it can no longer be retried.
   online = true;
   await store.retry(owner, id, async () => true);
   [row] = await store.list();
@@ -242,7 +243,7 @@ test('un rechazo de IAM (correo ocupado) no se puede reintentar', async t => {
   assert.equal(row.state, 'rejected'); assert.equal(row.retryable, false);
   await assert.rejects(store.retry(owner, id, async () => true), { status: 409, code: 'invalid_state' });
   assert.equal(calls, 1);
-  // Aunque llegue al tope en el quinto intento, la persona quedó desactivada: tampoco.
+  // Even if it reaches the limit on the fifth attempt, the person was deactivated: no either.
   await db.run("UPDATE invitations SET attempts=5 WHERE id=$1", [id]);
   assert.equal((await store.list())[0].retryable, false);
   await assert.rejects(store.retry(owner, id, async () => true), { status: 409 });
@@ -250,8 +251,8 @@ test('un rechazo de IAM (correo ocupado) no se puede reintentar', async t => {
   await assert.rejects(store.retry(owner, 'no-es-un-uuid', async () => true), { status: 400 });
 });
 
-// Revisión de L2, recomendación 1: anular y volver a invitar el mismo correo. En el BFF, la anulada libera el
-// correo y la nueva lleva otra solicitud (en IAM, la puerta borra la cuenta anulada que nunca entró: altas/ensayo.py).
+// Cancelling and inviting the same address again. In the BFF, the cancelled one releases the address and the new one
+// carries another request.
 test('anular y volver a invitar el mismo correo: otra solicitud y otra persona', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   const calls = [], store = new Invitations({ db, roles, issuer, puerta: { async orden(order, data) {

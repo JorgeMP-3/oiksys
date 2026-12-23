@@ -23,14 +23,14 @@ test("acceso (oiksys#140): si la base no responde vale la semilla, nunca más ab
   assert.equal((await up.forRole("client")).home, "none", "el rol cliente no se toca desde la base");
 });
 
-// Dos conexiones de verdad (P1 de cx4, #247): un logout que llega entre la comprobación del actor y el INSERT espera
-// a la escritura; nunca responde antes de que la escritura termine. Con PGlite (una conexión) no se puede probar.
+// Two real connections (#247): a logout that arrives between the check of the actor and the INSERT waits for the write;
+// it never answers before the write ends. It cannot be tested with PGlite (one connection).
 test("acceso: un logout entre la comprobación y la escritura espera a que la escritura termine", {
   skip: !process.env.OIKSYS_TEST_PG_URL && "requiere conexiones Postgres independientes", timeout: 20_000,
 }, async t => {
   const db = await testDb(t), ownerId = "00000000-0000-4000-8000-000000000001";
   const roles = new RoleStore(db, seed, [ownerId]);
-  // El actor efectivo, como lo da el servidor: propietario y con can_manage_roles (cx4, NO APTO en 74852dd).
+  // The effective actor, as the server gives it: an owner and with can_manage_roles.
   const owner = await roles.seen({ id: ownerId, is_guest: false });
   assert.equal(owner.can_manage_roles, true);
   await db.run("INSERT INTO sessions (id, tokens, csrf, expires) VALUES ('s1', 'x', 'c', $1)", [Date.now() + 3_600_000]);
@@ -43,10 +43,11 @@ test("acceso: un logout entre la comprobación y la escritura espera a que la es
   const store = new AccessStore(paused, seed, roles);
   const writing = store.update(owner, { version: 0, changes: [{ role: "agile", section: "studio", level: "full" }] },
     tx => currentActor(tx, roles, owner, "s1", Date.now(), async () => true));
-  // Si la escritura termina sin llegar a la barrera (403, error), la prueba falla aquí en vez de esperar para siempre.
+  // If the write ends without reaching the barrier (403, error), the test fails here instead of waiting for ever.
   const early = await Promise.race([reached.promise.then(() => null), writing.then(result => result, error => error)]);
   assert.equal(early, null, `la escritura terminó antes de la barrera: ${JSON.stringify(early?.body ?? early?.message ?? early)}`);
-  // El logout va por otra conexión del pool: con FOR SHARE sobre la sesión, su DELETE espera a que la escritura acabe.
+  // The logout goes through another connection of the pool: with FOR SHARE on the session, its DELETE waits for the
+  // write to finish.
   let loggedOut = false;
   const logout = db.tx(tx => tx.run("DELETE FROM sessions WHERE id='s1'")).then(() => { loggedOut = true; });
   await new Promise(resolve => setTimeout(resolve, 300));

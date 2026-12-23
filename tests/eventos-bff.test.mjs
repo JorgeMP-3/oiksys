@@ -1,6 +1,7 @@
-// El BFF como suscriptor de Eventos (oiksys.eventos.v1, oiksys-app#672, F2): firma con los vectores compartidos,
-// idempotencia por webhook-id, lo atrasado por secuencia, el permiso comprobado al leer el Inicio y el flag apagado.
-// Eventos es sintético: firma y entrega como el repartidor (los vectores prueban que Node y Python firman igual).
+// The BFF as a subscriber of Eventos (oiksys.eventos.v1, oiksys-app#672): signature with the shared vectors,
+// idempotence by webhook-id, what is late by sequence, the permission checked on reading Inicio and the flag off.
+// Eventos is synthetic: it signs and delivers like the dispatcher (the vectors prove that Node and Python sign the
+// same).
 import { test } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 import assert from "node:assert/strict";
@@ -32,7 +33,7 @@ const NOW = Date.parse("2026-11-05T12:00:00.000Z"), HORA = 3600_000;
 const CROCKFORD = "0123456789abcdefghjkmnpqrstvwxyz";
 const nuevoId = () => "ev_" + [...randomBytes(26)].map(b => CROCKFORD[b & 31]).join("");
 
-// El sobre de crm.resultados.actualizados@1, con la forma que entrega el CRM real (test_crm_e2e_pg.py).
+// The envelope of crm.resultados.actualizados@1, with the shape delivered by the real CRM.
 function sobre({ cliente, horas = 1, fuente = randomUUID(), ...over } = {}) {
   const cambio = randomUUID();
   return { schema_version: "oiksys.eventos.v1", id: nuevoId(), tipo: "crm.resultados.actualizados", version_tipo: 1, emisor: "crm",
@@ -40,7 +41,7 @@ function sobre({ cliente, horas = 1, fuente = randomUUID(), ...over } = {}) {
     actor: { tipo: "automatizacion", id: "crmnav", via: "servicio" }, ocurrido_en: new Date(NOW - horas * HORA).toISOString(),
     correlacion: null, datos: { cambio, lote: cambio, origen: "crmnav", desde: "2026-11-03", hasta: "2026-11-04" }, ...over };
 }
-// Eventos sintético: firma con el secreto de la suscripción y hace el POST de §7.
+// Synthetic Eventos: it signs with the secret of the subscription and makes the POST of §7.
 function entregar(url, body, { secreto = SECRETO, suscripcion = "bff-inicio-crm", ts = Math.floor(NOW / 1000), id = body.id, headers = {} } = {}) {
   const text = typeof body === "string" ? body : JSON.stringify(body);
   return fetch(url, { method: "POST", body: text, headers: { "content-type": "application/json", "webhook-id": id,
@@ -65,7 +66,7 @@ async function personas(t) {
   const B = (await registry.create(OWNER, { name: "Talleres del Sur", plane_project_id: P2 }, yes)).id;
   const archivado = await registry.create(OWNER, { name: "Ya no", plane_project_id: P3 }, yes);
   await registry.update(OWNER, archivado.id, { version: archivado.version, state: "archived" }, yes);
-  // Ana lleva el CRM de A; Bea, el de B; Nadie, nada. Los tres son de Paid y ven Inicio.
+  // Ana has the CRM of A; Bea, that of B; Nadie, nothing. All three are of Paid and see Inicio.
   await put([{ kind: "persona", user_id: ANA, app: "crm", action: "leer", clients: [P1, P3] },
     { kind: "persona", user_id: BEA, app: "crm", action: "leer", clients: [P2] }]);
   return { db, roles, permisos, put, A, B, ARCH: archivado.id };
@@ -88,7 +89,7 @@ test("firma: los vectores compartidos con Python verifican en el BFF, y nada má
     const cuerpo = Buffer.from(caso.cuerpo, "utf8"), cabeceras = { id: caso.id, timestamp: String(caso.timestamp), firma: caso.firma };
     assert.equal(caso.secretos.map(s => firmar(s, caso.id, caso.timestamp, cuerpo)).join(" "), caso.firma, caso.nota);
     assert.ok(verificar(caso.secretos, cabeceras, cuerpo, caso.timestamp * 1000), caso.nota);
-    // Rotación: basta con que uno de los secretos que conoce el BFF coincida con una de las entradas.
+    // Rotation: it is enough that one of the secrets known by the BFF matches one of the entries.
     for (const s of caso.secretos) assert.ok(verificar([s], cabeceras, cuerpo, caso.timestamp * 1000), caso.nota);
     assert.ok(!verificar(caso.secretos, cabeceras, Buffer.concat([cuerpo, Buffer.from(" ")]), caso.timestamp * 1000), "cuerpo tocado");
     assert.ok(!verificar(caso.secretos, { ...cabeceras, id: caso.id + "x" }, cuerpo, caso.timestamp * 1000), "otro id");
@@ -139,7 +140,7 @@ test("recibir: la firma de la suscripción, el sobre y su tamaño", async t => {
     const response = await entregar(url, ev, over);
     assert.equal(response.status, code, JSON.stringify(over));
   }
-  // La firma vale, pero el id del sobre no es el de la cabecera.
+  // The signature is valid, but the id of the envelope is not that of the header.
   assert.equal((await entregar(url, ev, { id: nuevoId() })).status, 400);
   assert.equal((await entregar(url, { ...ev, schema_version: "oiksys.eventos.v2" })).status, 400);
   assert.equal((await entregar(url, { ...ev, entidad: { ...ev.entidad, cliente: "cl_mal" } })).status, 400);
@@ -148,7 +149,7 @@ test("recibir: la firma de la suscripción, el sobre y su tamaño", async t => {
   assert.equal((await entregar(url, grande)).status, 413);
   assert.equal((await fetch(url)).status, 405);
   assert.deepEqual(await filas(), []);
-  // Las dos secretas de una suscripción en rotación valen.
+  // Both secrets of a subscription in rotation are valid.
   assert.equal(await efecto(await entregar(url, ev)), "guardado");
   const anuncio = { ...sobre({ cliente: A }), tipo: "anuncios.anuncio.detectado", emisor: "anuncios", secuencia: 1,
     entidad: { tipo: "anuncio", id: `anuncios:${randomUUID()}`, cliente: A }, datos: { creado_en_meta: null, generacion_inventario: 3, con_encargo: false } };
@@ -160,12 +161,12 @@ test("recibir: lo repetido por webhook-id y lo atrasado por secuencia, 2xx sin e
   const { url, filas, db, A } = await receptor(t);
   const ev = sobre({ cliente: A });
   assert.equal(await efecto(await entregar(url, ev)), "guardado");
-  // Un reintento lleva el mismo id y otra marca de tiempo: se reconoce y no duplica.
+  // A retry carries the same id and another timestamp: it is recognized and does not duplicate.
   assert.equal(await efecto(await entregar(url, ev, { ts: Math.floor(NOW / 1000) + 30 })), "repetido");
   const [a, b] = await Promise.all([entregar(url, { ...ev }), entregar(url, { ...ev })]);
   assert.deepEqual([await efecto(a), await efecto(b)], ["repetido", "repetido"]);
   assert.deepEqual(await filas(), [{ id: ev.id, mostrar: true }]);
-  // Con secuencia: la 2 vale; la 1, llegada después, es atrasada y no se enseña; la 3, sí.
+  // With sequence: 2 is valid; 1, arriving later, is late and is not shown; 3, yes.
   const fuente = randomUUID(), con = n => sobre({ cliente: A, fuente, secuencia: n });
   const [dos, uno, tres] = [con(2), con(1), con(3)];
   assert.equal(await efecto(await entregar(url, dos)), "guardado");
@@ -173,13 +174,13 @@ test("recibir: lo repetido por webhook-id y lo atrasado por secuencia, 2xx sin e
   assert.equal(await efecto(await entregar(url, uno)), "repetido");
   assert.equal(await efecto(await entregar(url, tres)), "guardado");
   assert.equal(await efecto(await entregar(url, { ...con(3), id: nuevoId() })), "atrasado", "otra misma secuencia");
-  // Un tipo que el Inicio no sabe enseñar y uno sin cliente: 2xx, guardados solo para reconocer un reintento.
+  // A type that Inicio does not know how to show and one with no client: 2xx, kept only to recognize a retry.
   const raro = { ...sobre({ cliente: A }), tipo: "plane.pieza.asignada", emisor: "plane" }, sin = sobre({ cliente: null });
   assert.equal(await efecto(await entregar(url, raro)), "guardado");
   assert.equal(await efecto(await entregar(url, sin)), "guardado");
   const mostrar = Object.fromEntries((await filas()).map(f => [f.id, f.mostrar]));
   assert.deepEqual([mostrar[dos.id], mostrar[uno.id], mostrar[tres.id], mostrar[raro.id], mostrar[sin.id]], [true, false, true, false, false]);
-  // Sin nombres, correos ni el cuerpo: solo el aviso fino.
+  // No names, addresses or the body: only the thin notice.
   const [fila] = await db.query("SELECT * FROM eventos_avisos WHERE id=$1", [ev.id]);
   assert.deepEqual(JSON.parse(fila.ref), { tipo: "fuente_crm", id: ev.entidad.id, cliente: A });
   assert.deepEqual(JSON.parse(fila.detalle), { origen: "crmnav", desde: "2026-11-03", hasta: "2026-11-04" });
@@ -201,22 +202,22 @@ test("recibir: retención de 30 días, borrada por la propia recepción", async 
   assert.deepEqual((await base.db.query("SELECT id FROM eventos_avisos")).map(r => r.id), [otro.id]);
 });
 
-// Observación 1 de la revisión de #691: el BFF ata cada tipo a su suscripción y no depende solo de que Eventos reparta.
+// The BFF ties each type to its subscription and does not depend only on Eventos sharing out (#691).
 test("recibir: un tipo que llega por una suscripción que no es la suya se acepta y no se enseña ni deja nada atrasado", async t => {
   const { url, store, put, filas, A } = await receptor(t);
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "leer", clients: "*" }]);
   const ad = `anuncios:${randomUUID()}`, anuncio = n => ({ ...sobre({ cliente: A }), tipo: "anuncios.anuncio.detectado", emisor: "anuncios",
     secuencia: n, entidad: { tipo: "anuncio", id: ad, cliente: A }, datos: { creado_en_meta: null, generacion_inventario: 3, con_encargo: false } });
-  // Firmado con el secreto de bff-inicio-crm: 2xx (Eventos no reintenta) y guardado sin enseñar.
+  // Signed with the secret of bff-inicio-crm: 2xx (Eventos does not retry) and kept without showing.
   const ajeno = anuncio(9);
   assert.equal(await efecto(await entregar(url, ajeno, { suscripcion: "bff-inicio-crm" })), "guardado");
   assert.deepEqual(await filas(), [{ id: ajeno.id, mostrar: false }]);
   assert.deepEqual((await store.inicio(ANA)).avisos, [], "Ana lee Anuncios y no lo ve");
-  // Su secuencia no cuenta para la suscripción buena: la 1, por bff-inicio-anuncios, sigue siendo nueva.
+  // Its sequence does not count for the right subscription: 1, through bff-inicio-anuncios, is still new.
   const bueno = anuncio(1);
   assert.equal(await efecto(await entregar(url, bueno, { suscripcion: "bff-inicio-anuncios" })), "guardado");
   assert.deepEqual((await store.inicio(ANA)).avisos.map(a => [a.tipo, a.cuantos]), [["anuncios.anuncio.detectado", 1]]);
-  // Y al revés: el del CRM por la de Anuncios, tampoco.
+  // And the other way round: that of the CRM through that of Anuncios, no either.
   const crm = sobre({ cliente: A });
   assert.equal(await efecto(await entregar(url, crm, { suscripcion: "bff-inicio-anuncios" })), "guardado");
   assert.equal((await filas()).find(f => f.id === crm.id).mostrar, false);
@@ -229,7 +230,7 @@ test("recibir: el mismo evento por otra suscripción no impide la entrega correc
   assert.equal(await efecto(await entregar(url, ev)), "guardado");
   assert.equal(await efecto(await entregar(url, ev)), "repetido");
   assert.deepEqual((await store.inicio(ANA)).avisos.map(a => [a.tipo, a.cuantos]), [[ev.tipo, 1]]);
-  // Aunque un dato antiguo marque dos entregas visibles, Inicio cuenta una sola vez el evento.
+  // Even if old data marks two deliveries as visible, Inicio counts the event only once.
   await db.run("UPDATE eventos_avisos SET mostrar=true WHERE id=$1", [ev.id]);
   assert.equal((await store.inicio(ANA)).avisos[0].cuantos, 1);
 });
@@ -275,7 +276,7 @@ test("TIPOS: cada tipo del Inicio, con la suscripción del BFF que lo trae en su
   assert.throws(() => comprobarSuscripciones(duplicado));
 });
 
-// Observación 2 de la revisión de #691: la retención no depende de que llegue algo, ni del flag.
+// The retention does not depend on something arriving, nor on the flag (#691).
 test("podar: borra lo de más de 30 días, como mucho una vez por hora", async t => {
   const base = await personas(t);
   let now = NOW;
@@ -305,10 +306,10 @@ test("Inicio: cada persona ve solo los clientes que puede leer, comprobado al le
   assert.deepEqual([ana.avisos[0].app, ana.avisos[0].enlace, ana.avisos[0].ref.cliente], ["crm", "/crm/", A]);
   assert.deepEqual((await store.inicio(BEA)).avisos.map(a => a.cliente.id), [B], "Bea no ve A");
   for (const nadie of [NADIE, GUEST, OWNER, "00000000-0000-4000-8000-0000000000ff"]) assert.deepEqual((await store.inicio(nadie)).avisos, [], nadie);
-  // Quitarle el cliente a Ana lo quita ya de su Inicio, sin tocar lo recibido.
+  // Taking the client from Ana takes it from her Inicio at once, without touching what was received.
   await put([{ kind: "persona", user_id: ANA, app: "crm", action: "leer", clients: [] }]);
   assert.deepEqual((await store.inicio(ANA)).avisos, []);
-  // Leer el CRM no da los avisos de Anuncios: cada tipo, con la app que lo gobierna.
+  // Reading the CRM does not give the notices of Anuncios: each type, with the app that governs it.
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "leer", clients: "*" }]);
   assert.deepEqual((await store.inicio(ANA)).avisos, []);
   const ad = randomUUID(), anuncio = { ...sobre({ cliente: B }), tipo: "anuncios.anuncio.detectado", emisor: "anuncios", secuencia: 1,
@@ -317,7 +318,7 @@ test("Inicio: cada persona ve solo los clientes que puede leer, comprobado al le
   const [visto] = (await store.inicio(ANA)).avisos;
   assert.deepEqual([visto.tipo, visto.cliente.id, visto.enlace, visto.detalle], ["anuncios.anuncio.detectado", B,
     `/anuncios/?cliente=${B}&anuncio=${ad}`, { con_encargo: true }]);
-  // Un tope de grupos, con hay_mas.
+  // A limit of groups, with hay_mas.
   for (let i = 0; i < MAX_GRUPOS + 2; i++) assert.equal(await efecto(await entregar(url, sobre({ cliente: B }))), "guardado");
   await put([{ kind: "persona", user_id: BEA, app: "anuncios", action: "leer", clients: [P2] }]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM eventos_avisos WHERE mostrar")).at(0).n, 16);
@@ -327,8 +328,9 @@ test("Inicio: cada persona ve solo los clientes que puede leer, comprobado al le
   assert.equal(bea.avisos.find(a => a.tipo === "crm.resultados.actualizados").cuantos, 11);
 });
 
-// De punta a punta por HTTP, con el servidor del BFF entero: Eventos sintético entrega por el listener interno y cada
-// persona pide su Inicio con su sesión. Apagado, ni la ruta ni el Inicio ni la capacidad existen.
+// From end to end over HTTP, with the whole server of the BFF: a synthetic Eventos delivers through the internal
+// listener and each person asks for their Inicio with their session. Off, neither the route nor Inicio nor the
+// capability exist.
 async function bff(t, eventos) {
   const base = await personas(t), keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: "synthetic" });

@@ -1,5 +1,5 @@
-// Carreras de tokens entre dos instancias del BFF (#173, revisión de cx4, repros R1–R3).
-// Con OIKSYS_TEST_PG_URL corren contra un Postgres real; sin ella, contra PGlite.
+// Races of tokens between two instances of the BFF (#173). With OIKSYS_TEST_PG_URL they run against a real Postgres;
+// without it, against PGlite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -16,7 +16,8 @@ const BASE = 1793300000000;
 const tokens = (r = "r0", exp = BASE - 1) => ({ access_token: "a-" + r, refresh_token: r, scope: "nexo", expires_at: exp, user: { id: OWNER } });
 const identity = () => Response.json({ schema_version: "nexo-me.v1", user: { id: OWNER, display_name: "Sintética" }, workspace: { slug: "demo", role: 20 }, projects: [] });
 
-// AS sintético con refresh rotatorio: canjear r_n invalida r_n y entrega r_{n+1}; revocar invalida.
+// Synthetic authorization server with a rotating refresh: exchanging r_n invalidates r_n and gives r_{n+1}; revoking
+// invalidates.
 function issuer(hooks = {}) {
   const state = { live: new Set(["r0"]), sent: [], revoked: [] };
   state.fetch = async (url, options) => {
@@ -64,7 +65,7 @@ test("R1: el logout con una copia vieja encola el refresh vigente de la base, no
   await f.b.sessionStore.queueRevoke(stale);
   assert.equal(await f.a.sessionStore.byId(original.id), null);
   assert.deepEqual(await f.queued(), ["r1"], "se revoca lo que estaba en la base");
-  // Una segunda copia vieja (otro logout tardío) no pisa la revocación ya encolada.
+  // A second old copy (another late logout) does not overwrite the revocation already queued.
   await f.b.sessionStore.queueRevoke(stale);
   assert.deepEqual(await f.queued(), ["r1"]);
 });
@@ -93,7 +94,7 @@ test("R2: si no se puede guardar el refresh ya rotado, no se repite el viejo y e
   const first = await f.request(f.a, original.cookie);
   assert.equal(first.status, 503); assert.equal(first.headers.get("set-cookie"), null, "un fallo transitorio no borra la cookie");
   f.db.run = run;
-  // Sin esperar al lease: quien no pudo guardar lo dejó vencido, y la otra instancia lo ve incierto.
+  // Without waiting for the lease: whoever could not save left it expired, and the other instance sees it as uncertain.
   const second = await f.request(f.b, original.cookie);
   assert.equal(second.status, 401);
   assert.deepEqual(as.sent, ["r0"], "el refresh consumido no se vuelve a enviar");
@@ -160,7 +161,7 @@ test("R2b: respuesta perdida tras consumir r0: el lease no se libera y la otra i
     const path = new URL(url).pathname, form = new URLSearchParams(options.body);
     if (path === "/oauth/token") {
       const old = form.get("refresh_token"); sent.push(old);
-      // El AS rota y la respuesta se pierde por el camino: resultado incierto.
+      // The authorization server rotates and the answer is lost on the way: an uncertain result.
       if (live.delete(old)) { live.add("r1"); throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }); }
       return Response.json({ error: "invalid_grant" }, { status: 400 });
     }
@@ -171,7 +172,7 @@ test("R2b: respuesta perdida tras consumir r0: el lease no se libera y la otra i
   const queue = f.a.sessionStore.queueRevoke.bind(f.a.sessionStore);
   f.a.sessionStore.queueRevoke = async session => { reached.resolve(); await resume.promise; return queue(session); };
   const first = f.request(f.a, original.cookie);
-  await reached.promise; // A ya sabe que es incierto y está retirando la sesión, detenido aquí.
+  await reached.promise; // A already knows it is uncertain and is withdrawing the session, stopped here.
   const second = await f.request(f.b, original.cookie);
   resume.resolve();
   assert.equal((await first).status, 401); assert.equal(second.status, 401);

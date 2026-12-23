@@ -1,6 +1,5 @@
-// Lo que cuelga de /equipo/ se llama «Administración» en todo lo visible.
-// La ruta /equipo/ y los identificadores (equipo, aud=equipo, /api/equipo/…) no cambian. Si se elige otro
-// nombre, se revierte este commit entero.
+// What hangs from /equipo/ is called «Administración» in everything visible. The path /equipo/ and the identifiers
+// (equipo, aud=equipo, /api/equipo/…) do not change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

@@ -1,5 +1,5 @@
-// Recorrido del portal v4 con datos y sesión sintéticos: avisos (nexo-avisos.v1) y notificaciones
-// (nexo-notificaciones.v1) del Inicio, «Así funciona NEXO», vídeos con capítulos, Aplicaciones y movimiento reducido.
+// A walk through the portal with synthetic data and session: notices (nexo-avisos.v1) and notifications
+// (nexo-notificaciones.v1) of Inicio, «Así funciona NEXO», videos with chapters, Aplicaciones and reduced motion.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {once} from "node:events";
@@ -50,7 +50,7 @@ test("Inicio v4: avisos de nexo-avisos.v1 según el rol, notificaciones de Plane
   assert.deepEqual((await notices.allTextContents()).map(s=>s.replace(/\s+/g," ").trim()),["3conversaciones por clasificarEn Plane, Recepción","50+piezas en revisiónEn Estudio","1alerta de JevEn Paid Media","1pieza lista para publicarEn Paid Media"]);
   assert.match(await page.locator("[data-home-summary]").textContent(),/^2 piezas para hoy y 4 avisos en tus departamentos\.$/);
   assert.ok(!calls.some(path=>/\/(studio|paid)$/.test(path)),"Inicio ya no pide las listas de los departamentos");
-  // Notificaciones: frase en español, enlaces solo a Plane, sin marcar nada como leído desde aquí.
+  // Notifications: a sentence in Spanish, links only to Plane, without marking anything as read from here.
   const notifs=page.locator("[data-notifs]");await notifs.getByText("Lucía",{exact:true}).waitFor();
   assert.equal(await notifs.locator("[data-notif-count]").textContent(),"2 sin leer");
   assert.equal(await notifs.locator("[data-notif-all]").getAttribute("href"),"https://plane.oiksys.example/ejemplo/notifications/");
@@ -66,12 +66,12 @@ test("Inicio v4: avisos de nexo-avisos.v1 según el rol, notificaciones de Plane
   assert.match(await notifs.locator('[data-notif-list] .nx-notif').first().textContent(),/Mención/);
   assert.match(await notifs.locator('time').first().textContent(),/^Hoy,/);
   assert.match(await notifs.locator('time').first().getAttribute('aria-label'),/22 oct 2026/);
-  // Ver como Agile Coach: Estudio y Paid fuera, también de los avisos.
+  // Ver como Agile Coach: Estudio and Paid out, from the notices too.
   await page.locator("[data-view-as]").selectOption("agile");
   assert.equal(await page.locator('nav [data-section="studio"]').isVisible(),false);
   assert.deepEqual((await notices.allTextContents()).map(s=>s.slice(0,1)),["3"]);
   assert.deepEqual(errors,[]);
-  // Jev apagado: no aparece una cifra, ni cero. Contadores caídos: un aviso claro, no huecos.
+  // Jev off: no figure appears, not even zero. Counters down: a clear notice, not gaps.
   const other=await browser.newPage();await session(other,{notices:"no-jev",notifications:"empty"});await other.goto(origin+"/shell/");
   await other.waitForFunction(()=>document.querySelectorAll("[data-notice-list] .nx-notice").length===3);
   assert.ok(!(await other.locator("[data-notice-list]").textContent()).includes("Jev"));
@@ -102,12 +102,12 @@ test("Inicio: «Tus incidencias» con la sesión de Issues y sus permisos; sin e
   assert.match(await page.locator("[data-home-summary]").textContent(),/4 avisos en tus departamentos\.$/,"las incidencias no cuentan como departamento");
   assert.deepEqual(calls,["/api/issues/me","/api/issues/issues"]);
   assert.deepEqual(errors,[]);
-  // Sin compartidas: la tarjeta lo dice, sin aviso; sin poder crear, sin enlace.
+  // With none shared: the card says so, with no notice; without being able to create, with no link.
   const none=await browser.newPage();await session(none);await issues(none,"none");await none.goto(origin+"/shell/");
   await none.getByText("Todavía no te han compartido ninguna. Las que crees aparecen aquí cuando te las habiliten.",{exact:true}).waitFor();
   assert.equal(await none.locator("[data-issues-create]").isVisible(),false);
   assert.equal(await none.locator('[data-notice-list] a[href="#tus-incidencias"]').count(),0);
-  // Sin sesión de Issues: nada de Incidencias y la sesión de Nexo sigue en pie.
+  // With no session of Issues: nothing of Incidencias and the session of Nexo stands.
   const out=await browser.newPage();await session(out);await issues(out,"out");await out.goto(origin+"/shell/");
   await out.getByText("Mi tarea sintética",{exact:true}).waitFor();await out.waitForTimeout(500);
   assert.equal(await out.locator("[data-issues-card]").isVisible(),false);
@@ -125,7 +125,7 @@ test("«Así funciona NEXO»: nada se descarga hasta pulsar, abre en su capítul
   assert.equal(await page.locator(".nx-player [data-at][aria-current]").textContent(),"0:10Buscador");
   await page.keyboard.press("Escape");await page.waitForFunction(()=>!document.querySelector(".nx-player").open);
   await page.getByRole("button",{name:"Ocultar «Así funciona Nexo»"}).click();await page.waitForFunction(()=>getComputedStyle(document.querySelector("aside[data-intro]")).display==="none");
-  // Al volver, oculto desde antes de pintar: el atributo ya está cuando se lee el DOM.
+  // On coming back, hidden from before painting: the attribute is already there when the DOM is read.
   await page.reload({waitUntil:"domcontentloaded"});
   assert.equal(await page.locator("aside[data-intro]").evaluate(el=>getComputedStyle(el).display),"none");
   await page.goto(origin+"/guias/");assert.equal(await page.locator('#v-nexo .nx-poster[data-play="nexo"]').count(),1,"el vídeo sigue en Guías");
@@ -156,10 +156,10 @@ test("Guías: el VTT quemado no se activa solo y sigue siendo seleccionable",{sk
 test("Aplicaciones y Guías: ilustraciones al llegar, índice que sigue la app y filtros; quietas con movimiento reducido",{skip:!browserModule},async t=>{
   const {browser,origin}=await setup(t),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
   await page.goto(origin+"/aplicaciones/");
-  // La ficha visible marca su entrada en el índice (#192).
+  // The card in view marks its entry in the index (#192).
   const plane=page.locator("#app-plane");await plane.evaluate(e=>e.scrollIntoView({block:"center"}));
-  // La ilustración (public/art.js) entra al verse y otra vez al pasar por la ficha: se pasa por el título
-  // (no por el dibujo, que lanzaría su bucle) y se espera a ver su línea de tiempo GSAP en marcha.
+  // The illustration (public/art.js) comes in on being seen and again on passing over the card: the pointer passes over
+  // the title (not over the drawing, which would start its loop) and the test waits to see its GSAP timeline running.
   await plane.locator("h3").hover();
   await page.waitForFunction(()=>!("intro" in document.documentElement.dataset)&&window.gsap?.getTweensOf(document.querySelectorAll("#app-plane [data-art] svg *"),true).length>0);
   await page.waitForFunction(()=>document.querySelector('[data-index] a[aria-current]')?.getAttribute("href")==="#app-plane");

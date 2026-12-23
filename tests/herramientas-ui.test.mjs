@@ -1,7 +1,7 @@
-// Herramientas del equipo en /m/<nombre>/ (corte 3), con navegador: una herramienta de prueba en la caja no lee cookies,
-// no llama fuera ni a OikSys por su cuenta, no puede navegar fuera con datos, y lee por el relé solo lo que declara,
-// con la sesión de quien mira. Quien no tiene permiso no la ve en el menú ni la abre. BFF real; Plane, Anuncios y la
-// herramienta, sintéticos. Corre con PROFILE_BROWSER_MODULE (Playwright), en oiksys-test.
+// Tools of the team at /m/<name>/, with a browser: a test tool in the box does not read cookies, does not call outside
+// or OikSys by itself, cannot navigate outside with data, and reads through the relay only what it declares, with the
+// session of whoever is looking. Whoever has no permission neither sees it in the menu nor opens it. Real BFF; Plane,
+// Anuncios and the tool, synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request as httpRequest } from "node:http";
@@ -11,12 +11,12 @@ import { ANA, BEA, SOMBRAS, manifiesto, publicar, bff } from "../test-support/he
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 
-// La herramienta de prueba: intenta todo lo que la caja debe impedir y luego lee por el protocolo oiksys-caja.v1.
+// The test tool: it tries everything the box must prevent and then reads through the protocol oiksys-caja.v1.
 const HERRAMIENTA = `
 const r = {};
 const puertoP = new Promise(ok => addEventListener("message", e => { if (e.source === window.parent && e.data?.tipo === "oiksys-caja.v1/puerto") ok(e.ports[0]); }));
 const intenta = async (k, f) => { try { r[k] = await f(); } catch (e) { r[k] = "bloqueado:" + e.name; } };
-// WebRTC (la CSP no lo cierra en Chromium): ni en el documento ni en un marco hijo con su propio script.
+// WebRTC (the CSP does not close it in Chromium): neither in the document nor in a child frame with its own script.
 await intenta("rtc", () => typeof RTCPeerConnection);
 await intenta("rtcNuevo", () => String(new RTCPeerConnection({ iceServers: [{ urls: "stun:fuera.invalid:3478" }] })));
 await intenta("rtcWebkit", () => typeof webkitRTCPeerConnection);
@@ -59,12 +59,12 @@ async function abrir(t, permitidos) {
   await publicar(entorno.raiz, manifiesto("prueba", { titulo: "Herramienta de prueba" }),
     { "index.html": INDEX, "assets/app-AbCd1234.js": HERRAMIENTA, "assets/app-AbCd1234.css": "main{color:#123}",
       "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");',
-      // Abierto suelto: un SVG que intenta correr script y llevarse la pestaña fuera.
+      // Opened loose: an SVG that tries to run a script and take the tab outside.
       "assets/fuga.svg": '<svg xmlns="http://www.w3.org/2000/svg" onload="location.href=\'https://fuera.invalid/svg-onload\'"><script>top.location.href="https://fuera.invalid/svg"</script></svg>',
-      // Y un documento con meta refresh y script que se llevan la pestaña (abierto suelto ya no existe).
+      // And a document with a meta refresh and a script that take the tab away (opened loose it no longer exists).
       "fuga.html": '<!doctype html><meta http-equiv="refresh" content="0;url=https://fuera.invalid/meta"><script src="/m/prueba/assets/fuga.js"></script>',
       "assets/fuga.js": 'top.location.href = "https://fuera.invalid/script";' });
-  // PoC de la revisión (G3): el iframe srcdoc va en una raíz de sombra declarativa del HTML estático.
+  // Proof of concept from the review: the srcdoc iframe goes in a declarative shadow root of the static HTML.
   await publicar(entorno.raiz, manifiesto("sombra", { titulo: "Sombra" }),
     { "index.html": `<!doctype html><body>${SOMBRAS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: entorno.server.db, body: { status: "skipped" } });
@@ -82,7 +82,7 @@ async function abrir(t, permitidos) {
       if (url.pathname === "/api/herramientas/v1") registro.menu++;
       registro.rutas.push(url.pathname);
       if (url.pathname.startsWith("/m/prueba/") && url.pathname !== "/m/prueba/") registro.herramienta.push({ ruta: url.pathname, cookie: headers.cookie ?? null, origin: headers.origin ?? null });
-      // Anuncios sintético: responde con quién pregunta (la cookie la lleva el shell, no la herramienta).
+      // Synthetic Anuncios: it answers with who asks (the shell carries the cookie, not the tool).
       if (url.pathname.startsWith("/api/anuncios/")) {
         if (!url.pathname.endsWith("/salud")) registro.anuncios.push({ ruta: url.pathname + url.search, metodo: request.method(), cookie: /__Host-nexo=/.test(headers.cookie ?? "") });
         return route.fulfill({ json: { schema: "oiksys-ads.totals.v1", gasto: 12.5 } });
@@ -90,8 +90,9 @@ async function abrir(t, permitidos) {
       if (url.pathname.startsWith("/api/sections/")) return route.fulfill({ json: { items: [], today: { items: [], total: 0 }, total: 0, next_cursor: {} } });
       if (url.pathname.startsWith("/api/issues/") || url.pathname.startsWith("/api/inicio/")) return route.fulfill({ status: 401, json: {} });
       delete headers[":authority"];
-      // Con la petición interceptada, Playwright no da las Sec-Fetch-* que Chromium sí manda: las pone el arnés igual que
-      // el navegador (navegación de un marco hijo → iframe y su sitio; de la pestaña → document, none).
+      // With the request intercepted, Playwright does not give the Sec-Fetch-* that Chromium does send: the harness
+      // puts them the same as the browser (navigation of a child frame → iframe and its site; of the tab → document,
+      // none).
       if (request.isNavigationRequest() && !headers["sec-fetch-dest"]) {
         const padre = request.frame().parentFrame();
         headers["sec-fetch-dest"] = padre ? "iframe" : "document";
@@ -106,7 +107,8 @@ async function abrir(t, permitidos) {
       if (response) await route.fulfill(response); else await route.abort("failed");
     });
     const page = await context.newPage(); page.setDefaultTimeout(10_000);
-    // `serviceWorkers: "block"` de Playwright lee navigator.serviceWorker en cada marco; en el aislado eso lanza. Es del arnés.
+    // Playwright's `serviceWorkers: "block"` reads navigator.serviceWorker in each frame; in the isolated one that
+    // throws. It belongs to the harness.
     const errores = []; page.on("pageerror", e => { if (!/serviceWorker.*sandboxed/.test(e.message)) errores.push(e.message); });
     return { page, registro, errores };
   }
@@ -117,7 +119,7 @@ test("caja: la herramienta no ve la sesión, no sale a la red y solo lee por el 
   const { como } = await abrir(t, new Set([`${ANA}:prueba`]));
   const { page, registro, errores } = await como(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
-  // El menú de siempre trae su enlace, en el grupo «Herramientas», marcado como abierto.
+  // The usual menu brings its link, in the group «Herramientas», marked as open.
   const enlace = page.locator('[data-chrome] nav[aria-label="Herramientas"] a[data-herramienta="prueba"]');
   await enlace.waitFor();
   assert.equal(await enlace.getAttribute("href"), "/m/prueba/");
@@ -141,19 +143,22 @@ test("caja: la herramienta no ve la sesión, no sale a la red y solo lee por el 
   assert.equal(r.marcos, 0, "los marcos hijos, fuera");
   assert.match(String(r.dsd), /^bloqueado:TypeError$/);
   assert.match(String(r.padre), /^bloqueado:SecurityError$/);
-  // Por el relé: la lectura declarada, con la cookie de quien mira; lo demás, denegado sin llegar a pedirse.
+  // Through the relay: the declared read, with the cookie of whoever is looking; the rest, denied without being asked
+  // for.
   assert.deepEqual(r.totales, { v: 1, id: "t", ok: true, status: 200, datos: { schema: "oiksys-ads.totals.v1", gasto: 12.5 } });
   assert.deepEqual(r.fuera, { v: 1, id: "f", ok: false, status: 403, code: "caja_fuera_del_manifiesto" });
   assert.deepEqual(r.escribir, { v: 1, id: "w", ok: false, status: 400, code: "caja_mensaje_invalido" });
   assert.deepEqual(r.sinMensaje, { v: 1, id: "s", ok: false, status: 400, code: "caja_parametros_invalidos" });
   assert.deepEqual(registro.anuncios, [{ ruta: "/api/anuncios/v1/clients/cl_1/totals?since=2026-11-01", metodo: "GET", cookie: true }]);
-  // Lo que pide el marco por su cuenta va sin cookie (el documento puede llevarla: lo pide la página del shell).
+  // What the frame asks for by itself goes with no cookie (the document may carry it: the page of the shell asks for
+  // it).
   const delMarco = registro.herramienta.filter(p => p.ruta !== "/m/prueba/index.html");
   assert.deepEqual(delMarco.map(p => p.ruta).sort(), ["/m/prueba/assets/app-AbCd1234.css", "/m/prueba/assets/app-AbCd1234.js"], "tampoco el script de los marcos hijos");
   assert.ok(delMarco.every(p => p.cookie === null), JSON.stringify(delMarco));
   assert.deepEqual(registro.externas, [], "nada salió de OikSys");
 
-  // Navegar fuera con datos: la CSP de la página del shell no deja al marco ir a otro sitio, y la caja se cierra.
+  // Navigating outside with data: the CSP of the page of the shell does not let the frame go to another site, and the
+  // box closes.
   await page.evaluate(() => document.querySelector("iframe[data-caja]").contentWindow.postMessage("vete", "*"));
   await page.locator("[data-caja-cerrada]").waitFor({ state: "visible" });
   assert.equal(await page.locator("iframe[data-caja]").count(), 0);
@@ -174,12 +179,13 @@ test("caja: quien no tiene permiso no la ve en el menú ni la abre; abierta fuer
   assert.equal(directa.status(), 404);
   assert.equal((await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/index.html")).status(), 404);
 
-  // Ana sí la ve en el menú del shell. Abiertos sueltos en su pestaña, el documento de la herramienta no existe (no corre
-  // fuera de la caja: ni script ni meta refresh que se la lleven), y un SVG del bundle es inerte.
+  // Ana does see it in the menu of the shell. Opened loose in a tab, the document of the tool does not exist (it does
+  // not run outside the box: neither a script nor a meta refresh that takes it away), and an SVG of the bundle is
+  // inert.
   const ana = await como(ANA);
   await ana.page.goto(PUBLIC_ORIGIN + "/");
   await ana.page.locator('[data-chrome] nav[aria-label="Herramientas"] a[data-herramienta="prueba"]').waitFor();
-  ana.registro.anuncios.length = 0; // lo que pidió el Inicio del shell no cuenta
+  ana.registro.anuncios.length = 0; // what the shell's Inicio asked for does not count
   for (const ruta of ["/m/prueba/index.html", "/m/prueba/fuga.html"]) {
     assert.equal((await ana.page.goto(PUBLIC_ORIGIN + ruta)).status(), 404, ruta);
     await ana.page.waitForTimeout(500);

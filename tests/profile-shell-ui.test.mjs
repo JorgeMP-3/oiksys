@@ -1,4 +1,4 @@
-// Shell N2 real y preferencias con SQLite; las respuestas de identidad/datos son sintéticas.
+// Real shell and preferences with a database; the answers of identity and data are synthetic.
 import { go, openProfile, closeProfile } from "../test-support/menu.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -126,7 +126,7 @@ test("shell: Rubik local, listas #1066, Hoy, filtros y cursores, temas, destinos
       assert.ok(await page.locator(".profile-choice input").evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().width <= 20)), "opciones del perfil con controles compactos");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       await page.getByRole("button", { name: "Cerrar", exact: true }).click();
-      // PUT que termina después de salir: no revive editor, recomendaciones ni mensajes.
+      // A PUT that ends after signing out: it does not bring back the editor, recommendations or messages.
       delay = "PUT";
       const sent = new Promise(resolve => { observed = resolve; });
       const response = page.waitForResponse(response => response.url().endsWith("/api/profile") && response.request().method() === "PUT");
@@ -139,7 +139,7 @@ test("shell: Rubik local, listas #1066, Hoy, filtros y cursores, temas, destinos
       assert.equal(await page.locator("[data-profile-editor]").textContent(), "");
       assert.equal(await page.locator("[data-profile-status]").textContent(), "");
       assert.equal(await page.locator(".recommendation").count(), 0);
-      // GET inicial tardío: tampoco abre el onboarding tras el cierre de sesión.
+      // A late initial GET: it does not open the onboarding after the session is closed either.
       control.unauthorized = false; delay = "GET";
       const requested = new Promise(resolve => { observed = resolve; });
       const initialResponse = page.waitForResponse(response => response.url().endsWith("/api/profile") && response.request().method() === "GET");

@@ -1,5 +1,5 @@
-// Los scripts del navegador no pasan por ningún build: si uno no se puede leer, el navegador lo
-// descarta entero y la página se queda sin buscador, índice ni animaciones. Se comprueban todos.
+// The scripts of the browser go through no build: if one cannot be read, the browser discards it whole and the page is
+// left with no search box, index or animations. All are checked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";

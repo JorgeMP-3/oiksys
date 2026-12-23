@@ -1,4 +1,4 @@
-// BFF real con SQLite propio y /nexo/me sintético; no usa credenciales ni servicios vivos.
+// Real BFF with its own database and a synthetic /nexo/me; it uses no credentials or live services.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";

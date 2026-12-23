@@ -1,4 +1,5 @@
-// oiksys.directorio.v1 (#446): destinatarios del correo de un módulo, por el listener interno y con alcance propio.
+// oiksys.directorio.v1 (#446): recipients of the mail of a module, through the internal listener and with its own
+// scope.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -22,14 +23,14 @@ const owner = { id: OWNER, is_owner: true, role: "admin", can_manage_roles: true
 const PATH = "/internal/directorio/v1/destinatarios";
 const ask = (app = "anuncios", accion = "leer") => `${PATH}?${new URLSearchParams({ app, accion })}`;
 const tokens = { anuncios: "anuncios-" + "a".repeat(40), mcp: "mcp-" + "m".repeat(40), crm: "crm-" + "c".repeat(40) };
-// La entrada «anuncios» tal como la instala el kit 1 del muro (#432), sin otra credencial.
+// The entry «anuncios» as the kit installs it (#432), with no other credential.
 const KIT1 = { token_sha256: tokenHash(tokens.anuncios), apps: ["anuncios", "plane"], client_registry: "read",
   directorio: "read", scopes: ["identidad:resolve"] };
 const SERVICES = JSON.stringify({ anuncios: KIT1,
   mcp: { token_sha256: tokenHash(tokens.mcp), apps: ["*"], scopes: ["identidad:resolve"], client_registry: "read" },
   crm: { token_sha256: tokenHash(tokens.crm), apps: ["crm"], directorio: "read" } });
 const mail = id => `p${id.slice(-2)}@ejemplo.test`;
-// Lo que hace el callback del login propio: resolver el vínculo y guardar el correo atado a lo resuelto.
+// What the callback of the own login does: resolve the link and save the address tied to what was resolved.
 const login = async (map, issuer, subject, claims) => map.recordEmail(issuer, subject, claims, await map.resolve(issuer, subject));
 
 async function setup(t) {
@@ -38,7 +39,7 @@ async function setup(t) {
     [GUEST, "Cliente", true], [BAJA, "De baja", false], [NOMAIL, "sin@correo.test", false], [FOREIGN, "Otro emisor", false]])
     await roles.seen({ id, display_name: name, is_guest });
   await db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [PAID, OWNER]);
-  // Todos con vínculo nativo; el correo verificado, de su último login.
+  // All with a native link; the verified address, from their last login.
   for (const id of [OWNER, PAID, NOROLE, GUEST, BAJA, NOMAIL, FOREIGN]) {
     const issuer = id === FOREIGN ? OTHER_ISSUER : ISSUER;
     await map.linkPlaneUser(issuer, "sub-" + id, id, ADMIN);
@@ -48,12 +49,12 @@ async function setup(t) {
   const store = new PermisosStore(db, matrix, roles, () => 1000);
   const as = actor => tx => roles.effective({ id: actor.id, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const put = async changes => assert.equal((await store.update(owner, { version: await store.version(), changes }, as(owner))).status, 200);
-  // Plantilla del rol paid: anuncios · leer en C1. Excepciones: la propietaria, todo; quien no tiene rol, C2; la baja,
-  // el que no tiene correo y el del otro emisor, todo.
+  // Template of the role paid: anuncios · leer on C1. Exceptions: the owner, everything; whoever has no role, C2; the
+  // deactivated one, the one with no address and that of the other issuer, everything.
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [C1] },
     ...[OWNER, BAJA, NOMAIL, FOREIGN].map(user_id => ({ kind: "persona", user_id, app: "anuncios", action: "leer", clients: "*" })),
     { kind: "persona", user_id: NOROLE, app: "anuncios", action: "editar", clients: [C2] }]);
-  // A un invitado el panel no le da permisos; una fila puesta a mano tampoco lo saca.
+  // The panel gives no permissions to a guest; a row put by hand does not bring them out either.
   await db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', '\"*\"', $2, 0)", [GUEST, OWNER]);
   return { db, store, map, put };
 }
@@ -67,7 +68,7 @@ async function serve(t, store, { proxy = true, services = parseServices(SERVICES
     { method, headers: { ...(token ? { authorization: "Bearer " + token } : {}), ...headers } });
 }
 
-// Todo lo que el proceso escriba en consola o en stdout/stderr mientras corre `work`.
+// Everything the process writes to the console or to stdout/stderr while `work` runs.
 async function captured(work) {
   const out = [], saved = {};
   for (const name of ["log", "info", "warn", "error", "debug"]) { saved[name] = console[name]; console[name] = (...args) => out.push(args.join(" ")); }
@@ -82,7 +83,7 @@ test("directorio: la entrada del kit 1 la aceptan los dos analizadores, sin otra
   assert.deepEqual([anuncios.apps, anuncios.scopes, anuncios.directorio], [["anuncios", "plane"], ["identidad:resolve"], true]);
   assert.equal(parseRegistryServices(SERVICES).get("anuncios").read, true);
   assert.equal(parseServices(SERVICES).get("mcp").directorio, false, "apps: [\"*\"] no lo da");
-  // Las entradas de hoy, sin la clave, siguen valiendo.
+  // Today's entries, without the key, are still valid.
   const today = { crm: { token_sha256: "c".repeat(64), apps: ["crm"], client_registry: "read" },
     mcp: { token_sha256: "d".repeat(64), apps: ["*"], scopes: ["identidad:resolve"], client_registry: "read" },
     anuncios: { token_sha256: "e".repeat(64), apps: ["anuncios", "plane"], client_registry: "read" } };
@@ -100,20 +101,20 @@ test("directorio: personas del equipo con la acción, su alcance efectivo y su c
   assert.deepEqual(await response.json(), { schema_version: "oiksys.directorio.v1", app: "anuncios", accion: "leer",
     personas: [{ user_id: OWNER, display_name: "Propietaria", email: mail(OWNER), clientes: "*" },
       { user_id: PAID, display_name: "Paid", email: mail(PAID), clientes: [C1] }],
-    // Sin correo verificado del login propio: el que nunca lo tuvo y el que solo lo tiene de otro emisor.
+    // With no verified address of the own login: whoever never had one and whoever only has it from another issuer.
     sin_correo: [NOMAIL, FOREIGN].sort() });
 
-  // La excepción por persona cambia `clientes`; quitar con [] la saca.
+  // The exception by person changes `clientes`; removing with [] takes them out.
   await put([{ kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: [C2, C1] },
     { kind: "persona", user_id: OWNER, app: "anuncios", action: "leer", clients: [] }]);
   const after = await (await get(ask(), tokens.anuncios)).json();
   assert.deepEqual(after.personas, [{ user_id: PAID, display_name: "Paid", email: mail(PAID), clientes: [C1, C2] }]);
 
-  // Otra acción, otra lista: «editar» solo la da la excepción de quien no tiene rol.
+  // Another action, another list: «editar» is only given by the exception of whoever has no role.
   const editar = await (await get(ask("anuncios", "editar"), tokens.anuncios)).json();
   assert.deepEqual(editar.personas, [{ user_id: NOROLE, display_name: "Sin rol", email: mail(NOROLE), clientes: [C2] }]);
   assert.deepEqual(editar.sin_correo, []);
-  // Ni el invitado ni la baja salen nunca, tampoco en sin_correo.
+  // Neither the guest nor the deactivated one ever come out, not even in sin_correo.
   for (const body of [after, editar]) for (const id of [GUEST, BAJA]) assert.ok(!JSON.stringify(body).includes(id), id);
 });
 
@@ -161,8 +162,8 @@ test("directorio: alcance propio, credencial, peer, método y parámetros", asyn
   assert.equal((await off("/otra/ruta")).status, 418, "lo demás sigue su camino");
 });
 
-// #466: los nombres para decir quién escribió un comentario. Las mismas personas que tendrían alguna acción de la app,
-// solo con su nombre: nunca el correo, el alcance ni a un invitado o una baja.
+// #466: the names to say who wrote a comment. The same people who would have some action of the app, only with their
+// name: never the address, the scope, a guest or a deactivated person.
 const NOMBRES = "/internal/directorio/v1/nombres";
 test("directorio: nombres de quienes tienen alguna acción de la app, sin correo ni alcance", async t => {
   const { store, put } = await setup(t);
@@ -172,8 +173,8 @@ test("directorio: nombres de quienes tienen alguna acción de la app, sin correo
   assert.equal(response.headers.get("cache-control"), "private, no-cache");
   assert.ok(response.headers.get("etag"));
   const body = await response.json();
-  // Con leer o con editar; con o sin correo (sin login propio también); quien no tiene un nombre que mostrar (aquí, un
-  // correo como nombre) no sale.
+  // With read or with edit; with or without an address (without an own login too); whoever has no name to show (here,
+  // an address as the name) does not come out.
   assert.deepEqual(body, { schema_version: "oiksys.directorio.v1", app: "anuncios",
     personas: [{ user_id: OWNER, display_name: "Propietaria" }, { user_id: PAID, display_name: "Paid" },
       { user_id: NOROLE, display_name: "Sin rol" }, { user_id: FOREIGN, display_name: "Otro emisor" }] });
@@ -181,7 +182,7 @@ test("directorio: nombres de quienes tienen alguna acción de la app, sin correo
   assert.ok(!JSON.stringify(body).includes("@ejemplo.test"), "sin correo");
   const off = await serve(t, store, { issuer: null });
   assert.deepEqual(await (await off(`${NOMBRES}?app=anuncios`, tokens.anuncios)).json(), body, "no depende del login propio");
-  // Sin ninguna acción de la app, fuera.
+  // With no action of the app, out.
   await put([{ kind: "persona", user_id: NOROLE, app: "anuncios", action: "editar", clients: [] }]);
   assert.ok(!(await (await get(`${NOMBRES}?app=anuncios`, tokens.anuncios)).json()).personas.some(p => p.user_id === NOROLE));
   assert.deepEqual((await (await get(`${NOMBRES}?app=crm`, tokens.crm)).json()).personas, [], "crm, con su alcance, lee su app");
@@ -238,7 +239,7 @@ test("directorio: si no puede resolver, 503 sin lista; el correo nunca va a un e
   const leak = mail(PAID);
   let output = "";
   output += await captured(async () => {
-    // La base falla con un mensaje que lleva una dirección: no sale ni en el cuerpo ni en la consola.
+    // The database fails with a message that carries an address: it does not come out in the body or in the console.
     const broken = Object.create(store);
     broken.snapshot = async () => { throw new Error(`fallo de la base con ${leak}`); };
     const get = await serve(t, broken);
@@ -246,12 +247,12 @@ test("directorio: si no puede resolver, 503 sin lista; el correo nunca va a un e
     assert.equal(failed.status, 503);
     assert.equal(failed.headers.get("cache-control"), "private, no-store");
     assert.deepEqual(await failed.json(), { error: { code: "unavailable" } });
-    // Un error con status propio de la base tampoco se cuela como uno previsto.
+    // An error of the database with its own status does not slip through as an expected one either.
     broken.snapshot = async () => { throw Object.assign(new Error(leak), { status: 400, code: leak }); };
     const odd = await get(ask(), tokens.anuncios);
     assert.equal(odd.status, 503);
     assert.ok(!(await odd.text()).includes("@"));
-    // La resolución a medias (una persona que falla) tampoco da una lista parcial.
+    // Half a resolution (one person who fails) does not give a partial list either.
     const partial = Object.create(store);
     partial.person = async (id, tx) => { if (id === PAID) throw new Error(leak); return store.person(id, tx); };
     const half = await (await serve(t, partial))(ask(), tokens.anuncios);
@@ -260,7 +261,7 @@ test("directorio: si no puede resolver, 503 sin lista; el correo nunca va a un e
     // Los errores previstos tampoco llevan direcciones.
     for (const [token, query] of [[tokens.mcp, ask()], [tokens.anuncios, `${PATH}?app=${encodeURIComponent(leak)}&accion=leer`]])
       assert.ok(!(await (await get(query, token)).text()).includes("ejemplo.test"));
-    // Y la respuesta buena sí lo lleva, solo al servicio con alcance.
+    // And the good answer does carry it, only for the service with scope.
     assert.ok((await (await (await serve(t, store))(ask(), tokens.anuncios)).text()).includes(leak));
   });
   assert.ok(!output.includes("ejemplo.test"), "nada en la consola: " + output);
@@ -269,7 +270,7 @@ test("directorio: si no puede resolver, 503 sin lista; el correo nunca va a un e
 test("directorio: una dirección que el cliente de Anuncios rechazaría no se guarda; va a sin_correo y no tumba la lista", async t => {
   const { db, store, map } = await setup(t);
   const get = await serve(t, store);
-  // Las reglas de `anuncios.directorio_correo._email`: si una sola falla, Anuncios invalida la lista entera.
+  // The rules of `anuncios.directorio_correo._email`: if only one fails, Anuncios invalidates the whole list.
   for (const bad of ["dos@@ejemplo.test", "sin-dominio@local", "ñandú@ejemplo.test", "con espacio@ejemplo.test",
     "\"comillas\"@ejemplo.test", "a@ejemplo.test>", "[a]@ejemplo.test", "a;b@ejemplo.test", "x".repeat(250) + "@d.test"]) {
     await login(map, ISSUER, "sub-" + PAID, { email: mail(PAID), email_verified: true });
@@ -284,9 +285,9 @@ test("directorio: una dirección que el cliente de Anuncios rechazaría no se gu
 
 test("directorio: los claims de un login no van a otro vínculo si cambió entre resolver y guardar (NO APTO de cxj en 2870c1e)", async t => {
   const SUB = "sub-" + PAID, old = "anterior@ejemplo.test";
-  // Lo que pasa entre resolve() y recordEmail() en el callback.
+  // What happens between resolve() and recordEmail() in the callback.
   const races = {
-    // La reproducción de la revisora: el mismo (issuer, subject) pasa a otra persona.
+    // The same (issuer, subject) passes to another person.
     "reasignado a otra persona": async map => {
       await map.unlink(ISSUER, SUB, ADMIN); await map.unlink(ISSUER, "sub-" + OWNER, ADMIN);
       await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
@@ -308,7 +309,7 @@ test("directorio: los claims de un login no van a otro vínculo si cambió entre
     assert.notEqual(row?.email, old, name);
     const body = await (await (await serve(t, store))(ask(), tokens.anuncios)).text();
     assert.ok(!body.includes(old), name + ": el directorio no da la dirección del login anterior");
-    // Sin lo resuelto, tampoco se escribe.
+    // Without what was resolved, it is not written either.
     await assert.rejects(map.recordEmail(ISSUER, SUB, { email: old, email_verified: true }), { code: "identity_changed" });
   }
 });

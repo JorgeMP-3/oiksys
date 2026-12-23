@@ -1,5 +1,4 @@
-// Prueba optativa: PROFILE_BROWSER_MODULE=/ruta/playwright/index.mjs node --test tests/profile-ui.test.mjs
-// Playwright se instala fuera del repo; el producto sigue sin dependencias.
+// The browser is installed outside the repository; the product still has no dependency on it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -31,7 +30,7 @@ test("UI perfil en el shell: onboarding, temas, descartes, invitados y orden den
     page.on("pageerror", error => console.error(error.message));
     const errors = []; page.on("pageerror", error => errors.push(error.message));
     const userId = `00000000-0000-4000-8000-00000000${width === 390 ? "02" : "01"}${theme === "dark" ? "02" : "01"}`;
-    // La portada vieja de /nexo/ ya no existe (#96): el perfil se prueba en el shell.
+    // The old front page of /nexo/ no longer exists (#96): the profile is tested in the shell.
     const user = { id: userId, display_name: "Alex", role: "studio", can_manage_roles: false, projects: [] };
     await page.route("**/auth/session", route => route.fulfill({ json: { authenticated: true, workspace: { slug: "ejemplo" }, user, csrf_token: "csrf-ui" } }));
     await page.route("**/api/sections/**", route => route.fulfill({ status: 503, json: { error: "unavailable" } }));
@@ -54,7 +53,8 @@ test("UI perfil en el shell: onboarding, temas, descartes, invitados y orden den
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
     await page.getByRole("checkbox", { name: "IA y automatización" }).check();
     await page.getByLabel("Tema", { exact: true }).selectOption(theme);
-    // Tema y fondo están en «Tu vista», dentro del mismo diálogo (#421): se guardan al momento y el editor sigue.
+    // Theme and background are in «Tu vista», inside the same dialog (#421): they are saved at once and the editor goes
+    // on.
     await page.getByLabel("Fondo", { exact: true }).selectOption("cool");
     await page.getByRole("button", { name: "Guardar mi perfil" }).click();
     await page.waitForFunction(() => document.querySelector("[data-profile-editor]").hidden);
@@ -84,12 +84,12 @@ test("UI perfil en el shell: onboarding, temas, descartes, invitados y orden den
     await openMenu(page); await page.getByRole("button", { name: "Mi perfil" }).click();
     assert.match(await editor.textContent(), /rol es Cliente/);
     assert.equal(await editor.getByRole("radio").count(), 0);
-    // El shell separa Estudio y Paid: las preferencias no cambian esas pertenencias.
+    // The shell separates Estudio and Paid: the preferences do not change what belongs to each.
     await handleProfile({ method: "PUT", userId, db, body: { status: "complete", block_order: ["grapheus", "alerts", "today"] } });
     await page.reload(); await page.locator("[data-profile-open]:not([hidden])").waitFor({ state: "attached" });
     await page.evaluate(() => {
       const panel = document.querySelector("[data-nexo-panel]");
-      // Tarjetas sintéticas: el orden por perfil se prueba sobre cualquier bloque con data-panel-block.
+      // Synthetic cards: the order by profile is tested on any block with data-panel-block.
       for (const key of ["today", "alerts", "grapheus"]) {
         if (panel.querySelector(`[data-panel-block="${key}"]`)) continue;
         const card = document.createElement("article"); card.dataset.panelBlock = key; panel.append(card);
@@ -106,7 +106,7 @@ test("UI perfil en el shell: onboarding, temas, descartes, invitados y orden den
       const anotherToday = studio.querySelector('[data-panel-block="today"]').cloneNode(true);
       anotherToday.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
       anotherToday.removeAttribute("id"); paid.append(anotherToday);
-      // El shell puede ocultar una sección por el rol confirmado; N5 no la revela.
+      // The shell may hide a section because of the confirmed role; the profile does not reveal it.
       paid.hidden = true;
       const value = { items: [{ name: "Sintético" }], total: 1, error: null };
       panel.nexoPanelValue = { today: value, alerts: value, grapheus: value };
@@ -117,7 +117,7 @@ test("UI perfil en el shell: onboarding, temas, descartes, invitados y orden den
     assert.equal(await page.locator('[data-test-section="paid"]').isHidden(), true);
     assert.deepEqual(await page.locator('[data-panel-block="today"]').evaluateAll(nodes => nodes.map(node => node.hidden)), [false, false]);
     assert.deepEqual(await page.locator('[data-test-section="studio"] > *').evaluateAll(nodes => nodes.map(node => node.dataset.panelBlock ?? (node.hasAttribute("data-test-notice") ? "notice" : "heading"))), ["heading", "grapheus", "notice", "today"]);
-    // Al cambiar de sección, faltan tarjetas: el perfil sigue disponible sin excepciones.
+    // On changing section, cards are missing: the profile is still available with no exceptions.
     await page.evaluate(() => {
       const panel = document.querySelector("[data-nexo-panel]");
       panel.querySelectorAll("[data-panel-block]").forEach(node => node.remove());

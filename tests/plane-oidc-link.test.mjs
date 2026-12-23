@@ -1,6 +1,6 @@
-// Vínculo del login con Plane (oidc-link.v1, L3 de #506): el cliente del BFF contra un doble de Plane con TLS de
-// verdad (CA de prueba hecha aquí con openssl, SAN IP, TLS 1.3), su configuración y el kit de relleno.
-// El doble sigue el contrato de Plane-v2 (docs/contracts/oidc-link-v1.md): principal, token, ruta y respuestas.
+// Link of the login with Plane (oidc-link.v1, #506): the BFF's client against a double of Plane with real TLS (test CA
+// made here with openssl, SAN IP, TLS 1.3), its configuration and the filling kit. The double follows the contract of
+// Plane (docs/contracts/oidc-link-v1.md): principal, token, route and answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:https";
@@ -21,7 +21,7 @@ const U1 = "00000000-0000-4000-8000-000000000001", U2 = "00000000-0000-4000-8000
 const ADMIN = "00000000-0000-4000-8000-0000000000aa";
 const close = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
 
-// Una CA de prueba y certificados hoja firmados por ella (o por otra), con la SAN que se pida. Solo para el test.
+// A test CA and leaf certificates signed by it (or by another), with the SAN asked for. Only for the test.
 async function pki(dir) {
   // The digest and the named curve are written out: the openssl of a Mac (LibreSSL) has defaults that Node refuses.
   const ossl = (...args) => execFileSync("openssl", args[0] === "req" || args[0] === "x509" ? [...args, "-sha256"] : args, { cwd: dir, stdio: "pipe" });
@@ -38,7 +38,7 @@ async function pki(dir) {
     otherCa: await leaf("ajeno", "otra-ca", "IP:127.0.0.1"), otherIp: await leaf("otra-ip", "ca", "IP:192.0.2.56"), cnOnly: await leaf("solo-cn", "ca", null) };
 }
 
-// Doble de Plane: el contrato de oidc-link.v1 sobre un Map de subject → plane_user_id.
+// Double of Plane: the contract of oidc-link.v1 over a Map of subject → plane_user_id.
 async function plane(t, cert, { token = "token-bueno", tls = {}, raw = null } = {}) {
   const links = new Map(), seen = [], state = { token };
   const server = createServer({ ...cert, minVersion: "TLSv1.3", ...tls }, async (req, res) => {
@@ -159,8 +159,8 @@ test("kit de relleno: comparar, copia previa, rellenar solo lo que falta con map
   const db = await testDb(t), map = new IdentityMap({ db });
   await map.linkPlaneUser(APP_ISSUER, "s1", U1, ADMIN);
   await map.linkPlaneUser(APP_ISSUER, "s2", U2, ADMIN);
-  fake.links.set("s2", U2);              // ya vinculada en Plane
-  fake.links.set("huerfano", "00000000-0000-4000-8000-000000000009");   // en Plane y no en el BFF: se informa, no se toca
+  fake.links.set("s2", U2);              // already linked in Plane
+  fake.links.set("huerfano", "00000000-0000-4000-8000-000000000009");   // in Plane and not in the BFF: it is reported, not touched
   const planeLink = { client: client(fake.url, certs.ca), appIssuer: APP_ISSUER };
   const run = argv => kit(argv, { db, planeLink });
 
@@ -175,7 +175,7 @@ test("kit de relleno: comparar, copia previa, rellenar solo lo que falta con map
   assert.equal((await stat(copia)).mode & 0o777, 0o600);
   await assert.rejects(run(["copia", copia]), /EEXIST/, "no pisa una copia anterior");
 
-  // Si Plane cambia entre la copia y el relleno, no escribe nada.
+  // If Plane changes between the copy and the filling, it writes nothing.
   fake.links.set("intruso", "00000000-0000-4000-8000-000000000008");
   const stale = await run(["rellenar", copia, mapa]);
   assert.equal(stale.code, 1); assert.match(stale.out, /ha cambiado/);
@@ -232,21 +232,21 @@ test("relleno no recrea una baja, retirada ni nueva generación entre la foto y 
   }
 });
 
-// NO APTO de cx4 en #536 (dos veces): el mapa se abre antes de escribir en Plane, cada intento consta antes del POST,
-// solo un 201 de verdad es «creado» y deshacer nunca retira lo incierto.
+// The map is opened before writing in Plane, each attempt is noted before the POST, only a real 201 is «created» and
+// undoing never withdraws what is uncertain (#536).
 test("kit de relleno: mapa ya existente o imposible, carreras con otro escritor, respuesta perdida y corte a medias", async t => {
   const dir = await tempDir(t, "plane-kit-diario-"), certs = await pki(dir), fake = await plane(t, certs.good);
   const db = await testDb(t), map = new IdentityMap({ db });
   await map.linkPlaneUser(APP_ISSUER, "s1", U1, ADMIN);
   const persona = (await map.list()).find(r => r.subject === "s1").id;
   const real = client(fake.url, certs.ca);
-  // Un cliente que delega en el real y deja que cada caso meta a otro escritor o pierda la respuesta del POST.
+  // A client that delegates to the real one and lets each case put in another writer or lose the answer of the POST.
   const caso = {};
   const cliente = { issuer: real.issuer, workspace: real.workspace, remove: link => real.remove(link), list: () => real.list(),
     create: async link => {
-      if (caso.otroAntes) fake.links.set(link.subject, link.plane_user_id);    // otro escritor, entre el GET y el POST
+      if (caso.otroAntes) fake.links.set(link.subject, link.plane_user_id);    // another writer, between the GET and the POST
       if (!caso.pierde) return real.create(link);
-      await real.create(link).catch(() => {});                                 // Plane lo procesa, pero la respuesta
+      await real.create(link).catch(() => {});                                 // Plane processes it, but not the answer
       throw new PlaneLinkError("timeout");                                     // no llega
     } };
   const run = argv => kit(argv, { db, planeLink: { client: cliente, appIssuer: APP_ISSUER } });
@@ -259,7 +259,7 @@ test("kit de relleno: mapa ya existente o imposible, carreras con otro escritor,
   const pasos = async mapa => diario(await readFile(mapa, "utf8")).map(x => x.paso);
   const decidir = [{ persona, subject: "s1", plane_user_id: U1, motivo: "incierto" }];
 
-  // La reproducción de cx4 (primera): el mapa ya existe. Para antes de escribir en Plane y no toca el mapa.
+  // The map already exists. It stops before writing in Plane and does not touch the map.
   let { copia } = await empezar({});
   const previo = join(dir, "previo.json");
   await writeFile(previo, "de otro relleno\n");
@@ -267,12 +267,13 @@ test("kit de relleno: mapa ya existente o imposible, carreras con otro escritor,
   assert.equal(r.code, 1); assert.match(r.out, /EEXIST/); assert.match(r.out, /no se ha escrito nada en Plane/);
   assert.equal(fake.links.size, 0, "Plane sin tocar");
   assert.equal(await readFile(previo, "utf8"), "de otro relleno\n");
-  // Ni si no se puede crear (directorio que no existe: lo mismo que un disco que no deja).
+  // Nor if it cannot be created (a directory that does not exist: the same as a disk that does not allow it).
   r = await run(["rellenar", copia, join(dir, "no-existe", "mapa.json")]);
   assert.equal(r.code, 1); assert.equal(fake.links.size, 0);
 
-  // Las dos carreras de cx4 (segunda): otro escritor crea el mismo trío entre el GET y el POST, y el POST da «exists»
-  // con la respuesta recibida o perdida. Es incierto; deshacer no lo retira, lo lista con la persona y sale con error.
+  // The two races: another writer creates the same three between the GET and the POST, and the POST gives «exists» with
+  // the answer received or lost. It is uncertain; undoing does not withdraw it, it lists it with the person and exits
+  // with an error.
   for (const pierde of [false, true]) {
     const { copia: c, mapa } = await empezar({ otroAntes: true, pierde });
     r = await run(["rellenar", c, mapa]);
@@ -285,7 +286,8 @@ test("kit de relleno: mapa ya existente o imposible, carreras con otro escritor,
     assert.equal(fake.links.get("s1"), U1, `el vínculo del otro escritor sigue (respuesta ${pierde ? "perdida" : "recibida"})`);
   }
 
-  // Respuesta perdida aunque Plane lo escribiera: tampoco se atribuye por un GET. Incierto, y no se retira.
+  // A lost answer even if Plane wrote it: it is not attributed through a GET either. Uncertain, and it is not
+  // withdrawn.
   ({ copia } = await empezar({ pierde: true }));
   let mapa = join(dir, `m${n}.json`);
   r = await run(["rellenar", copia, mapa]);
@@ -293,7 +295,8 @@ test("kit de relleno: mapa ya existente o imposible, carreras con otro escritor,
   assert.deepEqual(JSON.parse((await run(["deshacer", mapa])).out).decidir, [{ ...decidir[0] }]);
   assert.equal(fake.links.get("s1"), U1);
 
-  // Corte tras anotar el intento (sin resultado), con la última línea a medias: deshacer la lista como sin resultado.
+  // A cut after noting the attempt (with no result), with the last line half written: undoing lists it as with no
+  // result.
   ({ copia, mapa } = await empezar({}));
   await writeFile(mapa, [JSON.stringify({ schema: "oiksys.plane-links.v1", issuer: real.issuer, workspace: real.workspace, tipo: "mapa" }),
     JSON.stringify({ paso: "intento", subject: "s1", plane_user_id: U1, persona }), '{"paso":"cre'].join("\n"), { mode: 0o600 });
@@ -303,7 +306,8 @@ test("kit de relleno: mapa ya existente o imposible, carreras con otro escritor,
   assert.deepEqual(JSON.parse(r.out).decidir, [{ ...decidir[0], motivo: "sin_resultado" }]);
   assert.equal(fake.links.get("s1"), U1, "una intención sin resultado no se retira");
 
-  // Un vínculo ajeno: s1 ya está en Plane con otra persona. El POST da 409 (seguro): fallo, y deshacer no lo toca.
+  // Somebody else's link: s1 is already in Plane with another person. The POST gives 409 (safe): a failure, and undoing
+  // does not touch it.
   const OTRO = "00000000-0000-4000-8000-000000000007";
   await empezar({}); fake.links.set("s1", OTRO);
   copia = join(dir, `c${++n}.json`); assert.equal((await run(["copia", copia])).code, 0); mapa = join(dir, `m${n}.json`);
@@ -312,7 +316,8 @@ test("kit de relleno: mapa ya existente o imposible, carreras con otro escritor,
   assert.equal(JSON.parse((await run(["deshacer", mapa])).out).retirados, 0);
   assert.equal(fake.links.get("s1"), OTRO, "el vínculo ajeno sigue");
 
-  // Si otro lo creó entre la copia y el GET previo, consta como «existia» y deshacer no lo retira.
+  // If another created it between the copy and the earlier GET, it is noted as «existia» and undoing does not withdraw
+  // it.
   ({ copia, mapa } = await empezar({}));
   const listaReal = cliente.list; let primera = true;
   cliente.list = async () => { const l = await listaReal(); if (primera) { primera = false; fake.links.set("s1", U1); } return l; };
