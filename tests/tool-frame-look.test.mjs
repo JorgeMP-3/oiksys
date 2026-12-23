@@ -1,4 +1,4 @@
-// The look of the new frame reaches a team tool by the name of its frame (oiksys-caja.v1, «El aspecto del marco»):
+// The look of the new frame reaches a team tool by the name of its frame (oiksys-caja.v1, «The look of the frame»):
 // the box's script names the frame with the mark, the theme and the mode the page already carries, and nothing else.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

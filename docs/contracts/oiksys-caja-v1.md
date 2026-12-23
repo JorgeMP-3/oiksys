@@ -1,59 +1,55 @@
-# Caja de herramientas · `oiksys-caja.v1`
+# The box of the tools · `oiksys-caja.v1`
 
-Cómo corre una herramienta del equipo (B1) dentro de OikSys App y cómo lee datos. Corte 3 del
-plan de módulos del equipo ;
-ficha: `apps/herramientas.md`. Detrás de
-`OIKSYS_BFF_HERRAMIENTAS=1` (apagado por defecto).
+How a tool of the team (B1) runs inside OikSys and how it reads data. Behind `OIKSYS_BFF_HERRAMIENTAS=1` (off by default).
 
-Cada herramienta es una pieza independiente: **se registra** con su manifiesto (`oiksys-modulo.v1`), **se sirve** en su
-ruta, **se autentica** con la sesión de quien mira y **se autoriza** con su nivel de publicación y el permiso del panel.
-El shell no tiene lógica de ninguna herramienta.
+Each tool is an independent piece: **it is registered** with its manifest (`oiksys-modulo.v1`), **served** at its path,
+**authenticated** with the session of whoever is looking and **authorized** with its publication level and the permission
+of the panel. The shell has no logic of any tool.
 
-## Dónde vive y quién la sirve
+## Where it lives and who serves it
 
 ```text
-<OIKSYS_BFF_HERRAMIENTAS_RAIZ>/<nombre>/<versión>/   el bundle revisado (dist/) y su oiksys-modulo.json
-<OIKSYS_BFF_HERRAMIENTAS_RAIZ>/<nombre>/actual       enlace a la versión activa
+<OIKSYS_BFF_HERRAMIENTAS_RAIZ>/<name>/<version>/   the reviewed bundle (dist/) and its oiksys-modulo.json
+<OIKSYS_BFF_HERRAMIENTAS_RAIZ>/<name>/actual       link to the active version
 ```
 
-- El BFF lo lee de un montaje de **solo lectura** (`deploy/bff/compose.herramientas.yaml`). Publicar es copiar la versión
-  y mover `actual` (un enlace nuevo y `rename` encima); **volver atrás es apuntar `actual` a la anterior**. Ninguna de
-  las dos cosas redespliega el BFF: los ficheros cambian en el acto y el menú en 30 s como mucho.
-- **Sin enlaces, salvo `actual`.** `<nombre>/` y `<versión>/` son carpetas de verdad; `actual` es un enlace cuyo destino
-  es solo el nombre de una versión hermana (ni rutas absolutas ni `..`); el manifiesto y cada fichero servido son
-  ficheros de verdad, en exactamente la ruta pedida. Lo demás no está publicado. El menú y lo que se sirve salen de la
-  misma comprobación.
-- **Sin raíz de sombra declarativa.** Ningún `.html` del bundle dice `shadowroot` en ninguna forma (el
-  `<template shadowrootmode>` de hoy o el `shadowroot` de antes, con cualquier mayúscula o separador), y todos son UTF-8
-  limpio, sin NUL. Su contenido no lo ve la guarda (abajo). Lo comprueban `validar-bundle.mjs` al empaquetar y el BFF al
-  servir: un documento así da 404.
-- Una versión solo cuenta si su `oiksys-modulo.json` es válido, es una B1 (`herramienta-ligera`, sin datos propios), o una B2 con su bandera encendida (véase abajo), su
-  `nombre` es el de la carpeta y su `version` el de la carpeta de la versión. Nivel `personal`: nunca se sirve.
-- El registro lo da `RegistroHerramientas.publicadas()` (`src/herramientas.mjs`); el panel de permisos usa la misma
-  fuente.
+- The BFF reads it from a **read-only** mount. To publish is to copy the version and move `actual` (a new link and a
+  `rename` over it); **to go back is to point `actual` at the previous one**. Neither of them deploys the BFF again: the
+  files change at once and the menu in 30 s at most.
+- **No links, except `actual`.** `<name>/` and `<version>/` are real folders; `actual` is a link whose target is only the
+  name of a sibling version (no absolute paths or `..`); the manifest and each served file are real files, at exactly the
+  path asked for. Anything else is not published. The menu and what is served come from the same check.
+- **No declarative shadow root.** No `.html` of the bundle says `shadowroot` in any form (today's
+  `<template shadowrootmode>` or the earlier `shadowroot`, with any capitals or separator), and all of them are clean UTF-8,
+  with no NUL. The guard (below) does not see their content. `validar-bundle.mjs` checks it when packing and the BFF when
+  serving: such a document gives 404.
+- A version only counts if its `oiksys-modulo.json` is valid, it is a B1 (`herramienta-ligera`, with no data of its own), or
+  a B2 with its flag on (see below), its `nombre` is that of the folder and its `version` that of the version's folder.
+  Level `personal`: it is never served.
+- `RegistroHerramientas.publicadas()` (`src/herramientas.mjs`) gives the registry; the panel of permissions uses the same
+  source.
 
-## Rutas
+## Paths
 
-| Ruta | Qué | Quién |
+| Path | What | Who |
 |---|---|---|
-| `GET /api/herramientas/v1` | `{"schema_version": "oiksys-herramientas.menu.v1", "herramientas": [{nombre, titulo, descripcion, ruta}]}`: las que esta persona puede usar | Sesión |
-| `GET /api/herramientas/v1/<nombre>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}` si esta persona puede usarla ahora; si no, 404. Sin caché | Sesión |
-| `GET /m/<nombre>/` | La página del shell: la barra de siempre y el marco | Sesión y permiso; sin sesión, a la entrada; sin permiso o no publicada, 404 |
-| `GET /m/<nombre>/<…>.html` | El documento de la herramienta, solo para cargarlo en el marco: `Sec-Fetch-Dest: iframe` y `Sec-Fetch-Site: same-origin`. Abierto suelto en una pestaña, 404 | Sesión y permiso; si no, 404 |
-| `GET /m/<nombre>/<fichero>` | Código, estilos e imágenes del bundle, inertes si se abren sueltos (abajo) | Públicos, como el código del shell (el marco no lleva cookie) |
+| `GET /api/herramientas/v1` | `{"schema_version": "oiksys-herramientas.menu.v1", "herramientas": [{nombre, titulo, descripcion, ruta}]}`: those this person may use | Session |
+| `GET /api/herramientas/v1/<nombre>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}` if this person may use it now; otherwise 404. No cache | Session |
+| `GET /m/<nombre>/` | The page of the shell: the usual bar and the frame | Session and permission; with no session, to the sign-in; with no permission or not published, 404 |
+| `GET /m/<nombre>/<…>.html` | The document of the tool, only to be loaded in the frame: `Sec-Fetch-Dest: iframe` and `Sec-Fetch-Site: same-origin`. Opened alone in a tab, 404 | Session and permission; otherwise 404 |
+| `GET /m/<nombre>/<file>` | Code, styles and images of the bundle, inert if opened alone (below) | Public, like the code of the shell (the frame carries no cookie) |
 
-«Puede usarla»: no es invitada, el nivel lo permite (`general`, o `grupo` con su rol en `publicacion.roles`) **y**
-`PermisosStore.puedeUsarHerramienta(personaId, toolId)` (the verified tool UUID in the panel) dice que sí.
-Sin esa función, nadie. Si el permiso no se puede leer: 503, nunca un sí ni un no supuestos.
+«May use it»: they are not a guest, the level allows it (`general`, or `grupo` with their role in `publicacion.roles`)
+**and** `PermisosStore.puedeUsarHerramienta(personaId, toolId)` (the verified tool UUID in the panel) says yes. Without that
+function, nobody. If the permission cannot be read: 503, never an assumed yes or no.
 
-## La caja
+## The box
 
-- La página del shell enmarca el documento en un `iframe` con `sandbox="allow-scripts"`: **origen opaco**, sin cookies,
-  sin almacenamiento, sin acceso a la página del shell, sin ventanas, formularios, diálogos ni navegación de la página
-  de arriba.
-- La CSP de la página del shell es la de siempre con un único cambio: `frame-src <origen>/m/<nombre>/`. El marco no
-  puede cargar ni **navegar** a otro sitio, así que tampoco puede sacar datos en una URL.
-- El documento de la herramienta lleva esta CSP:
+- The page of the shell frames the document in an `iframe` with `sandbox="allow-scripts"`: **an opaque origin**, with no
+  cookies, no storage, no access to the page of the shell, no windows, forms, dialogs or navigation of the top page.
+- The CSP of the page of the shell is the usual one with a single change: `frame-src <origen>/m/<nombre>/`. The frame can
+  neither load nor **navigate** to another place, so it cannot take data out in a URL either.
+- The document of the tool carries this CSP:
 
   ```text
   default-src 'none'; script-src <origen>/herramientas/guarda.js <origen>/m/<nombre>/ <origen>/_shell/v1/;
@@ -63,18 +59,18 @@ Sin esa función, nadie. Si el permiso no se puede leer: 503, nunca un sí ni un
   form-action 'none'; base-uri 'none'; frame-ancestors <origen>; sandbox allow-scripts
   ```
 
-  Sin `unsafe-eval` ni `unsafe-inline` y sin CDN. Los ficheros del bundle llevan `Access-Control-Allow-Origin: *`
-  (el marco es de origen opaco y Vite los pide con CORS).
-- Todo lo demás de `/m/<nombre>/*` (código, estilos, imágenes, también un SVG) lleva `default-src 'none'; sandbox`: abierto
-  suelto como documento no corre script, no navega y no carga nada. Y todo, `X-Content-Type-Options: nosniff`.
-- **La guarda.** El BFF pone `<script src="/herramientas/guarda.js">` como primer elemento del documento, antes que nada
-  de la herramienta. Chromium no aplica `webrtc 'block'`, así que la guarda quita `RTCPeerConnection` y el resto de
-  WebRTC (sin poder volver a ponerlos), quita del documento y de cada `shadowRoot` cualquier `iframe`, `frame`,
-  `object` o `embed` en cuanto aparece (un marco hijo es un documento nuevo con WebRTC entero), y desactiva
-  `document.write`/`open`, `setHTMLUnsafe` y `parseHTMLUnsafe`. Las raíces de sombra que crea el script
-  (`attachShadow`) las vigila; las declarativas del HTML estático no las vería, y por eso ese HTML no se sirve.
+  No `unsafe-eval` or `unsafe-inline`, and no CDN. The files of the bundle carry `Access-Control-Allow-Origin: *` (the
+  frame has an opaque origin and Vite asks for them with CORS).
+- Everything else in `/m/<nombre>/*` (code, styles, images, an SVG too) carries `default-src 'none'; sandbox`: opened alone
+  as a document it runs no script, does not navigate and loads nothing. And everything, `X-Content-Type-Options: nosniff`.
+- **The guard.** The BFF puts `<script src="/herramientas/guarda.js">` as the first element of the document, before anything
+  of the tool. Chromium does not apply `webrtc 'block'`, so the guard removes `RTCPeerConnection` and the rest of WebRTC
+  (with no way to put them back), removes any `iframe`, `frame`, `object` or `embed` from the document and from each
+  `shadowRoot` as soon as it appears (a child frame is a new document with the whole of WebRTC), and disables
+  `document.write`/`open`, `setHTMLUnsafe` and `parseHTMLUnsafe`. It watches the shadow roots that the script creates
+  (`attachShadow`); it would not see the declarative ones of static HTML, and that is why such HTML is not served.
 
-## El aspecto del marco
+## The look of the frame
 
 The look of the new frame (`oiksys-frame.v1`, «The bridge») reaches a tool without opening the box:
 
@@ -93,62 +89,63 @@ The look of the new frame (`oiksys-frame.v1`, «The bridge») reaches a tool wit
   opened to another origin.
 - **Limit.** A change of theme or mode made while the tool is open is seen when the page is loaded again.
 
-## El protocolo
+## The protocol
 
-1. Cuando el documento de la herramienta termina de cargar, el shell le manda **un** `MessagePort`:
-   `postMessage({v: 1, tipo: "oiksys-caja.v1/puerto", herramienta: "<nombre>"}, "*", [puerto])`. La herramienta lo
-   acepta solo si `event.source === window.parent`.
-2. Si el marco vuelve a cargar (se recarga o intenta navegar), el shell cierra el puerto y quita el marco.
-3. Por el puerto, la herramienta pide y el shell responde:
+1. When the document of the tool finishes loading, the shell sends it **one** `MessagePort`:
+   `postMessage({v: 1, tipo: "oiksys-caja.v1/puerto", herramienta: "<nombre>"}, "*", [puerto])`. The tool accepts it only if
+   `event.source === window.parent`.
+2. If the frame loads again (it reloads or tries to navigate), the shell closes the port and removes the frame.
+3. Through the port, the tool asks and the shell answers:
 
    ```js
    {v: 1, id: "a1", capacidad: "anuncios.totales", params: {client_id: "cl_…", since: "2026-11-01"}}
    {v: 1, id: "a1", cancelar: true}
-   // respuestas
+   // answers
    {v: 1, id: "a1", ok: true, status: 200, datos: {…}}
    {v: 1, id: "a1", ok: false, status: 404, code: "not_found"}
    ```
 
-   - `id`: `^[A-Za-z0-9_-]{1,64}$`, único mientras esté en vuelo. Como mucho 8 en vuelo.
-   - `capacidad`: un `id` del manifiesto **publicado** de esa herramienta que además está en la parte del equipo del
-     catálogo (`oiksys-capacidades.v1` §6: lectura, de persona, estable, sin datos personales), con la versión del
-     manifiesto. El catálogo es la foto que empaqueta el BFF (`catalogo/capacidades.json`); sin foto, ninguna.
-   - `params`: objeto plano de hasta 20 claves `^[a-z_][a-z0-9_]{0,63}$` con texto (≤ 256), número finito o booleano.
-     Los de la ruta, obligatorios; el resto, solo los de consulta que declara el catálogo (también por `$ref` a
+   - `id`: `^[A-Za-z0-9_-]{1,64}$`, unique while it is in flight. At most 8 in flight.
+   - `capacidad`: an `id` of the **published** manifest of that tool that is also in the team's part of the catalogue
+     (`oiksys-capacidades.v1` §6: a read, of a person, stable, with no personal data), with the version of the manifest. The
+     catalogue is the snapshot packed by the BFF (`catalogo/capacidades.json`); with no snapshot, none.
+   - `params`: a flat object of up to 20 keys `^[a-z_][a-z0-9_]{0,63}$` with text (≤ 256), a finite number or a boolean.
+     Those of the path are required; the rest, only the query ones that the catalogue declares (also by `$ref` to
      `#/components/parameters/…`).
-   - **Un parámetro de ruta es un segmento, nunca un camino.** Antes de armar la URL tiene que casar con
-     `^[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,255}$` (ASCII, sin «.» ni «..», sin `/`, `\`, `%` ni ninguna codificación) y,
-     si el catálogo concreta su tipo (`pattern`, `format: uuid` o `enum`), con ese patrón entero. No se escapa nada: lo
-     que no vale, no pasa. Ya armada, la ruta normalizada (`new URL(…).pathname`) tiene que ser exactamente la armada y
-     casar con la plantilla del catálogo; si no, `403 caja_fuera_del_manifiesto`. Un `$ref` que no resuelve o un patrón
-     que no compila invalidan la foto entera.
-   - **No hay método, URL, cabeceras ni cuerpo**: un campo de más es `400 caja_mensaje_invalido`. Una capacidad que no
-     está es `403 caja_fuera_del_manifiesto`; unos parámetros que no valen, `400 caja_parametros_invalidos`; demasiadas
-     en vuelo, `429 caja_demasiadas`. Nada de esto llega a pedirse.
-4. **Antes de cada lectura**, el shell vuelve a preguntar `GET /api/herramientas/v1/<nombre>`: abrir la caja no da
-   permiso para siempre. Si quien mira ya no puede usarla (401, 403 o 404), esa lectura y todas las siguientes dan
-   `403 caja_revocada` y la página cierra la caja; if the tool ID or version has changed, `409 caja_desactualizada` y lo
-   mismo. Si el acceso no se puede comprobar, `acceso_no_disponible` con su `status`, y no se lee.
-5. El shell hace `GET` a la ruta pública de la capacidad con la sesión **de quien mira** (`credentials: same-origin`,
-   sin seguir redirecciones). El proxy pasa al módulo dueño la identidad firmada de esa persona y **el módulo vuelve a
-   comprobar el permiso**: la caja no es la barrera, solo impide salirse de lo declarado.
-6. Errores del dueño: su `status` y su `error.code` (si no tiene la forma `^[a-z0-9_]{1,64}$`, `unknown`). Sin red:
-   `status: 0` y `network`; cancelada: `cancelada`; respuesta que no es JSON o pasa de 4 MiB: `respuesta_invalida` o
-   `respuesta_demasiado_grande`.
+   - **A path parameter is a segment, never a path.** Before the URL is built it has to match
+     `^[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,255}$` (ASCII, with no «.» or «..», no `/`, `\`, `%` or any encoding) and, if the
+     catalogue states its type (`pattern`, `format: uuid` or `enum`), that whole pattern. Nothing is escaped: what is not
+     valid does not pass. Once built, the normalized path (`new URL(…).pathname`) has to be exactly the one built and match
+     the template of the catalogue; otherwise `403 caja_fuera_del_manifiesto`. A `$ref` that does not resolve or a pattern
+     that does not compile invalidate the whole snapshot.
+   - **There is no method, URL, headers or body**: one field too many is `400 caja_mensaje_invalido`. A capability that is
+     not there is `403 caja_fuera_del_manifiesto`; parameters that are not valid, `400 caja_parametros_invalidos`; too many in
+     flight, `429 caja_demasiadas`. None of this is ever requested.
+4. **Before each read**, the shell asks `GET /api/herramientas/v1/<nombre>` again: opening the box does not give permission
+   for ever. If whoever is looking may no longer use it (401, 403 or 404), that read and all the following ones give
+   `403 caja_revocada` and the page closes the box; if the tool ID or version has changed, `409 caja_desactualizada` and the
+   same. If the access cannot be checked, `acceso_no_disponible` with its `status`, and nothing is read.
+5. The shell makes a `GET` to the public path of the capability with the session **of whoever is looking**
+   (`credentials: same-origin`, without following redirects). The proxy passes that person's signed identity to the owning
+   module, and **the module checks the permission again**: the box is not the barrier, it only prevents leaving what was
+   declared.
+6. Errors of the owner: its `status` and its `error.code` (if it does not have the shape `^[a-z0-9_]{1,64}$`, `unknown`).
+   With no network: `status: 0` and `network`; cancelled: `cancelada`; an answer that is not JSON or is over 4 MiB:
+   `respuesta_invalida` or `respuesta_demasiado_grande`.
 
-## Límite conocido
+## Known limit
 
-Una herramienta **ya revisada** que quisiera filtrar lo que lee no tiene `fetch`, ni navegación, ni formularios, ni
-ventanas: lo frenan la caja y la CSP. **WebRTC no lo cierra la CSP** en Chromium (`webrtc 'block'` no se aplica): lo
-cierra la guarda, que es código que corre en el mismo documento que la herramienta. Es una defensa en el navegador, no
-una frontera del navegador: un camino que se le escape (una API nueva que cree documentos o conexiones) puede sacar
-datos por UDP a un servidor elegido por la herramienta. Eso, y enseñar en pantalla lo que lee con los permisos de quien
-mira, solo lo frena la revisión (`devkit comprobar` y la lectura del código).
+An **already reviewed** tool that wanted to leak what it reads has no `fetch`, navigation, forms or windows: the box and the
+CSP stop it. **The CSP does not close WebRTC** in Chromium (`webrtc 'block'` is not applied): the guard closes it, and the
+guard is code that runs in the same document as the tool. It is a defence in the browser, not a boundary of the browser: a
+way that escapes it (a new API that creates documents or connections) could take data out over UDP to a server chosen by the
+tool. Only the review (`devkit comprobar` and reading the code) stops that, and showing on screen what it reads with the
+permissions of whoever is looking.
 
-## Versiones
+## Versions
 
-Dentro de v1 solo se añaden campos opcionales a las respuestas y códigos de error nuevos (la herramienta trata un
-código desconocido como error). Un cambio que rompa va a `oiksys-caja.v2`, con `v: 2` en los mensajes.
+Within v1, only optional fields are added to the answers, and new error codes (the tool treats an unknown code as an error).
+A change that breaks something goes to `oiksys-caja.v2`, with `v: 2` in the messages.
 
 ## Full module own API (B2)
 

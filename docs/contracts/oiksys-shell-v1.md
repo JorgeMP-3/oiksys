@@ -1,13 +1,11 @@
-# Shell de OikSys App · `oiksys-shell.v1`
+# The shell of OikSys · `oiksys-shell.v1`
 
-Cómo monta un módulo (Anuncios y los que vengan) la barra lateral y la sesión de OikSys App **en tiempo
-de ejecución**, sin empaquetarlas. Así un cambio de la barra no recompila el módulo, y desplegar el
-módulo no toca el shell (#140; decisión
-`oiksys/decisiones/2026-10-29-modulos-independientes.md`).
+How a module (Anuncios and those to come) mounts the side bar and the session of OikSys **at run time**, without packing
+them. So a change of the bar does not rebuild the module, and deploying the module does not touch the shell (#140).
 
-## Lo que pone el módulo
+## What the module puts
 
-El módulo sirve su página bajo su ruta (`/anuncios/…`), en el mismo origen que el shell:
+The module serves its page under its path (`/anuncios/…`), on the same origin as the shell:
 
 ```html
 <head>
@@ -28,7 +26,7 @@ El módulo sirve su página bajo su ruta (`/anuncios/…`), en el mismo origen q
 </body>
 ```
 
-- `pre.js`, en `<head>` y antes de pintar: tema y barra plegada, guardados en este navegador.
+- `pre.js`, in `<head>` and before painting: the theme and the folded bar, saved in this browser.
   - `data-ok-frame="next"` on `<html>`: `pre.js` sets it when this browser carries the mark of the new frame
     (`localStorage["ok:frame"] === "next"`, `oiksys-frame.v1`, «The bridge»), and `shell.css` then keeps the place of
     the new rail instead of the v1 rail's. `shell.js` removes it before it paints the v1 rail, whatever the reason
@@ -38,12 +36,12 @@ El módulo sirve su página bajo su ruta (`/anuncios/…`), en el mismo origen q
     keyed on that second attribute; `oiksys-frame.v1`, «The bridge»), and take all of it back when
     `data-ok-frame` is removed. Without the mark both files behave exactly as their sources. The one exception is a
     team tool in its box, where the look comes from the frame's name and `data-ok-frame` is never set
-    (`oiksys-caja.v1`, «El aspecto del marco»).
-- `marca.js`, detrás de `pre.js` y antes de los scripts del módulo: el nombre visible (ver abajo).
-- `shell.js` pide `/_shell/v1/nav.json`, mete la barra como primer hijo de `[data-oiksys-shell]` y carga
-  `/chrome.js`, que la hace funcionar: la sesión (`/auth/session`), las secciones según el rol
-  (`/roles.json`), salir, el tema, plegarla y el cajón del móvil. Con el cajón cerrado, la barra dice la sección
-  activa, también la del módulo, sin que el módulo haga nada (#442).
+    (`oiksys-caja.v1`, «The look of the frame»).
+- `marca.js`, after `pre.js` and before the scripts of the module: the visible name (see below).
+- `shell.js` asks for `/_shell/v1/nav.json`, puts the bar as the first child of `[data-oiksys-shell]` and loads
+  `/chrome.js`, which makes it work: the session (`/auth/session`), the sections by role (`/roles.json`), signing out, the
+  theme, folding it and the drawer of the phone. With the drawer closed, the bar says which section is active, the
+  module's too, without the module doing anything (#442).
 - **Bridge to the new frame** (while `oiksys-frame.v1` lives beside this contract). When this browser carries the
   mark of the new frame (`localStorage["ok:frame"] = "next"`, set by the new frame for a person of the team),
   `shell.js` first asks whether the new frame is on (`HEAD /next/`). If it is, it loads the bridge
@@ -52,149 +50,138 @@ El módulo sirve su página bajo su ruta (`/anuncios/…`), en el mismo origen q
   so the following pages make no extra request. The bridge asks before it touches the page; if it fails or the
   person is a guest, this rail is painted as always. The module changes nothing and does not know. Detail:
   `docs/contracts/oiksys-frame-v1.md`, «The bridge».
-- `.ox-main` ocupa siempre la segunda columna: la barra llega después sin desplazar el contenido.
-- Si la barra no llega, el módulo sigue funcionando: `shell.js` marca `data-shell-error` en el anfitrión.
-- CSP: todo sale del mismo origen. Nada de estilos ni scripts en línea.
-- **Un módulo con capas de CSS propias** (Tailwind, en Anuncios) puede cargar las tres hojas con `@import … layer()`
-  desde una hoja suya, en lugar de los tres `<link>`, para que sus pantallas manden dentro de su contenedor. Las tres van
-  **en la misma capa y en el mismo orden**: entre ellas tienen que competir como en las demás páginas, o la barra cambia
-  (un `shell.css` sin capa gana siempre a `nexo-ui.css`). Y el CSS del módulo no sale de su contenedor. Anuncios lo
-  hizo así (#667) hasta pasar al marco `oiksys-frame.v1` (#1271); lo que sigue en uso es `modulos/anuncios/web-react/acotar.mjs`.
+- `.ox-main` always takes the second column: the bar arrives later without moving the content.
+- If the bar does not arrive, the module goes on working: `shell.js` marks `data-shell-error` on the host.
+- CSP: everything comes from the same origin. No inline styles or scripts.
+- **A module with its own CSS layers** (Tailwind, in Anuncios) may load the three sheets with `@import … layer()` from a
+  sheet of its own, instead of the three `<link>`, so that its screens win inside its container. The three go **in the same
+  layer and the same order**: they have to compete with each other as in the other pages, or the bar changes (a `shell.css`
+  with no layer always beats `nexo-ui.css`). And the CSS of the module does not leave its container.
 
-## Lo que da el shell
+## What the shell gives
 
-| Fichero | Qué es | Caché |
+| File | What it is | Cache |
 |---|---|---|
-| `/_shell/v1/shell.css` | Rejilla «barra \| contenido» y la barra en claro, oscuro, plegada, tableta y móvil | `public, max-age=3600, must-revalidate` |
-| `/_shell/v1/pre.js` | Tema y barra plegada antes de pintar | `public, no-cache` |
-| `/_shell/v1/marca.js` | El nombre visible en las plantillas del módulo | `public, no-cache` |
-| `/_shell/v1/shell.js` | El montaje | `public, no-cache` |
-| `/_shell/v1/nav.json` | `{ "version": 1, "rail": "<aside…>" }`: la barra ya pintada, con el nombre visible del ajuste | `no-store` |
-| `/_shell/no-disponible/<módulo>/` | La página «no disponible» del módulo. Tiene forma de página de módulo (`data-oiksys-shell`, `pre.js` y `shell.js`): la barra la pone `shell.js` | `no-store` |
-| `/_shell/sin-acceso/<módulo>/` | La página de acceso denegado de un módulo conocido, con la cabecera pública. Enlaza además `/_frame/v1/denied.js`, que sin la marca del marco nuevo no pide ni cambia nada | `no-store` |
+| `/_shell/v1/shell.css` | The grid «bar \| content» and the bar in light, dark, folded, tablet and phone | `public, max-age=3600, must-revalidate` |
+| `/_shell/v1/pre.js` | The theme and the folded bar before painting | `public, no-cache` |
+| `/_shell/v1/marca.js` | The visible name in the templates of the module | `public, no-cache` |
+| `/_shell/v1/shell.js` | The mounting | `public, no-cache` |
+| `/_shell/v1/nav.json` | `{ "version": 1, "rail": "<aside…>" }`: the bar already painted, with the visible name of the setting | `no-store` |
+| `/_shell/no-disponible/<module>/` | The page «no disponible» of the module. It has the shape of a page of a module (`data-oiksys-shell`, `pre.js` and `shell.js`): `shell.js` puts the bar | `no-store` |
+| `/_shell/sin-acceso/<module>/` | The page of denied access of a known module, with the public header. It also links `/_frame/v1/denied.js`, which without the mark of the new frame asks for nothing and changes nothing | `no-store` |
 
-Los ficheros de `v1` pueden cambiar sin avisar a los módulos: un despliegue del shell llega a sus páginas
-en una hora como mucho (los scripts se revalidan en cada carga desde oiksys-app#236, pero una copia guardada
-antes con la cabecera anterior puede durar esa hora), y la barra (`nav.json`) y `marca.js` en la siguiente carga. Un cambio que rompa lo de arriba
-(los atributos, la estructura o `version`) va a `/_shell/v2/`, y `v1` se mantiene mientras haya un módulo
-que lo use.
+The files of `v1` may change without telling the modules: a deployment of the shell reaches their pages in an hour at most
+(the scripts are revalidated on each load, but a copy saved earlier with the previous header may last that hour), and the
+bar (`nav.json`) and `marca.js` on the next load. A change that breaks the above (the attributes, the structure or
+`version`) goes to `/_shell/v2/`, and `v1` stays while there is a module that uses it.
 
-## Nombre visible
+## Visible name
 
-El nombre del producto (OikSys o Nexo, oiksys#10) **nunca se escribe a mano** en un módulo: si se vuelve a
-Nexo, el módulo seguiría diciendo OikSys. Se escribe una **plantilla** con `{marca}` («OikSys») o `{MARCA}`
-(«OIKSYS»), y solo la plantilla recibe el nombre; los datos del módulo (nombres de personas, anuncios,
-clientes) no se tocan aunque lleven llaves.
+The name of the product (OikSys or Nexo, oiksys#10) is **never written by hand** in a module: if the name changed, the
+module would go on saying the old one. Write a **template** with `{marca}` («OikSys») or `{MARCA}` («OIKSYS»), and only the
+template receives the name; the data of the module (names of people, ads, clients) are not touched even if they have braces.
 
-- **En el HTML**, el elemento declara su plantilla: `<title data-oiksys-marca="Anuncios · Empresa Ejemplo {MARCA}">Anuncios · Empresa Ejemplo</title>`,
-  `<span data-oiksys-marca="{marca}"></span>`. `marca.js` pone en su texto la plantilla con el nombre, también
-  si el elemento se añade después. Lo que lleve dentro sirve de texto si el script no llega.
-- **En JavaScript**, el módulo pone el nombre en la plantilla *antes* de meter datos:
-  `globalThis.oiksysMarcar?.("{marca}") ?? "{marca}"` (Equipo lo tiene en `web/marca.js` como `MARCA`).
-  Si no hay `oiksysMarcar`, el marcador queda a la vista; la página no se rompe.
-- **De dónde sale el nombre:** `marca.js` lleva el de la salida del build que lo sirve, y el BFF elige la
-  salida con el ajuste de Plane (`GET plane-mcp:8000/marca`, la misma fuente que el resto del shell). Se sirve
-  con `no-cache`, así que en cada carga es el de hoy, y no cambia durante la visita: un cambio de nombre se
-  ve en la carga siguiente, como en las páginas del shell. Es síncrono: el JavaScript del módulo lo tiene al
-  importarse.
-- **Despliegue:** `marca.js` es una URL nueva, así que ningún navegador tiene una copia vieja. El shell que
-  lo trae se despliega antes que el módulo que lo carga; si el orden falla, el módulo enseña los textos de
-  respaldo y los marcadores, sin romperse.
-- `test/marca-modulos.test.mjs` falla si un fichero de `modulos/*/web/` dice el nombre fuera de un comentario,
-  deja en el HTML un marcador fuera de `data-oiksys-marca` o no carga `marca.js` antes de sus módulos.
+- **In the HTML**, the element declares its template:
+  `<title data-oiksys-marca="Anuncios · Empresa Ejemplo {MARCA}">Anuncios · Empresa Ejemplo</title>`,
+  `<span data-oiksys-marca="{marca}"></span>`. `marca.js` puts the template with the name as its text, also if the element
+  is added later. What it has inside is the text if the script does not arrive.
+- **In JavaScript**, the module puts the name in the template *before* it adds data:
+  `globalThis.oiksysMarcar?.("{marca}") ?? "{marca}"` (Equipo has it in `web/marca.js` as `MARCA`). If there is no
+  `oiksysMarcar`, the marker stays in view; the page does not break.
+- **Where the name comes from:** `marca.js` carries that of the build output that serves it, and the BFF chooses the output
+  with the setting of Plane (`GET plane-mcp:8000/marca`, the same source as the rest of the shell). It is served with
+  `no-cache`, so on each load it is today's, and it does not change during the visit: a change of name is seen on the next
+  load, as in the pages of the shell. It is synchronous: the JavaScript of the module has it when it is imported.
+- **Deployment:** the shell that brings `marca.js` is deployed before the module that loads it; if the order fails, the
+  module shows the fallback texts and the markers, without breaking.
+- `tests/marca-modulos.test.mjs` fails if a file of `modulos/*/web/` says the name outside a comment, leaves in the HTML a
+  marker outside `data-oiksys-marca` or does not load `marca.js` before its modules.
 
-Cambiar el nombre no recompila ni despliega ningún módulo.
+Changing the name does not rebuild or deploy any module.
 
-## Sistema visual
+## Visual system
 
-`shell.css` trae también el sistema «Marca» (#150):
-tokens y componentes que cualquier módulo puede usar sin copiarlos. Todo es aditivo: el módulo que no los use
-no cambia, salvo que hereda el fondo, la tinta y las líneas nuevas a través de los tokens de siempre
-(`--bg`, `--surface`, `--ink`, `--muted`, `--line`…), que ahora apuntan a los del sistema.
+`shell.css` also brings the system «Marca» (#150): tokens and components that any module can use without copying them.
+Everything is additive: a module that does not use them does not change, except that it inherits the background, the ink and
+the lines through the usual tokens (`--bg`, `--surface`, `--ink`, `--muted`, `--line`…), which now point to those of the
+system.
 
-- **Tokens** en `body.ox`, en claro y en oscuro: color (`--ox-bg`, `--ox-surface`, `--ox-fg`/`-2`/`-3`,
-  `--ox-line`, `--ox-accent`, `--ox-good`/`warn`/`bad`/`learn` con su `-soft`, `--ox-chart-*`), escala
-  (`--ox-t-*`), radios (`--ox-r-*`), sombras (`--ox-sh-*`) y densidad (`--ox-h`, `--ox-row`, `--ox-row-dense`).
-- **Componentes:** `.ox-ph` (cabecera con `.ox-eyebrow`, `.ox-h1`, `.ox-lede`), `.ox-btn` (`.is-primary`,
-  `.is-secondary`, `.is-ghost`, `.is-sm`, `.is-icon`), `.ox-seg`, `.ox-chip`, `.ox-sel`, `.ox-filters`,
-  `.ox-card`, `.ox-kpi`, `.ox-hero-n`, `.ox-delta`, `.ox-seal[data-v]`, `.ox-table` (`.is-dense`), `.ox-face`,
-  `.ox-skel`, `.ox-empty`, `.ox-error` y `.ox-tabs` con `.ox-tab` (#420: enlaces con `aria-current` o botones con
-  `aria-selected`; si no caben, se desplazan y `chrome.js` difumina el borde que tiene más).
-- **Desplegables** (#420): todo `<select>` de una página con `body.ox` recibe la caja de `.ox-sel` con su flecha, en
-  claro y en oscuro, sin cambiar el HTML. El alto y la letra van sin especificidad, así que manda el alto que fije el
-  módulo; la caja, la flecha y el foco ganan a un selector de una clase. No se tocan los `<select>` múltiples o con
-  `size`, los de `.ox-sel` ni los que ya van dentro de una caja con la etiqueta (`.ads-bar label`,
-  `.shell-piece-filters label`, `.editor-fila`). Si otro módulo necesita su propio aspecto, gana con una regla de
-  dos clases o pide añadirlo a esa lista.
-- **Añadidos de W5** (#421), compatibles con v1: solo clases o
-  combinaciones nuevas, y ninguna regla anterior cambia de sentido.
-  - `.ox-h2`: titular de un bloque dentro de la página (`--ox-t-title`, 18 px desde #494), siempre por debajo del
-    `.ox-h1`.
-  - `.ox-sel` con un `<input>` dentro (fechas): la misma caja que con un `<select>`, sin flecha.
-  - `.ox-table caption`: el título de la tabla, encima y a la izquierda.
-  - `.ox-empty.has-ilus`: el vacío de una sección con su ilustración, centrado.
-  - `.ox-dialog`, con `.ox-dialog-h` (cabecera fija) y `.ox-dialog-b` (cuerpo): una hoja sobre un velo para lo que
-    no es una página. Va en un `<dialog>` abierto con `showModal()`. El shell la usa para «Mi perfil».
-- **Nivel visual de #494** (#494), compatible con v1: ninguna
-  variable ni clase se quita ni se renombra. Los módulos que usan las variables reciben los valores nuevos solos.
-  - **Valores nuevos con el mismo nombre:** el oscuro es oscuro de verdad (fondo `#0c0c0d`, superficies `#151517`,
-    `#1c1c1f`, `#26262a`) y el claro, un gris frío (`#f5f7fa`); los textos `--ox-fg`/`-2`/`-3` pasan AA sobre
-    todas las superficies en los dos temas (`packages/ui/pruebas/sistema.spec.ts` lo comprueba). La escala, más
-    compacta: radios `--ox-r-s` 6, `-m` 8, `-l` 12 y `-xl` 16 px; controles `--ox-h` 32 y `--ox-h-sm` 28 px;
-    `--ox-t-h1` y `--ox-t-kpi` 28, `--ox-t-hero` 40, `--ox-t-lead` 18 y `--ox-t-card` 15 px. Un módulo que fije
-    sus propios tamaños los conserva. La cifra destacada (`.ox-hero-n`) lleva una raya amarilla de 3 px en claro y
-    ninguna en oscuro, donde la cifra ya es amarilla (`--ox-hero-bar: transparent`).
-  - **Variables nuevas:** `--ox-raised` (menús y diálogos), `--ox-accent-soft` (resalte), `--ox-chart-axis`,
-    `--ox-chart-cursor` y `--ox-chart-1`…`-5` (series de un gráfico, en ese orden; validadas para daltonismo),
-    `--ox-side-raised` y `--ox-side-line-strong` (la barra); la escala con nombre `--ox-t-display`, `-title`,
-    `-subtitle`, `-body`, `-small` y `-caps`, con pesos `--ox-w-*`, interlineados `--ox-lh-*` e interletrado
-    `--ox-ls-*`; espacios `--ox-sp-1`…`-12` (4 a 48 px), `--ox-pad-card`, `--ox-gap`, `--ox-gap-section` y
-    `--ox-page-x`; `--ox-r-xs` (4 px) y `--ox-r-pill`; `--ox-h-lg` (40 px) y `--ox-row-head` (36 px).
-  - **Clases nuevas:** `.ox-caps` (versalitas de una sección), `.ox-mark` (lo mejor de una tabla, en amarillo
-    suave) y `.ox-stats` (fila de KPIs separados por líneas finas). Las mismas piezas, en React, están en
-    `packages/ui` (`Stat`, `Table`, `FilterBar`, `EmptyState`, `chartTheme`…).
-  - **Corte 2 (barra e Inicio):** la barra lateral mantiene su marcado y sus ganchos; cambia solo su aspecto. Los
-    enlaces miden 32 px (`--ox-h`) con iconos de 18, los grupos van en versalitas y «Mi perfil» y «Salir» son dos
-    filas con su icono en lugar de texto subrayado. Dos clases más: `.ox-kpi-d` (bajo una cifra, el cambio y su
-    referencia en una línea) y el trazo de la flecha dentro de `.ox-delta` (`.ox-delta svg`), para que la dirección
-    no dependa solo del color.
-- **Estados de carga, vacío y error** (#614), compatibles
-  con v1: solo clases nuevas y una variante de `.ox-skel`, `.ox-empty` y `.ox-error`; las reglas de antes no cambian.
-  - `.ox-load` con `data-state` (`loading`, `ready`, `empty` o `error`): una celda en la que el molde
-    (`.ox-load-skel`, `aria-hidden`) y el contenido se apilan, así que el bloque mide lo que mida el mayor de los dos
-    y no salta al llegar los datos. Mientras carga, el contenido está pero no se ve (su «Cargando…» se sigue leyendo);
-    después, el molde deja de verse pero conserva su sitio. Si llega menos, sobra aire abajo; si llega más, crece
-    solo hacia abajo. El molde lleva **las mismas clases** que las filas de verdad, para que mida lo mismo.
-  - `.ox-skel.is-text`: una línea de esqueleto dentro del elemento que tendrá el texto (mide su interlineado), con
-    `.is-30`, `.is-45`, `.is-60`, `.is-75` o `.is-90` de ancho y `.is-round` para una píldora. `.is-m2` es el segundo
-    renglón de un texto que solo se parte en el móvil: se ve a 720 px o menos.
-  - `.ox-empty.is-plain` y `.ox-error.is-plain`: vacío y error dentro de una tarjeta, sin caja propia y centrados en
-    el sitio reservado (a 720 px o menos, arriba, porque lo reservado puede pasar de una pantalla): título en `<b>`,
-    la frase en `<span>` y, si la hay, la salida en un `.ox-btn`. El error lleva un punto rojo delante del título, en
-    su línea (si el título se parte, sigue pegado a él), y siempre «Reintentar».
-  - `.ox-error.is-line`: el error que no quita lo que ya se ve (un refresco o una página más que fallan), en una
-    línea con un punto rojo y «Reintentar» con aspecto de enlace.
-  - El pulso del esqueleto es el de `.ox-skel` y se para con el movimiento reducido; nada más se anima.
-  - **Al probar un módulo:** como el molde repite las clases de las filas, un test que cuente filas por su clase
-    las busca dentro de su contenedor (`[data-…] .fila`), no en toda la página.
-  - **Con un `shell.css` anterior a #614** (la caché dura una hora), `.ox-load` no es una rejilla y el molde
-    quedaría encima del contenido: el módulo lo quita al llegar los datos si `getComputedStyle(celda).display` no es
-    `grid`. Así lo hacen Administración y Tableros.
-- **Dinero:** el shell lo formatea con un solo formateador (`/dinero.js`, no es parte de este contrato): siempre con
-  su moneda (euros si el dato no la trae), dos decimales por debajo de 1.000 y ninguno desde 1.000. Un módulo que
-  enseñe dinero debería seguir la misma regla.
-- **Catálogo:** `docs/diseno/sistema-marca.html`.
-- **El amarillo** solo va en la acción principal (`.ox-btn.is-primary`), lo activo de la barra, la cifra
-  destacada (`.ox-hero-n`, una por pantalla), el resalte de lo mejor de una lista (`.ox-mark`, en suave) y la
-  serie principal de un gráfico. Lo elegido en filtros, segmentados y pestañas va en tinta.
+- **Tokens** on `body.ox`, in light and in dark: colour (`--ox-bg`, `--ox-surface`, `--ox-fg`/`-2`/`-3`, `--ox-line`,
+  `--ox-accent`, `--ox-good`/`warn`/`bad`/`learn` with their `-soft`, `--ox-chart-*`), scale (`--ox-t-*`), radii
+  (`--ox-r-*`), shadows (`--ox-sh-*`) and density (`--ox-h`, `--ox-row`, `--ox-row-dense`).
+- **Components:** `.ox-ph` (header with `.ox-eyebrow`, `.ox-h1`, `.ox-lede`), `.ox-btn` (`.is-primary`, `.is-secondary`,
+  `.is-ghost`, `.is-sm`, `.is-icon`), `.ox-seg`, `.ox-chip`, `.ox-sel`, `.ox-filters`, `.ox-card`, `.ox-kpi`, `.ox-hero-n`,
+  `.ox-delta`, `.ox-seal[data-v]`, `.ox-table` (`.is-dense`), `.ox-face`, `.ox-skel`, `.ox-empty`, `.ox-error` and
+  `.ox-tabs` with `.ox-tab` (#420: links with `aria-current` or buttons with `aria-selected`; if they do not fit they
+  scroll, and `chrome.js` fades the edge that has more).
+- **Drop-downs** (#420): every `<select>` of a page with `body.ox` receives the box of `.ox-sel` with its arrow, in light and
+  in dark, without changing the HTML. The height and the type have no specificity, so the height set by the module wins; the
+  box, the arrow and the focus beat a selector of one class. A `<select>` that is multiple or has `size`, those of `.ox-sel`
+  and those already inside a box with the label (`.ads-bar label`, `.shell-piece-filters label`, `.editor-fila`) are not
+  touched. If another module needs a look of its own, it wins with a rule of two classes or asks to be added to that list.
+- **Additions of #421**, compatible with v1: only new classes or combinations, and no earlier rule changes its meaning.
+  - `.ox-h2`: the heading of a block inside the page (`--ox-t-title`, 18 px since #494), always below the `.ox-h1`.
+  - `.ox-sel` with an `<input>` inside (dates): the same box as with a `<select>`, with no arrow.
+  - `.ox-table caption`: the title of the table, above and to the left.
+  - `.ox-empty.has-ilus`: the empty state of a section with its illustration, centred.
+  - `.ox-dialog`, with `.ox-dialog-h` (fixed header) and `.ox-dialog-b` (body): a sheet over a veil for what is not a page.
+    It goes in a `<dialog>` opened with `showModal()`. The shell uses it for «Mi perfil».
+- **Visual level of #494**, compatible with v1: no variable or class is removed or renamed. The modules that use the
+  variables receive the new values by themselves.
+  - **New values with the same name:** dark is really dark (background `#0c0c0d`, surfaces `#151517`, `#1c1c1f`, `#26262a`)
+    and light is a cold grey (`#f5f7fa`); the texts `--ox-fg`/`-2`/`-3` pass AA over every surface in both themes. The scale
+    is more compact: radii `--ox-r-s` 6, `-m` 8, `-l` 12 and `-xl` 16 px; controls `--ox-h` 32 and `--ox-h-sm` 28 px;
+    `--ox-t-h1` and `--ox-t-kpi` 28, `--ox-t-hero` 40, `--ox-t-lead` 18 and `--ox-t-card` 15 px. A module that sets its own
+    sizes keeps them. The main figure (`.ox-hero-n`) has a yellow line of 3 px in light and none in dark, where the figure is
+    already yellow (`--ox-hero-bar: transparent`).
+  - **New variables:** `--ox-raised` (menus and dialogs), `--ox-accent-soft` (highlight), `--ox-chart-axis`,
+    `--ox-chart-cursor` and `--ox-chart-1`…`-5` (series of a chart, in that order; checked for colour blindness),
+    `--ox-side-raised` and `--ox-side-line-strong` (the bar); the named scale `--ox-t-display`, `-title`, `-subtitle`,
+    `-body`, `-small` and `-caps`, with weights `--ox-w-*`, line heights `--ox-lh-*` and letter spacing `--ox-ls-*`; spaces
+    `--ox-sp-1`…`-12` (4 to 48 px), `--ox-pad-card`, `--ox-gap`, `--ox-gap-section` and `--ox-page-x`; `--ox-r-xs` (4 px) and
+    `--ox-r-pill`; `--ox-h-lg` (40 px) and `--ox-row-head` (36 px).
+  - **New classes:** `.ox-caps` (small capitals of a section), `.ox-mark` (the best of a table, in soft yellow) and
+    `.ox-stats` (a row of figures separated by thin lines).
+  - **The bar and Inicio:** the side bar keeps its markup and its hooks; only its look changes. The links are 32 px high
+    (`--ox-h`) with icons of 18, the groups are in small capitals and «Mi perfil» and «Salir» are two rows with their icon
+    instead of underlined text. Two more classes: `.ox-kpi-d` (under a figure, the change and its reference in one line) and
+    the stroke of the arrow inside `.ox-delta` (`.ox-delta svg`), so that the direction does not depend only on the colour.
+- **States of loading, empty and error** (#614), compatible with v1: only new classes and a variant of `.ox-skel`,
+  `.ox-empty` and `.ox-error`; the earlier rules do not change.
+  - `.ox-load` with `data-state` (`loading`, `ready`, `empty` or `error`): a cell where the mould (`.ox-load-skel`,
+    `aria-hidden`) and the content are stacked, so the block measures what the larger of the two measures and does not jump
+    when the data arrive. While it loads, the content is there but cannot be seen (its «Cargando…» is still read out);
+    afterwards the mould stops being seen but keeps its place. If less arrives, there is spare space below; if more arrives,
+    it only grows downwards. The mould has **the same classes** as the real rows, so that it measures the same.
+  - `.ox-skel.is-text`: a skeleton line inside the element that will have the text (it measures its line height), with
+    `.is-30`, `.is-45`, `.is-60`, `.is-75` or `.is-90` of width and `.is-round` for a pill. `.is-m2` is the second line of a
+    text that only wraps on the phone: it is seen at 720 px or less.
+  - `.ox-empty.is-plain` and `.ox-error.is-plain`: empty and error inside a card, with no box of their own and centred in the
+    reserved place (at 720 px or less, at the top, because what is reserved may be more than a screen): the title in `<b>`,
+    the sentence in `<span>` and, if there is one, the way out in an `.ox-btn`. The error has a red dot before the title, on
+    its line (if the title wraps, it stays next to it), and always «Reintentar».
+  - `.ox-error.is-line`: the error that does not remove what is already seen (a refresh or one more page that fails), in one
+    line with a red dot and «Reintentar» that looks like a link.
+  - The pulse of the skeleton is that of `.ox-skel` and stops with reduced motion; nothing else is animated.
+  - **When testing a module:** as the mould repeats the classes of the rows, a test that counts rows by their class looks for
+    them inside their container (`[data-…] .fila`), not in the whole page.
+  - **With a `shell.css` older than #614** (the cache lasts an hour), `.ox-load` is not a grid and the mould would stay above
+    the content: the module removes it when the data arrive if `getComputedStyle(cell).display` is not `grid`.
+    Administración does so.
+- **Money:** the shell formats it with a single formatter (`/dinero.js`, not part of this contract): always with its currency
+  (euros if the data does not say), two decimals below 1,000 and none from 1,000. A module that shows money should follow the
+  same rule.
+- **Yellow** goes only in the main action (`.ox-btn.is-primary`), what is active in the bar, the main figure (`.ox-hero-n`,
+  one per screen), the highlight of the best of a list (`.ox-mark`, soft) and the main series of a chart. What is chosen in
+  filters, segments and tabs goes in ink.
 
-## Cómo aparece el módulo en la barra
+## How the module appears in the bar
 
 ### Persistent phone controls (additive)
 
 At 720 px or less the shared rail exposes the menu button and a direct **Mi perfil** link without opening the drawer. The link goes to `/#perfil`; the Home shell opens its profile editor directly. The existing rail hooks and desktop layout remain available. If loading the versioned rail fails, `shell.js` inserts a plain link to Home in the shell host. Modules do not need a new build.
 
-### Si la barra no llega a cargarse (additive, oiksys-app#850)
+### If the bar cannot be loaded (additive, oiksys-app#850)
 
 `shell.js` leaves a plain link to Home when it loads and cannot put the bar. When the script itself does not load
 (the shell is down, the file is missing), nothing of the shell runs, so the way back is the module's:
@@ -210,26 +197,24 @@ At 720 px or less the shared rail exposes the menu button and a direct **Mi perf
   touch target. The paragraph gets no `display`, so `hidden` holds.
 - Nothing changes in the shell and the hook means nothing to it: a module without the link is as before. Anuncios
   (classic wall) and Administración have it; each ships in its module's own release.
-- Test: `tests/modulos-home-link.test.mjs`.
 
-Cada módulo es una sección de `content/roles.json` con `"status": "module"`, su `href` y su `health`:
+Each module is a section of `content/roles.json` with `"status": "module"`, its `href` and its `health`:
 
 ```json
 {"id":"ads","label":"Anuncios","group":"general","status":"module","icon":"ads",
  "href":"/anuncios/","health":"/api/anuncios/salud"}
 ```
 
-- **Quién lo ve:** la columna del módulo en la matriz de roles, igual que una sección.
-- **Cuál está abierto:** el enlace cuya ruta empieza la de la página, o `data-oiksys-module="<id>"` en
-  `<body>`.
-- **Si está caído:** la barra pide `health`. Con 5xx, tiempo agotado o sin red, el enlace dice «No
-  disponible». Un 401 o un 403 no cuenta como caído.
+- **Who sees it:** the column of the module in the matrix of roles, like any section.
+- **Which one is open:** the link whose path starts that of the page, or `data-oiksys-module="<id>"` on `<body>`.
+- **If it is down:** the bar asks for `health`. With a 5xx, a timeout or no network, the link says «No disponible». A 401 or a
+  403 does not count as down.
 
 ## «No disponible»
 
-Cuando el módulo no responde, el proxy de OikSys App sirve `/_shell/no-disponible/<id>/` en lugar de la
-página: la barra de siempre, «Anuncios no está disponible ahora», «Reintentar» (vuelve a pedir el módulo)
-e «Ir a Inicio». El resto de la app sigue. En Caddy, dentro de la ruta del módulo:
+When the module does not answer, the proxy of OikSys serves `/_shell/no-disponible/<id>/` instead of the page: the usual bar,
+«Anuncios no está disponible ahora», «Reintentar» (asks for the module again) and «Ir a Inicio». The rest of the app goes on.
+In Caddy, inside the path of the module:
 
 ```caddy
 handle_errors 502 503 504 {
@@ -238,20 +223,19 @@ handle_errors 502 503 504 {
 }
 ```
 
-Montar ese proxy es P1 (cx4); este contrato solo fija la página y su ruta.
+This contract only sets the page and its path; the proxy belongs to each installation.
 
-La página no lleva la barra en su HTML: es un documento con forma de página de módulo (`<div class="ox-app"
-data-oiksys-shell>`, `/_shell/v1/pre.js` y `/_shell/v1/shell.js`), así que la barra la pinta `shell.js` desde
-`nav.json`, como en cualquier módulo, y quien usa el marco nuevo recibe su barra por el puente
-(`oiksys-frame-v1.md`, «The stand-in pages»). El aviso v1 (`.ox-down`) no cambia.
+The page does not carry the bar in its HTML: it is a document with the shape of a page of a module (`<div class="ox-app"
+data-oiksys-shell>`, `/_shell/v1/pre.js` and `/_shell/v1/shell.js`), so `shell.js` paints the bar from `nav.json`, as in any
+module, and whoever uses the new frame receives its bar through the bridge (`oiksys-frame-v1.md`, «The stand-in pages»). The v1
+notice (`.ox-down`) does not change.
 
 ## «Sin acceso»
 
-Si una persona autenticada no tiene permiso para un módulo, una navegación GET o HEAD fuera de `/api/`
-con `Sec-Fetch-Mode: navigate` o `Accept: text/html` recibe un 302 a `/_shell/sin-acceso/<id>/`.
-El ID es el del módulo conocido que comprobó el BFF; la página explica que es solo del equipo y lleva a Inicio.
-Usa la cabecera pública sin barra ni enlaces del equipo, también para las personas invitadas.
-El documento enlaza `/_frame/v1/denied.js`: sin la marca del marco nuevo en el navegador no pide nada ni toca la
-página; con ella, y solo para una persona del equipo, pone la barra del marco (`oiksys-frame-v1.md`, «The stand-in
-pages»).
-Las API y las demás peticiones conservan el 403 JSON. Sin sesión se mantiene la entrada con `?next=`.
+If an authenticated person has no permission for a module, a GET or HEAD navigation outside `/api/` with
+`Sec-Fetch-Mode: navigate` or `Accept: text/html` receives a 302 to `/_shell/sin-acceso/<id>/`. The ID is that of the known
+module that the BFF checked; the page explains that it is only for the team and leads to Inicio. It uses the public header,
+with no bar or links of the team, for guests too. The document links `/_frame/v1/denied.js`: without the mark of the new frame
+in the browser it asks for nothing and does not touch the page; with it, and only for a person of the team, it puts the bar of
+the frame (`oiksys-frame-v1.md`, «The stand-in pages»). The APIs and the other requests keep the JSON 403. With no session, the
+sign-in with `?next=` stays.

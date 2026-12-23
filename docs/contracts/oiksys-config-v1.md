@@ -1,26 +1,23 @@
-# Ajustes para el panel de administración: `oiksys.config.v1`
+# Settings for the Administration panel: `oiksys.config.v1`
 
-Corte C1a de #205. Ficha y relación con Plane:
-oiksys `apps/equipo.md`.
+The Administration panel configures the whole app and its users, but it **keeps nobody's configuration**. Each owner
+(the BFF, the MCP, each module) keeps its own settings and serves them with this contract. The panel asks for them from
+the browser, with the session of whoever administers, and if an owner does not answer only its block says «no
+disponible».
 
-El panel de administración configura toda la app y sus usuarios (decisión del 30-10), pero **no guarda la
-configuración de nadie**. Cada dueño (el BFF, el MCP, cada módulo) conserva sus ajustes y los sirve con este
-contrato. El panel los pide desde el navegador, con la sesión de quien administra, y si un dueño no responde
-solo su bloque dice «no disponible».
+Secrets, deployments, the edge and the host **never** go through here. Neither do the fixed owners: they stay in their
+file, so that a wrong setting never leaves the app with nobody to administer it.
 
-**Nunca** pasan por aquí los secretos, los despliegues, el edge ni el host. Los propietarios fijos tampoco:
-siguen en su fichero, para que una mala configuración nunca deje la app sin nadie que la administre.
+## Where it is served
 
-## Dónde se sirve
-
-| Dueño | Ruta | Estado |
+| Owner | Path | State |
 |---|---|---|
-| BFF | `GET` y `PUT /api/admin/config` | Hecho (C1a) |
-| Cada módulo | `GET` y `PUT /api/<módulo>/v1/config`, tras el proxy con `forward_auth` | Cuando lo implemente (C3) |
+| BFF | `GET` and `PUT /api/admin/config` | Done |
+| Each module | `GET` and `PUT /api/<module>/v1/config`, behind the proxy with `forward_auth` | When the module implements it |
 
 ## `GET`
 
-Responde 403 si quien pide no administra. Si administra, responde 200 con:
+It answers 403 if whoever asks does not administer. If they do, it answers 200 with:
 
 ```json
 {
@@ -38,52 +35,53 @@ Responde 403 si quien pide no administra. Si administra, responde 200 con:
 }
 ```
 
-- **Tipos:**
+- **Types:**
   - `boolean`;
-  - `roles`: una lista sin repetidos de valores de `options`.
+  - `roles`: a list, with no repeats, of values of `options`.
 
-  Un tipo nuevo se añade aquí antes de usarlo, para que el panel sepa dibujarlo.
-- **`value`:** el valor vigente. Sin fila guardada, o si la guardada ya no es válida (por ejemplo, un rol que
-  salió de la matriz), vale `default`.
-- **`version`:** cuenta los cambios auditados del dueño.
-- **`group`** (opcional, aditivo): la pestaña del panel donde va el ajuste. Hoy `clientes` (pestaña Clientes) y
-  `jev` (pestaña Lectura de Jev, #634); sin `group`, va en Ajustes. Un panel que no lo conoce los pinta todos juntos, como antes.
+  A new type is added here before it is used, so that the panel knows how to draw it.
+- **`value`:** the value in force. With no saved row, or if the saved one is no longer valid (for example, a role that
+  left the matrix), it is `default`.
+- **`version`:** counts the audited changes of the owner.
+- **`group`** (optional, additive): the tab of the panel where the setting goes. Today `clientes` (the tab Clientes) and
+  `jev` (the tab Lectura de Jev, #634); with no `group` it goes in Ajustes. A panel that does not know it draws them all
+  together, as before.
 
 ## `PUT`
 
-Cuerpo: `{ "version": 3, "values": { "personas.incluir_clientes": true } }`. Va con `Origin` y `X-CSRF-Token`,
-como el resto de escrituras del BFF.
+Body: `{ "version": 3, "values": { "personas.incluir_clientes": true } }`. It carries `Origin` and `X-CSRF-Token`, like
+the other writes of the BFF.
 
-| Respuesta | Cuándo |
+| Answer | When |
 |---|---|
-| **200** `{ "version": 4 }` | Se guardó todo, en una transacción |
-| **400** `{ "error": "invalid_settings", "key"? }` | Clave desconocida, valor del tipo equivocado o `values` vacío |
-| **403** | Quien pide no administra, o falta el CSRF |
-| **409** `{ "error": "version_conflict", "version": 4 }` | Alguien cambió algo después de la lectura: se relee y se vuelve a intentar. Nunca se pisa |
-| **503** `{ "error": "iam_unavailable" }` | No se pudo retirar la excepción de MFA para una persona que pasaría a necesitarlo; no se guarda el cambio |
+| **200** `{ "version": 4 }` | Everything was saved, in one transaction |
+| **400** `{ "error": "invalid_settings", "key"? }` | Unknown key, a value of the wrong type or empty `values` |
+| **403** | Whoever asks does not administer, or the CSRF is missing |
+| **409** `{ "error": "version_conflict", "version": 4 }` | Somebody changed something after the read: read again and retry. It never overwrites |
+| **503** `{ "error": "iam_unavailable" }` | The MFA exception of a person who would come to need it could not be removed; the change is not saved |
 
-Cada clave cambiada deja una fila de auditoría con quién, la clave, el valor anterior, el nuevo y cuándo (en
-el BFF, `settings_audit`).
+Each changed key leaves an audit row with who, the key, the previous value, the new one and when (in the BFF,
+`settings_audit`).
 
-## Ajustes del BFF
+## The settings of the BFF
 
-| Clave | De fábrica | Qué hace |
+| Key | At first | What it does |
 |---|---|---|
-| `administran.roles` | `admin`, `management`, `administration` | Los roles que confirman roles, dan altas y bajas y cambian ajustes (`can_manage_roles` en `/auth/session`). Los propietarios administran siempre. Un cliente nunca. Vale desde la petición siguiente, sin cerrar sesiones |
-| `mfa.roles` | `[]` | Roles para los que se exige segundo factor además de quienes administran. Si IAM no puede quitar la excepción del grupo, no se guarda una nueva obligación. Al quitarla, la excepción se sincroniza después y se reintenta |
-| `personas.incluir_clientes` | `false` | Si los clientes invitados de Plane salen en la lista de personas (`/api/admin/roles`). Grupo `clientes` |
-| `clientes.pueden_entrar` | `true` | Si los clientes invitados ven sus datos en OikSys. Con `false`, `/auth/session` de un invitado da `client_access: false` y `projects: []` (para el aviso y la salida) y el resto de `/api/` le da 403; vale desde su petición siguiente. El equipo no nota nada y la cuenta de Plane del cliente no cambia. Quién es invitado lo dice Plane: si Plane no responde, vale su última clasificación (#226) hasta la primera petición con Plane de vuelta; «Dar de baja» (`/api/admin/identities`, `desactivar`) cierra al momento las sesiones del login propio, solo donde se ofrece (equipo con vínculo, ni uno mismo ni propietarios); no cierra sesiones solo de Plane, y a un cliente con login propio el panel no le ofrece baja individual ni le revoca la sesión. Ver `docs/runbooks/clientes-acceso.md`. Grupo `clientes` (oiksys#133) |
-| `jev.imagenes` | `true` | Si Jev ve la imagen de cada anuncio en la lectura del productor del host. Grupo `jev` (Administración → «Lectura de Jev»). Vale desde la pasada siguiente: el productor lo lee al empezar ([`oiksys.jev-lectura.v1`](oiksys-jev-lectura-v1.md), #634) |
-| `jev.fotogramas` | `false` | Si Jev ve fotogramas de cada vídeo. Necesita `jev.imagenes`: un `PUT` que los deje sin imágenes da 400 con `key: "jev.fotogramas"`. Grupo `jev` |
+| `administran.roles` | `admin`, `management`, `administration` | The roles that confirm roles, add and remove people and change settings (`can_manage_roles` in `/auth/session`). Owners always administer. A client never does. It counts from the next request, without closing sessions |
+| `mfa.roles` | `[]` | Roles that must use a second factor, besides those who administer. If IAM cannot remove the exception of the group, a new obligation is not saved. When it is lifted, the exception is synchronized afterwards and retried |
+| `personas.incluir_clientes` | `false` | Whether Plane's guest clients appear in the list of people (`/api/admin/roles`). Group `clientes` |
+| `clientes.pueden_entrar` | `true` | Whether guest clients see their data in OikSys. With `false`, the `/auth/session` of a guest gives `client_access: false` and `projects: []` (for the notice and the way out) and the rest of `/api/` gives them 403; it counts from their next request. The team notices nothing and the client's Plane account does not change. Plane says who is a guest: if Plane does not answer, its last classification (#226) counts until the first request with Plane back; «Dar de baja» (`/api/admin/identities`, `desactivar`) closes at once the sessions of the own login, only where it is offered (linked team members, never oneself or the owners); it does not close sessions that are only Plane's, and for a client with the own login the panel offers no individual removal and does not revoke the session. Group `clientes` (oiksys#133) |
+| `jev.imagenes` | `true` | Whether Jev sees the image of each ad in the reading of the host's producer. Group `jev` (Administración → «Lectura de Jev»). It counts from the next pass: the producer reads it when it starts ([`oiksys.jev-lectura.v1`](oiksys-jev-lectura-v1.md), #634) |
+| `jev.fotogramas` | `false` | Whether Jev sees frames of each video. It needs `jev.imagenes`: a `PUT` that leaves them without images gives 400 with `key: "jev.fotogramas"`. Group `jev` |
 
-## Cambio de ranura y vuelta atrás
+## Changing slot and going back
 
-La migración 4 solo añade `settings` y `settings_audit`: el binario anterior (esquema mínimo 3) sigue
-aceptando la base, y el nuevo exige al menos 4. Antes de cambiar quién administra, debe haber terminado
-el cambio de tráfico y la parada de la ranura vieja, incluidas sus peticiones en curso.
+Migration 4 only adds `settings` and `settings_audit`: the previous binary (minimum schema 3) still accepts the
+database, and the new one needs at least 4. Before changing who administers, the change of traffic and the stop of the
+old slot must have finished, including its requests in progress.
 
-Volver a un binario anterior a #207 conserva los datos, pero **ignora los ajustes**: vuelve a conceder
-administración a `admin` y `management`, y deja de concederla a `administration`. Si ya se cambió la
-política, esa vuelta atrás no preserva los permisos; debe evaluarse antes de ejecutarla.
+Going back to a binary older than #207 keeps the data but **ignores the settings**: it grants administration to `admin`
+and `management` again, and stops granting it to `administration`. If the policy has already been changed, going back
+does not keep the permissions; weigh it before doing it.
 
 The BFF accepts `OIKSYS_BFF_PERSON_CACHE_TTL_MS`, either a non-negative integer in milliseconds for all four routes (default `0`, disabled), or four comma-separated non-negative integers for notices, notifications, inbox and plan, in that order (for example `0,1000,0,0` caches only notifications). The per-process cache applies only to Inicio's notices, notifications, inbox and plan reads; browser responses remain private and no-store. Writes handled by the process clear its entries. Permission changes made outside that process are reflected by the existing permissions, registry and settings revisions where available; remaining changes are bounded by the TTL. `deploy/bff/compose.yaml` passes it to each slot (`0` when the line is absent); in production it is changed with the frame kit, `kit-frame.toml` with `STEP=person-cache` and `VALUE`, which validates the value with this same rule and rolls back to the exact previous `config.env` (`deploy/bff/README.md`, «Frame kit steps»).

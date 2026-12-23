@@ -1,97 +1,88 @@
-# Identidad de módulos — P1
+# Identity of the modules
 
-Implementación de #142 y
-plan §5.
-La estructura tiene registro previo en oiksys#86
-y el destino independiente `oiksys-app` en oiksys#87.
-**Módulos preparados; enganche al servidor y despliegue pendientes.**
+Contract between the BFF, the proxy and the modules (#142). The structure was first recorded in oiksys#86.
 
-## Cabecera: `oiksys.forward-auth.v1`
+## Header: `oiksys.forward-auth.v1`
 
-Caddy elimina `X-Oiksys-*` y las cabeceras de identidad externas antes de `forward_auth`.
-En `/api/crm/servicio/v1/*`, el proxy interno fija `X-Oiksys-Origen-IP` con la IP directa del socket, no con una cabecera del cliente.
-La subpetición GET a `/internal/auth/v1/verify` conserva la cookie, Origin y CSRF originales,
-y fija `X-Oiksys-Module` según la ruta, `X-Forwarded-Method` y `X-Forwarded-Uri` al método/ruta reales.
-El BFF autentica por su sesión y consulta `/nexo/me`; no autentica con la cabecera recibida.
+Caddy removes `X-Oiksys-*` and the external identity headers before `forward_auth`.
+In `/api/crm/servicio/v1/*`, the internal proxy sets `X-Oiksys-Origen-IP` to the direct IP of the socket, not to a header of the client.
+The GET subrequest to `/internal/auth/v1/verify` keeps the original cookie, Origin and CSRF, and sets `X-Oiksys-Module`
+from the path, and `X-Forwarded-Method` and `X-Forwarded-Uri` to the real method and path.
+The BFF authenticates with its session and asks `/nexo/me`; it does not authenticate with the header it receives.
 
-La lista permitida inicial es **`anuncios`, `tableros`, `equipo`, `crm`, `issues`** (#205, #263, I1 de #280). El proxy asigna `anuncios` a
-`/anuncios/*` y `/api/anuncios/*`, `tableros` a `/tableros/*` y `/api/tableros/*`, `equipo` a `/equipo/*` y `/api/equipo/*`, `crm` a `/crm/*` y `/api/crm/*`, e `issues` (Incidencias) a `/issues/*` y `/api/issues/*`
-(también las raíces sin barra final). Elimina antes cualquier `X-Oiksys-Module` externo.
-El BFF exige módulo permitido **y** ruta correspondiente antes de firmar; `aud` es ese módulo.
-`verify` ignora la query que conserva la subpetición de Caddy: solo `X-Forwarded-Uri` fija
-la ruta pública. `/me` sigue rechazando queries; ninguna de ellas elige sujeto o permisos.
-`createIdentitySigner`/`loadIdentitySigner` aceptan políticas de configuración como
-`modules: {anuncios:["team"], tableros:["team"]}`, con nombres y tipos validados, sin comodines.
-Cada módulo declara los tipos de persona que admite. El BFF responde 403 a un tipo no admitido,
-antes de emitir aserción o llegar al módulo. Este debe comprobar también `member_type`.
-Ampliar la lista exige instalar la misma ruta en Caddy y
-los peers correspondientes en el BFF; ninguna petición amplía la lista. Cada consumidor
-verifica exclusivamente su propio audience.
+The first allowed list is **`anuncios`, `tableros`, `equipo`, `crm`, `issues`** (#205, #263, #280). The proxy assigns
+`anuncios` to `/anuncios/*` and `/api/anuncios/*`, `tableros` to `/tableros/*` and `/api/tableros/*`, `equipo` to
+`/equipo/*` and `/api/equipo/*`, `crm` to `/crm/*` and `/api/crm/*`, and `issues` (Incidencias) to `/issues/*` and
+`/api/issues/*` (also the roots with no final slash). It first removes any external `X-Oiksys-Module`.
+The BFF requires an allowed module **and** the matching path before it signs; `aud` is that module.
+`verify` ignores the query that Caddy's subrequest keeps: only `X-Forwarded-Uri` sets the public path. `/me` still
+refuses queries; none of them chooses a subject or permissions.
+`createIdentitySigner`/`loadIdentitySigner` accept policies from configuration such as
+`modules: {anuncios:["team"], tableros:["team"]}`, with names and types validated and no wildcards.
+Each module declares the types of person it admits. The BFF answers 403 to a type that is not admitted, before it issues
+an assertion or reaches the module. The module must check `member_type` too.
+Extending the list needs the same path in Caddy and the matching peers in the BFF; no request extends it. Each consumer
+verifies only its own audience.
 
-Éxito **204**, `Cache-Control: private, no-store` y **`X-Oiksys-Identity: <JWT>`**.
-Caddy copia solo esa cabecera al módulo y retira Cookie/Authorization antes del upstream.
-Solo el GET con URI **original exacta** `/api/<módulo>/salud` queda exento: mayúsculas,
-barras dobles, query o segmentos codificados no eluden forward-auth. La ingesta entre servicios
-se trata en el listener separado.
-El JWT no se devuelve al navegador ni se registra. No se habilita un bypass para tokens de lectura/MCP.
+Success is **204**, `Cache-Control: private, no-store` and **`X-Oiksys-Identity: <JWT>`**.
+Caddy copies only that header to the module and removes Cookie/Authorization before the upstream.
+Only the GET with the **exact original** URI `/api/<module>/salud` is exempt: capitals, double slashes, a query or
+encoded segments do not get around forward-auth. Ingestion between services is dealt with in the separate listener.
+The JWT is not returned to the browser or logged. There is no bypass for read or MCP tokens.
 
-| JWT | Valor / validación |
+| JWT | Value / validation |
 | --- | --- |
-| Cabecera protegida | `alg=RS256`, `typ=oiksys.identity.v1+jwt`, `kid` de la clave instalada. RSA de al menos 2048 bits; rechazar otro algoritmo, tipo o clave. |
-| `iss`, `aud`, `sub` | `https://oiksys.example`, módulo permitido fijado por el proxy (`anuncios`, `tableros`, `equipo`, `crm` o `issues`), UUID nativo estable de la persona. El consumidor rechaza audience de otro módulo. |
-| `member_type` | `team` o `client`. Until the planned transition below, `client` = invitado con rol **5 del workspace**; los otros roles nativos válidos (10, 15, 20) dan `team`. No sale del rol de proyecto ni del rol de presentación del BFF. Rol desconocido → 503. Añadido de forma aditiva dentro de v1. |
-| `email`, `email_verified`, `language` | En P1: `null`, `false`, `es`. `/nexo/me` todavía no entrega perfil; no se deduce del navegador ni del dominio. |
-| `authorization_version` | SHA256 hexadecimal del snapshot normalizado de persona y clientes legibles. Referencia opaca; no un permiso elegido por el cliente. |
-| `iat`, `nbf`, `exp` | Segundos Unix enteros; `nbf=iat`. Desde el inicio de consulta a la fuente, duración máxima 15 s, sin tolerancia que amplíe el vencimiento. Rechazar futuro o expirado. |
-| `jti` | UUID aleatorio de cada aserción. No transporta la lista de clientes ni tokens Plane/OAuth. |
+| Protected header | `alg=RS256`, `typ=oiksys.identity.v1+jwt`, the `kid` of the installed key. RSA of at least 2048 bits; refuse any other algorithm, type or key. |
+| `iss`, `aud`, `sub` | `https://oiksys.example`, the allowed module set by the proxy (`anuncios`, `tableros`, `equipo`, `crm` or `issues`), the stable native UUID of the person. The consumer refuses the audience of another module. |
+| `member_type` | `team` or `client`. Until the planned transition below, `client` = a guest with role **5 of the workspace**; the other valid native roles (10, 15, 20) give `team`. It does not come from the role of the project or from the BFF's display role. An unknown role → 503. Added within v1. |
+| `email`, `email_verified`, `language` | `null`, `false`, `es`. `/nexo/me` gives no profile yet; it is not deduced from the browser or the domain. |
+| `authorization_version` | Hexadecimal SHA256 of the normalized snapshot of the person and the clients they can read. An opaque reference, not a permission chosen by the client. |
+| `iat`, `nbf`, `exp` | Whole Unix seconds; `nbf=iat`. At most 15 s from the start of the query to the source, with no tolerance that extends the expiry. Refuse a future or expired one. |
+| `jti` | A random UUID for each assertion. It carries no list of clients and no Plane/OAuth tokens. |
 | `canal`, `herramienta` | Optional and always paired: `canal: "herramienta"` and the tool UUID. They identify the tool that proposed an action and grant no permission. A client identity is accepted only for an attempt-bound recovery query, never for an apply. |
 | `intento` | Optional UUID of the confirmed team action attempt, present only with `canal: "herramienta"`. It binds recovery to that unfinished attempt, independently of the original session. |
 
-El verificador Python de Anuncios debe fijar algoritmo, issuer, audience, tipo y clave pública;
-comprobar los tipos y límites temporales además de la firma. `createIdentitySigner().jwk` exporta
-solo la clave pública (`kty/n/e/kid/alg/use`), para montarla aparte en el módulo. No hay discovery
-elegido por el JWT. La clave privada permanente la pone quien opera la instalación, fuera del repositorio;
-`loadIdentitySigner` exige archivo propio regular, privado y sin symlink. Las pruebas generan las suyas.
-La rotación con solapamiento de JWK públicos sigue el runbook de rotación.
+The Python verifier of Anuncios must fix the algorithm, issuer, audience, type and public key, and check the types and
+time limits besides the signature. `createIdentitySigner().jwk` exports only the public key (`kty/n/e/kid/alg/use`), to
+be mounted apart in the module. There is no discovery chosen by the JWT. Whoever operates the installation supplies the
+permanent private key, outside the repository; `loadIdentitySigner` requires its own regular file, private and with no
+symlink. The tests generate theirs. To rotate, publish the old and the new public JWK together for a time.
 
-## Lectura: `oiksys.identity.v1`
+## Reading: `oiksys.identity.v1`
 
-`GET /internal/identity/v1/me`, por red interna autorizada, recibe `X-Oiksys-Identity` y devuelve.
-Desde #164 los módulos lo piden a **`http://proxy:8081/internal/identity/v1/me`**, que llega a la ranura
-activa del BFF; nunca conocen la IP de una ranura. En el listener público sigue siendo 404:
+`GET /internal/identity/v1/me`, over the authorized internal network, receives `X-Oiksys-Identity`. The modules ask for
+it at **`http://proxy:8081/internal/identity/v1/me`** (#164), which reaches the active slot of the BFF; they never know
+the IP of a slot. On the public listener it is still 404.
 
-**Para `/me` basta la aserción válida (`aud` del módulo, ≤15 s) y la restricción de peers por
-`isInternalRequest`; no lleva credencial de servicio adicional.** Solo revela el snapshot de la
-persona de esa petición. El futuro `/clients/{id}/members` (A5), sin aserción humana, sí exige
-credencial de servicio propia del módulo, limitada a su directorio; P1 no implementa esa ruta.
+**For `/me` the valid assertion (`aud` of the module, ≤15 s) and the restriction of peers by `isInternalRequest` are
+enough; it carries no further service credential.** It only reveals the snapshot of the person of that request. The
+future `/clients/{id}/members`, with no human assertion, does need a service credential of the module, limited to its
+directory; it is not implemented.
 
-| Campo | P1 |
+| Field | Value |
 | --- | --- |
 | `schema_version` | `oiksys.identity.v1` |
-| `user` | `{id, member_type:"team"\|"client", email:null, email_verified:false, language:"es"}`. La política de cada módulo se aplica antes de crear este snapshot. |
-| `clients` | **Deprecated** by the planned transition below; retained unchanged until retirement. Lista completa, ordenada y sin duplicados de `{id:UUID, level:"read"}`, desde los proyectos visibles de `/nexo/me`. Ningún rol de Plane se convierte en `edit/admin`. |
-| `capabilities` | `{manage_people: bool, see_clients: bool}`. Añadido de forma aditiva dentro de v1 (#205, opción A; oiksys#128). `manage_people` vale lo mismo que `can_manage_roles` del BFF: propietarios y roles de `administran.roles`. Entra en el hash de `authorization_version`. Además se contrasta en cada uso con lo vigente en la base del BFF (#225): `me` la rebaja a `false` en cuanto se retira, con la misma aserción, y nunca la sube; `verify` no reutiliza una aserción cuya capacidad ya no es la vigente y emite otra. `see_clients` (#225) vale `manage_people && personas.incluir_clientes` vigente: dice si a esa persona se le pueden mandar los clientes invitados del directorio, y sigue las mismas reglas, así que cambiar el ajuste vale en la siguiente petición en los dos sentidos. Equipo lo exige para el directorio, las bajas y lo que viene de Plane; ningún módulo lo deduce de `clients` ni del rol de Plane. |
-| `authorization_version` | Exactamente la del JWT. |
-| `valid_until` | Fecha RFC3339 UTC igual a `exp`. |
+| `user` | `{id, member_type:"team"\|"client", email:null, email_verified:false, language:"es"}`. The policy of each module is applied before this snapshot is created. |
+| `clients` | **Deprecated** by the planned transition below; retained unchanged until retirement. The full list, sorted and with no duplicates, of `{id:UUID, level:"read"}`, from the visible projects of `/nexo/me`. No Plane role becomes `edit/admin`. |
+| `capabilities` | `{manage_people: bool, see_clients: bool}`. Added within v1 (#205, oiksys#128). `manage_people` equals the BFF's `can_manage_roles`: the owners and the roles of `administran.roles`. It is part of the hash of `authorization_version`. It is also checked on each use against what is in force in the BFF's database (#225): `me` lowers it to `false` as soon as it is withdrawn, with the same assertion, and never raises it; `verify` does not reuse an assertion whose capability is no longer the current one and issues another. `see_clients` (#225) equals `manage_people && personas.incluir_clientes` in force: it says whether that person may be sent the guest clients of the directory, and follows the same rules, so a change of the setting counts on the next request in both directions. Equipo requires it for the directory, the removals and what comes from Plane; no module deduces it from `clients` or from the Plane role. |
+| `authorization_version` | Exactly that of the JWT. |
+| `valid_until` | RFC3339 date in UTC, equal to `exp`. |
 
-El módulo aplica el filtro por cliente antes de leer cualquier dato; cliente ajeno/inexistente → 404.
-El JSON sale del snapshot del canje original, no de un `user_id` o scope proporcionado por el módulo.
-Se guarda brevemente en `identity_snapshots` de la misma base que las sesiones (Postgres desde #164,
-compartida por las dos instancias del BFF); el logout o la
-expiración de la sesión invalida su lectura inmediatamente. Los snapshots vencidos se borran al
-entrar a estas rutas. Tras 15 s hace falta otra comprobación de sesión/fuente;
-no se extiende una caché caducada por caída de Plane. No hay directorio de correo en P1.
-El BFF reutiliza la misma aserción y snapshot por sesión/módulo hasta
-`min(valid_until, exp)`, sin firmar otra ni ampliar el vencimiento. Las peticiones concurrentes
-comparten la lectura de Plane en curso; cada uso comprueba la sesión local activa y Origin/CSRF
-si corresponde. Una revocación en Plane se ve al renovar (máximo 15 s); logout es inmediato.
-La caché vencida se elimina; una fuente caída después del vencimiento da 503.
-El lector aditivo se sigue en Plane-v2#1468.
-Los módulos no deben convertir `read` en permiso de edición por disponer de una aserción.
+The module applies the filter by client before it reads any data; a client that is not theirs or does not exist → 404.
+The JSON comes from the snapshot of the original exchange, not from a `user_id` or scope supplied by the module.
+It is kept briefly in `identity_snapshots`, in the same database as the sessions (PostgreSQL, shared by the two
+instances of the BFF); signing out or the expiry of the session invalidates its reading at once. Expired snapshots are
+deleted on the way into these paths. After 15 s the session and the source must be checked again; an expired cache is
+not extended because Plane is down. There is no mail directory here.
+The BFF reuses the same assertion and snapshot per session and module until `min(valid_until, exp)`, without signing
+another or extending the expiry. Concurrent requests share the read of Plane in progress; each use checks the active
+local session, and Origin/CSRF where they apply. A revocation in Plane is seen on renewal (15 s at most); signing out is
+immediate. The expired cache is removed; a source that is down after the expiry gives 503.
+Modules must not turn `read` into a permission to edit because they hold an assertion.
 
-`401`: sesión o aserción inválida. `403`: módulo/ruta o Origin/CSRF denegados. `404`: peer no
-autorizado. `400`: parámetros/formato no permitido. `405`: método distinto de GET. `503`: fuente
-o estado indisponible. JSON `{"error":{"code":"…"}}`, privado/no-store y sin datos de diagnóstico.
+`401`: invalid session or assertion. `403`: module/path or Origin/CSRF denied. `404`: peer not authorized. `400`:
+parameters or format not allowed. `405`: a method other than GET. `503`: source or state unavailable. JSON
+`{"error":{"code":"…"}}`, private/no-store and with no diagnostic data.
 The `verify` 403 of the `agente` audience has one distinct code, `second_factor_required` (#1544; approved for Hermes's
 panel only, oiksys#977): only on Hermes's panel (`/agentes/hermes`, `/agentes/hermes/*`), only when the session
 lacks the proof of the second factor that the panel asks, and only if that person holds `agente · administrar`. A request
@@ -100,7 +91,7 @@ gets the same 403 as a small HTML page without scripts that reads «Completa el 
 `Cache-Control: private, no-store` and its own restrictive CSP; any other request gets the usual shape,
 `{"error":{"code":"second_factor_required"}}`. The proxy's `forward_auth` hands either to the browser unchanged. Every other
 403 stays `forbidden`, ordinary Agentes (`/agentes/*` outside Hermes, `/api/agentes/*`) included, and `/me` never uses it.
-Un 503 no se convierte en login ni elimina una sesión por decisión de estos módulos.
+A 503 does not become a login, and these modules do not decide to end a session because of it.
 
 ## Planned additive transition: BFF identity and clients
 
@@ -130,87 +121,73 @@ Owners and code references are from the Plane dependency inventory; cuts are the
 
 Retire `clients` only after every consumer has accepted the additive shape, migrated any UUID-list use to `clientes` or its own panel-scoped registry lookup, and its owner has recorded a retirement date and confirmed the migration. Consumers with no list dependency still require compatibility verification. Removal is a separately reviewed contract change, not automatic at flag activation.
 
-## Persona para la baja de Equipo
+## The person, for a removal in Equipo
 
-`GET /internal/identity/v1/people/{user_id}` es una lectura interna para Equipo, que comprueba la baja y el
-vínculo antes de pedir la desactivación en Plane (ficha). Solo
-acepta al peer `equipo` con una aserción vigente `aud=equipo` cuya sesión siga activa y que conserve
-`manage_people`; un invitado solo se entrega con `see_clients`. El proxy transmite la aserción y determina el
-peer desde la conexión directa. No acepta parámetros en la query ni otros métodos. Ante fallo de identidad o de
-la base falla cerrado.
+`GET /internal/identity/v1/people/{user_id}` is an internal read for Equipo, which checks the removal and the link
+before it asks for the deactivation in Plane. It only accepts the peer `equipo` with a current assertion `aud=equipo`
+whose session is still active and which keeps `manage_people`; a guest is only given with `see_clients`. The proxy
+passes on the assertion and determines the peer from the direct connection. It accepts no query parameters or other
+methods. If the identity or the database fails, it fails closed.
 
-La respuesta, sin nombre ni correo, tiene `schema_version: "oiksys.identity.persona.v1"`, `user_id`, `status`
-(`active` o `disabled`), `plane_user_id` y `plane_link_generation`. Los dos últimos son UUID o ambos `null`.
-Un objetivo inexistente o no visible devuelve 404; una aserción inválida, 401; sin capacidad, 403. No realiza
-ninguna baja ni introduce lógica de Equipo en el BFF.
+The answer, with no name or address, has `schema_version: "oiksys.identity.persona.v1"`, `user_id`, `status` (`active`
+or `disabled`), `plane_user_id` and `plane_link_generation`. The last two are UUIDs or both `null`. A target that does
+not exist or is not visible gives 404; an invalid assertion, 401; no capability, 403. It removes nobody and brings no
+logic of Equipo into the BFF.
 
-## Sonda de la clave: `GET /internal/identity/v1/sonda`
+## Probe of the key: `GET /internal/identity/v1/sonda`
 
-Sirve para que un kit de despliegue (el de Tableros)
-compruebe, sin la sesión de nadie, que el JWK publicado en las claves de los módulos es el de la clave que **el
-proceso del BFF activo** tiene cargada. Responde `204` con `X-Oiksys-Identity`: una aserción firmada con esa clave
-y su `kid`, con `aud=oiksys-sonda`, un `sub` y un `jti` al azar, `email` `null`, **sin `member_type` ni roles**,
-`authorization_version` fijo y **5 s** de vida.
+It lets a deployment kit check, with nobody's session, that the JWK published among the modules' keys is that of the key
+that **the process of the active BFF** has loaded. It answers `204` with `X-Oiksys-Identity`: an assertion signed with
+that key and its `kid`, with `aud=oiksys-sonda`, a random `sub` and `jti`, `email` `null`, **no `member_type` or
+roles**, a fixed `authorization_version` and **5 s** of life.
 
-- **Solo desde dentro del contenedor del BFF** (`127.0.0.1`/`::1`, con `docker exec`). Desde cualquier otra
-  dirección, el proxy y los módulos incluidos, `404`, como si no existiera. Ninguno de los dos listeners del proxy
-  la reenvía (`/internal/*` da 404 en el público y el interno solo pasa `/me`). Otro método, `405`; con query, `400`.
-- **No autoriza nada:** ningún módulo tiene esa audiencia (el firmante no arranca si un módulo se llama
-  `oiksys-sonda`), y `/me` la rechaza con `401`. No lee sesiones, ni la base, ni Plane, ni deja rastro.
-- Quien la usa la verifica con el verificador del módulo cambiando **solo** la audiencia esperada.
+- **Only from inside the BFF's container** (`127.0.0.1`/`::1`, with `docker exec`). From any other address, the proxy
+  and the modules included, `404`, as if it did not exist. Neither listener of the proxy forwards it (`/internal/*` is
+  404 on the public one and the internal one only passes `/me`). Another method, `405`; with a query, `400`.
+- **It authorizes nothing:** no module has that audience (the signer does not start if a module is called
+  `oiksys-sonda`), and `/me` refuses it with `401`. It reads no sessions, database or Plane, and leaves no trace.
+- Whoever uses it verifies it with the module's verifier, changing **only** the expected audience.
 
-## Enganche opcional del BFF
+## Optional hook in the BFF
 
-`createIdentityHandler({sessions, signer, authenticate, isInternalRequest, now})` devuelve
-`async (req,res) → boolean`: `true` significa respuesta atendida. `authenticate(req,res)` debe devolver
-la sesión nativa comprobada (`id`, `csrf`, `user.id`, `user.projects`), reutilizando la autenticación
-del BFF. `isInternalRequest(req, purpose)` debe permitir solo el peer del proxy (`proxy`) o los peers
-del módulo indicado por el audience validado (`anuncios` o `tableros`); es obligatorio, sin fallback
-permisivo. Un peer de otro módulo no puede canjear esa aserción. El perímetro público deniega `/internal/*`.
+`createIdentityHandler({sessions, signer, authenticate, isInternalRequest, now})` returns `async (req,res) → boolean`:
+`true` means that the request was answered. `authenticate(req,res)` must return the checked native session (`id`,
+`csrf`, `user.id`, `user.projects`), reusing the authentication of the BFF. `isInternalRequest(req, purpose)` must allow
+only the peer of the proxy (`proxy`) or the peers of the module named by the validated audience (`anuncios` or
+`tableros`); it is required, with no permissive fallback. A peer of another module cannot exchange that assertion. The
+public perimeter denies `/internal/*`.
 
-La PR separada de enganche prepara esa llamada antes del router público, reutilizando
-`authenticated()`. **Integration status (checked on 15-11-2026):** that PR is oiksys-app#158, merged on 29-10 as
-`f2cd8e5a`; the wait for r1047 is over. `f2cd8e5a` is an ancestor of `ce96a87b`, the BFF source live on `bff-b` since
-15-11 (record). The integration is
-enabled in production: the BFF slot switch (`deploy/bff/cambiar-ranura.sh`) runs `deploy/bff/barrera-identidad.sh`,
-which refuses a BFF that would start with `OIKSYS_IDENTITY_MODULES` absent or empty and checks that it signs for the
-expected modules. The exact production values of `OIKSYS_IDENTITY_MODULES` and `OIKSYS_IDENTITY_PEERS` were not read
-for this note. For the cut 1 flags above, the map in `oiksys` (`MAPA.md`, 11-11) records the BFF as
-authority for identity and clients in `sombra` only (oiksys-app#883). **Sin módulos configurados, no se crea el handler ni su tabla de snapshots,
-no se abre ninguna clave de identidad ni se habilitan esas rutas.** El login, sesión, roles
-y rutas existentes conservan su comportamiento.
+The BFF makes that call before its public router, reusing `authenticated()`. **With no modules configured, the handler
+and its table of snapshots are not created, no identity key is opened and those paths are not enabled.** The existing
+login, session, roles and paths keep their behaviour.
 
-Al habilitar se exigen todas estas entradas, sin valores de peers o clave por defecto:
+To enable it, all these entries are required, with no default values for peers or key:
 
-| Configuración | Contenido |
+| Setting | Content |
 | --- | --- |
-| `OIKSYS_IDENTITY_MODULES` | JSON de políticas: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Ausente, vacío o `{}` desactiva la integración. |
-| `OIKSYS_IDENTITY_KEY_FILE`, `OIKSYS_IDENTITY_KID` | Ruta a clave RSA privada externa y su identificador; los módulos reciben únicamente el JWK público correspondiente. |
-| `OIKSYS_IDENTITY_PEERS` | JSON con exactamente `proxy` y los módulos habilitados, cada uno con lista no vacía de IPs concretas o nombres de contenedor (`proxy`, `anuncios-a`, `anuncios-b`…). Sin CIDR, comodines, URLs ni IP de escucha. |
+| `OIKSYS_IDENTITY_MODULES` | JSON of policies: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Absent, empty or `{}` turns the integration off. |
+| `OIKSYS_IDENTITY_KEY_FILE`, `OIKSYS_IDENTITY_KID` | Path of an external private RSA key and its identifier; the modules receive only the matching public JWK. |
+| `OIKSYS_IDENTITY_PEERS` | JSON with exactly `proxy` and the enabled modules, each with a non-empty list of specific IPs or container names (`proxy`, `anuncios-a`, `anuncios-b`…). No CIDR, wildcards, URLs or listening IP. |
 
-Los peers se comprueban contra `socket.remoteAddress`, normalizando IPv4 mapeada e IPv6;
-una IP normalizada o un nombre no puede pertenecer a más de un propósito (proxy o módulo).
-`X-Forwarded-For`, Host y otras cabeceras no conceden confianza. **Única excepción (#164):**
-`X-Oiksys-Peer`, que solo pone el listener interno del proxy tras borrar la entrante, se cree solo si
-el socket es un peer `proxy`; entonces la lista del módulo se aplica a esa IP. Con otro socket se
-ignora y decide el socket. Los nombres se resuelven con el DNS de Docker y una caché de 5 s; una ranura
-parada no resuelve y es normal, pero si nada coincide y algún nombre no resuelve, la respuesta es 503:
-nunca se permite por un fallo de resolución. Datos incompletos o inválidos impiden arrancar con identidad habilitada.
-La clave privada se carga al iniciar y permanece fuera de logs, navegador y repositorio.
+The peers are checked against `socket.remoteAddress`, normalizing mapped IPv4 and IPv6; a normalized IP or a name cannot
+belong to more than one purpose (proxy or module). `X-Forwarded-For`, Host and other headers grant no trust. **The only
+exception (#164):** `X-Oiksys-Peer`, which only the internal listener of the proxy sets after deleting the incoming one,
+is believed only if the socket is a `proxy` peer; then the module's list is applied to that IP. With another socket it is
+ignored and the socket decides. The names are resolved with Docker's DNS and a cache of 5 s; a stopped slot does not
+resolve, and that is normal, but if nothing matches and some name does not resolve, the answer is 503: a failure to
+resolve never allows. Incomplete or invalid data stop the BFF from starting with identity enabled. The private key is
+loaded at the start and stays out of logs, browser and repository.
 
-No activar este proxy contra un BFF que todavía carezca del enganche. Una sola instancia BFF/SQLite en P1;
-el bloqueo compartido y las dos instancias llegan con P2 (#164). El protocolo de ranuras del proxy es
-`oiksys.module-deploy.v1`.
+Do not activate this proxy against a BFF that does not have the hook yet.
 
-## Transporte del BFF hacia Plane MCP
+## Transport from the BFF to the Plane MCP
 
-Con el portal y el MCP en máquinas distintas, el BFF llega al MCP por la red privada.
-`OAuthClient` conserva la autoridad interna fija **`http://plane-mcp:8000`** y su allowlist
-de rutas; MCP exige **`Host: plane-mcp:8000`** en sus lectores internos y no acepta
-`X-Forwarded-Host` como sustituto. Ese transporte debe conectar con ese destino
-preservando ese Host, sin destinos elegidos por el navegador, redirecciones ni fallback público.
-El issuer, resource y callbacks OAuth públicos permanecen iguales. Instalarlo es parte
-del despliegue de cada instalación.
+With the portal and the MCP on different machines, the BFF reaches the MCP over the private network. `OAuthClient` keeps
+the fixed internal authority **`http://plane-mcp:8000`** and its list of allowed paths; the MCP requires
+**`Host: plane-mcp:8000`** in its internal readers and does not accept `X-Forwarded-Host` instead. That transport must
+connect to that destination keeping that Host, with no destination chosen by the browser, no redirects and no public
+fallback. The public OAuth issuer, resource and callbacks stay the same. Setting it up is part of each installation's
+deployment.
 
 The MCP principal is the OikSys person in `sub`; a Plane UUID is never an MCP principal. See [oiksys.mcp-person.v1](oiksys-mcp-person-v1.md).
 

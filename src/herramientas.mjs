@@ -260,7 +260,7 @@ export function configDeCaja(manifiesto, catalogo, { accionesHabilitadas = false
 // se abre fuera del marco: sin cookies ni sesión. Sin red (`connect-src 'none'`), sin formularios ni base, y lo que carga
 // solo de su propia carpeta y de las hojas y scripts públicos del shell.
 // Las fuentes del marco nuevo (/_frame/v1/fonts/, ficheros estáticos y versionados) se admiten para que una herramienta
-// pinte con su letra cuando la caja le dice el aspecto (oiksys-caja.v1, «El aspecto del marco»); nada más de /_frame/.
+// pinte con su letra cuando la caja le dice el aspecto (oiksys-caja.v1, «The look of the frame»); nada más de /_frame/.
 // The only files of the shell the BFF opens to another origin (Access-Control-Allow-Origin: *), for the frame of a
 // tool, whose origin is opaque and whose fonts are always fetched with CORS: the .woff2 files that are direct
 // children of /brand/ and of /_frame/v1/fonts/. It is tested on the path the server serves, after decoding and

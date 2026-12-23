@@ -1,38 +1,38 @@
-# Invitaciones y segundo factor del panel
+# Invitations and second factor of the panel
 
-Corte L2 de #506. El BFF conserva la solicitud, la persona y el rol; la puerta de IAM crea el login y manda el
-correo. Las rutas requieren una sesión de administración; las escrituras requieren Origin y CSRF, y vuelven a
-comprobar la sesión y el rol en la transacción. El correo de la invitación no se incorpora al directorio de correo
-verificado.
+The BFF keeps the request, the person and the role; the door of IAM creates the login and sends the mail. The paths
+need a session of administration; the writes need Origin and CSRF, and check the session and the role again inside the
+transaction. The address of the invitation is not added to the directory of verified mail.
 
-- `GET /api/admin/invitations`: `{schema_version: "oiksys.invitaciones.v1", invitations: [...]}` con `id`, `user_id`, `name`, `email`, `role`, `state`,
-  `retryable`, `created` y `updated`. Estados: `pending`, `sent`, `completed`, `resend_pending`, `cancel_pending`,
-  `cancelled`, `rejected`. `completed` significa que el BFF ha visto una entrada con ese vínculo.
-- `POST /api/admin/invitations`: `{nombre, correo, role}`; 202 con `{id,user_id}`. Antes de contactar con IAM
-  crea la persona activa, su fila de equipo y su rol, con auditoría, en una transacción. Un fallo temporal queda
-  pendiente y se reintenta; si se pierde la respuesta, consultar la lista antes de repetir.
-- `POST /api/admin/invitations/<id>/resend` y `/cancel`: 202 si se guardó la solicitud. IAM rehúsa ambas cuando
-  el alta ya se completó. Si falla temporalmente, el BFF reintenta; el reenvío invalida el enlace anterior.
-  Cada operación se reintenta con su misma clave; tras cinco fallos pasa a `rejected` («Necesita atención»).
-  Un fallo ambiguo no desactiva la persona: el correo pudo haberse entregado. Un nuevo reenvío explícito tiene
-  otra clave e invalida el enlace y los factores anteriores.
-- `POST /api/admin/invitations/<id>/retry`: 202. Solo para una `rejected` que llegó al tope (`retryable`): vuelve a
-  la operación que lo agotó (invitar, reenviar o anular), con su misma clave y el contador a cero, con auditoría
-  `retry_requested`. El tope sigue. Un rechazo de IAM («correo ocupado») no se reintenta: 409.
-- Anular libera el correo en IAM: invitar de nuevo el mismo correo, con otra solicitud, crea otra cuenta (la anulada,
-  que nunca entró, se borra). Una cuenta activa, o que ya entró, sigue ocupándolo.
-- `GET /api/admin/mfa`: `{schema_version: "oiksys.mfa.v1", required_people: [user_id, ...]}`. `PUT` con `{user_id, required}` fija o retira la
-  obligación individual; retirar solo vuelve a la política del rol. `mfa.roles` se cambia por
-  `oiksys.config.v1`. Quien administra siempre necesita factor.
-- `POST /api/admin/identities` con `orden: "enlazar"` acepta además `nombre` y `role` opcionales. La creación
-  del vínculo, la identidad de equipo y la asignación de rol, si se pide, se guardan y auditan juntas. Sin rol
-  se conserva el que ya hubiese. No se convierte en equipo a una persona ya conocida como invitada de Plane.
+- `GET /api/admin/invitations`: `{schema_version: "oiksys.invitaciones.v1", invitations: [...]}` with `id`, `user_id`,
+  `name`, `email`, `role`, `state`, `retryable`, `created` and `updated`. States: `pending`, `sent`, `completed`,
+  `resend_pending`, `cancel_pending`, `cancelled`, `rejected`. `completed` means that the BFF has seen a sign-in with
+  that link.
+- `POST /api/admin/invitations`: `{nombre, correo, role}`; 202 with `{id,user_id}`. Before it contacts IAM it creates
+  the active person, their team row and their role, audited, in one transaction. A temporary failure stays pending and
+  is retried; if the answer is lost, look at the list before repeating.
+- `POST /api/admin/invitations/<id>/resend` and `/cancel`: 202 if the request was saved. IAM refuses both when the
+  person has already completed the sign-up. On a temporary failure the BFF retries; sending again invalidates the
+  previous link. Each operation is retried with its own same key; after five failures it becomes `rejected` («Necesita
+  atención»). An ambiguous failure does not deactivate the person: the mail may have been delivered. A new explicit
+  resend has another key and invalidates the previous link and factors.
+- `POST /api/admin/invitations/<id>/retry`: 202. Only for a `rejected` one that reached the limit (`retryable`): it goes
+  back to the operation that used it up (invite, resend or cancel), with its same key and the counter at zero, audited as
+  `retry_requested`. The limit stays. A refusal of IAM («correo ocupado») is not retried: 409.
+- Cancelling frees the address in IAM: inviting the same address again, with another request, creates another account
+  (the cancelled one, which never signed in, is deleted). An active account, or one that has signed in, still holds it.
+- `GET /api/admin/mfa`: `{schema_version: "oiksys.mfa.v1", required_people: [user_id, ...]}`. `PUT` with
+  `{user_id, required}` sets or lifts the individual obligation; lifting it only returns to the policy of the role.
+  `mfa.roles` is changed through `oiksys.config.v1`. Whoever administers always needs a factor.
+- `POST /api/admin/identities` with `orden: "enlazar"` also accepts the optional `nombre` and `role`. The new link, the
+  team identity and the role, if asked for, are saved and audited together. With no role, the one they had is kept. A
+  person already known as a guest of Plane is not turned into a team member.
 
-Al imponer factor por rol, persona o capacidad de administración, el BFF quita primero la pertenencia a
-`oiksys-mfa-opcional`; sin esa confirmación no concede la nueva condición. Al dejar de exigirlo, guarda el
-cambio antes de añadir al grupo y reintenta si IAM falla. Las operaciones llevan auditoría sin correo ni enlace.
-Una sesión OIDC que administra necesita `mfa` en `amr`, incluso si la pertenencia al grupo estuviera equivocada.
-Las sesiones que todavía entran con Plane no tienen esta comprobación de MFA OIDC hasta el corte de login.
+When a factor is imposed by role, person or capability of administration, the BFF first removes the membership of
+`oiksys-mfa-opcional`; without that confirmation it does not grant the new condition. When it stops being required, it
+saves the change before adding to the group, and retries if IAM fails. The operations are audited with no address or
+link. An OIDC session that administers needs `mfa` in `amr`, even if the membership of the group were wrong. Sessions
+that still come in through Plane do not have this check of OIDC MFA until the change of login.
 
 ## F4 invitation admission (#1341)
 

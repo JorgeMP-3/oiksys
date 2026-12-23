@@ -1,18 +1,18 @@
-# `oiksys.access.v1`: acceso de cada rol a cada sección
+# `oiksys.access.v1`: the access of each role to each section
 
-Del BFF, para el panel de Administración (oiksys#140). Las **secciones** siguen en el build
-(`content/roles.json`: raíl, shell y `nav.json`). Aquí solo cambia el **nivel** de cada rol en las secciones que
-el propio BFF sirve y comprueba con `canSee` (`/api/sections/*`): `home`, `plan`, `results`, `studio` y
-`paid`. Ese nivel se guarda en la base `bff` (`role_access`) sobre la semilla.
+From the BFF, for the Administration panel (oiksys#140). The **sections** are still in the build
+(`content/roles.json`: rail, shell and `nav.json`). Only the **level** of each role changes here, in the sections that
+the BFF itself serves and checks with `canSee` (`/api/sections/*`): `home`, `plan`, `results`, `studio` and `paid`.
+That level is kept in the `bff` database (`role_access`), over the seed.
 
-**Lo que no gobierna** (alcance acordado con cc1): los módulos (Anuncios, Tableros, Equipo, Administración,
-Webs…) quedan fijos. Su entrada la decide `identity.v1` en el proxy, y la de Administración, `can_manage_roles`
-(Ajustes → «Quién administra»). El panel los muestra en solo lectura. Llevar la matriz a los módulos sería otro
-corte, con cambio de contrato de `identity.v1`.
+**What it does not govern:** the modules (Anuncios, Tableros, Equipo, Administración, Webs…) stay fixed. `identity.v1`
+decides their entry in the proxy, and `can_manage_roles` (Ajustes → «Quién administra») that of Administración. The
+panel shows them read-only. Taking the matrix to the modules would be another step, with a change in the contract of
+`identity.v1`.
 
-## Lectura y escritura
+## Reading and writing
 
-`GET /api/admin/access`, solo con `can_manage_roles` (si no, 403; con parámetros, 400):
+`GET /api/admin/access`, only with `can_manage_roles` (otherwise 403; with parameters, 400):
 
 ```json
 {"schema_version": "oiksys.access.v1", "version": 3,
@@ -20,34 +20,33 @@ corte, con cambio de contrato de `identity.v1`.
  "access": {"admin": {"home": "full", …}, …}, "seed": {"admin": {"home": "full", …}, …}}
 ```
 
-Los niveles son `full`, `partial` y `none`, y `full` y `partial` dejan entrar. El rol `client` no sale ni se
-edita aquí: los invitados se gobiernan con «Los clientes pueden entrar».
+The levels are `full`, `partial` and `none`; `full` and `partial` let people in. The `client` role is not shown or
+edited here: guests are governed by «Los clientes pueden entrar».
 
-`PUT /api/admin/access` con CSRF: `{"version": 3, "changes": [{"role", "section", "level"}]}` (entre 1 y 200
-cambios, sin repetir rol y sección). Respuestas:
+`PUT /api/admin/access` with CSRF: `{"version": 3, "changes": [{"role", "section", "level"}]}` (1 to 200 changes, with
+no role and section repeated). Answers:
 
-| Respuesta | Cuándo |
+| Answer | When |
 |---|---|
-| 200 `{"version"}` | Guardado. Vale desde la petición siguiente de cada persona |
-| 400 `invalid_access` | Rol o nivel desconocidos, una sección que no es del BFF, lista vacía o repetida |
-| 403 `forbidden` | Quien escribe ya no vale: dentro de la transacción se comprueban otra vez su rol, que su sesión sigue y su ancla OIDC (como `/api/admin/identities`). Salir, darse de baja o perder el vínculo con el cuerpo a medias no deja escribir |
-| 403 `own_role` | Un rol que no es `admin` intenta cambiar su propio acceso (un propietario sí puede) |
-| 409 `version_conflict` | Otro cambio entró antes; trae la `version` actual |
+| 200 `{"version"}` | Saved. It counts from each person's next request |
+| 400 `invalid_access` | Unknown role or level, a section that is not the BFF's, an empty list or a repeated one |
+| 403 `forbidden` | Whoever writes no longer may: their role, that their session goes on and their OIDC anchor are checked again inside the transaction (as in `/api/admin/identities`). Signing out, being removed or losing the link halfway through the body does not let them write |
+| 403 `own_role` | A role other than `admin` tries to change its own access (an owner may) |
+| 409 `version_conflict` | Another change came first; it brings the current `version` |
 
-Todo va en una transacción bajo el bloqueo `bff.ajustes`, el mismo de los ajustes y los roles. Cada cambio
-efectivo deja una fila en `role_access_audit`, que no se puede modificar ni borrar. Esas filas salen en el
-registro (`oiksys.audit.v1`, `kind: "acceso"`, con `role`, `section`, `before` y `after`). La `version` cuenta
-esas filas.
+Everything happens in one transaction under the `bff.ajustes` lock, the same as the settings and the roles. Every change
+that takes effect leaves a row in `role_access_audit`, which cannot be changed or deleted. Those rows appear in the log
+(`oiksys.audit.v1`, `kind: "acceso"`, with `role`, `section`, `before` and `after`). The `version` counts those rows.
 
-## Sin base
+## Without the database
 
-Si el BFF no puede leer `role_access`, `canSee` usa la semilla de `content/roles.json`. La semilla nunca abre
-más de lo que ya abría. Una fila con un rol o un nivel que ya no existen, o con una sección que no es del BFF, no
-cuenta. Ninguna fila puede cambiar el acceso a un módulo ni a Administración.
+If the BFF cannot read `role_access`, `canSee` uses the seed of `content/roles.json`. The seed never opens more than it
+already did. A row with a role or a level that no longer exists, or with a section that is not the BFF's, does not
+count. No row can change the access to a module or to Administración.
 
-## Migración y vuelta atrás
+## Migration and going back
 
-La migración 7 solo añade `role_access` y `role_access_audit`. El binario nuevo exige el esquema 7; el anterior
-(mínimo 6) sigue aceptando la base. Volver a un binario anterior conserva los datos, pero **ignora** lo editado:
-todos los roles vuelven a la semilla. Si se cerró una sección desde el panel, esa vuelta atrás la reabre según
-la semilla, y hay que evaluarlo antes de hacerla.
+Migration 7 only adds `role_access` and `role_access_audit`. The new binary needs schema 7; the previous one (minimum 6)
+still accepts the database. Going back to a previous binary keeps the data but **ignores** what was edited: every role
+returns to the seed. If a section was closed from the panel, going back opens it again as the seed says, and that has to
+be weighed first.

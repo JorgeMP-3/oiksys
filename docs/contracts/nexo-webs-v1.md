@@ -1,83 +1,79 @@
 # Webs API v1
 
-Base: `/api/webs`, JSON privado sin caché. Sesión NEXO verificada en cada petición;
-escrituras con `Origin: https://oiksys.example`, `X-CSRF-Token` y JSON.
-Errores `{error:{code}}` (400/401/403/404/405/409/413/415/503).
+Base: `/api/webs`, private JSON with no cache. The NEXO session is verified on every request; writes need
+`Origin: https://oiksys.example`, `X-CSRF-Token` and JSON. Errors are `{error:{code}}`
+(400/401/403/404/405/409/413/415/503).
 
-Permisos persistidos en la base del BFF (Postgres desde #164), configurables solo por owner UUID del BFF. El owner
-conserva todas las capacidades. Invitados no acceden. Defaults: internos leen;
-`workspace_admin` (workspace.role=20 nativo de Plane) puede crear/publicar/decidir.
-Roles BFF confirmados y UUID explícitos se pueden añadir/quitar desde administración;
-propuestas de perfil nunca cuentan. Cada acción tiene regla independiente.
-Lectura exige permiso `read` y pertenencia al project_id si la web tiene cliente;
-owner ve todas. Para gestionar una web por sesión también debe poder leerse.
-Los estáticos de Vista son públicos: asociar cliente limita catálogo/auditoría,
-no vuelve privado el contenido publicado.
+Permissions are kept in the BFF's database (PostgreSQL) and only an owner UUID of the BFF can change them. The owner
+keeps every capability. Guests do not get in. By default, internal people read, and `workspace_admin` (Plane's native
+workspace.role=20) may create, publish and decide. Confirmed BFF roles and explicit UUIDs can be added or removed from
+administration; role proposals of a profile never count. Each action has its own rule. Reading needs the `read`
+permission and, if the web has a client, belonging to its project_id; the owner sees all of them. To manage a web with
+a session, the person must also be able to read it. The static files of Vista are public: linking a client limits the
+catalogue and the audit, it does not make published content private.
 
-`Capabilities`: `{can_read,can_add,can_publish,can_decide,can_admin,can_upload}` (booleanos).
-`can_upload` es alias de `can_publish`. `can_admin` solo owner.
+`Capabilities`: `{can_read,can_add,can_publish,can_decide,can_admin,can_upload}` (booleans).
+`can_upload` is an alias of `can_publish`. `can_admin` is only for the owner.
 
-- `GET /api/webs/admin` → `{revision,permissions,storage_warning_bytes,storage:Storage,audit:[AdminEvent]}`, solo owner.
-- `PUT /api/webs/admin` → mismo resultado. Cuerpo
+- `GET /api/webs/admin` → `{revision,permissions,storage_warning_bytes,storage:Storage,audit:[AdminEvent]}`, owner only.
+- `PUT /api/webs/admin` → the same result. Body:
   `{expected_revision:number,permissions:{read:Rule,create:Rule,publish:Rule,decide:Rule},storage_warning_bytes:number,comment:string}`.
-  Reemplazo completo; comentario obligatorio 1–1000 caracteres; carrera 409.
+  It replaces everything; the comment is required, 1–1000 characters; a race gives 409.
   `Rule`: `{all_internal:boolean,roles:string[],user_ids:UUID[]}`.
-  Roles aceptados: `workspace_admin` y roles BFF `admin`, `management`, `studio`, `paid`,
-  `accounts`, `agile`, `administration`, `client` (invitados siguen excluidos).
-  Umbral entero positivo en bytes, inicial **5000000000** (5 GB decimales).
-  `Storage`: `{used_bytes,warning_bytes,warning:boolean,retention:"keep_all"}`; suma
-  tamaños lógicos de versiones registradas; warning cuando used_bytes > warning_bytes.
-  Se conservan todas; no se borran versiones automáticamente.
-  Cada cambio audita actor/fecha/antes/después/comentario de forma append-only.
-  Cambiar regla `publish` revoca todos los tokens existentes; regenerar después.
+  Accepted roles: `workspace_admin` and the BFF roles `admin`, `management`, `studio`, `paid`, `accounts`, `agile`,
+  `administration`, `client` (guests are still excluded).
+  The threshold is a positive integer of bytes, **5000000000** at first (5 GB, decimal).
+  `Storage`: `{used_bytes,warning_bytes,warning:boolean,retention:"keep_all"}`; it adds up the logical sizes of the
+  registered versions; there is a warning when used_bytes > warning_bytes. All of them are kept: no version is deleted
+  automatically. Every change is audited, append-only, with who, when, before, after and the comment.
+  Changing the `publish` rule revokes every existing token; they are generated again afterwards.
   `AdminEvent`: `{id,actor_id,created_at,action,web_id:null|string,before_value,after_value,comment}`.
-  Incluye altas y generación/revocación de tokens, jamás tokens ni hashes.
+  It includes new webs and the creation and revocation of tokens, never tokens or hashes.
 
 - `GET /api/webs` → `{webs:[Web],capabilities:Capabilities}`.
-- `POST /api/webs` → 201 `{web:Web,publish_token:string}`. Cuerpo exacto:
+- `POST /api/webs` → 201 `{web:Web,publish_token:string}`. Exact body:
   `{slug,name,project_id?:UUID|null,source:{type:"github"|"upload",repository?:"https://github.com/owner/repo"}}`.
-  Slug minúsculo `[a-z0-9][a-z0-9-]{0,62}`, excluidos api/auth/shell/aplicaciones/healthz/admin.
-  Nombre 1–120 caracteres. Token opcional: solo se emite si el creador tiene permiso publish; se muestra una sola vez, solo hash en la base.
+  The slug is lower case, `[a-z0-9][a-z0-9-]{0,62}`, except api/auth/shell/aplicaciones/healthz/admin.
+  The name has 1–120 characters. The token is optional: it is issued only if the creator has the publish permission; it
+  is shown once, and the database keeps only its hash.
 - `GET /api/webs/<slug>` → `{web:Web,versions:[Version],capabilities:Capabilities}`.
 - `GET /api/webs/<slug>/versions` → `{versions:[Version],capabilities:Capabilities}`.
 - `GET /api/webs/<slug>/versions/<label>` → `{web:Web,version:Version,decisions:[Decision],capabilities:Capabilities}`.
 - `POST /api/webs/<slug>/versions/<label>/decisions` → `{version:Version,decision:Decision}`.
-  Cuerpo exacto `{state:"aprobada"|"descartada",comment:string,expected_state:"propuesta"|"aprobada"|"descartada"}`.
-  Comentario obligatorio 1–1000 caracteres. Estado esperado evita carreras; conflicto 409.
-  Cambio de estado auditado; ninguna aprobación publica ni notifica.
-- `POST /api/webs/<slug>/publish-token` → `{publish_token:string}`. Permiso publish,
-  cuerpo `{}`; rota e invalida el token previo.
-- `DELETE /api/webs/<slug>/publish-token` → `{revoked:true}`, permiso publish, sin cuerpo.
+  Exact body: `{state:"aprobada"|"descartada",comment:string,expected_state:"propuesta"|"aprobada"|"descartada"}`.
+  The comment is required, 1–1000 characters. The expected state avoids races; a conflict gives 409.
+  The change of state is audited; no approval publishes or notifies anything.
+- `POST /api/webs/<slug>/publish-token` → `{publish_token:string}`. Publish permission, body `{}`; it rotates the token
+  and the previous one stops working.
+- `DELETE /api/webs/<slug>/publish-token` → `{revoked:true}`, publish permission, no body.
 - `POST /api/webs/<slug>/ingest?label=<label>&source_type=commit|branch|upload&source_ref=<ref>`
-  → 201 `{version:Version}`. Cuerpo tar.gz, `Content-Type: application/gzip`.
-  CLI: `Authorization: Bearer <token de esta web>`, sin sesión ni CSRF; rechaza
-  Origin (no es un endpoint para navegadores con bearer). También permite subida
-  desde UI con sesión con permiso publish, Origin/CSRF y mismo cuerpo binario.
-  Label mismo formato slug, máximo 80 caracteres; ref 1–200 caracteres, commit SHA
-  hexadecimal completo (40 o 64 caracteres). En upload ref opcional.
-  25 MiB comprimidos, 100 MiB tar expandido, 10000 entradas. Formato tar ustar (`tar --format=ustar -czf ... -C dist .`). Solo archivos estáticos
-  regulares y directorios; nada de enlaces, rutas ocultas/traversal ni tipos tar especiales.
-  Requiere index.html raíz. Duplicar etiqueta devuelve 409, nunca sobrescribe.
-  Sin ZIP, sincronización GitHub, ejecución de builds ni puente de scroll en este corte.
+  → 201 `{version:Version}`. The body is a tar.gz, `Content-Type: application/gzip`.
+  From a command line: `Authorization: Bearer <token of this web>`, with no session or CSRF; it refuses Origin (it is
+  not an endpoint for browsers with a bearer). The page can also upload with a session that has the publish permission,
+  Origin/CSRF and the same binary body. The label has the format of the slug, 80 characters at most; the ref has 1–200
+  characters, and for a commit it is the full hexadecimal SHA (40 or 64 characters). With upload the ref is optional.
+  25 MiB compressed, 100 MiB of expanded tar, 10000 entries. The format is ustar
+  (`tar --format=ustar -czf ... -C dist .`). Only regular static files and directories: no links, hidden paths,
+  traversal or special tar types. It needs an index.html at the root. A repeated label gives 409 and never overwrites.
+  There is no ZIP, GitHub synchronization, running of builds or scroll bridge in this version.
 
 `Web`: `{id,slug,name,project_id:null|UUID,source:{type,repository?:string},created_by:UUID,created_at:ISO,updated_at:ISO}`.
 
 `Version`: `{id,web_id,label,source:{type,ref},created_at:ISO,state:"propuesta"|"aprobada"|"descartada",size_bytes:number,sha256:string,preview_url:string}`.
-La huella se calcula sobre nombres y bytes ordenados, independiente de metadatos tar.
-`preview_url` exacta `https://vista.oiksys.example/<slug>/<label>/`.
+The fingerprint is computed over the sorted names and bytes, whatever the metadata of the tar.
+`preview_url` is exactly `https://vista.oiksys.example/<slug>/<label>/`.
 
 `Decision`: `{id,actor_id:UUID,created_at:ISO,version_id,from_state,to_state,comment}`.
-Auditoría append-only; detalle de versión devuelve todas, de antigua a nueva.
-Listas de webs/versiones en orden de creación descendente.
+The audit is append-only; the detail of a version gives all of them, oldest first. Lists of webs and versions go from
+the newest to the oldest.
 
-La excepción de operación `GET /healthz` (ruta exacta, sin query) responde antes
-del filtro de Host, también en Vista y con Host interno `plane-mcp:8000`; no lee
-sesión ni emite cookies. Las demás rutas siguen el aislamiento por Host.
-Vista decide por Host antes de cookies/autenticación. Solo GET/HEAD de archivos
-permitidos de versiones registradas; rutas sin extensión resuelven `pagina.html`
-o `pagina/index.html` (Astro). Resto 404, nunca Set-Cookie, CSP propia sin
-conexiones NEXO, formularios, frames o workers. Hashes SHA-256 de scripts inline
-calculados por el BFF al servir HTML. NEXO admite frames solo de https://vista.oiksys.example.
+The exception for operation, `GET /healthz` (exact path, no query), answers before the Host filter, also on Vista and
+with the internal Host `plane-mcp:8000`; it reads no session and sets no cookie. Every other path follows the isolation
+by Host. Vista is decided by Host before cookies and authentication. It serves only GET/HEAD of the allowed files of
+registered versions; paths with no extension resolve to `pagina.html` or `pagina/index.html` (Astro). Anything else is
+404, never with Set-Cookie, and with its own CSP that has no NEXO connections, forms, frames or workers. The BFF
+computes the SHA-256 of inline scripts when it serves the HTML. NEXO accepts frames only from
+https://vista.oiksys.example.
 
-Retención: sin borrado automático; versiones aceptadas conservadas. Volumen privado
-RW en la carpeta de `NEXO_WEBS_DIR`; la base, en el Postgres de OikSys (#164); las dos instancias comparten el volumen de versiones.
+Retention: nothing is deleted automatically and accepted versions are kept. The versions live in a private read-write
+volume, the folder of `NEXO_WEBS_DIR`, which both instances of the BFF share; the database is OikSys's PostgreSQL.

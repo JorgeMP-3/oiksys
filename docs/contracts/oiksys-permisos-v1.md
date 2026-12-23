@@ -1,85 +1,85 @@
-# `oiksys.permisos.v1`: permisos de cada persona por aplicación, cliente y acción
+# `oiksys.permisos.v1`: each person's permissions by application, client and action
 
-Del BFF (oiksys-app#255). Decisión: `oiksys` → `decisiones/2026-10-31-mapa-objetivo.md` §3. Lo
-consultan el MCP de OikSys y cada módulo; **cada API de destino vuelve a comprobar el permiso** con este contrato:
-que el proxy o el MCP lo hayan mirado no basta.
+From the BFF (oiksys-app#255). OikSys's MCP and each module ask it; **each destination API checks the permission again**
+with this contract: that the proxy or the MCP looked at it is not enough.
 
-`oiksys.access.v1` no cambia: sigue siendo el acceso de cada rol a las secciones que sirve el BFF. Quién administra
-tampoco sale de aquí: sigue siendo `can_manage_roles` (Ajustes → «Quién administra»).
+`oiksys.access.v1` does not change: it is still the access of each role to the sections that the BFF serves. Who
+administers does not come from here either: it is still `can_manage_roles` (Ajustes → «Quién administra»).
 
-## Modelo
+## Model
 
-Un permiso es **aplicación × acción → alcance de clientes**.
+A permission is **application × action → scope of clients**.
 
-- **Aplicación**: un catálogo fijo en el BFF (`src/permisos.mjs`). Añadir una es aditivo dentro de v1.
+- **Application**: a fixed catalogue in the BFF (`src/permisos.mjs`). Adding one is additive within v1.
 
-  | id | Qué gobierna | Por cliente |
+  | id | What it governs | By client |
   |---|---|---|
-  | `plane` | El trabajo de diseño en Plane (proyectos, encargos, adjuntos) | sí |
-  | `anuncios` | El módulo Anuncios | sí |
-  | `crm` | El módulo CRM | sí |
-  | `tableros` | El módulo Tableros | sí |
-  | `mcp` | Lo que el **agente** de la persona puede hacer a través del MCP | no |
+  | `plane` | The design work in Plane (projects, orders, attachments) | yes |
+  | `anuncios` | The module Anuncios | yes |
+  | `crm` | The module CRM | yes |
+  | `tableros` | The module Tableros | yes |
+  | `mcp` | What the person's **agent** may do through the MCP | no |
 
-  El MCP no tiene áreas propias: actúa sobre las aplicaciones de arriba. Lo que un agente puede hacer en la app
-  `P` es lo que su persona puede en `P` **y** en `mcp`. Así, quitar `mcp · editar` deja al agente en lectura sin
-  tocar lo que la persona hace en la web. El consentimiento que la persona da a cada agente sigue siendo del MCP
-  y solo puede estrechar esto, nunca ampliarlo.
-- **Acción**: `leer`, `editar` o `borrar`. Se dan por separado y **ninguna implica otra**.
-- **Alcance**: `"*"` (todos los clientes) o una lista de IDs de cliente, ordenada y sin repetir (máximo 500).
-  `[]` es «nada» y vale en cualquier aplicación. Una aplicación que no es por cliente (`mcp`) solo admite `"*"`
-  (sí) o `[]` (no). A per-client list accepts OikSys registry IDs (`cl_` in canonical lowercase) and legacy Plane
-  project UUIDs, including both aliases for the same client. Existing stored lists are not rewritten. Administración's
-  registry picker saves `cl_` for newly selected clients. This is additive within `oiksys.permisos.v1`: the JSON shape
-  and UUID behavior remain unchanged; no schema migration is needed.
+  The MCP has no areas of its own: it acts on the applications above. What an agent may do in the app `P` is what its
+  person may in `P` **and** in `mcp`. So removing `mcp · editar` leaves the agent reading only, without touching what the
+  person does on the web. The consent the person gives to each agent still belongs to the MCP, and it can only narrow
+  this, never widen it.
+- **Action**: `leer`, `editar` or `borrar`. They are given separately and **none implies another**.
+- **Scope**: `"*"` (every client) or a list of client IDs, sorted and with no repeats (500 at most). `[]` is «nothing» and
+  is valid in any application. An application that is not by client (`mcp`) only admits `"*"` (yes) or `[]` (no). A
+  per-client list accepts OikSys registry IDs (`cl_` in canonical lowercase) and legacy Plane project UUIDs, including
+  both aliases for the same client. Existing stored lists are not rewritten. Administración's registry picker saves `cl_`
+  for newly selected clients. This is additive within `oiksys.permisos.v1`: the JSON shape and UUID behavior remain
+  unchanged; no schema migration is needed.
 
-### Rol como plantilla, excepciones por persona
+### The role as a template, exceptions by person
 
-- **Plantilla de rol**: para cada rol del equipo (los de `content/roles.json` salvo `client`), un alcance por
-  aplicación y acción. **Sin fila, nada**: la plantilla de fábrica está vacía.
-- **Excepción de persona**: para una persona del equipo, un alcance que **sustituye** al de su rol en esa
-  aplicación y acción. Dar es una excepción con más clientes (o `"*"`); quitar, una con menos o con `[]`.
-  Una excepción fija ese alcance: si después cambia la plantilla, la excepción no la sigue.
+- **Template of a role**: for each role of the team (those of `content/roles.json` except `client`), a scope by
+  application and action. **No row, nothing**: the first template is empty.
+- **Exception of a person**: for a person of the team, a scope that **replaces** that of their role in that application
+  and action. Giving is an exception with more clients (or `"*"`); taking away, one with fewer or with `[]`. An exception
+  fixes that scope: if the template changes later, the exception does not follow it.
 
-### Resolución
+### Resolution
 
-Para «¿puede la persona X hacer A sobre el cliente C en la app P?»:
+For «may the person X do A on the client C in the app P?»:
 
-1. X no está en el BFF, está dada de baja en el login propio o es invitada (cliente de Plane) → **no**. Los
-   invitados no reciben permisos de este contrato en v1; lo que ven sigue saliendo de `oiksys.identity.v1`.
-2. Hay excepción de X para (P, A) → decide ella. Una excepción que existe pero no se entiende (alcance ilegible)
-   **deniega**: nunca se cae a la plantilla del rol. El panel la ve en `invalid` y la repara al guardar ese destino.
-3. Si no, la plantilla del rol vigente de X para (P, A) → decide ella. Sin rol, no hay plantilla.
-4. Si no, **no**.
+1. X is not in the BFF, is removed in the own login or is a guest (a client of Plane) → **no**. Guests receive no
+   permissions of this contract in v1; what they see still comes from `oiksys.identity.v1`.
+2. There is an exception of X for (P, A) → it decides. An exception that exists but cannot be understood (an unreadable
+   scope) **denies**: it never falls back to the template of the role. The panel sees it in `invalid` and repairs it when
+   that destination is saved.
+3. Otherwise, the template of X's current role for (P, A) → it decides. With no role there is no template.
+4. Otherwise, **no**.
 
-«Decide» quiere decir: sí si el alcance es `"*"` o contiene C. Sin cliente (pregunta por la app entera o app que no
-es por cliente), sí solo si el alcance es `"*"`. C puede ser un UUID de proyecto de Plane o un ID de cliente `cl_`:
-lo resuelve el puente de abajo.
+«It decides» means: yes if the scope is `"*"` or contains C. With no client (a question about the whole app, or an app
+that is not by client), yes only if the scope is `"*"`. C may be the UUID of a Plane project or a client ID `cl_`: the
+bridge below resolves it.
 
-### Puente del tiempo 1: UUID de Plane y `cl_` (oiksys-app#297)
+### Bridge of time 1: Plane UUID and `cl_` (oiksys-app#297)
 
 Stored lists and the client passed to `comprobar` accept either a Plane project UUID or a `cl_` from the
 [client registry](oiksys-client-registry-v1.md) (#272). The registry bridge applies these rules:
 
-- Primero lo preguntado: un `cl_` que no existe en el registro **deniega**, también con `"*"`.
-- Después, lo preguntado y cada elemento de la lista se reducen a una clave canónica: un `cl_` es él mismo; un UUID
-  que está en el `plane_history` de un cliente es el `cl_` de ese cliente; un UUID que no es de nadie es
-  `plane:<uuid>` y solo coincide consigo mismo, como antes del registro.
+- First, what is asked: a `cl_` that does not exist in the registry **denies**, also with `"*"`.
+- Then, what is asked and each element of the list are reduced to a canonical key: a `cl_` is itself; a UUID that is in
+  the `plane_history` of a client is the `cl_` of that client; a UUID that is nobody's is `plane:<uuid>` and only matches
+  itself, as before the registry.
 - A valid but unknown stored `cl_` matches nothing and does not make the whole scope invalid or cause 503. An
   unlinked registry client can be granted individually by its `cl_`. `comprobar` retains the legacy behavior for
   archived clients and orphan Plane UUIDs, including with `"*"`; the `clientes` list returns active clients only.
-- Sí si el alcance es `"*"` o la clave de C está entre las de la lista. Así, un permiso sobre un cliente vale por
-  cualquiera de sus nombres (su `cl_`, su proyecto vigente o uno anterior), nunca abre otro cliente.
-- El registro se lee en la misma transacción que los permisos; si no se puede, 503 y nunca se permite.
+- Yes if the scope is `"*"` or the key of C is among those of the list. So a permission on a client counts under any of
+  its names (its `cl_`, its current project or a previous one), and never opens another client.
+- The registry is read in the same transaction as the permissions; if it cannot be, 503, and it never permits.
 
-`personas/<id>` no cambia: da las listas tal como se guardan. Un servicio que decida con ellas sin `comprobar`
-las reduce con la misma regla, o deniega.
+`personas/<id>` does not change: it gives the lists as they are stored. A service that decides with them without
+`comprobar` reduces them with the same rule, or denies.
 
-## API de administración
+## Administration API
 
-Solo con `can_manage_roles` (si no, 403). Mismo patrón que `oiksys.access.v1`.
+Only with `can_manage_roles` (otherwise 403). The same pattern as `oiksys.access.v1`.
 
-`GET /api/admin/permisos` (sin parámetros; con ellos, 400):
+`GET /api/admin/permisos` (no parameters; with them, 400):
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "version": 4,
@@ -91,124 +91,127 @@ Solo con `can_manage_roles` (si no, 403). Mismo patrón que `oiksys.access.v1`.
  "invalid": [{"user_id": "<id>", "app": "crm", "action": "leer"}]}
 ```
 
-`PUT /api/admin/permisos` con Origin y CSRF: `{"version": 4, "changes": [...]}`, de 1 a 200 cambios sin repetir
-destino. Cada cambio es uno de:
+`PUT /api/admin/permisos` with Origin and CSRF: `{"version": 4, "changes": [...]}`, 1 to 200 changes with no repeated
+destination. Each change is one of:
 
 ```json
 {"kind": "rol", "role": "paid", "app": "anuncios", "action": "editar", "clients": "*"}
 {"kind": "persona", "user_id": "<id>", "app": "anuncios", "action": "borrar", "clients": []}
 ```
 
-`"clients": null` borra la fila: en un rol, vuelve a «nada»; en una persona, vuelve a su plantilla.
+`"clients": null` deletes the row: for a role, it returns to «nothing»; for a person, to their template.
 
-| Respuesta | Cuándo |
+| Answer | When |
 |---|---|
-| 200 `{"version"}` | Guardado. Vale en la siguiente consulta de cada servicio |
-| 400 `invalid_permissions` | App, acción o rol desconocidos (o `client`), persona que no existe o es invitada, alcance mal formado, lista en app que no es por cliente, cambios vacíos o repetidos. «Existe» es estar en el equipo (`identities`, no invitada) **o** estar vinculada a Plane en el login propio, activa, con su id de OikSys igual a su UUID de Plane y sin haber entrado todavía (`oiksys_users` sin fila en `identities`; quien los tiene distintos, 400): la siembra de M2 le deja así sus excepciones por adelantado (#328). No le valen hasta que entra como equipo; si entra por primera vez como invitada, sale como cliente y el BFF borra esas excepciones, con su línea en la auditoría (`actor_id` `bff:alta-invitada`). La comprobación de persona es solo para conceder: **retirar** (`clients: null`) se acepta para cualquier `user_id` bien formado |
-| 403 `forbidden` | Quien escribe ya no administra: rol, sesión y ancla OIDC se comprueban otra vez dentro de la transacción |
-| 403 `own_permissions` | Quien escribe toca sus propias excepciones, o un rol que no es `admin` toca su propia plantilla. Un propietario sí puede. Nadie se da permisos a sí mismo |
-| 409 `version_conflict` | Otro cambio entró antes; trae la `version` actual |
+| 200 `{"version"}` | Saved. It counts from each service's next question |
+| 400 `invalid_permissions` | An unknown app, action or role (or `client`), a person who does not exist or is a guest, a badly formed scope, a list in an app that is not by client, changes empty or repeated. «Exists» means being in the team (`identities`, not a guest) **or** being linked to Plane in the own login, active, with an OikSys id equal to their Plane UUID and not having signed in yet (`oiksys_users` with no row in `identities`; whoever has them different, 400): the first load leaves their exceptions ready in this way (#328). They do not count until the person signs in as team; if they first sign in as a guest, they appear as a client and the BFF deletes those exceptions, with its line in the audit (`actor_id` `bff:alta-invitada`). The check of the person is only for granting: **withdrawing** (`clients: null`) is accepted for any well-formed `user_id` |
+| 403 `forbidden` | Whoever writes no longer administers: role, session and OIDC anchor are checked again inside the transaction |
+| 403 `own_permissions` | Whoever writes touches their own exceptions, or a role other than `admin` touches its own template. An owner may. Nobody gives permissions to themselves |
+| 409 `version_conflict` | Another change came first; it brings the current `version` |
 
-Todo va en una transacción bajo el bloqueo `bff.ajustes`. Cada cambio efectivo deja una fila en
-`permisos_audit`, que no se puede modificar ni borrar, y sale en el registro (`oiksys.audit.v1`, `kind: "permiso"`,
-`action: "permission_changed"`, con `scope` (`rol` o `persona`), `role` o `target`, `app`, `operation`,
-`before` y `after`). La `version` cuenta esas filas.
+Everything happens in one transaction under the `bff.ajustes` lock. Each change that takes effect leaves a row in
+`permisos_audit`, which cannot be changed or deleted, and appears in the log (`oiksys.audit.v1`, `kind: "permiso"`,
+`action: "permission_changed"`, with `scope` (`rol` or `persona`), `role` or `target`, `app`, `operation`, `before` and
+`after`). The `version` counts those rows.
 
-## API de consulta para servicios
+## Query API for services
 
-Solo por el **listener interno del proxy** (`http://proxy:8081`, que la reenvía a la ranura activa del BFF); en el
-público es 404, como todo `/internal/*`. Sin sesión de navegador:
+Only through the **internal listener of the proxy** (`http://proxy:8081`, which forwards it to the active slot of the
+BFF); on the public one it is 404, like all of `/internal/*`. With no browser session:
 
-- el BFF solo la atiende si la conexión viene del peer `proxy` de `OIKSYS_IDENTITY_PEERS`;
-- y con `Authorization: Bearer <credencial del servicio>`. Cada servicio (`mcp`, `anuncios`…) tiene la suya y una
-  lista de apps sobre las que puede preguntar. Una app fuera de su lista es 403. El BFF solo guarda el SHA-256 de
-  cada credencial, en un fichero externo (`OIKSYS_PERMISOS_SERVICES_FILE`, privado, regular y sin symlink):
+- the BFF only attends it if the connection comes from the peer `proxy` of `OIKSYS_IDENTITY_PEERS`;
+- and with `Authorization: Bearer <credential of the service>`. Each service (`mcp`, `anuncios`…) has its own and a list of
+  apps it may ask about. An app outside its list is 403. The BFF only keeps the SHA-256 of each credential, in an external
+  file (`OIKSYS_PERMISOS_SERVICES_FILE`, private, regular and with no symlink):
 
   ```json
   {"mcp": {"token_sha256": "<hex>", "apps": ["*"]}, "anuncios": {"token_sha256": "<hex>", "apps": ["anuncios"]}}
   ```
 
-  Sin ese fichero, la API de servicio no existe (404). Las credenciales las pone quien opera la instalación; las pruebas generan las suyas.
-  El mismo fichero lleva, por entrada, los alcances de otros contratos: `client_registry: "read"`
-  (`oiksys.client-registry.v1`), `scopes: ["identidad:resolve"]` (el resolutor Plane→persona) y
-  `directorio: "read"` ([`oiksys.directorio.v1`](oiksys-directorio-v1.md)). Ninguno se deduce de `apps`.
+  Without that file, the API for services does not exist (404). Whoever operates the installation puts the credentials;
+  the tests generate theirs. The same file carries, for each entry, the scopes of other contracts:
+  `client_registry: "read"` (`oiksys.client-registry.v1`), `scopes: ["identidad:resolve"]` (the resolver Plane→person) and
+  `directorio: "read"` ([`oiksys.directorio.v1`](oiksys-directorio-v1.md)). None is deduced from `apps`.
 
-`GET /internal/permisos/v1/personas/<user_id>`: los permisos efectivos de X, solo lo concedido y solo de las apps
-del servicio. `<user_id>` es el `sub` de `oiksys.identity.v1`.
+`GET /internal/permisos/v1/personas/<user_id>`: the effective permissions of X, only what is granted and only for the apps
+of the service. `<user_id>` is the `sub` of `oiksys.identity.v1`.
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "user_id": "<id>", "member_type": "team", "role": "paid",
  "permisos": {"anuncios": {"leer": "*", "editar": ["<uuid>"]}, "mcp": {"leer": "*"}}}
 ```
 
-`GET /internal/permisos/v1/comprobar?persona=<id>&app=<app>&accion=<acción>[&cliente=<id>]`, donde `cliente` es un
-UUID de proyecto de Plane o un ID `cl_` (en minúsculas, como lo da el registro):
+`GET /internal/permisos/v1/comprobar?persona=<id>&app=<app>&accion=<action>[&cliente=<id>]`, where `cliente` is the UUID of
+a Plane project or a `cl_` ID (in lower case, as the registry gives it):
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "permitido": true, "fuente": "rol"}
 ```
 
-`GET /internal/permisos/v1/clientes?persona=<id>&app=<app>&accion=<acción>` (oiksys-app#662, #663 y tableros#36): los
-clientes que X puede `leer` (o `editar`, o `borrar`) en una app por cliente, para pintar listas y muros sin una llamada
-por cliente. Los tres parámetros son obligatorios y no admite otros (tampoco `cliente`); en una app que no es por
-cliente (`mcp`), 400.
+`GET /internal/permisos/v1/clientes?persona=<id>&app=<app>&accion=<action>` (oiksys-app#662, #663 and tableros#36): the
+clients that X may `leer` (or `editar`, or `borrar`) in an app by client, to draw lists and walls without a call per
+client. The three parameters are required and it admits no others (`cliente` neither); in an app that is not by client
+(`mcp`), 400.
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "user_id": "<id>", "app": "crm", "accion": "leer", "todos": false,
  "clientes": ["cl_…"], "registro_version": 41, "permisos_version": 7}
 ```
 
-- **Reducción:** la del puente de abajo, con el registro leído **en la misma transacción** que los permisos. Cada
-  elemento del alcance se lleva a su clave canónica y solo salen los `cl_` de clientes **activos** del registro
-  (`state: "active"`), ordenados y sin repetir. Un UUID que no es de ningún cliente no sale, ni un `cl_` que no existe,
-  ni un cliente archivado.
-- **`todos: true`** cuando el alcance es `"*"`. Aun así, `clientes` trae la lista resuelta: los clientes activos del
-  registro en esa `registro_version`, y solo ellos (no «también los que no tienen ID»). `"*"` es la misma regla que en
-  `comprobar`: sí a todo cliente con `cl_` en el registro.
-- **`registro_version`** es la `revision` del registro (`oiksys.client-registry.v1`), y **`permisos_version`** la
-  versión del **alcance efectivo**: las filas de `permisos_cambios` (migración 15). Son las fotos con las que se redujo,
-  para que un modo sombra no las mezcle: **con el mismo par, la misma lista**. `permisos_version` sube, en la misma
-  transacción y la escriba quien la escriba (triggers de la base), con todo lo que cambia el alcance de alguien:
-  plantillas de rol y excepciones (`permisos_rol`, `permisos_persona`), asignación de rol (`role_assignments`) y estado
-  de la persona (alta o paso a invitada en `identities`; alta, baja o vínculo de Plane en `oiksys_users`). Lo que no lo
-  cambia (volver a entrar, cambiar de nombre, confirmar el mismo rol) no la sube. **No es la `version` del panel**
-  (`GET /api/admin/permisos`, para el 409): son contadores distintos y no se comparan. Queda fuera la lista fija de
-  propietarios, que es configuración y solo cambia con un despliegue.
-- Una persona desconocida, dada de baja o invitada da 200 con `todos: false` y `clientes: []`.
-- `comprobar` sigue siendo **la puerta** en cada lectura de un cliente: `clientes` sirve para listas y muros, no
-  autoriza abrir uno.
+- **Reduction:** that of the bridge above, with the registry read **in the same transaction** as the permissions. Each
+  element of the scope is taken to its canonical key and only the `cl_` of **active** clients of the registry
+  (`state: "active"`) come out, sorted and with no repeats. A UUID that is of no client does not come out, nor a `cl_` that
+  does not exist, nor an archived client.
+- **`todos: true`** when the scope is `"*"`. Even so, `clientes` brings the resolved list: the active clients of the
+  registry at that `registro_version`, and only them (not «also those with no ID»). `"*"` is the same rule as in
+  `comprobar`: yes to every client with a `cl_` in the registry.
+- **`registro_version`** is the `revision` of the registry (`oiksys.client-registry.v1`), and **`permisos_version`** the
+  version of the **effective scope**: the rows of `permisos_cambios` (migration 15). They are the snapshots used for the
+  reduction, so that a shadow mode does not mix them: **with the same pair, the same list**. `permisos_version` goes up, in
+  the same transaction and whoever writes (triggers of the database), with everything that changes somebody's scope:
+  templates of roles and exceptions (`permisos_rol`, `permisos_persona`), the assignment of a role (`role_assignments`) and
+  the state of the person (added, or turned into a guest, in `identities`; added, removed or a Plane link in
+  `oiksys_users`). What does not change it (signing in again, changing a name, confirming the same role) does not raise it.
+  **It is not the `version` of the panel** (`GET /api/admin/permisos`, for the 409): they are different counters and are not
+  compared. The fixed list of owners stays out: it is configuration and only changes with a deployment.
+- An unknown, removed or guest person gives 200 with `todos: false` and `clientes: []`.
+- `comprobar` is still **the door** on each read of a client: `clientes` is for lists and walls, and does not authorize
+  opening one.
 
-`fuente` es `persona`, `rol` o `ninguna`. Una persona desconocida, dada de baja o invitada da 200 con
-`permitido: false` y, en `personas`, `permisos: {}` (`member_type` es `client` para un invitado y `null` para las
-otras dos). Un servicio sin ninguna app autorizada recibe 403 `app_forbidden` también en `personas`.
+`fuente` is `persona`, `rol` or `ninguna`. An unknown, removed or guest person gives 200 with `permitido: false` and, in
+`personas`, `permisos: {}` (`member_type` is `client` for a guest and `null` for the other two). A service with no
+authorized app gets 403 `app_forbidden` in `personas` too.
 
-Las tres respuestas llevan `ETag` (hash del cuerpo) y `Cache-Control: private, no-cache`. Con `If-None-Match`
-igual, 304 sin cuerpo. Un servicio puede guardar una respuesta **15 s como mucho** (lo mismo que una aserción de
-identidad) y revalidarla después con el ETag; nunca la usa vencida si el BFF no responde: entonces deniega. Lo mismo con una respuesta de forma inesperada: deniega.
+The three answers carry `ETag` (a hash of the body) and `Cache-Control: private, no-cache`. With the same `If-None-Match`,
+304 with no body. A service may keep an answer **15 s at most** (the same as an identity assertion) and revalidate it
+afterwards with the ETag; it never uses an expired one if the BFF does not answer: then it denies. The same with an answer
+of an unexpected shape: it denies.
 
-Errores: 400 `invalid_request` (parámetro que falta, sobra o está mal), 401 `invalid_service` (sin credencial o no
-coincide), 403 `app_forbidden` (también en `clientes`, con una app fuera de la lista del servicio), 404 (peer que no es el proxy, o API sin configurar), 405 (no es GET), 503
-(base o registro de clientes caídos). JSON `{"error":{"code":"…"}}`, sin diagnóstico.
+Errors: 400 `invalid_request` (a parameter missing, extra or wrong), 401 `invalid_service` (no credential or it does not
+match), 403 `app_forbidden` (also in `clientes`, with an app outside the service's list), 404 (a peer that is not the
+proxy, or the API not configured), 405 (it is not GET), 503 (the database or the client registry down). JSON
+`{"error":{"code":"…"}}`, with no diagnosis.
 
-## Migración y vuelta atrás
+## Migration and going back
 
-La migración 8 solo añade `permisos_rol`, `permisos_persona` y `permisos_audit`; la columna `clients` solo
-admite `"*"` o una lista JSON. El binario nuevo exige el esquema 8;
-el anterior (mínimo 7) sigue aceptando la base. La migración 15 solo añade `permisos_cambios` (de solo añadir, sin datos de
-personas) y sus triggers; el binario con `clientes` exige el esquema 15 y el anterior (mínimo 14) sigue aceptando la
-base, y sus escrituras también suben la versión, porque la suben los triggers. Volver a un binario anterior conserva los datos pero apaga la API:
-los servicios que la consulten reciben 404 y, como deniegan por defecto, no dejan hacer nada que dependa de ella.
+Migration 8 only adds `permisos_rol`, `permisos_persona` and `permisos_audit`; the column `clients` only admits `"*"` or a
+JSON list. The new binary needs schema 8; the previous one (minimum 7) still accepts the database. Migration 15 only adds
+`permisos_cambios` (append-only, with no personal data) and its triggers; the binary with `clientes` needs schema 15 and the
+previous one (minimum 14) still accepts the database, and its writes raise the version too, because the triggers do it.
+Going back to a previous binary keeps the data but switches the API off: the services that ask get 404 and, as they deny by
+default, they let nothing be done that depends on it.
 
-## Puente temporal de identidad del MCP
+## Temporary bridge of the MCP's identity
 
-Mientras el agente se autentica en Plane, el MCP resuelve su UUID de Plane al ID de persona mediante
-`GET /internal/identity/v1/plane/<uuid>`, por el listener interno y con Bearer de servicio y alcance
-`identidad:resolve` independiente (`scopes: ["identidad:resolve"]`; `apps: ["*"]` no lo concede). El BFF
-responde `{"schema_version":"oiksys.plane-persona.v1","user_id":"<uuid>","generation":"<uuid>"}` solo si
-la persona y el vínculo de Plane están activos. La generación cambia al retirar o cambiar el
-vínculo; 404 si no existe, 401 `invalid_service` por credencial, 403 `scope_forbidden` por alcance, 503 ante fallo. La caché del MCP no supera 15 s y
-una respuesta vencida no autoriza ante fallo. Este puente se retira cuando el agente se autentique por IAM y
-el BFF resuelva `(iss, sub)`; no modifica `oiksys.access.v1` ni la forma de `oiksys.permisos.v1`.
+While the agent authenticates in Plane, the MCP resolves its Plane UUID to the ID of the person with
+`GET /internal/identity/v1/plane/<uuid>`, through the internal listener and with the service Bearer and its own scope
+`identidad:resolve` (`scopes: ["identidad:resolve"]`; `apps: ["*"]` does not grant it). The BFF answers
+`{"schema_version":"oiksys.plane-persona.v1","user_id":"<uuid>","generation":"<uuid>"}` only if the person and the Plane
+link are active. The generation changes when the link is withdrawn or changed; 404 if it does not exist, 401
+`invalid_service` for the credential, 403 `scope_forbidden` for the scope, 503 on a failure. The MCP's cache is no longer
+than 15 s, and an expired answer authorizes nothing on a failure. This bridge is withdrawn when the agent authenticates
+through IAM and the BFF resolves `(iss, sub)`; it changes neither `oiksys.access.v1` nor the shape of
+`oiksys.permisos.v1`.
 
 ## Team tool use
 

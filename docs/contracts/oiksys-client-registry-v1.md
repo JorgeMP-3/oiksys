@@ -1,46 +1,42 @@
-# Registro de clientes: `oiksys.client-registry.v1`
+# Registry of clients: `oiksys.client-registry.v1`
 
-**In production** (registry live since the start-up of #261, closed; see the record runbook) · corte C0a del frente Módulos (#261,
-#252). Decisión del 31-10:
-`oiksys` → `decisiones/2026-10-31-mapa-objetivo.md` §4.
+> Each client has an identifier of OikSys's own, with an explicit and versioned link to the Plane project. The UUID of
+> the Plane project stops being the ID of the client.
 
-> Cada cliente tiene un identificador propio de OikSys, con un vínculo explícito y versionado al proyecto de
-> Plane. El UUID del proyecto de Plane deja de ser el ID de cliente.
+(#252, #261.)
 
-**Nombre.** `oiksys.clients.v1` ya existe y es otra cosa: la lista de las *personas* invitadas de tipo cliente
-para el panel (`GET /api/admin/clients`, #205). Este contrato es el registro de los *clientes* (las empresas)
-y por eso se llama `oiksys.client-registry.v1`. No se renombra el anterior.
+**Name.** `oiksys.clients.v1` already exists and is something else: the list of the guest *people* of type client for the
+panel (`GET /api/admin/clients`, #205). This contract is the registry of the *clients* (the companies), and that is why it
+is called `oiksys.client-registry.v1`. The former is not renamed.
 
-## Dueño: el BFF
+## Owner: the BFF
 
-El registro vive en la base `bff` del Postgres de OikSys y lo sirve el BFF. Por qué:
+The registry lives in the `bff` database of OikSys's PostgreSQL and the BFF serves it. Why:
 
-- El BFF ya es dueño de la persona, su rol y sus vínculos, también el de Plane (MAPA). El vínculo
-  cliente ↔ proyecto de Plane es de la misma clase.
-- El contrato de permisos del frente Plataforma (#251) da
-  permisos «por aplicación, cliente y acción» y es del BFF: el permiso y el cliente al que apunta se comprueban
-  en la misma base y la misma transacción.
-- No es lógica de módulo: el registro solo dice **qué clientes existen y con qué proyecto de Plane se
-  corresponden**. Las cuentas de Meta, los concesionarios del CRM o las pizarras siguen en su módulo, apuntando
-  a este ID.
+- The BFF already owns the person, their role and their links, Plane's included. The link client ↔ Plane project is of
+  the same kind.
+- The contract of permissions (#251) gives permissions «by application, client and action» and belongs to the BFF: the
+  permission and the client it points to are checked in the same database and the same transaction.
+- It is not logic of a module: the registry only says **which clients exist and which Plane project they correspond to**.
+  The Meta accounts, the dealers of the CRM or the boards stay in their module, pointing to this ID.
 
-Los módulos y el MCP **leen** el registro; nadie más escribe en él. Lo edita quien administra, desde el panel.
+The modules and the MCP **read** the registry; nobody else writes to it. Whoever administers edits it, from the panel.
 
-## El ID
+## The ID
 
 ```text
 cl_7m2k9d4q8x1v5b3n6r0t2w8y4c
 ```
 
-- `cl_` seguido de **26 caracteres** del alfabeto base32 de Crockford en minúsculas
-  (`0-9a-hjkmnp-tv-z`), que salen de 128 bits aleatorios. Expresión: `^cl_[0-9a-hjkmnp-tv-z]{26}$`.
-- **Opaco:** no lleva fecha, orden, nombre ni nada derivado de Plane. Nadie lo interpreta ni lo construye.
-- **Estable:** no cambia nunca, tampoco si cambian el nombre o el proyecto de Plane.
-- **Nunca reutilizado:** un cliente no se borra; se archiva. Su ID sigue resolviendo.
-- El prefijo hace imposible confundirlo con un UUID de Plane, en una ruta, un log o una columna. Un consumidor
-  que reciba un UUID donde espera este ID lo rechaza (400), y al revés.
+- `cl_` followed by **26 characters** of Crockford's base32 alphabet in lower case (`0-9a-hjkmnp-tv-z`), from 128 random
+  bits. Expression: `^cl_[0-9a-hjkmnp-tv-z]{26}$`.
+- **Opaque:** it carries no date, order, name or anything derived from Plane. Nobody interprets it or builds it.
+- **Stable:** it never changes, not even if the name or the Plane project do.
+- **Never reused:** a client is not deleted; it is archived. Its ID still resolves.
+- The prefix makes it impossible to mistake it for a Plane UUID, in a path, a log or a column. A consumer that receives a
+  UUID where it expects this ID refuses it (400), and the other way round.
 
-## Un cliente
+## A client
 
 ```json
 {
@@ -55,150 +51,152 @@ cl_7m2k9d4q8x1v5b3n6r0t2w8y4c
 }
 ```
 
-| Campo | Significado |
+| Field | Meaning |
 |---|---|
-| `name` | Nombre visible, 1–200 caracteres, sin `@`. No tiene que ser único |
-| `state` | `active` o `archived`. Un cliente archivado se sigue listando y resolviendo; los módulos deciden qué muestran |
-| `version` | Empieza en 1 y sube en cada `PATCH` que cambia algo (nombre, estado o vínculo). Sirve para no pisar ediciones (409) |
-| `plane` | El vínculo **vigente** con un proyecto de Plane, o `null` si no tiene |
-| `plane.link_version` | Cuenta los cambios del vínculo de este cliente: vincular, desvincular o cambiar de proyecto. Empieza en 1 con el primer vínculo; un cliente que nunca se vinculó no tiene `plane` |
-| `plane_history` | Todos los proyectos de Plane que este cliente ha tenido alguna vez, también el vigente, ordenados. Con la regla de la propiedad (abajo), cada uno es **solo** de este cliente para siempre |
+| `name` | Visible name, 1–200 characters, with no `@`. It need not be unique |
+| `state` | `active` or `archived`. An archived client is still listed and resolved; the modules decide what they show |
+| `version` | It starts at 1 and goes up with each `PATCH` that changes something (name, state or link). It prevents overwriting edits (409) |
+| `plane` | The **current** link to a Plane project, or `null` if there is none |
+| `plane.link_version` | Counts the changes of this client's link: linking, unlinking or changing project. It starts at 1 with the first link; a client that was never linked has no `plane` |
+| `plane_history` | Every Plane project this client has ever had, the current one included, sorted. With the rule of ownership (below), each one is **only** this client's for ever |
 
-### El vínculo con Plane
+### The link with Plane
 
-- **Cero o un proyecto vigente por cliente.** Un cliente sin proyecto de Plane es válido (un cliente que solo
-  está en el CRM, o uno cuyo proyecto aún no existe). Lo que depende de Plane (encargos, A10) no lo verá.
-- **Un cliente con dos proyectos de Plane no cabe en v1.** Se elige cuál es el suyo y el otro, si es de verdad
-  otro cliente, se da de alta aparte. Si hiciera falta más de un proyecto vigente por cliente, se añadirá
-  `plane_projects[]` de forma aditiva; `plane` seguiría siendo el principal.
-- **Historial:** cada cambio del vínculo deja una fila con `link_version`, el proyecto (o `null` al
-  desvincular), desde cuándo, hasta cuándo, quién lo hizo y el motivo. No se borra nunca.
+- **Zero or one current project per client.** A client with no Plane project is valid (a client that is only in the CRM,
+  or one whose project does not exist yet). Whatever depends on Plane will not see it.
+- **A client with two Plane projects does not fit in v1.** One of them is chosen as its own, and the other, if it really
+  is another client, is added apart. If more than one current project per client were needed, `plane_projects[]` would be
+  added; `plane` would still be the main one.
+- **History:** each change of the link leaves a row with `link_version`, the project (or `null` when unlinking), from
+  when, until when, who did it and why. It is never deleted.
 
-### La propiedad de un proyecto es para siempre
+### The ownership of a project is for ever
 
-Hoy los módulos guardan los datos de un cliente bajo el UUID de su proyecto de Plane (Anuncios, con los datos de
-Analysis), e `oiksys.identity.v1` autoriza por ese UUID. Si un proyecto pudiera pasar de un cliente A a otro B, los
-datos que ya tiene un módulo bajo ese UUID quedarían colgando de A en el módulo y de B en el registro, y una persona
-con acceso al proyecto en Plane vería los de A como si fueran de B. Para que eso no pueda pasar:
+The modules keep the data of a client under the UUID of its Plane project (Anuncios, with the data from Analysis), and
+`oiksys.identity.v1` authorizes by that UUID. If a project could pass from a client A to another B, the data that a module
+already has under that UUID would hang from A in the module and from B in the registry, and a person with access to the
+project in Plane would see A's as if they were B's. So that this cannot happen:
 
-- **Invariante:** un proyecto de Plane que se ha vinculado alguna vez a un cliente **es de ese cliente para
-  siempre**. Nunca se vincula a otro, aunque ya no sea su vínculo vigente y aunque el cliente esté archivado.
-  Intentarlo da 409 `plane_project_taken` con el `client_id` dueño. `plane_history` lo publica.
-- **Lo que sí se puede:**
-  - Cambiar el proyecto de un cliente (de P a P2). El cliente conserva su ID, y P sigue siendo suyo. Los datos que
-    un módulo tenga bajo P siguen siendo de ese cliente; nada se traslada ni se mezcla.
-  - Desvincular un cliente (`null`). P sigue siendo suyo.
-  - Volver a vincular P al mismo cliente.
-- **Un vínculo equivocado** (P se vinculó a A y era de B) no se corrige desde el panel: es una operación reservada
-  a quien opera la instalación. Antes se comprueba, en cada módulo, que no tiene datos de P a nombre de A, o se
-  decide qué hacer con ellos con copia previa. El registro marca la fila del vínculo como `voided` (no la borra), y
-  solo entonces P queda libre. v1 no ofrece esta operación por API.
-- **Los módulos atan sus datos al ID una vez:** cuando un módulo asocia sus datos de P a un cliente (en Anuncios,
-  `oiksys_client_id`), esa asociación no cambia nunca por un cambio del registro. El módulo nunca reasigna por su
-  cuenta. Si el registro y el módulo no coinciden (con el invariante, solo puede pasar por un error), se hacen dos
-  cosas:
-  - **En cada lectura, fallo cerrado.** Antes de servir un cliente atado, el módulo comprueba con su copia del
-    registro que el proyecto de su clave sigue siendo de ese ID. Si el registro dice otro dueño, o no conoce el
-    proyecto, lo relee una vez. Si sigue sin cuadrar, deniega (404, y no lo lista) y lo registra. Si no tiene
-    registro configurado, o su copia tiene más de 5 minutos y no puede releerla, responde 503 para los clientes
-    atados. Un cliente aún sin atar se sirve como antes.
-  - **Al sincronizar:** su orden de sincronización detecta el desajuste, lo dice, no escribe nada y sale con error.
+- **Invariant:** a Plane project that has ever been linked to a client **belongs to that client for ever**. It is never
+  linked to another, even if it is no longer its current link and even if the client is archived. Trying gives 409
+  `plane_project_taken` with the `client_id` that owns it. `plane_history` publishes it.
+- **What can be done:**
+  - Change the project of a client (from P to P2). The client keeps its ID, and P is still its own. The data a module has
+    under P still belong to that client; nothing is moved or mixed.
+  - Unlink a client (`null`). P is still its own.
+  - Link P to the same client again.
+- **A wrong link** (P was linked to A and was B's) is not corrected from the panel: it is an operation reserved to whoever
+  operates the installation. First, check in each module that it has no data of P in the name of A, or decide what to do
+  with them after a backup. The registry marks the row of the link as `voided` (it does not delete it), and only then is P
+  free. v1 does not offer this operation through the API.
+- **The modules tie their data to the ID once:** when a module associates its data of P with a client (in Anuncios,
+  `oiksys_client_id`), that association never changes because of a change in the registry. The module never reassigns by
+  itself. If the registry and the module do not match (with the invariant, only an error can cause it), two things are
+  done:
+  - **On each read, fail closed.** Before it serves a tied client, the module checks with its copy of the registry that
+    the project of its key still belongs to that ID. If the registry gives another owner, or does not know the project, it
+    reads it again once. If it still does not match, it denies (404, and does not list it) and logs it. If it has no
+    registry configured, or its copy is more than 5 minutes old and cannot be read again, it answers 503 for the tied
+    clients. A client not yet tied is served as before.
+  - **When synchronizing:** its synchronization command finds the mismatch, says so, writes nothing and exits with an
+    error.
 
-  Se arregla a mano, con copia y comparación.
-- **Caché:** quien guarda una copia del registro la relee pasado un minuto y no la usa con más de 5 minutos.
-  Con el invariante, una copia vieja nunca asigna un proyecto a otro cliente: como mucho no conoce un vínculo
-  nuevo. Entonces se relee una vez antes de denegar, y si sigue sin conocerlo, ese proyecto no se resuelve (fallo
-  cerrado).
+  It is fixed by hand, with a backup and a comparison.
+- **Cache:** whoever keeps a copy of the registry reads it again after a minute and does not use it when it is more than 5
+  minutes old. With the invariant, an old copy never assigns a project to another client: at most it does not know a new
+  link. Then it is read again once before denying, and if it still does not know it, that project is not resolved (fail
+  closed).
 
-## Lectura de los servicios: módulos y MCP
+## Reading, for services: modules and MCP
 
-`GET /internal/client-registry/v1/clients`, solo por el **listener interno** del proxy
-(`http://proxy:8081/internal/client-registry/v1/clients`); en el público es 404, como todo `/internal/*`. La
-autenticación es la misma que la API de servicio de [`oiksys.permisos.v1`](oiksys-permisos-v1.md) (#255):
+`GET /internal/client-registry/v1/clients`, only through the **internal listener** of the proxy
+(`http://proxy:8081/internal/client-registry/v1/clients`); on the public one it is 404, like all of `/internal/*`. The
+authentication is that of the service API of [`oiksys.permisos.v1`](oiksys-permisos-v1.md) (#255):
 
-- el BFF solo atiende la conexión que llega del peer `proxy` (`OIKSYS_IDENTITY_PEERS`). La IP de un módulo no basta;
-- y con `Authorization: Bearer <credencial del servicio>`: **una credencial por servicio**, la misma que usa para
-  `oiksys.permisos.v1`. El BFF solo guarda su SHA-256, en el fichero de servicios de permisos
-  (`OIKSYS_PERMISOS_SERVICES_FILE`), y este contrato le añade una clave opcional por servicio:
-  `"client_registry": "read"`. Sin esa clave, el servicio recibe 403 `registry_forbidden`. Sin ese fichero, la ruta
-  no existe (404). Las credenciales las pone quien opera la instalación;
-- el proxy borra cualquier `X-Oiksys-*` que llegue de fuera y conserva `Authorization` solo en el listener interno.
-  Una cabecera de peer o de identidad suplantada no autoriza nada: decide el socket del proxy más la credencial.
+- the BFF only attends the connection that comes from the peer `proxy` (`OIKSYS_IDENTITY_PEERS`). The IP of a module is
+  not enough;
+- and with `Authorization: Bearer <credential of the service>`: **one credential per service**, the same it uses for
+  `oiksys.permisos.v1`. The BFF only keeps its SHA-256, in the file of services of permissions
+  (`OIKSYS_PERMISOS_SERVICES_FILE`), and this contract adds an optional key per service: `"client_registry": "read"`.
+  Without that key, the service gets 403 `registry_forbidden`. Without that file, the path does not exist (404). Whoever
+  operates the installation puts the credentials;
+- the proxy deletes any `X-Oiksys-*` that comes from outside and keeps `Authorization` only on the internal listener. A
+  forged peer or identity header authorizes nothing: the socket of the proxy plus the credential decide.
 
-**Quién la recibe:** `anuncios`, `crm` y `mcp` (`tableros`, cuando la necesite). **El MCP** está en su propia máquina
-y llega al listener interno por la red privada, igual que el gateway. El proxy admite `/internal/client-registry/*` y
-`/internal/permisos/*` solo desde la IP de esa máquina (la misma regla de `remote_ip` que la ingesta), y el BFF exige
-además su credencial. Habilitarlo es un despliegue de la instalación.
+**Who receives it:** `anuncios`, `crm` and `mcp` (`tableros`, when it needs it). **The MCP** is on its own machine and
+reaches the internal listener over the private network, like the gateway. The proxy admits `/internal/client-registry/*`
+and `/internal/permisos/*` only from the IP of that machine (the same `remote_ip` rule as the ingestion), and the BFF also
+requires its credential. Enabling it is part of each installation's deployment.
 
-**Alcance:** el registro entero (decenas de filas: ID, nombre, estado y proyectos de Plane, sin datos de
-negocio), también los clientes archivados. **No es un permiso.** Que un servicio conozca un cliente no le permite
-enseñárselo a nadie. Antes de mostrar a una persona un cliente, su nombre o sus datos, el servicio comprueba con
-`oiksys.permisos.v1` (`comprobar` o `personas`) que esa persona tiene `leer` sobre ese cliente en esa aplicación
-(y, para el MCP, también en `mcp`). Si no, se comporta como si el cliente no existiera.
+**Scope:** the whole registry (tens of rows: ID, name, state and Plane projects, with no business data), archived clients
+included. **It is not a permission.** That a service knows a client does not allow it to show it to anybody. Before it
+shows a person a client, its name or its data, the service checks with `oiksys.permisos.v1` (`comprobar` or `personas`)
+that the person has `leer` on that client in that application (and, for the MCP, in `mcp` too). Otherwise it behaves as if
+the client did not exist.
 
-Solo `GET` y sin parámetros (400 con cualquiera; 405 con otro método). Errores: 401 `invalid_service`, 403
-`registry_forbidden`, 404 (peer que no es el proxy o API sin configurar), 503 (base caída). JSON
+Only `GET` and no parameters (400 with any; 405 with another method). Errors: 401 `invalid_service`, 403
+`registry_forbidden`, 404 (a peer that is not the proxy, or the API not configured), 503 (database down). JSON
 `{"error":{"code":"…"}}`, `Cache-Control: private, no-store`.
 
 ```json
 {
   "schema_version": "oiksys.client-registry.v1",
   "revision": 41,
-  "clients": [ "Cliente", "…" ]
+  "clients": [ "Client", "…" ]
 }
 ```
 
-`revision` es un contador de todo el registro que sube con cualquier cambio: un servicio que guarda una copia
-la refresca solo si cambió. Orden por `id`. No hay paginación en v1.
+`revision` is a counter of the whole registry that goes up with any change: a service that keeps a copy refreshes it only
+if it changed. Sorted by `id`. There is no pagination in v1.
 
-## Puente de permisos en el tiempo 1 (UUID ↔ `cl_`)
+## Bridge of permissions in time 1 (UUID ↔ `cl_`)
 
-`oiksys.permisos.v1` nombra hoy a los clientes por el UUID de su proyecto de Plane, e `oiksys.identity.v1` también.
-El CRM los nombra por `cl_` desde el primer día. Hasta que permisos e identidad pasen al ID propio (tiempo 2), el
-BFF hace de puente, porque es dueño de los dos contratos y los resuelve en la misma base. **Este cambio es de
-`oiksys.permisos.v1`**: lo implementa el frente Plataforma y aquí se fija la regla.
+`oiksys.permisos.v1` names the clients today by the UUID of their Plane project, and so does `oiksys.identity.v1`. The CRM
+names them by `cl_` from the first day. Until permissions and identity move to the own ID (time 2), the BFF acts as the
+bridge, because it owns both contracts and resolves them in the same database. **This change belongs to
+`oiksys.permisos.v1`**; the rule is set here.
 
-- **`cliente` de `GET /internal/permisos/v1/comprobar` acepta los dos tipos** (aditivo): un UUID de Plane, como
-  hoy, o un `cl_…`.
-- **Primero, lo que se pregunta.** Un `cl_…` que no existe en el registro se **deniega ya**, antes de mirar el
-  alcance: tampoco lo concede `"*"`. Un UUID de Plane huérfano (no es de ningún cliente) sí se evalúa, igual que
-  hoy, y `"*"` lo concede. Es la compatibilidad elegida con lo que ya hace `oiksys.permisos.v1`.
-- **Después, cada elemento se reduce a una clave canónica,** tanto el que se pregunta como los de la lista guardada:
-  - un `cl_…` que existe en el registro → ese mismo ID;
-  - un UUID que está en el `plane_history` de un cliente → el ID de ese cliente (por el invariante, como mucho uno);
-  - un UUID que no es de ningún cliente → `plane:<uuid>`, que solo coincide consigo mismo;
-  - un `cl_…` de la lista que no existe → no coincide con nada.
-- **Permitido** si el alcance es `"*"` o si la clave canónica de lo preguntado está entre las de la lista. Todo lo
-  demás se deniega. En particular:
+- **`cliente` of `GET /internal/permisos/v1/comprobar` accepts both kinds** (additive): a Plane UUID, as today, or a
+  `cl_…`.
+- **First, what is asked.** A `cl_…` that does not exist in the registry is **denied at once**, before looking at the
+  scope: `"*"` does not grant it either. An orphan Plane UUID (of no client) is evaluated, as today, and `"*"` grants it.
+  It is the compatibility chosen with what `oiksys.permisos.v1` already does.
+- **Then, each element is reduced to a canonical key,** both the one asked and those of the stored list:
+  - a `cl_…` that exists in the registry → that same ID;
+  - a UUID that is in the `plane_history` of a client → the ID of that client (by the invariant, one at most);
+  - a UUID that is of no client → `plane:<uuid>`, which only matches itself;
+  - a `cl_…` of the list that does not exist → it matches nothing.
+- **Allowed** if the scope is `"*"` or if the canonical key of what is asked is among those of the list. Everything else
+  is denied. In particular:
   - **a client without a Plane project** is permitted by `"*"` or by a list containing its `cl_`;
-  - **un UUID que no es de ningún cliente** nunca permite un `cl_…`, ni al revés;
-  - **dos clientes distintos** nunca comparten clave, así que un permiso sobre A nunca abre B;
-  - **tras un cambio de proyecto** (de P a P2), una lista que nombraba P sigue dando acceso al mismo cliente, y a
-    nadie más.
-- **Implementación de referencia:** `clientAllowed(scope, asked, registry)` en `src/clientes.mjs`, con sus pruebas
-  en `tests/clientes.test.mjs`. El puente de `oiksys.permisos.v1` la usa tal cual o reproduce sus pruebas.
-- `GET /internal/permisos/v1/personas/<id>` sigue dando las listas tal como están guardadas. Un servicio que las
-  use sin `comprobar` las reduce con la misma regla y el registro, y si no puede (registro caído), deniega.
-- La resolución lee el registro en la misma transacción que los permisos. Si no puede, 503: nunca permite por un
-  fallo.
-- Pruebas que debe tener el puente (en la PR de Plataforma): denegación por defecto; pertenencia cruzada (permiso
-  sobre A, pregunta por B, en las cuatro combinaciones UUID y `cl_`); cliente sin vínculo; UUID huérfano; cambio de
-  proyecto P → P2; y `cl_` inexistente, **también con `"*"`**.
+  - **a UUID that is of no client** never permits a `cl_…`, nor the other way round;
+  - **two different clients** never share a key, so a permission on A never opens B;
+  - **after a change of project** (from P to P2), a list that named P still gives access to the same client, and to nobody
+    else.
+- **Reference implementation:** `clientAllowed(scope, asked, registry)` in `src/clientes.mjs`, with its tests in
+  `tests/clientes.test.mjs`. The bridge of `oiksys.permisos.v1` uses it as it is or reproduces its tests.
+- `GET /internal/permisos/v1/personas/<id>` still gives the lists as they are stored. A service that uses them without
+  `comprobar` reduces them with the same rule and the registry, and if it cannot (registry down), it denies.
+- The resolution reads the registry in the same transaction as the permissions. If it cannot, 503: it never permits because
+  of a failure.
+- The tests the bridge must have: denial by default; crossed membership (a permission on A, a question about B, in the
+  four combinations of UUID and `cl_`); a client with no link; an orphan UUID; a change of project P → P2; and a `cl_` that
+  does not exist, **also with `"*"`**.
 
-**`oiksys.identity.v1` no cambia en el tiempo 1.** Sus `clients` siguen siendo los UUID que dice Plane. Un módulo
-que trabaja por `cl_` no deduce permisos de esa lista: pregunta a `oiksys.permisos.v1`, como pide #255 a toda API.
+**`oiksys.identity.v1` does not change in time 1.** Its `clients` are still the UUIDs that Plane gives. A module that works
+by `cl_` does not deduce permissions from that list: it asks `oiksys.permisos.v1`, as every API must (#255).
 
-## Panel de administración
+## Administration panel
 
-Con la sesión de quien administra (`can_manage_roles`), como el resto de `/api/admin/*`. 403 si no administra;
-las escrituras van con `Origin` y `X-CSRF-Token`.
+With the session of whoever administers (`can_manage_roles`), like the rest of `/api/admin/*`. 403 if they do not
+administer; the writes carry `Origin` and `X-CSRF-Token`.
 
-| Ruta | Qué hace |
+| Path | What it does |
 |---|---|
-| `GET /api/admin/client-registry` | La misma respuesta que la lectura de servicio |
-| `POST /api/admin/client-registry` | Alta. Cuerpo `{name, plane_project_id?, reason?}`. 201 con el cliente y `schema_version: "oiksys.client-registry.cliente.v1"` |
-| `PATCH /api/admin/client-registry/{id}` | Cambio. Cuerpo `{version, name?, state?, plane_project_id?, reason?}`; `plane_project_id: null` desvincula. 200 con el cliente y `schema_version: "oiksys.client-registry.cliente.v1"` |
-| `GET /api/admin/client-registry/{id}/plane-links` | Historial del vínculo, del más reciente al más antiguo |
+| `GET /api/admin/client-registry` | The same answer as the read for services |
+| `POST /api/admin/client-registry` | A new client. Body `{name, plane_project_id?, reason?}`. 201 with the client and `schema_version: "oiksys.client-registry.cliente.v1"` |
+| `PATCH /api/admin/client-registry/{id}` | A change. Body `{version, name?, state?, plane_project_id?, reason?}`; `plane_project_id: null` unlinks. 200 with the client and `schema_version: "oiksys.client-registry.cliente.v1"` |
+| `GET /api/admin/client-registry/{id}/plane-links` | History of the link, from the newest to the oldest |
 
 ```json
 { "schema_version": "oiksys.client-registry.links.v1", "client_id": "cl_…", "links": [
@@ -206,69 +204,68 @@ las escrituras van con `Origin` y `X-CSRF-Token`.
   { "link_version": 1, "project_id": "uuid", "from": "…", "to": "…", "actor": {…}, "reason": null } ] }
 ```
 
-Los errores son `{"error": {"code": "…"}}`, más los campos que se indican.
+The errors are `{"error": {"code": "…"}}`, plus the fields named here.
 
-| Respuesta | Cuándo |
+| Answer | When |
 |---|---|
-| 400 `invalid_client` | Nombre vacío, largo o con `@`; estado desconocido; `plane_project_id` que no es UUID; campo desconocido; `PATCH` sin cambios |
-| 404 `not_found` | El ID no existe (o no tiene la forma de un ID de cliente) |
-| 409 `version_conflict` (con `version`) | Alguien cambió el cliente después de la lectura. Se relee; nunca se pisa |
-| 409 `plane_project_taken` (con `client_id`) | Ese proyecto es, o ha sido alguna vez, de otro cliente (ver «La propiedad de un proyecto es para siempre») |
+| 400 `invalid_client` | A name that is empty, long or has `@`; an unknown state; a `plane_project_id` that is not a UUID; an unknown field; a `PATCH` with no changes |
+| 404 `not_found` | The ID does not exist (or does not have the shape of a client ID) |
+| 409 `version_conflict` (with `version`) | Somebody changed the client after the read. Read it again; it never overwrites |
+| 409 `plane_project_taken` (with `client_id`) | That project is, or has ever been, another client's (see «The ownership of a project is for ever») |
 
-`reason` es texto libre opcional (hasta 500 caracteres) que va al historial.
+`reason` is optional free text (up to 500 characters) that goes to the history.
 
-Cada cambio entra en el registro del panel (`oiksys.audit.v1`), de forma aditiva, con `kind: "cliente"` y
-`action` en `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`,
-`plane_unlinked`.
+Each change enters the log of the panel (`oiksys.audit.v1`), additively, with `kind: "cliente"` and `action` among
+`client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked`.
 
-El BFF no comprueba contra Plane que el proyecto exista: el UUID lo elige quien administra. Comprobarlo con la
-API de Plane es una mejora posterior, aditiva.
+The BFF does not check against Plane that the project exists: whoever administers chooses the UUID. Checking it with
+Plane's API is a later, additive improvement.
 
-## Alta inicial
+## First load
 
-Los clientes que ya tiene Anuncios (hoy siete, con `clients.id` = UUID del proyecto de Plane) se dan de alta con
-`src/sembrar-clientes.mjs` (dentro de la ranura del BFF): lee por la entrada estándar una lista `[{plane_project_id, name}]` (sacada de la base `anuncios`
-con una consulta de solo lectura), con modo ensayo por defecto. Es idempotente: si ese proyecto ya es de un cliente
-(en su `plane_history`), no crea otro y avisa si el nombre difiere. Lo ejecuta quien opera la instalación, con el despliegue del BFF.
+The clients that Anuncios already has (with `clients.id` = the UUID of the Plane project) are added with
+`src/sembrar-clientes.mjs`, inside the slot of the BFF: it reads from standard input a list `[{plane_project_id, name}]`
+(taken from the `anuncios` database with a read-only query), and by default it only rehearses. It is idempotent: if that
+project already belongs to a client (in its `plane_history`), it does not create another, and warns if the name differs.
+Whoever operates the installation runs it, with the deployment of the BFF.
 
-## Migración de los consumidores
+## Migration of the consumers
 
-El ID entra en dos tiempos, sin reescribir nunca las claves de los datos que vienen de Analysis.
+The ID comes in at two times, without ever rewriting the keys of the data that come from Analysis.
 
-**Tiempo 1 (este corte).**
+**Time 1.**
 
 - **Anuncios:**
-  - una migración que solo añade `clients.oiksys_client_id` (único, puede ser nulo);
-  - una orden que lo rellena desde el registro: busca la clave interna (el UUID con el que llegaron los datos) en
-    el `plane_history` de cada cliente. Ata los datos al cliente **una vez**: nunca sobrescribe un valor distinto,
-    y si algo no cuadra lo dice, no escribe nada y sale con error;
-  - `oiksys-ads.v1` solo añade: `GET /clients` lleva `oiksys_id`, y las rutas `/clients/{client_id}/…` aceptan
-    también el ID de OikSys. **Las dos formas se resuelven a la clave interna antes de comprobar la autorización**,
-    y la comprobación se hace siempre sobre la clave interna. Un `cl_…` que no está en la base da 404, como un
-    cliente que no se ve;
-  - con base de datos, cada lectura de un cliente atado se confirma con el registro, como dice «La propiedad de un
-    proyecto es para siempre». Se configura con `ANUNCIOS_REGISTRO_URL` y `ANUNCIOS_REGISTRO_CREDENCIAL` (un
-    fichero con la credencial de servicio). Sin ellas, un cliente atado da 503;
-  - `id` sigue siendo el UUID de Plane hasta v2. La clave interna de `clients` y sus claves ajenas **no cambian**:
-    se quedan como clave interna opaca.
-- **CRM (C0b):** guarda el ID de OikSys como clave del cliente desde el primer día. Lee el registro con su
-  credencial de servicio y comprueba cada permiso por `cl_` con el puente de `oiksys.permisos.v1`.
-- **Tableros:** puede seguir con el UUID; pasa a `oiksys_id` cuando quiera, sin cambio de contrato.
+  - a migration that only adds `clients.oiksys_client_id` (unique, may be null);
+  - a command that fills it from the registry: it looks for the internal key (the UUID the data arrived with) in the
+    `plane_history` of each client. It ties the data to the client **once**: it never overwrites a different value, and if
+    something does not match it says so, writes nothing and exits with an error;
+  - `oiksys-ads.v1` only adds: `GET /clients` carries `oiksys_id`, and the paths `/clients/{client_id}/…` accept the
+    OikSys ID too. **Both forms are resolved to the internal key before the authorization is checked**, and the check is
+    always made on the internal key. A `cl_…` that is not in the database gives 404, like a client that cannot be seen;
+  - with a database, each read of a tied client is confirmed with the registry, as «The ownership of a project is for
+    ever» says. It is configured with `ANUNCIOS_REGISTRO_URL` and `ANUNCIOS_REGISTRO_CREDENCIAL` (a file with the service
+    credential). Without them, a tied client gives 503;
+  - `id` is still the Plane UUID until v2. The internal key of `clients` and its foreign keys **do not change**: they stay
+    as an opaque internal key.
+- **CRM:** it keeps the OikSys ID as the key of the client from the first day. It reads the registry with its service
+  credential and checks each permission by `cl_` with the bridge of `oiksys.permisos.v1`.
+- **Tableros:** it may go on with the UUID; it moves to `oiksys_id` when it wants, with no change of contract.
 
-**Orden entre frentes:** el registro (este contrato) entra antes que el puente, y el puente (Plataforma) antes de
-que el CRM sirva datos a personas. Mientras falte el puente, el CRM solo sirve a lectores de servicio (Anuncios),
-y Anuncios aplica antes su propia comprobación de la persona.
+**Order:** the registry (this contract) comes in before the bridge, and the bridge before the CRM serves data to people.
+While the bridge is missing, the CRM only serves readers that are services (Anuncios), and Anuncios first makes its own
+check of the person.
 
-**Tiempo 2 (cortes posteriores, cada uno con su PR).**
+**Time 2 (later steps).**
 
-- `oiksys.permisos.v1` guarda las listas por ID de OikSys (una migración las traduce con `plane_history`), y
-  `oiksys.identity.v1` da sus clientes por este ID (frente Plataforma).
-- La ingesta de Anuncios (`oiksys-ads-ingesta.v1`) resuelve el cliente por el registro, o el gateway manda el
-  ID de OikSys, de forma aditiva.
-- Con eso, Anuncios deja de usar el UUID de Plane como ID: `oiksys_client_id` pasa a obligatorio en otra
-  migración, y `oiksys-ads.v2` sirve el ID de OikSys en `id`. El UUID queda solo en el vínculo.
+- `oiksys.permisos.v1` stores the lists by OikSys ID (a migration translates them with `plane_history`), and
+  `oiksys.identity.v1` gives its clients by this ID.
+- The ingestion of Anuncios (`oiksys-ads-ingesta.v1`) resolves the client through the registry, or the gateway sends the
+  OikSys ID, additively.
+- With that, Anuncios stops using the Plane UUID as an ID: `oiksys_client_id` becomes required in another migration, and
+  `oiksys-ads.v2` serves the OikSys ID in `id`. The UUID stays only in the link.
 
-## Fuera de v1
+## Outside v1
 
-Más de un proyecto de Plane vigente por cliente; anular un vínculo equivocado por API; comprobar el proyecto contra la API de Plane; fusionar clientes;
-cualquier dato de negocio del cliente (cuentas, contactos, contratos), que es de cada módulo.
+More than one current Plane project per client; voiding a wrong link through the API; checking the project against Plane's
+API; merging clients; any business data of the client (accounts, contacts, contracts), which belong to each module.
