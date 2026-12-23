@@ -1,0 +1,35 @@
+# The example company
+
+Everything here is invented. `pnpm start` runs [`server.mjs`](server.mjs): the real server of the portal, with a PostgreSQL that lives in memory, and made-up answers for the applications that are not in this repository. It contacts nobody and keeps nothing.
+
+An **installation** is one folder like this one:
+
+| File | What it says |
+|---|---|
+| `site.json` | The company's name, logo, theme and addresses |
+| `theme.css` | Its colours and type, light and dark. The tests check that the text can be read |
+| `public/` | Its own files: logo and icons in `brand/`, and the recordings of the guides in `guias/video/`, if it has them |
+| `news.json` | The news of the portal |
+| `roles-plugins.json` | Which agent plugins each role gets |
+| `capabilities.json` | What the team's tools may read |
+
+To try your own company, copy the folder, change the files and build with it:
+
+```sh
+cp -R deploy/example ../my-company
+OIKSYS_INSTALLATION_DIR=../my-company pnpm build
+OIKSYS_INSTALLATION_DIR=../my-company pnpm start
+```
+
+## Look at other situations
+
+Add these to any address while it runs; they stay until you change them:
+
+| Address | What you see |
+|---|---|
+| `/__entrar?quien=ana` | The portal as Ana, who works in Paid Media (`dueno`: the owner; `invitado`: a client) |
+| `/__salir` | The sign-in page |
+| `/next/?datos=vacio` | Nothing to do (`muchos`: a lot; `ok`: back to normal) |
+| `/next/?plan=503` | One source that does not answer |
+
+The full list is at the top of [`server.mjs`](server.mjs).

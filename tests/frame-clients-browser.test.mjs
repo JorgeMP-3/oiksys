@@ -1,4 +1,4 @@
-// Client page: synthetic owner reads, both themes/modes, 360 px and print, through plaza's isolated browser.
+// Client page: synthetic owner reads, both themes/modes, 360 px and print, in the pinned browser.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -6,15 +6,16 @@ import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { createPortalServer } from "../src/serve.mjs";
 
+const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const P1 = "11111111-1111-4111-8111-111111111111";
 const dates = { from: "2026-10-01", to: "2026-10-31" };
 const totals = { groups: [{ currency: "EUR", definition_id: "lead", data_origin: "real", period: dates, current: { spend: "1200", leads: 30 }, previous: null }] };
 const crm = { schema: "oiksys-ads.crm.v1", status: "ok", ...dates, spend: { amount: "1200", currency: "EUR", reason: null }, sources: [
   { provider: "walcu", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40", reason: null }, appointment: { value: "120", reason: null }, sale: { value: "600", reason: null } } }] };
 
-test("client page in both themes and modes at 360 px: shared period, real costs, Webs and printable dates", { skip: !process.env.PLAZA_CDP_URL }, async t => {
-  const { chromium } = await import("playwright-core");
-  const dist = await tempDir(t, "client-browser-"), browser = await chromium.connectOverCDP(process.env.PLAZA_CDP_URL);
+test("client page in both themes and modes at 360 px: shared period, real costs, Webs and printable dates", { skip: !browserModule && "needs the pinned browser", timeout: 120_000 }, async t => {
+  const { chromium } = await import(browserModule);
+  const dist = await tempDir(t, "client-browser-"), browser = await chromium.launch({ headless: true });
   await build(dist, { marca: "OikSys" });
   const server = createPortalServer({ dist }); server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });

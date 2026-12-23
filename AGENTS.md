@@ -11,4 +11,10 @@ Decided by Jorge on 2026-12-23.
 - **Talk to Jorge in Spanish.**
 - Pieces coming from `oiksys-app` move to English when they come in. Do not rename technical identifiers that other pieces depend on (`nexo-…`): those are contracts.
 
+## Run and test
+
+- `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm start` open the example company at <http://localhost:4393/>.
+- `pnpm test` runs every test. One file: `node --test --test-global-setup=test-support/tmp.mjs tests/<name>.test.mjs`.
+- Versions, the browser of the tests and the tests with a real PostgreSQL: `README.md`.
+
 The rest of the context is still a draft and has not been approved.

@@ -1,4 +1,4 @@
-// Runs on the pinned browser in plaza's isolated jail. Synthetic reads, no production access.
+// Runs on the pinned browser. Synthetic reads.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -7,9 +7,9 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-const enabled = Boolean(process.env.PLAZA_CDP_URL);
-test("Plan: real-browser switch, deep links, themes and 360px without horizontal scroll", { skip: !enabled, timeout: 120_000 }, async (t) => {
-  const { chromium } = await import("playwright-core");
+const browserModule = process.env.PROFILE_BROWSER_MODULE;
+test("Plan: real-browser switch, deep links, themes and 360px without horizontal scroll", { skip: !browserModule && "needs the pinned browser", timeout: 120_000 }, async (t) => {
+  const { chromium } = await import(browserModule);
   const dist = await tempDir(t, "plan-browser-");
   await build(dist, { marca: "OikSys" });
   const fixture = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url)));
@@ -29,11 +29,11 @@ test("Plan: real-browser switch, deep links, themes and 360px without horizontal
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  const browser = await chromium.connectOverCDP(process.env.PLAZA_CDP_URL);
+  const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   t.after(() => context.close());
-  await context.addInitScript(() => { localStorage.setItem("ok:theme", "ejemplo"); localStorage.setItem("ok:mode", "light"); });
+  await context.addInitScript(() => { localStorage.setItem("ok:theme", "company"); localStorage.setItem("ok:mode", "light"); });
   const page = await context.newPage(), base = `http://127.0.0.1:${server.address().port}`;
   page.on("pageerror", (error) => errors.push(error.message));
   const ready = async () => { await page.locator("[data-ok-plan-board] .ok-card").first().waitFor(); await page.evaluate(() => document.fonts.ready); };

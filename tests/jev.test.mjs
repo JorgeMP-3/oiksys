@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
 import { SettingsStore } from "../src/ajustes.mjs";
 import { JevStore, createJevService, validEstado, ESTADO_SCHEMA, FRESCURA_MS } from "../src/jev.mjs";
 import { PermisosStore, authenticatedService, createPermisosService, parseServices, tokenHash } from "../src/permisos.mjs";
@@ -184,23 +183,4 @@ test("jev: validEstado acepta el documento de ejemplo del contrato", async () =>
   const sample = JSON.parse(/```json\n(\{\n  "schema_version": "oiksys\.jev-estado\.v1"[\s\S]*?)\n```/.exec(text)[1]);
   assert.ok(validEstado(sample, Date.parse(sample.generado_en)));
   assert.ok(JSON.stringify(sample).length < 4096);
-});
-
-test("jev: el proxy solo deja la IP del host, GET de ajustes y PUT de estado", { skip: !process.env.OIKSYS_TEST_CADDY && "falta Caddy para adaptar la configuración" }, () => {
-  const env = { ...process.env }; delete env.OIKSYS_JEV_PRODUCTOR_IP;
-  const adapted = spawnSync(process.env.OIKSYS_TEST_CADDY, ["adapt", "--config", "deploy/proxy/Caddyfile", "--adapter", "caddyfile"], { encoding: "utf8", env });
-  assert.equal(adapted.status, 0, adapted.stderr);
-  const matches = [];
-  const walk = value => {
-    if (!value || typeof value !== "object") return;
-    if (value.match?.some?.(item => item.path?.includes("/internal/jev/v1/*"))) matches.push(value);
-    for (const child of Object.values(value)) walk(child);
-  };
-  walk(JSON.parse(adapted.stdout).apps.http.servers);
-  assert.equal(matches.length, 1);
-  const text = JSON.stringify(matches[0]);
-  assert.match(text, /"remote_ip":\{"ranges":\["0\.0\.0\.0"\]\}/, "por defecto, nadie");
-  assert.match(text, /"max_size":4096/);
-  assert.match(text, /"status_code":405/);
-  assert.match(text, /"Cookie"/);
 });

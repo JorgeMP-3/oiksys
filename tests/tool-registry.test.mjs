@@ -43,7 +43,7 @@ test("a failure after identity insertion leaves no identity or usable bundle", a
   assert.equal(await registry.resolve(bundle.name, bundle.version, bundle.digest), null);
 });
 
-test("concurrent first registrations for one name produce exactly one identity", { skip: !process.env.OIKSYS_TEST_PG_URL }, async t => {
+test("concurrent first registrations for one name produce exactly one identity", { skip: !process.env.OIKSYS_TEST_PG_URL && "requires real Postgres" }, async t => {
   const db = await testDb(t), registry = new ToolRegistry(db);
   const attempts = await Promise.allSettled([registry.register(bundle), registry.register(bundle)]);
   assert.equal(attempts.filter(result => result.status === "fulfilled").length, 1);
@@ -87,7 +87,7 @@ test("schema 20 grants become visible orphans until a verified link moves them",
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_persona WHERE herramienta=$1", [id]))[0].n, 1);
 });
 
-test("legacy linking refuses a reviewed bundle unless it is the active publication", { skip: !process.env.OIKSYS_TEST_PG_URL }, async t => {
+test("legacy linking refuses a reviewed bundle unless it is the active publication", { skip: !process.env.OIKSYS_TEST_PG_URL && "requires real Postgres" }, async t => {
   const { spawnSync } = await import("node:child_process");
   const { join } = await import("node:path");
   const { writeFile } = await import("node:fs/promises");

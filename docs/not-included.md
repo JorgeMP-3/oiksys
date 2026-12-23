@@ -1,0 +1,34 @@
+# What is not here yet
+
+The portal came first. These pieces stayed in the previous repository and come in later, each with its tests.
+
+## Pieces
+
+| Piece | What the portal does without it |
+|---|---|
+| Anuncios, CRM, Tableros, Recepción, agents | Their entries of the menu open «no está disponible». In the example company, the figures the portal reads from Anuncios are invented |
+| MCP connector, devkit and example tool | The gallery shows two stand-in tools |
+| Incidencias (the module) | The page is here; the example company answers for the module |
+| Eventos (the module) | The server's side is here, with the four files of the module its tests use |
+| Equipo (the module's service) | Its page, Administración, is here; the example company answers for the service |
+| Login (IAM), mail, WhatsApp, gateway | The example company signs you in by itself |
+| Proxy, containers, release kits, runbooks | `pnpm start:production` runs the server alone; its settings are read in `src/config.mjs` |
+| Analysis and Grapheus | Retired blocks. Their tests stay skipped, with that reason |
+
+## Of each installation, not of the product
+
+An installation brings its own, in the folder described in [`deploy/example`](../deploy/example/README.md): theme and logo, recordings of the guides, 3D illustrations, notices of its launch, and the script that prepares its agent plugins.
+
+## Tests that wait for their piece
+
+| Test of the previous repository | Waits for |
+|---|---|
+| `incidencias-ui` | Incidencias |
+| `modulos-home-link`, `directorio-anuncios`, `search-client-destination` | Anuncios |
+| `frame-dev-modules`: the reads of the CRM | CRM |
+| `frame-phone-ui`: the wall of Anuncios at 360 px | Anuncios |
+| `eventos-bff`: the two about the proxy; `jev`: the one about the proxy; `bff-config` and `capacidades`: what they checked of the proxy and the containers | Proxy |
+| `eventos-cliente`: going back to the server of schema 19 | An older version of the server |
+| `estudio-native-contract` | A recorded answer of the real Plane |
+| `welcome`: preparing the plugins; `aviso-interfaz-nueva` | The installation they belong to |
+| `equipo-adopcion-sql`, `reception-*`, `crm-*`, `anuncios-*`, `agentes-*`, `kit-*`, `proxy-*`, `postcheck-*` and the other tests of modules and releases | Their module, or the release kits |

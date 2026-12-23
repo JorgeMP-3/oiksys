@@ -1,12 +1,10 @@
-// Lee las releases de GitHub y escribe content/news.json para el build.
+// Lee las releases de GitHub y escribe el news.json de la instalación para el build.
 // Usa `gh` con la sesión de quien construye: el token nunca llega al HTML.
 import { execFile } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
+import { SITE, installationFile } from "./installation.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const run = promisify(execFile);
 
 // Keep release bodies as text. renderMarkdown in render.mjs escapes them before
@@ -56,9 +54,8 @@ export async function fetchNews(site) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const site = JSON.parse(await readFile(join(root, "content/site.json"), "utf8"));
-  const { items, errors } = await fetchNews(site);
+  const { items, errors } = await fetchNews(SITE);
   for (const e of errors) console.error(`aviso: no se pudieron leer las releases de ${e}`);
-  await writeFile(join(root, "content/news.json"), JSON.stringify({ items }, null, 2) + "\n");
-  console.log(`${items.length} noticias en content/news.json`);
+  await writeFile(installationFile("news.json"), JSON.stringify({ items }, null, 2) + "\n");
+  console.log(`${items.length} noticias en ${installationFile("news.json")}`);
 }

@@ -1,7 +1,7 @@
 // The new frame on a phone (360 px wide, touch): Inicio, Mi perfil (Mi vista), Clientes and the module pages, with a
 // lot of data. Nothing makes the page scroll sideways, what a finger presses has the room it needs (44 px; a link
 // inside a sentence is exempt, WCAG 2.5.8), and the top bar is walked with Tab in the order it is drawn, also while
-// the preview line shows. A browser test: it runs in the jail (test-support/ui-in-jail.sh) on the preview harness.
+// the preview line shows. A browser test, on the preview harness.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { rm } from "node:fs/promises";

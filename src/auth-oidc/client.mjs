@@ -1,6 +1,6 @@
 // Cliente OIDC directo del BFF contra el Login de OikSys (Authentik), #153. Código + PKCE S256 + Basic.
 // Como oauth-client.mjs: ningún destino lo decide el navegador ni un documento remoto. No hay discovery:
-// el issuer y las rutas son de configuración; el canje y las claves van por la red interna (lxdbr0).
+// el issuer y las rutas son de configuración; el canje y las claves van por la red interna.
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { INSTALLATION } from "../installation.mjs";
 

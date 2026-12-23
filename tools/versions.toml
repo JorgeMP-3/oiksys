@@ -1,0 +1,27 @@
+# The exact versions OikSys is built, run and tested with. A change here is a change to review.
+# The packages of Node are pinned in package.json and pnpm-lock.yaml; this file adds what they do not install.
+
+[node]
+version = "24.24.0"
+# https://nodejs.org/dist/v24.24.0/SHASUMS256.txt
+sha256_linux_x64 = "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"
+sha256_linux_arm64 = "1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31"
+sha256_macos_pkg = "da6b2823d4f2684b95e1073151cb21f7efa3ecacf03f0f0a7b179fc7f69cc0de"
+
+[pnpm]
+version = "11.4.0"            # the same as "packageManager" in package.json
+
+[packages]                    # the same as package.json
+postgres = "3.4.9"            # the client of PostgreSQL
+pglite = "0.5.10"             # PostgreSQL in WebAssembly: the example company and the tests
+playwright_core = "1.62.1"    # drives the browser of the tests
+
+[browser]
+chromium = "151.0.7922.34"    # installed by playwright-core 1.62.1 (revision 1234); only the tests use it
+
+[postgresql]
+version = "18.4"              # a real server: in production, and for the tests of several connections
+image = "docker.io/library/postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"
+
+[tested_on]
+linux = "Ubuntu 26.04"
