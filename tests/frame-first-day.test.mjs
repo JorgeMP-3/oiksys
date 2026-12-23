@@ -188,7 +188,7 @@ test("Primer día en una página: qué se ve y qué se quita", async (t) => {
     const linked = await opened("report.js", person(), results);
     assert.equal(linked.host.textContent, ES.results.noProjects.join(""));
     assert.equal(linked.form.hidden, true);
-    const projects = await opened("report.js", person({ user: { projects: [{ id: "p1", name: "Grupo Sur Motor" }] } }), results);
+    const projects = await opened("report.js", person({ user: { projects: [{ id: "p1", name: "Grupo Ejemplo Sur" }] } }), results);
     assert.equal(projects.form.hidden, false);
   });
 });

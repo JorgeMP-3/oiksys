@@ -9,6 +9,8 @@ export async function mountPersonalTokens(host, session) {
     host.replaceChildren(title(), el('p', { role: 'status', text: 'Cargando…' }));
     let response;
     try { response = await fetch(api, { credentials: 'same-origin', cache: 'no-store' }); } catch { response = null; }
+    // An answer nobody reads keeps its connection open: it is let go.
+    if (response && !response.ok) response.body?.cancel().catch(() => {});
     if (response?.status === 404) { host.hidden = true; return; }
     host.hidden = false;
     if (!response?.ok) return host.replaceChildren(title(), el('p', { role: 'alert', text: response?.status === 403 ? 'Tu cuenta no tiene acceso.' : 'No se pueden cargar tus accesos ahora.' }));

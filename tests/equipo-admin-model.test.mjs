@@ -13,7 +13,7 @@ const C = "33333333-3333-4333-8333-333333333333", D = "44444444-4444-4444-8444-4
 const roles = { users: [
   { id: A, display_name: "Ana", role: "admin", is_owner: true, is_guest: false, proposal: null },
   { id: B, display_name: "Bea", role: null, is_owner: false, is_guest: false, proposal: { proposed_role: "paid" } },
-  { id: C, display_name: "carla@cliente.es", role: "studio", is_owner: false, is_guest: false },
+  { id: C, display_name: "carla@cliente.test", role: "studio", is_owner: false, is_guest: false },
   { id: D, display_name: "Dani", role: "paid", is_owner: false, is_guest: false },
   { id: G, display_name: "Cliente", role: "client", is_owner: false, is_guest: true },
   { id: "no-es-uuid", display_name: "X", is_owner: false, is_guest: false },
@@ -149,7 +149,7 @@ test("bajas: solo muestra intenciones abiertas y distingue cierre y resultado in
 test("clientes (oiksys.clients.v1, #205): aparte, sin correos y por nombre; sus ajustes, solo en su pestaña", async () => {
   const { parseConfig } = await import("../modulos/equipo/web/panel-model.js");
   assert.deepEqual(parseClients({ schema_version: "oiksys.clients.v1", clients: [
-    { id: C, display_name: "Zeta Motor" }, { id: A, display_name: "ana@cliente.es" }, { id: ["x"], display_name: "X" }] }),
+    { id: C, display_name: "Zeta Motor" }, { id: A, display_name: "ana@cliente.test" }, { id: ["x"], display_name: "X" }] }),
   [{ id: A, name: "Sin nombre" }, { id: C, name: "Zeta Motor" }]);
   assert.throws(() => parseClients({ schema_version: "oiksys.people.v1", clients: [] }));
   const config = { schema_version: "oiksys.config.v1", version: 2, can_edit: true, settings: [
@@ -180,7 +180,7 @@ test("clientes (R3 de cx4, #235): guardar la puerta solo afirma con un 200 y su 
 
 test("registro (oiksys.audit.v1, oiksys#137): lo mal formado no sale, sin correos, y cada entrada dice quién hizo qué", () => {
   assert.throws(() => parseAudit({ schema_version: "oiksys.clients.v1", entries: [] }));
-  const ana = { id: A, display_name: "Ana" }, bea = { id: B, display_name: "bea@cliente.es" };
+  const ana = { id: A, display_name: "Ana" }, bea = { id: B, display_name: "bea@cliente.test" };
   const { entries, next } = parseAudit({ schema_version: "oiksys.audit.v1", next: "1:rol:2", entries: [
     { at: 3, kind: "rol", action: "role_confirmed", actor: ana, target: bea, before: null, after: "admin" },
     { at: 2, kind: "ajuste", action: "setting_changed", actor: ana, target: null, key: "administran.roles", before: ["admin"], after: ["admin", "paid"] },

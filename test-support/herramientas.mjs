@@ -68,10 +68,10 @@ export function fotoCatalogo() {
 
 // El BFF de verdad, con Postgres en WASM; Plane (/nexo/me), sintético.
 // `raiz`: otra carpeta de herramientas ya publicadas (p. ej., por el kit); `catalogo`: otra foto del catálogo.
-export async function bff(t, { herramientas = true, permiso, construir = false, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null } = {}) {
-  const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = join(directorio, "dist");
+export async function bff(t, { herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null } = {}) {
+  const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = built ?? join(directorio, "dist");
   if (!otraRaiz) await mkdir(raiz);
-  if (construir) await build(dist, marca ? { marca } : {}); else await mkdir(dist);
+  if (construir) await build(dist, marca ? { marca } : {}); else if (!built) await mkdir(dist);
   const tokens = new Map(), roles = { [ANA]: 15, [BEA]: 15, [GUEST]: 5, [OWNER]: 20 };
   const db = await testDb(t);
   fixtureRegistries.set(raiz, db);
@@ -93,12 +93,12 @@ export async function bff(t, { herramientas = true, permiso, construir = false, 
       if (planeFetch && ["/nexo/estudio?", "/nexo/resultados?"].some(path => String(url).startsWith(INTERNAL_ORIGIN + path))) return planeFetch(url, options);
       if (url !== INTERNAL_ORIGIN + "/nexo/me?workspace=demo") return new Response("{}", { status: 503 });
       const id = tokens.get(options.headers.authorization.slice(7));
-      return Response.json({ schema_version: "nexo-me.v1", user: { id, display_name: "Persona" }, workspace: { slug: "demo", role: roles[id] }, projects: [] });
+      return Response.json({ schema_version: "nexo-me.v1", user: { id, display_name: names[id] ?? "Persona" }, workspace: { slug: "demo", role: roles[id] }, projects: [] });
     },
   });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); });
-  for (const [id, is_guest] of [[OWNER, false], [ANA, false], [BEA, false], [GUEST, true]]) await server.roleStore.seen({ id, display_name: "Persona", is_guest });
+  for (const [id, is_guest] of [[OWNER, false], [ANA, false], [BEA, false], [GUEST, true]]) await server.roleStore.seen({ id, display_name: names[id] ?? "Persona", is_guest });
   for (const id of [ANA, BEA]) await server.db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [id, OWNER]);
   const base = `http://127.0.0.1:${server.address().port}`;
   async function sesion(id) {

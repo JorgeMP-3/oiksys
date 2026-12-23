@@ -78,7 +78,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
           { id: CL_ARCHIVED, name: "Archived client", state: "archived" }] }
       : { error: { code: "unavailable" } } });
     if (url.pathname === "/api/admin/clients") return route.fulfill({ json: { schema_version: "oiksys.clients.v1", clients: [
-      { id: "00000000-0000-4000-8000-000000000009", display_name: "Talleres Manzanos" }] } });
+      { id: "00000000-0000-4000-8000-000000000009", display_name: "Talleres Ejemplo" }] } });
     if (url.pathname === "/api/admin/config" && method === "PUT") {
       state.config = route.request().postDataJSON();
       if (state.configWrite) return state.configWrite(route);
@@ -207,7 +207,7 @@ test("panel (#205): pestañas y altas y bajas; una escritura incierta deja el bl
   await p.getByRole("tab", { name: "Clientes" }).click();
   const clientes = p.locator("[data-clients]");
   await clientes.getByText(/«Dar de baja» en «Altas y bajas» cierra ya las sesiones del login de /).waitFor();
-  await clientes.getByRole("row", { name: /Talleres Manzanos/ }).waitFor();
+  await clientes.getByRole("row", { name: /Talleres Ejemplo/ }).waitFor();
   if (captures) await p.screenshot({ path: join(captures, "clientes-1280-claro.png"), fullPage: true });
   await clientes.getByLabel("Los clientes pueden entrar").uncheck();
   await clientes.getByRole("button", { name: "Guardar" }).click();

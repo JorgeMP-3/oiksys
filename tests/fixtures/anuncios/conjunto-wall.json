@@ -17,7 +17,7 @@
    {
     "id": "5e0c0000-0000-4000-8000-000000000002",
     "oiksys_id": null,
-    "name": "Grupo Sur Motor (sintético)",
+    "name": "Grupo Ejemplo Sur (sintético)",
     "count": 2
    }
   ],
@@ -82,7 +82,7 @@
     "id": "5e0a0000-0000-4000-8000-000000000021",
     "provider": "meta",
     "external_account_id": "act_900000021",
-    "name": "Sur Motor · Flotas",
+    "name": "Ejemplo Sur · Flotas",
     "currency": "EUR",
     "timezone": "Europe/Madrid",
     "client_id": "5e0c0000-0000-4000-8000-000000000002"
@@ -91,7 +91,7 @@
     "id": "5e0a0000-0000-4000-8000-000000000022",
     "provider": "meta",
     "external_account_id": "act_900000022",
-    "name": "Sur Motor · Importación USD",
+    "name": "Ejemplo Sur · Importación USD",
     "currency": "USD",
     "timezone": "Europe/Madrid",
     "client_id": "5e0c0000-0000-4000-8000-000000000002"

@@ -6,6 +6,8 @@ let requestGeneration = 0;
 export async function canOpenAgents(fetcher = fetch) {
   try {
     const response = await fetcher("/api/agentes/v2/catalogue", { credentials: "same-origin", cache: "no-store" });
+    // An answer nobody reads keeps its connection open: it is let go.
+    if (!response.ok) response.body?.cancel().catch(() => {});
     if (!response.ok) return false;
     const data = await response.json();
     if (!data || typeof data.actions !== "object" || data.actions === null ||

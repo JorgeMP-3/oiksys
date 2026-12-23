@@ -16,7 +16,7 @@ const copyIcon = (x, y) => `<g class="v-icon"><rect x="${x + 3}" y="${y}" width=
 const keyIcon = (cx, cy) => `<g class="v-key"><circle cx="${n(cx - 2.6)}" cy="${cy}" r="2.3"/><path d="M${n(cx - 0.3)} ${cy}h5m-1.6 0v2.4"/></g>`;
 
 // La colección: accesos de los concesionarios. El segundo es el que se rellena.
-const ROWS = [["G", "Google Ads", 62], ["M", "Meta Business", 52], ["W", "Web Neocar", 70], ["C", "CRM Ribera", 46]];
+const ROWS = [["G", "Google Ads", 62], ["M", "Meta Business", 52], ["W", "Web Autodemo", 70], ["C", "CRM Ejemplo", 46]];
 const ACTIVE = 1, X = 28, Y = 36, WW = 262, WH = 232, ROW0 = 116, RH = 36;
 
 function row([letter, name, user], i) {

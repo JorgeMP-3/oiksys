@@ -37,9 +37,9 @@ test("Planificador: marca, modelo y concesionario, mes anterior al lado, efecto 
     assert.deepEqual(await view.locator("[data-planner-brands] .ox-chip").evaluateAll(n=>n.map(b=>b.firstChild.textContent)),["Volkswagen","SEAT","Sin ficha de oferta"]);
     const polo=view.locator(".pl-model").first();
     assert.equal(await polo.locator(".ox-card-t").textContent(),"Polo");
-    assert.deepEqual(await polo.locator(".pl-dealer > b").allTextContents(),["Ribera Hermanos","Cardelta"]);
+    assert.deepEqual(await polo.locator(".pl-dealer > b").allTextContents(),["Prueba Hermanos","Motordemo"]);
     assert.match(await polo.locator(".pl-cell.is-prev").first().textContent(),/Sigue en noviembre.*Anuncios pausados/s);
-    assert.equal(await polo.locator(".pl-decision a").first().getAttribute("href"),"https://plane.oiksys.example/ejemplo/browse/RIBERAH-412/");
+    assert.equal(await polo.locator(".pl-decision a").first().getAttribute("href"),"https://plane.oiksys.example/ejemplo/browse/PRUEBAH-412/");
     assert.match(await view.locator("[data-planner-kpis]").textContent(),/Inversión en noviembre/);
     assert.match(await view.locator("[data-planner-cycles]").textContent(),/Brisa Motor/);
     await view.locator("[data-planner-shows] .ox-chip",{hasText:"Con alertas"}).click();

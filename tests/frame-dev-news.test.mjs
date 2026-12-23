@@ -1,9 +1,9 @@
-// The synthetic news of the preview harness (test-support/frame-dev-news.mjs): the items have the shape the build
+// The synthetic news of the preview harness (deploy/example/news-preview.mjs): the items have the shape the build
 // reads from content/news.json, and they reach the served page through newsPage(), in its <main> and nowhere else.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { NEWS_MODES, withNews } from "../test-support/frame-dev-news.mjs";
+import { NEWS_MODES, withNews } from "../deploy/example/news-preview.mjs";
 
 const PAGE = '<!doctype html><html><head><title>Noticias · OikSys</title></head><body class="ok"><div class="ok-main"><div class="ok-top">bar</div>\n<main class="ok-sheet" id="ok-main">\n<div class="ok-state"><b>empty</b></div>\n</main>\n</div><script src="/x.js?v=1"></script></body></html>';
 

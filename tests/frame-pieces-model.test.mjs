@@ -9,9 +9,9 @@ import { COLUMNS, SECTION, SOURCE, addPage, cardOf, columnOfPhase, emptyList, fi
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const labels = { ...ES.dept.labels, ...ES.dept.studio.labels };
 const link = (href) => (typeof href === "string" && href.startsWith("/demo/") ? "https://plane.example" + href : null);
-const context = { today: "2026-11-17", link, labels, projects: [{ id: uuid(900), name: "Ribera Motor", identifier: "RIB" }] };
-const work = (n, name = `Pieza ${n}`) => ({ id: uuid(n), key: `RIB-${n}`, name, href: `/demo/browse/RIB-${n}/` });
-const pending = (n, phase, extra = {}) => ({ work_item: work(n), project: { id: uuid(900), identifier: "RIB" }, kind: "design", phase, assignees: [], due_date: null, ...extra });
+const context = { today: "2026-11-17", link, labels, projects: [{ id: uuid(900), name: "Prueba Motor", identifier: "PRU" }] };
+const work = (n, name = `Pieza ${n}`) => ({ id: uuid(n), key: `PRU-${n}`, name, href: `/demo/browse/PRU-${n}/` });
+const pending = (n, phase, extra = {}) => ({ work_item: work(n), project: { id: uuid(900), identifier: "PRU" }, kind: "design", phase, assignees: [], due_date: null, ...extra });
 const whole = (rows, cursor = null) => addPage(emptyList(), rows, cursor);
 const flow = (lists) => Object.fromEntries(flowOf(lists, context).map((column) => [column.key, column]));
 
@@ -27,7 +27,7 @@ test("cada pieza va a su columna, y la que espera revisión no se repite en curs
   const lists = {
     pending: whole([pending(1, "briefing"), pending(2, "needs_information"), pending(3, "ready_for_design"), pending(4, "producing"), pending(5, "needs_attention"), pending(6, "producing")]),
     // La pieza 6 espera revisión: Plane la da también en `pending` como «producing».
-    review: whole([{ work_item: work(6), what: "proposal", since: "2026-11-10T09:00:00+00:00", reviewers: [{ id: uuid(70), display_name: "Carlos" }], href: "/demo/browse/RIB-6/" }]),
+    review: whole([{ work_item: work(6), what: "proposal", since: "2026-11-10T09:00:00+00:00", reviewers: [{ id: uuid(70), display_name: "Carlos" }], href: "/demo/browse/PRU-6/" }]),
     approved: whole({ items: [{ work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", formats: ["1080x1080", "1080x1920"] }] }),
   };
   const columns = flowOf(lists, context);
@@ -82,7 +82,7 @@ test("una página más se suma a la lista sin repetir piezas; si no llega, lo qu
 test("la tarjeta: nombre, cliente, tipo, quién la lleva y la fecha, con el retraso dicho en palabras", () => {
   const item = pending(1, "needs_information", { kind: "video", due_date: "2026-11-14", assignees: [{ id: uuid(50), display_name: "Ana" }, { id: uuid(51), display_name: "Bea" }] });
   const card = cardOf("todo", item, context);
-  assert.deepEqual([card.name, card.href, card.client, card.kind, card.step, card.who], ["Pieza 1", "https://plane.example/demo/browse/RIB-1/", "Ribera Motor", "Vídeo", "Falta información", "La lleva: Ana, Bea"]);
+  assert.deepEqual([card.name, card.href, card.client, card.kind, card.step, card.who], ["Pieza 1", "https://plane.example/demo/browse/PRU-1/", "Prueba Motor", "Vídeo", "Falta información", "La lleva: Ana, Bea"]);
   assert.deepEqual(card.due, { iso: "2026-11-14", late: true, text: "Con retraso: vencía el 14 nov 2026" });
   // Hoy no es retraso, y mañana tampoco.
   assert.deepEqual(cardOf("doing", { ...item, due_date: "2026-11-17" }, context).due, { iso: "2026-11-17", late: false, text: "Entrega: 17 nov 2026" });
@@ -97,13 +97,13 @@ test("la tarjeta: nombre, cliente, tipo, quién la lleva y la fecha, con el retr
 
 test("en revisión y aprobadas: lo que su lectura trae, y de la pieza lo que `pending` ya dijo", () => {
   const piece = pending(6, "producing", { kind: "video", due_date: "2026-11-01", assignees: [{ id: uuid(50), display_name: "Ana" }] });
-  const row = { work_item: work(6), what: "final_package", since: "2026-11-10T09:00:00+00:00", reviewers: [{ id: uuid(70), display_name: "Carlos" }], href: "/demo/browse/RIB-6/" };
+  const row = { work_item: work(6), what: "final_package", since: "2026-11-10T09:00:00+00:00", reviewers: [{ id: uuid(70), display_name: "Carlos" }], href: "/demo/browse/PRU-6/" };
   const review = cardOf("review", row, { ...context, piece });
-  assert.deepEqual([review.client, review.kind, review.step, review.who, review.reviewers], ["Ribera Motor", "Vídeo", "Paquete final", "La lleva: Ana", "Revisan: Carlos"]);
+  assert.deepEqual([review.client, review.kind, review.step, review.who, review.reviewers], ["Prueba Motor", "Vídeo", "Paquete final", "La lleva: Ana", "Revisan: Carlos"]);
   assert.deepEqual([review.due.late, review.since], [true, { iso: "2026-11-10", text: "En revisión desde el 10 nov 2026" }]);
   // Sin la pieza a mano, la tarjeta no inventa tipo, persona ni fecha.
   const alone = cardOf("review", row, context);
-  assert.deepEqual([alone.kind, alone.who, alone.due, alone.client], [null, null, null, "Ribera Motor"]);
+  assert.deepEqual([alone.kind, alone.who, alone.due, alone.client], [null, null, null, "Prueba Motor"]);
   // flowOf le da la pieza a la tarjeta de revisión.
   assert.equal(flowOf({ pending: whole([piece]), review: whole([row]), approved: null }, context)[2].cards[0].who, "La lleva: Ana");
   const approved = cardOf("approved", { work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", formats: ["1080x1080", "1080x1920"] }, context);

@@ -676,12 +676,12 @@ test("las listas de un departamento: lo que falta no es vacío, y cada fila dice
   for (const [status, kind] of [[401, "ended"], [403, "denied"], [500, "down"], [undefined, "down"]]) assert.equal(sectionFailure({ status }), kind);
 
   const labels = ES.dept.labels, link = (href) => (typeof href === "string" && href.startsWith("/demo/") ? "https://plane.example" + href : null);
-  const piece = rowOf("ready", { work_item: { name: "VN Polo", href: "/demo/browse/A-1/" }, project: { identifier: "RIB" }, due_date: "2026-11-14", phase: "producing", kind: "video",
+  const piece = rowOf("ready", { work_item: { name: "VN Polo", href: "/demo/browse/A-1/" }, project: { identifier: "PRU" }, due_date: "2026-11-14", phase: "producing", kind: "video",
     assignees: [{ display_name: "Ana" }, { display_name: "Bea" }], reviewers: [{ display_name: "Carlos" }], delivery: { href: "/demo/browse/A-1/entrega" } }, link, labels);
   assert.equal(piece.name, "VN Polo");
   assert.equal(piece.href, "https://plane.example/demo/browse/A-1/");
   assert.equal(piece.date.iso, "2026-11-14");
-  assert.deepEqual(piece.facts, ["RIB", "En producción", "Vídeo", "Ana, Bea", "Revisan: Carlos"]);
+  assert.deepEqual(piece.facts, ["PRU", "En producción", "Vídeo", "Ana, Bea", "Revisan: Carlos"]);
   assert.equal(piece.delivery, "https://plane.example/demo/browse/A-1/entrega");
   assert.deepEqual([piece.verdict, piece.metrics, piece.offer], [null, [], null]);
   // Un enlace que no es del Plane de la instalación no se enlaza, y sin nombre se dice.
@@ -689,8 +689,8 @@ test("las listas de un departamento: lo que falta no es vacío, y cada fila dice
   assert.deepEqual([loose.name, loose.href, loose.facts], ["Sin título", null, ["Trabajo abierto", "Revisión"]]);
 
   // Las cifras de una estadística van con su periodo y su moneda; sin lectura se dice, no vale cero.
-  const stat = rowOf("stats", { project: { name: "Ribera", identifier: "RIB" }, period: { from: "2026-10-01", to: "2026-10-31" }, currency: "EUR", spend: "1174.00", impressions: 108008, ctr: null, leads: 0 }, link, labels);
-  assert.equal(stat.name, "Ribera");
+  const stat = rowOf("stats", { project: { name: "Prueba", identifier: "PRU" }, period: { from: "2026-10-01", to: "2026-10-31" }, currency: "EUR", spend: "1174.00", impressions: 108008, ctr: null, leads: 0 }, link, labels);
+  assert.equal(stat.name, "Prueba");
   assert.equal(stat.metrics.length, 1);
   assert.equal(stat.metrics[0].currency, "EUR");
   assert.deepEqual(stat.metrics[0].values.map(([label]) => label), ["Inversión", "Impresiones", "CTR", "Leads"]);

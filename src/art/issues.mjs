@@ -22,7 +22,7 @@ const FX = 28, FY = 44, FW = 178, FH = 214, IX = FX + 14, IW = FW - 28;
 const form = `<g class="i-form" ${shadow("issues")}>${card(FX, FY, FW, FH, "", 12)}
   <text class="a-text" x="${IX}" y="${FY + 26}">Nueva incidencia</text>
   <g class="i-select"><rect class="i-field" x="${IX}" y="84" width="${IW}" height="26" rx="7"/><rect class="i-proj" x="${IX + 10}" y="93" width="8" height="8" rx="2.5"/>
-    <text class="a-text a-text-sm" x="${IX + 24}" y="100.8">Web Grupo Ribera</text><path class="i-chev" d="M${IX + IW - 17} 95l3.5 3.5 3.5-3.5"/></g>
+    <text class="a-text a-text-sm" x="${IX + 24}" y="100.8">Web Grupo Ejemplo</text><path class="i-chev" d="M${IX + IW - 17} 95l3.5 3.5 3.5-3.5"/></g>
   <rect class="i-field" x="${IX}" y="118" width="${IW}" height="26" rx="7"/>
   <text class="a-text a-text-sm i-typed" x="${IX + 10}" y="134.8" clip-path="url(#art-issues-typing)">Banner del Tiguan</text>
   <rect class="i-field" x="${IX}" y="152" width="${IW}" height="56" rx="7"/>

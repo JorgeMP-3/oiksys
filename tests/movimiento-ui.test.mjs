@@ -32,7 +32,7 @@ test("Inicio: entrada escalonada, cifras que cuentan y nada en bucle", { skip: !
     await page.route("**/api/profile", r => r.fulfill({ json: { csrf_token: "c", profile: null } }));
     await page.route("**/api/anuncios/v1/**", r => {
       const path = new URL(r.request().url()).pathname;
-      if (path.endsWith("/clients")) return r.fulfill({ json: { clients: [{ id: "a", name: "Grupo Ribera", wall_enabled: true }, { id: "b", name: "Neocar", wall_enabled: true }] } });
+      if (path.endsWith("/clients")) return r.fulfill({ json: { clients: [{ id: "a", name: "Grupo Ejemplo", wall_enabled: true }, { id: "b", name: "Autodemo", wall_enabled: true }] } });
       return r.fulfill({ json: { groups: [path.includes("/a/") ? group(42150.5, 9120) : group(20784, 4184)] } });
     });
     return { page, errors };

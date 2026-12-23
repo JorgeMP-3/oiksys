@@ -404,7 +404,7 @@ body.ox {
    controles, a la misma altura (--ox-h). */
 .ox-filters { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ox-sp-2); padding: var(--ox-sp-3) 0; background: var(--ox-bg); }
 
-/* Selector con etiqueta dentro: «Cliente  Grupo Ribera ⌄». La etiqueta, apagada; el valor, en tinta. */
+/* Selector con etiqueta dentro: «Cliente  Grupo Ejemplo ⌄». La etiqueta, apagada; el valor, en tinta. */
 .ox-sel { position: relative; display: inline-flex; align-items: center; height: var(--ox-h); padding-left: 10px; border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-m); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
 .ox-sel:hover { border-color: var(--ox-fg-3); }
 .ox-sel:focus-within { outline: 2px solid var(--ox-focus); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ox-focus-halo); }

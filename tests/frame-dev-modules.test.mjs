@@ -1,5 +1,5 @@
-// The preview harness (test-support/frame-dev.mjs) answers the module reads of Administración and of the CRM with
-// synthetic data in the shapes of the modules' APIs, with an empty and a failing mode each, and serves the team's
+// The preview harness (test-support/frame-dev.mjs) answers the module reads of Administración with
+// synthetic data in the shapes of its API, with an empty and a failing mode each, and serves the team's
 // tools through its real BFF.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -12,7 +12,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("la vista previa responde las lecturas de /equipo/ y /crm/ con la forma de sus APIs, y sirve las herramientas del equipo como el BFF", async (t) => {
+test("la vista previa responde las lecturas de /equipo/ con la forma de su API, y sirve las herramientas del equipo como el BFF", async (t) => {
   const port = await new Promise((resolve) => { const probe = createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
   const tmp = await tempDir(t, "frame-dev-");
   const child = spawn(process.execPath, ["--import", "./test-support/tmp.mjs", "test-support/frame-dev.mjs", String(port)], { cwd: root, stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, TMPDIR: tmp } });
@@ -23,28 +23,6 @@ test("la vista previa responde las lecturas de /equipo/ y /crm/ con la forma de 
   const entered = await fetch(base + "/__entrar?quien=dueno", { redirect: "manual" });
   const cookie = entered.headers.getSetCookie().map((line) => line.split(";")[0]).join("; ");
   const get = async (path) => { const answer = await fetch(base + path, { headers: { cookie } }); return [answer.status, await answer.json()]; };
-
-  // The CRM: GET /api/crm/v1/clients, the schema the module answers and the fields its page reads.
-  const [status, crm] = await get("/api/crm/v1/clients?crm=ok");
-  assert.equal(status, 200);
-  assert.equal(crm.schema, "oiksys-crm.sources.v1");
-  assert.ok(crm.clients.length >= 4 && crm.sources.length >= 4 && crm.denied_clients > 0);
-  const states = new Set(crm.clients.map((client) => client.client_state));
-  assert.deepEqual([...states].sort(), ["active", "archived"]);
-  assert.ok(crm.clients.some((client) => client.sources_total === 0), "un cliente sin fuente");
-  assert.ok(crm.clients.some((client) => client.sources_without_data.length > 0), "una fuente sin datos todavía");
-  for (const client of crm.clients) assert.match(client.client_id, /^cl_[0-9a-z]{26}$/);
-  for (const source of crm.sources) {
-    assert.ok(crm.clients.some((client) => client.client_id === source.client_id && client.client_name === source.client_name), source.source_id);
-    assert.deepEqual(Object.keys(source).sort(), ["appointments_observed", "appointments_provisional", "client_id", "client_name", "client_state", "leads_observed", "observed_at", "provider", "sales_observed", "sales_provisional", "source_id", "source_name"]);
-    assert.ok(!Number.isNaN(Date.parse(source.observed_at)));
-  }
-  assert.deepEqual(await get("/api/crm/v1/clients?crm=vacio"), [200, { schema: "oiksys-crm.sources.v1", sources: [], clients: [], denied_clients: 0 }]);
-  assert.deepEqual(await get("/api/crm/v1/clients?crm=403"), [403, { error: { code: "forbidden" } }]);
-  assert.deepEqual(await get("/api/crm/v1/clients?crm=503"), [503, { error: { code: "module_unavailable" } }]);
-  // The mode stays until it is changed, as the other modes of the harness do.
-  assert.equal((await get("/api/crm/v1/clients"))[0], 503);
-  assert.equal((await get("/api/crm/v1/clients?crm=ok"))[0], 200);
 
   // Administración: Plane's side of Personas, crossed with the people of the harness's own BFF.
   const ours = (await get("/api/admin/people"))[1].users;
@@ -99,6 +77,6 @@ test("la vista previa responde las lecturas de /equipo/ y /crm/ con la forma de 
 
   // The shapes are the modules': the names the harness answers with are the ones their code writes.
   const grep = async (dir, word) => { const { execFile } = await import("node:child_process"); return new Promise((resolve) => execFile("grep", ["-rlF", word, join(root, dir), "--include=*.mjs", "--include=*.js", "--include=*.jsx", "--include=*.ts", "--include=*.tsx", "--exclude-dir=node_modules", "--exclude-dir=app"], (error, out) => resolve(out.trim()))); };
-  for (const [dir, word] of [["modulos/crm", "oiksys-crm.sources.v1"], ["modulos/crm", "sources_without_data"], ["modulos/crm", "denied_clients"], ["modulos/equipo", "oiksys-team.personas.v1"], ["modulos/equipo", "oiksys-team.bajas.v1"], ["modulos/equipo", "plane_unavailable"]])
+  for (const [dir, word] of [["modulos/equipo", "oiksys-team.personas.v1"], ["modulos/equipo", "oiksys-team.bajas.v1"], ["modulos/equipo", "plane_unavailable"]])
     assert.notEqual(await grep(dir, word), "", `${word} no está en ${dir}`);
 });

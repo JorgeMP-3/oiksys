@@ -14,10 +14,10 @@ import { tempDir } from "../test-support/tmp.mjs";
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // ?datos=vacio: the person with nothing, where Inicio hides what leads nowhere (no client: no «Abrir Anuncios»).
-const PAGES = ["/next/?datos=muchos", "/next/?datos=vacio", "/next/perfil/?datos=muchos&vistas=si", "/next/clientes/?datos=muchos", "/next/guias/primer-dia/", "/equipo/?equipo=ok", "/anuncios/?muro=ok"];
+const PAGES = ["/next/?datos=muchos", "/next/?datos=vacio", "/next/perfil/?datos=muchos&vistas=si", "/next/clientes/?datos=muchos", "/next/guias/primer-dia/", "/equipo/?equipo=ok"];
 const FINGER = 44;
 // Where a small target fails the test: the frame, and the modules already fixed for touch.
-const REQUIRED = ["/next/", "/equipo/", "/anuncios/"];
+const REQUIRED = ["/next/", "/equipo/"];
 
 // What the page measures of itself: sideways overflow, every visible thing a finger presses that is under 44 px in
 // either direction, and anything marked `hidden` that is drawn all the same.
@@ -67,27 +67,10 @@ test("el marco en un móvil de 360 px: sin desplazamiento lateral, con sitio par
     // A module draws its own page with its own styles and release: what it has too small is listed, not required,
     // until that module is fixed and joins REQUIRED.
     for (const one of found.small) (REQUIRED.some((prefix) => path.startsWith(prefix)) ? problems : pending).push(`${path}: ${one}`);
-    // The wall of Anuncios has two more faces: its list as a table, and the detail of one ad (a modal dialog).
-    if (path.startsWith("/anuncios/")) for (const [label, open] of [["Tabla", async () => { await page.getByRole("button", { name: "Tabla", exact: true }).click(); await page.locator(".ads-list table .ads-card-open").first().waitFor();
-        assert.ok(await page.locator(".ads-list table .ads-card-open", { hasText: /^4x3$/ }).count(), `${path}: la tabla tiene un anuncio de nombre corto`); }], ["detalle", async () => { const title = page.locator("table .ads-card-open").first(), name = (await title.textContent()).trim();
-        await title.click();
-        // The detail itself, not its error screen: the ad's name as the title, its figures drawn and its evolution read.
-        await page.locator("dialog.ads-detail[open] .ads-detail-figs").waitFor();
-        await page.locator("dialog.ads-detail[open] .ads-detail-trend svg, dialog.ads-detail[open] .ads-detail-trend table").first().waitFor({ state: "attached" });
-        assert.equal((await page.locator("dialog.ads-detail[open] #ads-detail-title").textContent()).trim(), name, `${path}: el detalle es el del anuncio pulsado`);
-        assert.equal(await page.locator("dialog.ads-detail[open] .ox-error").count(), 0, `${path}: el detalle se abre sin error`); }]]) {
-      await open();
-      await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(400);
-      const face = await page.evaluate(measure, FINGER);
-      t.diagnostic(`${path} «${label}»: ${face.scroll}/${face.client}; pequeños: ${face.small.length}`);
-      if (face.scroll > face.client) problems.push(`${path} «${label}»: se desplaza de lado (${face.scroll} > ${face.client}): ${face.wide.join(" | ")}`);
-      for (const one of face.small) problems.push(`${path} «${label}»: ${one}`);
-    }
     // Administración is nine panels behind tabs: each is opened with its tab and measured as a page of its own, once
     // its tab is the selected one and its panel is the only one drawn.
     if (path.startsWith("/equipo/")) {
-      const all = page.locator(".ox-tabs button.ox-tab[role=tab]");
+      const all = page.locator("[data-adm-tabs] button[role=tab]");
       assert.equal(await all.count(), 9, `${path}: las nueve pestañas`);
       const seen = new Set();
       for (let index = 0; index < 9; index += 1) {

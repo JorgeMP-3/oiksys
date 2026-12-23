@@ -15,7 +15,7 @@ const UID = "00000000-0000-4000-8000-000000000001";
 const user = { id: UID, display_name: "Marta Gil", role: "admin", is_owner: true, is_guest: false, can_manage_roles: true, projects: [] };
 const group = (spend, leads) => ({ currency: "EUR", definition_id: "leads", data_origin: "meta", current: { spend: spend.toFixed(2), leads }, previous: { spend: (spend * 0.9).toFixed(2), leads: Math.round(leads * 0.8) }, change: { leads_percent: "25.00" } });
 // Nombres largos a propósito: la tabla de Paid Media de Inicio se recortaba a 390 (html con overflow-x: clip).
-const clientes = [{ id: "a", name: "Concesionario Norte Motor Volkswagen (sintético)", wall_enabled: true }, { id: "b", name: "Neocar", wall_enabled: true }];
+const clientes = [{ id: "a", name: "Concesionario Norte Motor Volkswagen (sintético)", wall_enabled: true }, { id: "b", name: "Autodemo", wall_enabled: true }];
 
 // [vista, ruta, sección activa en la barra]
 const VISTAS = [

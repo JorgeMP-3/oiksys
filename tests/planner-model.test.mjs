@@ -15,55 +15,55 @@ test("marca, modelo y concesionario salen de la ficha y del proyecto; sin ficha 
   const brands = board(value);
   assert.deepEqual(brands.map((b) => b.name), ["Volkswagen", "SEAT", NO_BRAND]);
   const polo = brands[0].models.find((m) => m.name === "Polo");
-  assert.deepEqual(polo.dealers.map((d) => d.project.name), ["Ribera Hermanos", "Cardelta"]);
-  const ribera = polo.dealers[0];
-  assert.deepEqual(ribera.current.map((r) => r.work_item.key), ["RIBERAH-412"]);
-  assert.deepEqual(ribera.previous.map((r) => r.work_item.key), ["RIBERAH-377", "RIBERAH-380"]);
+  assert.deepEqual(polo.dealers.map((d) => d.project.name), ["Prueba Hermanos", "Motordemo"]);
+  const prueba = polo.dealers[0];
+  assert.deepEqual(prueba.current.map((r) => r.work_item.key), ["PRUEBAH-412"]);
+  assert.deepEqual(prueba.previous.map((r) => r.work_item.key), ["PRUEBAH-377", "PRUEBAH-380"]);
   // El modelo con más gasto del mes va primero dentro de la marca.
   assert.equal(brands[0].models[0].name, "Polo");
 });
 
 test("la decisión es el efecto que hay en Plane, nunca una decisión inventada", () => {
-  assert.equal(decision(row("RIBERAH-377"), "2026-11").id, "sigue");
-  assert.equal(decision(row("RIBERAH-377"), "2026-11").link.key, "RIBERAH-412");
-  assert.equal(decision(row("RIBERAH-380"), "2026-11").id, "pausada");
-  assert.equal(decision(row("RIBERAH-383"), "2026-11").id, "pendiente");
+  assert.equal(decision(row("PRUEBAH-377"), "2026-11").id, "sigue");
+  assert.equal(decision(row("PRUEBAH-377"), "2026-11").link.key, "PRUEBAH-412");
+  assert.equal(decision(row("PRUEBAH-380"), "2026-11").id, "pausada");
+  assert.equal(decision(row("PRUEBAH-383"), "2026-11").id, "pendiente");
   assert.equal(decision(row("CARH-214"), "2026-12").id, "sin_clon");
 });
 
 test("validez y legales con los estados de Plane; sin fecha no es vigente", () => {
-  assert.equal(validity(row("RIBERAH-412").offer).tone, "good");
-  assert.equal(validity(row("RIBERAH-418").offer).tone, "bad");
+  assert.equal(validity(row("PRUEBAH-412").offer).tone, "good");
+  assert.equal(validity(row("PRUEBAH-418").offer).tone, "bad");
   assert.deepEqual(validity(row("CARH-210").offer), { text: "Oferta sin fecha de validez", tone: "warn" });
-  assert.equal(validity(row("RIBERAH-420").offer).text, "Sin ficha de oferta");
-  assert.equal(legal(row("RIBERAH-415").offer).text, "Faltan datos para el legal");
-  assert.equal(legal(row("RIBERAH-420").offer), null);
+  assert.equal(validity(row("PRUEBAH-420").offer).text, "Sin ficha de oferta");
+  assert.equal(legal(row("PRUEBAH-415").offer).text, "Faltan datos para el legal");
+  assert.equal(legal(row("PRUEBAH-420").offer), null);
 });
 
 test("las alertas exigen anuncios activos", () => {
-  assert.deepEqual(alerts(row("RIBERAH-418")), ["Oferta caducada con anuncios activos"]);
+  assert.deepEqual(alerts(row("PRUEBAH-418")), ["Oferta caducada con anuncios activos"]);
   assert.deepEqual(alerts(row("BRISA-90")), ["Oferta sin fecha con anuncios activos"]);
   assert.deepEqual(alerts(row("CARH-210")), []);
-  assert.deepEqual(alerts(row("RIBERAH-383")), ["Descuadre en el legal"]);
+  assert.deepEqual(alerts(row("PRUEBAH-383")), ["Descuadre en el legal"]);
 });
 
 test("sin Analysis el resultado es desconocido, no cero; las sumas solo en una misma moneda", () => {
   assert.equal(result(row("CARH-210")), null);
-  assert.deepEqual(result(row("RIBERAH-415")), { empty: true });
-  assert.equal(result(row("RIBERAH-412")).leads, 12);
+  assert.deepEqual(result(row("PRUEBAH-415")), { empty: true });
+  assert.equal(result(row("PRUEBAH-412")).leads, 12);
   assert.equal(total([row("CARH-210")]), null);
-  const sum = total([row("RIBERAH-412"), row("RIBERAH-418")]);
+  const sum = total([row("PRUEBAH-412"), row("PRUEBAH-418")]);
   assert.equal(sum.leads, 14); assert.equal(sum.spend.toFixed(2), "171.55");
-  const dollars = { ...row("RIBERAH-418"), results: [{ ...row("RIBERAH-418").results[0], currency: "USD" }] };
-  assert.deepEqual(total([row("RIBERAH-412"), dollars]), { mixed: true });
+  const dollars = { ...row("PRUEBAH-418"), results: [{ ...row("PRUEBAH-418").results[0], currency: "USD" }] };
+  assert.deepEqual(total([row("PRUEBAH-412"), dollars]), { mixed: true });
 });
 
 test("los filtros son de presentación: tipo, concesionario y qué piezas", () => {
-  assert.equal(visibleRow(row("RIBERAH-418"), { type: "vn" }), false);
-  assert.equal(visibleRow(row("RIBERAH-420"), { type: "vo" }), false);
+  assert.equal(visibleRow(row("PRUEBAH-418"), { type: "vn" }), false);
+  assert.equal(visibleRow(row("PRUEBAH-420"), { type: "vo" }), false);
   assert.equal(visibleRow(row("CARH-210"), { dealer: "00000000-0000-4000-8000-0000000000a1" }), false);
   const undecided = board(value, { show: "undecided" }).flatMap((b) => b.models.flatMap((m) => m.dealers.flatMap((d) => [...d.current, ...d.previous])));
-  assert.deepEqual(undecided.map((r) => r.work_item.key).sort(), ["BRISA-90", "RIBERAH-383", "RIBERAH-412", "RIBERAH-418"]);
+  assert.deepEqual(undecided.map((r) => r.work_item.key).sort(), ["BRISA-90", "PRUEBAH-383", "PRUEBAH-412", "PRUEBAH-418"]);
   const s = summary(value);
   assert.equal(s.pieces, 6); assert.equal(s.previous, 5); assert.equal(s.continued, 2); assert.equal(s.undecided, 2);
 });

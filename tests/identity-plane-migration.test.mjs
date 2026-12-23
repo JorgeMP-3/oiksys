@@ -31,6 +31,6 @@ test('la migración 11 conserva el vínculo de Plane existente y le asigna gener
   const [link] = await db.query('SELECT email, email_verified_at, generation FROM oiksys_identities WHERE subject=$1', ['sub']);
   assert.deepEqual([link.email, link.email_verified_at], [null, null]);
   assert.match(link.generation, /^[0-9a-f-]{36}$/);
-  await assert.rejects(db.run("UPDATE oiksys_identities SET email='a@b.es' WHERE subject='sub'"), 'el correo va con su fecha');
-  await assert.rejects(db.run("UPDATE oiksys_identities SET email='A@b.es', email_verified_at=1 WHERE subject='sub'"), 'en minúsculas');
+  await assert.rejects(db.run("UPDATE oiksys_identities SET email='a@b.test' WHERE subject='sub'"), 'el correo va con su fecha');
+  await assert.rejects(db.run("UPDATE oiksys_identities SET email='A@b.test', email_verified_at=1 WHERE subject='sub'"), 'en minúsculas');
 });

@@ -11,8 +11,8 @@ test("phoneRows: each cell carries its column's name, the short one where there 
   fakePage(t, { respond: () => ({}) });
   const { columnHead, el, phoneRows } = await import("../public/_frame/v1/dom.js");
   const head = el("tr", {}, columnHead("Cliente"), columnHead("Gasto", "is-num"), columnHead("Cambio en leads frente al periodo anterior", "is-num", "Cambio en leads"));
-  const first = el("tr", {}, el("th", { scope: "row", text: "Grupo Sur Motor" }), el("td", { class: "is-num", text: "4.212 €" }), el("td", { class: "is-num", text: "+12 %" }));
-  const alone = el("tr", {}, el("th", { scope: "row", text: "Ribera Hermanos" }), el("td", { colspan: "2", text: "Sin anuncios a la vista" }));
+  const first = el("tr", {}, el("th", { scope: "row", text: "Grupo Ejemplo Sur" }), el("td", { class: "is-num", text: "4.212 €" }), el("td", { class: "is-num", text: "+12 %" }));
+  const alone = el("tr", {}, el("th", { scope: "row", text: "Prueba Hermanos" }), el("td", { colspan: "2", text: "Sin anuncios a la vista" }));
   const table = phoneRows(el("table", { class: "ok-table", "aria-label": "Tus clientes" }, el("thead", {}, head), el("tbody", {}, first, alone)));
 
   assert.equal(table.getAttribute("class"), "ok-table is-rows");

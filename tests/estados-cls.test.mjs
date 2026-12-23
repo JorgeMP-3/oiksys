@@ -23,20 +23,20 @@ const RETRASO = { session: 300, profile: 450, notices: 700, plan: 900, today: 50
 const retraso = (key, inverso) => key === "session" || key === "profile" ? RETRASO[key] : inverso ? 1800 - RETRASO[key] : RETRASO[key];
 
 const pieza = (key, name) => ({ id: id(3), key, name, href: `/ejemplo/browse/${key}/` });
-const proyecto = { id: id(160), name: "Grupo Ribera", identifier: "RIBERA" };
+const proyecto = { id: id(160), name: "Grupo Ejemplo", identifier: "EJEMPLO" };
 const DATOS = {
   plan: { schema_version: "nexo-plan.v1", state: "available", more: false, sources: { hoy: { state: "available" }, jev: { state: "available" } }, items: [
-    { id: "p1", rank: 1, title: "Subir las piezas aprobadas de Grupo Ribera a Meta", reason: "Aprobadas ayer por Estudio; la campaña empieza el lunes", urgent: true, scope: "personal", date: "2026-11-03", source: { section: "hoy" }, href: "/ejemplo/browse/PLN-2231/" },
-    { id: "p2", rank: 2, title: "Pausar «Financiación al 0 %» de Talleres Manzanos", reason: "Jev: 62 % más caro que la media de la cuenta durante 6 días", urgent: true, scope: "personal", date: "2026-11-03", source: { section: "jev" }, href: "/ejemplo/browse/PLN-2244/" },
-    { id: "p3", rank: 3, title: "Revisar el presupuesto de noviembre con Cuentas", reason: "Neocar ha gastado el 91 % del presupuesto de octubre", urgent: false, scope: "shared", date: "2026-11-04", source: { section: "hoy" }, href: "/ejemplo/browse/PLN-2240/" }] },
+    { id: "p1", rank: 1, title: "Subir las piezas aprobadas de Grupo Ejemplo a Meta", reason: "Aprobadas ayer por Estudio; la campaña empieza el lunes", urgent: true, scope: "personal", date: "2026-11-03", source: { section: "hoy" }, href: "/ejemplo/browse/PLN-2231/" },
+    { id: "p2", rank: 2, title: "Pausar «Financiación al 0 %» de Talleres Ejemplo", reason: "Jev: 62 % más caro que la media de la cuenta durante 6 días", urgent: true, scope: "personal", date: "2026-11-03", source: { section: "jev" }, href: "/ejemplo/browse/PLN-2244/" },
+    { id: "p3", rank: 3, title: "Revisar el presupuesto de noviembre con Cuentas", reason: "Autodemo ha gastado el 91 % del presupuesto de octubre", urgent: false, scope: "shared", date: "2026-11-04", source: { section: "hoy" }, href: "/ejemplo/browse/PLN-2240/" }] },
   notices: { schema_version: "nexo-avisos.v1", workspace_slug: "ejemplo", inbox: { count: 2, more: false }, to_review: { count: 4, more: false }, alerts: { count: 3, more: false }, offer_alerts: { count: 1, more: false }, ready_to_publish: { count: 3, more: false } },
   notifications: { schema_version: "nexo-notificaciones.v1", workspace_slug: "ejemplo", href: "/ejemplo/notifications/", unread: { total: 2, mentions: 1 }, items: [
     { id: "n1", kind: "mention", verb: "updated", value: null, actor: { id: "a1", display_name: "Paula Ferrer" }, work_item: pieza("EST-602", "Neumáticos de invierno · Lona exposición"), project: proyecto, created_at: "2026-11-03T08:40:00Z", read: false },
     { id: "n2", kind: "state", verb: "updated", value: "Aprobado", actor: { id: "a2", display_name: "Sergio Navarro" }, work_item: pieza("PLN-2231", "Piezas de noviembre"), project: proyecto, created_at: "2026-11-03T07:55:00Z", read: false }] },
-  today: { today: { items: [{ name: "Subir las piezas aprobadas de Grupo Ribera a Meta", date: "2026-11-03", href: "/ejemplo/browse/PLN-2231/" }, { name: "Revisar el presupuesto de noviembre · Neocar", date: "2026-11-04", href: "/ejemplo/browse/PLN-2240/" }], total: 2, error: null } },
+  today: { today: { items: [{ name: "Subir las piezas aprobadas de Grupo Ejemplo a Meta", date: "2026-11-03", href: "/ejemplo/browse/PLN-2231/" }, { name: "Revisar el presupuesto de noviembre · Autodemo", date: "2026-11-04", href: "/ejemplo/browse/PLN-2240/" }], total: 2, error: null } },
   inbox: { schema_version: "nexo-recepcion.v1", total: 2, next_cursor: { items: null }, items: [
-    { id: "i1", channel: "email", received_at: "2026-11-03T07:30:00+00:00", title: "JR Vega: campaña de revisión de invierno", project: { id: "x", name: "Recepción" }, unassigned: true, href: "/ejemplo/intake/" },
-    { id: "i2", channel: "whatsapp", received_at: "2026-11-02T18:02:00+00:00", title: "Neocar: stock nuevo para anuncios VO", project: { id: "x", name: "Recepción" }, unassigned: true, href: "/ejemplo/intake/" }] },
+    { id: "i1", channel: "email", received_at: "2026-11-03T07:30:00+00:00", title: "Coches Demo: campaña de revisión de invierno", project: { id: "x", name: "Recepción" }, unassigned: true, href: "/ejemplo/intake/" },
+    { id: "i2", channel: "whatsapp", received_at: "2026-11-02T18:02:00+00:00", title: "Autodemo: stock nuevo para anuncios VO", project: { id: "x", name: "Recepción" }, unassigned: true, href: "/ejemplo/intake/" }] },
 };
 const VACIO = {
   plan: { ...DATOS.plan, sources: {}, items: [] }, notices: { schema_version: "nexo-avisos.v1", workspace_slug: "ejemplo" },

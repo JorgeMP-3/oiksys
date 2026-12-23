@@ -241,11 +241,11 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual([page.options().length, page.note.textContent], [0, T.searching]);
     t.mock.timers.tick(200);
     assert.equal(page.asked.length, 2);
-    page.asked[1].answer(200, answer([client("cl_sur", "Grupo Sur Motor")], [tool("ejemplo", "Ejemplo", { contexto: "Herramienta del equipo" })]));
+    page.asked[1].answer(200, answer([client("cl_sur", "Grupo Ejemplo Sur")], [tool("ejemplo", "Ejemplo", { contexto: "Herramienta del equipo" })]));
     await settled();
     assert.deepEqual(page.list.children.map((group) => [group.getAttribute("role"), group.children[0].textContent, group.getAttribute("aria-labelledby") === group.children[0].id]), [["group", "Clientes", true], ["group", "Herramientas", true]]);
     assert.deepEqual(page.options().map((option) => [option.tagName, option.getAttribute("href"), option.textContent, option.getAttribute("aria-selected")]),
-      [["A", "/next/clientes/?cliente=cl_sur", "Grupo Sur Motor", "false"], ["A", "/m/ejemplo/", "EjemploHerramienta del equipo", "false"]]);
+      [["A", "/next/clientes/?cliente=cl_sur", "Grupo Ejemplo Sur", "false"], ["A", "/m/ejemplo/", "EjemploHerramienta del equipo", "false"]]);
     assert.deepEqual([page.note.textContent, page.note.classList.contains("ok-sr"), page.list.hasAttribute("aria-busy")], ["2 resultados", true, false]);
     // A request taken back that comes late with a 401 is not the end of the session either: nobody is waiting for it.
     page.type("grupo");
@@ -265,7 +265,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     page.type("grupos m");
     arrive();
     await settled();
-    assert.deepEqual(page.options().map((option) => option.textContent), ["Grupo Sur Motor", "EjemploHerramienta del equipo"]);
+    assert.deepEqual(page.options().map((option) => option.textContent), ["Grupo Ejemplo Sur", "EjemploHerramienta del equipo"]);
     // Back under two letters: the list goes and nothing is asked.
     page.type("g");
     t.mock.timers.tick(1000);
@@ -312,7 +312,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, []);
-    page.asked[0].answer(200, answer([client("cl_sur", "Grupo Sur Motor"), client("cl_levante", "Motor Levante")], [tool("motor", "Motor de cuotas")]));
+    page.asked[0].answer(200, answer([client("cl_sur", "Grupo Ejemplo Sur"), client("cl_levante", "Motor Ejemplo")], [tool("motor", "Motor de cuotas")]));
     await settled();
     assert.deepEqual(hand(), [null, "false,false,false"]);
     assert.deepEqual([press("ArrowDown").prevented, hand()], [true, ["ok-search-o-0", "true,false,false"]]);
@@ -333,7 +333,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, ["/m/motor/"]);
-    page.asked[1].answer(200, answer([client("cl_levante", "Motor Levante")], []));
+    page.asked[1].answer(200, answer([client("cl_levante", "Motor Ejemplo")], []));
     await settled();
     press("Enter");
     assert.deepEqual(page.went, ["/m/motor/", "/next/clientes/?cliente=cl_levante"]);

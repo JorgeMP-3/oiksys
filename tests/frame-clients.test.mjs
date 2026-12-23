@@ -86,8 +86,8 @@ test("the figure columns and the dates of a period: only from what the answers b
 });
 
 test("the filter: every word starts a word of the name, without accents or case", () => {
-  const clients = [{ name: "Concesionario Ébano" }, { name: "Motor Levante" }, { name: "Talleres del Centro" }];
-  assert.deepEqual([["eba"], ["mot lev"], ["CENTRO"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
+  const clients = [{ name: "Concesionario Ébano" }, { name: "Motor Ejemplo" }, { name: "Talleres de Prueba" }];
+  assert.deepEqual([["eba"], ["mot eje"], ["PRUEBA"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
 });
 
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {

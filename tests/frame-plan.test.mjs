@@ -55,7 +55,7 @@ test("Plan renders only the existing read, preserves the address and keeps incom
     assert.deepEqual(sections.map((s) => s.children[0].children[0].textContent), Object.values(ES.plan.areas));
     const links = nodes(page.part("board"), "a");
     assert.ok(links.length);
-    assert.ok(page.part("board").textContent.includes("Ribera Hermanos"));
+    assert.ok(page.part("board").textContent.includes("Prueba Hermanos"));
     assert.ok(page.part("board").textContent.includes(ES.plan.reasons.reviewPieces));
     const url = new URL(links[0].getAttribute("href"), location.href);
     assert.equal(url.searchParams.get("month"), "2026-11");
