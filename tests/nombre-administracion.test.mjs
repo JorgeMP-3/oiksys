@@ -14,7 +14,7 @@ test("#420: /equipo/ se llama «Administración» en la barra, su página y «no
   const nav = JSON.parse(await read("_shell/v1/nav.json")).rail;
   assert.match(nav, /<a href="\/equipo\/" data-section="administration"[^>]*title="Administración"[^>]*>.*?<span>Administración<\/span><\/a>/);
   const modulo = await readFile(new URL("../modulos/equipo/web/index.html", import.meta.url), "utf8");
-  assert.match(modulo, /<title[^>]*>Administración · Empresa Ejemplo<\/title>/);
+  assert.match(modulo, /<title data-oiksys-marca="Administración · \{MARCA\}">Administración<\/title>/);
   assert.match(modulo, /<h1 class="ok-h1">Administración<\/h1>/);
   assert.match(await read("_shell/no-disponible/administration/index.html"), /<h1 id="ox-down-title">Administración no está disponible ahora<\/h1>/);
   for (const page of ["_shell/v1/nav.json", "shell/index.html", "aplicaciones/index.html", "guias/index.html", "_shell/no-disponible/administration/index.html"])

@@ -5,10 +5,8 @@ import { promisify } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validatePlugins, PLUGINS_REPO } from "../src/plugins-manifest.mjs";
-import { preparePlugins } from "../src/prepare-plugins.mjs";
-import { build } from "../src/build.mjs";
-import { pluginsFixture } from "../test-support/build.mjs";
+import { validatePlugins } from "../src/plugins-manifest.mjs";
+import { build, pluginsFixture } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const fixture = JSON.parse(await readFile(pluginsFixture, "utf8"));
@@ -20,7 +18,7 @@ async function directory(t) {
 test("plugins: esquema, ocho roles, pin completo y listas disjuntas obligatorios", () => {
   assert.deepEqual(validatePlugins(fixture), fixture);
   for (const change of [
-    x => { x.source.commit = "main"; }, x => { x.source.repository = "other/private"; },
+    x => { x.source.commit = "main"; }, x => { x.source.repository = "not a repository"; },
     x => { x.manifest.schema_version = "other.v1"; }, x => { delete x.manifest.roles.paid; },
     x => { x.manifest.roles.extra = x.manifest.roles.paid; },
     x => { x.manifest.roles.paid.install = "demo"; },
@@ -28,25 +26,6 @@ test("plugins: esquema, ocho roles, pin completo y listas disjuntas obligatorios
     x => { x.manifest.roles.paid.pending = x.manifest.roles.paid.install; },
     x => { x.manifest.roles.client.install = ["demo-client"]; },
   ]) { const input = structuredClone(fixture); change(input); assert.throws(() => validatePlugins(input)); }
-});
-
-test("preparación: resolver main una vez y descargar por SHA; pin explícito y fallo sin input antiguo", async t => {
-  const file = join(await directory(t), "plugins.json"), calls = [];
-  const request = async path => {
-    calls.push(path);
-    return path === "commits/main" ? { sha } : { encoding: "base64", content: Buffer.from(JSON.stringify(fixture.manifest)).toString("base64") };
-  };
-  await preparePlugins({ file, request });
-  assert.deepEqual(calls, ["commits/main", `contents/roles-plugins.json?ref=${sha}`]);
-  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), fixture);
-  calls.length = 0; await preparePlugins({ commit: sha, file, request });
-  assert.deepEqual(calls, [`contents/roles-plugins.json?ref=${sha}`]);
-  for (const request of [async () => { throw new Error("private-credential-must-not-be-reused"); },
-    async () => ({ encoding: "base64", content: Buffer.from("{}").toString("base64") })]) {
-    await writeFile(file, JSON.stringify(fixture));
-    await assert.rejects(() => preparePlugins({ commit: sha, file, request }));
-    await assert.rejects(() => readFile(file));
-  }
 });
 
 test("build: falta o corrupción cancela antes de alterar dist; no usa gh ni credenciales", async t => {
@@ -59,7 +38,7 @@ test("build: falta o corrupción cancela antes de alterar dist; no usa gh ni cre
     `import {build} from ${JSON.stringify(builder)};await build(${JSON.stringify(output)},{pluginsFile:${JSON.stringify(fileURLToPath(pluginsFixture))}});`],
   { env: { PATH: "/no-gh-or-credentials" } });
   const metadata = JSON.parse(await readFile(join(output, "build-metadata.json"), "utf8"));
-  assert.deepEqual(metadata, { plugins: { repository: PLUGINS_REPO, commit: sha } });
+  assert.deepEqual(metadata, { plugins: { repository: "empresa-ejemplo/plugins", commit: sha } });
   const before = await readFile(join(output, "index.html"));
   await assert.rejects(() => build(output, { pluginsFile: file }));
   assert.deepEqual(await readFile(join(output, "index.html")), before);

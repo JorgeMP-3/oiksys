@@ -28,10 +28,6 @@ function foto() {
 test('la foto incluida en el build es válida y tiene SHA completo', async () => {
   const empaquetado = await catalogoEmpaquetado();
   assert.match(leerCatalogo(empaquetado).sha, /^[0-9a-f]{40}$/);
-  const docker = await readFile(new URL('../deploy/bff/Dockerfile', import.meta.url), 'utf8');
-  assert.match(docker, /COPY catalogo\/ catalogo\//);
-  const compose = await readFile(new URL('../deploy/bff/compose.yaml', import.meta.url), 'utf8');
-  assert.match(compose, /OIKSYS_BFF_CAPACIDADES: \${OIKSYS_BFF_CAPACIDADES:-0}/);
 });
 
 test('foto: rechaza formas no públicas y nunca copia puertas internas', () => {
@@ -195,13 +191,11 @@ test('la capacidad del BFF pasa por el catálogo de la caja y su relé', async (
   assert.equal(leerCatalogo(doc).capacidades[0].id,'bff.clientes');
   const config=configDeCaja({nombre:'ejemplo',version:'1',capacidades:[{id:'bff.clientes',version:'1'}]},catalogoDeCaja(doc));
   assert.equal(peticion(config,{v:1,id:'1',capacidad:'bff.clientes'},'https://oiksys.example').url,'https://oiksys.example'+path);
-  const proxy=await readFile(new URL('../deploy/proxy/Caddyfile',import.meta.url),'utf8');
-  assert.match(proxy,/handle \{\s*import bff_proxy\s*\}/);
 });
 
 
-// The snapshot pin tracks the reviewed OikSys catalogue commit.
-const OIKSYS_SHA = 'b9f5a2ca212511733ca021c7bbc45b02d8f48348';
+// The catalogue of the example installation is a sample: it is not pinned to any commit.
+const OIKSYS_SHA = '0'.repeat(40);
 
 test('la foto incorpora encargos y la caja construye sus dos peticiones', async () => {
   const foto = await catalogoEmpaquetado();

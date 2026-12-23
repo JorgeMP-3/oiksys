@@ -115,7 +115,8 @@ export class Webs {
         : extname(requested) ? [requested] : [requested,requested+".html",requested+"/index.html"];
       if (candidates.some(name=>!validPath(name))) return missing();
       const web = await this.store.get(slug); await this.store.version(web,label);
-      const root = join(this.directory,slug,label);
+      // The volume itself may be reached through a link (/tmp on a Mac); nothing below it may.
+      const root = join(await realpath(this.directory),slug,label);
       let name, canonical;
       for (const candidate of candidates) {
         const target=join(root,candidate);

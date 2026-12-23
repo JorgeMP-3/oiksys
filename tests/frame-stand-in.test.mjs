@@ -52,7 +52,7 @@ test("«no disponible»: página con forma de módulo, con la hoja del marco ocu
 
 test("«sin acceso»: el documento de hoy más una etiqueta de script, también para el invitado", async (t) => {
   const section = { id: "crm", label: "CRM", href: "/crm/" }, logo = "<svg></svg>", site = { title: "x" };
-  const today = layout({ title: "CRM · Sin acceso · Empresa Ejemplo {MARCA}", body: forbiddenBody(section), logo, site, team: false });
+  const today = layout({ title: "CRM · Sin acceso · {company} {MARCA}", body: forbiddenBody(section), logo, site, team: false });
   const page = forbiddenPage({ section, logo, site });
   assert.equal(page.split(TAG).length, 2, "la etiqueta, una vez");
   assert.equal(page.replace(TAG, ""), today, "nada más cambia en el documento");

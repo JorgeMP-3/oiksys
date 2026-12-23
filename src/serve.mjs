@@ -4,7 +4,7 @@ export const REPORTING_ENDPOINTS = 'csp="/api/bff/v1/csp-informes"';
 // Local preview of the same artifact and CSP used by Plane's Caddy.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,8 @@ export function byteRange(header, size) {
 
 // The deployed dist is immutable: keep each public body's hash and bytes together at startup.
 export function publicAssets(dist) {
-  const root = resolve(dist), assets = new Map();
+  // The BFF looks assets up by their real path, so a dist reached through a link (/tmp on a Mac) is resolved first.
+  const root = realpathSync(resolve(dist)), assets = new Map();
   function walk(directory) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const file = join(directory, entry.name), path = relative(root, file);
@@ -92,7 +93,7 @@ const types = {
 };
 
 export function createPortalServer({ dist = defaultDist, basePath = process.env.PORTAL_BASE_PATH ?? "/" } = {}) {
-  const base = normalizeBasePath(basePath), assets = publicAssets(dist);
+  const base = normalizeBasePath(basePath), assets = publicAssets(dist), realDist = realpathSync(resolve(dist));
   return createServer(async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Content-Security-Policy", CSP);
@@ -108,7 +109,7 @@ export function createPortalServer({ dist = defaultDist, basePath = process.env.
     if (file !== dist && !file.startsWith(dist + sep)) return res.writeHead(403).end();
     try {
       if ((await stat(file)).isDirectory()) file = join(file, "index.html");
-      const asset = assets.get(resolve(file));
+      const asset = assets.get(join(realDist, relative(resolve(dist), resolve(file))));
       return staticResponse(req, res, asset?.data ?? await readFile(file), types[extname(file)] ?? "application/octet-stream", asset);
     } catch {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");

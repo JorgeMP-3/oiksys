@@ -7,10 +7,11 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import { page } from "../test-support/frame-preview.mjs";
+import { servedTokens } from "../test-support/tokens.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const css = (await readFile(join(root, "public/_frame/v1/frame.css"), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
-const tokens = await readFile(join(root, "public/_frame/v1/tokens.css"), "utf8");
+const tokens = servedTokens;
 
 // Every selector of a stylesheet, with @media opened and @keyframes and @font-face left out.
 function selectorsOf(source) {
@@ -133,20 +134,20 @@ const root_ = root;
 test("pre.js: tema por defecto de la instalación, modo del sistema y la elección de la persona", async () => {
   let run = await runPre();
   assert.deepEqual({ ...run.root.dataset }, { okTheme: "oiksys", okMode: "light" });
-  run = await runPre({ fallback: "ejemplo", dark: true });
-  assert.deepEqual({ ...run.root.dataset }, { okThemeDefault: "ejemplo", okTheme: "company", okMode: "dark" });
-  run = await runPre({ fallback: "ejemplo", stored: { "ok:theme": "oiksys", "ok:mode": "light" }, dark: true });
+  run = await runPre({ fallback: "company", dark: true });
+  assert.deepEqual({ ...run.root.dataset }, { okThemeDefault: "company", okTheme: "company", okMode: "dark" });
+  run = await runPre({ fallback: "company", stored: { "ok:theme": "oiksys", "ok:mode": "light" }, dark: true });
   assert.equal(run.root.dataset.okTheme, "oiksys");
   assert.equal(run.root.dataset.okMode, "light");
   // Un valor desconocido no se aplica ni se guarda.
   run = await runPre({ stored: { "ok:theme": "<x>" }, fallback: "nope" });
   assert.equal(run.root.dataset.okTheme, "oiksys");
   run.api.set({ theme: "company", mode: "dark" });
-  assert.deepEqual([run.root.dataset.okTheme, run.root.dataset.okMode, run.store.get("ok:theme")], ["company", "dark", "ejemplo"]);
+  assert.deepEqual([run.root.dataset.okTheme, run.root.dataset.okMode, run.store.get("ok:theme")], ["company", "dark", "company"]);
   run.api.set({ theme: "otra", mode: null });
   assert.deepEqual([run.root.dataset.okTheme, run.root.dataset.okMode, run.store.has("ok:theme"), run.store.has("ok:mode")], ["oiksys", "light", false, false]);
   // Con el almacenamiento bloqueado la elección no se guarda, pero se aplica en este documento.
-  const blocked = await runPre({ fallback: "ejemplo", dark: true, throws: true });
+  const blocked = await runPre({ fallback: "company", dark: true, throws: true });
   assert.deepEqual([blocked.root.dataset.okTheme, blocked.root.dataset.okMode], ["company", "dark"]);
   assert.deepEqual(JSON.parse(JSON.stringify(blocked.api.set({ theme: "oiksys", mode: "light" }))), { theme: "oiksys", mode: "light", chosen: { theme: "oiksys", mode: "light" } });
   for (const fn of blocked.media.listeners) fn();

@@ -701,7 +701,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if ((await stat(file)).isDirectory()) file = resolve(file, "index.html");
       file = await realpath(file);
       if (!file.startsWith(root + sep)) return res.writeHead(404).end();
-      if (file === webs.directory || file.startsWith(webs.directory + sep)) return res.writeHead(404).end();
+      const websRoot = await realpath(webs.directory).catch(() => webs.directory);
+      if (file === websRoot || file.startsWith(websRoot + sep)) return res.writeHead(404).end();
       // La fuente del shell y las del marco nuevo, para el marco de una herramienta (origen opaco: las fuentes siempre
       // van con CORS). Solo los .woff2 de esas dos carpetas: nada más de /_frame/ se abre a otro origen.
       if (herramientas && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");

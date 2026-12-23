@@ -9,13 +9,13 @@ import { assertCspSafeHtml } from "../src/csp.mjs";
 import { diagramWide, diagramTall } from "../src/render.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-import { conMarcadores, marcar } from "../src/marca.mjs";
+import { marcar } from "../src/marca.mjs";
 import { installationText } from "../src/installation.mjs";
 
 // El contenido lleva el nombre visible con marcadores; el build por defecto pone «Nexo» (oiksys#10). Las direcciones de
 // la instalación, también (oiksys#612, fila 39): se leen como las lee el build.
 const readJson = async name => JSON.parse(installationText(marcar(await readFile(new URL(`../content/${name}`,import.meta.url),"utf8"),"Nexo")));
-const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = await readJson("site.json");
+const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = JSON.parse(await readFile(new URL("../deploy/example/site.json",import.meta.url),"utf8"));
 const catalog = [...apps, await readJson("incidencias.json"), await readJson("webs.json")];
 
 test("Arquitectura: cada app tiene ficha compacta y nodo en ambas versiones; menú, búsqueda y base conservan los enlaces", async t => {
@@ -41,7 +41,7 @@ test("Arquitectura: cada app tiene ficha compacta y nodo en ambas versiones; men
   const index = JSON.parse(await readFile(join(out,"search-index.json"),"utf8"));
   assert.ok(index.some(row=>row.href==="/conexiones/"&&row.name==="Cómo se conecta todo"));
   const source = await readFile(new URL("../content/what-lives-where.md",import.meta.url),"utf8");
-  assert.ok(html.includes(architectureText(marcar(conMarcadores(source),"Nexo"))));
+  assert.ok(html.includes(architectureText(marcar(source,"Nexo"))));
   assert.match(html, /MCP de Nexo/);
   assert.match(html, /<h3 id="app-mcp-t"><img[^>]+>MCP de Nexo<\/h3>/);
   assertPublicArchitecture(map);assertPublicArchitecture(architectureModel(map,catalog,site));

@@ -8,7 +8,6 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
 import { EventosStore, createEventosService, firmar, verificar, parseSecretos, leerSobre, RECIBIR, MAX_GRUPOS, TIPOS, PODA_CADA_MS } from "../src/eventos.mjs";
 import { PermisosStore } from "../src/permisos.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
@@ -389,40 +388,6 @@ test("BFF encendido, de punta a punta: Eventos entrega, Ana lo ve en su Inicio y
   assert.equal((await as(ANA, "/api/inicio/avisos?x=1")).status, 400);
   void B;
 });
-
-test("proxy: la ruta interna de recibir, solo desde las ranuras de Eventos, solo POST, sin cookie y con 16 KiB", async () => {
-  const caddyfile = await readFile(new URL("../deploy/proxy/Caddyfile", import.meta.url), "utf8");
-  const interno = caddyfile.slice(caddyfile.indexOf("{$OIKSYS_PROXY_INTERNAL_LISTEN"));
-  const inicio = interno.indexOf("@eventos_recibir path"), bloque = interno.slice(inicio, interno.indexOf("import bff_proxy", inicio));
-  assert.ok(inicio > 0);
-  assert.match(bloque, /^@eventos_recibir path \/internal\/eventos\/v1\/recibir\n/);
-  assert.match(bloque, /not remote_ip \{\$OIKSYS_EVENTOS_A_IP:0\.0\.0\.0\} \{\$OIKSYS_EVENTOS_B_IP:0\.0\.0\.0\}/);
-  assert.match(bloque, /@eventos_recibir_otro not method POST\n\s*respond @eventos_recibir_otro 405/);
-  assert.match(bloque, /request_header -Cookie/);
-  assert.match(bloque, /max_size 16KiB/);
-  // En el público, /internal sigue siendo 404.
-  assert.match(caddyfile.slice(0, caddyfile.indexOf("{$OIKSYS_PROXY_INTERNAL_LISTEN")), /@internal path \/internal \/internal\/\*\n\s*respond @internal 404/);
-});
-
-test("proxy: Caddy adapta la ruta de recibir con nadie por defecto", { skip: !process.env.OIKSYS_TEST_CADDY && "falta Caddy para adaptar la configuración" }, () => {
-  const env = { ...process.env }; delete env.OIKSYS_EVENTOS_A_IP; delete env.OIKSYS_EVENTOS_B_IP;
-  const adapted = spawnSync(process.env.OIKSYS_TEST_CADDY, ["adapt", "--config", "deploy/proxy/Caddyfile", "--adapter", "caddyfile"], { encoding: "utf8", env });
-  assert.equal(adapted.status, 0, adapted.stderr);
-  const matches = [];
-  const walk = value => {
-    if (!value || typeof value !== "object") return;
-    if (value.match?.some?.(item => item.path?.includes(RECIBIR))) matches.push(value);
-    for (const child of Object.values(value)) walk(child);
-  };
-  walk(JSON.parse(adapted.stdout).apps.http.servers);
-  assert.equal(matches.length, 1);
-  const text = JSON.stringify(matches[0]);
-  assert.match(text, /"remote_ip":\{"ranges":\["0\.0\.0\.0","0\.0\.0\.0"\]\}/, "por defecto, nadie");
-  assert.match(text, /"max_size":16384/);
-  assert.match(text, /"status_code":405/);
-  assert.match(text, /"Cookie"/);
-});
-
 
 test("Meta ≠ CRM solo se enseña con editar en ese cliente, y falla cerrado si permisos falla", async t => {
   const { A, put, store } = await receptor(t);

@@ -369,7 +369,7 @@ test("el BFF con el flag: entrada sin sesión, marco con sesión, y nada más ba
   const mount = await (await f.pedir("/_frame/v1/mount.js")).text();
   assert.match(mount, /from "\.\/shell\.js\?v=[0-9a-f]{16}"/);
   // El tema por defecto de la instalación viaja en pre.js: una página que no pinta el build no parpadea con el otro.
-  assert.match(await (await f.pedir("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "ejemplo";\n/);
+  assert.match(await (await f.pedir("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "company";\n/);
   // Un invitado no ve el marco nuevo: sigue en su página, como en /.
   const guest = await (await f.pedir("/next/", await f.sesion(GUEST))).text();
   assert.doesNotMatch(guest, /data-ok-menu/);
@@ -487,7 +487,8 @@ test("el BFF con el flag sirve Guías en el marco nuevo, con su guion versionado
 
 test("Aplicaciones en el marco nuevo: una ficha por aplicación, en sus grupos, con su entrada y su guía", async (t) => {
   const read = async (file) => JSON.parse(await readFile(join(root, "content", file), "utf8"));
-  const [apps, guides, site] = await Promise.all([read("apps.json"), read("guides.json"), read("site.json")]);
+  const [apps, guides] = await Promise.all([read("apps.json"), read("guides.json")]);
+  const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = appsPage({ site, lockup: "<svg></svg>", apps, guides });
   assert.match(html, /data-ok-current="aplicaciones">/);
   assert.match(html, /href="\/aplicaciones\/">Volver al de siempre/);

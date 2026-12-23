@@ -123,7 +123,7 @@ test("directorio: el correo es el del último login verificado del vínculo nati
   const list = async () => (await get(ask(), tokens.anuncios)).json();
   await login(map, ISSUER, "sub-" + PAID, { email: mail(PAID), email_verified: false });
   assert.ok((await list()).sin_correo.includes(PAID), "sin verificar, a sin_correo");
-  await login(map, ISSUER, "sub-" + PAID, { email: "Nueva@Empresa Ejemplo.TEST", email_verified: true });
+  await login(map, ISSUER, "sub-" + PAID, { email: "Nueva@Ejemplo.TEST", email_verified: true });
   assert.equal((await list()).personas.find(p => p.user_id === PAID).email, "nueva@ejemplo.test");
   await map.unlink(ISSUER, "sub-" + PAID, ADMIN);
   await map.linkPlaneUser(ISSUER, "sub-" + PAID, PAID, ADMIN);

@@ -23,11 +23,12 @@ const close = server => new Promise(resolve => { server.close(resolve); server.c
 
 // Una CA de prueba y certificados hoja firmados por ella (o por otra), con la SAN que se pida. Solo para el test.
 async function pki(dir) {
-  const ossl = (...args) => execFileSync("openssl", args, { cwd: dir, stdio: "pipe" });
-  const ca = name => ossl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", `${name}.key`,
+  // The digest and the named curve are written out: the openssl of a Mac (LibreSSL) has defaults that Node refuses.
+  const ossl = (...args) => execFileSync("openssl", args[0] === "req" || args[0] === "x509" ? [...args, "-sha256"] : args, { cwd: dir, stdio: "pipe" });
+  const ca = name => ossl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-pkeyopt", "ec_param_enc:named_curve", "-nodes", "-keyout", `${name}.key`,
     "-out", `${name}.crt`, "-days", "2", "-subj", `/CN=${name}`, "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign");
   const leaf = async (name, issuer, san) => {
-    ossl("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", `${name}.key`, "-out", `${name}.csr`, "-subj", "/CN=127.0.0.1");
+    ossl("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-pkeyopt", "ec_param_enc:named_curve", "-nodes", "-keyout", `${name}.key`, "-out", `${name}.csr`, "-subj", "/CN=127.0.0.1");
     await writeFile(join(dir, `${name}.ext`), san ? `subjectAltName=${san}\n` : "basicConstraints=CA:FALSE\n");
     ossl("x509", "-req", "-in", `${name}.csr`, "-CA", `${issuer}.crt`, "-CAkey", `${issuer}.key`, "-CAcreateserial", "-out", `${name}.crt`, "-days", "2", "-extfile", `${name}.ext`);
     return { key: await readFile(join(dir, `${name}.key`)), cert: await readFile(join(dir, `${name}.crt`)) };
@@ -134,11 +135,13 @@ test("configuración: apagado sin token; a medias, sin login propio, token legib
   const dir = await tempDir(t, "plane-config-"), certs = await pki(dir);
   const token = join(dir, "token"), ca = join(dir, "ca.crt");
   await writeFile(token, "token-bueno\n", { mode: 0o600 });
-  const oidc = { client: { issuer: APP_ISSUER } }, base = { OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: token, OIKSYS_BFF_PLANE_LINK_CA_FILE: ca };
+  const oidc = { client: { issuer: APP_ISSUER } }, base = { OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: token, OIKSYS_BFF_PLANE_LINK_CA_FILE: ca, OIKSYS_BFF_PLANE_LINK_URL: "https://192.0.2.56:8443" };
   assert.equal(await loadPlaneLinkConfig({}, { oidc, workspace: "demo" }), null);
   await assert.rejects(loadPlaneLinkConfig({ OIKSYS_BFF_PLANE_LINK_CA_FILE: ca }, { oidc, workspace: "demo" }), /a medias/);
   await assert.rejects(loadPlaneLinkConfig(base, { oidc: null, workspace: "demo" }), /login propio/);
   await assert.rejects(loadPlaneLinkConfig({ OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: token }, { oidc, workspace: "demo" }), /CA_FILE/);
+  // The address of the channel is the installation's: there is no default.
+  await assert.rejects(loadPlaneLinkConfig({ ...base, OIKSYS_BFF_PLANE_LINK_URL: undefined }, { oidc, workspace: "demo" }), /PLANE_LINK_URL/);
   await assert.rejects(loadPlaneLinkConfig({ ...base, OIKSYS_BFF_PLANE_LINK_ISSUER: "https://id.test/sin-barra" }, { oidc, workspace: "demo" }), /barra final/);
   const loaded = await loadPlaneLinkConfig(base, { oidc, workspace: "demo" });
   assert.equal(loaded.appIssuer, APP_ISSUER);

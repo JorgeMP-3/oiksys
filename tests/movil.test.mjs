@@ -6,13 +6,12 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import vm from "node:vm";
-import { buildAll } from "../src/build.mjs";
 import { createPortalServer } from "../src/serve.mjs";
-import { pluginsFixture } from "../test-support/build.mjs";
+import { buildAll } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const dist = await tempDir(test, "movil-");
-await buildAll(dist, { basePath: "/", pluginsFile: pluginsFixture.pathname });
+await buildAll(dist, { basePath: "/" });
 
 test("el manifiesto lleva el nombre de cada salida, entra en /movil/ y sus iconos existen", async () => {
   for (const [folder, name] of [["oiksys", "OikSys"], ["nexo", "Nexo"]]) {

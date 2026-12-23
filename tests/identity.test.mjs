@@ -704,8 +704,10 @@ test('sonda (Tableros #24): solo desde el propio contenedor, firmada por el proc
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 401);
 
   // Desde otra dirección (el proxy, un módulo) no existe; tampoco con otro método ni con query.
-  assert.equal((await ask({ localAddress: '127.0.0.2' })).status, 404);
-  assert.equal((await ask({ localAddress: '127.0.0.2' })).token, undefined);
+  await t.test('another local address gets nothing', { skip: process.platform !== 'linux' && 'needs 127.0.0.2, an address that only Linux has without setup' }, async () => {
+    assert.equal((await ask({ localAddress: '127.0.0.2' })).status, 404);
+    assert.equal((await ask({ localAddress: '127.0.0.2' })).token, undefined);
+  });
   assert.equal((await ask({ method: 'POST' })).status, 405);
   assert.equal((await ask({ path: '/internal/identity/v1/sonda?aud=anuncios' })).status, 400);
 });

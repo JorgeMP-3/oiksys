@@ -5,9 +5,10 @@ import { readFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { servedTokens } from "../test-support/tokens.mjs";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "../public/_frame/v1");
-const css = await readFile(join(dir, "tokens.css"), "utf8");
+const css = servedTokens;
 const pre = await readFile(join(dir, "pre.js"), "utf8");
 const frameCss = await readFile(join(dir, "frame.css"), "utf8");
 
@@ -67,7 +68,7 @@ test("las cuatro paletas definen los mismos colores", () => {
     for (const token of COLOURS) assert.ok(isColour(palette[token] ?? ""), `${name}: ${token} = ${palette[token]}`);
   }
   // Un tema entero cambia la letra y la forma; el modo oscuro solo cambia colores.
-  assert.ok(THEMES.includes("oiksys") && THEMES.includes("ejemplo"), THEMES.join());
+  assert.ok(THEMES.includes("oiksys") && THEMES.includes("company"), THEMES.join());
   for (const theme of THEMES) {
     for (const token of Object.keys(oiksys)) assert.ok(token in light[theme], `${theme} no define ${token}`);
     for (const token of Object.keys(block(`:root[data-ok-theme="${theme}"][data-ok-mode="dark"]`))) assert.ok(COLOURS.includes(token) || token.startsWith("--ok-shadow"), `${theme} oscuro cambia ${token}`);

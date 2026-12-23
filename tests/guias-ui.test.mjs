@@ -40,9 +40,9 @@ test("Guías por herramienta: filas que se deslizan en el móvil, filtros por se
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     t.diagnostic(`${width}px: ${height}px de página (${(height / 844).toFixed(1)} pantallas), CLS ${await page.evaluate(() => window.shifts)}`);
     assert.equal(await page.evaluate(() => window.shifts), 0);
-    await page.getByRole("button", { name: "Analysis (vídeos archivados)", exact: true }).click();
-    assert.deepEqual(await page.locator(".nx-vgroup:not([hidden])").evaluateAll(s => s.map(x => x.dataset.tool)), ["analysis"], "el filtro deja solo su sección");
-    assert.deepEqual(await page.locator('.nx-vgroup[data-tool="analysis"] .nx-vcard').evaluateAll(cards => cards.map(card => card.id)), ["v-analysis", "v-analysis-alertas", "v-analysis-jev-propuestas"]);
+    await page.getByRole("button", { name: "Webs", exact: true }).click();
+    assert.deepEqual(await page.locator(".nx-vgroup:not([hidden])").evaluateAll(s => s.map(x => x.dataset.tool)), ["webs"], "el filtro deja solo su sección");
+    assert.deepEqual(await page.locator('.nx-vgroup[data-tool="webs"] .nx-vcard').evaluateAll(cards => cards.map(card => card.id)), ["v-webs-publicar", "v-webs-comparar", "v-webs-aprobar"]);
     await page.getByRole("button", { name: "Todas", exact: true }).click();
     assert.ok(await page.locator(".nx-vgroup:not([hidden])").count() >= 6);
     assert.deepEqual(errors, []); await page.close();

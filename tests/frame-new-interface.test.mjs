@@ -57,8 +57,12 @@ test("la línea se enseña hasta su día, y a quien la cierra no le vuelve", () 
 });
 
 test("Inicio lleva la línea solo donde la instalación dice hasta qué día, oculta y antes del aviso del rol", async () => {
-  const site = JSON.parse(await read("deploy/example/site.json"));
-  // Empresa Ejemplo's launch: the Saturday of R5 (14-11) and the seven days after it.
+  const example = JSON.parse(await read("deploy/example/site.json"));
+  // The example installation has always had this interface: no day, so no line.
+  assert.equal(installation(example).newInterfaceUntil, "");
+  assert.ok(!framePage({ site: example, lockup: "" }).includes("data-ok-new-interface"));
+  // One that changes to it says until which day.
+  const site = { ...example, installation: { ...example.installation, newInterfaceUntil: "2026-11-21" } };
   assert.equal(installation(site).newInterfaceUntil, "2026-11-21");
   const html = framePage({ site, lockup: "" });
   const line = `<p class="ok-alert ok-new" data-ok-new-interface data-ok-until="2026-11-21" hidden><span>{marca} estrena interfaz. <a class="ok-link" href="${INTERFACE_GUIDE}">Mira qué cambia y dónde está ahora cada cosa</a>.</span><button class="ok-btn is-sm" type="button" data-ok-new-interface-close>Entendido</button></p>`;

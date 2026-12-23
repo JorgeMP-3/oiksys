@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { build } from "../test-support/build.mjs";
+import { fileURLToPath } from "node:url";
+import { build, installationWithRecordings } from "../test-support/build.mjs";
 import { newsroomPage, videosManifest } from "../src/pages.mjs";
 import { assertCspSafeHtml } from "../src/csp.mjs";
 import { symbolParts } from "../src/nexus.mjs";
@@ -38,8 +39,8 @@ test("Aplicaciones: cada app con su ilustración, sus pasos, su tecla y el mapa 
 test("Guías: los vídeos grabados existen sin copias de edición; los que faltan son «próximamente» con su guion", async t => {
   const out = await tempDir(t, "v4-guides-");  await build(out);
   const html = await read(out, "guias/index.html"), manifest = JSON.parse(await read(out, "guias/videos.json"));
-  const originals = await readdir(new URL("../public/guias/video/", import.meta.url));
-  assert.ok(originals.some(file => file.endsWith("-sin-musica.mp4")), "los originales de edición se conservan en el repositorio");
+  const originals = await readdir(join(await installationWithRecordings(await tempDir(t, "v4-recordings-")), "guias/video"));
+  assert.ok(originals.some(file => file.endsWith("-sin-musica.mp4")), "la instalación guarda sus copias de edición junto a los vídeos");
   assert.deepEqual((await readdir(out, { recursive: true })).filter(file => file.includes("sin-musica")), [], "dist no contiene copias sin música");
   for (const g of guides.guides) {
     assert.ok(html.includes(`id="v-${g.id}"`), g.id);
@@ -57,13 +58,17 @@ test("Guías: los vídeos grabados existen sin copias de edición; los que falta
   assert.match(html, /<video controls playsinline preload="none">/);
 });
 
-test("Guías: los vídeos de Analysis figuran como archivados y Grapheus queda fuera", () => {
-  for (const id of ["analysis", "analysis-alertas", "analysis-jev-propuestas"]) {
-    const guide = guides.guides.find(g => g.id === id);
-    assert.ok(guide?.video, `${id} conserva su vídeo`);
-    assert.match(guide.text, /Vídeo archivado de Analysis/);
-  }
-  assert.ok(!guides.guides.some(g => g.tool === "grapheus"));
+test("Guías: una instalación sin grabaciones enseña cada vídeo como próximo, sin enlaces a ficheros que no están", async t => {
+  const out = await tempDir(t, "v4-guides-none-"); await build(out, { installationPublic: fileURLToPath(new URL("../deploy/example/public", import.meta.url)) });
+  const html = await read(out, "guias/index.html");
+  assert.deepEqual(JSON.parse(await read(out, "guias/videos.json")), {});
+  for (const g of guides.guides) assert.ok(html.includes(`id="v-${g.id}"`), g.id);
+  assert.doesNotMatch(html, /\/guias\/video\//);
+  assert.doesNotMatch(await read(out, "next/guias/index.html"), /\/guias\/video\//);
+});
+
+test("Guías: Analysis y Grapheus quedan fuera", () => {
+  assert.ok(!guides.guides.some(g => ["analysis", "grapheus"].includes(g.tool)));
 });
 
 test("Guías por herramienta: una sección por herramienta, en el orden de los filtros, con su recuento", async t => {
@@ -215,14 +220,11 @@ test("Un solo NEXO: el shell, las páginas del equipo y los módulos comparten b
   assert.doesNotMatch(down, /data-chrome/);
   assert.match(down, /<h1 id="ox-down-title">Anuncios no está disponible ahora<\/h1>/);
   assert.match(down, /<a class="btn" href="\/anuncios\/">Reintentar<\/a>/);
-  // Ilustraciones de la marca (#182): en «no disponible» y en la bienvenida completa; nunca en las
-  // tarjetas de trabajo del shell (allí solo las pone el vacío de una sección, desde shell.js).
-  assert.match(down, /<img class="ox-ilus" src="\/brand\/ilus\/salvavidas\.webp" alt="" width="\d+" height="\d+"/);
-  assert.match(await read(out, "bienvenida/index.html"), /<img class="ox-ilus" src="\/brand\/ilus\/llave\.webp"/);
-  assert.doesNotMatch(shell, /ox-ilus/);
+  // The 3D illustrations were the first company's: no page names a brand image that the build does not carry.
+  for (const file of (await readdir(out, { recursive: true })).filter(name => name.endsWith(".html")))
+    for (const [, image] of (await read(out, file)).matchAll(/(?:src|href)="(\/brand\/[^"?]+)/g)) await stat(join(out, image));
   // Las páginas del equipo, en el sistema B (#182 4/4), con su hoja versionada.
   assert.match(await read(out, "aplicaciones/index.html"), /<link rel="stylesheet" href="\/paginas\.css\?v=[0-9a-f]{16}">/);
-  for (const id of ["salvavidas", "llave", "linea"]) await stat(join(out, "brand/ilus", `${id}.webp`));
   const home = await read(out, "index.html");
   assert.doesNotMatch(home, /data-chrome/, "la portada sin sesión conserva su cabecera hasta la entrada");
   assert.match(home, /<script src="\/chrome\.js\?v=[0-9a-f]{16}" type="module">/, "el tema también cambia en la portada");

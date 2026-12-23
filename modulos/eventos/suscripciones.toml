@@ -1,0 +1,40 @@
+# Subscriptions and outboxes of Eventos (`oiksys.eventos.v1` §6), as an installation declares them. The secrets of
+# each subscription are not here: the installation keeps them in OIKSYS_EVENTOS_SECRETOS_FILE.
+#
+# An outbox is read only when EVENTOS_FUENTES names it (empty by default) and a subscription is delivered only when
+# EVENTOS_SUSCRIPCIONES_ACTIVAS names it: each one is turned on and off by configuration, without a new image.
+
+[[fuente]]
+nombre = "crm"
+emisor = "crm"
+url = "http://proxy:8081/internal/eventos/v1/salida/crm"
+
+[[fuente]]
+nombre = "anuncios"
+emisor = "anuncios"
+url = "http://proxy:8081/internal/eventos/v1/salida/anuncios"
+
+[[fuente]]
+nombre = "oiksys"
+emisor = "oiksys"
+url = "http://proxy:8081/internal/eventos/v1/salida/oiksys"
+
+# The BFF as a subscriber: Inicio shows the notices to whoever may read that client (checked when reading, with
+# permisos.v1). It receives through the internal listener of the proxy, which only lets Eventos in.
+[[suscripcion]]
+id = "bff-inicio-crm"
+suscriptor = "bff"
+tipos = ["crm.resultados.actualizados@1"]
+clientes = "*"
+destino = "http://proxy:8081/internal/eventos/v1/recibir"
+persona = ""
+max_pendientes = 10000
+
+[[suscripcion]]
+id = "bff-inicio-anuncios"
+suscriptor = "bff"
+tipos = ["anuncios.anuncio.detectado@1", "anuncios.cliente.hueco_crm_detectado@1"]
+clientes = "*"
+destino = "http://proxy:8081/internal/eventos/v1/recibir"
+persona = ""
+max_pendientes = 10000

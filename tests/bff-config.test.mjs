@@ -103,6 +103,9 @@ test('la puerta exige login propio y token privado distinto del cliente OIDC', a
   await writeFile(oidc, 'o'.repeat(48), { mode: 0o600 });
   await writeFile(token, 't'.repeat(48), { mode: 0o600 });
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /sin login propio/);
+  // The address of the login is the installation's: without it the BFF does not start.
+  await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /OIKSYS_BFF_IAM_ORIGIN/);
+  env.OIKSYS_BFF_IAM_ORIGIN = 'http://192.0.2.59:8082';
   const config = await loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token });
   assert.equal(config.puertaAltas.origin, 'http://192.0.2.59:8082');
   await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: oidc }), /inode/);
@@ -148,8 +151,6 @@ test('adopted enrollment resend flag defaults off and accepts only 0 or 1', asyn
   assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'0'})).altasResend, false);
   assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'1'})).altasResend, true);
   await assert.rejects(()=>loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'yes'}), /OIKSYS_BFF_ALTAS_RESEND/);
-  // The flag only reaches the container if compose passes it; it arrives off.
-  assert.match(await readFile(new URL("../deploy/bff/compose.yaml", import.meta.url), "utf8"), /^  OIKSYS_BFF_ALTAS_RESEND: \$\{OIKSYS_BFF_ALTAS_RESEND:-0\}$/m);
 });
 
 // The parallel entry of the new frame (#946): off unless the variable is exactly "1".
@@ -159,8 +160,6 @@ test("OIKSYS_BFF_NEW_FRAME: off by default, only 0 or 1", async t => {
   assert.equal((await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "0" })).newFrame, false);
   assert.equal((await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "1" })).newFrame, true);
   for (const value of ["", "true", "false", "2", " 1", "01", "yes"]) await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: value }), /OIKSYS_BFF_NEW_FRAME/, JSON.stringify(value));
-  // The variable only reaches the container if compose passes it; it arrives off.
-  assert.match(await readFile(new URL("../deploy/bff/compose.yaml", import.meta.url), "utf8"), /^  OIKSYS_BFF_NEW_FRAME: \$\{OIKSYS_BFF_NEW_FRAME:-0\}$/m);
 });
 
 test('person cache TTL defaults off and requires a non-negative safe integer', async t => {

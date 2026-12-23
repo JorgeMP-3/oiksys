@@ -50,10 +50,10 @@ test("el modelo de quien administra: lectura, por compartir, acceso, nombres y a
 });
 
 test("el marcado: el documento del marco, sin estilos en línea ni el nombre a mano, con su guion", () => {
-  const html = issuesPage({ site: { title: "x", issuesEnabled: true, installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
+  const html = issuesPage({ site: { title: "x", issuesEnabled: true, issueProjects: { [PLANE]: "Plane" }, installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
   assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">\n<div class="ok-app">/);
   assert.match(html, /<h1 class="ok-h1">Incidencias<\/h1><p class="ok-lede">Pide algo en un proyecto y consulta las incidencias que te han compartido\.<\/p>/);
-  assert.match(html, /<div data-ok-ix aria-busy="true"><div class="ok-state" role="status"><p>Comprobando tu acceso a Incidencias…<\/p>/);
+  assert.match(html, /<div data-ok-ix data-ok-projects="\{&quot;empresa-ejemplo\/plane&quot;:&quot;Plane&quot;\}" aria-busy="true"><div class="ok-state" role="status"><p>Comprobando tu acceso a Incidencias…<\/p>/);
   assert.equal(html.split("data-ok-ix").length - 1, 1);
   assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|data-ix|class="[^"]*\b(?:ix|nx|ox)-/i);
   assert.ok(html.includes('src="/_frame/v1/issues.js"') && !html.includes("/incidencias.js") && !html.includes("/incidencias.css"));
@@ -106,6 +106,8 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     const create = document.createElement;
     document.createElement = (tag) => Object.assign(create(tag), tag === "dialog" ? { open: false, showModal() { this.open = true; }, close() { this.open = false; this.fire("close"); } } : {});
     page.host = document.querySelector("[data-ok-ix]");
+    // The names of the projects are the installation's: the page carries them (site.issueProjects).
+    page.host.dataset.okProjects = JSON.stringify({ [PLANE]: "Plane", [PORTAL]: "OIKSYS" });
     page.calls = (path = "") => page.asked.filter((request) => request.url.startsWith("/api/issues/" + path));
     page.posts = () => page.calls().filter((request) => request.options.method === "POST");
     page.find = (is) => all(page.host, is).filter((node) => !hiddenUp(node, page.host));

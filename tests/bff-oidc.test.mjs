@@ -250,8 +250,8 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   }
   const plan = snapshot.find(({ path }) => path === '/api/sections/plan');
   assert.deepEqual(plan.body.areas, ['hoy', 'ofertas', 'recepcion']);
-  // The snapshot includes every section response and excludes variable durations and transport dates.
-  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), '01d8c88df06243f6eb51586520cb22a3e59eddd7f6b1ada574d749f598689add');
+  // The snapshot includes every section response and excludes variable durations and transport dates. The CSP in it names the example installation's Vista.
+  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), '92d07d53057206b51618bbb568310f384381c0d0afa0857fd80c231879b0cef6');
   await store.update(original.id, original.tokens);
   const before = f.plane.length;
   for (const path of paths) {

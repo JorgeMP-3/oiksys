@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
 import { once } from "node:events";
 import { request as httpRequest } from "node:http";
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm, symlink, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createBffServer } from "../src/server.mjs";
 import { testDb } from "../test-support/pg.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
 import { parseArchive, MAX_UPLOAD, MAX_EXPANDED } from "../src/webs-archive.mjs";
 import { assertCspSafeHtml } from "../src/csp.mjs";
 import { PUBLIC_ORIGIN, INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
@@ -27,7 +28,7 @@ function tar(entries) {
 const html='<h1>Vista</h1><script>window.demo=1;</script><script src="./app.js"></script>';
 const artifact=()=>gzipSync(tar([{name:"./",type:"5"},{name:"./index.html",data:html},{name:"assets/",type:"5"},{name:"assets/test.css",data:"body{color:red}"},{name:"app.js",data:"export const example=1"},{name:"sub/index.html",data:"subpage"},{name:"contacto.html",data:"contact page"}]));
 async function fixture(t) {
-  const dir=await mkdtemp(join(tmpdir(), "cx6-webs-"));t.after(()=>rm(dir,{recursive:true,force:true})); const identities=new Map();let calls=0, sectionBody;
+  const dir=await tempDir(t, "cx6-webs-"); const identities=new Map();let calls=0, sectionBody;
   await mkdir(join(dir,"shell"));await writeFile(join(dir,"index.html"),"portal");await writeFile(join(dir,"shell/index.html"),"shell");
   const config={websDir:join(dir,"webs"),dist:dir,key:randomBytes(32),secret:"synthetic-secret-for-webs-test-only",ownerIds:[OWNER],matrix,workspace:"demo"};
   const options={db:await testDb(t),fetchImpl:async (url,options)=>{

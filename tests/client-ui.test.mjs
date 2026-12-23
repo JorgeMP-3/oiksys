@@ -93,7 +93,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     assert.ok(!requests.some(path => /\/(shell|profile|nexo-ui)\.js$|roles\.json|search-index\.json/.test(path)));
     assert.ok(f.calls.every(path => path === "/nexo/me"));
     assert.deepEqual(errors, []); assert.deepEqual(failures, []);
-    await page.screenshot({ path: `/dev/shm/cx6-tu-proyecto-${viewport.width}.png`, fullPage: true });
+    assert.ok((await page.screenshot({ fullPage: true })).length > 0);
     await page.getByRole("button", { name: "Salir de Nexo", exact: true }).click();
     await page.waitForURL(PUBLIC_ORIGIN + "/");
     await page.waitForFunction(() => !document.querySelector("[data-client-shell]"));
@@ -109,12 +109,20 @@ test("Tu proyecto: sin proyectos y sesión caducada; miembro conserva menú y vi
   assert.equal(await page.locator("[data-client-projects] a").count(), 0);
   // Clientes apagados desde el panel (#205): el aviso, sin proyectos, y la salida sigue disponible.
   await page.route("**/auth/session", route => route.fulfill({ json: { authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "csrf",
-    client_access: false, plane_connected: false, plane_connectable: true, user: { id, display_name: "Persona invitada", is_guest: true, projects: [] } } }));
+    client_access: false, plane_connected: true, plane_connectable: true, user: { id, display_name: "Persona invitada", is_guest: true, projects: [] } } }));
   await page.reload();
   await page.getByText(/Tu acceso a .+ no está activo ahora/).waitFor();
   assert.equal(await page.locator("[data-logout]").isDisabled(), false);
   // Solo el aviso y la salida (R2 de cx4, #235): ni presentación de proyectos, ni guías, ni «Conectar Plane».
   for (const selector of ["#tu-proyecto", "#guias", "[data-plane-connect]"]) assert.equal(await page.locator(selector).isVisible(), false, selector);
+  await page.unroute("**/auth/session");
+  // Someone who has never entered through Plane is not a known client yet (#1436): only «Termina de entrar», with its button.
+  await page.route("**/auth/session", route => route.fulfill({ json: { authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "csrf",
+    client_access: false, plane_connected: false, plane_connectable: true, user: { id, display_name: "Persona invitada", is_guest: true, projects: [] } } }));
+  await page.reload();
+  await page.getByText("Termina de entrar", { exact: true }).waitFor();
+  assert.equal(await page.locator("[data-plane-connect]").isVisible(), true);
+  for (const selector of ["#tu-proyecto", "#guias"]) assert.equal(await page.locator(selector).isVisible(), false, selector);
   await page.unroute("**/auth/session");
   await page.reload();
   await page.getByText("Todavía no tienes proyectos compartidos en Plane.", { exact: true }).waitFor();

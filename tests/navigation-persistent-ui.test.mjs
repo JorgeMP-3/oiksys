@@ -50,7 +50,7 @@ test("versioned rail, phone controls and login fragment", { skip: !browserModule
     if (shots) await page.screenshot({ path: `${shots}/module-${width}.png` });
     for (const [path, selector, name] of [
       ["/movil/", ".mv-top a[href='/']", "mobile"],
-      ["/tu-proyecto/", "nav a[href='/']", "guest"],
+      ["/tu-proyecto/", "nav a[href='/tu-proyecto/']", "guest"],
       ["/_shell/sin-acceso/anuncios/", ".ox-down a[href='/#home']", "denied"],
     ]) {
       guest = name === "guest";

@@ -36,7 +36,7 @@ test("this installation's logo exists, follows the theme and carries nothing the
   const { installation: own } = JSON.parse(await readFile(new URL("../deploy/example/site.json", import.meta.url), "utf8"));
   const path = installation({ installation: own }).logo;
   assert.equal(path, "/brand/company/logo.svg");
-  const svg = await readFile(new URL(`../public${path}`, import.meta.url), "utf8");
+  const svg = await readFile(new URL(`../deploy/example/public${path}`, import.meta.url), "utf8");
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+">/);
   assert.ok(svg.includes('fill="currentColor"'), "its dark shapes follow light and dark");
   assert.doesNotMatch(svg, /style=|<style|<script|\son\w+=|href=|url\(/i);

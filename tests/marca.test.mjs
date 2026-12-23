@@ -5,8 +5,8 @@ import { once } from "node:events";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { buildAll } from "../src/build.mjs";
-import { NOMBRES, POR_DEFECTO, TTL, carpeta, conMarcadores, marcar, nombreVisible } from "../src/marca.mjs";
+import { buildAll, posterOf } from "../test-support/build.mjs";
+import { NOMBRES, POR_DEFECTO, TTL, carpeta, marcar, nombreVisible } from "../src/marca.mjs";
 import { createBffServer } from "../src/server.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
@@ -16,7 +16,7 @@ import { IDENTITY_MODULES } from "../src/identity/jwt.mjs";
 test("los marcadores conservan la caja de hoy", () => {
   assert.equal(marcar("Tu {marca} · EMPRESA EJEMPLO {MARCA}", "OikSys"), "Tu OikSys · EMPRESA EJEMPLO OIKSYS");
   assert.equal(marcar("Tu {marca} · EMPRESA EJEMPLO {MARCA}", "Nexo"), "Tu Nexo · EMPRESA EJEMPLO NEXO");
-  assert.equal(conMarcadores("NEXO conserva; se llama «Nexo»; /nexo/ y nexo-bff no"), "{MARCA} conserva; se llama «{marca}»; /nexo/ y nexo-bff no");
+  assert.equal(marcar("Entra en {company} · {COMPANY}", "Nexo"), "Entra en Empresa Ejemplo · EMPRESA EJEMPLO");
   assert.throws(() => marcar("x", "nexo"));
 });
 
@@ -26,8 +26,8 @@ const AJENO = file => /\.(?:vtt|srt)$/.test(file) || file.startsWith("brand/") |
 const MARCADOR_DE_INCIDENCIAS = /Creada desde NEXO por/g;
 
 test("dist/oiksys y dist/nexo: cada una dice solo su nombre, con su logo y sus propias versiones", async t => {
-  const dist = await tempDir(t, "marca-");  const pluginsFile = new URL("../test-support/plugins-fixture.json", import.meta.url).pathname;
-  await buildAll(dist, { basePath: "/", pluginsFile });
+  const dist = await tempDir(t, "marca-");
+  await buildAll(dist, { basePath: "/" });
   const otro = { OikSys: /\b(?:Nexo|NEXO)\b/, Nexo: /\b(?:OikSys|OIKSYS)\b/ };
   const pages = {};
   for (const nombre of NOMBRES) {
@@ -37,13 +37,13 @@ test("dist/oiksys y dist/nexo: cada una dice solo su nombre, con su logo y sus p
       // Los comentarios del código publicado no los lee nadie.
       const text = (await readFile(join(root, file), "utf8")).replace(MARCADOR_DE_INCIDENCIAS, "")
         .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
-      assert.doesNotMatch(text, /\{(?:marca|MARCA)\}/, `${nombre}: marcador sin poner en ${file}`);
+      assert.doesNotMatch(text, /\{(?:marca|MARCA|company|COMPANY)\}/, `${nombre}: marcador sin poner en ${file}`);
       const found = text.match(new RegExp(`.{0,40}${otro[nombre].source}.{0,20}`));
       assert.equal(found, null, `${nombre}: ${file}: ${found?.[0]}`);
     }
     // El póster de «Así funciona» enseña el nombre (#443): cada salida lleva el suyo, sin las versiones por marca.
     for (const video of ["nexo", "nexo-mini"]) {
-      const suyo = await readFile(new URL(`../public/guias/video/${video}.${carpeta(nombre)}.webp`, import.meta.url));
+      const suyo = posterOf(`${video}.${carpeta(nombre)}.webp`);
       assert.ok((await readFile(join(root, `guias/video/${video}.webp`))).equals(suyo), `${nombre}: ${video}.webp`);
     }
     assert.deepEqual((await readdir(join(root, "guias/video"))).filter(f => /\.(?:oiksys|nexo)\.webp$/.test(f)), []);

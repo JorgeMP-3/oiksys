@@ -140,12 +140,15 @@ test("Estados (#614): Inicio, Administración, Aplicaciones y Guías cargan sin 
     for (const [nombre, ruta] of [["Aplicaciones", "/aplicaciones/"], ["Guías", "/guias/"]]) casos.push({ nombre, ruta, lista: "estatica", width, estado: "datos", inverso: false });
   }
   const fallos = [];
-  for (const caso of casos) {
+  // Four pages at a time: almost all of each one is waiting for the delayed answers.
+  const pendientes = casos.values();
+  const medirSiguientes = async () => { for (const caso of pendientes) {
     const { cls, saltos, errors } = await medir(browser, origin, caso);
     const at = `${caso.nombre} ${caso.width} ${caso.estado}${caso.inverso ? " inverso" : ""}`;
     t.diagnostic(`${at}: CLS ${cls.toFixed(4)}`);
     assert.deepEqual(errors, [], `${at}: errores en la página`);
     if (cls !== 0) fallos.push(`${at}: CLS ${cls.toFixed(4)}\n${saltos.map(s => `  t=${s.t} ${s.v.toFixed(4)}\n    ${s.de.join("\n    ")}`).join("\n")}`);
-  }
+  } };
+  await Promise.all(Array.from({ length: 4 }, medirSiguientes));
   assert.deepEqual(fallos, [], "nada se mueve al cargar");
 });

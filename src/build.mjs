@@ -141,7 +141,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   await rm(outDir, { recursive: true, force: true });
   await cp(join(root, "public"), outDir, { recursive: true, filter: source => !/[\\/]art[\\/][^\\/]+\.css$/.test(source) });
   // The installation's own files (logo, tab icons, recordings) go on top of the product's.
-  if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !POR_MARCA.test(source) });
+  if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !source.endsWith("-sin-musica.mp4") && !POR_MARCA.test(source) });
   // A poster that shows the visible name has one version per output: <video>.<marca>.webp is published as <video>.webp.
   const videoDir = join(installationPublic, "guias/video");
   for (const file of existsSync(videoDir) ? await readdir(videoDir) : []) {

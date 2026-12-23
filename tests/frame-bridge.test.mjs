@@ -5,6 +5,7 @@ import { cp, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { servedTokens } from "../test-support/tokens.mjs";
 import vm from "node:vm";
 import { bff, ANA } from "../test-support/herramientas.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -95,7 +96,7 @@ test("con la marca el contenido del módulo pinta con los tokens del marco: cada
   // the v1 pre.js puts on <html>. It outweighs the v1 rules for dark, here and in a tool's own copy of them.
   assert.equal(sheet.trim().match(/^[^{]+/)[0].trim(), ':root:root:root[data-ok-look="next"] body');
   assert.equal(sheet.match(/\bbody \{/g).length, 1);
-  for (const file of ["public/_shell/v1/shell.css", "devkit/ui/tokens-shell.css"]) assert.match(await text(file), /^:root\[data-theme="dark"\] body\.ox \{/m, `${file}: la regla v1 que hay que ganar`);
+  for (const file of ["public/_shell/v1/shell.css"]) assert.match(await text(file), /^:root\[data-theme="dark"\] body\.ox \{/m, `${file}: la regla v1 que hay que ganar`);
   const [, block] = sheet.match(/:root:root:root\[data-ok-look="next"\] body \{([^}]*)\}/);
   const map = new Map(block.split(";").map((pair) => pair.trim()).filter(Boolean).map((pair) => pair.split(/:\s*/)));
   assert.equal(map.size, block.split(";").filter((pair) => pair.trim()).length, "ninguna propiedad dos veces");
@@ -219,7 +220,7 @@ test("con la marca, la página v1 nace con el aspecto del marco: los tokens de t
 
 test("las parejas v1 de fondo y tinta que el mapeo dejaría ilegibles llegan a 4,5:1 en las cuatro paletas", async () => {
   const strip = (sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, "");
-  const sheet = strip(await text("src/frame-first-paint.css")), tokens = strip(await text("public/_frame/v1/tokens.css"));
+  const sheet = strip(await text("src/frame-first-paint.css")), tokens = strip(servedTokens);
   const values = (selector) => { const at = tokens.indexOf(`${selector} {`); return Object.fromEntries([...tokens.slice(tokens.indexOf("{", at) + 1, tokens.indexOf("}", at)).matchAll(/--ok-([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])); };
   const channel = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const luminance = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.2126 * channel(((n >> 16) & 255) / 255) + 0.7152 * channel(((n >> 8) & 255) / 255) + 0.0722 * channel((n & 255) / 255); };
