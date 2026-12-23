@@ -1,8 +1,8 @@
 # OikSys
 
-Cuentas, permisos, portal y entrada para agentes. Vale para cualquier empresa.
+Accounts, permissions, portal and an entry point for agents. Works for any company.
 
-Repositorio nuevo, creado el 23-12-2026. Todavía está vacío: las piezas entran una a una desde `oiksys-app`, cada una con sus pruebas pasando.
+New repository, created on 2026-12-23. It has no code yet: pieces come in one at a time from `oiksys-app`, each with its tests passing.
 
-- Código anterior, solo para consulta: `JorgeMP-3/oiksys-app`.
-- Documentación, tareas y flota anteriores, solo para consulta: `JorgeMP-3/oiksys-archivo` (antes se llamaba `oiksys`).
+- Previous code, read-only: `JorgeMP-3/oiksys-app`.
+- Previous documentation, tasks and fleet, read-only: `JorgeMP-3/oiksys-archivo` (formerly `oiksys`).
