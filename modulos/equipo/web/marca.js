@@ -1,4 +1,4 @@
-// Nombre visible (oiksys-shell.v1): lo da /_shell/v1/marca.js, que la página carga antes que el módulo y que
-// no cambia durante la visita. Se pone en la plantilla antes de meter datos en ella, así un dato con llaves no
-// cambia. Sin ese script (shell sin desplegar), el marcador queda a la vista en lugar de romper la página.
+// Visible name (oiksys-shell.v1): /_shell/v1/marca.js gives it, which the page loads before the module and which does
+// not change during the visit. It is put in the template before putting data in it, so a piece of data with braces does
+// not change. Without that script (shell not deployed), the marker stays in view instead of breaking the page.
 export const MARCA = globalThis.oiksysMarcar?.("{marca}") ?? "{marca}";

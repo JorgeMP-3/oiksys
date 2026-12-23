@@ -1,5 +1,5 @@
-// Fixtures de las herramientas del equipo (corte 3): manifiestos, bundles publicados como lo hará el operador, la foto
-// del catálogo y un BFF real con Postgres en WASM. Todo sintético.
+// Fixtures of the team's tools: manifests, bundles published as the operator will do it, the snapshot of the catalogue
+// and a real BFF with Postgres in WASM. All synthetic.
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -38,7 +38,7 @@ export function manifiesto(nombre = "resumen", over = {}) {
     capacidades: [{ id: "clientes.listar", version: "1" }, { id: "anuncios.totales", version: "1" }], permisos: ["anuncios:leer"],
     datos_propios: null, publicacion: { nivel: "general" }, ...over };
 }
-// Publica una versión como lo hará el operador: <raíz>/<nombre>/<versión>/ y el enlace `actual`.
+// Publishes a version as the operator will do it: <root>/<name>/<version>/ and the link `actual`.
 export async function publicar(raiz, m, ficheros = {}, { activar = true } = {}) {
   const dir = join(raiz, m.nombre, m.version);
   await mkdir(join(dir, "assets"), { recursive: true });
@@ -49,12 +49,12 @@ export async function publicar(raiz, m, ficheros = {}, { activar = true } = {}) 
   if (activar) await activarVersion(raiz, m.nombre, m.version);
   return dir;
 }
-// Cambio atómico del enlace: uno nuevo al lado y rename encima.
+// Atomic change of the link: a new one beside it and a rename on top.
 export async function activarVersion(raiz, nombre, version) {
   const tmp = join(raiz, nombre, `.actual-${randomUUID()}`);
   await symlink(version, tmp); await rename(tmp, join(raiz, nombre, "actual"));
 }
-// La foto del catálogo con dos lecturas de equipo y una acción (que la caja nunca atiende).
+// The snapshot of the catalogue with two reads of the team and one action (which the box never attends).
 export function fotoCatalogo() {
   const cap = (id, extra = {}) => ({ id, version: "1", dueno: "anuncios", contrato: "x.v1", documento: "https://ejemplo.invalid/c", tipo: "lectura",
     permisos: ["anuncios:leer"], por_cliente: true, acceso: "persona", visibilidad: "equipo", estabilidad: "estable", datos_personales: false, consumidores: [], ...extra });
@@ -66,8 +66,8 @@ export function fotoCatalogo() {
   } } };
 }
 
-// El BFF de verdad, con Postgres en WASM; Plane (/nexo/me), sintético.
-// `raiz`: otra carpeta de herramientas ya publicadas (p. ej., por el kit); `catalogo`: otra foto del catálogo.
+// The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `raiz`: another folder of tools already published
+// (for example, by the kit); `catalogo`: another snapshot of the catalogue.
 export async function bff(t, { herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null } = {}) {
   const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = built ?? join(directorio, "dist");
   if (!otraRaiz) await mkdir(raiz);
@@ -109,8 +109,8 @@ export async function bff(t, { herramientas = true, permiso, construir = false, 
   return { server, raiz, base, sesion, pedir, dist };
 }
 
-// PoC de la revisión (G3): un iframe srcdoc dentro de una raíz de sombra declarativa del HTML estático, que el
-// MutationObserver de la guarda no ve. Y las formas de escribirla que tiene que reconocer quien la rechaza.
+// Proof of concept from the review: a srcdoc iframe inside a declarative shadow root of the static HTML, which the
+// guard's MutationObserver does not see. And the ways of writing it that whoever rejects it has to recognize.
 export const SOMBRAS = [
   '<template shadowrootmode="open"><iframe srcdoc="<script src=/m/x/assets/hijo.js></script>"></iframe></template>',
   "<TEMPLATE ShadowRootMode=closed><iframe></iframe></TEMPLATE>",

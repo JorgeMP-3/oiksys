@@ -1,15 +1,15 @@
-/* ClickUp (archivo): estilos propios de su ilustración, siempre bajo .art-clickup. */
-/* Fondo: rejilla tenue y la luz sobre la carpeta que sale del cajón. */
+/* ClickUp (archive): the styles of its illustration, always under .art-clickup. */
+/* Background: a faint grid and the light over the folder that comes out of the drawer. */
 .art-clickup .a-dot { opacity: 0.55; }
 .art-clickup .cu-glow-stop { stop-color: var(--yellow); }
 .art-clickup .cu-split { fill: none; stroke: var(--line); stroke-width: 1; }
 .art-clickup .cu-faint { opacity: 0.6; }
-/* De la búsqueda a la carpeta: un punteado fino, sin protagonismo. */
+/* From the search to the folder: a thin dotted line, with no leading role. */
 .art-clickup .cu-hint { fill: none; stroke: var(--line-strong); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 0.1 4.5; }
-/* Búsqueda del asistente. */
+/* The assistant's search. */
 .art-clickup .cu-caret { fill: var(--yellow); }
 .art-clickup .cu-glass { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; }
-/* Cajón y carpetas: neutras; la del año pedido, con la pestaña encendida. */
+/* Drawer and folders: neutral; that of the year asked for, with the tab lit. */
 .art-clickup .cu-folder-body { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; stroke-linejoin: round; }
 .art-clickup .cu-folder.is-back .cu-folder-body { fill: var(--bg-soft); }
 .art-clickup .cu-tab-on { fill: var(--yellow); }
@@ -17,7 +17,7 @@
 .art-clickup .cu-lit-edge { fill: none; stroke: var(--yellow); stroke-width: 1.4; stroke-linejoin: round; }
 .art-clickup .cu-plate { fill: var(--bg-soft); stroke: var(--line); stroke-width: 1; }
 .art-clickup .cu-handle { fill: var(--line); stroke: var(--line-strong); stroke-width: 1; }
-/* Ficha de la campaña. */
+/* Card of the campaign. */
 .art-clickup .cu-tile { fill: var(--bg-soft); stroke: var(--line); stroke-width: 1; }
 .art-clickup .cu-title { font-weight: 600; }
 .art-clickup .cu-lock-bg { fill: var(--ink); }
@@ -31,6 +31,6 @@
 .art-clickup .cu-thumb-ink { fill: var(--line-strong); }
 .art-clickup .cu-thumb.is-key .cu-thumb-bg { fill: var(--yellow-10); stroke: var(--yellow-40); }
 .art-clickup .cu-thumb.is-key .cu-thumb-ink { fill: var(--yellow-40); }
-/* El cable de la carpeta a su ficha, como en el resto de escenas. */
+/* The cable from the folder to its card, as in the other scenes. */
 .art-clickup .cu-wire { fill: none; stroke: var(--yellow); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 100 100; }
 .art-clickup .cu-port { fill: var(--surface); stroke: var(--yellow); stroke-width: 1.5; }

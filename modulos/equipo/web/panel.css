@@ -8,13 +8,13 @@
 .adm-blocks { display: grid; gap: var(--ok-sp-5); }
 .adm-block[data-state="error"] { border-style: dashed; box-shadow: none; }
 
-/* Cabecera de cada bloque: título (.ok-h2), la explicación y el estado de lo último que pasó. */
+/* Header of each block: title (.ok-h2), the explanation and the state of the last thing that happened. */
 .adm-help { max-width: 80ch; margin: var(--ok-sp-1) 0 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.45; }
 .adm-status { margin: var(--ok-sp-2) 0 0; color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: 1.45; }
 .adm-status:empty { margin: 0; }
 .adm-label { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 500; }
 
-/* Campos: la misma caja que los desplegables del shell (32 px, línea fuerte, radio 8, foco con halo). */
+/* Fields: the same box as the drop-downs of the shell (32 px, strong line, radius 8, focus with a halo). */
 .adm-input { box-sizing: border-box; width: 100%; height: var(--ok-h); margin: 0; padding: 0 10px; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl);
   background: var(--ok-surface); color: var(--ok-fg); font: 400 var(--ok-t-body)/1.2 var(--ok-font); color-scheme: var(--ok-scheme); }
 .adm-input::placeholder { color: var(--ok-fg-3); }
@@ -32,11 +32,11 @@ textarea.adm-input { height: auto; min-height: 112px; padding: 8px 10px; font: 4
 :is(.adm, .adm-dialog) select:focus-visible { outline: var(--ok-focus-w) solid var(--ok-focus); outline-offset: 2px; }
 :is(.adm, .adm-dialog) select:hover { border-color: var(--ok-fg-3); }
 :is(.adm, .adm-dialog) select:disabled { background-color: var(--ok-surface-2); color: var(--ok-fg-3); cursor: default; }
-/* Etiqueta encima del campo, para formularios cortos (Invitaciones, el rol del diálogo). */
+/* Label above the field, for short forms (Invitations, the role of the dialog). */
 .adm-field-l { display: grid; gap: 6px; min-width: 0; }
 .adm-field-l > .adm-label, .adm-field-l.adm-label { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 
-/* Ajustes con interruptor o lista de roles. */
+/* Settings with a switch or a list of roles. */
 .adm-field { padding: var(--ok-sp-4) 0; border-top: 1px solid var(--ok-line); }
 .adm-field:first-of-type { margin-top: var(--ok-sp-4); }
 .adm-roles { display: flex; flex-wrap: wrap; gap: 10px 20px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -46,13 +46,13 @@ textarea.adm-input { height: auto; min-height: 112px; padding: 8px 10px; font: 4
 .adm input[type="checkbox"]:disabled { cursor: default; }
 .adm input[type="checkbox"]:focus-visible { outline: var(--ok-focus-w) solid var(--ok-focus); outline-offset: 2px; }
 
-/* Pie de un bloque: el aviso a la izquierda, las acciones a la derecha y la principal (amarilla) la última. */
+/* Foot of a block: the notice on the left, the actions on the right and the main one (yellow) last. */
 .adm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--ok-sp-4); padding-top: var(--ok-sp-3); border-top: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
 .adm-block .adm-foot { flex-wrap: wrap; justify-content: flex-end; gap: var(--ok-sp-2); }
 .adm-block .adm-foot > .adm-status { flex: 1 1 16rem; margin: 0; }
 
-/* Estado de una fila: punto y texto (el color nunca va solo). Lo usan Altas y bajas e Invitaciones.
-   Bien (verde) · en marcha fuera de aquí (azul) · en cola (anillo) · necesita atención (rojo) · inactivo (gris). */
+/* State of a row: dot and text (the colour never goes alone). Altas y bajas and Invitations use it. Well (green) ·
+   under way outside here (blue) · queued (ring) · needs attention (red) · inactive (grey). */
 .adm-state { display: inline-flex; align-items: center; gap: 7px; color: var(--ok-fg-2); white-space: nowrap; }
 .adm-state::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg-3); }
 .adm-state:is([data-state="active"], [data-state="completed"])::before { background: var(--ok-good); }
@@ -63,27 +63,28 @@ textarea.adm-input { height: auto; min-height: 112px; padding: 8px 10px; font: 4
 .adm-state:is([data-state="cancelled"], [data-state="disabled"], [data-state="unknown"]) { color: var(--ok-fg-3); }
 .adm-state-note { color: var(--ok-fg-3); }
 
-/* Tablas: la del marco (.ok-table), con la cabecera fija dentro de su caja en escritorio. */
+/* Tables: that of the frame (.ok-table), with the header fixed inside its box on the desktop. */
 .adm-table-wrap { margin-top: var(--ok-sp-4); box-shadow: none; }
 @media (min-width: 721px) { .adm-table-wrap { max-height: min(70vh, 640px); } }
-/* Si no cabe a lo ancho, el borde por el que sigue se difumina (admin.js pone data-more-end), como en una fila que se desplaza. */
+/* If it does not fit across, the edge through which it goes on fades (admin.js puts data-more-end), as in a row that
+   scrolls. */
 .adm-table-wrap[data-more-end] { -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); }
 .adm .ok-table :is(td, th) { vertical-align: middle; }
 .adm .ok-table .adm-none { color: var(--ok-fg-3); }
-/* El orden de la tabla, en su cabecera (aria-sort): una flecha a trazo, en tinta. */
+/* The order of the table, in its header (aria-sort): an arrow as a stroke, in ink. */
 .adm .ok-table thead th[aria-sort]::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 8px; border: solid currentColor;
   border-width: 0 1.5px 1.5px 0; vertical-align: middle; transform: rotate(45deg); }
 .adm .ok-table thead th[aria-sort="ascending"]::after { margin-bottom: -1px; transform: rotate(-135deg); }
-/* Vacío: el estado del marco (.ok-state), centrado como en una tabla sin filas. */
+/* Empty: the state of the frame (.ok-state), centred as in a table with no rows. */
 .adm .ok-state { justify-items: center; margin: var(--ok-sp-4) 0 0; padding: var(--ok-sp-5) var(--ok-sp-4); text-align: center; }
 
-/* Personas (#205, E1): primero las que no casan; el aviso va en su columna, como chip. */
+/* Personas (#205): first those that do not match; the notice goes in its column, as a chip. */
 .adm-people { margin-bottom: var(--ok-sp-5); }
 .adm-issue { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: var(--ok-r-pill); background: var(--ok-warn-soft);
   color: var(--ok-warn); font-size: var(--ok-t-caption); font-weight: 500; white-space: nowrap; }
 .adm-issue::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-/* Adopción (#205, E2): el plan en un campo de código y cada persona con su resultado. */
+/* Adoption (#205): the plan in a code field and each person with their result. */
 .adm-adoption .adm-label { display: block; margin-top: var(--ok-sp-4); }
 .adm-plan { margin-top: var(--ok-sp-2); }
 .adm-adoption-list { display: grid; margin: var(--ok-sp-3) 0 0; padding: 0; list-style: none; font-size: var(--ok-t-small); }

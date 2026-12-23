@@ -1,5 +1,5 @@
-// Antes de pintar una página de módulo: tema, barra plegada y marca de que hay JavaScript.
-// Va en <head> y es externo porque el CSP no admite JavaScript en línea.
+// Before painting a page of a module: theme, folded bar and the mark that there is JavaScript. It goes in <head> and is
+// external because the CSP does not admit inline JavaScript.
 const root = document.documentElement;
 root.dataset.nexoJs = "";
 try {

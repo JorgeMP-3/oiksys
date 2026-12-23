@@ -1,6 +1,6 @@
-/* Tokens del shell con sesión, en la marca del portal (Rubik, amarillo #FBBE0A y gris #333).
-   El shell importa este fichero después de styles.css. No define su estructura.
-   Tema claro u oscuro y fondo neutro, cálido o frío: los elige cada persona en su vista. */
+/* Tokens of the shell with a session, in the brand of the portal (Rubik, yellow #FBBE0A and grey #333). The shell
+   imports this file after styles.css. It does not define its structure. Light or dark theme and neutral, warm or cold
+   background: each person chooses them in their view. */
 
 .nexo-shell {
   --shell-font: "Rubik", system-ui, sans-serif;

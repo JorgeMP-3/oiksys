@@ -1,32 +1,29 @@
-/* Shell de la app, contrato v1: la barra lateral y la rejilla «barra | contenido».
-   La usan el shell, las páginas del equipo y los módulos (docs/contracts/oiksys-shell-v1.md).
-   Escritorio: 248 px, plegable a 68. Tableta (721–1100): solo iconos. Móvil: barra arriba y cajón.
-   Sistema visual «Marca» (#150, dirección B): tokens --ox-* y componentes .ox-*, en claro y oscuro.
-   El amarillo solo marca tres cosas: la acción principal, lo activo y la cifra destacada. */
+/* Shell of the app, contract v1: the side bar and the grid «bar | content». The shell, the pages of the team and the
+   modules use it (docs/contracts/oiksys-shell-v1.md). Desktop: 248 px, folds to 68. Tablet (721–1100): only icons.
+   Phone: bar above and drawer. Visual system «Marca» (#150): tokens --ox-* and components .ox-*, in light and dark.
+   Yellow only marks three things: the main action, what is active and the main figure. */
 
-/* ───────── Tokens · claro ─────────
-   Van en body.ox, que llevan todas las páginas con shell, y por eso ganan a los de styles.css y
-   nexo-theme.css. Los nombres antiguos (--bg, --surface, --ink…) apuntan a los nuevos: lo que ya
-   existe adopta el sistema sin cambiar su HTML.
-   La paleta y la letra (amarillo #fbbe0a, «niebla» #f5f7fa, «línea» #e3e6ec, Rubik),
-   con el oficio de una herramienta de trabajo: superficies por capas, texto en tres niveles con contraste AA en los
-   dos temas, letra densa con cifras tabulares, radios contenidos y sombras casi invisibles. */
+/* ───────── Tokens · light ───────── They go on body.ox, which every page with the shell has, and so they win over
+   those of styles.css and nexo-theme.css. The old names (--bg, --surface, --ink…) point to the new ones: what already
+   exists adopts the system without changing its HTML. The palette and the type (yellow #fbbe0a, mist #f5f7fa, line
+   #e3e6ec, Rubik), with the craft of a working tool: surfaces in layers, text in three levels with AA contrast in both
+   themes, dense type with tabular figures, contained radii and almost invisible shadows. */
 body.ox {
   --ox-font: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ox-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Superficies, de abajo arriba: fondo (bg) · tarjeta (surface) · relleno dentro de la tarjeta (surface-2:
-     cabecera de tabla, hover, segmentado) · lo elegido (surface-3) · lo que flota (raised: menús, tooltips). */
+  /* Surfaces, from bottom to top: background (bg) · card (surface) · fill inside the card (surface-2: table header,
+     hover, segmented) · what is chosen (surface-3) · what floats (raised: menus, tooltips). */
   --ox-bg-n: #f5f7fa; --ox-bg-w: #f6f3ec; --ox-bg-c: #eef2f7;
   --ox-bg: var(--ox-bg-n);
   --ox-surface: #ffffff; --ox-surface-2: #f3f5f8; --ox-surface-3: #e8ebf0; --ox-raised: #ffffff;
   --ox-line: #e3e6ec; --ox-line-strong: #c8ced8;
-  /* Texto: tinta (titulares y cifras), secundario (cuerpo) y apagado (etiquetas, ejes, metadatos). AA en las cuatro superficies. */
+  /* Text: ink (headlines and figures), secondary (body) and muted (labels, axes, metadata). AA on the four surfaces. */
   --ox-fg: #111318; --ox-fg-2: #454b56; --ox-fg-3: #5d6574;
   --ox-seg-on: #ffffff;
 
   --ox-accent: #fbbe0a; --ox-accent-hover: #f0b100; --ox-accent-press: #e0a500; --ox-accent-ink: #1a1505;
-  /* El resalte de «lo mejor»: fondo amarillo suave, el texto sigue en tinta. */
+  /* The highlight of the best: a soft yellow background, the text stays in ink. */
   --ox-accent-soft: rgb(251 190 10 / 0.18);
   --ox-hero-num: #111318; --ox-hero-bar: #fbbe0a;
 
@@ -36,34 +33,35 @@ body.ox {
   --ox-bad: #c8313a; --ox-bad-soft: #fce9ea;
   --ox-learn: #1f5fd6; --ox-learn-soft: #e7effd;
 
-  /* Gráficos. Una serie: línea de tinta sobre área amarilla. Varias: 1–5 en este orden, sin saltar ni repetir
-     (validado contra daltonismo; el amarillo de la 2 queda bajo 3:1 y pide etiqueta o tabla al lado). */
+  /* Charts. One series: an ink line over a yellow area. Several: 1–5 in this order, without skipping or repeating
+     (checked for colour blindness; the yellow of 2 is below 3:1 and asks for a label or a table beside it). */
   --ox-chart-line: #111318; --ox-chart-area: #fbbe0a; --ox-chart-grid: #edf0f4; --ox-chart-ref: #8b93a1;
   --ox-chart-axis: #5d6574; --ox-chart-cursor: #c8ced8;
   --ox-chart-1: #1f63e0; --ox-chart-2: #d19200; --ox-chart-3: #0e9f8e; --ox-chart-4: #7556d8; --ox-chart-5: #d6457d;
 
-  /* La barra es carbón en los dos temas. */
+  /* The bar is charcoal in both themes. */
   --ox-side-bg: #2b2b2b; --ox-side-hover: #363636; --ox-side-field: #333333; --ox-side-line: #3b3b3b; --ox-side-edge: #2b2b2b;
   --ox-side-fg: #f4f2ed; --ox-side-fg-2: #c7c3ba; --ox-side-fg-3: #a29e95;
   --ox-side-raised: #232323; --ox-side-line-strong: #5a5750;
 
   --ox-focus: #111318; --ox-focus-halo: rgb(251 190 10 / 0.55);
   --ox-scrim: rgb(17 19 24 / 0.45);
-  /* Sombras: la línea dibuja la tarjeta; la sombra solo la separa del fondo. Más altura, solo en lo que flota. */
+  /* Shadows: the line draws the card; the shadow only separates it from the background. More height, only in what
+     floats. */
   --ox-sh-1: 0 1px 2px rgb(16 20 28 / 0.04), 0 1px 1px rgb(16 20 28 / 0.02);
   --ox-sh-2: 0 1px 2px rgb(16 20 28 / 0.05), 0 6px 16px -4px rgb(16 20 28 / 0.10);
   --ox-sh-pop: 0 2px 6px rgb(16 20 28 / 0.06), 0 16px 40px -8px rgb(16 20 28 / 0.20);
   --ox-sh-seg: 0 1px 2px rgb(16 20 28 / 0.10), 0 0 0 1px rgb(16 20 28 / 0.06);
 
-  /* Letra. Cinco niveles con nombre (display · título · subtítulo · cuerpo · pequeño) sobre la escala de px:
-     11 (versalitas) · 12 · 13 (cuerpo denso) · 14 (cuerpo) · 15 · 18 · 28 · 40. */
+  /* Type. Five named levels (display · title · subtitle · body · small) over the scale of px: 11 (small capitals) · 12
+     · 13 (dense body) · 14 (body) · 15 · 18 · 28 · 40. */
   --ox-t-xs: 11px; --ox-t-s: 12px; --ox-t-m: 13px; --ox-t-b: 14px; --ox-t-card: 15px; --ox-t-lead: 18px;
   --ox-t-h1: 28px; --ox-t-kpi: 28px; --ox-t-hero: 40px;
   --ox-t-display: var(--ox-t-h1); --ox-t-title: var(--ox-t-lead); --ox-t-subtitle: var(--ox-t-card);
   --ox-t-body: var(--ox-t-b); --ox-t-small: var(--ox-t-s); --ox-t-caps: var(--ox-t-xs);
   --ox-w-regular: 400; --ox-w-medium: 500; --ox-w-semibold: 600; --ox-w-bold: 700;
   --ox-lh-tight: 1.15; --ox-lh-snug: 1.3; --ox-lh-body: 1.5;
-  /* El titular apretado, en pequeño; las versalitas, abiertas. */
+  /* The headline tight, in small; the small capitals, open. */
   --ox-ls-display: -0.03em; --ox-ls-title: -0.015em; --ox-ls-caps: 0.06em;
 
   /* Espacio: rejilla de 4 px. */
@@ -72,14 +70,14 @@ body.ox {
   --ox-pad-card: 20px; --ox-gap: 16px; --ox-gap-section: 32px; --ox-page-x: 32px;
   /* Radios: 4 (marcas pequeñas) · 6 (chips cuadrados, celdas) · 8 (controles) · 12 (tarjetas) · 16 (diálogos). */
   --ox-r-xs: 4px; --ox-r-s: 6px; --ox-r-m: 8px; --ox-r-l: 12px; --ox-r-xl: 16px; --ox-r-pill: 999px;
-  /* Densidad: controles de 28, 32 y 40 px; filas de tabla de 40 (32 en la densa) bajo una cabecera de 36. */
+  /* Density: controls of 28, 32 and 40 px; table rows of 40 (32 in the dense one) under a header of 36. */
   --ox-h-sm: 28px; --ox-h: 32px; --ox-h-lg: 40px; --ox-row: 40px; --ox-row-dense: 32px; --ox-row-head: 36px;
 
   --bg: var(--ox-bg); --bg-soft: var(--ox-surface-2); --surface: var(--ox-surface);
   --ink: var(--ox-fg); --text: var(--ox-fg); --muted: var(--ox-fg-3);
   --line: var(--ox-line); --line-strong: var(--ox-line-strong);
   --shadow: var(--ox-sh-1); --yellow-hover: var(--ox-accent-hover);
-  /* nexo-theme.css define el oscuro de las secciones con --shell-*: se repite en cada bloque para ganarle. */
+  /* nexo-theme.css defines the dark of the sections with --shell-*: it is repeated in each block to win over it. */
   --shell-bg: var(--ox-bg); --shell-surface: var(--ox-surface); --shell-side: var(--ox-surface-2); --shell-line: var(--ox-line);
   --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
   background: var(--ox-bg);
@@ -89,9 +87,8 @@ body.ox {
   color-scheme: light;
 }
 
-/* ───────── Tokens · oscuro ─────────
-   Oscuro de verdad: casi negro por capas, cada superficie un escalón más clara, líneas finas y texto que no es
-   blanco puro. Los dos bloques llevan los mismos valores. */
+/* ───────── Tokens · dark ───────── Really dark: almost black in layers, each surface one step lighter, thin lines and
+   a text that is not pure white. Both blocks have the same values. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body.ox {
     --ox-bg-n: #0c0c0d; --ox-bg-w: #0f0d0a; --ox-bg-c: #0a0c10;
@@ -107,12 +104,12 @@ body.ox {
     --ox-learn: #6aa2ff; --ox-learn-soft: #111d33;
     --ox-chart-line: #fbbe0a; --ox-chart-area: rgb(251 190 10 / 0.6); --ox-chart-grid: #222226; --ox-chart-ref: #6e6e78; --ox-chart-axis: #8e8e97; --ox-chart-cursor: #3a3a3f;
     --ox-chart-1: #3b7cf0; --ox-chart-2: #b88700; --ox-chart-3: #139a89; --ox-chart-4: #8a6ff0; --ox-chart-5: #d9508b;
-    /* En oscuro la barra se funde con el fondo y la separa una línea, en vez de quedar más clara que el contenido. */
+    /* In dark the bar melts into the background and a line separates it, instead of being lighter than the content. */
     --ox-side-bg: #111113; --ox-side-hover: #1c1c1f; --ox-side-field: #18181b; --ox-side-line: #232326; --ox-side-edge: #232326;
     --ox-side-raised: #18181b; --ox-side-line-strong: #3a3a3f;
     --ox-focus: #fbbe0a; --ox-focus-halo: rgb(251 190 10 / 0.28);
     --ox-scrim: rgb(0 0 0 / 0.66);
-    /* En oscuro la sombra apenas se ve: un filo de luz arriba separa la capa. */
+    /* In dark the shadow is hardly seen: an edge of light above separates the layer. */
     --ox-sh-1: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.4);
     --ox-sh-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
     --ox-sh-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 56px -12px rgb(0 0 0 / 0.85);
@@ -136,12 +133,12 @@ body.ox {
   --ox-learn: #6aa2ff; --ox-learn-soft: #111d33;
   --ox-chart-line: #fbbe0a; --ox-chart-area: rgb(251 190 10 / 0.6); --ox-chart-grid: #222226; --ox-chart-ref: #6e6e78; --ox-chart-axis: #8e8e97; --ox-chart-cursor: #3a3a3f;
   --ox-chart-1: #3b7cf0; --ox-chart-2: #b88700; --ox-chart-3: #139a89; --ox-chart-4: #8a6ff0; --ox-chart-5: #d9508b;
-  /* En oscuro la barra se funde con el fondo y la separa una línea, en vez de quedar más clara que el contenido. */
+  /* In dark the bar melts into the background and a line separates it, instead of being lighter than the content. */
   --ox-side-bg: #111113; --ox-side-hover: #1c1c1f; --ox-side-field: #18181b; --ox-side-line: #232326; --ox-side-edge: #232326;
   --ox-side-raised: #18181b; --ox-side-line-strong: #3a3a3f;
   --ox-focus: #fbbe0a; --ox-focus-halo: rgb(251 190 10 / 0.28);
   --ox-scrim: rgb(0 0 0 / 0.66);
-  /* En oscuro la sombra apenas se ve: un filo de luz arriba separa la capa. */
+  /* In dark the shadow is hardly seen: an edge of light above separates the layer. */
   --ox-sh-1: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.4);
   --ox-sh-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
   --ox-sh-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 56px -12px rgb(0 0 0 / 0.85);
@@ -150,7 +147,7 @@ body.ox {
   --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
   color-scheme: dark;
 }
-/* El fondo que eligió cada persona en su perfil: neutro (el de Marca), cálido o frío. */
+/* The background that each person chose in their profile: neutral (that of Marca), warm or cold. */
 :root[data-background="warm"] body.ox { --ox-bg: var(--ox-bg-w); }
 :root[data-background="cool"] body.ox { --ox-bg: var(--ox-bg-c); }
 
@@ -160,7 +157,7 @@ body.ox {
 .ox-main > main { flex: 1 0 auto; }
 
 .ox-rail { grid-column: 1; grid-row: 1; position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; padding: 14px 12px 12px max(12px, env(safe-area-inset-left, 0px)); background: var(--bg-soft); border-right: 1px solid var(--line); overflow: hidden; }
-/* El HTML puede llegar por fragmentos: el siguiente hermano confirma que la barra está completa. */
+/* The HTML may arrive in pieces: the next sibling confirms that the bar is complete. */
 .ox-rail:not(:has(+ .ox-main)) { visibility: hidden; }
 .ox-rail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 6px 10px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .ox-brand { display: block; overflow: hidden; color: var(--ink); text-decoration: none; }
@@ -169,18 +166,18 @@ body.ox {
 .ox-mobile-profile { display: none; }
 .ox-here { display: none; }
 .ox-panel { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
-/* Solo las secciones se desplazan si falta alto: Portal y la cuenta no se mueven al saber el rol. */
+/* Only the sections scroll if there is not enough height: Portal and the account do not move when the role is known. */
 .ox-sections { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: thin; margin-right: -6px; padding-right: 6px; }
 
 .ox-rail .ox-search { display: flex; flex: none; align-items: center; gap: 10px; width: 100%; height: 36px; margin: 0 0 4px; padding: 0 10px; border-radius: 8px; justify-content: flex-start; }
 .ox-rail .ox-search span { display: inline; flex: 1; text-align: left; }
 .ox-rail .ox-search kbd { display: inline; color: var(--muted); }
-/* #494: el grupo, en versalitas como las etiquetas de sección; los enlaces, a 32 px (la altura de los controles) y con
-   1 px entre ellos: la barra se lee como una lista, no como botones sueltos. */
+/* #494: the group, in small capitals like the section labels; the links, 32 px high (the height of the controls) and 1
+   px apart: the bar reads as a list, not as loose buttons. */
 .ox-grp { margin: 0; padding: 14px 10px 5px; color: var(--muted); font-size: var(--ox-t-caps); font-weight: var(--ox-w-semibold); line-height: 1.4; letter-spacing: var(--ox-ls-caps); text-transform: uppercase; white-space: nowrap; }
 .ox-rail .ox-search + .ox-sections .ox-grp:first-child { padding-top: 8px; }
 .ox-rail nav { display: grid; gap: 1px; }
-/* Sin ninguna sección visible (aún no se sabe el rol), el bloque no se pinta; luego aparece de una vez. */
+/* With no section visible (the role is not known yet), the block is not painted; then it appears at once. */
 .ox-sections:not(:has(a[data-section]:not([hidden]))) { display: none; }
 .ox-sections nav:not(:has(a:not([hidden]))), .ox-sections .ox-grp:has(+ nav:not(:has(a:not([hidden])))) { display: none; }
 .ox-rail nav a { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--ox-h); padding: 0 10px; border-radius: var(--ox-r-m); color: var(--text); font-size: var(--ox-t-b); letter-spacing: -0.003em; text-decoration: none; white-space: nowrap; transition: background-color 0.15s, color 0.15s; }
@@ -195,7 +192,7 @@ body.ox {
 .ox-ic { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ox-rail :focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
 
-/* Portal y la cuenta van abajo: lo que aparece arriba al saber el rol no los desplaza. */
+/* Portal and the account go below: what appears above when the role is known does not move them. */
 .ox-portal { flex: none; margin-top: auto; padding-top: 8px; }
 .ox-foot { flex: none; display: grid; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); background: var(--bg-soft); }
 .ox-rail .ox-me { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px; }
@@ -204,12 +201,13 @@ body.ox {
 .ox-rail .ox-who small { font-size: var(--ox-t-s); }
 .ox-rail .ox-who :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ox-rail .ox-avatar, .ox-rail .ox-av { width: 28px; height: 28px; font-size: var(--ox-t-s); font-weight: var(--ox-w-semibold); }
-/* Dos líneas fijas y reservadas (#420): arriba «Mi perfil» (el botón del shell o, fuera, el enlace a /#perfil; nunca
-   los dos) y abajo «Salir» o «Entrar». Aparecer con la sesión o con el perfil no mueve nada. */
+/* Two fixed and reserved lines (#420): above «Mi perfil» (the button of the shell or, outside it, the link to /#perfil;
+   never both) and below «Salir» or «Entrar». Appearing with the session or the profile moves nothing. */
 .ox-row { display: flex; align-items: center; gap: 8px; }
-/* #494: «Mi perfil» y «Salir» son dos filas de 28 px con su icono, como los enlaces de la barra (antes, texto subrayado). */
+/* #494: «Mi perfil» and «Salir» are two rows of 28 px with their icon, like the links of the bar. */
 .ox-actions { display: grid; flex: 1; grid-template-rows: 28px 28px; row-gap: 2px; align-content: center; justify-items: stretch; min-width: 0; padding: 0; font-size: var(--ox-t-m); }
-/* Con .ox-rail delante: nexo-ui.css quita el relleno a .shell-logout y desalineaba «Salir». El icono, a la altura de los de la barra. */
+/* With .ox-rail before it: nexo-ui.css removes the padding of .shell-logout and put «Salir» out of line. The icon,
+   level with those of the bar. */
 .ox-rail .ox-actions > * { grid-column: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: var(--ox-r-s); background: none; color: inherit; line-height: 1; text-align: left; text-decoration: none; cursor: pointer; }
 .ox-actions > [hidden] { display: none; }
 .ox-actions span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -224,8 +222,8 @@ body.ox {
 .ox-collapse { margin-left: auto; }
 :root[data-rail="mini"] .ox-collapse svg { transform: rotate(180deg); }
 
-/* Plegada: solo iconos, con el nombre en el título. El logo se recorta a su símbolo. Solo desde 721 px: en el móvil
-   la barra es el cajón y lo plegado en el escritorio no le afecta (#442). */
+/* Folded: only icons, with the name in the title. The logo is cut to its symbol. Only from 721 px: on the phone the bar
+   is the drawer, and what was folded on the desktop does not affect it (#442). */
 @media (min-width: 721px) {
   :root[data-rail="mini"] :is(.ox-grp, .ox-rail nav a span, .ox-rail nav a small, .ox-rail .ox-who, .ox-rail .ox-search span, .ox-rail .ox-search kbd) { display: none; }
   :root[data-rail="mini"] .ox-rail nav a, :root[data-rail="mini"] .ox-rail .ox-search { justify-content: center; padding-inline: 0; }
@@ -235,8 +233,8 @@ body.ox {
   :root[data-rail="mini"] .ox-rail .ox-me { justify-content: center; padding: 0; }
   :root[data-rail="mini"] :is(.ox-row, .ox-tools) { flex-direction: column; }
   :root[data-rail="mini"] .ox-collapse { margin: 0; }
-  /* «Mi perfil», «Salir» y «Entrar», como iconos con su nombre para el lector y en el título (antes se ocultaban). */
-  /* Dos casillas fijas, como en la barra completa: «Mi perfil» arriba y «Salir»/«Entrar» abajo; aparecer no mueve nada. */
+  /* «Mi perfil», «Salir» and «Entrar», as icons with their name for the screen reader and in the title. */
+  /* Two fixed places, as in the whole bar: «Mi perfil» above and «Salir»/«Entrar» below; appearing moves nothing. */
   :root[data-rail="mini"] .ox-actions { flex: none; grid-template-rows: 32px 32px; row-gap: 6px; justify-items: center; padding: 0; }
   :root[data-rail="mini"] .ox-actions > :not([hidden]) { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 1px solid var(--ox-side-line); border-radius: 8px; background: var(--ox-side-raised); color: var(--ox-side-fg-3); text-decoration: none; }
   :root[data-rail="mini"] .ox-actions .ox-ic { display: block; width: 16px; height: 16px; }
@@ -258,14 +256,15 @@ body.ox {
   .ox-row, .ox-tools { flex-direction: column; }
 }
 
-/* Móvil: la barra se queda arriba con el logo y «Menú»; el resto, en un cajón a pantalla completa. */
+/* Phone: the bar stays above with the logo and «Menú»; the rest, in a full-screen drawer. */
 @media (max-width: 720px) {
   .ox-app.ox-app { display: block; }
   .ox-main { min-height: 0; }
   .ox-rail { height: auto; padding: max(8px, env(safe-area-inset-top, 0px)) 16px 8px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
   .ox-rail-top { min-height: 44px; margin: 0; padding: 0; border: 0; }
   .ox-brand svg { width: 124px; }
-  /* La sección activa, a la vista con el cajón cerrado (#442): entre el logo y «Menú», con la marca de lo activo. */
+  /* The active section, in view with the drawer closed (#442): between the logo and «Menú», with the mark of what is
+     active. */
   .ox-here { display: block; flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--ink); font-size: 0.875rem; font-weight: 500; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
   .ox-here:not(:empty)::before { content: ""; display: inline-block; width: 3px; height: 16px; margin-right: 8px; border-radius: 3px; vertical-align: -3px; background: var(--yellow); }
   .ox-here:empty { visibility: hidden; }
@@ -285,7 +284,7 @@ body.ox {
   .ox-rail .ox-who { display: grid; }
   .ox-collapse { display: none; }
 }
-/* En un módulo la barra llega después de pintar: su alto queda reservado para que el contenido no salte. */
+/* In a module the bar arrives after painting: its height is reserved so that the content does not jump. */
 @media (max-width: 720px) { .ox-app:not(:has(> .ox-rail))::before { content: ""; display: block; height: 60px; border-bottom: 1px solid var(--line); background: var(--bg-soft); } }
 /* The new frame's rail is coming to this page (pre.js: data-ok-frame, oiksys-frame.v1 «The bridge»): its place is
    kept from the first paint, so nothing moves when /_frame/v1/bridge.all.css arrives. The three measures are the
@@ -298,19 +297,18 @@ body.ox {
   :root[data-ok-frame="next"] .ox-app:not(:has(> .ox-rail)) > .ox-main { min-height: 0; }
   :root[data-ok-frame="next"] .ox-app:not(:has(> .ox-rail), [data-ok-bridge])::before { content: ""; display: block; height: 3.5rem; border: 0; background: none; }
 }
-/* Sin JavaScript no hay cajón: los enlaces se ven siempre. */
+/* With no JavaScript there is no drawer: the links are always seen. */
 @media (max-width: 720px) { :root:not([data-nexo-js]) .ox-panel { display: flex; position: static; height: auto; border: 0; padding: 8px 0 0; } }
 
-/* «No disponible»: la página que sirve el proxy cuando un módulo no responde. */
+/* «No disponible»: the page served by the proxy when a module does not answer. */
 .ox-down { max-width: 640px; margin: 0 auto; padding: clamp(40px, 8vw, 96px) clamp(16px, 4vw, 40px); }
-/* Ilustración de la marca: solo en bienvenida, vacíos y «no disponible». 120 px de alto, sin marco. */
+/* Illustration of the brand: only in welcome, empty states and «no disponible». 120 px high, with no frame. */
 .ox-down h1 { margin: 0 0 10px; font-size: clamp(1.6rem, 3vw, 2.1rem); letter-spacing: -0.02em; }
 .ox-down p { margin: 0 0 12px; color: var(--muted); }
 .ox-down-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 
-/* ───────── Barra «Marca»: carbón en claro y en oscuro, en todos los anchos ─────────
-   En el móvil (#494, corte 3) la barra de arriba y el cajón son la misma barra oscura; lo propio del móvil va justo
-   debajo. */
+/* ───────── The bar «Marca»: charcoal in light and in dark, at every width ───────── On the phone (#494) the bar above
+   and the drawer are the same dark bar; what is only for the phone goes just below. */
 @media all {
   .ox-rail { background: var(--ox-side-bg); border-right-color: var(--ox-side-edge); color: var(--ox-side-fg); }
   .ox-rail-top { border-bottom-color: var(--ox-side-line); }
@@ -326,7 +324,7 @@ body.ox {
   .ox-rail nav a:not([aria-current]):hover .ox-ic { color: var(--ox-side-fg-2); }
   .ox-rail nav a[aria-current] .ox-ic { color: var(--ox-accent); }
   .ox-rail nav a small { border-color: var(--ox-side-line); color: var(--ox-side-fg-3); }
-  /* «No disponible» es un aviso, no un acento: va en rojo suave, no en amarillo. */
+  /* «No disponible» is a warning, not an accent: it goes in soft red, not in yellow. */
   .ox-rail nav a[data-down] small { background: rgb(255 123 134 / 0.16); color: #ffb3b9; }
   .ox-foot { border-top-color: var(--ox-side-line); background: var(--ox-side-bg); }
   .ox-rail .ox-av { background: var(--ox-side-hover); color: var(--ox-side-fg); }
@@ -346,28 +344,26 @@ body.ox {
   .ox-rail .ox-menu { border-color: var(--ox-side-line-strong); background: var(--ox-side-raised); color: var(--ox-side-fg); }
   .ox-rail .ox-menu[aria-expanded="true"] { border-color: var(--ox-accent); background: rgb(251 190 10 / 0.13); }
   .ox-panel { border-top-color: var(--ox-side-line); background: var(--ox-side-bg); }
-  /* La franja que ocupa el sitio de la barra mientras llega (páginas sin .ox-rail en el HTML): ya oscura. */
+  /* The strip that takes the place of the bar while it arrives (pages with no .ox-rail in the HTML): already dark. */
   .ox-app:not(:has(> .ox-rail))::before { border-bottom-color: var(--ox-side-edge); background: var(--ox-side-bg); }
-  /* Plegar no existe en el cajón: .ox-rail .ox-tool (display: grid) ganaba a .ox-collapse { display: none }. */
+  /* Folding does not exist in the drawer: .ox-rail .ox-tool (display: grid) won over .ox-collapse { display: none }. */
   .ox-rail .ox-collapse { display: none; }
 }
 @media (min-width: 721px) and (max-width: 1100px) { .ox-portal { border-top-color: var(--ox-side-line); } }
 
-/* ───────── Componentes ─────────
-   Para el shell y los módulos. Medidas en px a propósito: el sistema no depende del tamaño de letra
-   del <body> de cada página. Las mismas piezas en React están en packages/ui (Card, Table, Stat, EmptyState,
-   FilterBar…): mismo aspecto con o sin React. */
+/* ───────── Components ───────── For the shell and the modules. Measured in px on purpose: the system does not depend
+   on the type size of the <body> of each page. */
 .ox-num { font-variant-numeric: tabular-nums; }
 .ox-unit { margin-left: 2px; font-size: 0.5em; font-weight: 500; color: var(--ox-fg-3); }
 .ox-mono { font-family: var(--ox-mono); font-size: 0.92em; letter-spacing: -0.01em; }
 
-/* Foco: anillo de tinta con halo amarillo (en oscuro, anillo amarillo). Solo con teclado. */
+/* Focus: a ring of ink with a yellow halo (in dark, a yellow ring). Only with the keyboard. */
 :where(.ox-btn, .ox-chip, .ox-seg button, .ox-card-link, .ox-table [tabindex], .ox-table a, .ox-table button):focus-visible {
   outline: 2px solid var(--ox-focus); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ox-focus-halo);
 }
 
-/* Cabecera de página: antetítulo en versalitas, titular display (28 px, apretado), entradilla y
-   acciones a la derecha. */
+/* Header of a page: a line above the title in small capitals, display headline (28 px, tight), lead and actions on the
+   right. */
 .ox-ph { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ox-sp-6); margin-bottom: var(--ox-sp-6); }
 .ox-eyebrow { margin: 0; color: var(--ox-fg-3); font-size: var(--ox-t-caps); font-weight: var(--ox-w-semibold); line-height: 1.4; letter-spacing: var(--ox-ls-caps); text-transform: uppercase; }
 .ox-h1 { margin: 6px 0 0; color: var(--ox-fg); font-size: var(--ox-t-display); font-weight: var(--ox-w-bold); line-height: var(--ox-lh-tight); letter-spacing: var(--ox-ls-display); }
@@ -375,7 +371,7 @@ body.ox {
 .ox-lede { max-width: 72ch; margin: 6px 0 0; color: var(--ox-fg-2); font-size: var(--ox-t-body); line-height: var(--ox-lh-body); }
 .ox-ph-acts { display: flex; flex: none; align-items: center; gap: var(--ox-sp-2); }
 
-/* Botones: primario (el único amarillo), secundario y fantasma; pequeño e icono. */
+/* Buttons: primary (the only yellow one), secondary and ghost; small and icon. */
 .ox-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ox-h); padding: 0 12px; border: 1px solid transparent; border-radius: var(--ox-r-m); font: 500 var(--ox-t-m)/1 var(--ox-font); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
 .ox-btn.is-primary { background: var(--ox-accent); color: var(--ox-accent-ink); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.1), 0 1px 2px rgb(120 80 0 / 0.12); }
 .ox-btn.is-primary:hover { background: var(--ox-accent-hover); }
@@ -390,7 +386,7 @@ body.ox {
 .ox-btn:is([disabled], [aria-disabled="true"]) { opacity: 0.45; cursor: default; pointer-events: none; }
 .ox-btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Segmentado (vista Tarjetas/Tabla, periodo…) y chips de filtro. Lo elegido va en tinta, no en amarillo. */
+/* Segmented (view Tarjetas/Tabla, period…) and filter chips. What is chosen goes in ink, not in yellow. */
 .ox-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ox-line); border-radius: var(--ox-r-m); background: var(--ox-surface-2); }
 .ox-seg button { display: inline-flex; align-items: center; gap: 6px; height: calc(var(--ox-h) - 6px); padding: 0 10px; border: 0; border-radius: var(--ox-r-s); background: transparent; color: var(--ox-fg-3); font: 500 var(--ox-t-m)/1 var(--ox-font); white-space: nowrap; cursor: pointer; }
 .ox-seg button:hover { color: var(--ox-fg); }
@@ -400,11 +396,11 @@ body.ox {
 .ox-chip[aria-pressed="true"] { border-color: var(--ox-fg); background: var(--ox-fg); color: var(--ox-bg); }
 .ox-chip .n { color: var(--ox-fg-3); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ox-chip[aria-pressed="true"] .n { color: inherit; opacity: 0.75; }
-/* Barra de filtros: siempre arriba y pegada al hacer scroll, para que un muro largo se pueda acotar. Todos sus
-   controles, a la misma altura (--ox-h). */
+/* Bar of filters: always above and sticky when scrolling, so that a long wall can be narrowed down. All its controls,
+   at the same height (--ox-h). */
 .ox-filters { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ox-sp-2); padding: var(--ox-sp-3) 0; background: var(--ox-bg); }
 
-/* Selector con etiqueta dentro: «Cliente  Grupo Ejemplo ⌄». La etiqueta, apagada; el valor, en tinta. */
+/* Selector with its label inside: «Cliente Grupo Ejemplo ⌄». The label, muted; the value, in ink. */
 .ox-sel { position: relative; display: inline-flex; align-items: center; height: var(--ox-h); padding-left: 10px; border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-m); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
 .ox-sel:hover { border-color: var(--ox-fg-3); }
 .ox-sel:focus-within { outline: 2px solid var(--ox-focus); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ox-focus-halo); }
@@ -414,14 +410,15 @@ body.ox {
 .ox-sel::after { content: ""; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px; border: solid var(--ox-fg-3); border-width: 0 1.6px 1.6px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .ox-sel option { background: var(--ox-surface); color: var(--ox-fg); }
 
-/* Desplegables sueltos (#420): la caja de .ox-sel con su flecha, para todo <select> de una página con shell, también
-   los de los módulos, que lo reciben sin desplegarse. Dos niveles para no ganarle a lo que ya existe:
-   - alto y letra, sin especificidad (:where), para que mande el alto que cada módulo ya haya fijado;
-   - caja, flecha y foco, al nivel de «body.ox select», por encima de los estilos antiguos del shell (.nexo-shell,
-     .ix, .profile-box…), salvo en los controles que ya pintan la caja con la etiqueta dentro (.ox-sel y las barras
-     de filtros de Anuncios y del shell) y en el editor de piezas de Tableros (.editor-fila), con su caja compacta:
-     siguen igual. Un <select> múltiple o con size no se toca.
-   La flecha se dibuja con dos degradados para que siga el tema (--ox-fg-3). */
+/* Loose drop-downs (#420): the box of .ox-sel with its arrow, for every <select> of a page with the shell, those of the
+   modules too, which receive it without being deployed.
+   Two levels, so as not to win over what already exists: height and type with no specificity (:where), so that the
+   height each module had set wins; box, arrow and focus at the level of «body.ox select», above the old styles of the
+   shell (.nexo-shell, .ix, .profile-box…), except in the controls that already paint the box with the label inside
+   (.ox-sel and the bars of filters of Anuncios and of the shell) and in the editor of pieces of Tableros
+   (.editor-fila), with its compact box: they stay the same.
+   A <select> that is multiple or has size is not touched. The arrow is drawn with two gradients so that it follows the
+   theme (--ox-fg-3). */
 :where(body.ox select:not([multiple], [size], .ox-sel > *, .ads-bar label > *, .shell-piece-filters label > *, .editor-fila > *)) { height: var(--ox-h); max-width: 100%; font: 400 var(--ox-t-b)/1.2 var(--ox-font); }
 body.ox select:not(:where([multiple], [size], .ox-sel > *, .ads-bar label > *, .shell-piece-filters label > *, .editor-fila > *)) {
   padding: 0 32px 0 11px; border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-m); color: var(--ox-fg);
@@ -437,9 +434,9 @@ body.ox select:not(:where([multiple], [size], .ox-sel > *, .ads-bar label > *, .
 body.ox select:not(:where([multiple], [size], .ox-sel > *, .ads-bar label > *, .shell-piece-filters label > *, .editor-fila > *)):disabled { opacity: 0.55; cursor: default; }
 body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 
-/* Pestañas (#420): una fila con la elegida subrayada en tinta. Si no caben, se desplazan y un degradado en el
-   borde avisa de que hay más (chrome.js pone data-more-start / data-more-end). Vale con enlaces (aria-current)
-   y con botones de role="tab" (aria-selected). */
+/* Tabs (#420): a row with the chosen one underlined in ink. If they do not fit, they scroll, and a gradient at the edge
+   says that there is more (chrome.js puts data-more-start / data-more-end). It works with links (aria-current) and with
+   buttons of role="tab" (aria-selected). */
 .ox-tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; border-bottom: 1px solid var(--ox-line); }
 .ox-tabs .ox-tab { display: inline-flex; flex: none; align-items: center; gap: 7px; height: 36px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ox-fg-3); font: 500 var(--ox-t-m)/1 var(--ox-font); white-space: nowrap; text-decoration: none; cursor: pointer; }
 .ox-tabs .ox-tab:hover { background: none; color: var(--ox-fg); }
@@ -451,7 +448,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-tabs[data-more-start] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent); }
 .ox-tabs[data-more-start][data-more-end] { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 
-/* Tarjeta: el bloque de todo. La línea la dibuja; la sombra apenas la separa del fondo. */
+/* Card: the block of everything. The line draws it; the shadow hardly separates it from the background. */
 .ox-card { min-width: 0; padding: var(--ox-pad-card); border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
 .ox-card-h { display: flex; align-items: center; justify-content: space-between; gap: var(--ox-sp-3); margin-bottom: 2px; }
 .ox-card-t { display: flex; align-items: center; gap: var(--ox-sp-2); margin: 0; font-size: var(--ox-t-subtitle); font-weight: var(--ox-w-semibold); line-height: var(--ox-lh-snug); letter-spacing: var(--ox-ls-title); }
@@ -461,21 +458,22 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-card-link { color: inherit; text-decoration: none; transition: box-shadow 0.15s, border-color 0.15s, transform 0.15s; }
 .ox-card-link:hover { border-color: var(--ox-line-strong); box-shadow: var(--ox-sh-2); transform: translateY(-1px); }
 
-/* KPI: etiqueta, cifra (28 px, tabular) con la unidad a media altura, y el cambio con su periodo. */
+/* KPI: label, figure (28 px, tabular) with the unit at half height, and the change with its period. */
 .ox-kpi { display: grid; justify-items: start; gap: 6px; min-width: 0; }
 .ox-kpi-l { color: var(--ox-fg-3); font-size: var(--ox-t-s); font-weight: 500; }
 .ox-kpi-n { color: var(--ox-fg); font-size: var(--ox-t-kpi); font-weight: var(--ox-w-semibold); line-height: 1.05; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .ox-kpi-s { color: var(--ox-fg-3); font-size: var(--ox-t-s); font-variant-numeric: tabular-nums; }
-/* La cifra destacada: una por pantalla. En claro, tinta con subrayado amarillo; en oscuro, amarilla. */
+/* The main figure: one per screen. In light, ink underlined in yellow; in dark, yellow. */
 .ox-hero-n { display: inline-block; padding-bottom: 8px; color: var(--ox-hero-num); font-size: var(--ox-t-hero); font-weight: var(--ox-w-semibold); line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; background: linear-gradient(var(--ox-hero-bar), var(--ox-hero-bar)) 0 100% / 100% 3px no-repeat; }
 
-/* Cambio frente al periodo anterior: el color dice si es bueno, no si sube. Siempre con signo. */
+/* Change against the previous period: the colour says whether it is good, not whether it goes up. Always with its sign.
+   */
 .ox-delta { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border-radius: var(--ox-r-pill); font-size: var(--ox-t-s); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ox-delta.is-good { background: var(--ox-good-soft); color: var(--ox-good); }
 .ox-delta.is-bad { background: var(--ox-bad-soft); color: var(--ox-bad); }
 .ox-delta.is-neutral { background: var(--ox-surface-2); color: var(--ox-fg-2); }
 
-/* Sello de veredicto de Jev: borde, mayúsculas y siempre con texto (el color nunca va solo). */
+/* Seal of Jev's verdict: border, capitals and always with text (the colour never goes alone). */
 .ox-seal { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 6px; border: 1px solid currentColor; border-radius: var(--ox-r-s); font-size: var(--ox-t-xs); font-weight: 600; line-height: 1; letter-spacing: var(--ox-ls-caps); text-transform: uppercase; white-space: nowrap; }
 .ox-seal.is-sm { height: 20px; padding: 0 6px 0 5px; border-radius: var(--ox-r-xs); font-size: 10px; }
 .ox-seal[data-v="bueno"] { background: var(--ox-good-soft); color: var(--ox-good); }
@@ -483,7 +481,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-seal[data-v="malo"] { background: var(--ox-bad-soft); color: var(--ox-bad); }
 .ox-seal[data-v="aprendiendo"] { background: var(--ox-learn-soft); color: var(--ox-learn); }
 
-/* Tabla: cabecera pegada, cifras a la derecha y tabulares. .is-dense para el muro con muchas filas. */
+/* Table: sticky header, figures on the right and tabular. .is-dense for the wall with many rows. */
 .ox-table-wrap { overflow: auto; border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
 .ox-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--ox-t-m); font-variant-numeric: tabular-nums; }
 .ox-table thead th { position: sticky; top: 0; z-index: 1; height: var(--ox-row-head); padding: 0 12px; border-bottom: 1px solid var(--ox-line); background: var(--ox-surface-2); color: var(--ox-fg-3); font-size: var(--ox-t-s); font-weight: 500; text-align: left; white-space: nowrap; }
@@ -500,12 +498,12 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-table thead th[aria-sort="ascending"], .ox-table thead th[aria-sort="descending"] { color: var(--ox-fg); }
 .ox-table tfoot td { border-top: 1px solid var(--ox-line-strong); border-bottom: 0; background: var(--ox-surface-2); font-weight: 600; }
 
-/* Avatar con iniciales, neutro: la persona no compite con los datos. */
+/* Avatar with initials, neutral: the person does not compete with the data. */
 .ox-face { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ox-surface-3); color: var(--ox-fg-2); font-size: var(--ox-t-xs); font-weight: 600; }
 .ox-face.is-lg { width: 32px; height: 32px; font-size: var(--ox-t-s); }
 
-/* Estados: carga con esqueleto del mismo tamaño que lo que llega (CLS 0), vacío y error con salida. */
-/* El esqueleto respira mientras carga (y solo mientras carga): sin barrido que cruce la pantalla. */
+/* States: loading with a skeleton of the same size as what arrives (CLS 0), empty and error with a way out. */
+/* The skeleton breathes while it loads (and only then): no sweep across the screen. */
 .ox-skel { display: block; height: 12px; border-radius: var(--ox-r-xs); background: var(--ox-surface-3); animation: ox-skel 1.2s ease-in-out infinite alternate; }
 @keyframes ox-skel { from { opacity: 0.55; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ox-skel { animation: none; } }
@@ -514,11 +512,11 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-error { border-style: solid; border-color: color-mix(in srgb, var(--ox-bad) 35%, transparent); background: var(--ox-bad-soft); color: var(--ox-fg-2); }
 .ox-empty .ox-btn, .ox-error .ox-btn { margin-top: var(--ox-sp-2); }
 
-/* ───────── Estados de #614, compatibles con v1: solo clases nuevas ─────────
-   Un bloque que carga reserva el sitio de lo que va a llegar y no lo suelta: el molde (.ox-load-skel, con las mismas
-   clases que las filas de verdad) y el contenido van en la misma celda, así que el bloque mide lo que mida el mayor de
-   los dos, a cualquier ancho. Si llega menos, sobra aire abajo; si llega más, crece solo hacia abajo. El estado va en
-   data-state: loading, ready, empty o error. Mientras carga, el contenido no se ve pero se lee (su «Cargando…»). */
+/* ───────── States of #614, compatible with v1: only new classes ───────── A block that loads reserves the place of
+   what will arrive and does not let it go: the mould (.ox-load-skel, with the same classes as the real rows) and the
+   content go in the same cell, so the block measures what the larger of the two measures, at any width. If less
+   arrives, there is spare space below; if more arrives, it only grows downwards. The state goes in data-state: loading,
+   ready, empty or error. While it loads, the content is not seen but is read out (its «Cargando…»). */
 .ox-load { display: grid; min-width: 0; }
 .ox-load > * { grid-area: 1 / 1; min-width: 0; }
 .ox-load > .ox-load-skel { pointer-events: none; }
@@ -526,73 +524,73 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-load:not([data-state="loading"]) > .ox-load-skel { visibility: hidden; }
 .ox-load:not([data-state="loading"]) > .ox-load-skel .ox-skel { animation: none; }
 .ox-load:is([data-state="empty"], [data-state="error"]) > :not(.ox-load-skel) { align-self: center; }
-/* En el móvil, lo reservado puede pasar de una pantalla: el aviso va arriba, donde empezaría el contenido. */
+/* On the phone, what is reserved may be more than a screen: the notice goes above, where the content would start. */
 @media (max-width: 720px) { .ox-load:is([data-state="empty"], [data-state="error"]) > :not(.ox-load-skel) { align-self: start; } }
-/* Línea de texto en esqueleto, dentro del mismo elemento que tendrá el texto: mide su interlineado. El ancho en % es
-   el de su caja: dentro de algo que se ajusta a su contenido (una cifra, una etiqueta), el ancho lo pone el módulo. */
+/* A line of text as a skeleton, inside the same element that will have the text: it measures its line height. The width
+   in % is that of its box: inside something that fits its content (a figure, a label), the module sets the width. */
 .ox-skel.is-text { display: inline-block; width: 100%; height: 0.7em; vertical-align: middle; }
 .ox-skel.is-30 { width: 30%; } .ox-skel.is-45 { width: 45%; } .ox-skel.is-60 { width: 60%; } .ox-skel.is-75 { width: 75%; } .ox-skel.is-90 { width: 90%; }
 .ox-skel.is-round { border-radius: var(--ox-r-pill); }
-/* El segundo renglón de un texto que solo se parte en el móvil: el molde lo reserva allí y no en el escritorio. */
+/* The second line of a text that only wraps on the phone: the mould reserves it there and not on the desktop. */
 .ox-skel.is-m2 { display: none; }
 @media (max-width: 720px) { .ox-skel.is-text.is-m2 { display: inline-block; } }
-/* Vacío y error dentro de una tarjeta: sin caja dentro de la caja, centrados en el sitio reservado (arriba en el
-   móvil). Título (<b>), la frase y, si hay salida, su botón; el error lleva un punto rojo junto al título y siempre
+/* Empty and error inside a card: no box inside the box, centred in the reserved place (above on the phone). Title
+   (<b>), the sentence and, if there is a way out, its button; the error has a red dot next to the title and always
    «Reintentar». */
 .ox-empty.is-plain, .ox-error.is-plain { justify-items: center; margin: 0; padding: var(--ox-sp-6) var(--ox-sp-4); border: 0; background: none; text-align: center; text-wrap: balance; }
 .ox-empty.is-plain > span, .ox-error.is-plain > span { max-width: 44ch; }
-/* El punto va en la línea, delante de la primera palabra: si el título se parte, sigue pegado a él. */
+/* The dot goes on the line, before the first word: if the title wraps, it stays next to it. */
 .ox-error.is-plain b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--ox-sp-2); border-radius: 50%; background: var(--ox-bad); vertical-align: middle; }
-/* Error que no quita lo que ya se ve (un refresco o una página más que fallan): una línea, con «Reintentar». */
+/* An error that does not remove what is already seen (a refresh or one more page that fails): a line, with
+   «Reintentar». */
 .ox-error.is-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--ox-sp-2); padding: 0; border: 0; background: none; color: var(--ox-fg-2); font-size: var(--ox-t-s); }
 .ox-error.is-line::before { content: ""; flex: none; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: var(--ox-bad); }
 .ox-error.is-line button { margin: 0; padding: 0; border: 0; background: none; color: var(--ox-fg); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* ───────── Añadidos de W5 (#421), compatibles con v1 ─────────
-   Solo clases nuevas o combinaciones que antes no se usaban: ninguna regla de arriba cambia de sentido. */
-/* Titular de bloque dentro de una página («título», 18 px): siempre por debajo del .ox-h1 (display, 28). */
+/* ───────── Additions of #421, compatible with v1 ───────── Only new classes or combinations that were not used before:
+   no rule above changes its meaning. */
+/* Heading of a block inside a page («title», 18 px): always below the .ox-h1 (display, 28). */
 .ox-h2 { margin: 0; color: var(--ox-fg); font-size: var(--ox-t-title); font-weight: var(--ox-w-semibold); line-height: var(--ox-lh-snug); letter-spacing: var(--ox-ls-title); }
-/* Selector con etiqueta dentro, también con un campo (fechas): misma caja, sin flecha. */
+/* Selector with its label inside, also with a field (dates): the same box, with no arrow. */
 .ox-sel > input { height: calc(var(--ox-h) - 2px); padding: 0 9px 0 0; border: 0; background: transparent; color: var(--ox-fg); font: 500 var(--ox-t-m)/1 var(--ox-font); color-scheme: inherit; }
 .ox-sel > input:focus-visible { outline: none; }
 .ox-sel:has(> input)::after { content: none; }
-/* Título de una tabla, encima y a la izquierda. */
+/* Title of a table, above and to the left. */
 .ox-table caption { padding: 12px 12px 8px; color: var(--ox-fg-3); font-size: var(--ox-t-s); font-weight: 500; text-align: left; caption-side: top; }
-/* Diálogo: una hoja sobre un velo para lo que no es una página (Mi perfil). Con <dialog> y showModal(): el foco
-   queda dentro, Escape lo cierra y la página no se mueve. Cabecera y pie fijos; el cuerpo se desplaza. */
+/* Dialog: a sheet over a veil for what is not a page (Mi perfil). With <dialog> and showModal(): the focus stays
+   inside, Escape closes it and the page does not move. Fixed header and foot; the body scrolls. */
 .ox-dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--ox-line); border-radius: var(--ox-r-xl); background: var(--ox-surface); color: var(--ox-fg); box-shadow: var(--ox-sh-pop); overflow: auto; overscroll-behavior: contain; }
 .ox-dialog::backdrop { background: rgb(17 19 24 / 0.45); background: var(--ox-scrim, rgb(17 19 24 / 0.45)); }
 .ox-dialog-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--ox-line); background: var(--ox-surface); }
 .ox-dialog-b { display: grid; gap: 20px; padding: 20px; }
 @media (max-width: 720px) { .ox-dialog-h { padding-left: 16px; } .ox-dialog-b { padding: 16px; } }
 
-/* ───────── Añadidos de #494 (nivel visual), compatibles con v1 ─────────
-   Solo clases nuevas: las mismas piezas que packages/ui da en React, para los módulos sin React. */
-/* Versalitas: la etiqueta de una sección o de un grupo de cifras («EN EL PERIODO»). */
+/* ───────── Additions of #494 (visual level), compatible with v1 ───────── Only new classes. */
+/* Small capitals: the label of a section or of a group of figures («EN EL PERIODO»). */
 .ox-caps { margin: 0; color: var(--ox-fg-3); font-size: var(--ox-t-caps); font-weight: var(--ox-w-semibold); line-height: 1.4; letter-spacing: var(--ox-ls-caps); text-transform: uppercase; }
-/* Resalte de «lo mejor» de una tabla o lista (el coste por venta más bajo…): fondo amarillo suave, texto en tinta. */
+/* Highlight of the best of a table or list (the lowest cost per sale…): a soft yellow background, text in ink. */
 .ox-mark { margin: 0 -6px; padding: 2px 6px; border-radius: var(--ox-r-xs); background: var(--ox-accent-soft); color: var(--ox-fg); font-weight: 600; }
-/* Fila de KPIs en una tarjeta, separados por líneas finas (el patrón de Stat en packages/ui). */
+/* A row of KPIs in a card, separated by thin lines. */
 .ox-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); overflow: hidden; }
 .ox-stats > * { padding: var(--ox-sp-4) var(--ox-sp-5); box-shadow: -1px 0 0 var(--ox-line); }
-/* La flecha de un cambio (↗ ↘ →), a trazo: la dirección no se lee solo por el color. */
+/* The arrow of a change (↗ ↘ →), as a stroke: the direction is not read only by the colour. */
 .ox-delta svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-/* Bajo una cifra, el cambio y su referencia («frente a los 30 días anteriores») en una línea que puede partirse. */
+/* Under a figure, the change and its reference («frente a los 30 días anteriores») in a line that may wrap. */
 .ox-kpi-d { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 
-/* ───────── Movimiento de trabajo (#182) ─────────
-   Con mesura: responde a algo, dura menos de 300 ms y nunca se repite solo.
-   La entrada escalonada de los bloques y las cifras que cuentan van en /movimiento.js del portal. */
+/* ───────── Working motion (#182) ───────── With restraint: it answers to something, lasts less than 300 ms and never
+   repeats by itself. The staggered entrance of the blocks and the figures that count are in the portal's
+   /movimiento.js. */
 @media (prefers-reduced-motion: no-preference) {
-  /* Al pulsar, el botón cede un poco; el foco aparece con un halo que se abre. */
+  /* When pressed, the button gives a little; the focus appears with a halo that opens. */
   .ox-btn { transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s, outline-offset 0.12s, box-shadow 0.12s; }
   .ox-btn:active:not(:disabled) { transform: scale(0.98); }
   .ox-table tbody :is(th, td) { transition: background-color 0.12s; }
-  /* Una cifra que cuenta (/movimiento.js): el texto real, transparente, ocupa su sitio; encima, lo que cuenta. */
+  /* A figure that counts (/movimiento.js): the real text, transparent, takes its place; on top, what counts. */
   .is-contando { position: relative; -webkit-text-fill-color: transparent; }
   .is-contando::after { content: attr(data-cuenta) / ""; position: absolute; top: 0; left: 0; white-space: nowrap; -webkit-text-fill-color: currentcolor; }
-  /* Entre páginas del mismo sitio (el shell, las del equipo y los módulos), un fundido corto; la barra
-     lateral no se funde, se queda. */
+  /* Between pages of the same site (the shell, those of the team and the modules), a short fade; the side bar does not
+     fade, it stays. */
   @view-transition { navigation: auto; }
   .ox-rail { view-transition-name: ox-rail; }
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }

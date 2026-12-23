@@ -21,8 +21,8 @@ export function showWelcome(host, user, role = user?.role) {
   host.hidden = false;
 }
 
-// Los pasos de la bienvenida completa se marcan como hechos y se recuerdan en este navegador,
-// por persona y rol, como su cierre. No se envían a ninguna parte.
+// The steps of the complete welcome are ticked as done and remembered in this browser, by person and role, like its
+// closing. They are not sent anywhere.
 function steps(body, key) {
   const items = [...body.querySelectorAll("[data-welcome-step]")], progress = body.querySelector("[data-steps-progress]");
   let done = [];

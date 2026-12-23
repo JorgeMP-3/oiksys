@@ -1,6 +1,6 @@
-// Planificador (nexo-planificador.v1): agrupa y rotula lo que da Plane. No calcula cifras nuevas: el
-// gasto y los leads de un grupo son sumas de lo que trae cada pieza en la misma moneda, y lo que falta
-// se dice, nunca vale cero. Sin DOM, para probarlo con node --test.
+// Planificador (nexo-planificador.v1): it groups and labels what Plane gives. It computes no new figures: the spending
+// and the leads of a group are sums of what each piece brings in the same currency, and what is missing is said, it is
+// never zero. No DOM, to test it with node --test.
 import { dinero } from "./dinero.js";
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const NO_BRAND = "Sin ficha de oferta", NO_MODEL = "Sin modelo";
@@ -17,7 +17,7 @@ export const currentMonth = (now = new Date()) => {
 };
 
 const integer = new Intl.NumberFormat("es-ES");
-// El dinero, con el formateador único del shell (#421): el Planificador solo suma euros.
+// Money, with the shell's single formatter (#421): the Planificador only adds up euros.
 export const money = (value) => dinero(value, "EUR");
 export const count = (value) => Number.isFinite(value) ? integer.format(value) : "—";
 export const shortDate = (iso) => iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z")) : "";
@@ -31,7 +31,7 @@ export const LEGALS = { generado: "Legal generado", aportado: "Legal aportado", 
   condicion_no_cumplida: "No cumple la condición del legal", descuadre: "Descuadre en el legal" };
 const LEGAL_TONE = { generado: "good", aportado: "good", descuadre: "bad", faltan_datos: "warn", condicion_no_cumplida: "warn", sin_plantilla: "warn" };
 
-// Validez de la oferta tal como la da Plane: inclusiva y sin fecha = desconocida, nunca vigente.
+// Validity of the offer as Plane gives it: inclusive, and with no date = unknown, never in force.
 export function validity(offer) {
   if (!offer || offer.state !== "available") return { text: "Sin ficha de oferta", tone: "muted" };
   if (offer.expired === true) return { text: `Oferta caducada el ${shortDate(offer.valid_until)}`, tone: "bad" };
@@ -40,7 +40,7 @@ export function validity(offer) {
 }
 export const legal = (offer) => offer?.state === "available" && offer.legal_status ? { text: LEGALS[offer.legal_status] ?? offer.legal_status, tone: LEGAL_TONE[offer.legal_status] ?? "muted" } : null;
 
-// Una alerta solo si hay anuncios activos: lo mismo que avisa Paid Media (#1079).
+// An alert only if there are active ads: the same as Paid Media warns of (#1079).
 export function alerts(row) {
   const out = [], active = row.ads?.active ?? 0;
   if (active && row.offer?.state === "available" && row.offer.expired === true) out.push("Oferta caducada con anuncios activos");
@@ -49,7 +49,7 @@ export function alerts(row) {
   return out;
 }
 
-// La decisión no se guarda en Plane (v1): se enseña su efecto.
+// The decision is not saved in Plane (v1): its effect is shown.
 export function decision(row, nextMonth) {
   if (row.continued) return { id: "sigue", text: `Sigue en ${monthName(nextMonth)}`, tone: "good", link: row.continued };
   if (row.ads && row.ads.linked > 0 && row.ads.active === 0) return { id: "pausada", text: "Anuncios pausados", tone: "neutral" };
@@ -57,14 +57,15 @@ export function decision(row, nextMonth) {
   return { id: "sin_clon", text: `No se ha clonado a ${monthName(nextMonth)}`, tone: "neutral" };
 }
 
-// El resultado de una pieza: el primer grupo de Analysis (moneda, definición de lead, origen) y cuántos más hay.
+// The result of a piece: the first group of Analysis (currency, definition of lead, source) and how many more there
+// are.
 export function result(row) {
   if (row.results == null) return null;
   const [first, ...rest] = row.results;
   return first ? { spend: first.spend, leads: first.leads, cpl: first.cpl, currency: first.currency, more: rest.length } : { empty: true };
 }
 
-// Suma de piezas solo si todas sus lecturas son en euros y de una misma definición de lead.
+// Sum of pieces only if all their readings are in euros and of the same definition of lead.
 export function total(rows) {
   const groups = rows.flatMap((row) => row.results ?? []);
   if (!groups.length) return null;
@@ -79,7 +80,8 @@ const brandOf = (row) => row.vehicle?.brand?.trim() || NO_BRAND;
 const modelOf = (row) => row.vehicle?.brand ? row.vehicle?.model?.trim() || NO_MODEL : NO_BRAND;
 const spendOf = (rows) => rows.reduce((sum, row) => sum + (row.results ?? []).reduce((s, g) => s + (g.currency === "EUR" && g.spend != null ? Number(g.spend) : 0), 0), 0);
 
-// El mes en el que «sigue» una pieza: el elegido para las del anterior, el siguiente para las del elegido.
+// The month in which a piece goes on: the chosen one for those of the previous month, the next one for those of the
+// chosen month.
 export const nextOf = (value, list) => list === "previous" ? value.month : shiftMonth(value.month, 1);
 
 export const SHOWS = { all: "Todo", alerts: "Con alertas", live: "Con anuncios activos", pending: "Sin publicar", undecided: "Sin decidir" };
@@ -93,8 +95,8 @@ export function visibleRow(row, { type = "all", dealer = "all", show = "all" } =
   return true;
 }
 
-// Marca → modelo → concesionario, con el mes anterior y el actual en la misma fila. Orden: más gasto primero;
-// lo que no tiene ficha va al final.
+// Brand → model → dealer, with the previous month and the current one in the same row. Order: most spending first; what
+// has no card goes at the end.
 export function board(value, filters = {}) {
   const projects = new Map((value.projects ?? []).map((p) => [p.project.id, p]));
   const brands = new Map();
@@ -123,7 +125,7 @@ export function board(value, filters = {}) {
   }).sort(rank);
 }
 
-// Cifras de cabecera del mes elegido, sobre lo que pasa los filtros.
+// Header figures of the chosen month, over what passes the filters.
 export function summary(value, filters = {}) {
   const current = (value.current ?? []).filter((row) => visibleRow(row, filters, nextOf(value, "current")));
   const previous = (value.previous ?? []).filter((row) => visibleRow(row, filters, nextOf(value, "previous")));
@@ -134,7 +136,7 @@ export function summary(value, filters = {}) {
     previous: previous.length, continued: decisions.filter((d) => d === "sigue").length, undecided: decisions.filter((d) => d === "pendiente").length };
 }
 
-// Une las páginas de una lectura: cada página repite la primera de la lista sin cursor, así que se deduplica.
+// Joins the pages of a reading: each page repeats the first one of the list with no cursor, so duplicates are removed.
 export function merge(pages) {
   const [first] = pages, seen = { current: new Map(), previous: new Map() };
   for (const page of pages) for (const list of ["current", "previous"]) for (const row of page[list] ?? []) seen[list].set(row.work_item.id, row);

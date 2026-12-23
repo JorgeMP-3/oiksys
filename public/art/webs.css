@@ -1,4 +1,4 @@
-/* Webs: estilos propios de su ilustración, siempre bajo .art-webs. */
+/* Webs: the styles of its illustration, always under .art-webs. */
 .art-webs .a-dot { opacity: 0.55; }
 .art-webs .w-url { fill: var(--bg-soft); }
 .art-webs .w-dev rect, .art-webs .w-dev path { fill: none; stroke: var(--line-strong); stroke-width: 1.3; stroke-linecap: round; }

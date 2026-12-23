@@ -1,6 +1,6 @@
-/* Ilustraciones de Aplicaciones: piezas comunes (src/art/elements.mjs). Cada app añade lo suyo en
-   public/art/<id>.css, siempre bajo .art-<id>; el build los junta en /art.css. Solo tokens del
-   portal, así que valen en claro y en oscuro. */
+/* Illustrations of Aplicaciones: common pieces (src/art/elements.mjs). Each app adds its own in public/art/<id>.css,
+   always under .art-<id>; the build joins them in /art.css. Only tokens of the portal, so they work in light and in
+   dark. */
 .art { display: block; width: 100%; height: 100%; overflow: hidden; }
 .art .a-backdrop { fill: var(--bg-soft); }
 .art .a-dot { fill: var(--line-strong); }

@@ -1,4 +1,4 @@
-// Compartido por navegador y BFF: opciones cerradas, sin datos personales ni permisos.
+// Shared by browser and BFF: closed options, with no personal data or permissions.
 export const ROLES = { admin: "Administrador", management: "Gerencia / CEO", studio: "Estudio", paid: "Paid Media", accounts: "Cuentas", agile: "Agile Coach", administration: "Administración" };
 export const DEPARTMENTS = { studio: "Estudio", paid: "Paid Media", accounts: "Cuentas", agile: "Agile", administration: "Administración", management: "Gerencia" };
 export const THEMES = { light: "Claro", dark: "Oscuro" };
@@ -29,7 +29,7 @@ export function validateProfile(value) {
   }
   return p;
 }
-// Solo claves recibidas con filas reales: nunca inventa bloques o amplía permisos.
+// Only keys received with real rows: it never invents blocks or widens permissions.
 export function profileBlocks(profile, panel) {
   const p = validateProfile(profile ?? {});
   const order = profileBlockOrder(p);
@@ -40,7 +40,7 @@ export function profileBlocks(profile, panel) {
     return true;
   });
 }
-// ID breve y estable incluso con tags Unicode o largos; no depende de la URL de release.
+// A short and stable id even with Unicode or long tags; it does not depend on the URL of the release.
 export function newsRecommendationId(repo, tag) {
   let hash = 14695981039346656037n;
   for (const char of `${repo}\0${tag}`) hash = BigInt.asUintN(64, (hash ^ BigInt(char.codePointAt(0))) * 1099511628211n);

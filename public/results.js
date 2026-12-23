@@ -8,7 +8,7 @@ const unitName = unit => ({lead:"Leads",opportunity:"Oportunidades"}[unit] ?? un
 const dateLabel = point => point?.date ? displayDate(point.date) : point?.period ? `${displayDate(point.period.from)} – ${displayDate(point.period.to)}` : "Sin fecha";
 
 function delta(comparison) {
-  // .ox-delta del sistema; sin lectura o sin base, texto suelto (no es un cambio).
+  // .ox-delta of the system; with no reading or no base, loose text (it is not a change).
   const value=metricDelta(comparison),node=el("span",undefined,value.tone==="missing"?"nx-delta is-missing":`ox-delta is-${value.tone}`);
   node.dataset.sentiment="higher-good";
   if(value.direction){
@@ -91,7 +91,7 @@ function reportSegment(article,segment) {
 export function renderResults(content,value,query) {
   content.replaceChildren();const report=value.report;
   if(!report){content.append(el("div","No hay una lectura del informe para este proyecto y estos periodos. Prueba otro proyecto o pide a su responsable que revise la conexión del CRM.","ox-empty shell-empty"));return;}
-  // El proyecto es un bloque de la página: por debajo del titular «Resultados» (#421).
+  // The project is a block of the page: below the headline «Resultados» (#421).
   content.append(el("h2",report.project_name??"Informe","ox-h2 nx-results-project-name"));
   const dates=new URLSearchParams(query);
   if(["from","to","compare_from","compare_to"].every(key=>dates.get(key)))content.append(el("p",`${displayDate(dates.get("from"))} – ${displayDate(dates.get("to"))} · frente a ${displayDate(dates.get("compare_from"))} – ${displayDate(dates.get("compare_to"))}`,"shell-small"));

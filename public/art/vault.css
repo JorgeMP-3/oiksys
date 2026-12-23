@@ -1,4 +1,4 @@
-/* Vaultwarden: estilos propios de su ilustración, siempre bajo .art-vault. */
+/* Vaultwarden: the styles of its illustration, always under .art-vault. */
 .art-vault .a-dot { opacity: 0.55; }
 .art-vault .v-glow-in { stop-color: var(--yellow); stop-opacity: 0.16; }
 .art-vault .v-glow-out { stop-color: var(--yellow); stop-opacity: 0; }

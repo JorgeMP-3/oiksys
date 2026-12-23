@@ -1,6 +1,6 @@
-// Vista /movil/ (#144): la entrada de la app instalada. Avisos y notificaciones salen de las secciones
-// del BFF (nexo-avisos.v1, nexo-notificaciones.v1); el resumen de un cliente, de Anuncios
-// (oiksys-ads.v1). Solo lectura: nada se guarda en el navegador salvo el tema que ya elegiste.
+// The view /movil/ (#144): the way into the installed app. Notices and notifications come from the sections of the BFF
+// (nexo-avisos.v1, nexo-notificaciones.v1); the summary of a client, from Anuncios (oiksys-ads.v1). Read-only: nothing
+// is saved in the browser except the theme you already chose.
 import { dayGroup, displayDate, displayRelativeDate } from "./display-dates.js";
 import { dinero } from "./dinero.js";
 const PLANE = "https://plane.oiksys.example"/*installation.plane*/; // Written by the build from content/site.json.
@@ -8,11 +8,11 @@ const PLANE = "https://plane.oiksys.example"/*installation.plane*/; // Written b
 const base = new URL("./", import.meta.url), root = document.querySelector("[data-movil]");
 const $ = (s, from = root) => from.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
-const ADS = new URL("/api/anuncios/v1/", location.origin); // /api/ y /auth/ siempre en el origen, como el resto del portal.
+const ADS = new URL("/api/anuncios/v1/", location.origin); // /api/ and /auth/ always on the origin, like the rest of the portal.
 let session;
 
 try { const theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}
-// La app instalada abre /movil/?pwa=1. En una pantalla ancha, la de escritorio es la completa.
+// The installed app opens /movil/?pwa=1. On a wide screen, the desktop one is the complete one.
 if (new URLSearchParams(location.search).has("pwa") && matchMedia("(min-width: 961px)").matches) location.replace(base.href);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", base), { scope: base.pathname }).catch(() => {});
 
@@ -26,7 +26,7 @@ async function get(url) {
   return response.json();
 }
 
-// --- Pestañas: #avisos y #cliente. El cliente se lee la primera vez que se abre. -----------------
+// --- Tabs: #avisos and #cliente. The client is read the first time it is opened. ---
 function showTab() {
   const tab = location.hash === "#cliente" ? "cliente" : "avisos";
   for (const view of $$("[data-tab-view]")) view.hidden = view.dataset.tabView !== tab;
@@ -35,7 +35,7 @@ function showTab() {
 }
 addEventListener("hashchange", () => { showTab(); scrollTo(0, 0); });
 
-// --- Avisos: los mismos contadores que el Inicio. El BFF ya quita los que tu rol no ve. ---------
+// --- Notices: the same counters as Inicio. The BFF already removes those your role does not see. ---
 const noun = (n, one, many) => n === 1 ? one : many;
 const NOTICES = [["inbox", "conversación por clasificar", "conversaciones por clasificar", "En Plane, Recepción", "plane", "#por-clasificar", false],
   ["to_review", "pieza en revisión", "piezas en revisión", "En Estudio", "plane", "#studio", false],
@@ -59,7 +59,7 @@ function notices(value) {
   badge.hidden = !tiles.length; badge.replaceChildren(String(tiles.length), el("span", " " + noun(tiles.length, "aviso", "avisos"), "nx-sr"));
 }
 
-// --- Notificaciones de Plane: solo lectura; se marcan como leídas en Plane. --------------------
+// --- Notifications of Plane: read-only; they are marked as read in Plane. ---
 const CHANGES = { mention: "te ha mencionado en", state: "ha cambiado el estado de", priority: "ha cambiado la prioridad de",
   assignees: "ha cambiado los asignados de", comment: "ha comentado en", dates: "ha cambiado las fechas de", created: "ha creado",
   name: "ha cambiado el título de", description: "ha editado la descripción de", labels: "ha cambiado las etiquetas de", other: "ha actualizado" };
@@ -100,7 +100,7 @@ function notifications(value) {
   }
 }
 
-// --- Resumen de un cliente (oiksys-ads.v1): totales del periodo y lo que pide una mirada. ------
+// --- Summary of a client (oiksys-ads.v1): totals of the period and what asks for a look. ---
 const VERDICTS = { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin lectura de Jev" };
 const number = new Intl.NumberFormat("es-ES");
 const money = (value, currency) => dinero(value, currency);
@@ -185,7 +185,7 @@ async function loadSummary() {
 }
 $("[data-ads-form]").addEventListener("change", loadSummary);
 
-// --- Sesión ----------------------------------------------------------------------------------
+// --- Session ---
 function ready() { root.removeAttribute("data-pending"); }
 function signedOut() {
   session = null;
@@ -213,7 +213,7 @@ async function start() {
   } catch { return signedOut(); }
   if (session.user?.is_guest) return location.replace(base.href);
   showTab();
-  // Avisos y notificaciones llegan juntos y se muestran a la vez: la página no salta mientras carga.
+  // Notices and notifications arrive together and are shown at once: the page does not jump while it loads.
   const [notice, notif] = await Promise.allSettled([get("/api/sections/notices"), get("/api/sections/notifications")]);
   if ([notice, notif].some(r => r.reason instanceof Unauthenticated)) return signedOut();
   notices(notice.value?.schema_version === "nexo-avisos.v1" ? notice.value : null);

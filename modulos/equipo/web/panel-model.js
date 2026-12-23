@@ -1,12 +1,12 @@
-// Reglas del panel sin DOM (#205, C1b): qué dueños hay, cómo se lee oiksys.config.v1 y qué se manda al guardar.
-// Cada dueño guarda sus ajustes; el panel solo los reúne (docs/contracts/oiksys-config-v1.md).
+// Rules of the panel with no DOM (#205): which owners there are, how oiksys.config.v1 is read and what is sent on
+// saving. Each owner keeps its settings; the panel only gathers them (docs/contracts/oiksys-config-v1.md).
 import { MARCA } from "./marca.js?v=asset-cache-1411";
 export const SCHEMA = "oiksys.config.v1";
 export const OWNERS = [
   { id: "bff", title: "Acceso y personas", url: "/api/admin/config" },
 ];
 
-// `group` elige los de una pestaña (p. ej. «clientes»); sin él, los que no tienen grupo, que van en Ajustes.
+// `group` chooses those of a tab (for example «clientes»); without it, those with no group, which go in Ajustes.
 export function parseConfig(body, group = null) {
   if (body?.schema_version !== SCHEMA || !Number.isInteger(body.version) || !Array.isArray(body.settings)) throw new Error("schema");
   const settings = body.settings.filter(s => ["boolean", "roles"].includes(s?.type) && typeof s.key === "string" && (s.group ?? null) === group);
@@ -15,7 +15,7 @@ export function parseConfig(body, group = null) {
 
 const same = (a, b) => Array.isArray(a) && Array.isArray(b) ? a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n") : a === b;
 
-// Solo las claves que cambian: el PUT no reescribe lo que nadie ha tocado.
+// Only the keys that change: the PUT does not rewrite what nobody has touched.
 export function changes(settings, draft) {
   return Object.fromEntries(settings.filter(s => s.key in draft && !same(s.value, draft[s.key])).map(s => [s.key, draft[s.key]]));
 }
@@ -36,8 +36,8 @@ export function message(status) {
   return "Estos ajustes no están disponibles ahora. El resto del panel sigue funcionando.";
 }
 
-// Personas (#205, E1): OikSys (el BFF, /api/admin/roles) y Plane (el módulo, /api/equipo/v1/personas) lado a
-// lado. Solo lectura: invitar o desactivar en Plane llega en E2, con confirmación.
+// Personas (#205): OikSys (the BFF, /api/admin/roles) and Plane (the module, /api/equipo/v1/personas) side by side.
+// Read-only.
 export const PEOPLE_URLS = { oiksys: "/api/admin/people", plane: "/api/equipo/v1/personas" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const ISSUES = {
@@ -59,8 +59,8 @@ export function parsePlane(body) {
     .map(p => ({ id: p.id, name: p.display_name || [p.first_name, p.last_name].filter(Boolean).join(" "), role: p.role, active: p.active }));
 }
 
-// Una fila por persona; primero las que tienen un desajuste. Los invitados de Plane, solo si el ajuste lo dice.
-// Quien está desactivado en Plane y no existe en OikSys no pide nada: no sale.
+// One row per person; first those with a mismatch. The guests of Plane, only if the setting says so. Whoever is
+// deactivated in Plane and does not exist in OikSys asks for nothing: they do not show.
 export function compare(oiksys, plane, { includeClients = false } = {}) {
   const ours = new Map(oiksys.map(p => [p.id, p]));
   const theirs = new Map(plane.filter(p => includeClients || p.role !== "guest").map(p => [p.id, p]));
@@ -74,10 +74,10 @@ export function compare(oiksys, plane, { includeClients = false } = {}) {
   return rows.sort((a, b) => (a.issue ? 0 : 1) - (b.issue ? 0 : 1) || a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
 }
 
-// Qué enseña el bloque con las dos respuestas ({status, body}). Solo un 424 `plane_unavailable` deja ver OikSys sin
-// cruzar (424 para que el proxy no lo cambie por `module_unavailable`); cualquier otra cosa (401, 403, identidad,
-// esquema) cierra el bloque sin datos (#225, R2 de cx4).
-// Los invitados ya vienen filtrados por el servidor (include_clients); aquí solo se respeta lo que diga.
+// What the block shows with both answers ({status, body}). Only a 424 `plane_unavailable` lets OikSys be seen without
+// crossing (424 so that the proxy does not change it for `module_unavailable`); anything else (401, 403, identity,
+// schema) closes the block with no data (#225). The guests already come filtered by the server (include_clients); here
+// what it says is only respected.
 export function peopleView(oiksys, plane) {
   const closed = (status, code) => ({ rows: null, note: peopleMessage(status, code) });
   if (oiksys.status !== 200) return closed(oiksys.status);
@@ -100,10 +100,10 @@ export function peopleMessage(status, code) {
   return "El directorio no está disponible ahora. El resto del panel sigue funcionando.";
 }
 
-// Adopción (#205, E2; oiksys#131 «Conciliación inicial»): enlazar el login de cada cuenta de Plane adoptada con
-// su persona de OikSys, por las órdenes que ya tiene el BFF (POST /api/admin/identities). Lo hace quien
-// administra con su sesión, para que la auditoría guarde a esa persona. El plan lo saca el kit
-// (`conciliacion/adoptar.py plan`): sin correos, solo issuer, sub de Authentik y UUID de Plane.
+// Adoption (#205; oiksys#131): linking the login of each adopted Plane account with its OikSys person, through the
+// orders that the BFF already has (POST /api/admin/identities). Whoever administers does it with their session, so that
+// the audit keeps that person. The kit makes the plan (`conciliacion/adoptar.py plan`): no email addresses, only
+// issuer, sub of Authentik and UUID of Plane.
 export const IDENTITIES_URL = "/api/admin/identities";
 const ISSUER = /^https:\/\/[a-z0-9.-]+(?::\d+)?\/[\x21-\x7e]*$/;
 const RUN = /^[A-Za-z0-9._-]{1,64}$/;
@@ -124,9 +124,9 @@ export function parseAdoption(text) {
   });
 }
 
-// Una orden por persona, con la ejecución del kit. El BFF apunta en la misma transacción qué ejecución creó cada
-// persona y su login (`adoptar`), y deshacer solo actúa sobre eso (`deshacer-adopcion`). Lo que ya existía antes
-// responde `preexisting` o `not_adopted`, y no se toca.
+// One order per person, with the run of the kit. The BFF notes in the same transaction which run created each person
+// and their login (`adoptar`), and undoing only acts on that (`deshacer-adopcion`). What already existed answers
+// `preexisting` or `not_adopted`, and is not touched.
 export function adoptionOrders(links, mode) {
   const orden = { enlazar: "adoptar", deshacer: "deshacer-adopcion" }[mode];
   if (!orden) throw new Error("modo");
@@ -146,7 +146,7 @@ export function adoptionMessage(status, code, result) {
   if (code === "preexisting") return "Ya existía antes de esta adopción: no se ha tocado";
   if (code === "not_adopted") return "No lo creó esta adopción (o ya cambió): no se ha tocado";
   if (status === 400) return "El BFF lo ha rechazado (" + (code ?? "inválido") + ")";
-  // Sin login propio (OIKSYS_BFF_OIDC) el BFF no tiene la ruta de vínculos: 404 not_found.
+  // With no own login (OIKSYS_BFF_OIDC) the BFF does not have the route of links: 404 not_found.
   if (status === 404) return "El BFF no tiene el login propio encendido: no se ha hecho";
   return "No disponible ahora: no se ha hecho";
 }

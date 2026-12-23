@@ -1,7 +1,8 @@
 import ES from "./es.js?v=asset-cache-1411";
-// Reglas sin DOM de las pestañas y de «Altas y bajas» (#205): rol y estado de cada persona en OikSys.
-// El panel no decide nada: lee y escribe en el BFF con la sesión de quien administra. Rol por /api/admin/roles;
-// alta y baja con las órdenes activar y desactivar de /api/admin/identities (#217). El BFF vuelve a comprobarlo todo.
+// Rules with no DOM of the tabs and of «Altas y bajas» (#205): role and state of each person in OikSys. The panel
+// decides nothing: it reads and writes in the BFF with the session of whoever administers. Role through
+// /api/admin/roles; activating and deactivating with the orders `activar` and `desactivar` of /api/admin/identities
+// (#217). The BFF checks everything again.
 import { MARCA } from "./marca.js?v=asset-cache-1411";
 import { LOGIN, PLANE } from "./installation.js?v=asset-cache-1411";
 export const ROLES_URL = "/api/admin/roles", IDENTITIES_URL = "/api/admin/identities", MATRIX_URL = "/roles.json";
@@ -10,7 +11,7 @@ export const PERMISOS_URL = "/api/admin/permisos";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const uuid = value => typeof value === "string" && UUID.test(value);
 
-// Pestañas: cada una es un trozo del panel que ya existe, buscado por su marca. Una que no está no sale.
+// Tabs: each one is a piece of the panel that already exists, found by its mark. One that is not there does not show.
 export const TABS = [
   { id: "personas", label: "Personas", selector: "[data-people]" },
   { id: "altas", label: "Altas y bajas", selector: "[data-accounts]" },
@@ -27,13 +28,13 @@ export function pickTab(hash, present) {
   return present.includes(id) ? id : present[0] ?? null;
 }
 
-// Roles que se pueden confirmar: los de la matriz menos «client», que es automático para los invitados.
+// Roles that can be confirmed: those of the matrix except «client», which is automatic for guests.
 export function parseMatrix(body) {
   if (!Array.isArray(body?.roles)) throw new Error("schema");
   return body.roles.filter(r => typeof r?.id === "string" && r.id !== "client" && typeof r.label === "string").map(r => ({ id: r.id, label: r.label }));
 }
 
-// Una fila sin is_owner o is_guest booleanos no sale: las guardas de abajo dependen de ellos (R3 de cx4).
+// A row with no boolean is_owner or is_guest does not show: the guards below depend on them.
 export function parseRoles(body) {
   if (!Array.isArray(body?.users)) throw new Error("schema");
   return body.users.filter(u => uuid(u?.id) && typeof u.is_owner === "boolean" && typeof u.is_guest === "boolean").map(u => ({ id: u.id,
@@ -42,7 +43,8 @@ export function parseRoles(body) {
     proposed: typeof u.proposal?.proposed_role === "string" ? u.proposal.proposed_role : null }));
 }
 
-// GET /api/admin/identities da una fila por vínculo; aquí basta una por persona: su estado y si tiene login propio.
+// GET /api/admin/identities gives a row per link; here one per person is enough: their state and whether they have
+// their own login.
 export function parseIdentities(body) {
   if (!Array.isArray(body?.identities)) throw new Error("schema");
   const people = new Map();
@@ -57,9 +59,9 @@ export function parseIdentities(body) {
   return people;
 }
 
-// Quien administra, de /auth/session. Sin id UUID o sin is_owner booleano no hay «yo»: nada se puede tocar (R3 de cx4).
-// El rol de la sesión (texto, o null sin rol) va con ella: sin él no se sabe qué fila es la propia y todo queda en
-// solo lectura (P2 de cx4, #247).
+// Whoever administers, from /auth/session. With no UUID id or no boolean is_owner there is no «me»: nothing can be
+// touched. The role of the session (text, or null with no role) goes with it: without it, it is not known which row is
+// one's own and everything stays read-only (#247).
 export function parseMe(body) {
   const user = body?.user;
   return uuid(user?.id) && typeof user.is_owner === "boolean" && (user.role === null || typeof user.role === "string")
@@ -67,18 +69,19 @@ export function parseMe(body) {
     ? { id: user.id, owner: user.is_owner, role: user.role, csrf: body.csrf_token } : null;
 }
 
-// Una fila por persona. `accounts` null = el login propio no está (404) o no respondió: el estado no se sabe y no
-// se ofrece alta ni baja. `me` es parseMe() o null, y con null todo queda en solo lectura. Baja y reactivación
-// solo para quien tiene vínculo de login: sin él no entra por ese login y la orden no cambia nada (R2 de cx4).
-// Nadie se da de baja a sí mismo ni da de baja a un propietario desde aquí (guarda de interfaz).
+// One row per person. `accounts` null = the own login is not there (404) or did not answer: the state is not known and
+// neither activating nor deactivating is offered. `me` is parseMe() or null, and with null everything stays read-only.
+// Deactivating and reactivating only for whoever has a login link: without it they do not come in through that login
+// and the order changes nothing. Nobody deactivates themselves or an owner from here (a guard of the interface).
 export function accountRows(users, accounts, me) {
   return users.filter(u => !u.guest).map(u => {
     const account = accounts ? accounts.get(u.id) ?? null : undefined;
     const status = account === undefined ? "unknown" : account === null ? "none" : account.status, login = account?.login === true;
     const action = !me || !login ? null : status === "active" && !u.owner && u.id !== me.id ? "desactivar" : status === "disabled" ? "activar" : null;
-    // Login propio (#416): enlazar a quien no tiene vínculo; retirar el del emisor del login, con la misma guarda que la baja.
-    // Retirar solo si la lista da la generación del vínculo: la orden la lleva y el BFF no borra si ha cambiado. Un
-    // BFF que no la da tampoco la comprobaría, y la orden podría quitar el login a otra persona (NO APTO de cxj en #471).
+    // Own login (#416): link whoever has no link; withdraw that of the login's issuer, with the same guard as
+    // deactivating. Withdraw only if the list gives the generation of the link: the order carries it and the BFF does
+    // not delete if it has changed. A BFF that does not give it would not check it either, and the order could remove
+    // the login of another person (#471).
     const link = account?.links?.find(l => l.issuer === LOGIN_ISSUER) ?? null;
     const loginAction = !me || status === "unknown" ? null : !login ? "enlazar"
       : link?.generation && !u.owner && u.id !== me.id ? "retirar" : null;
@@ -148,17 +151,17 @@ export function bajaMessage(row) {
   return "La baja en Plane está sin confirmar; se está comprobando.";
 }
 
-// Lo que dice el diálogo antes de confirmar: qué pasa y qué no.
+// What the dialog says before confirming: what happens and what does not.
 export function confirmText(row, action) {
   if (action === "desactivar") return `Dar de baja a ${row.name} en ${MARCA}. Se cortan sus sesiones de ${MARCA} y se pedirá también la baja de su membresía en Plane si tiene vínculo. `
     + `Si Plane no responde, su baja quedará pendiente y podrás comprobarla. Se puede reactivar ${MARCA}; la recuperación en Plane es manual.`;
   return `Reactivar a ${row.name} en ${MARCA}. Podrá volver a entrar con su login de ${MARCA}. Si su membresía de Plane se desactivó, se recupera allí manualmente.`;
 }
 
-// Enlazar el login propio (#416). El issuer no lo teclea nadie: el BFF no lo expone a Administración, así que es
-// el del login de esta instalación (installation.js), con el proveedor fijo de src/auth-oidc/client.mjs (un test los
-// mantiene iguales). El `sub` es el UUID del
-// usuario en Authentik (sub_mode=user_uuid), que Authentik da en minúsculas. Nunca se enlaza por correo.
+// Linking the own login (#416). Nobody types the issuer: the BFF does not expose it to Administración, so it is that of
+// this installation's login (installation.js), with the fixed provider of src/auth-oidc/client.mjs (a test keeps them
+// equal). The `sub` is the UUID of the user in Authentik (sub_mode=user_uuid), which Authentik gives in lower case. It
+// is never linked by email address.
 export const LOGIN_ISSUER = LOGIN + "/application/o/oiksys-app/";
 // Where a person whose Plane membership was deactivated is recovered by hand (Administración and the panel).
 export const PLANE_HOME = PLANE + "/";
@@ -167,10 +170,10 @@ export function parseSubject(text) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null;
 }
 export const shortSub = sub => sub.slice(0, 8) + "…";
-// La persona del equipo existe en Plane: su id en esta lista es su UUID de Plane, el que pide la orden.
+// The person of the team exists in Plane: their id in this list is their Plane UUID, the one the order asks for.
 export const linkBody = (row, subject, role) => ({ orden: "enlazar", issuer: LOGIN_ISSUER, subject, plane_user_id: row.id,
   nombre: row.name, ...(role ? { role } : {}) });
-// Retirar lleva la persona y la generación leídas: el BFF solo borra si el vínculo sigue siendo ese.
+// Withdrawing carries the person and the generation that were read: the BFF only deletes if the link is still that one.
 export const unlinkBody = row => ({ orden: "retirar", issuer: row.link.issuer, subject: row.link.subject, user_id: row.id, generation: row.link.generation });
 export function loginConfirmText(row, order, subject) {
   if (order === "enlazar") return `Enlazar el login de ${MARCA} con ${row.name}. Quien entre con la cuenta ${shortSub(subject)} del login `
@@ -188,10 +191,10 @@ const LINK_ERRORS = {
   invalid_user: "Esta persona no tiene un UUID de Plane válido. No se ha cambiado nada.",
 };
 
-// Qué se dice tras escribir: { message, settled }. Solo un 200 con el cuerpo esperado afirma algo. `settled`
-// false = no se sabe si la escritura terminó (red, 5xx, cuerpo raro): una lectura inmediata podría adelantarse
-// al commit, así que el bloque queda en solo lectura hasta que quien administra pida comprobarlo (R4 y R5 de cx4).
-// 400, 401, 403 y 404 los da el BFF antes de escribir o deshaciendo la transacción: son definitivos.
+// What is said after writing: { message, settled }. Only a 200 with the expected body states anything. `settled` false
+// = it is not known whether the write finished (network, 5xx, odd body): an immediate read could get ahead of the
+// commit, so the block stays read-only until whoever administers asks to check it. The BFF gives 400, 401, 403 and 404
+// before writing or undoing the transaction: they are final.
 const DEFINITE = [400, 401, 403, 404];
 const outcome = (message, settled = true) => ({ message, settled });
 const unsure = status => outcome(accountMessage(status === 200 ? 0 : status), DEFINITE.includes(status));
@@ -209,7 +212,7 @@ export function orderOutcome(status, body, action) {
   return unsure(status);
 }
 
-// enlazar: resultado {id, created}; created false = ya estaba enlazada a esta persona. retirar: true o false.
+// enlazar: result {id, created}; created false = it was already linked to this person. retirar: true or false.
 export function loginOutcome(status, body, order, row) {
   const result = status === 200 && body?.orden === order ? body.resultado : undefined;
   if (order === "enlazar" && result?.id === row.id && result.created === true) return outcome(`Login enlazado y registrado: ${row.name} ya tiene login de ${MARCA}.`);
@@ -221,11 +224,11 @@ export function loginOutcome(status, body, order, row) {
   return unsure(status);
 }
 
-// Con una escritura sin resolver, la lista se enseña sin ninguna acción: `me` null deja todo en solo lectura.
+// With an unresolved write, the list is shown with no action: `me` null leaves everything read-only.
 export const actor = (me, pending) => pending ? null : me;
-// Decisión B de #235: con Plane caído vale la última clasificación. «Dar de baja» no depende de Plane, pero solo se
-// ofrece al equipo con login propio y solo cierra esas sesiones (R4 de cx4); a un cliente no se le ofrece nada parecido
-// y Plane no cierra su sesión de OikSys (R5): el texto no promete un corte general.
+// With Plane down, the last classification holds (#235). «Dar de baja» does not depend on Plane, but it is only offered
+// for the team with their own login and only closes those sessions; nothing similar is offered for a client, and Plane
+// does not close their OikSys session: the text does not promise a general cut.
 export const CUT_NOW = "Este ajuste se aplica en cuanto Plane confirma quién es cada persona; si Plane no responde, vale lo último que dijo."
   + ` «Dar de baja» en «Altas y bajas» cierra ya las sesiones del login de ${MARCA}, para quien se ofrezca.`
   + " A los clientes este panel no les ofrece una baja individual ni cierra su sesión; su acceso a Plane se gestiona en Plane.";
@@ -241,7 +244,7 @@ export function accountMessage(status) {
   return "No ha respondido. No sé si se ha hecho.";
 }
 
-// Clientes (oiksys.clients.v1, #205): aparte del equipo. Lo mínimo; un nombre con @ no sale.
+// Clients (oiksys.clients.v1, #205): apart from the team. The minimum; a name with @ does not show.
 export function parseClients(body) {
   if (body?.schema_version !== "oiksys.clients.v1" || !Array.isArray(body.clients)) throw new Error("schema");
   return body.clients.filter(c => uuid(c?.id)).map(c => ({ id: c.id,
@@ -249,8 +252,8 @@ export function parseClients(body) {
     .sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
 }
 
-// Guardar los ajustes de clientes (R3 de cx4, #235): como en Altas y bajas, solo un 200 con su versión afirma
-// algo; 409 (otro cambio), 400, 401 y 403 son definitivos; lo demás deja la pestaña en solo lectura.
+// Saving the settings of clients (#235): as in Altas y bajas, only a 200 with its version states anything; 409 (another
+// change), 400, 401 and 403 are final; the rest leaves the tab read-only.
 export function configOutcome(status, body) {
   if (status === 200 && Number.isInteger(body?.version)) return { message: "Guardado. Vale desde la siguiente petición de cada cliente.", settled: true };
   if ([400, 401, 403, 409].includes(status)) return { message: { 400: "Algún valor no es válido. No se ha guardado nada.", 401: accountMessage(401),
@@ -258,7 +261,7 @@ export function configOutcome(status, body) {
   return { message: accountMessage(0), settled: false };
 }
 
-// Registro (oiksys.audit.v1, oiksys#137): solo lectura. Una entrada mal formada no sale; el nombre con @, tampoco.
+// Registro (oiksys.audit.v1, oiksys#137): read-only. A malformed entry does not show; nor does a name with @.
 const IDENTITY_ACTIONS = {
   user_disabled: "dio de baja a", user_active: "reactivó a", identity_linked: "enlazó el login de",
   identity_unlinked: "retiró el vínculo de login de", user_created: "creó la cuenta de",
@@ -284,7 +287,7 @@ export const LEVEL = { full: "completo", partial: "parcial", none: "sin acceso" 
 const who = p => p ? p.name || "Sin nombre" : "Alguien";
 const shown = (value, role) => value === true ? "sí" : value === false ? "no" : value === null || value === undefined ? "nada"
   : Array.isArray(value) ? value.map(role).join(", ") || "nadie" : String(value);
-// labels: { roles: Map(id → nombre), settings: Map(clave → etiqueta) }, si se conocen.
+// labels: { roles: Map(id → name), settings: Map(key → label) }, if they are known.
 export function describe(entry, labels = {}) {
   const role = id => id ? labels.roles?.get(id) ?? id : "sin rol";
   if (entry.kind === "membresia") {
@@ -310,8 +313,8 @@ export function describe(entry, labels = {}) {
   return verb ? `${who(entry.actor)} ${verb} ${who(entry.target)}` : `${who(entry.actor)}: ${entry.action} (${who(entry.target)})`;
 }
 
-// Roles y secciones (oiksys.access.v1, oiksys#140): el acceso de cada rol a cada sección. Las secciones vienen
-// del build; aquí solo cambia el nivel de las que sirve el BFF. El BFF vuelve a comprobar el rol propio y la sesión.
+// Roles y secciones (oiksys.access.v1, oiksys#140): the access of each role to each section. The sections come from the
+// build; here only the level of those served by the BFF changes. The BFF checks the own role and the session again.
 export const FIXED_NOTE = "Los módulos (Anuncios, Tableros, Administración…) tienen el acceso fijo aquí: lo decide la identidad de cada módulo."
   + " Administración la tiene quien administra (Ajustes → «Quién administra»).";
 const LEVEL_IDS = Object.keys(LEVEL);
@@ -319,7 +322,7 @@ export function parseAccess(body) {
   if (body?.schema_version !== "oiksys.access.v1" || !Number.isInteger(body.version) || !Array.isArray(body.sections) || !Array.isArray(body.roles))
     throw new Error("schema");
   const pair = list => list.filter(x => typeof x?.id === "string" && typeof x.label === "string").map(x => ({ id: x.id, label: x.label }));
-  // Solo es editable la sección que el BFF marca así (las del propio BFF); un módulo, nunca (alcance de cc1).
+  // Only the section that the BFF marks so can be edited (those of the BFF itself); a module, never.
   const sections = body.sections.filter(x => typeof x?.id === "string" && typeof x.label === "string")
     .map(x => ({ id: x.id, label: x.label, editable: x.editable === true })), roles = pair(body.roles);
   const access = Object.fromEntries(roles.map(r => [r.id, Object.fromEntries(sections.map(s => {
@@ -334,7 +337,7 @@ export function accessChanges(read, draft) {
     if (draft[role.id][section.id] !== read.access[role.id][section.id]) out.push({ role: role.id, section: section.id, level: draft[role.id][section.id] });
   return out;
 }
-// Quién no puede tocar una fila: sin sesión completa, nadie; un rol que no es admin, su propia fila.
+// Who cannot touch a row: with no complete session, nobody; a role other than admin, its own row.
 export const ownRowLocked = (me, roleId) => !me || (!me.owner && me.role !== "admin" && me.role === roleId);
 export function accessOutcome(status, body) {
   if (status === 403 && body?.error === "own_role")
@@ -343,9 +346,9 @@ export function accessOutcome(status, body) {
   return status === 409 ? { ...outcome, message: "Alguien cambió el acceso mientras tanto. Lo he vuelto a cargar: revísalo y guarda otra vez." } : outcome;
 }
 
-// Permisos (oiksys.permisos.v1, #255/#256): el rol es la plantilla y cada persona puede tener excepciones que
-// sustituyen a la de su rol. El alcance es "*" (todos los clientes), una lista de clientes o [] (nada). Aquí no se
-// decide nada: el BFF lo valida y lo vuelve a comprobar todo; esto solo prepara lo que se ve y lo que se manda.
+// Permisos (oiksys.permisos.v1, #255/#256): the role is the template and each person may have exceptions that replace
+// that of their role. The scope is "*" (all the clients), a list of clients or [] (nothing). Nothing is decided here:
+// the BFF validates it and checks everything again; this only prepares what is seen and what is sent.
 export const ACTION_LABEL = { leer: "Leer", editar: "Editar", borrar: "Borrar", ...ES.agentPermissions.actions };
 export const cellKey = (key, app, action) => [key, app, action].join("|");
 const validScope = value => value === "*" || (Array.isArray(value) && value.every(id => uuid(id) || /^cl_[0-9a-hjkmnp-tv-z]{26}$/.test(id)));
@@ -382,34 +385,34 @@ export function parsePermisos(body) {
     herramientas_roles: toolScopes(body.herramientas_roles, roles.map(r => r.id)),
     herramientas_personas: toolScopes(body.herramientas_personas, toolPeople),
     templates: scopes(body.templates, roles.map(r => r.id), apps, actions), exceptions: scopes(body.exceptions, people, apps, actions),
-    // Excepciones que el BFF no entiende: hoy deniegan. Se reparan al guardar ese destino (cx4, #276).
+    // Exceptions that the BFF does not understand: today they deny. They are repaired on saving that target (#276).
     invalid: new Set((Array.isArray(body.invalid) ? body.invalid : []).filter(i => uuid(i?.user_id) && typeof i.app === "string" && typeof i.action === "string")
       .map(i => cellKey(i.user_id, i.app, i.action))) };
 }
-// «none», «all» o «some», para el selector de cada celda.
+// «none», «all» or «some», for the selector of each cell.
 export const scopeKind = value => value === "*" ? "all" : Array.isArray(value) && value.length ? "some" : "none";
-// Lo que enseña el selector de una celda. `open`: quien administra eligió «Algunos clientes» y puede no haber marcado
-// ninguno todavía; la lista tiene que seguir a la vista para marcar el primero (NO APTO de cx4 en c72c640).
+// What the selector of a cell shows. `open`: whoever administers chose «Algunos clientes» and may not have ticked any
+// yet; the list has to stay in view to tick the first one.
 export function cellChoice(kind, current, open = false) {
   if (open) return "some";
   if (current === undefined) return kind === "persona" ? "inherit" : "none";
   return scopeKind(current);
 }
-// El valor que se guarda al elegir una opción del selector.
+// The value that is saved on choosing an option of the selector.
 export function choiceValue(kind, choice, current) {
   if (choice === "inherit") return null;
   if (choice === "none") return kind === "persona" ? [] : null;
   if (choice === "all") return "*";
   return Array.isArray(current) ? current : [];
 }
-// names: Map(id → nombre del proyecto), si se conoce. Un cliente sin nombre sale con el principio de su id.
+// names: Map(id → name of the project), if it is known. A client with no name shows with the start of its id.
 export function scopeLabel(value, names = new Map()) {
   if (value === "*") return "todos los clientes";
   if (!Array.isArray(value) || !value.length) return "nada";
   const shown = value.slice(0, 3).map(id => names.get(id) ?? "cliente " + id.slice(0, 8));
   return (value.length === 1 ? "1 cliente: " : `${value.length} clientes: `) + shown.join(", ") + (value.length > 3 ? "…" : "");
 }
-// Lo que vale para una persona en una app y acción, y de dónde sale: igual que la resolución del BFF.
+// What holds for a person in an app and action, and where it comes from: the same as the BFF's resolution.
 export function effectiveScope(draft, roleId, userId, app, action) {
   const own = draft.exceptions[userId]?.[app]?.[action];
   if (own !== undefined) return { value: own, source: "persona" };
@@ -417,7 +420,7 @@ export function effectiveScope(draft, roleId, userId, app, action) {
   return template !== undefined ? { value: template, source: "rol" } : { value: [], source: "ninguna" };
 }
 export const SOURCE_LABEL = { persona: "Excepción", rol: "Del rol", ninguna: "Sin dar" };
-// Escribe una celda del borrador: null la quita (rol: nada; persona: como su rol).
+// Writes a cell of the draft: null removes it (role: nothing; person: as their role).
 export function setScope(draft, kind, key, app, action, value) {
   const tree = kind === "rol" ? draft.templates : kind === "agente" ? draft.agent_grants : draft.exceptions;
   if (kind === "persona") (draft.touched ??= new Set()).add(cellKey(key, app, action));
@@ -425,7 +428,7 @@ export function setScope(draft, kind, key, app, action, value) {
   ((tree[key] ??= {})[app] ??= {})[action] = Array.isArray(value) ? [...new Set(value)].sort() : value;
 }
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-// Lo que cambia entre lo leído y el borrador, en el formato del PUT.
+// What changes between what was read and the draft, in the format of the PUT.
 export function permisosChanges(read, draft) {
   const out = [];
   const walk = (kind, before, after, keyName) => {
@@ -448,8 +451,8 @@ export function permisosChanges(read, draft) {
   }
   return out;
 }
-// Quién no puede tocar qué (la misma guarda que el BFF): sin sesión completa, nada; sus propias excepciones, solo un
-// propietario; la plantilla de su propio rol, solo un propietario o el rol admin.
+// Who cannot touch what (the same guard as the BFF): with no complete session, nothing; one's own exceptions, only an
+// owner; the template of one's own role, only an owner or the role admin.
 export function permisosLocked(me, kind, key) {
   if (!me) return true;
   if (me.owner || kind === "agente") return false;

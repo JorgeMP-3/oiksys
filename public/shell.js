@@ -24,9 +24,9 @@ root.querySelector(".ox-mobile-profile")?.addEventListener("click", event => {
   if (open) { event.preventDefault(); open.click(); }
 });
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
-// Estados de Inicio (#614): cada bloque que espera datos va en un .ox-load con su molde (render-shell.mjs). Su
-// data-state dice qué se ve: loading (el molde), ready, empty o error. Vacío y error van dentro de la tarjeta, sin
-// caja en la caja: título, la frase y su salida; el error, siempre con «Reintentar».
+// States of Inicio (#614): each block that waits for data goes in an .ox-load with its mould (render-shell.mjs). Its
+// data-state says what is seen: loading (the mould), ready, empty or error. Empty and error go inside the card, with no
+// box in the box: title, the sentence and its way out; the error, always with «Reintentar».
 const loadState = (name, state) => { const n = $(`[data-load="${name}"]`); if (n) n.dataset.state = state; };
 function retryButton(action, plainLink = false) {
   const b = el("button", "Reintentar", plainLink ? undefined : "ox-btn is-secondary is-sm"); b.type = "button"; b.addEventListener("click", action); return b;
@@ -110,7 +110,7 @@ function block(key, value) {
   const article=$(`[data-panel-block="${key}"]`), content=article?.querySelector("[data-panel-content]");
   if(!content)return;
   content.replaceChildren();article.hidden=false;
-  // Hoy conserva el bloque personal de #1030; los departamentos usan listas #1066.
+  // Hoy keeps the personal block of #1030; the departments use the lists of #1066.
   const items=Array.isArray(value)?value:value?.items,home=key==="today";
   const state=s=>{article.dataset.state=s;const cell=article.querySelector(":scope > .ox-load");if(cell)cell.dataset.state=s;};
   if(value?.error || value?.state === "unavailable" || !Array.isArray(items)) {state("error");content.append(home?plain("div","error","No se ha podido cargar","Este bloque no está disponible ahora.",()=>{state("loading");loadToday();}):el("p","Este bloque no está disponible ahora.","ox-error"));return;}
@@ -167,8 +167,8 @@ function emptyMessage(container,text){
   const box=el("p",text,"ox-empty shell-empty");
   container.replaceChildren(box);
 }
-// Avisos del Inicio: los contadores de /api/sections/notices (nexo-avisos.v1). El BFF quita los de
-// departamentos que el rol no ve; «Ver como» los oculta también aquí. Nada se estima ni se rellena.
+// Notices of Inicio: the counters of /api/sections/notices (nexo-avisos.v1). The BFF removes those of departments the
+// role does not see; «Ver como» hides them here too. Nothing is estimated or filled in.
 const noun=(n,one,many)=>n===1?one:many;
 const NOTICES=[["inbox","home","conversación por clasificar","conversaciones por clasificar","En Plane, Recepción","plane","#por-clasificar",false],
   ["to_review","studio","pieza en revisión","piezas en revisión","En Estudio","plane","#studio",false],
@@ -205,8 +205,9 @@ async function loadNotices() {
   catch(e){if(e.message==="authentication_required")return;cache.notices=null;}
   noticesSettled=true;homeNotices();
 }
-// Avisos de Eventos (#672): solo si la sesión los ofrece (OIKSYS_BFF_EVENTOS=1). El BFF ya los filtra por los clientes
-// que esta persona puede leer, comprobado al pedirlos. Sin avisos, en «Ver como» o si no responde, el bloque no aparece.
+// Notices of Eventos (#672): only if the session offers them (OIKSYS_BFF_EVENTOS=1). The BFF already filters them by
+// the clients this person may read, checked when asking for them. With no notices, in «Ver como» or if it does not
+// answer, the block does not appear.
 const EVENTO_APP={crm:"CRM",anuncios:"Anuncios"};
 function homeEventos(){
   const card=$("[data-home-eventos]"),list=$("[data-eventos-list]");if(!card||!list)return;
@@ -232,9 +233,9 @@ async function loadEventos() {
   catch(e){if(e.message==="authentication_required")return;cache.eventos=null;}
   homeEventos();
 }
-// Incidencias: la app /issues/ de este mismo sitio, leída por el navegador con la sesión de Issues
-// de la persona y sus permisos de lectura (cada issue, solo si se la han compartido). Sin esa sesión,
-// o si no responde, no se pinta nada: el BFF de Nexo no interviene.
+// Incidencias: the app /issues/ of this same site, read by the browser with the person's session of Issues and their
+// read permissions (each issue, only if it was shared with them). Without that session, or if it does not answer,
+// nothing is painted: Nexo's BFF takes no part.
 const ISSUE_STATES={open:"Abierta",closed:"Cerrada",unavailable:"No disponible"},REPO=/^[\w.-]+\/[\w.-]+$/;
 async function issuesGet(path) {
   const response=await fetch(path,{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(20_000)});
@@ -267,7 +268,7 @@ function issuesCard() {
     row.append(text,el("span",ISSUE_STATES[item.state]??ISSUE_STATES.unavailable,"nx-issue-state"+(item.state==="open"?" is-open":"")));li.append(row);return li;
   }));
 }
-// Notificaciones de Plane (nexo-notificaciones.v1): solo lectura; se marcan como leídas en Plane.
+// Notifications of Plane (nexo-notificaciones.v1): read-only; they are marked as read in Plane.
 const CHANGES={mention:"te ha mencionado en",state:"ha cambiado el estado de",priority:"ha cambiado la prioridad de",
   assignees:"ha cambiado los asignados de",comment:"ha comentado en",dates:"ha cambiado las fechas de",created:"ha creado",
   name:"ha cambiado el título de",description:"ha editado la descripción de",labels:"ha cambiado las etiquetas de",
@@ -320,7 +321,7 @@ function dailyPlan(value) {
   const status=$("[data-plan-status]"),msg=$("[data-plan-msg]"),list=$("[data-plan-list]"),more=$("[data-plan-more]");
   status.className="shell-small nx-plan-status";msg.replaceChildren();
   if(value?.schema_version!=="nexo-plan.v1"||!Array.isArray(value.items)||value.state==="unavailable") {
-    // Con acciones a la vista (un «Actualizar» que falla), se quedan: el error va en la línea de estado.
+    // With actions in view (an «Actualizar» that fails), they stay: the error goes in the status line.
     if(list.children.length){status.classList.add("ox-error","is-line");status.replaceChildren(el("span","No se ha podido actualizar: ves lo último que llegó."),retryButton(loadPlan,true));return;}
     status.textContent="";more.textContent="";
     msg.append(plain("div","error","No se ha podido cargar","Tus próximas acciones no están disponibles ahora. Puedes seguir trabajando en Plane.",loadPlan));loadState("plan","error");return;
@@ -422,7 +423,7 @@ function inboxTime(iso){return displayDate(iso);}
 async function loadInbox(cursor) {
   const article=$('[data-panel-block="inbox"]'),content=article.querySelector("[data-panel-content]"),next=$("[data-inbox-next]");
   const state=s=>{article.dataset.state=s;loadState("recepcion",s);};
-  // «Más antiguos» deja la lista a la vista mientras llega la página siguiente; la primera carga enseña el molde.
+  // «Más antiguos» leaves the list in view while the next page arrives; the first load shows the mould.
   const paging=Boolean(cursor)&&article.dataset.state==="ready";
   article.querySelector(".shell-inbox-error")?.remove();
   if(paging){next.disabled=true;article.setAttribute("aria-busy","true");}
@@ -452,7 +453,7 @@ async function loadInbox(cursor) {
   } catch(e) {
     if(e.message==="authentication_required")return;
     if(e.status===403){article.hidden=true;return;}
-    // Una página más que falla no quita la que se ve: el error va en el sitio del botón.
+    // One more page that fails does not remove the one that is seen: the error goes in the place of the button.
     if(paging){const line=el("p",undefined,"ox-error is-line shell-inbox-error");line.setAttribute("role","status");line.append(el("span","No se han podido traer los más antiguos."),retryButton(()=>loadInbox(cursor),true));next.hidden=true;next.after(line);return;}
     state("error");content.replaceChildren(plain("div","error","No se ha podido cargar","Este bloque no está disponible ahora.",()=>loadInbox(cursor)));
   } finally { if(paging){next.disabled=false;article.removeAttribute("aria-busy");} }
@@ -469,10 +470,10 @@ function showView() {
   $$("[data-view]").forEach(n=>n.hidden=n.dataset.view!==section);
   $$("[data-section]").forEach(n=>{n.hidden=!visible(n.dataset.section); if(n.dataset.section===section)n.setAttribute("aria-current","page");else n.removeAttribute("aria-current");});
   $$("[data-department]").forEach(n=>n.hidden=!visible(n.dataset.department));
-  // La primera pintura de la próxima visita dibuja la tarjeta de Anuncios solo a quien la ve (nexo-pre.js, #614).
+  // The first paint of the next visit draws the card of Anuncios only for whoever sees it (nexo-pre.js, #614).
   if(preview==="self")try{localStorage.setItem("oiksys:inicio-anuncios",visible("ads")?"si":"no");}catch{}
-  // Al cambiar de sección, sus bloques entran escalonados (movimiento.js). Inicio, al abrir, ya estaba dibujado por su
-  // primera pintura: no vuelve a entrar.
+  // On changing section, its blocks come in staggered (movimiento.js). Inicio, on opening, was already drawn by its
+  // first paint: it does not come in again.
   if(section!==shownSection){const first=shownSection===null;shownSection=section;if(!(first&&section==="home"))entrar($(`[data-view="${section}"]`));revealActive();}
   $("[data-section-label]").textContent=matrix.sections.find(s=>s.id===section)?.label ?? "Inicio";
   planner?.setActive(section==="plan");
@@ -499,7 +500,7 @@ function showView() {
   if(section==="results"&&!cache.results) emptyMessage($("[data-results-content]"),"Elige un proyecto y los periodos que quieres comparar.");
   if(section==="webs")webs?.show();else webs?.hide();
 }
-// Login propio (#153): con sesión OIDC sin Plane, una tarjeta lleva a conectarlo y vuelve a esta página.
+// Own login (#153): with an OIDC session without Plane, a card leads to connecting it and returns to this page.
 function showPlaneConnect(session,doc=document,path=location.pathname) {
   const card=doc.querySelector("[data-plane-connect]");
   if(!card)return;
@@ -516,7 +517,7 @@ async function initialize() {
   try {
     try { const theme=localStorage.getItem("theme"); if(["light","dark"].includes(theme))document.documentElement.dataset.theme=theme; } catch {}
     [session,matrix]=await Promise.all([get("/auth/session"),get("/roles.json")]);
-    // Quien ya ha entrado no vuelve a ver la entrada animada de la portada (nexo-pre.js).
+    // Whoever has already signed in does not see the animated entrance of the front page again (nexo-pre.js).
     try { localStorage.setItem("oiksys:ha-entrado","1"); } catch {}
     if(!session.workspace?.slug) {
       const note=el("p","No podemos identificar tu espacio de Plane. Vuelve a entrar; si continúa, avisa a la persona responsable de {marca}.","shell-load-error");
@@ -561,8 +562,8 @@ async function initialize() {
     }
   }
 }
-// La primera pintura (#614) sobra en cuanto se abre la puerta (sesión y perfil): sale del DOM. Si ya estaba abierta
-// (la válvula de nexo-pre.js), sale ya.
+// The first paint (#614) is not needed once the door opens (session and profile): it leaves the DOM. If it was already
+// open (the valve of nexo-pre.js), it leaves now.
 if(root){
   const open=()=>{if(root.hasAttribute("data-session-pending")||root.hasAttribute("data-profile-pending"))return false;root.querySelector(".nx-shell-loading")?.remove();return true;};
   if(!open())new MutationObserver((_,observer)=>{if(open())observer.disconnect();}).observe(root,{attributes:true,attributeFilter:["data-session-pending","data-profile-pending"]});

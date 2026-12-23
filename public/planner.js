@@ -1,5 +1,5 @@
-// Planificador (#180): pinta nexo-planificador.v1 con el sistema «Marca». Solo lee: cada pieza abre en
-// Plane, que es donde se clona el mes, se cambia la oferta o se pausan los anuncios.
+// Planificador (#180): paints nexo-planificador.v1 with the system «Marca». It only reads: each piece opens in Plane,
+// which is where the month is cloned, the offer is changed or the ads are paused.
 import { alerts, board, count, currentMonth, decision, legal, merge, money, monthLabel, monthName, nextOf, ORDERS,
   result, shiftMonth, SHOWS, stateLabel, summary, total, validity } from "./planner-model.js";
 
@@ -92,7 +92,7 @@ export function mountPlanner({ host, request, planeLink }) {
     const list = board(value, filters), s = summary(value, filters);
     const prev = value.previous_month, cur = value.month;
     $("[data-planner-lede]").textContent = `Campañas de ${monthName(cur)} por marca, modelo y concesionario, con ${monthName(prev)} al lado. Plane es la fuente: cada pieza se abre allí.`;
-    // Cabecera: la inversión del mes es la cifra destacada; lo demás, recuentos.
+    // Header: the investment of the month is the main figure; the rest, counts.
     const kpis = $("[data-planner-kpis]"); kpis.replaceChildren();
     const kpi = (label, n, sub, hero) => { const k = el("div", undefined, "ox-kpi"); k.append(el("span", label, "ox-kpi-l"), el("span", n, hero ? "ox-hero-n ox-num" : "ox-kpi-n ox-num")); if (sub) k.append(el("span", sub, "ox-kpi-s")); kpis.append(k); };
     const t = s.total;
@@ -154,7 +154,7 @@ export function mountPlanner({ host, request, planeLink }) {
 
   async function load() {
     const id = ++sequence; months(); value = null;
-    // Lo del mes anterior no se queda a la vista: si esta lectura falla, nada parece vigente.
+    // What belongs to the previous month does not stay in view: if this reading fails, nothing looks current.
     for (const key of ["kpis", "brands", "models"]) $(`[data-planner-${key}]`).replaceChildren();
     $("[data-planner-cycles]").hidden = true;
     host.setAttribute("aria-busy", "true"); status.textContent = `Cargando ${monthName(month)}…`;

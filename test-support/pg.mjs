@@ -1,7 +1,7 @@
-// Postgres de pruebas, con las migraciones del BFF ya aplicadas.
-// - Por defecto, PGlite (Postgres real en WASM): una base plantilla por proceso y un clon por prueba.
-// - Con OIKSYS_TEST_PG_URL (un Postgres de verdad, p. ej. oiksys-db en oiksys-test con contraseña
-//   sintética), una base desechable por prueba: varias conexiones y bloqueos reales entre instancias.
+// Postgres for tests, with the migrations of the BFF already applied.
+// - By default, PGlite (real Postgres in WASM): a template database per process and a clone per test.
+// - With OIKSYS_TEST_PG_URL (a real Postgres, with a synthetic password), a disposable database per test: several
+//   connections and real locks between instances.
 import { randomBytes } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import postgres from "postgres";
@@ -21,7 +21,7 @@ async function realDb(t, url) {
     await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await admin.end();
   };
-  // Si migrate falla (p. ej., un hueco en las migraciones), se cierra todo: una conexión abierta cuelga la suite.
+  // If migrate fails (for example, a gap in the migrations), everything is closed: an open connection hangs the suite.
   try { await migrate(db); } catch (error) { await drop(); throw error; }
   t?.after?.(drop);
   return db;

@@ -1,19 +1,19 @@
-// Relé de la caja de herramientas (oiksys-caja.v1): atiende las lecturas que pide una herramienta desde su marco aislado.
-// Corre en la página del shell, con la sesión de quien mira. Solo construye la URL de una capacidad que la herramienta
-// declara en su manifiesto publicado y que es lectura de la parte del equipo del catálogo (lo trae `config`, que pinta el
-// BFF); la herramienta nunca da una URL, un método ni una cabecera. Todo lo demás se deniega. El módulo dueño vuelve a
-// comprobar el permiso en cada lectura: esto no es la barrera, solo impide salirse de lo declarado.
+// Relay of the box of the tools (oiksys-caja.v1): it attends the reads that a tool asks for from its isolated frame. It
+// runs in the page of the shell, with the session of whoever is looking. It only builds the URL of a capability that
+// the tool declares in its published manifest and that is a read of the team's part of the catalogue (`config` brings
+// it, painted by the BFF); the tool never gives a URL, a method or a header. Everything else is denied. The owning
+// module checks the permission again on each read: this is not the barrier, it only prevents leaving what was declared.
 export const VERSION = 1;
 const ID = /^[A-Za-z0-9_-]{1,64}$/, CLAVE = /^[a-z_][a-z0-9_]{0,63}$/;
 const MAX_PARAMS = 20, MAX_VALOR = 256, MAX_RESPUESTA = 4 * 1024 * 1024;
 const plano = v => v !== null && typeof v === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const fallo = (id, status, code) => ({ v: VERSION, id, ok: false, status, code });
 const SEGMENTO = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,255}$/, EN_SEGMENTO = "[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,255}";
-// La plantilla del catálogo como expresión entera: los literales tal cual y cada {param}, un segmento válido.
+// The template of the catalogue as a whole expression: the literals as they are and each {param}, a valid segment.
 const plantilla = ruta => new RegExp("^" + ruta.split(/(\{[a-z_][a-z0-9_]*\})/)
   .map(t => /^\{[a-z_][a-z0-9_]*\}$/.test(t) ? EN_SEGMENTO : t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "$");
 
-// Comprueba un mensaje de la herramienta. Devuelve {id, cancelar} | {id, url} | {respuesta} (ya denegado).
+// Checks a message of the tool. Returns {id, cancelar} | {id, url} | {respuesta} (already denied).
 export function peticion(config, mensaje, origen) {
   const id = plano(mensaje) && typeof mensaje.id === "string" && ID.test(mensaje.id) ? mensaje.id : null;
   if (!id || mensaje.v !== VERSION) return { respuesta: fallo(id, 400, "caja_mensaje_invalido") };
@@ -67,8 +67,9 @@ export function peticion(config, mensaje, origen) {
     if (!CLAVE.test(k) || !valido) return { respuesta: fallo(id, 400, "caja_parametros_invalidos") };
     resto.set(k, String(v));
   }
-  // Cada parámetro de ruta, antes de armar nada: un segmento ASCII que no empieza por «.» (ni «.» ni «..»), sin «/», «\»,
-  // «%» ni codificaciones, y además el patrón de su tipo si el catálogo lo declara. Sin escapar: lo que no vale, no pasa.
+  // Each path parameter, before building anything: an ASCII segment that does not start with «.» (neither «.» nor
+  // «..»), with no «/», «\», «%» or encodings, and also the pattern of its type if the catalogue declares one. Nothing
+  // is escaped: what is not valid does not pass.
   let falta = false;
   const ruta = cap.ruta.replace(/\{([a-z_][a-z0-9_]*)\}/g, (_, k) => {
     const v = resto.get(k), patron = Object.hasOwn(cap.patrones ?? {}, k) ? cap.patrones[k] : null;
@@ -79,8 +80,8 @@ export function peticion(config, mensaje, origen) {
   if (falta || [...resto.keys()].some(k => !cap.query.includes(k))) return { respuesta: fallo(id, 400, "caja_parametros_invalidos") };
   const url = new URL(ruta, origen);
   for (const k of [...resto.keys()].sort()) url.searchParams.set(k, resto.get(k));
-  // Ya armada y normalizada por el navegador, la ruta tiene que ser exactamente la que se armó y casar con la plantilla
-  // declarada; y, por si el catálogo trajera algo raro, misma casa y solo API pública de un módulo.
+  // Once built and normalized by the browser, the path has to be exactly the one that was built and match the declared
+  // template; and, in case the catalogue brought something odd, the same house and only the public API of a module.
   if (url.origin !== new URL(origen).origin || url.pathname !== ruta || !plantilla(cap.ruta).test(url.pathname)
     || !/^\/api\/[a-z0-9-]+\/v[1-9]/.test(url.pathname) || url.pathname.includes("/internal/"))
     return { respuesta: fallo(id, 403, "caja_fuera_del_manifiesto") };
@@ -89,10 +90,10 @@ export function peticion(config, mensaje, origen) {
 
 const GET = { method: "GET", credentials: "same-origin", redirect: "error", cache: "no-store", headers: { Accept: "application/json" } };
 
-// Un relé por marco: limita lo que hay en vuelo y permite cancelar. `fetchImpl` lleva la cookie de quien mira.
-// Antes de cada lectura vuelve a preguntar al BFF si quien mira puede usar esta herramienta y en esta versión
-// (GET /api/herramientas/v1/<nombre>): abrir la caja no da permiso para siempre. Si ya no, deniega esa y todas las que
-// vengan (`caja_revocada` o `caja_desactualizada`) y avisa con `alRevocar` para que la página cierre la caja.
+// One relay per frame: it limits what is in flight and allows cancelling. `fetchImpl` carries the cookie of whoever is
+// looking. Before each read it asks the BFF again whether whoever is looking may use this tool and in this version (GET
+// /api/herramientas/v1/<name>): opening the box does not give permission for ever. If not, it denies that one and all
+// that follow (`caja_revocada` or `caja_desactualizada`) and calls `alRevocar` so that the page closes the box.
 export function crearRele(config, { origen, fetchImpl = fetch, maxEnVuelo = 8, alRevocar = () => {}, confirmar = async () => false } = {}) {
   const enVuelo = new Map(), acceso = new URL(`/api/herramientas/v1/${encodeURIComponent(config.nombre)}`, origen).href;
   let revocada = null;

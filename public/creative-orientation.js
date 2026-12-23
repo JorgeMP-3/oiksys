@@ -68,7 +68,7 @@ function render(content,value,planeLink){
     const video=group(coverage,"Vídeo nativo · cobertura incompleta",value.cobertura.video_nativo,{piezas:"Piezas distintas",con_revision:"Con revisión",sin_revision:"Sin revisión"});
     video?.append(node("p","La revisión de vídeo nativo no acredita origen Mac ni ciclos comparables de Grapheus.","shell-small"));
   }
-  // El estado global no sustituye el de cada origen ni el de cada métrica.
+  // The global state does not replace that of each source or that of each metric.
   const candidates=group(content,"Flujo de candidatas",value.candidatas)??content;
   for(const [key,label] of Object.entries(ORIGINS)){
     const part=value.candidatas?.[key];if(!part)continue;

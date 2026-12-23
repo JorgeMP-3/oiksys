@@ -1,11 +1,11 @@
-// Guarda de la caja de herramientas (oiksys-caja.v1). El BFF la pone como primer script de cada documento de una
-// herramienta, antes que el suyo. La CSP no cierra WebRTC en Chromium (no aplica `webrtc 'block'`): una conexión RTC
-// mandaría UDP a donde quisiera la herramienta. Esta guarda:
-// - quita RTCPeerConnection y el resto de RTC del documento, sin vuelta atrás (no configurables);
-// - retira cualquier marco hijo (iframe, object, embed…) en cuanto se inserta, también dentro de shadow DOM, antes de
-//   que su documento corra nada: un marco srcdoc tendría su propio RTC intacto, y frame-src no lo para;
-// - quita lo que crearía DOM sin pasar por ahí (setHTMLUnsafe, parseHTMLUnsafe) y document.open/write.
-// Lo que se le escape solo lo frena la revisión: está en el «Límite conocido» del contrato.
+// Guard of the box of the tools (oiksys-caja.v1). The BFF puts it as the first script of each document of a tool,
+// before its own. The CSP does not close WebRTC in Chromium (it does not apply `webrtc 'block'`): an RTC connection
+// would send UDP wherever the tool wanted. This guard:
+// - removes RTCPeerConnection and the rest of RTC from the document, with no way back (not configurable);
+// - removes any child frame (iframe, object, embed…) as soon as it is inserted, also inside shadow DOM, before its
+//   document runs anything: a srcdoc frame would have its own RTC intact, and frame-src does not stop it;
+// - removes what would create DOM without going through there (setHTMLUnsafe, parseHTMLUnsafe) and document.open/write.
+// Only the review stops what escapes it: it is in the «Known limit» of the contract.
 (() => {
   const quitar = (o, k) => { try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch {} };
   for (const k of Object.getOwnPropertyNames(globalThis)) if (/^(webkit|moz)?RTC/.test(k)) quitar(globalThis, k);

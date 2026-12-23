@@ -110,7 +110,7 @@ def _tipo(nombre, version, origen_, app, entidad, **datos):
     return Tipo(nombre, version, nombre.split(".", 1)[0], origen_, app, entidad, datos)
 
 
-# §11. Un tipo nuevo o una versión nueva se añade aquí, con su PR y su entrada en el contrato.
+# §11. A new type or a new version is added here, with its pull request and its entry in the contract.
 CATALOGO: dict[tuple[str, int], Tipo] = {(t.nombre, t.version): t for t in [
     _tipo("plane.pieza.revision_decidida", 1, "salida", "plane", "pieza",
           decision=(True, _uno("aprobada", "cambios_pedidos")), version_video=(True, _int),
@@ -228,7 +228,7 @@ def validar(sobre) -> Tipo:
 def _validar_datos(datos, tipo: Tipo) -> None:
     if not isinstance(datos, dict) or len(json.dumps(datos, ensure_ascii=False).encode()) > MAX_DATOS:
         raise SobreInvalido("datos")
-    # Objeto cerrado: dentro de v1 un emisor puede añadir campos solo si el catálogo los conoce.
+    # A closed object: within v1 an emitter may add fields only if the catalogue knows them.
     if set(datos) - set(tipo.datos):
         raise SobreInvalido("datos con campos fuera del catálogo")
     for campo, (obligatorio, valido) in tipo.datos.items():

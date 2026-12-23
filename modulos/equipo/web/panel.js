@@ -1,5 +1,5 @@
-// Panel de administración (#205, C1b): un bloque por dueño de ajustes, leído y guardado con oiksys.config.v1.
-// Si un dueño falla, solo su bloque lo dice. Todo con DOM y textContent: nada en línea (CSP).
+// Administration panel (#205): a block per owner of settings, read and saved with oiksys.config.v1. If an owner fails,
+// only its block says so. Everything with DOM and textContent: nothing inline (CSP).
 import { MARCA } from "./marca.js?v=asset-cache-1411";
 import { BAJAS_URL, bajaMessage, parseBajas, PLANE_HOME } from "./admin-model.js?v=asset-cache-1411";
 import { IDENTITIES_URL, ISSUES, OWNERS, PEOPLE_URLS, PLANE_ROLES, adoptionMessage, adoptionOrders, changes, message, parseAdoption, parseConfig,
@@ -94,8 +94,8 @@ function button(text, onClick) {
   return node;
 }
 
-// Personas (#205, E1): solo lectura. Si Plane cae, se ven las de OikSys sin marcar desajustes, con una línea de
-// error (.ok-alert.is-bad, #614) y «Reintentar», que vuelve a pedir sin quitar lo que ya se ve.
+// Personas (#205): read-only. If Plane is down, those of OikSys are seen without marking mismatches, with an error line
+// (.ok-alert.is-bad, #614) and «Reintentar», which asks again without removing what is already seen.
 let peopleGeneration = 0;
 async function people() {
   const mine = ++peopleGeneration;
@@ -112,10 +112,11 @@ async function people() {
   note.hidden = false;
   note.textContent = notice + (pending === null ? " No se pueden consultar las bajas pendientes." : "");
   if (!rows || !rows.length) {
-    // Sin permiso o sin nadie no es un fallo: se dice sin «Reintentar». Lo demás, con él y sin perder el sitio.
+    // No permission or nobody is not a failure: it is said without «Reintentar». The rest, with it and without losing
+    // the place.
     const status = oiksys.status === 200 ? plane.status : oiksys.status;
     const retry = () => button("Reintentar", () => { box.remove(); note.hidden = false; loadState(cell, "loading"); people(); });
-    // Nadie en OikSys y Plane sin consultar no es «nadie»: puede haber personas solo en Plane (NO APTO de #655).
+    // Nobody in OikSys and Plane not consulted is not «nobody»: there may be people only in Plane (#655).
     const box = planeDown ? plain("error", "No se ha podido consultar Plane", notice, retry())
       : !rows ? (status === 403 ? plain("empty", null, notice)
       : status === 401 ? plain("error", "Tu sesión ha terminado", "Vuelve a entrar para ver el directorio.", button("Volver a entrar", () => location.reload()))
@@ -130,7 +131,7 @@ async function people() {
     names.set(row.id, row.name);
     const tr = el("tr"); if (row.issue) tr.dataset.issue = row.issue;
     tr.append(el("th", undefined, row.name)); tr.lastChild.scope = "row";
-    // Lo que falta («—», «No disponible»), apagado: lo que sí está se lee primero.
+    // What is missing («—», «No disponible»), muted: what is there is read first.
     tr.append(el("td", row.oiksys ? undefined : "adm-none", row.oiksys ? (row.oiksys.role ?? "Sin confirmar") : "—"));
     tr.append(el("td", row.plane ? undefined : "adm-none", row.plane === undefined ? "No disponible" : row.plane
       ? PLANE_ROLES[row.plane.role] + (row.plane.active ? "" : " · desactivada") : "—"));
@@ -162,7 +163,7 @@ async function people() {
 
 window.addEventListener("equipo:bajas-cambiadas", () => { people(); });
 
-// Adopción (#205, E2): las órdenes van al BFF con la sesión de quien administra, una a una y tras confirmar.
+// Adoption (#205): the orders go to the BFF with the session of whoever administers, one by one and after confirming.
 const names = new Map();
 function adoption() {
   const box = document.querySelector("[data-adoption]"), area = box.querySelector("[data-adoption-plan]");
@@ -183,8 +184,8 @@ function adoption() {
     set(false); note.textContent = "Enviando…";
     const items = [...list.children], orders = adoptionOrders(links, mode);
     let done = 0;
-    // Una orden por persona y en orden. A la primera respuesta que no sea 200, o si no hay respuesta, se para:
-    // lo que queda no se envía.
+    // One order per person and in order. At the first answer that is not 200, or if there is no answer, it stops: what
+    // is left is not sent.
     for (const [i, order] of orders.entries()) {
       let status = 0, body = null;
       try {
@@ -207,7 +208,8 @@ function adoption() {
 async function start() {
   try { await session(); }
   catch (error) {
-    // Sin sesión no se pide nada más: Personas lo dice en su sitio (la nota de arriba es solo para el lector).
+    // With no session nothing else is asked for: Personas says so in its place (the note above is only for the screen
+    // reader).
     const status = error.status ?? 503, cell = document.querySelector("[data-people-load]");
     note.textContent = message(status);
     const people = document.querySelector("[data-people-note]");

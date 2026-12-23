@@ -1,4 +1,4 @@
-// Nexo admite español. Una fecha de pieza es un día, no un instante local.
+// Nexo admits Spanish. The date of a piece is a day, not a local instant.
 export function displayDate(value, {timeZone} = {}) {
   if(typeof value !== 'string' || !value)return '';
   const day=/^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -8,7 +8,7 @@ export function displayDate(value, {timeZone} = {}) {
     ...(day?{timeZone:'UTC'}:{...(timeZone?{timeZone}:{}),hour:'2-digit',minute:'2-digit'})}).format(date);
 }
 
-// Compara días de calendario: «ayer» sigue siendo ayer al cambiar el horario de verano.
+// It compares calendar days: «ayer» is still yesterday when summer time changes.
 export function dayGroup(value, {now = new Date(), timeZone} = {}) {
   if (!displayDate(value, {timeZone})) return 'Sin fecha';
   const format = new Intl.DateTimeFormat('sv-SE', {year:'numeric',month:'2-digit',day:'2-digit',...(timeZone?{timeZone}:{})});

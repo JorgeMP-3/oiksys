@@ -28,7 +28,7 @@ export function periodPreset(days, to) {
   return {from, to, ...previousPeriod(from,to)};
 }
 
-// Cada periodo conserva sus fechas. Se superponen posiciones relativas, no fechas de calendario.
+// Each period keeps its dates. Relative positions are laid over each other, not calendar dates.
 export function comparisonSeries(series) {
   const step = series.granularity === "week" ? 7 * day : day;
   const lines = ["current","previous"].map(key => {

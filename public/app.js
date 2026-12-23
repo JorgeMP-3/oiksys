@@ -1,4 +1,4 @@
-// El código nunca se envía en la URL ni se conserva en el historial.
+// The code is never sent in the URL or kept in the history.
 if (/^#emergencia=[A-Za-z0-9_-]{43}$/.test(location.hash)) {
   const emergency = location.hash.slice("#emergencia=".length);
   history.replaceState(null, "", "/");
@@ -9,13 +9,14 @@ if (/^#emergencia=[A-Za-z0-9_-]{43}$/.test(location.hash)) {
   }).catch(() => window.alert("No se pudo completar la entrada de emergencia."));
 }
 
-// Atajos 1–9 para abrir una app y botón de copiar. El cambio de tema lo lleva /chrome.js.
+// Shortcuts 1–9 to open an app and the copy button. /chrome.js does the change of theme.
 try {
   const theme = localStorage.getItem("theme");
   if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
 } catch {}
 
-// Entrada sin sesión (#96): «Entrar» lleva la página que se pidió para volver a ella. El BFF la revalida.
+// Sign-in with no session (#96): «Entrar» carries the page that was asked for, to return to it. The BFF validates it
+// again.
 const next = new URLSearchParams(location.search).get("next"), login = document.querySelector("[data-login]");
 const propio = document.querySelector("[data-login-propio]"), vuelta = next && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/.test(next);
 // Fragments never reach the server. Remember only Home selections in this tab when starting login.
@@ -27,8 +28,8 @@ for (const link of [login, propio]) link?.addEventListener("click", () => {
   } catch {}
 });
 if (login && vuelta) login.href = "/auth/login?" + new URLSearchParams({ next });
-// Login propio (#153): el botón solo aparece si el BFF lo tiene encendido; si no responde, queda oculto.
-// Con `unico` (#506, L3) es el único botón, «Entrar», y «Entrar con Plane» sale de la portada (sigue en /auth/login).
+// Own login (#153): the button only appears if the BFF has it on; if it does not answer, it stays hidden. With `unico`
+// (#506) it is the only button, «Entrar», and «Entrar con Plane» leaves the front page (it stays in /auth/login).
 if (propio) fetch("/auth/metodos", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(metodos => {
   if (metodos?.propio !== true) return;
   if (vuelta) propio.href = "/auth/oidc/login?" + new URLSearchParams({ next });
@@ -41,8 +42,8 @@ if (propio) fetch("/auth/metodos", { credentials: "same-origin" }).then(r => r.o
   }
   propio.hidden = false;
 }).catch(() => {});
-// Login propio (#153): el BFF devuelve aquí a quien entró en el IdP sin vínculo con una persona del equipo; y el
-// Login de OikSys, a quien termina el alta o abre un enlace de alta ya usado o caducado (#506).
+// Own login (#153): the BFF returns here whoever signed in at the identity provider with no link to a person of the
+// team; and the OikSys login, whoever finishes the sign-up or opens a sign-up link already used or expired (#506).
 const aviso = new URLSearchParams(location.search).get("aviso");
 if (aviso === "sin-vinculo" || aviso === "cuenta-lista") document.querySelector(`[data-aviso="${aviso}"]`)?.removeAttribute("hidden");
 if (aviso === "segundo-factor") {

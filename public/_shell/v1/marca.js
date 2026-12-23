@@ -1,18 +1,18 @@
-// Nombre visible en una página de módulo (oiksys#10, docs/contracts/oiksys-shell-v1.md). Va en <head>, detrás
-// de pre.js y antes de los scripts del módulo. Solo se toca lo que el módulo declara plantilla, nunca sus datos:
-// - en el HTML, un elemento con data-oiksys-marca="<plantilla>": su texto pasa a ser la plantilla con el
-//   nombre, también si el elemento llega después;
-// - en JavaScript, window.oiksysMarcar(plantilla), antes de meter datos en ella.
-// Plantilla: «marca» o «MARCA» entre llaves. El nombre es el de la salida del build que sirve este fichero (el
-// build sustituye el único marcador literal de abajo); el BFF elige la salida con el ajuste de Plane y este
-// fichero no se guarda en caché, así que es el de hoy y no cambia durante la visita.
+// Visible name in a page of a module (oiksys#10, docs/contracts/oiksys-shell-v1.md). It goes in <head>, after pre.js
+// and before the scripts of the module. Only what the module declares as a template is touched, never its data:
+// - in the HTML, an element with data-oiksys-marca="<template>": its text becomes the template with the name, also if
+//   the element arrives later;
+// - in JavaScript, window.oiksysMarcar(template), before putting data in it.
+// Template: «marca» or «MARCA» between braces. The name is that of the build output that serves this file (the build
+// replaces the only literal marker below); the BFF chooses the output with the setting of Plane and this file is not
+// cached, so it is today's and does not change during the visit.
 (() => {
   const MARCADOR = /\{(marca|MARCA)\}/g, ATRIBUTO = "data-oiksys-marca";
   const nombre = "{marca}";
   const marcar = text => String(text).replace(MARCADOR, (_, m) => m === "MARCA" ? nombre.toUpperCase() : nombre);
   const poner = el => {
     const texto = marcar(el.getAttribute(ATRIBUTO));
-    if (el.textContent !== texto) el.textContent = texto; // Sin cambios no se escribe: nada que observar.
+    if (el.textContent !== texto) el.textContent = texto; // With no changes nothing is written: nothing to observe.
   };
   const cada = nodo => {
     if (nodo.nodeType !== 1) return;

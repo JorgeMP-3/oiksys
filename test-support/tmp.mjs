@@ -2,18 +2,18 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Carpeta temporal de un test. El borrado va en su propio after, registrado en el mismo paso:
-// si falla el cierre del navegador o del servidor, la carpeta se borra igual.
+// Temporary folder of a test. Its removal goes in its own after, registered in the same step: if closing the browser or
+// the server fails, the folder is removed all the same.
 export async function tempDir(t, prefix) {
   const dir = await mkdtemp(join(tmpdir(), prefix));
   t.after(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
 
-// Guarda de `npm test` (--test-global-setup): cada ejecución tiene su propio TMPDIR y falla si al
-// final queda algo dentro (carpetas de tests, perfiles de Playwright). Se borra siempre. Los
-// `.org.chromium.Chromium.*` los deja Chromium aunque se cierre bien, y `pulse-*` el cliente de audio de Chrome
-// (el de la jaula de navegador): no son de ningún test y se van con la carpeta de la ejecución.
+// Guard of `pnpm test` (--test-global-setup): each run has its own TMPDIR and fails if something is left inside at the
+// end (folders of tests, profiles of Playwright). It is always removed. Chromium leaves the `.org.chromium.Chromium.*`
+// even if it closes well, and Chrome's audio client leaves `pulse-*`: they belong to no test and go with the folder of
+// the run.
 let run;
 export async function globalSetup() {
   run = await mkdtemp(join(tmpdir(), "oiksys-app-test-"));

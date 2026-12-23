@@ -6,9 +6,10 @@ if (panel) {
   const demo = new URLSearchParams(location.search).has("demo") && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   const base = new URL(".", import.meta.url);
   const editor = panel.querySelector("[data-profile-editor]"), status = panel.querySelector("[data-profile-status]");
-  // «Mi perfil» es un diálogo (#421): el editor y «Tu vista» viven dentro y no empujan Inicio. Abierto ⇔ editor visible.
+  // «Mi perfil» is a dialog (#421): the editor and «Tu vista» live inside and do not push Inicio. Open ⇔ editor
+  // visible.
   const dialog = editor?.closest("dialog"), inner = dialog?.querySelector("[data-profile-dialog-status]");
-  // Con el diálogo modal abierto, lo de fuera queda tras el velo: el estado se dice dentro (#421).
+  // With the modal dialog open, what is outside stays behind the veil: the state is said inside (#421).
   const say = text => {
     const [here, there] = dialog?.open && inner ? [inner, status] : [status, inner];
     here.textContent = text; if (there) there.textContent = "";
@@ -20,8 +21,8 @@ if (panel) {
   const open = panel.querySelector("[data-profile-open]"), section = panel.querySelector("[data-profile-recommendations]");
   let profile = emptyProfile(), catalog, csrf, matrix, user, ready = false, busy = false, isGuest = false, sessionEnded = false;
   let generation = 0;
-  // Lo último que eligió la persona en «Tu vista» mientras su guardado no ha terminado (#421): manda sobre el
-  // perfil confirmado, para que una respuesta lenta no deshaga una elección posterior.
+  // The last thing the person chose in «Tu vista» while its saving has not finished (#421): it wins over the confirmed
+  // profile, so that a slow answer does not undo a later choice.
   let wanted = null, wantedSeq = 0;
   const look = () => ({ theme: wanted?.theme ?? profile.theme, background: wanted?.background ?? profile.background });
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
@@ -81,8 +82,8 @@ if (panel) {
       for (const card of panel.querySelectorAll("[data-panel-block]")) {
         const key = card.dataset.panelBlock;
         if (!Object.hasOwn(BLOCKS, key)) continue;
-        // El shell conserva los estados vacíos y no disponibles. Solo las
-        // preferencias ocultan tarjetas; el panel compacto mantiene su selección.
+        // The shell keeps the empty and unavailable states. Only the preferences hide cards; the compact panel keeps
+        // its selection.
         const permitted = profileAllowsBlock(profile, key);
         card.hidden = panel.hasAttribute("data-nexo-shell") ? !permitted
           : !rank.has(key) && !(permitted && card.dataset.state === "error");
@@ -90,7 +91,7 @@ if (panel) {
         if (!groups.has(parent)) groups.set(parent, []);
         groups.get(parent).push(card);
       }
-      // Cada sección conserva sus tarjetas, su visibilidad y los hermanos ajenos al perfil.
+      // Each section keeps its cards, their visibility and the siblings that are not of the profile.
       for (const [parent, cards] of groups) {
         const sorted = [...cards].sort((a, b) => Number(a.hidden) - Number(b.hidden)
           || (rank.get(a.dataset.panelBlock) ?? order.length) - (rank.get(b.dataset.panelBlock) ?? order.length));
@@ -113,7 +114,7 @@ if (panel) {
   function renderRecommendations() {
     const list = panel.querySelector("[data-recommendation-list]");
     list.replaceChildren();
-    // Este panel solo se ve con sesión: «Entrar con Plane» en Nexo sobra.
+    // This panel is only seen with a session: «Entrar con Plane» in Nexo is not needed.
     const items = recommendations(profile, catalog.apps, catalog.news, catalog).filter(item => item.id !== "app:nexo");
     section.hidden = items.length === 0;
     for (const item of items) {
@@ -131,18 +132,18 @@ if (panel) {
           await save({ ...profile, dismissed: [...profile.dismissed, item.id] });
         }));
         article.append(actions); list.append(article);
-      } catch { /* Una URL de catálogo inválida no se muestra. */ }
+      } catch { /* An invalid catalogue URL is not shown. */ }
     }
   }
-  // Los guardados van en cola: «Tu vista» guarda al momento aunque el editor esté abierto, y el editor guarda
-  // después con el tema y el fondo de ese momento. `next` puede ser una función: se evalúa al llegarle el turno.
-  // `keep` deja el diálogo abierto (lo usa «Tu vista»).
+  // Savings go in a queue: «Tu vista» saves at once even if the editor is open, and the editor saves later with the
+  // theme and the background of that moment. `next` may be a function: it is evaluated when its turn comes. `keep`
+  // leaves the dialog open («Tu vista» uses it).
   let queue = Promise.resolve();
   function save(next, options = {}) {
     const run = queue.then(() => saveNow(typeof next === "function" ? next() : next, options));
     queue = run.catch(() => false); return run;
   }
-  // `seq` marca un guardado de «Tu vista»: el último en terminar suelta `wanted`.
+  // `seq` marks a saving of «Tu vista»: the last one to finish releases `wanted`.
   async function saveNow(next, { remove = false, keep = false, seq = 0 } = {}) {
     if (sessionEnded) return false;
     const started = generation;
@@ -161,7 +162,7 @@ if (panel) {
       adapt(); return true;
     } catch {
       if (sessionEnded || started !== generation) return false;
-      // Si falla la última elección, se ve lo que está guardado: el selector no promete lo que no se guardó.
+      // If the last choice fails, what is saved is seen: the selector does not promise what was not saved.
       if (seq && seq === wantedSeq) { wanted = null; adapt(); }
       say("No hemos podido guardar tus preferencias. Vuelve a intentarlo; si tu sesión ha caducado, entra de nuevo."); return false;
     }
@@ -241,7 +242,8 @@ if (panel) {
   }
   document.addEventListener("nexo:appearance", event => {
     if (!ready) return;
-    // Se compara con lo último elegido, no con el perfil aún sin confirmar; el guardado lleva lo último al llegarle el turno.
+    // It is compared with the last choice, not with the profile not yet confirmed; the saving carries the latest when
+    // its turn comes.
     const current = look();
     if (!Object.entries(event.detail).some(([key, value]) => current[key] !== value)) return;
     wanted = { ...current, ...event.detail };
@@ -283,7 +285,7 @@ if (panel) {
       if (!data.profile) profile.theme = document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       csrf = data.csrf_token ?? csrf; ready = true; open.hidden = false;
       adapt();
-      // «Mi perfil» desde otra página llega como /#perfil (#420): se abre el editor y el ancla vuelve a Inicio.
+      // «Mi perfil» from another page arrives as /#perfil (#420): the editor opens and the anchor returns to Inicio.
       const pedido = location.hash === "#perfil";
       if (pedido) history.replaceState(history.state, "", location.pathname + location.search + "#home");
       if (profile.status === "new" || pedido) edit();

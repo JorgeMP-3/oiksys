@@ -1,20 +1,20 @@
-/* Correo para agentes: estilos propios de su ilustración, siempre bajo .art-correo. */
-/* Fondo: rejilla tenue y la luz donde acaba la historia (el borrador guardado). */
+/* Mail for agents: the styles of its illustration, always under .art-correo. */
+/* Background: a faint grid and the light where the story ends (the saved draft). */
 .art-correo .a-dot { opacity: 0.55; }
 .art-correo .co-glow-stop { stop-color: var(--yellow); }
 .art-correo .co-split { fill: none; stroke: var(--line); stroke-width: 1; }
 .art-correo .co-faint { opacity: 0.6; }
-/* Bandeja: el correo al que contesta el agente, marcado en gris; Borradores, en amarillo suave. */
+/* Inbox: the message that the agent answers, marked in grey; Borradores, in soft yellow. */
 .art-correo .co-picked { fill: var(--bg-soft); }
 .art-correo .co-face { fill: var(--bg-soft); stroke: var(--line-strong); stroke-width: 1; }
 .art-correo .co-initials { fill: var(--muted); }
 .art-correo .co-drafts-on { fill: var(--yellow-20); }
 .art-correo .co-count { fill: var(--ink); }
-/* Reglas: interruptores con los tokens del portal. */
+/* Rules: switches with the tokens of the portal. */
 .art-correo .co-track { fill: var(--line-strong); }
 .art-correo .co-track-on { fill: var(--yellow); }
 .art-correo .co-knob { fill: var(--surface); }
-/* Borrador: lo escrito un punto más oscuro que las líneas de la bandeja. */
+/* Draft: what is written, a little darker than the lines of the inbox. */
 .art-correo .co-ink-line { fill: var(--muted); opacity: 0.45; }
 .art-correo .co-send rect { fill: none; stroke: var(--line-strong); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .art-correo .co-lock rect { fill: var(--muted); }

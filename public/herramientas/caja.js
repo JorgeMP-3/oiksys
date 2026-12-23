@@ -1,7 +1,8 @@
-// La caja de una herramienta (oiksys-caja.v1), en la página del shell /m/<nombre>/. El marco va con `sandbox="allow-scripts"`
-// (origen opaco: sin cookies ni sesión) y solo habla con el shell por un MessageChannel que se le entrega en su primer
-// `load`. Si el marco vuelve a cargar (se recarga o intenta navegar), se cierra el canal y la caja: el documento nuevo no
-// recibe nada. Si el relé ve que ya no se puede usar (permiso retirado o versión nueva), también se cierra. La CSP de esta página solo deja al marco cargar la carpeta de su herramienta.
+// The box of a tool (oiksys-caja.v1), in the page of the shell /m/<name>/. The frame has `sandbox="allow-scripts"` (an
+// opaque origin: no cookies or session) and only talks to the shell through a MessageChannel given to it on its first
+// `load`. If the frame loads again (it reloads or tries to navigate), the channel and the box are closed: the new
+// document receives nothing. If the relay sees that it can no longer be used (permission withdrawn or a new version),
+// it is closed too. The CSP of this page only lets the frame load the folder of its tool.
 import { VERSION, crearRele } from "./rele.js";
 import { crearConfirmador } from "./dialogo.js";
 
@@ -30,10 +31,11 @@ if (puesto && datos) {
     puerto = canal.port1; rele = crearRele(config, { origen: location.origin, alRevocar: cerrar, confirmar });
     puerto.onmessage = async event => {
       const actual = puerto, respuesta = await rele?.atender(event.data);
-      // La respuesta sale por el puerto que la pidió, también la que deniega por revocación justo antes de cerrar.
+      // The answer goes out through the port that asked for it, also the one that denies because of a revocation just
+      // before closing.
       if (respuesta) try { actual?.postMessage(respuesta); } catch {}
     };
-    // Origen opaco: no se puede nombrar como destino. El puerto solo lo recibe el documento que acaba de cargar.
+    // An opaque origin: it cannot be named as a destination. Only the document that has just loaded receives the port.
     marco.contentWindow.postMessage({ v: VERSION, tipo: "oiksys-caja.v1/puerto", herramienta: config.nombre }, "*", [canal.port2]);
   });
   marco.src = marco.dataset.src;

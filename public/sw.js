@@ -1,6 +1,6 @@
-// Service worker de la app instalada (#144). Solo guarda el shell estático con huella: los ficheros
-// que el build enlaza con ?v=<hash> y que el servidor marca como públicos. Nunca /api/, /auth/,
-// /issues/, ni HTML, ni nada privado: eso siempre va a la red. Al salir de la sesión, se vacía.
+// Service worker of the installed app (#144). It only keeps the static shell with a fingerprint: the files that the
+// build links with ?v=<hash> and that the server marks as public. Never /api/, /auth/, /issues/, or HTML, or anything
+// private: that always goes to the network. On leaving the session, it is emptied.
 const CACHE = "estatico-v2", MAX = 150;
 const base = new URL(self.registration.scope).pathname;
 
@@ -16,7 +16,7 @@ async function fromCache(request) {
   const cache = await caches.open(CACHE), hit = await cache.match(request);
   if (hit) return hit;
   const response = await fetch(request);
-  // Solo lo que el servidor declara público y sin variar por persona.
+  // Only what the server declares public and the same for every person.
   const control = response.headers.get("cache-control") ?? "";
   if (response.ok && response.type === "basic" && /\bpublic\b/.test(control) && /\bimmutable\b/.test(control)
       && !/\b(?:private|no-store)\b/.test(control)
@@ -40,5 +40,5 @@ self.addEventListener("fetch", event => {
   if (request.method === "POST" && new URL(request.url).pathname === "/auth/logout") { event.waitUntil(empty()); return; }
   if (hashed(request)) event.respondWith(fromCache(request));
 });
-// Una página puede pedir que se vacíe (por ejemplo, al ver que la sesión ya no vale).
+// A page may ask for it to be emptied (for example, on seeing that the session is no longer valid).
 self.addEventListener("message", event => { if (event.data === "vaciar") event.waitUntil(empty()); });

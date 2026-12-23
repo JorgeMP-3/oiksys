@@ -1,12 +1,12 @@
-// Capa de interacción del portal: buscador (Ctrl K), viñetas de Aplicaciones, mapa vivo, filtros,
-// vídeos de Guías y «Así funciona NEXO». Sin dependencias: animaciones nativas del navegador.
-// Cada animación responde a algo y dura 120–300 ms; con movimiento reducido no se mueve nada.
+// Interaction layer of the portal: search box (Ctrl K), vignettes of Aplicaciones, live map, filters, videos of Guías
+// and «Así funciona NEXO». No dependencies: the browser's native animations. Each animation answers to something and
+// lasts 120–300 ms; with reduced motion nothing moves.
 import { paletteGroups } from "./palette-model.js";
 const base = new URL("./", import.meta.url);
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-// Keyframes al estilo {opacity:[0,1], transform:[a,b]} → los del navegador. Devuelve cuándo acaba.
+// Keyframes in the style {opacity:[0,1], transform:[a,b]} → the browser's. Returns when it ends.
 function frames(kf) {
   const length = Math.max(...Object.values(kf).map(v => Array.isArray(v) ? v.length : 1));
   return Array.from({ length }, (_, i) => Object.fromEntries(Object.entries(kf).map(([k, v]) => [k, Array.isArray(v) ? v[Math.min(i, v.length - 1)] : v])));
@@ -16,11 +16,11 @@ function move(targets, kf, { duration = 200, delay = 0, fill = "none" } = {}) {
   if (still()) return Promise.resolve();
   return Promise.all(list.map((el, i) => el.animate(frames(kf), { duration, delay: typeof delay === "function" ? delay(i) : delay, easing: EASE, fill }).finished.catch(() => {})));
 }
-// Rutas del portal con la base del build (raíz o /nexo/); /issues/, /auth/ y Plane, tal cual.
+// Paths of the portal with the base of the build (root or /nexo/); /issues/, /auth/ and Plane, as they are.
 const local = href => /^\/(?!\/|issues\/|auth\/|api\/)/.test(href) ? new URL(href.slice(1), base).href : href;
 const follow = href => { location.href = local(href); };
 
-// --- Cabecera: se separa del contenido al bajar; su alto lo usan el índice y los anclajes --------
+// --- Header: it separates from the content on scrolling down; the index and the anchors use its height ---
 const top = $(".top");
 if (top) {
   let ticking = false;
@@ -29,7 +29,7 @@ if (top) {
   new ResizeObserver(() => document.documentElement.style.setProperty("--top-h", `${top.offsetHeight}px`)).observe(top);
 }
 
-// --- Avisos efímeros ------------------------------------------------------------------------
+// --- Short-lived notices ---
 function toast(text) {
   const box = $(".nx-toasts"); if (!box) return;
   const note = Object.assign(document.createElement("p"), { className: "nx-toast", textContent: text });
@@ -37,7 +37,7 @@ function toast(text) {
   setTimeout(async () => { await move(note, { opacity: [1, 0] }, { duration: 160, fill: "forwards" }); note.remove(); }, 2600);
 }
 
-// --- Buscador (Ctrl K o «/») y teclas 1–8 para abrir las apps -------------------------------------
+// --- Search box (Ctrl K or «/») and keys 1–8 to open the apps ---
 let indexPromise;
 const loadIndex = () => indexPromise ??= fetch(new URL("search-index.json", base), { credentials: "same-origin" }).then(r => r.ok ? r.json() : []).catch(() => []);
 const palette = {
@@ -56,7 +56,7 @@ const palette = {
     });
     list.addEventListener("click", e => { const li = e.target.closest("[role=option]"); if (li) this.go(this.shown[+li.dataset.i]); });
     list.addEventListener("pointermove", e => { const li = e.target.closest("[role=option]"); if (li && +li.dataset.i !== this.active) this.select(+li.dataset.i); });
-    // Esc se atiende en keydown para cerrar con animación; el cancel nativo cierra sin ella.
+    // Esc is attended on keydown to close with an animation; the native cancel closes without it.
     this.el.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); this.close(); } });
     this.el.addEventListener("click", e => { if (e.target === this.el) this.close(); });
     this.el.addEventListener("close", () => input.setAttribute("aria-expanded", "false"));
@@ -64,7 +64,7 @@ const palette = {
   render(q) {
     const list = $("#nx-results", this.el), header = $("[data-chrome]"), shell = $("[data-nexo-shell]");
     const ready = Boolean(header && $("[data-user-initial]", header)?.textContent) && !shell?.hasAttribute("data-session-pending") && ($("[data-session-error]", shell ?? document)?.hidden ?? true);
-    // «hidden» decide el rol; el menú cerrado del móvil solo cambia CSS y conserva sus secciones.
+    // The role decides «hidden»; the closed menu of the phone only changes CSS and keeps its sections.
     const sections = ready ? $$("[data-section]", header).filter(link => !link.hidden).map(link => ({ id:link.dataset.section, name:($("span",link)?.textContent ?? link.textContent).trim(), href:link.href, soon:Boolean($("small",link)) })) : [];
     const profile = $("[data-profile-open]"), groups = paletteGroups(this.items, sections, ready && profile && !profile.hidden, q);
     this.shown = groups.flatMap(group => group.items);
@@ -126,21 +126,21 @@ document.addEventListener("keydown", async e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && $("[data-palette-open]")) { e.preventDefault(); palette.open(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.closest("input, textarea, select, [contenteditable], dialog")) return;
   if (e.key === "/" && $("[data-palette-open]")) { e.preventDefault(); palette.open(); return; }
-  // Las páginas con atajos propios (data-key) los atienden en app.js.
+  // The pages with shortcuts of their own (data-key) attend them in app.js.
   const n = Number(e.key);
   if (!Number.isInteger(n) || n < 1 || $("[data-key]")) return;
   const app = (await loadIndex()).filter(i => i.kind === "App")[n - 1];
   if (app) follow(app.href);
 });
 
-// Una vez, cuando el elemento se ve (el mapa de Aplicaciones se dibuja así).
+// Once, when the element is seen (the map of Aplicaciones is drawn like this).
 const inView = (el, run, threshold) => { const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) { io.disconnect(); run(); } }, { threshold }); io.observe(el); };
 
-// --- Ilustraciones de Aplicaciones (public/art.js, con GSAP): se cuentan al verse y al pasar ------
+// --- Illustrations of Aplicaciones (public/art.js, with GSAP): told on being seen and on passing over ---
 const artRunner = $("[data-art-runner]");
 if (artRunner && !still()) import(local(artRunner.dataset.artRunner)).then(m => m.start(artRunner)).catch(() => { delete document.documentElement.dataset.intro; });
 
-// --- Índice de Aplicaciones: marca la app visible y se desliza hasta ella ------------------------
+// --- Index of Aplicaciones: it marks the app in view and slides to it ---
 const index = $("[data-index]");
 if (index) {
   const mark = $(".nx-index-mark", index), links = $$("a", index), targets = links.map(l => document.getElementById(l.hash.slice(1)));
@@ -154,7 +154,7 @@ if (index) {
     if (still()) Object.assign(mark.style, to); else mark.animate([to], { duration: 240, easing: EASE, fill: "forwards" });
     if (index.scrollWidth > index.clientWidth) index.scrollTo({ left: link.offsetLeft - 24, behavior: still() ? "auto" : "smooth" });
   };
-  // La activa es la última sección cuyo principio ya ha pasado del primer tercio de la pantalla.
+  // The active one is the last section whose start has already passed the first third of the screen.
   const pick = () => {
     let hit = null;
     for (const [i, t] of targets.entries()) if (t && t.getBoundingClientRect().top < innerHeight * 0.35) hit = links[i];
@@ -166,7 +166,7 @@ if (index) {
   targets.forEach(t => t && watch.observe(t));
 }
 
-// --- Rutas del mapa: en el móvil se ven tres y las demás al pulsar (el CSS decide cuándo) ------------
+// --- Routes of the map: on the phone three are seen and the others on pressing (the CSS decides when) ---
 for (const toggle of $$("[data-routes-toggle]")) {
   const list = document.getElementById(toggle.getAttribute("aria-controls")), label = toggle.textContent;
   toggle.addEventListener("click", () => {
@@ -176,7 +176,7 @@ for (const toggle of $$("[data-routes-toggle]")) {
   });
 }
 
-// --- Mapa: se dibuja una vez al llegar y enseña el camino de cada ruta ---------------------------
+// --- Map: it is drawn once on arriving and shows the way of each route ---
 const map = $("[data-map]");
 if (map) {
   const svgs = $$("svg", map);
@@ -184,7 +184,7 @@ if (map) {
     if (still()) return;
     const svg = svgs.find(s => s.getBoundingClientRect().width > 0); if (!svg) return;
     const core = $(".dg-core", svg), c = core.getBBox(), cx = c.x + c.width / 2, cy = c.y + c.height / 2;
-    // Primero Plane; después lo de alrededor, de dentro afuera; al final las flechas y sus notas.
+    // First Plane; then what is around it, from the inside out; at the end the arrows and their notes.
     const nodes = $$(".dg-node", svg).map(n => { const b = n.getBBox(); return [n, Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy)]; }).sort((a, b) => a[1] - b[1]).map(([n]) => n);
     move(core, { opacity: [0, 1], transform: ["scale(0.97)", "none"] }, { duration: 240 });
     move(nodes, { opacity: [0, 1], transform: ["scale(0.94)", "none"] }, { duration: 200, delay: i => 80 + i * 30 });
@@ -203,7 +203,7 @@ if (map) {
     map.toggleAttribute("data-tracing", Boolean(li));
     for (const svg of svgs) {
       const want = new Set(path ? pairs(path) : []);
-      // Si el dibujo no tiene esa arista exacta, la ruta pasa por Plane (por ejemplo, MCP → Grapheus).
+      // If the drawing does not have that exact edge, the route goes through Plane (for example, MCP → Grapheus).
       if (path) for (const k of [...want]) { const [a, b] = k.split("|"); if (["Analysis", "Grapheus"].includes(b) && !$(`[data-edge="${CSS.escape(k)}"]`, svg)) want.add(`${a}|Plane`); }
       for (const e of $$("[data-edge]", svg)) e.classList.toggle("is-on", want.has(e.dataset.edge));
       for (const n of $$("[data-node]", svg)) n.classList.toggle("is-on", Boolean(path?.includes(n.dataset.node)));
@@ -215,7 +215,7 @@ if (map) {
   routes?.addEventListener("focusout", e => { if (!routes.contains(e.relatedTarget)) trace(null); });
 }
 
-// --- Filtros de Guías y Noticias --------------------------------------------------------------
+// --- Filters of Guías and Noticias ---
 for (const group of $$("[data-filters]")) {
   const items = $$("[data-tool]");
   group.addEventListener("click", e => {
@@ -229,12 +229,11 @@ for (const group of $$("[data-filters]")) {
   });
 }
 
-// --- Vídeos: se abren en grande con sus capítulos; nada se descarga hasta pulsar ------------------
+// --- Videos: they open large with their chapters; nothing is downloaded until pressed ---
 const player = $(".nx-player");
 if (player) {
   let videos;
-  // Si la lista falla, no se guarda vacía: el siguiente clic la vuelve a pedir. Antes, un fallo de red dejaba el
-  // reproductor sin vídeos hasta recargar la página (#112).
+  // If the list fails, it is not saved empty: the next click asks for it again (#112).
   const data = () => videos ??= fetch(new URL("guias/videos.json", base), { credentials: "same-origin" })
     .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
     .catch(() => { videos = undefined; return {}; });
@@ -253,7 +252,7 @@ if (player) {
     }
     player.showModal();
     move($(".nx-player-box", player), { opacity: [0, 1], transform: ["scale(0.97)", "none"] }, { duration: 220 });
-    // Con preload="none" nada se descarga hasta aquí: play() arranca la carga y luego se salta al capítulo.
+    // With preload="none" nothing is downloaded until here: play() starts the load and then it jumps to the chapter.
     if (video.readyState >= 1) video.currentTime = at; else if (at) video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, { once: true });
     video.play().catch(() => {});
   };
@@ -263,12 +262,12 @@ if (player) {
   video.addEventListener("timeupdate", () => { let cur = null; for (const b of $$("[data-at]", list)) if (Number(b.dataset.at) <= video.currentTime) cur = b; $$("[data-at]", list).forEach(b => b.toggleAttribute("aria-current", b === cur)); });
   player.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); close(); } });
   player.addEventListener("click", e => { if (e.target === player || e.target.closest("[data-player-close]")) close(); });
-  // Un enlace a #v-<id> (desde Aplicaciones) lleva a la ficha y la resalta un momento.
+  // A link to #v-<id> (from Aplicaciones) leads to the card and highlights it for a moment.
   const spot = () => { const card = location.hash.startsWith("#v-") && document.getElementById(location.hash.slice(1)); if (card) move(card, { boxShadow: ["0 0 0 3px #fbbe0a", "0 0 0 0 rgb(251 190 10 / 0)"] }, { duration: 1200, delay: 300 }); };
   addEventListener("hashchange", spot); spot();
 }
 
-// --- «Así funciona NEXO»: se oculta con su botón y se recuerda en este navegador ------------------
+// --- «Así funciona NEXO»: hidden with its button and remembered in this browser ---
 $("[data-intro-close]")?.addEventListener("click", async () => {
   const intro = $("[data-intro]");
   await move(intro, { opacity: [1, 0], height: [`${intro.offsetHeight}px`, "0px"], marginBottom: ["20px", "0px"] }, { duration: 240, fill: "forwards" });
@@ -279,9 +278,9 @@ $("[data-intro-close]")?.addEventListener("click", async () => {
   toast("Oculto. El vídeo sigue en Guías.");
 });
 
-// --- Portada: la entrada animada (public/nexus.js, con GSAP). nexo-pre.js decide si toca --------
-// Dura menos de 4 s (con tope duro) y acaba en la portada quieta. «Saltar», cualquier tecla o un clic la terminan
-// al momento, también antes de que llegue GSAP; «Entrar» funciona desde el principio.
+// --- Front page: the animated entrance (public/nexus.js, with GSAP). nexo-pre.js decides whether to run it ---
+// It lasts less than 4 s (with a hard limit) and ends in the still front page. «Saltar», any key or a click end it at
+// once, also before GSAP arrives; «Entrar» works from the start.
 const nexus = $("[data-nexus]"), root = document.documentElement;
 if (nexus && "entrada" in root.dataset) {
   const skip = $("[data-entrada-saltar]");
@@ -297,11 +296,11 @@ if (nexus && "entrada" in root.dataset) {
   try { sessionStorage.setItem("oiksys:entrada", "vista"); } catch {}
   addEventListener("keydown", end, true); addEventListener("pointerdown", end, true);
   skip?.addEventListener("click", end);
-  // Tope duro: a los 4,5 s de la navegación acaba, haya llegado o no la fuente o GSAP.
+  // Hard limit: 4.5 s after the navigation it ends, whether the font or GSAP arrived or not.
   setTimeout(end, Math.max(0, 4500 - performance.now()));
-  // Si se pide movimiento reducido a mitad, se para y queda la portada quieta.
+  // If reduced motion is asked for halfway, it stops and the still front page stays.
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", e => { if (e.matches) end(); });
-  // Si se salta mientras GSAP carga, la línea de tiempo nace y va directa al final.
+  // If it is skipped while GSAP loads, the timeline is born and goes straight to the end.
   import(local(nexus.dataset.nexusSrc)).then(m => done ? null : m.start(nexus, end, () => done))
     .then(s => { skipTo = s; if (done) s?.(); }).catch(end);
 }

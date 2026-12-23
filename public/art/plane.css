@@ -1,5 +1,5 @@
-/* Plane: estilos propios de su ilustración, siempre bajo .art-plane. Tablero en grises; el amarillo,
-   solo para lo que avanza (la tarea que se cierra, su visto bueno y el progreso). */
+/* Plane: the styles of its illustration, always under .art-plane. Board in greys; yellow, only for what moves forward
+   (the task that is closed, its tick and the progress). */
 .art-plane .pl-title { fill: var(--ink); font-weight: 600; }
 .art-plane .pl-col { fill: var(--bg-soft); }
 .art-plane .pl-col-t { font-weight: 500; }
@@ -25,7 +25,7 @@
 .art-plane .pl-ring { fill: none; stroke: var(--yellow); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 50 100; }
 .art-plane .pl-pct { fill: var(--ink); }
 
-/* La tarea que se cierra y lo que solo se ve mientras se arrastra (la entrada lo enciende). */
+/* The task that is closed and what is only seen while it is dragged (the entrance lights it). */
 .art-plane .pl-sel { fill: none; stroke: var(--yellow); stroke-width: 1.6; }
 .art-plane .pl-lift { fill: var(--ink); opacity: 0; }
 .art-plane .pl-drop { fill: var(--yellow-10); stroke: var(--yellow-40); stroke-width: 1; opacity: 0; }

@@ -1,6 +1,6 @@
-// Las herramientas del equipo en el menú de siempre (grupo «Herramientas» de la barra), sin cambiar nada más: un enlace
-// por herramienta que esta persona puede usar, con el aspecto de los demás. Lo decide el BFF (GET /api/herramientas/v1);
-// apagado (404), sin sesión o con un fallo, no se añade nada.
+// The tools of the team in the usual menu (group «Herramientas» of the bar), without changing anything else: a link for
+// each tool this person may use, with the look of the others. The BFF decides it (GET /api/herramientas/v1); off (404),
+// with no session or with a failure, nothing is added.
 export async function herramientasEnMenu(barra) {
   const grupo = barra?.querySelector('nav[aria-label="Herramientas"]');
   if (!grupo || grupo.querySelector("[data-herramienta]")) return;

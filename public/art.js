@@ -1,15 +1,14 @@
-// Ilustraciones de Aplicaciones, en marcha con GSAP (public/vendor/gsap). Cada app tiene su módulo,
-// public/art/<id>.js, que exporta:
-//   intro(svg, gsap) → línea de tiempo que termina en el dibujo tal cual (el mismo que se ve sin
-//                      JavaScript): solo from/fromTo hacia el estado del SVG.
-//   idle(svg, gsap)  → opcional: bucle mientras el puntero está encima; al salir, vuelve al inicio.
-// La entrada se cuenta cuando la ilustración se ve y otra vez al pasar por encima de la ficha.
-// Solo se carga si no se ha pedido reducir el movimiento.
+// Illustrations of Aplicaciones, set in motion with GSAP (public/vendor/gsap).
+// Each app has its module, public/art/<id>.js, which exports: intro(svg, gsap) → a timeline that ends in the drawing as
+// it is (the same one seen with no JavaScript): only from/fromTo towards the state of the SVG; idle(svg, gsap) →
+// optional: a loop while the pointer is over it; on leaving, it returns to the start.
+// The entrance is told when the illustration is seen and again when passing over the card. It is only loaded if reduced
+// motion was not asked for.
 const load = (src) => new Promise((ok, ko) => {
   const s = Object.assign(document.createElement("script"), { src, onload: ok, onerror: ko });
   document.head.append(s);
 });
-// Rutas del portal con la base del build (raíz o /nexo/), como en nexo-ui.js.
+// Paths of the portal with the base of the build (root or /nexo/), as in nexo-ui.js.
 const base = new URL("./", import.meta.url);
 const local = (path) => new URL(path.replace(/^\//, ""), base).href;
 
@@ -36,6 +35,6 @@ export async function start(root = document) {
       box.addEventListener("pointerleave", () => idle?.tweenTo(0, { duration: 0.4, ease: "power2.out" }));
     }
   }
-  // Ya está todo en su posición de partida: se puede pintar.
+  // Everything is already in its starting position: it can be painted.
   delete document.documentElement.dataset.intro;
 }

@@ -33,14 +33,15 @@
     </div>
     <a class="ok-btn" href="/agentes/" data-agent-link hidden></a>
   </header>
-  <!-- Estados (#614): las pestañas ocupan su fila desde el principio (admin.js cambia los moldes por las de verdad) y
-       «Cargando los ajustes…» es solo para el lector de pantalla: ninguna línea aparece ni desaparece. -->
+  <!-- States (#614): the tabs take their row from the start (admin.js changes the moulds for the real ones) and
+       «Cargando los ajustes…» is only for the screen reader: no line appears or disappears. -->
   <div class="ok-tabs adm-tabs" role="tablist" aria-label="Secciones del panel" data-adm-tabs><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w5"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w7"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w5"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w6"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w5"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w9"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w9"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w6"></span></span><span class="ok-tab adm-tab-skel" aria-hidden="true"><span class="ok-skel adm-sk adm-sk-w5"></span></span></div>
   <p class="adm-note adm-visually-hidden" data-panel-note role="status">Cargando los ajustes…</p>
   <section class="ok-card adm-block adm-people" data-people aria-labelledby="personas-t">
     <h2 class="ok-h2" id="personas-t">Personas</h2>
     <p class="adm-help"><span data-oiksys-marca="{marca}"></span> y Plane, lado a lado. Primero salen las que no casan.</p>
-    <!-- El molde de la tabla (5 filas) y la tabla, en la misma celda (.adm-load, panel.css): nada salta al llegar. -->
+    <!-- The mould of the table (5 rows) and the table, in the same cell (.adm-load, panel.css): nothing jumps when it
+         arrives. -->
     <div class="adm-load adm-people-load" data-people-load data-state="loading">
       <div class="adm-load-skel adm-mold" aria-hidden="true">
         <p class="adm-status"><span class="ok-skel adm-sk adm-sk-45"></span></p>

@@ -1,7 +1,7 @@
-// Incidencias dentro de {MARCA}. Lee y escribe con la API del módulo `issues` (/api/issues/*), con la sesión del
-// shell (el proxy le pasa la identidad; I1, #280) y sus permisos: crear no da lectura y cada incidencia se ve solo
-// si te la han compartido. La persona es su id de {MARCA}; lo que ve el admin es su nombre.
-// Todo el texto de GitHub y de las personas se pinta con textContent, nunca como HTML.
+// Incidencias inside {MARCA}. It reads and writes with the API of the module `issues` (/api/issues/*), with the session
+// of the shell (the proxy passes it the identity; #280) and its permissions: creating does not give reading, and each
+// issue is seen only if it was shared with you. The person is their {MARCA} id; what the administrator sees is their
+// name. All the text from GitHub and from people is painted with textContent, never as HTML.
 const $ = (selector, root = document) => root.querySelector(selector);
 const el = (tag, text, className) => {
   const node = document.createElement(tag);
@@ -20,7 +20,8 @@ const ACTIONS = {
   "user.permissions": a => `${who(a.actor)} cambió los permisos de ${who(a.target)}`, "pending.dropped": a => `${who(a.actor)} quitó de pendientes a ${a.target}`,
   "issue.create.requested": a => `${who(a.actor)} empezó a enviar una incidencia`, "issue.created": a => `${who(a.actor)} creó una incidencia`,
 };
-// El pie que deja el módulo: «Creada desde … por <nombre> · <id>.». Los de antes del cambio terminaban en «por <correo>.».
+// The foot left by the module: «Creada desde … por <nombre> · <id>.». Those from before the change ended in «por
+// <correo>.».
 const FOOTER = /\n*---\nCreada desde \S+ por (.+?)(?: · ([0-9a-f]{8}-[0-9a-f-]{27}))?\.\s*$/;
 
 const root = $("[data-ix]"), status = $("[data-ix-status]"), detail = $("[data-ix-detail]"), editor = $("[data-ix-editor]");
@@ -32,8 +33,8 @@ function toast(text, error = false) {
   box?.append(item);
   setTimeout(() => item.remove(), 6000);
 }
-// Issues responde con frases. Un código («unavailable») o una respuesta sin mensaje llega del proxy con el
-// servicio caído: nunca se enseña tal cual.
+// Issues answers with sentences. A code («unavailable») or an answer with no message comes from the proxy with the
+// service down: it is never shown as it is.
 const DOWN = "Incidencias no responde ahora. Vuelve a intentarlo en unos minutos.";
 async function api(path, data) {
   let response;
@@ -42,7 +43,7 @@ async function api(path, data) {
       ...(data ? { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(data) } : {}) });
   } catch { throw Object.assign(new Error(DOWN), { status: 0 }); }
   let value = {};
-  try { value = await response.json(); } catch { /* Sin sesión, el proxy puede responder sin JSON. */ }
+  try { value = await response.json(); } catch { /* With no session, the proxy may answer without JSON. */ }
   if (!response.ok) {
     const said = typeof value.error === "string" && /\s/.test(value.error.trim()) ? value.error : null;
     throw Object.assign(new Error(said ?? (response.status >= 500 ? DOWN : "No se pudo completar la operación.")), { status: response.status });
@@ -69,7 +70,7 @@ function pressed(group, value, attribute) {
   for (const button of group.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.getAttribute(attribute) === value));
 }
 
-// Nombre de una persona por su id (o el correo que quedó en el registro de antes del cambio).
+// Name of a person by their id (or the address that was left in the record from before the change).
 function who(id) { return admin?.users.find(user => user.id === id)?.label ?? team.find(p => p.id === id)?.display_name ?? id; }
 
 // --- Detalle: Markdown sencillo convertido a nodos, sin HTML ---------------------------------------
@@ -129,7 +130,7 @@ async function renderList() {
   $("[data-ix-count]").textContent = "";
   $("[data-ix-filter]").hidden = me.admin || !me.grants.length;
   pager.replaceChildren();
-  // El administrador lee cualquiera desde «Administrar»: aquí solo le queda el formulario.
+  // The administrator reads any of them from «Administrar»: here they only have the form.
   $(".ix-list").hidden = me.admin;
   if (me.admin) return;
   if (!me.grants.length) {
@@ -138,7 +139,7 @@ async function renderList() {
   }
   page = await api(`issues?offset=${offset}`);
   const items = page.items.filter(item => filter === "all" || item.state === "open");
-  // El contador dice lo que enseña el filtro activo: en «Abiertas», solo las abiertas.
+  // The counter says what the active filter shows: in «Abiertas», only the open ones.
   $("[data-ix-count]").textContent = String(items.length || "");
   list.replaceChildren(...items.map(item => {
     const li = el("li"), row = el("button", undefined, "nx-issue"), text = el("span", undefined, "nx-issue-text");
@@ -156,8 +157,8 @@ async function renderList() {
     pager.append(button);
   }
 }
-// Que GitHub no devuelva una de tus incidencias no tumba Incidencias: el aviso va en la lista, el resto
-// sigue en pie y el siguiente refresco lo vuelve a intentar.
+// That GitHub does not return one of your issues does not bring Incidencias down: the notice goes in the list, the rest
+// stands and the next refresh tries again.
 async function listOrNotice() {
   try { await renderList(); listFailed = false; }
   catch (error) {
@@ -236,7 +237,7 @@ function renderEditor() {
   if (!user.grants.length) $("[data-ix-grants]").append(el("li", "Ninguna todavía.", "nx-notice-none"));
   $("[data-ix-preview-text]").textContent = "";
 }
-// El equipo, del directorio del BFF (oiksys.people.v1): quien administra Incidencias es quien administra roles.
+// The team, from the BFF's directory (oiksys.people.v1): whoever administers Incidencias is whoever administers roles.
 async function loadTeam() {
   try {
     const response = await fetch("/api/admin/people", { cache: "no-store", credentials: "same-origin" });
@@ -248,7 +249,7 @@ function renderTeamPicker() {
   select.replaceChildren(Object.assign(el("option", team.length ? "Elige del equipo" : "No se ha podido cargar el equipo"), { value: "" }),
     ...team.filter(p => !known.has(p.id)).map(p => Object.assign(el("option", p.display_name || p.id), { value: p.id })));
 }
-// Por qué alguien de la versión anterior no se pasó solo a su persona de OikSys (store.mjs, mudanza del esquema 1).
+// Why somebody from the earlier version did not pass by themselves to their OikSys person (move from schema 1).
 const MOTIVOS = {
   "sin-entrada-plane": "Nunca entró con Plane",
   "sin-vinculo-oiksys": "Su cuenta de Plane no está vinculada a nadie de {marca}",
@@ -292,7 +293,7 @@ async function refresh(full = true) {
   loading = true;
   try {
     const before = JSON.stringify(me?.grants);
-    // El token CSRF es el de la sesión del shell: el BFF lo comprueba en el forward_auth de cada escritura.
+    // The CSRF token is that of the shell's session: the BFF checks it in the forward_auth of each write.
     const session = await fetch("/auth/session", { cache: "no-store", credentials: "same-origin" });
     if (session.status === 401) throw Object.assign(new Error("authentication_required"), { status: 401 });
     if (session.ok) csrf = (await session.json()).csrf_token ?? "";
@@ -304,7 +305,7 @@ async function refresh(full = true) {
     $("[data-ix-who]").textContent = me.admin ? "Administras Incidencias" : `Incidencias de ${me.label ?? "tu cuenta"}`;
     if (full || listFailed || before !== JSON.stringify(me.grants)) { offset = 0; await listOrNotice(); }
     if (me.admin && full) await loadAdmin();
-    // Si te retiran la lectura mientras la miras, se cierra.
+    // If the reading is withdrawn while you are looking at it, it is closed.
     if (open && !me.admin && !me.grants.some(g => g.repo === open.repo && g.number === open.number)) close(detail);
     state("ready");
   } catch (error) {
@@ -312,7 +313,7 @@ async function refresh(full = true) {
     if (error.status === 401) state("connect");
     else if (error.status === 403) { $("[data-ix-denied-text]").textContent = error.message; state("denied"); }
     else {
-      // Sin código HTTP es un fallo de esta página, no del servicio: que quede en la consola.
+      // With no HTTP code it is a failure of this page, not of the service: leave it in the console.
       if (error.status === undefined) console.error(error);
       state("down");
     }

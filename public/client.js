@@ -21,10 +21,10 @@ async function initialize() {
     session = await response.json();
     if (!session.authenticated || !session.workspace?.slug) throw new Error("session_unavailable");
     if (!session.user?.is_guest) { location.replace("/"); return; }
-    // Clientes apagados desde el panel (#205): solo el aviso y la salida; ni proyectos, ni guías, ni «Conectar
-    // Plane» (R2 de cx4, #235). El BFF también lo cierra: esto es solo lo que se ve.
-    // Who has never entered through Plane and is not a client in Administración is not a known client: the BFF lets them
-    // connect (plane_connectable), and Plane then says whether they are team or client (#1436).
+    // Clients switched off from the panel (#205): only the notice and the way out; no projects, guides or «Conectar
+    // Plane» (#235). The BFF closes it too: this is only what is seen. Who has never entered through Plane and is not a
+    // client in Administración is not a known client: the BFF lets them connect (plane_connectable), and Plane then
+    // says whether they are team or client (#1436).
     const unclassified = session.client_access === false && session.plane_connected === false && session.plane_connectable === true;
     if (unclassified) {
       for (const node of root.querySelectorAll("#tu-proyecto, #guias, .shell-footer a")) node.hidden = true;
@@ -43,7 +43,8 @@ async function initialize() {
       logout.disabled = false;
       return;
     }
-    // Login propio (#153): quien entra sin haber pasado nunca por Plane llega aquí; si puede, conecta Plane.
+    // Own login (#153): whoever signs in without ever having come through Plane arrives here; if they can, they connect
+    // Plane.
     const connect = document.querySelector("[data-plane-connect]");
     if (connect) connect.hidden = !(session.plane_connected === false && session.plane_connectable === true);
   if(session.plane_autolink_attempted && connect) {

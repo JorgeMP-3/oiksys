@@ -1,21 +1,21 @@
-// Lectura de Jev (#634, oiksys.jev-lectura.v1): lo que pinta la pestaña, sin DOM. Los interruptores son ajustes del BFF
-// (grupo «jev» de oiksys.config.v1); el gasto y los techos, el último estado que dejó el productor del host.
+// Lectura de Jev (#634, oiksys.jev-lectura.v1): what the tab paints, with no DOM. The switches are settings of the BFF
+// (group «jev» of oiksys.config.v1); the spending and the limits, the last state left by the producer of the host.
 export const JEV_URL = "/api/admin/jev";
 const NANO = 1e9;
-// Por encima de esto, «casi agotado».
+// Above this, «casi agotado».
 export const CASI = 0.8;
 
 export const PRESUPUESTO_LABEL = { mensual: "Mensual general", visual_mensual: "Lectura visual, este mes", visual_diario: "Lectura visual, hoy" };
 export const EXPERIMENTO_LABEL = { fotogramas: "Fotogramas de los vídeos" };
 const ORIGEN = { bff: "el panel", ultimo_bueno: "la última respuesta guardada del panel", config_json: "el config.json del host" };
-// «Ajustes leídos del panel»: con la preposición ya contraída.
+// «Ajustes leídos del panel»: with the preposition already contracted.
 const DESDE = { bff: "del panel", ultimo_bueno: "de la última respuesta guardada del panel", config_json: "del config.json del host" };
 
 const usdFormat = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const usd = nanoUsd => usdFormat.format(nanoUsd / NANO) + " USD";
 const sinoFmt = value => value ? "sí" : "no";
 
-// La respuesta de /api/admin/jev, o null si no tiene la forma esperada.
+// The answer of /api/admin/jev, or null if it does not have the expected shape.
 export function parseJev(body) {
   if (body?.schema_version !== "oiksys.jev-lectura.v1" || typeof body.reciente !== "boolean") return null;
   const estado = body.reciente && body.estado && typeof body.estado === "object" ? body.estado : null;
@@ -29,7 +29,7 @@ function fila(label, gastado, limite, techo, periodo) {
   return { label, gastado, limite, techo, periodo, queda: Math.max(0, limite - gastado), ratio: Math.min(1, ratio), nivel };
 }
 
-// Presupuestos y experimentos, en el orden del contrato; un id desconocido no sale.
+// Budgets and experiments, in the order of the contract; an unknown id does not show.
 export function jevRows(estado) {
   const presupuestos = (estado?.presupuestos ?? []).filter(p => PRESUPUESTO_LABEL[p?.id])
     .map(p => ({ id: p.id, ...fila(PRESUPUESTO_LABEL[p.id], p.gastado_nano, p.limite_nano, p.techo_nano, p.id === "visual_diario" ? "día" : "mes") }))
@@ -39,7 +39,8 @@ export function jevRows(estado) {
   return { presupuestos, experimentos };
 }
 
-// Avisos, del más grave al menos: { nivel: "bad" | "warn" | "info", texto }. `vigentes`: los interruptores del panel ahora.
+// Notices, from the most serious to the least: { nivel: "bad" | "warn" | "info", texto }. `vigentes`: the switches of
+// the panel now.
 export function jevAvisos(estado, vigentes = null) {
   if (!estado) return [];
   const out = [], { presupuestos, experimentos } = jevRows(estado), r = estado.resultado;
@@ -62,12 +63,12 @@ export function jevAvisos(estado, vigentes = null) {
 const when = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Madrid" });
 export const fecha = iso => when.format(new Date(iso));
 
-// La línea de procedencia, bajo las tablas.
+// The line of origin, under the tables.
 export function jevPie(estado) {
   return `Datos de la pasada del ${fecha(estado.generado_en)} (perfil ${estado.pasada.perfil}). Ajustes leídos ${DESDE[estado.ajustes.origen] ?? "de " + estado.ajustes.origen}.`;
 }
 
-// Sin estado reciente: nunca cifras viejas, solo cuándo fue el último.
+// With no recent state: never old figures, only when the last one was.
 export function sinDatos(parsed) {
   return parsed?.generadoEn ? `La última foto es del ${fecha(parsed.generadoEn)}, hace más de ${parsed.frescura} horas.`
     : "Todavía no ha llegado ninguna.";

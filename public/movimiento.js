@@ -1,13 +1,13 @@
-// Movimiento de trabajo, con mesura: cada efecto responde a algo
-// (abrir una sección, llegar unos datos), dura menos de 300 ms, ocurre una vez y no deja nada puesto.
-// Con movimiento reducido no hace nada. Sin dependencias: animaciones del navegador.
+// Working motion, with restraint: each effect answers to something (opening a section, some data arriving), lasts less
+// than 300 ms, happens once and leaves nothing behind. With reduced motion it does nothing. No dependencies: the
+// browser's animations.
 const quieto = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-// Si se pide movimiento reducido a mitad, lo que estuviera moviéndose termina al momento.
+// If reduced motion is asked for halfway, whatever was moving ends at once.
 const enCurso = new Set();
 globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener("change", (e) => { if (e.matches) for (const a of enCurso) a.finish(); });
 
-// Al abrir una sección, sus bloques entran escalonados: suben 6 px y aparecen, 30 ms uno tras otro.
+// On opening a section, its blocks come in staggered: they rise 6 px and appear, 30 ms one after another.
 const BLOQUES = ":is(.shell-intro, .nx-glance-head, .nx-card, .work-card, .nx-notices, .ox-card)";
 export function entrar(seccion) {
   if (!seccion || quieto()) return;
@@ -21,9 +21,9 @@ export function entrar(seccion) {
   });
 }
 
-// Una cifra cuenta hasta su valor al llegar, con su formato («13.304», «4,73 €», «+13,7 %»): solo
-// cambian los dígitos. El texto no cambia nunca (lo que se lee y lo que ocupa es la cifra final): lo que
-// cuenta se pinta encima con .is-contando::after (shell.css), que el lector de pantalla no lee.
+// A figure counts up to its value on arriving, with its format («13.304», «4,73 €», «+13,7 %»): only the digits change.
+// The text never changes (what is read and what takes the space is the final figure): what counts is painted on top
+// with .is-contando::after (shell.css), which the screen reader does not read.
 export function contar(cifra, ms = 280) {
   const final = cifra.textContent, m = /\d[\d.]*(?:,(\d+))?/.exec(final);
   const valor = m ? Number(m[0].replaceAll(".", "").replace(",", ".")) : 0;

@@ -1,7 +1,7 @@
-// El shell en el móvil (#442): qué se sale por la derecha y qué pestañas se parten. Se pasa a page.evaluate().
-// «fuera»: elementos que acaban más allá del ancho de la ventana sin un contenedor propio que los desplace o los
-// recorte. html y body no cuentan: el overflow-x: clip de styles.css escondería el desborde en vez de evitarlo.
-// «partidas»: pestañas (.ox-tabs o role=tablist) cuyos elementos ocupan más de una línea.
+// The shell on the phone (#442): what goes out on the right and which tabs wrap. It is passed to page.evaluate().
+// «fuera»: elements that end beyond the width of the window with no container of their own that scrolls or cuts them.
+// html and body do not count: the overflow-x: clip of styles.css would hide the overflow instead of avoiding it.
+// «partidas»: tabs (.ox-tabs or role=tablist) whose elements take more than one line.
 export function medirDesborde() {
   const W = innerWidth;
   const propio = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return true; return false; };

@@ -31,7 +31,7 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
   let active = false, epoch = 0, caps = {}, refresh = list;
   const observers = [];
   const button = (text, action, primary = false) => {
-    // Un solo tamaño de botón en Webs (el pequeño) y un solo amarillo por pantalla (#421).
+    // A single size of button in Webs (the small one) and a single yellow one per screen (#421).
     const b = node("button", text, `ox-btn is-sm ${primary ? "is-primary" : "is-secondary"}`); b.type = "button";
     b.addEventListener("click", action); return b;
   };
@@ -52,7 +52,8 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
     const status = host.querySelector("[data-webs-status]"); if (!status) return;
     status.textContent = text; status.setAttribute("role", alert ? "alert" : "status");
   }
-  // Al leer, un 5xx o la red caída es que Webs no responde; al escribir no se sabe si se aplicó.
+  // On reading, a 5xx or the network down means that Webs does not answer; on writing it is not known whether it was
+  // applied.
   function fail(error, ticket, reading = false) {
     if (!current(ticket) || error.message === "authentication_required") return;
     if (reading && !(error.status < 500)) { message("Webs no está disponible ahora. El resto de {marca} sigue funcionando; suele volver en unos minutos.", true); host.querySelector("[data-webs-status]")?.append(" ", button("Reintentar", refresh)); return; }

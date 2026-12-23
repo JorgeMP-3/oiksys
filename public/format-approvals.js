@@ -9,12 +9,12 @@ const failure = code => ({
   approval_unavailable: "La aprobación no está disponible ahora.",
 }[code] ?? "La pieza ha cambiado o no se puede aprobar. Revísala en Plane.");
 
-// Las clases de lo que pinta: las del shell de hoy. El marco nuevo (oiksys-frame.v1) pasa las suyas en `ui`;
-// lo que se selecciona, se confirma y se envía no depende de ellas.
+// The classes of what it paints: those of today's shell. The new frame (oiksys-frame.v1) passes its own in `ui`; what
+// is selected, confirmed and sent does not depend on them.
 const UI = { choice: "shell-format-choice", result: "shell-approval-result", actions: "shell-approval-actions", button: "btn", count: "shell-small",
   dialog: "shell-approval-dialog", cancel: "btn btn-outline", confirm: "btn" };
 
-// Las candidatas proceden exclusivamente de approval en to_review: nunca de href/id ni de hermanas.
+// The candidates come only from approval in to_review: never from href/id or from siblings.
 export function mountFormatApprovals({ content, candidates, session, send, isCurrent, ui = {} }) {
   if (!session?.capabilities?.format_approvals) return;
   const cls = { ...UI, ...ui };
@@ -77,7 +77,7 @@ export function mountFormatApprovals({ content, candidates, session, send, isCur
         choice.result.textContent = error.status === 403 ? "No tienes permiso para aprobar. Vuelve a entrar o consulta en Plane."
           : error.status === 404 ? "La aprobación no está habilitada o el formato no está disponible."
           : "Resultado desconocido. Comprueba la pieza en Plane antes de volver a aprobar.";
-        // Sin reintentos automáticos ni un segundo request_id para el mismo envío incierto.
+        // No automatic retries and no second request_id for the same uncertain sending.
         choice.finished = true; choice.input.checked = false;
       }
     } finally { if (active()) { busy = false; update(); } }

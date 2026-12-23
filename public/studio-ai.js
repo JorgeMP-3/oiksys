@@ -1,4 +1,4 @@
-// v1 conserva la lectura embebida; v2 consulta el mismo bloque únicamente al abrirlo.
+// v1 keeps the embedded reading; v2 asks for the same block only on opening it.
 export function mountStudioAi({host,request,render}){
   const disclosure=host.querySelector("[data-aporta-disclosure]"),summary=disclosure.querySelector("summary"),body=host.querySelector("[data-aporta-body]"),window=host.querySelector("[data-aporta-window]"),link=host.querySelector("[data-aporta-link]");
   let mode=null,query="",active=false,loaded=false,pending=false,sequence=0;

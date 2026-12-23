@@ -1,5 +1,5 @@
-/* Grapheus: estilos propios de su ilustración, siempre bajo .art-grapheus. Mesas de trabajo en
-   blanco sobre el lienzo; el amarillo, para la selección, la aprobación y el botón de cada pieza. */
+/* Grapheus: the styles of its illustration, always under .art-grapheus. White artboards over the canvas; yellow, for
+   the selection, the approval and the button of each piece. */
 .art-grapheus .gr-board { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
 .art-grapheus .gr-sky-top { stop-color: var(--bg-soft); }
 .art-grapheus .gr-sky-low { stop-color: var(--line); }
@@ -13,15 +13,15 @@
 .art-grapheus .gr-cta { fill: var(--yellow); }
 .art-grapheus .gr-logo { fill: var(--line-strong); }
 
-/* Selección de la maestra y su aprobación. */
+/* Selection of the master and its approval. */
 .art-grapheus .gr-sel { fill: none; stroke: var(--yellow); stroke-width: 1.5; stroke-dasharray: 100 100; }
 .art-grapheus .gr-handle { fill: var(--surface); stroke: var(--yellow); stroke-width: 1.4; }
 .art-grapheus .gr-pill { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
 
-/* El paso de la maestra a los formatos. */
+/* The step from the master to the formats. */
 .art-grapheus .gr-node { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
 .art-grapheus .gr-label { font-weight: 500; }
 .art-grapheus .gr-light { fill: var(--yellow); }
-/* En oscuro, el amarillo translúcido sobre gris sale oliva: el sol va en amarillo pleno, más suave. */
+/* In dark, translucent yellow over grey comes out olive: the sun goes in full yellow, softer. */
 :root[data-theme="dark"] .art-grapheus .gr-sun { fill: var(--yellow); opacity: 0.7; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .art-grapheus .gr-sun { fill: var(--yellow); opacity: 0.7; } }

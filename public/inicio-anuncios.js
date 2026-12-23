@@ -1,7 +1,7 @@
-// Inicio: el resumen de Paid Media leído de Anuncios (oiksys-ads.v1) desde el navegador, por el mismo
-// origen: el proxy pone la identidad y el BFF no interviene. Si Anuncios no responde, solo este bloque
-// dice «no disponible»; el resto de Inicio sigue. Las propuestas de Jev llegan con A7.
-// Usa su propio fetch y no el get() del shell: un 401 de Anuncios no cierra la sesión de {marca}.
+// Inicio: the summary of Paid Media read from Anuncios (oiksys-ads.v1) by the browser, on the same origin: the proxy
+// puts the identity and the BFF takes no part. If Anuncios does not answer, only this block says «no disponible»; the
+// rest of Inicio goes on. It uses its own fetch and not the shell's get(): a 401 of Anuncios does not close the session
+// of {marca}.
 import { contarCifras } from "./movimiento.js";
 import { dinero } from "./dinero.js";
 
@@ -19,9 +19,9 @@ export function delta(value) {
 }
 const pct = (now, before) => before > 0 ? (now - before) / before * 100 : null;
 
-// Junta los totales de cada cliente sin mezclar lo que el contrato separa: solo se suman grupos con la
-// misma moneda, la misma forma de contar los leads y el mismo origen de datos. Manda el grupo con más
-// gasto; los demás se cuentan para avisar de que existen.
+// Joins the totals of each client without mixing what the contract separates: only groups with the same currency, the
+// same way of counting leads and the same source of data are added up. The group with most spending wins; the others
+// are counted, to say that they exist.
 export function resumenPaid(clients, totals) {
   const groups = new Map();
   for (const client of clients) {
@@ -38,7 +38,7 @@ export function resumenPaid(clients, totals) {
   const sum = (rows, k) => rows.reduce((s, r) => s + (r[k] ?? 0), 0);
   const [main, ...others] = [...groups.values()].sort((a, b) => sum(b.rows, "spend") - sum(a.rows, "spend"));
   const rows = main.rows, spend = sum(rows, "spend"), leads = sum(rows, "leads");
-  // El periodo anterior solo cuenta si lo tienen todos: si no, el cambio sería engañoso.
+  // The previous period only counts if all of them have it: otherwise the change would mislead.
   const comparable = rows.every((r) => r.prevSpend != null);
   const prevSpend = comparable ? sum(rows, "prevSpend") : null, prevLeads = comparable ? sum(rows, "prevLeads") : null;
   const cpl = leads > 0 ? spend / leads : null, prevCpl = prevLeads > 0 ? prevSpend / prevLeads : null;
@@ -65,8 +65,8 @@ function el(tag, attrs = {}, ...children) {
   node.append(...children.filter((c) => c != null));
   return node;
 }
-// Leads y gasto: subir es bueno o neutro; en el CPL, bajar es lo bueno. Con su flecha, como el Delta del muro
-// (#494): la dirección no depende solo del color.
+// Leads and spending: going up is good or neutral; in CPL, going down is good. With its arrow, like the Delta of the
+// wall (#494): the direction does not depend only on the colour.
 const ARROW = { up: "M7 17 17 7M7 7h10v10", down: "m7 7 10 10M17 7v10H7", flat: "M5 12h14" };
 function arrow(value) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -82,7 +82,7 @@ const deltaTag = (value, good) => {
   const tone = value === 0 || good === null ? "is-neutral" : (value > 0) === good ? "is-good" : "is-bad";
   return el("span", { class: `ox-delta ${tone}` }, arrow(value), document.createTextNode(text));
 };
-// Cada cifra: nombre, valor y, si hay periodo anterior, el cambio con la referencia al lado.
+// Each figure: name, value and, if there is a previous period, the change with the reference beside it.
 const change = (tag) => tag && el("span", { class: "ox-kpi-d" }, tag, el("span", { class: "ox-kpi-s", text: "frente a los 30 días anteriores" }));
 const kpi = (label, value, tag) => el("div", { class: "ox-kpi" }, el("span", { class: "ox-kpi-l", text: label }), el("span", { class: "ox-kpi-n", text: value }), change(tag));
 
@@ -91,7 +91,7 @@ function render(body, r) {
   const table = el("table", { class: "ox-table is-dense" },
     el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Cliente" }), el("th", { class: "num", scope: "col", text: "Gasto" }),
       el("th", { class: "num", scope: "col", text: "Leads" }), el("th", { class: "num", scope: "col", text: "CPL" }), el("th", { class: "num", scope: "col", text: "Leads vs. anterior" }))),
-    // data-l: en el móvil cada fila es una ficha y cada cifra lleva el nombre de su columna (#442).
+    // data-l: on the phone each row is a card and each figure carries the name of its column (#442).
     el("tbody", {}, ...r.top.map((row) => el("tr", {}, el("th", { scope: "row" }, clientLink(row)), el("td", { class: "num", "data-l": "Gasto", text: money(row.spend, r.currency) }),
       el("td", { class: "num", "data-l": "Leads", text: count(row.leads) }), el("td", { class: "num", "data-l": "CPL", text: money(row.cpl, r.currency) }),
       el("td", { class: "num", "data-l": "Leads vs. anterior" }, deltaTag(row.leadsChange, true) ?? el("span", { text: "—" }))))));
@@ -110,18 +110,19 @@ function render(body, r) {
   contarCifras(body);
 }
 
-// Vacío y error dentro de la tarjeta (#614): título, la frase y, en el error, «Reintentar». Centrados en el sitio que
-// reservó el molde, sin caja dentro de la caja.
+// Empty and error inside the card (#614): title, the sentence and, in the error, «Reintentar». Centred in the place
+// reserved by the mould, with no box inside the box.
 function message(body, title, text, retry) {
   const box = el("div", { class: retry ? "ox-error is-plain" : "ox-empty is-plain", role: retry ? "status" : null }, el("b", { text: title }), el("span", { text }));
   if (retry) { const button = el("button", { class: "ox-btn is-secondary is-sm", type: "button", text: "Reintentar" }); button.addEventListener("click", retry); box.append(button); }
   body.replaceChildren(box);
 }
 
-/** @param {{host: HTMLElement}} o  La sección [data-ads-summary] de Inicio. */
+/** @param {{host: HTMLElement}} o The section [data-ads-summary] of Inicio. */
 export function mountAdsSummary({ host }) {
   const body = host?.querySelector("[data-ads-summary-body]");
-  // El molde (render-shell.mjs) va al lado del cuerpo, en el mismo .ox-load: reserva el sitio de lo que llega (#614).
+  // The mould (render-shell.mjs) goes beside the body, in the same .ox-load: it reserves the place of what arrives
+  // (#614).
   const cell = body?.closest(".ox-load");
   const waiting = body?.innerHTML ?? "";
   const state = (value) => { if (cell) cell.dataset.state = value; };

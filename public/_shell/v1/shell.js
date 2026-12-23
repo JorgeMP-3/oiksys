@@ -1,7 +1,7 @@
-// Montaje del shell en una página de módulo (contrato v1, docs/contracts/oiksys-shell-v1.md).
-// El módulo deja <div class="ox-app" data-oiksys-shell><div class="ox-main">…</div></div>; aquí se pinta
-// la barra lateral que el build dejó en nav.json y se le da vida con chrome.js. Cambiar la barra no
-// obliga a recompilar el módulo, y el módulo no la empaqueta.
+// Mounting the shell in a page of a module (contract v1, docs/contracts/oiksys-shell-v1.md). The module leaves <div
+// class="ox-app" data-oiksys-shell><div class="ox-main">…</div></div>; here the side bar that the build left in
+// nav.json is painted and chrome.js brings it to life. Changing the bar does not make the module build again, and the
+// module does not pack it.
 const host = document.querySelector("[data-oiksys-shell]");
 const here = new URL("./", import.meta.url);
 
@@ -34,7 +34,7 @@ async function mountNewFrame() {
   await bridge(host);
 }
 
-// Sin barra, el módulo sigue: su contenido no depende de ella.
+// With no bar, the module goes on: its content does not depend on it.
 (usesNewFrame() ? mountNewFrame().catch(v1Rail) : v1Rail()).catch(() => {
   if (!host) return;
   host.setAttribute("data-shell-error", "");

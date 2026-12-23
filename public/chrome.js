@@ -1,24 +1,24 @@
-// Barra lateral de {MARCA} (src/rail.mjs): el cajón del móvil, plegarla, el cambio de tema, qué módulo
-// está abierto y si responde, y, fuera del shell, quién eres y qué secciones ves. Dentro del shell, la
-// sesión y las secciones las lleva /shell.js con estas mismas reglas. Los módulos la cargan desde
-// /_shell/v1/shell.js.
+// Side bar of {MARCA} (src/rail.mjs): the drawer of the phone, folding it, the change of theme, which module is open
+// and whether it answers, and, outside the shell, who you are and which sections you see. Inside the shell, /shell.js
+// does the session and the sections with these same rules. The modules load it from /_shell/v1/shell.js.
 const base = new URL("./", import.meta.url);
 const root = document.documentElement, header = document.querySelector("[data-chrome]");
 
-// Qué secciones ve cada rol: la matriz de content/roles.json. Webs, todo el equipo menos invitados.
-// Una sección «soon» no la ve nadie: ni en la barra ni por su ancla (#420).
+// Which sections each role sees: the matrix of content/roles.json. Webs, the whole team except guests. Nobody sees a
+// «soon» section: neither in the bar nor by its anchor (#420).
 export function sectionVisible(matrix, user, role, section) {
   if (matrix?.sections?.find(s => s.id === section)?.status === "soon") return false;
   if (section === "webs") return !user?.is_guest;
   if (!role) return ["home", "results", "studio", "paid", "webs"].includes(section);
   return ["full", "partial"].includes(matrix.roles.find(r => r.id === role)?.access[section]);
 }
-// Si falta alto, las secciones se desplazan dentro de la barra: la activa se trae a la vista al saberse (#420).
+// If there is not enough height, the sections scroll inside the bar: the active one is brought into view when it is
+// known (#420).
 export function revealActive(rail = header) {
   rail?.querySelector(".ox-sections [aria-current='page']:not([hidden])")?.scrollIntoView({ block: "nearest" });
 }
-// En el móvil la barra plegada dice en qué sección estás (#442): el nombre del enlace activo, sea una sección del
-// shell, una página del portal o un módulo. Se recalcula cada vez que cambia el activo o lo que se ve.
+// On the phone the folded bar says which section you are in (#442): the name of the active link, whether a section of
+// the shell, a page of the portal or a module. It is computed again each time the active one, or what is seen, changes.
 export function showHere(rail = header) {
   const here = rail?.querySelector("[data-rail-here]");
   if (here) here.textContent = rail.querySelector("nav a[aria-current]:not([hidden]) span")?.textContent ?? "";
@@ -30,14 +30,14 @@ document.querySelector(".theme")?.addEventListener("click", () => {
   const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   root.dataset.theme = dark ? "light" : "dark";
   try { localStorage.setItem("theme", root.dataset.theme); } catch {}
-  // En el shell, «Tu vista» y el perfil se enteran del cambio.
+  // In the shell, «Tu vista» and the profile learn of the change.
   const select = document.querySelector("[data-shell-theme]"); if (select) select.value = root.dataset.theme;
   document.dispatchEvent(new CustomEvent("nexo:appearance", { detail: { theme: root.dataset.theme } }));
 });
 
 const toggle = header?.querySelector("[data-menu-toggle]");
 if (toggle) {
-  // Al abrir, la sección activa queda a la vista dentro del cajón, aunque esté abajo (Portal) o haya que desplazar.
+  // On opening, the active section stays in view inside the drawer, even if it is below (Portal) or it has to scroll.
   const set = open => {
     toggle.setAttribute("aria-expanded", String(open)); header.toggleAttribute("data-menu-open", open);
     if (open) header.querySelector("nav a[aria-current]:not([hidden])")?.scrollIntoView({ block: "nearest" });
@@ -48,7 +48,7 @@ if (toggle) {
   matchMedia("(min-width: 721px)").addEventListener("change", event => { if (event.matches) set(false); });
 }
 
-// Pestañas (.ox-tabs, shell.css): si no caben, se desplazan y el borde con más pestañas se difumina (#420).
+// Tabs (.ox-tabs, shell.css): if they do not fit, they scroll and the edge with more tabs fades (#420).
 for (const tabs of document.querySelectorAll(".ox-tabs")) {
   const mark = () => {
     tabs.toggleAttribute("data-more-start", tabs.scrollLeft > 1);
@@ -58,7 +58,7 @@ for (const tabs of document.querySelectorAll(".ox-tabs")) {
   new ResizeObserver(mark).observe(tabs);
 }
 
-// Plegar la barra se recuerda en este navegador; nexo-pre.js y /_shell/v1/pre.js lo aplican al cargar.
+// Folding the bar is remembered in this browser; nexo-pre.js and /_shell/v1/pre.js apply it on loading.
 const fold = header?.querySelector("[data-rail-toggle]");
 if (fold) {
   const show = () => { const mini = root.dataset.rail === "mini"; fold.setAttribute("aria-pressed", String(mini)); fold.setAttribute("aria-label", mini ? "Desplegar el menú" : "Plegar el menú"); fold.title = fold.getAttribute("aria-label"); };
@@ -70,8 +70,8 @@ if (fold) {
   show();
 }
 
-// Un módulo es otra aplicación detrás del mismo proxy: su entrada se marca por la ruta, y si su
-// salud no responde (5xx o sin red) lo dice la barra. 401 o 403 no es estar caído.
+// A module is another application behind the same proxy: its entry is marked by the path, and if its health does not
+// answer (5xx or no network) the bar says so. 401 or 403 is not being down.
 for (const link of header?.querySelectorAll("[data-module]") ?? []) {
   const path = new URL(link.href).pathname;
   if (location.pathname.startsWith(path) || document.body.dataset.oiksysModule === link.dataset.module) link.setAttribute("aria-current", "page");
@@ -103,13 +103,14 @@ async function who() {
   $("[data-role-label]").textContent = matrix.roles.find(r => r.id === user.role)?.label ?? "Rol pendiente de confirmar";
   for (const link of header.querySelectorAll("[data-section]")) link.hidden = !sectionVisible(matrix, user, user.role, link.dataset.section);
   const welcome = document.querySelector("[data-welcome-link]"); if (welcome) welcome.hidden = !welcomeVisible(user, user.role);
-  // Fuera del shell, «Mi perfil» lleva al editor del shell (/#perfil, que abre profile.js); el invitado no tiene perfil.
+  // Outside the shell, «Mi perfil» leads to the editor of the shell (/#perfil, which profile.js opens); the guest has
+  // no profile.
   const perfil = $("[data-profile-link]"); if (perfil) perfil.hidden = Boolean(user.is_guest || user.role === "client");
   const logout = $("[data-logout]");
   logout.hidden = false;
-  // Herramientas del equipo (corte 3): un enlace por cada una que esta persona puede usar, en el grupo «Herramientas».
+  // Tools of the team: a link for each one this person may use, in the group «Herramientas».
   if (session.capabilities?.herramientas) import("./herramientas/menu.js").then(m => m.herramientasEnMenu(header)).catch(() => {});
-  revealActive(); // ya con todo lo que aparece con la sesión
+  revealActive(); // already with everything that appears with the session
   logout.addEventListener("click", async () => {
     try {
       const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": session.csrf_token } });

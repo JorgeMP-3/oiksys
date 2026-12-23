@@ -1,4 +1,4 @@
-/* Incidencias: estilos propios de su ilustración, siempre bajo .art-issues. */
+/* Incidencias: the styles of its illustration, always under .art-issues. */
 .art-issues .a-dot { opacity: 0.55; }
 .art-issues .i-sep { fill: none; stroke: var(--line); stroke-width: 1; }
 .art-issues .i-field { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }

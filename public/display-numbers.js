@@ -1,6 +1,6 @@
-// Cifras de las métricas nativas en español: «1174 €», «108.008», «2,11 %». El dato llega como cadena
-// decimal o entero; null es «Sin lectura», nunca cero. Lo que no es un número se enseña tal cual.
-// El dinero sale del formateador único del shell (dinero.js): siempre con moneda.
+// Figures of the native metrics in Spanish: «1174 €», «108.008», «2,11 %». The data arrives as a decimal string or an
+// integer; null is «Sin lectura», never zero. What is not a number is shown as it is. The money comes from the shell's
+// single formatter (dinero.js): always with its currency.
 import { dinero } from "./dinero.js";
 const decimal = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const whole = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });

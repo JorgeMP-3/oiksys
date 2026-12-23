@@ -1,3 +1,3 @@
-/* La caja de una herramienta: el marco ocupa el contenido. Sin diseño propio (la interfaz se rehace por módulos). */
+/* The box of a tool: the frame takes the content. No design of its own. */
 .caja-herramienta { display: flex; flex-direction: column; min-height: 100dvh; padding: 0; }
 .caja-herramienta iframe { flex: 1; width: 100%; min-height: 100dvh; border: 0; display: block; }

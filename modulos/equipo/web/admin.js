@@ -1,6 +1,6 @@
 import ES from "./es.js?v=asset-cache-1411";
-// Pestañas del panel y «Altas y bajas» (#205). Va aparte de panel.js: este fichero no toca los bloques de los
-// demás, solo los coloca en su pestaña. Todo con DOM y textContent: nada en línea (CSP).
+// Tabs of the panel and «Altas y bajas» (#205). It goes apart from panel.js: this file does not touch the blocks of the
+// others, it only puts them in their tab. Everything with DOM and textContent: nothing inline (CSP).
 import { MARCA } from "./marca.js?v=asset-cache-1411";
 import { keepRevealed, reveal } from "./tab-reveal.js?v=asset-cache-1411";
 import { changes, message, parseConfig, putBody } from "./panel-model.js?v=asset-cache-1411";
@@ -29,15 +29,15 @@ async function call(url, { method = "GET", body, csrf } = {}) {
   return { status, body: data };
 }
 
-// Pestañas: un trozo del panel por pestaña, por su marca. La de la URL (#altas) se abre al cargar.
-// The list (.ok-tabs, the frame's) is already in the HTML, with moulds that keep its row. When the tabs do not fit
-// the row scrolls (#487), and the chosen one is brought into view with some room at the edge.
+// Tabs: a piece of the panel per tab, by its mark. The one of the URL (#altas) opens on loading. The list (.ok-tabs,
+// the frame's) is already in the HTML, with moulds that keep its row. When the tabs do not fit the row scrolls (#487),
+// and the chosen one is brought into view with some room at the edge.
 function tabs() {
   const found = TABS.map(tab => ({ ...tab, node: main.querySelector(tab.selector) })).filter(tab => tab.node);
   const list = main.querySelector("[data-adm-tabs]");
   const buttons = new Map();
   let current = null;
-  // Los moldes del HTML (#614) guardaban la fila: se cambian por las pestañas de verdad sin que nada se mueva.
+  // The moulds of the HTML (#614) kept the row: they are changed for the real tabs without anything moving.
   list.replaceChildren();
   const show = id => {
     for (const tab of found) {
@@ -53,7 +53,7 @@ function tabs() {
     tab.node.id ||= "panel-" + tab.id; tab.node.setAttribute("role", "tabpanel"); tab.node.setAttribute("aria-labelledby", button.id);
     button.setAttribute("aria-controls", tab.node.id);
     button.addEventListener("click", () => go(tab.id));
-    // Flechas, Inicio y Fin, como en cualquier lista de pestañas.
+    // Arrows, Home and End, as in any list of tabs.
     button.addEventListener("keydown", event => {
       const last = found.length - 1, to = { ArrowRight: (i + 1) % found.length, ArrowLeft: (i + last) % found.length, Home: 0, End: last }[event.key];
       if (to === undefined) return;
@@ -63,13 +63,13 @@ function tabs() {
     buttons.set(tab.id, button); list.append(button);
   }
   show(pickTab(location.hash, found.map(tab => tab.id)));
-  // Con la letra ya cargada, las pestañas cambian unos píxeles de ancho: la elegida sigue a la vista.
+  // With the font already loaded, the tabs change width by a few pixels: the chosen one stays in view.
   document.fonts?.ready.then(() => { if (current) reveal(list, current); });
   // The frame mounts after this script and gives the strip another width; so does a resize or turning the phone.
   keepRevealed(list, () => current, { also: [main] });
 }
 
-// Confirmación con <dialog>: dice qué pasa y qué no antes de mandar nada.
+// Confirmation with <dialog>: it says what happens and what does not before sending anything.
 function ask(text, action) {
   const dialog = el("dialog", "ok-dialog adm-dialog"), go = el("button", "ok-btn is-primary is-sm", action), no = el("button", "ok-btn is-sm", "Cancelar");
   go.type = no.type = "button";
@@ -83,10 +83,10 @@ function ask(text, action) {
   });
 }
 
-// «Enlazar login» (#416): pide el UUID de la persona en el login (su `sub`) y no deja seguir hasta que lo sea.
-// Devuelve el sub normalizado, o null si se cancela. La confirmación con nombre y sub abreviado va después, con ask().
-// `withRole`: solo si el BFF ya confirma el rol al enlazar (L2 de #506; llega con /api/admin/mfa). Con uno anterior
-// el rol se ignoraría sin avisar, así que el diálogo no lo ofrece.
+// «Enlazar login» (#416): it asks for the UUID of the person in the login (their `sub`) and does not go on until it is
+// one. It returns the normalized sub, or null if it is cancelled. The confirmation with the name and the shortened sub
+// goes later, with ask(). `withRole`: only if the BFF already confirms the role on linking (#506; it arrives with
+// /api/admin/mfa). With an earlier one the role would be ignored without saying so, so the dialog does not offer it.
 function askSubject(row, options, withRole) {
   const dialog = el("dialog", "ok-dialog adm-dialog"), form = el("form"), id = "adm-sub-" + row.id;
   const label = el("label", "adm-label", `UUID de ${row.name} en el login de ${MARCA}`), input = el("input", "adm-input adm-sub");
@@ -118,8 +118,8 @@ function askSubject(row, options, withRole) {
   });
 }
 
-// `pending`: la última escritura no se sabe si terminó. Hasta que se pulse «Comprobar», todo en solo lectura.
-// Cada lectura lleva su número: una que termina después de otra más nueva no pinta nada (R6 de cx4).
+// `pending`: it is not known whether the last write finished. Until «Comprobar» is pressed, everything is read-only.
+// Each reading has its number: one that ends after a newer one paints nothing.
 let generation = 0;
 async function accounts(section, me, notice = "", pending = false) {
   const mine = ++generation;
@@ -127,7 +127,7 @@ async function accounts(section, me, notice = "", pending = false) {
   section.replaceChildren(el("h2", "ok-h2", "Altas y bajas"),
     el("p", "adm-help", `El rol decide qué secciones ve cada persona. Una baja corta el acceso a ${MARCA} y pide también la baja en Plane cuando hay vínculo.`), status);
   if (pending) {
-    // Se habilita al terminar esta lectura, bien o mal: dos lecturas no se solapan desde aquí.
+    // It is enabled when this reading ends, well or badly: two readings do not overlap from here.
     const check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true; check.dataset.check = "";
     check.addEventListener("click", () => { check.disabled = true; accounts(section, me, "Comprobado de nuevo."); });
     status.after(check);
@@ -151,8 +151,8 @@ async function accounts(section, me, notice = "", pending = false) {
   const table = el("table", "ok-table is-dense"), body = el("tbody");
   const head = el("tr"); for (const name of ["Persona", `Rol en ${MARCA}`, "Estado", ""]) { const th = el("th", name ? undefined : "adm-acts", name); th.scope = "col"; head.append(th); }
   const thead = el("thead"); thead.append(head); table.append(thead, body);
-  // Tras cualquier respuesta se vuelve a leer todo: la tabla se rehace y no queda un botón con la fila vieja. Si
-  // la respuesta es incierta, la tabla nueva sale sin acciones hasta una comprobación pedida a mano.
+  // After any answer everything is read again: the table is rebuilt and no button stays with the old row. If the answer
+  // is uncertain, the new table comes out with no actions until a check asked for by hand.
   const lock = () => section.querySelectorAll("button, select").forEach(node => { node.disabled = true; });
   const reload = result => { window.dispatchEvent(new Event("equipo:bajas-cambiadas")); return accounts(section, me, result.message, !result.settled); };
   await invitations(section, me, options, pending, lock, reload, () => mine === generation);
@@ -259,7 +259,7 @@ async function accounts(section, me, notice = "", pending = false) {
       });
       actionCell.append(button);
     }
-    // El estado con su punto de color (el texto va siempre): el mismo que en Invitaciones.
+    // The state with its dot of colour (the text always goes): the same as in Invitations.
     const stateCell = el("td"), state = el("span", "adm-state", STATUS[row.status]); state.dataset.state = row.status; stateCell.append(state);
     if (row.status === "active" && !row.login) stateCell.append(el("span", "adm-state-note", ` · sin login de ${MARCA}`));
     tr.append(name, roleCell, stateCell, actionCell);
@@ -376,7 +376,7 @@ async function invitations(section, me, options, pending, lock, reload, current)
   const url = "/api/admin/invitations", response = await call(url);
   if (!current()) return;
   if (response.status === 404) return;
-  // Una subsección de «Altas y bajas», con su propio aviso: el estado del bloque (.adm-status) es uno solo.
+  // A subsection of «Altas y bajas», with its own notice: the state of the block (.adm-status) is only one.
   const block = el("div", "adm-invites"), title = el("h3", "adm-sub-t", "Invitaciones");
   block.append(title);
   if (response.status !== 200 || !Array.isArray(response.body?.invitations)) {
@@ -406,8 +406,8 @@ async function invitations(section, me, options, pending, lock, reload, current)
     cancel_pending: "Pendiente de anulación", cancelled: "Anulada", rejected: "Necesita atención" };
   for (const row of response.body.invitations) {
     if (!row || typeof row.id !== "string" || typeof row.name !== "string" || typeof row.email !== "string" || !states[row.state]) continue;
-    // Una fila como las de las tablas: persona y correo, estado y acciones, en columnas. La frase entera
-    // («nombre · correo · estado») sigue en un solo elemento; el segundo «·» no se ve, el estado va en su columna.
+    // A row like those of the tables: person and address, state and actions, in columns. The whole sentence («name ·
+    // address · state») is still in a single element; the second «·» is not seen, the state goes in its column.
     const item = el("li"), text = el("span", "adm-inv-text"), who = el("span", "adm-inv-who"), state = el("span", "adm-state", states[row.state]);
     who.append(el("span", "adm-inv-name", row.name), el("span", "adm-inv-sep", " · "), el("span", "adm-inv-mail", row.email));
     state.dataset.state = row.state;
@@ -415,7 +415,7 @@ async function invitations(section, me, options, pending, lock, reload, current)
     const acts = el("span", "adm-acts");
     item.append(text, acts);
     for (const [action, label, allowed] of [["resend", "Reenviar", row.state === "sent"],
-      // Al tope de intentos (revisión de L2): vuelve a intentar lo que no salió, con el contador a cero.
+      // At the limit of attempts: it tries again what did not go out, with the counter at zero.
       ["retry", "Reintentar", row.state === "rejected" && row.retryable === true],
       ["cancel", "Anular", ["pending", "sent", "resend_pending", "cancel_pending", "rejected"].includes(row.state)]]) {
       if (!allowed) continue;
@@ -436,9 +436,9 @@ async function invitations(section, me, options, pending, lock, reload, current)
   section.append(block);
 }
 
-// Clientes (#205, oiksys#133): los invitados aparte del equipo y sus ajustes, que guarda el BFF
-// (oiksys.config.v1, grupo «clientes»). Solo se manda lo que cambia, con la versión leída. Mientras se escribe
-// no se edita, y si no se sabe si la escritura terminó, solo lectura hasta «Comprobar» (R3 de cx4, #235).
+// Clients (#205, oiksys#133): the guests apart from the team and their settings, kept by the BFF (oiksys.config.v1,
+// group «clientes»). Only what changes is sent, with the version that was read. While it writes it cannot be edited,
+// and if it is not known whether the write finished, read-only until «Comprobar» (#235).
 let clientsGeneration = 0;
 async function clients(section, me, notice = "", pending = false) {
   const mine = ++clientsGeneration;
@@ -492,8 +492,8 @@ async function clients(section, me, notice = "", pending = false) {
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table); section.append(wrap);
 }
 
-// Roles y secciones (oiksys.access.v1): un nivel por rol y sección; se guarda todo junto con su versión. Una
-// escritura incierta deja el bloque en solo lectura hasta «Comprobar», como Altas y bajas y Clientes.
+// Roles y secciones (oiksys.access.v1): a level per role and section; everything is saved together with its version. An
+// uncertain write leaves the block read-only until «Comprobar», like Altas y bajas and Clientes.
 let accessGeneration = 0;
 async function access(section, me, notice = "", pending = false) {
   const mine = ++accessGeneration;
@@ -518,8 +518,8 @@ async function access(section, me, notice = "", pending = false) {
   const changed = () => { save.disabled = !editable || !accessChanges(read, draft).length; };
   const table = el("table", "ok-table is-dense"), thead = el("thead"), head = el("tr"), body = el("tbody");
   const corner = el("th", undefined, "Rol"); corner.scope = "col"; head.append(corner);
-  // Primero las secciones que se editan aquí y, tras una línea, los módulos, fijos, con el nivel y su punto de color.
-  // Solo cambia el orden de las columnas: lo que se lee y lo que se guarda sigue siendo read.sections.
+  // First the sections that are edited here and, after a line, the modules, fixed, with the level and its dot of
+  // colour. Only the order of the columns changes: what is read and what is saved is still read.sections.
   const columns = [...read.sections.filter(s => s.editable), ...read.sections.filter(s => !s.editable)];
   for (const s of columns) { const th = el("th", s.editable ? undefined : "adm-fixed", s.label); th.scope = "col"; head.append(th); }
   thead.append(head); table.append(thead, body);
@@ -552,9 +552,9 @@ async function access(section, me, notice = "", pending = false) {
   const foot = el("div", "adm-foot"); foot.append(save); section.append(foot);
 }
 
-// Permisos (oiksys.permisos.v1, #256): la plantilla de cada rol y las excepciones de cada persona, por app, acción y
-// clientes. Se pueden preparar varios cambios (de varios roles o personas) y se guardan juntos con su versión. Una
-// escritura incierta deja el bloque en solo lectura hasta «Comprobar», como los demás.
+// Permisos (oiksys.permisos.v1, #256): the template of each role and the exceptions of each person, by app, action and
+// clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
+// uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: "Todos los clientes", some: "Algunos clientes" };
 const APP_NOTE = { mcp: "Lo que su agente puede hacer por el MCP, además de lo que dé cada aplicación. Sin esto, su agente no hace nada." };
 let permisosGeneration = 0;
@@ -584,7 +584,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   const names = new Map(projects.map(p => [p.id, p.name]));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));
   const draft = structuredClone({ templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
-  // Celdas en «Algunos clientes», aunque aún no tengan ninguno marcado: así no vuelven a «Nada» al repintar.
+  // Cells in «Algunos clientes», even if none is ticked yet: like this they do not return to «Nada» on painting again.
   const openSome = new Set();
   permisosView.role = read.roles.some(r => r.id === permisosView.role) ? permisosView.role : read.roles[0]?.id ?? null;
   permisosView.agent = read.agents.some(a => a.agent_id === permisosView.agent) ? permisosView.agent : read.agents[0]?.agent_id ?? null;
@@ -600,7 +600,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
     pendingNote.textContent = n ? "Hay cambios sin guardar. Se guardan todos juntos, también los de otros roles o personas." : "";
   };
 
-  // Barra: por rol o por persona, y a quién.
+  // Bar: by role or by person, and whom.
   const bar = el("div", "adm-perm-bar"), modes = el("div", "ok-seg"), pick = el("select", "adm-perm-pick");
   modes.setAttribute("role", "group"); modes.setAttribute("aria-label", "Ver permisos");
   const modeButtons = Object.entries({ rol: "Por rol", persona: "Por persona", agente: ES.agentPermissions.mode }).map(([id, label]) => {
@@ -614,7 +614,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   section.append(bar, summary, grid, pendingNote);
   if (!projects.length) section.append(el("p", "adm-help", "No hay clientes activos en el registro para elegir uno a uno."));
 
-  // Una celda: selector de alcance y, con «Algunos clientes», la lista para marcar.
+  // A cell: selector of scope and, with «Algunos clientes», the list to tick.
   function cell(kind, key, app, action, locked) {
     const box = el("div", "adm-perm-cell"), id = `perm-${kind}-${app.id}-${action}`;
     const label = el("label", "adm-perm-action", ACTION_LABEL[action]); label.htmlFor = id;
@@ -733,9 +733,10 @@ async function permisos(section, me, session, notice = "", pending = false) {
   paint(); changed();
 }
 
-// Lectura de Jev (#634): los interruptores son ajustes del BFF (oiksys.config.v1, grupo «jev»), que el productor del
-// host lee al empezar cada pasada; el gasto y los techos, el último estado que dejó (oiksys.jev-lectura.v1). Con más de
-// 26 h no salen cifras. Guardar sigue el mismo camino que Clientes: versión leída, y «Comprobar» si no se sabe.
+// Lectura de Jev (#634): the switches are settings of the BFF (oiksys.config.v1, group «jev»), which the producer of
+// the host reads at the start of each pass; the spending and the limits, the last state it left
+// (oiksys.jev-lectura.v1). After more than 26 h no figures are shown. Saving follows the same way as Clientes: the
+// version that was read, and «Comprobar» if it is not known.
 let jevGeneration = 0;
 async function jevSection(section, me, notice = "", pending = false) {
   const mine = ++jevGeneration;
@@ -763,7 +764,7 @@ async function jevSection(section, me, notice = "", pending = false) {
     const save = el("button", "ok-btn is-primary is-sm", "Guardar"); save.type = "button";
     const editable = parsed.canEdit && Boolean(me) && !pending, inputs = [];
     const sync = () => {
-      // Los fotogramas van sobre las imágenes: sin imágenes, la casilla se apaga y no se puede marcar.
+      // The video frames depend on the images: with no images, the box is switched off and cannot be ticked.
       const frames = inputs.find(i => i.name === "jev.fotogramas");
       if (frames) { frames.disabled = !editable || draft["jev.imagenes"] !== true; if (frames.disabled && draft["jev.imagenes"] !== true) { frames.checked = false; draft["jev.fotogramas"] = false; } }
       save.disabled = !editable || !Object.keys(changes(parsed.settings, draft)).length;
@@ -799,7 +800,7 @@ async function jevSection(section, me, notice = "", pending = false) {
   const { presupuestos, experimentos } = jevRows(jev.estado);
   const tabla = (title, rows, limitLabel) => {
     const wrap = el("div", "ok-table-wrap adm-table-wrap"), table = el("table", "ok-table is-dense jev-table"), thead = el("thead"), head = el("tr"), body = el("tbody");
-    // El título va fuera de la caja, como subtítulo; el caption queda para el lector de pantalla.
+    // The title goes outside the box, as a subtitle; the caption stays for the screen reader.
     table.append(el("caption", "adm-visually-hidden", title));
     for (const [text, cls] of [[title === "Presupuestos" ? "Presupuesto" : "Experimento"], ["Gastado", "ok-num"], [limitLabel, "ok-num"], ["Queda", "ok-num"], ["Uso", "jev-uso-h"]]) {
       const th = el("th", cls, text); th.scope = "col"; head.append(th);
@@ -824,7 +825,7 @@ async function jevSection(section, me, notice = "", pending = false) {
   gasto.append(el("p", "adm-help", jevPie(jev.estado)), el("p", "adm-help", TECHOS_NOTA));
 }
 
-// Registro (oiksys.audit.v1): solo lectura, lo más reciente primero, por páginas con «Ver más».
+// Registro (oiksys.audit.v1): read-only, the most recent first, by pages with «Ver más».
 async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
@@ -839,7 +840,7 @@ async function audit(section) {
     if (typeof s?.key === "string" && typeof s.label === "string") labels.settings.set(s.key, s.label);
   const when = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" });
   const table = el("table", "ok-table is-dense"), thead = el("thead"), head = el("tr"), body = el("tbody");
-  // El orden es el del servidor, lo más reciente primero: la cabecera lo dice (aria-sort), sin reordenar aquí.
+  // The order is the server's, the most recent first: the header says so (aria-sort), without reordering here.
   for (const text of ["Cuándo", "Qué"]) { const th = el("th", undefined, text); th.scope = "col"; head.append(th); }
   head.firstChild.setAttribute("aria-sort", "descending");
   thead.append(head); table.append(thead, body);
@@ -904,7 +905,7 @@ async function start() {
     for (const [node, title] of [[section, "Altas y bajas"], [clientSection, "Clientes"], [jevBlock, "Lectura de Jev"], [accessSection, "Roles y secciones"], [permisosSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
     return;
   }
-  // Sin una sesión completa (id, is_owner, rol y CSRF), la lista se ve pero no se puede tocar nada.
+  // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.
   const me = parseMe(session.body), readOnly = me ? "" : "No he podido comprobar quién eres: la lista es de solo lectura. Recarga la página.";
   await Promise.all([accounts(section, me, readOnly), clients(clientSection, me, readOnly),
     jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permisos(permisosSection, me, session.body, readOnly), audit(auditSection)]);
