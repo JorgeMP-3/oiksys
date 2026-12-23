@@ -1,0 +1,78 @@
+{
+ "url": "/api/anuncios/v1/clients",
+ "body": {
+  "schema": "oiksys-ads.clients.v1",
+  "clients": [
+   {
+    "id": "5e0c0000-0000-4000-8000-000000000003",
+    "oiksys_id": null,
+    "name": "Cliente en sombra (sintético)",
+    "level": "read",
+    "wall_enabled": false,
+    "mode": "shadow",
+    "accounts": [
+     {
+      "id": "5e0a0000-0000-4000-8000-000000000031",
+      "provider": "meta",
+      "external_account_id": "act_900000031",
+      "name": null,
+      "currency": "EUR",
+      "timezone": "Europe/Madrid"
+     }
+    ]
+   },
+   {
+    "id": "5e0c0000-0000-4000-8000-000000000001",
+    "oiksys_id": "cl_0n0rte00000000000000000001",
+    "name": "Concesionario Norte (sintético)",
+    "level": "read",
+    "wall_enabled": true,
+    "mode": "ads",
+    "accounts": [
+     {
+      "id": "5e0a0000-0000-4000-8000-000000000011",
+      "provider": "meta",
+      "external_account_id": "act_900000011",
+      "name": "Norte · Península",
+      "currency": "EUR",
+      "timezone": "Europe/Madrid"
+     },
+     {
+      "id": "5e0a0000-0000-4000-8000-000000000012",
+      "provider": "meta",
+      "external_account_id": "act_900000012",
+      "name": "Norte · Canarias",
+      "currency": "EUR",
+      "timezone": "Atlantic/Canary"
+     }
+    ]
+   },
+   {
+    "id": "5e0c0000-0000-4000-8000-000000000002",
+    "oiksys_id": null,
+    "name": "Grupo Sur Motor (sintético)",
+    "level": "read",
+    "wall_enabled": true,
+    "mode": "ads",
+    "accounts": [
+     {
+      "id": "5e0a0000-0000-4000-8000-000000000021",
+      "provider": "meta",
+      "external_account_id": "act_900000021",
+      "name": "Sur Motor · Flotas",
+      "currency": "EUR",
+      "timezone": "Europe/Madrid"
+     },
+     {
+      "id": "5e0a0000-0000-4000-8000-000000000022",
+      "provider": "meta",
+      "external_account_id": "act_900000022",
+      "name": "Sur Motor · Importación USD",
+      "currency": "USD",
+      "timezone": "Europe/Madrid"
+     }
+    ]
+   }
+  ]
+ }
+}

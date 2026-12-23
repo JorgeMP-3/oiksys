@@ -1,0 +1,207 @@
+/* The panel's tabs and what admin.js draws (#205; oiksys-app#1287). Only the frame's tokens and components. The
+   tabs are the frame's (.ok-tabs, .ok-tab): one row that scrolls when they do not fit. */
+
+/* Botones dentro de una fila: los del shell, en pequeño, juntos y a la derecha. */
+.adm .ok-table :is(th, td).adm-acts { text-align: right; white-space: nowrap; }
+.adm .ok-table td.adm-acts .ok-btn + .ok-btn { margin-left: 6px; }
+span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* ───── Altas y bajas ───── */
+/* Filas con controles: 40 px (--ok-row) para que el desplegable y los botones de 28 respiren. */
+.adm-accounts .ok-table :is(td, tbody th) { height: var(--ok-row); }
+.adm-accounts .ok-table { min-width: 760px; }
+.adm-accounts tr[data-status="disabled"] :is(th, td) { color: var(--ok-fg-3); }
+.adm-role { display: flex; align-items: center; gap: 6px; }
+.adm-role select { width: 13.5rem; max-width: 100%; height: var(--ok-h-sm); font-size: var(--ok-t-small); }
+/* «Confirmar» solo se ve cuando hay algo que confirmar; ocupa su sitio igual, para que la fila no salte. */
+.adm-role .ok-btn:disabled { visibility: hidden; }
+.adm-tag { display: inline-flex; align-items: center; height: 18px; margin-left: 8px; padding: 0 7px; border: 1px solid var(--ok-line); border-radius: var(--ok-r-pill);
+  background: var(--ok-surface-2); color: var(--ok-fg-2); font-size: var(--ok-t-caption); font-weight: 500; vertical-align: 1px; }
+
+/* Invitaciones (L2, #515 y #605): una subsección de Altas y bajas, no una tarjeta dentro de otra. Arriba el
+   formulario en una fila; debajo, las invitaciones como filas de tabla: persona y correo, estado y acciones, cada
+   cosa en su columna en todas las filas (subgrid). */
+.adm-invites { margin-top: var(--ok-sp-5); padding-top: var(--ok-sp-5); border-top: 1px solid var(--ok-line); }
+/* A part of a block with its own heading (adopted accounts, WhatsApp agent, personal tokens): set apart from what
+   is above it, and smaller than the block's title. */
+.adm h3:where(:not([class])), .adm .adm-h3 { margin: var(--ok-sp-5) 0 var(--ok-sp-2); color: var(--ok-fg); font: 600 var(--ok-t-lead)/1.3 var(--ok-font); letter-spacing: 0; }
+.adm-sub-t { margin: 0; color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 600; line-height: 1.3; }
+.adm-inv-form { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(14rem, 1.4fr) minmax(11rem, 0.9fr) auto; align-items: end; gap: var(--ok-sp-3); margin-top: var(--ok-sp-3); }
+.adm-inv-form select { width: 100%; }
+.adm-inv-form .ok-btn { min-height: var(--ok-h); }
+.adm-inv-list { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; margin: var(--ok-sp-4) 0 0; padding: 0; list-style: none;
+  border: 1px solid var(--ok-line); border-radius: var(--ok-r-card); background: var(--ok-surface); font-size: var(--ok-t-small); overflow: hidden; }
+.adm-inv-list li { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; column-gap: var(--ok-sp-6);
+  min-height: var(--ok-row); padding: 4px 12px; border-bottom: 1px solid var(--ok-line); }
+.adm-inv-list li:last-child { border-bottom: 0; }
+.adm-inv-list li:hover { background: var(--ok-surface-2); }
+.adm-inv-text { display: contents; }
+.adm-inv-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-inv-name { color: var(--ok-fg); font-weight: 500; }
+.adm-inv-sep, .adm-inv-mail { color: var(--ok-fg-3); }
+.adm-invites + .adm-table-wrap { margin-top: var(--ok-sp-6); }
+.adm-invites .ok-alert { margin: var(--ok-sp-3) 0 0; }
+
+/* ───── Clientes ───── */
+.adm-clients .ok-table-wrap { max-width: 36rem; }
+
+/* ───── Roles y secciones (oiksys#140) ─────
+   El nivel con su punto: completo (verde), parcial (naranja), sin acceso (anillo, y el texto apagado). Las columnas de
+   los módulos, fijas aquí, van aparte tras una línea. */
+.adm-access .ok-table :is(td, tbody th) { height: var(--ok-row); white-space: nowrap; }
+/* Trece secciones no caben a lo ancho: la tabla se desplaza en su caja y el rol se queda fijo a la izquierda. */
+.adm-access .ok-table :is(thead, tbody) th:first-child { position: sticky; left: 0; box-shadow: inset -1px 0 var(--ok-line); }
+.adm-access .ok-table thead th:first-child { z-index: 2; }
+.adm-access .ok-table tbody th:first-child { z-index: 1; background: var(--ok-surface); }
+.adm-access .ok-table tbody tr:hover th:first-child { background: var(--ok-surface-2); }
+.adm-access .ok-table select { width: 7.75rem; height: var(--ok-h-sm); padding-left: 24px; padding-right: 28px; font-size: var(--ok-t-small);
+  background-image: radial-gradient(circle, var(--adm-dot-c, var(--ok-fg-3)) 0 3px, transparent 3.5px),
+    linear-gradient(45deg, transparent 50%, var(--ok-fg-3) 50%), linear-gradient(135deg, var(--ok-fg-3) 50%, transparent 50%);
+  background-position: 9px 50%, calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 8px 8px, 5px 5px, 5px 5px; background-repeat: no-repeat; }
+.adm-access .ok-table select:has(option[value="full"]:checked) { --adm-dot-c: var(--ok-good); }
+.adm-access .ok-table select:has(option[value="partial"]:checked) { --adm-dot-c: var(--ok-warn); }
+.adm-access .ok-table select:has(option[value="none"]:checked) { color: var(--ok-fg-3);
+  background-image: radial-gradient(circle, transparent 0 2.25px, var(--ok-fg-3) 2.5px 3.5px, transparent 4px),
+    linear-gradient(45deg, transparent 50%, var(--ok-fg-3) 50%), linear-gradient(135deg, var(--ok-fg-3) 50%, transparent 50%); }
+.adm-level { display: inline-flex; align-items: center; gap: 7px; color: var(--ok-fg-2); }
+.adm-level::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg-3); }
+.adm-level[data-level="full"]::before { background: var(--ok-good); }
+.adm-level[data-level="partial"]::before { background: var(--ok-warn); }
+.adm-level[data-level="none"] { color: var(--ok-fg-3); }
+.adm-level[data-level="none"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--ok-fg-3); }
+.adm-access .ok-table :is(th, td):not(.adm-fixed) + .adm-fixed { padding-left: 20px; box-shadow: inset 1px 0 var(--ok-line); }
+
+/* ───── Permisos (oiksys.permisos.v1, #256) ─────
+   Una fila por aplicación y una columna por acción; en móvil, apiladas. */
+.adm-perm-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: var(--ok-sp-4) 0 var(--ok-sp-3); }
+.adm-perm-pick { min-width: 220px; max-width: 100%; height: var(--ok-h); font-size: var(--ok-t-small); }
+.adm-perm-who { margin: 0 0 var(--ok-sp-2); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.adm-perm-lock { color: var(--ok-warn); }
+.adm-perm-grid { border-top: 1px solid var(--ok-line); }
+.adm-perm-app { display: grid; grid-template-columns: minmax(150px, 1.1fr) repeat(3, minmax(0, 1fr)); gap: 12px 20px; padding: var(--ok-sp-4) 0; border-bottom: 1px solid var(--ok-line); }
+/* La última aplicación sin línea: debajo va el aviso de cambios y la línea del pie, que ya separa. */
+.adm-perm-app:last-child { border-bottom: 0; }
+.adm-perm-t { margin: 0; color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 600; }
+.adm-perm-name .adm-help { margin: 4px 0 0; }
+.adm-perm-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.adm-perm-action { color: var(--ok-fg-3); font: 600 var(--ok-label-size)/1.3 var(--ok-label-font); letter-spacing: var(--ok-label-tracking); text-transform: var(--ok-label-case); }
+/* The action arrives in lower case («leer»): a theme that does not capitalise its labels still starts it with one. */
+.adm-perm-action::first-letter { text-transform: uppercase; }
+.adm-perm-cell select { width: 100%; height: var(--ok-h); font-size: var(--ok-t-small); }
+.adm-perm-eff { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; color: var(--ok-fg-2); font-size: var(--ok-t-caption); line-height: 1.4; }
+/* De dónde sale cada permiso: del rol (neutro), una excepción de la persona (azul: difiere de la plantilla) o sin dar
+   (solo el borde). El amarillo queda para la acción principal. */
+.adm-chip { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--ok-r-pill);
+  font-size: var(--ok-t-caption); font-weight: 500; line-height: 1; white-space: nowrap; }
+.adm-chip.is-rol { border-color: var(--ok-line); background: var(--ok-surface-2); color: var(--ok-fg-2); }
+.adm-chip.is-persona { background: var(--ok-info-soft); color: var(--ok-info); }
+.adm-chip.is-ninguna { border-color: var(--ok-line-strong); color: var(--ok-fg-3); }
+.adm-perm-warn { margin: 0; padding: 8px 10px; border-radius: var(--ok-r-ctl); background: var(--ok-warn-soft); color: var(--ok-fg); font-size: var(--ok-t-caption); line-height: 1.45; }
+.adm-perm-clients { display: grid; gap: 2px; max-height: 168px; margin: 0; padding: 6px 10px; overflow: auto; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
+.adm-perm-client { display: flex; gap: 8px; align-items: center; min-height: 28px; color: var(--ok-fg); font-size: var(--ok-t-small); cursor: pointer; }
+.adm-perm-pending { min-height: 1.4em; margin: var(--ok-sp-3) 0 0; color: var(--ok-fg-2); }
+.adm-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───── Registro (oiksys#137) ───── Lo más reciente primero; el texto se parte en vez de alargar la tabla. */
+.adm-audit .ok-table td.adm-when { width: 11rem; color: var(--ok-fg-2); white-space: nowrap; }
+.adm-audit .ok-table td.adm-what { padding-block: 7px; line-height: 1.45; white-space: normal; }
+.adm-audit > .ok-btn { margin-top: var(--ok-sp-3); }
+/* Sin tabla (vacío, cargando o sin servicio), el aviso ocupa su sitio como el vacío del shell. */
+.adm-audit:not(:has(table)) > .adm-status:not(:empty) { display: grid; justify-items: center; margin-top: var(--ok-sp-4); padding: 28px 20px;
+  border: 1px dashed var(--ok-line-strong); border-radius: var(--ok-r-card); color: var(--ok-fg-3); text-align: center; }
+
+/* ───── Diálogos de confirmación ─────
+   Con <dialog> y showModal(): el diálogo del marco (.ok-dialog), en pequeño. */
+.ok-dialog.adm-dialog { box-sizing: border-box; width: min(28.75rem, calc(100vw - 2rem)); padding: var(--ok-sp-5); }
+.adm-dialog > .adm-dialog-t { margin: 0; color: var(--ok-fg); font-size: var(--ok-t-body); line-height: var(--ok-lh-body); }
+.adm-dialog form > .adm-dialog-t { margin: 0 0 var(--ok-sp-4); font-size: var(--ok-t-title); font-weight: 600; line-height: 1.3; }
+.adm-dialog form > label.adm-label:not(.adm-field-l) { display: block; margin: 0 0 6px; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.adm-dialog .adm-help { margin-top: 6px; font-size: var(--ok-t-caption); }
+.adm-dialog form .adm-perm-lock { min-height: 1.45em; margin: 6px 0 var(--ok-sp-3); color: var(--ok-bad); font-size: var(--ok-t-caption); }
+.adm-dialog .adm-field-l select { width: 100%; }
+.adm-dialog .adm-foot { justify-content: flex-end; gap: var(--ok-sp-2); margin-top: var(--ok-sp-5); padding-top: 0; border-top: 0; }
+.adm-sub { font-family: var(--ok-font-num); font-size: var(--ok-t-small); }
+
+@media (max-width: 720px) {
+  /* Tablas (#487): se desplazan en su caja y el nombre de la fila se queda fijo, para saber de quién es cada celda
+     que queda fuera de la vista a 390. */
+  .adm-block .ok-table :is(thead, tbody) th:first-child { position: sticky; left: 0; box-shadow: inset -1px 0 var(--ok-line); }
+  .adm-block .ok-table thead th:first-child { z-index: 2; }
+  .adm-block .ok-table tbody th:first-child { z-index: 1; background: var(--ok-surface); }
+  .adm-block .ok-table tbody tr:hover th:first-child { background: var(--ok-surface-2); }
+  .adm-accounts .ok-table, .adm-access .ok-table { min-width: 0; }
+  .adm-inv-form { grid-template-columns: 1fr; }
+  .adm-inv-form .ok-btn { justify-self: start; }
+  .adm-inv-list { grid-template-columns: minmax(0, 1fr) max-content; }
+  .adm-inv-list li { row-gap: 6px; padding: 10px 12px; }
+  .adm-inv-who { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+  /* La fecha en una línea y la hora debajo («4 nov 2026,» y «13:26»): el resto del ancho, para el texto. */
+  .adm-audit .ok-table td.adm-when { width: 7rem; min-width: 7rem; white-space: normal; }
+  .adm-perm-app { grid-template-columns: 1fr; gap: 10px; }
+  .adm-perm-cell { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; column-gap: 10px; }
+  .adm-perm-cell > :not(.adm-perm-action, select) { grid-column: 2; }
+  .adm-perm-pick { flex: 1 1 100%; }
+}
+
+/* ───── Estados (#614) ─────
+   Mientras carga, cada cosa ocupa ya su sitio: la fila de pestañas con sus moldes y Personas con cinco filas de tabla
+   (.adm-load, de panel.css, y .ok-skel, del marco). Aquí, el ancho de las líneas dentro de algo que se ajusta a su texto. */
+.adm .ok-skel.adm-sk-w5 { width: 5em; } .adm .ok-skel.adm-sk-w6 { width: 6em; } .adm .ok-skel.adm-sk-w7 { width: 7em; } .adm .ok-skel.adm-sk-w9 { width: 9em; }
+.adm-tab-skel { pointer-events: none; }
+.adm-tab-skel .ok-skel { height: 0.85em; }
+.adm-mold .adm-status { margin: var(--ok-sp-2) 0 0; }
+/* Vacío y error de Personas o de un bloque de ajustes: dentro de la tarjeta, en el sitio que reservó el molde. */
+.adm .adm-load > .ok-state.is-center, .adm-people-body > .ok-state.is-center { margin: 0; }
+.adm-block[data-state="error"]:has(.adm-error) { border-style: solid; box-shadow: var(--ok-shadow-1); }
+/* Plane caído (Equipo sin 5xx): la línea de error sobre la tabla de OikSys. La frase se parte a su lado del punto, y
+   «Reintentar» baja entero si no cabe: en el móvil el punto no se queda solo en su renglón. */
+.adm-people-body > .ok-alert { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2) var(--ok-sp-3); align-items: center; margin: var(--ok-sp-2) 0 var(--ok-sp-3); }
+.adm-people-body > .ok-alert > span { flex: 1 1 12rem; min-width: 0; }
+
+/* ───── Lectura de Jev (#634) ─────
+   Avisos arriba, como una lista sobria con su punto (rojo: agotado o sin presupuesto; naranja: casi o fallos; gris:
+   información). Las tablas, con una barra fina de uso: tinta si va bien, naranja cerca del techo y rojo si se agotó. */
+.jev-avisos { display: grid; gap: var(--ok-sp-2); margin: var(--ok-sp-4) 0 0; padding: 0; list-style: none; }
+.jev-aviso { position: relative; padding: 10px 12px 10px 30px; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl);
+  background: var(--ok-surface-2); color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: var(--ok-lh-body); }
+.jev-aviso::before { content: ""; position: absolute; top: calc(10px + 0.5lh - 4px); left: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok-fg-3); }
+.jev-aviso[data-nivel="bad"] { border-color: color-mix(in srgb, var(--ok-bad) 35%, transparent); background: var(--ok-bad-soft); color: var(--ok-fg); }
+.jev-aviso[data-nivel="bad"]::before { background: var(--ok-bad); }
+.jev-aviso[data-nivel="warn"] { border-color: color-mix(in srgb, var(--ok-warn) 35%, transparent); background: var(--ok-warn-soft); color: var(--ok-fg); }
+.jev-aviso[data-nivel="warn"]::before { background: var(--ok-warn); }
+.jev-switches { display: grid; gap: var(--ok-sp-3); margin-top: var(--ok-sp-4); }
+.jev-gasto { margin-top: var(--ok-sp-5); }
+.jev-bloque + .jev-bloque { margin-top: var(--ok-sp-6); }
+.jev-bloque .adm-sub-t { margin-bottom: var(--ok-sp-3); }
+.jev-gasto > .adm-help { margin-top: var(--ok-sp-3); }
+.jev-table { min-width: 640px; }
+.jev-table :is(td, tbody th) { height: var(--ok-row); vertical-align: middle; }
+.jev-table tbody th { font-weight: 500; }
+.jev-table .ok-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jev-techo { display: block; margin-top: 2px; color: var(--ok-fg-3); font-size: var(--ok-t-caption); font-weight: 400; }
+.jev-uso-h { width: 11rem; }
+.jev-uso { white-space: nowrap; }
+.jev-bar { display: inline-block; width: 7rem; height: 6px; margin-right: var(--ok-sp-2); border-radius: var(--ok-r-pill); background: var(--ok-line); vertical-align: middle; overflow: hidden; }
+.jev-fill { display: block; width: calc(var(--jev-p, 0) * 100%); height: 100%; border-radius: inherit; background: var(--ok-fg-2); }
+.jev-pct { color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
+.jev-table tr[data-nivel="casi"] .jev-fill { background: var(--ok-warn); }
+.jev-table tr[data-nivel="agotado"] .jev-fill { background: var(--ok-bad); }
+.jev-table tr[data-nivel="agotado"] .jev-pct { color: var(--ok-bad); font-weight: 500; }
+.jev-table tr[data-nivel="cero"] :is(td, th) { color: var(--ok-fg-3); }
+.adm-jev .ok-state { margin-top: 0; }
+
+/* The phone form of the spend tables (the frame's .is-rows, under 30rem): blocks, so no width to keep and no row
+   heading to pin while the rest scrolls. */
+@media (max-width: 30rem) {
+  .jev-table.is-rows { min-width: 0; }
+  .adm-block .ok-table.is-rows tbody th:first-child { position: static; box-shadow: none; }
+  .jev-table.is-rows .jev-uso { white-space: normal; }
+}
+
+/* Touch: what a finger presses in the panel and its dialog gets 44 px. The frame raises --ok-h to 44 px on a coarse
+   pointer (tokens.css); the small controls of the panel take it too. */
+@media screen and (pointer: coarse) {
+  :is(.adm, .adm-dialog) :is(select, .ok-btn, .ok-seg > *) { min-width: var(--ok-h); min-height: var(--ok-h); }
+  /* A checkbox is pressed through its label, which takes the height. */
+  .adm :is(.adm-switch, .adm-check, .adm-perm-client) { min-height: var(--ok-h); }
+}

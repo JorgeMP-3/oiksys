@@ -1,0 +1,97 @@
+/* Incidencias dentro de NEXO: tarjetas, filtros y filas del portal (nexo-ui.css); aquí solo la
+   rejilla, los formularios y las hojas de detalle. [data-ix] reserva el alto mientras se comprueba
+   la sesión de Issues, para que el cambio de estado no desplace nada (CLS 0). */
+.ix { padding-block: clamp(24px, 3vw, 40px) clamp(48px, 6vw, 80px); }
+.ix > .wrap { min-height: 100svh; }
+.ix [hidden] { display: none !important; }
+.ix-status { margin: 0; padding: 18px 0; color: var(--muted); }
+.ix-connect { max-width: 40rem; }
+.ix-connect h2 { font-size: 1.25rem; margin: 0 0 8px; }
+.ix-connect p { color: var(--muted); margin: 0 0 18px; }
+.ix-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; }
+.ix-bar:not(:has(> :not([hidden]))) { display: none; }
+.ix-tabs { margin: 0; }
+.ix-bar [data-ix-new] { margin-left: auto; }
+/* En escritorio el formulario ya está a la vista: el botón solo hace falta en una columna. */
+@media (min-width: 861px) {
+  .ix-bar [data-ix-new], body.ox main .ix-bar [data-ix-new] { display: none; }
+  /* Sin pestañas, la barra se queda vacía en escritorio: que no deje su hueco bajo la cabecera (#421). */
+  .ix-bar:not(:has(> [data-ix-tabs]:not([hidden]))) { display: none; }
+}
+/* «No disponible»: el mismo aviso que un módulo caído (.ox-down), bajo el título de la página. */
+.ix-down { margin: 0; padding-inline: 0; }
+.ix-down h2 { margin: 0 0 10px; font-size: clamp(1.35rem, 2.4vw, 1.75rem); letter-spacing: -0.02em; }
+.ix-work { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.ix-admin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.ix-log { grid-column: 1 / -1; }
+.ix-work:has(> .ix-list[hidden]) { grid-template-columns: minmax(0, 46rem); }
+.ix .nx-count:empty { display: none; }
+.ix-note { margin: 10px 0 0; font-size: 0.8125rem; color: var(--muted); }
+.ix-account { margin-top: 28px; }
+
+/* W5 (#421): cabecera, tarjetas, botones y segmentados son los de /_shell/v1/shell.css (.ox-*). Aquí solo la
+   maquetación; lo elegido y el estado van en tinta o en verde, no en amarillo. */
+/* La cabecera a la misma altura y con el mismo aire que las vistas del shell (#421). */
+.ix-head { padding-top: 12px; }
+.ix-head + .ix { padding-top: 32px; }
+.ix-head .ox-ph { margin-bottom: 0; }
+.ix .nx-issue-state.is-open { border-color: transparent; background: var(--ox-good-soft); color: var(--ox-good); }
+.ix button.nx-issue { width: 100%; font: inherit; text-align: left; background: none; border-width: 1px 0 0; cursor: pointer; }
+.ix .nx-issue:hover { background: var(--ox-surface-2); }
+.ix-pager { display: flex; gap: 16px; justify-content: flex-end; margin-top: 8px; }
+.ix-inbox-row { flex-wrap: wrap; row-gap: 8px; }
+.ix-inbox-row .nx-issue-text { flex-basis: 100%; }
+.ix-inbox-row .ox-btn { flex: none; max-width: 100%; white-space: normal; text-align: center; }
+
+.ix form, .ix-sheet form { display: grid; gap: 14px; }
+.ix label, .ix-sheet label { display: grid; gap: 6px; font-size: 0.8125rem; font-weight: 500; color: var(--ink); }
+.ix input:not([type="checkbox"]), .ix select, .ix textarea, .ix-sheet input:not([type="checkbox"]), .ix-sheet select {
+  width: 100%; min-width: 0; font: inherit; font-size: 0.95rem; padding: 10px 12px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px;
+}
+.ix textarea { resize: vertical; min-height: 9rem; }
+.ix label.ix-check, .ix-sheet label.ix-check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.ix-check input { width: 18px; height: 18px; accent-color: var(--ox-fg); }
+.ix-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.ix-search { margin: 6px 0 4px; }
+.ix-inline { grid-template-columns: minmax(0, 1fr) auto; align-items: end; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ix-people { list-style: none; margin: 8px 0 0; padding: 0; max-height: 26rem; overflow: auto; }
+.ix-person { display: grid; gap: 2px; width: 100%; padding: 10px 6px; font: inherit; text-align: left; color: var(--text); background: none; border: 0; border-top: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.ix-people li:first-child .ix-person { border-top-color: transparent; }
+.ix-person:hover { background: var(--ox-surface-2); }
+.ix-person b { font-weight: 600; font-size: 0.9rem; color: var(--ink); overflow-wrap: anywhere; }
+.ix-person small { font-size: 0.75rem; color: var(--muted); }
+.ix-log summary { cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+.ix-pending, .ix-activity { margin: 12px 0 0; padding-left: 18px; font-size: 0.8125rem; color: var(--text); }
+.ix-pending li { color: var(--ink); margin-bottom: 6px; }
+.ix-activity li { padding: 4px 0; overflow-wrap: anywhere; }
+
+/* Detalle y permisos: hoja lateral en escritorio, pantalla completa en móvil. */
+.ix-sheet { box-sizing: border-box; width: min(560px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; padding: 22px 26px 32px; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--text); overflow: auto; box-shadow: var(--lift); }
+.ix-sheet::backdrop { background: var(--scrim); }
+.ix-sheet-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ix-ref { font-size: 0.8125rem; color: var(--muted); }
+.ix-sheet h2 { font-size: 1.35rem; line-height: 1.25; margin: 0 0 10px; overflow-wrap: anywhere; }
+.ix-sheet h3 { font-size: 0.95rem; margin: 24px 0 8px; }
+.ix-sheet fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 0; }
+.ix-sheet legend { padding: 0 6px; font-size: 0.8125rem; font-weight: 600; }
+.ix-repos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.ix-grant { grid-template-columns: minmax(0, 1fr) 7rem auto; align-items: end; margin-top: 12px; }
+.ix-grant p, .ix-grant [type="submit"] { grid-column: 1 / -1; justify-self: start; }
+.ix-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 18px; font-size: 0.8125rem; color: var(--muted); }
+.ix-body { font-size: 0.95rem; line-height: 1.6; overflow-wrap: anywhere; }
+.ix-body p { margin: 0 0 12px; white-space: pre-line; }
+.ix-body h3 { font-size: 1rem; margin: 18px 0 8px; }
+.ix-body ul, .ix-body ol { margin: 0 0 12px; padding-left: 22px; }
+.ix-body pre { margin: 0 0 12px; overflow: auto; font-size: 0.8125rem; }
+.ix-sheet .ix-actions { margin-top: 20px; }
+.ix-sheet form > .ox-btn { justify-self: start; }
+
+@media (max-width: 860px) {
+  .ix-work, .ix-admin { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .ix-sheet { width: 100vw; border-left: 0; padding: 18px 16px 28px; }
+  .ix-grant { grid-template-columns: 1fr 1fr; }
+  .ix-grant label:first-child { grid-column: 1 / -1; }
+}

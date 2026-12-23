@@ -1,0 +1,403 @@
+{
+  "apps": [
+    {
+      "id": "plane",
+      "data_sources": [
+        "Plane"
+      ],
+      "connections": [
+        "OAuth",
+        "API"
+      ],
+      "connection_text": "Plane gestiona el trabajo de diseño y se conecta con las demás piezas por su API."
+    },
+    {
+      "id": "administracion",
+      "data_sources": [
+        "Plane"
+      ],
+      "connections": [
+        "API"
+      ],
+      "connection_text": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, roles y permisos, incluidos los del MCP."
+    },
+    {
+      "id": "tableros",
+      "data_sources": [
+        "Plane",
+        "ClickUp"
+      ],
+      "connections": [
+        "API"
+      ],
+      "connection_text": "Tableros reúne las pizarras de campañas del equipo. Sigue usando ClickUp como origen."
+    },
+    {
+      "id": "crm",
+      "data_sources": [
+        "CRM"
+      ],
+      "connections": [
+        "API"
+      ],
+      "connection_text": "CRM reúne los contactos y resultados de los concesionarios. El módulo está en pruebas antes de abrirse al equipo."
+    },
+    {
+      "id": "anuncios",
+      "data_sources": [
+        "Anuncios"
+      ],
+      "connections": [
+        "API"
+      ],
+      "connection_text": "Consulta los anuncios de Meta, sus resultados, los veredictos y las propuestas por cliente. Anuncios sustituye a Analysis."
+    },
+    {
+      "id": "mcp",
+      "public_url": "{mcpUrl}",
+      "data_sources": [
+        "Plane"
+      ],
+      "connections": [
+        "MCP",
+        "OAuth",
+        "API"
+      ],
+      "connection_text": "El MCP de {marca} usa las API de las herramientas y comprueba los permisos de cada persona."
+    },
+    {
+      "id": "correo",
+      "data_sources": [
+        "correo"
+      ],
+      "connections": [
+        "MCP"
+      ],
+      "connection_text": "Cada buzón tiene su conector MCP y sus reglas de lectura y envío. {MARCA} da entrada a la herramienta; no copia sus credenciales."
+    },
+    {
+      "id": "vault",
+      "data_sources": [
+        "Vault"
+      ],
+      "connections": [
+        "sync"
+      ],
+      "connection_text": "Las apps y extensiones compatibles con Bitwarden sincronizan la bóveda con Vault. {MARCA} solo ofrece la entrada; no recibe sus contraseñas."
+    },
+    {
+      "id": "issues",
+      "data_sources": [
+        "GitHub",
+        "{MARCA} (identidad)"
+      ],
+      "connections": [
+        "OAuth",
+        "API"
+      ],
+      "connection_text": "Incidencias usa la identidad de {marca} y crea o consulta incidencias en GitHub."
+    },
+    {
+      "id": "webs",
+      "data_sources": [
+        "{MARCA}",
+        "Plane"
+      ],
+      "connections": [
+        "OAuth",
+        "API"
+      ],
+      "connection_text": "{MARCA} conserva el registro, versiones y revisiones de Webs. La identidad y la pertenencia al proyecto vienen de Plane; Vista sirve los archivos aislados de la sesión."
+    }
+  ],
+  "url": "{installation.origin}/",
+  "intro": "Las personas y los asistentes usan {marca} y sus herramientas. Plane gestiona el trabajo de diseño; los módulos tienen sus propios datos y despliegue.",
+  "layers": [
+    {
+      "id": "personas",
+      "name": "Personas y Claude"
+    },
+    {
+      "id": "entradas",
+      "name": "Entradas"
+    },
+    {
+      "id": "motor",
+      "name": "Plane"
+    },
+    {
+      "id": "fuera",
+      "name": "Fuera"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "personas",
+      "layer": "personas",
+      "name": "Personas",
+      "sub": "El equipo",
+      "row": 1.2,
+      "what": "Usamos las pantallas de {MARCA} y las apps de la bóveda. Cada entrada conserva sus permisos."
+    },
+    {
+      "id": "claude",
+      "layer": "personas",
+      "name": "Claude / ChatGPT",
+      "sub": "Asistente autorizado",
+      "row": 3.6,
+      "what": "El asistente usa el MCP de {marca} y el conector independiente de correo."
+    },
+    {
+      "id": "vault",
+      "layer": "entradas",
+      "name": "Vaultwarden",
+      "sub": "Apps y extensión Bitwarden",
+      "row": 1.2,
+      "app": "vault"
+    },
+    {
+      "id": "nexo",
+      "layer": "entradas",
+      "name": "{marca} web",
+      "sub": "Pantallas y BFF",
+      "row": 2.4,
+      "what": "El shell reúne sesión, navegación e identidad; cada módulo conserva su propia lógica y datos."
+    },
+    {
+      "id": "mcp",
+      "layer": "entradas",
+      "name": "MCP {marca}",
+      "sub": "API y MCP · OAuth",
+      "row": 3.6,
+      "app": "mcp"
+    },
+    {
+      "id": "webs",
+      "layer": "entradas",
+      "name": "Webs / Vista",
+      "sub": "Estado propio de {MARCA}",
+      "row": 4.8,
+      "app": "webs"
+    },
+    {
+      "id": "issues",
+      "layer": "entradas",
+      "name": "Issues",
+      "sub": "Identidad de {marca}",
+      "row": 7.6,
+      "app": "issues"
+    },
+    {
+      "id": "correo",
+      "layer": "entradas",
+      "name": "correo-mcp",
+      "sub": "Conector de correo",
+      "row": 8.8,
+      "app": "correo"
+    },
+    {
+      "id": "plane",
+      "layer": "motor",
+      "name": "Plane-v2",
+      "sub": "Trabajo de diseño",
+      "row": 0,
+      "app": "plane"
+    },
+    {
+      "id": "piezas",
+      "layer": "motor",
+      "name": "Piezas y pasos",
+      "sub": "Proyectos y permisos",
+      "row": 2.2,
+      "what": "Plane conserva proyectos, encargos, briefing, aprobaciones y adjuntos.",
+      "parent": "plane"
+    },
+    {
+      "id": "recepcion",
+      "layer": "motor",
+      "name": "Recepción",
+      "sub": "Entrada nativa de Plane",
+      "row": 6.4,
+      "what": "Los correos autorizados crean elementos en Intake o comentarios del hilo, con deduplicación y permisos nativos de Plane.",
+      "parent": "plane"
+    },
+    {
+      "id": "archivo-clickup",
+      "layer": "fuera",
+      "name": "ClickUp",
+      "sub": "Origen durante la migración",
+      "row": 0,
+      "what": "ClickUp es origen de datos."
+    },
+    {
+      "id": "meta",
+      "layer": "fuera",
+      "name": "Meta",
+      "sub": "Anuncios y métricas",
+      "row": 2.4,
+      "what": "Meta es el origen de los anuncios y sus métricas. La pasarela los trae a Anuncios."
+    },
+    {
+      "id": "gateway",
+      "layer": "fuera",
+      "name": "Gateway de Meta",
+      "sub": "Pasarela de sincronización",
+      "row": 3.6,
+      "what": "El gateway es dueño de la credencial de Meta y conecta con Anuncios."
+    },
+    {
+      "id": "walcu",
+      "layer": "fuera",
+      "name": "CRM Walcu",
+      "sub": "Vía lector CRM",
+      "row": 4.8,
+      "what": "El navegador del CRM recoge los datos permitidos de los concesionarios."
+    },
+    {
+      "id": "github",
+      "layer": "fuera",
+      "name": "GitHub",
+      "sub": "Incidencias autorizadas",
+      "row": 7.6,
+      "what": "Incidencias crea y consulta incidencias en GitHub con la identidad de {marca}."
+    },
+    {
+      "id": "buzon",
+      "layer": "fuera",
+      "name": "Buzón de correo",
+      "sub": "Mensajes permitidos",
+      "row": 8.8,
+      "what": "El buzón conserva los mensajes. correo-mcp los lee o envía con sus reglas; la integración de Recepción entrega solo los correos autorizados a Plane."
+    },
+    {
+      "id": "anuncios",
+      "layer": "entradas",
+      "name": "Anuncios",
+      "sub": "Anuncios de Meta y sus resultados",
+      "row": 10.0,
+      "app": "anuncios"
+    },
+    {
+      "id": "crm",
+      "layer": "entradas",
+      "name": "CRM",
+      "sub": "Contactos y resultados de concesionarios",
+      "row": 11.2,
+      "app": "crm"
+    },
+    {
+      "id": "tableros",
+      "layer": "entradas",
+      "name": "Tableros",
+      "sub": "Pizarras de campañas del equipo",
+      "row": 12.4,
+      "app": "tableros"
+    },
+    {
+      "id": "administracion",
+      "layer": "entradas",
+      "name": "Administración",
+      "sub": "Personas, roles y permisos",
+      "row": 13.6,
+      "app": "administracion"
+    }
+  ],
+  "edges": [
+    {
+      "from": "personas",
+      "to": "nexo",
+      "type": "web",
+      "label": "Abre el portal"
+    },
+    {
+      "from": "personas",
+      "to": "issues",
+      "type": "web",
+      "label": "Abre Incidencias"
+    },
+    {
+      "from": "personas",
+      "to": "webs",
+      "type": "web",
+      "label": "Revisa versiones"
+    },
+    {
+      "from": "personas",
+      "to": "vault",
+      "type": "web",
+      "label": "Abre la bóveda"
+    },
+    {
+      "from": "claude",
+      "to": "mcp",
+      "type": "MCP",
+      "label": "Lee y actúa con permiso"
+    },
+    {
+      "from": "nexo",
+      "to": "mcp",
+      "type": "API",
+      "label": "Solicita lectores con OAuth"
+    },
+    {
+      "from": "mcp",
+      "to": "plane",
+      "type": "API",
+      "label": "Lee y actúa en Plane"
+    },
+    {
+      "from": "issues",
+      "to": "github",
+      "type": "API",
+      "label": "Crea y consulta incidencias"
+    },
+    {
+      "from": "meta",
+      "to": "gateway",
+      "type": "API",
+      "label": "Entrega anuncios y métricas"
+    },
+    {
+      "from": "buzon",
+      "to": "recepcion",
+      "type": "API",
+      "label": "Entrega correos permitidos"
+    },
+    {
+      "from": "claude",
+      "to": "correo",
+      "type": "MCP",
+      "label": "Lee y envía con reglas"
+    },
+    {
+      "from": "correo",
+      "to": "buzon",
+      "type": "sync",
+      "label": "Lee por IMAP y envía por SMTP"
+    },
+    {
+      "from": "gateway",
+      "to": "anuncios",
+      "type": "sync",
+      "label": "Trae los anuncios y sus métricas"
+    },
+    {
+      "from": "walcu",
+      "to": "crm",
+      "type": "sync",
+      "label": "Origen previsto de datos"
+    },
+    {
+      "from": "archivo-clickup",
+      "to": "tableros",
+      "type": "sync",
+      "label": "Origen"
+    },
+    {
+      "from": "nexo",
+      "to": "issues",
+      "type": "API",
+      "label": "Identidad del shell"
+    }
+  ]
+}

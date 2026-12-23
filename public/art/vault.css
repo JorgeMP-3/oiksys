@@ -1,0 +1,24 @@
+/* Vaultwarden: estilos propios de su ilustración, siempre bajo .art-vault. */
+.art-vault .a-dot { opacity: 0.55; }
+.art-vault .v-glow-in { stop-color: var(--yellow); stop-opacity: 0.16; }
+.art-vault .v-glow-out { stop-color: var(--yellow); stop-opacity: 0; }
+.art-vault .v-sep { fill: none; stroke: var(--line); stroke-width: 1; }
+.art-vault .v-icon { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.art-vault .v-icon-muted { stroke: var(--muted); }
+.art-vault .v-tile { fill: var(--bg-soft); stroke: var(--line); stroke-width: 1; }
+.art-vault .v-tile.is-y { fill: var(--yellow-20); stroke: none; }
+.art-vault .v-letter { fill: var(--muted); }
+.art-vault .v-soft { fill: var(--line); }
+.art-vault .v-soft.is-strong { fill: var(--line-strong); }
+.art-vault .v-dot { fill: var(--line-strong); }
+.art-vault .v-dot.is-ink { fill: var(--ink); }
+.art-vault .v-row-on { fill: var(--yellow-10); stroke: var(--yellow-40); stroke-width: 1; }
+.art-vault .v-btn-bg { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
+.art-vault .v-more circle { fill: var(--bg-soft); stroke: var(--surface); stroke-width: 2; }
+.art-vault .v-field { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
+.art-vault .v-focus { fill: none; stroke: var(--yellow); stroke-width: 1.4; }
+.art-vault .v-halo { fill: none; stroke: var(--yellow-20); stroke-width: 3; }
+.art-vault .v-go-bg { fill: var(--ink); }
+.art-vault .v-go-text { fill: var(--bg); }
+.art-vault .v-token circle { fill: var(--yellow); }
+.art-vault .v-key { fill: none; stroke: var(--on-yellow); stroke-width: 1.5; stroke-linecap: round; }

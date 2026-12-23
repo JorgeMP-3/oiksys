@@ -1,0 +1,120 @@
+/* Páginas del equipo en el sistema «Marca» (#182, 4/4): Aplicaciones, Guías, Noticias, Incidencias, Cómo se
+   conecta, las fichas de cada app y las guías escritas. El mismo lienzo que Inicio (/vistas.css): sin
+   bandas de color, la columna entera con 40 px de margen, cabecera de 32 px, bloques como .ox-card, filtros
+   como segmentado y botones como .ox-btn. Solo estilo: HTML, data-* y scripts no cambian.
+   Lo enlaza layout() (src/render.mjs) en las páginas con barra lateral, después de shell.css.
+   Escritorio y tableta; el móvil sigue como estaba hasta su turno. */
+
+@media (min-width: 721px) {
+  /* ───────── Lienzo y cabecera ───────── */
+  body.ox .ox-main > main { padding: 30px 40px 72px; }
+  body.ox .ox-main > main .wrap { max-width: 1280px; margin: 0; padding: 0; }
+  /* The hero clips its decoration and, with no padding in its wrap, its links sit flush to its edge: it keeps the
+     room their focus ring needs (2px and 3px of offset, a:focus-visible in /styles.css). */
+  body.ox .ox-main > main .hero { margin-inline: -6px; padding-inline: 6px; }
+  body.ox .ox-main > main :is(.section, .soft, .nx-page-head, .nx-group) { padding: 0; background: none; }
+  body.ox .ox-main > main :is(.section, .nx-group) { margin-top: 36px; }
+  body.ox .nx-page-head h1 { margin: 0; color: var(--ox-fg); font-size: var(--ox-t-h1); font-weight: 600; line-height: 1.1; letter-spacing: -0.028em; }
+  body.ox .nx-page-head .lead { max-width: 64ch; margin: 8px 0 0; color: var(--ox-fg-2); font-size: 15px; line-height: 1.5; }
+  body.ox .nx-page-head .actions { margin-top: 18px; }
+
+  /* Títulos de bloque: 20 px; el de tarjeta, 16 px. La parte «light» sigue en la misma línea, más suave. */
+  body.ox main :is(.nx-section-head h2, .nx-written h2, .nx-group-head h2) { margin: 0; color: var(--ox-fg); font-size: var(--ox-t-lead); font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; }
+  body.ox main h2 .light { display: inline; color: var(--ox-fg-2); font-weight: 400; }
+  body.ox main .nx-brief-title { margin: 0 0 12px; color: var(--ox-fg); font-size: var(--ox-t-card); font-weight: 600; letter-spacing: -0.012em; }
+  body.ox main .nx-section-lead, body.ox .nx-group-head p { margin: 4px 0 0; color: var(--ox-fg-3); font-size: var(--ox-t-m); }
+  body.ox .nx-group-head { gap: 4px 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ox-line); }
+
+  /* ───────── Filtros: segmentado; lo elegido, en tinta ───────── */
+  body.ox .nx-filters { display: inline-flex; flex-wrap: wrap; gap: 2px; margin-top: 20px; padding: 2px; border: 1px solid var(--ox-line); border-radius: 10px; background: var(--ox-surface-2); }
+  body.ox .nx-filters button { height: var(--ox-h-sm); padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--ox-fg-2); font: 500 var(--ox-t-m)/1 var(--ox-font); }
+  body.ox .nx-filters button:hover { border: 0; color: var(--ox-fg); }
+  body.ox .nx-filters [aria-pressed="true"] { background: var(--ox-seg-on); color: var(--ox-fg); font-weight: 500; box-shadow: var(--ox-sh-seg); }
+
+  /* ───────── Bloques: la forma de .ox-card ───────── */
+  body.ox main :is(.nx-card, .nx-vcard, .nx-explore a, .nx-app-mini, .nx-news-item, .shell-stat-card) { border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
+  body.ox main .nx-explore { margin-top: 20px; }
+  body.ox main .nx-explore a { transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+  body.ox main .nx-explore a:hover { border-color: var(--ox-line-strong); box-shadow: var(--ox-sh-2); transform: translateY(-1px); }
+  body.ox main .nx-explore b { font-size: var(--ox-t-b); }
+  body.ox main .nx-explore small { color: var(--ox-fg-3); font-size: var(--ox-t-m); }
+
+  /* Botones del portal (.btn) como .ox-btn: el primario es el único amarillo. */
+  body.ox main .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--ox-h); padding: 0 14px; border: 1px solid transparent; border-radius: 10px; background: var(--ox-accent); color: var(--ox-accent-ink); font: 500 var(--ox-t-b)/1 var(--ox-font); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.12); text-decoration: none; }
+  body.ox main .btn:hover { background: var(--ox-accent-hover); }
+  body.ox main .btn-outline { border-color: var(--ox-line-strong); background: var(--ox-surface); color: var(--ox-fg); box-shadow: none; }
+  body.ox main .btn-outline:hover { background: var(--ox-surface-2); }
+  body.ox main .btn-sm { height: var(--ox-h-sm); padding: 0 11px; border-radius: 9px; font-size: var(--ox-t-m); }
+  /* El botón que se repite en cada tarjeta (una app, una guía) no es la acción principal de la página: va
+     como secundario. Si no, Aplicaciones enseña un amarillo por app y Guías tres seguidos (#150). */
+  body.ox main :is(.card-actions, .guide-pair) .btn { border-color: var(--ox-line-strong); background: var(--ox-surface); color: var(--ox-fg); box-shadow: none; }
+  body.ox main :is(.card-actions, .guide-pair) .btn:hover { background: var(--ox-surface-2); }
+  /* Lo mismo con el play y la flecha, que se repiten en cada vídeo y cada ficha: sobre una miniatura, un
+     disco oscuro que se lee en los dos temas; en la fila de acciones, en tinta; la flecha, en gris. */
+  body.ox main .nx-play { background: rgb(0 0 0 / 0.62); box-shadow: none; }
+  body.ox main .nx-play svg { fill: #fff; }
+  body.ox main .nx-video-link .nx-play { background: var(--ox-fg); }
+  body.ox main .nx-video-link .nx-play svg { fill: var(--ox-surface); }
+  body.ox main .more::after { color: var(--ox-fg-3); }
+
+  /* ───────── Aplicaciones ───────── */
+  /* El índice se pega arriba (aquí no hay cabecera encima) y ocupa el ancho de la columna. */
+  body.ox .nx-index-bar { top: 0; margin: 20px -40px 0; padding: 0 40px; border-block: 0; border-bottom: 1px solid var(--ox-line); background: color-mix(in srgb, var(--ox-bg) 90%, transparent); }
+  body.ox .nx-index-bar .wrap { max-width: none; }
+  /* Las pestañas son .ox-tabs (shell.css, #420): la elegida va subrayada en tinta y sobra la marca amarilla. */
+  body.ox .nx-index.ox-tabs { padding-block: 0; border-bottom: 0; }
+  body.ox .nx-index-mark { display: none; }
+  body.ox .nx-app { margin-top: 20px; padding: 24px; border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
+  body.ox .nx-app-art { top: 72px; border-color: var(--ox-line); border-radius: var(--ox-r-m); background: var(--ox-surface-2); }
+  body.ox .nx-app-head h3 { font-size: var(--ox-t-lead); font-weight: 600; letter-spacing: -0.015em; }
+  body.ox .nx-app-head p { color: var(--ox-fg-3); font-size: var(--ox-t-m); }
+  body.ox .nx-app-what { color: var(--ox-fg-2); font-size: var(--ox-t-b); line-height: 1.55; }
+  body.ox .nx-app .checks li { font-size: var(--ox-t-b); }
+
+  /* ───────── Guías ───────── */
+  body.ox .nx-guides { padding: 0; }
+  body.ox .nx-vgroup { margin-top: 28px; }
+  body.ox .nx-vgroup-head h3 { font-size: var(--ox-t-card); font-weight: 600; letter-spacing: -0.012em; }
+  body.ox .nx-vgroup-head p { color: var(--ox-fg-3); font-size: var(--ox-t-m); }
+  body.ox .nx-vcard { overflow: hidden; }
+  body.ox .nx-vcard :is(h3, h4) { font-size: var(--ox-t-card); font-weight: 600; letter-spacing: -0.012em; }
+  body.ox .nx-vcard-body > p { color: var(--ox-fg-2); font-size: var(--ox-t-m); }
+  body.ox .nx-vcard-body > p.nx-tool { color: var(--ox-fg-3); font-size: var(--ox-t-s); letter-spacing: 0.04em; text-transform: uppercase; }
+  body.ox .nx-footnote { color: var(--ox-fg-3); font-size: var(--ox-t-s); }
+
+  /* ───────── Guías de IA (/conectar/, sus tres guías y /guias/movil/) ───────── */
+  /* La banda oscura de marketing (aro, chip y titular amarillos) pasa a la cabecera de página de B:
+     la etiqueta como eyebrow, el titular en tinta y la entradilla en gris. */
+  body.ox .ox-main > main .band-hero { padding: 0; border: 0; background: none; color: var(--ox-fg); overflow: visible; }
+  body.ox .band-hero::before { content: none; }
+  body.ox .band-hero .crumbs { margin: 0 0 14px; color: var(--ox-fg-3); font-size: var(--ox-t-m); }
+  body.ox .band-hero .crumbs a { color: var(--ox-fg-2); }
+  body.ox .band-hero .chip-yellow { display: block; width: auto; margin: 0 0 8px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ox-fg-3); font-size: var(--ox-t-s); font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; }
+  body.ox .band-hero h1 { max-width: none; margin: 0; color: var(--ox-fg); font-size: var(--ox-t-h1); font-weight: 600; line-height: 1.1; letter-spacing: -0.028em; }
+  body.ox .band-hero h1 em { color: inherit; }
+  body.ox .band-hero p:not(.crumbs) { max-width: 64ch; margin: 8px 0 0; color: var(--ox-fg-2); font-size: 15px; line-height: 1.5; }
+  body.ox .band-hero .copy { margin-top: 18px; }
+  body.ox .band-hero .copy code { padding: 0 12px; height: var(--ox-h-sm); display: inline-flex; align-items: center; font-size: var(--ox-t-m); }
+  body.ox main :is(.guide-sheet, .clients .card, .board) { border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
+  body.ox main .board { padding: 24px; gap: 32px; }
+  body.ox main :is(.guide-sheet, .clients .card) h3, body.ox main :is(.guide-sheet, .board) .h3 { font-size: var(--ox-t-card); font-weight: 600; letter-spacing: -0.012em; }
+  body.ox main .band-hero ~ .section > .wrap > .chip { display: block; margin: 0 0 6px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ox-fg-3); font-size: var(--ox-t-s); font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; }
+  body.ox main .band-hero ~ .section > .wrap > h2 { margin: 0; color: var(--ox-fg); font-size: var(--ox-t-lead); font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; }
+  body.ox main .band-hero ~ .section .card > h3 { font-size: var(--ox-t-card); font-weight: 600; letter-spacing: -0.012em; }
+  /* Código, pasos y ticks: se repiten en cada guía, así que van en neutro, no en amarillo. */
+  body.ox main code { border-color: var(--ox-line); background: var(--ox-surface-2); color: var(--ox-fg); font-family: var(--ox-mono); }
+  body.ox main pre code { border: 0; background: none; color: inherit; }
+  body.ox main .steps li::before { border: 1px solid var(--ox-line-strong); background: var(--ox-surface); color: var(--ox-fg); font-weight: 600; }
+  body.ox main .checks li::before { background: var(--ox-fg-3); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+  /* ───────── Noticias ───────── */
+  body.ox .nx-news-item h3 { font-size: var(--ox-t-card); font-weight: 600; }
+  body.ox .nx-news-item p { color: var(--ox-fg-2); font-size: var(--ox-t-b); }
+  /* Sin noticias: un vacío de sección, centrado. */
+  body.ox main .nx-empty-state { display: grid; justify-items: center; gap: 4px; padding: 40px 20px; border: 1px dashed var(--ox-line-strong); background: none; box-shadow: none; color: var(--ox-fg-2); text-align: center; }
+  body.ox main .nx-empty-state .nx-brief-title { margin-bottom: 0; }
+}
+
+/* «No disponible»: la hoja del marco nuevo que lleva la página (oiksys-frame-v1.md, «The stand-in pages») no
+   existe en el marco de siempre. La muestra frame.css, que solo llega con el puente. */
+.ok-standin > .ok-sheet { display: none; }

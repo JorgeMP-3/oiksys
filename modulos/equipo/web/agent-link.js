@@ -1,0 +1,33 @@
+// The module rechecks each action; hide the link on any unavailable or ambiguous response.
+const messages = { es: { agents: "Agentes" } };
+const actions = ["crear", "contexto", "administrar"];
+let requestGeneration = 0;
+
+export async function canOpenAgents(fetcher = fetch) {
+  try {
+    const response = await fetcher("/api/agentes/v2/catalogue", { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) return false;
+    const data = await response.json();
+    if (!data || typeof data.actions !== "object" || data.actions === null ||
+        !actions.every(action => typeof data.actions[action] === "boolean")) return false;
+    return actions.some(action => data.actions[action]);
+  } catch {
+    return false;
+  }
+}
+
+export async function updateAgentLink(doc = document, fetcher = fetch) {
+  const link = doc.querySelector("[data-agent-link]");
+  if (!link) return;
+  const generation = ++requestGeneration;
+  link.hidden = true;
+  const lang = doc.documentElement.lang?.split("-")[0] || "es";
+  link.textContent = (messages[lang] || messages.es).agents;
+  const allowed = await canOpenAgents(fetcher);
+  if (generation === requestGeneration) link.hidden = !allowed;
+}
+
+if (typeof document !== "undefined") {
+  updateAgentLink();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) updateAgentLink(); });
+}

@@ -1,0 +1,705 @@
+// Prueba optativa (en oiksys-test): PROFILE_BROWSER_MODULE=/ruta/playwright/index.mjs node --test tests/equipo-admin-ui.test.mjs
+// El panel de modulos/equipo/web con el BFF simulado. ADMIN_SCREENSHOTS=<dir> guarda capturas.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import { extname, join } from "node:path";
+
+const browserModule = process.env.PROFILE_BROWSER_MODULE, captures = process.env.ADMIN_SCREENSHOTS;
+const web = new URL("../modulos/equipo/web/", import.meta.url), publicDir = new URL("../public/", import.meta.url);
+const ORIGIN = "http://oiksys.test";
+const ME = "00000000-0000-4000-8000-000000000001", BEA = "00000000-0000-4000-8000-000000000002", ISS = "https://id.oiksys.example/application/o/oiksys-app/";
+const BEA_SUB = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d", GEN = "99999999-9999-4999-8999-999999999999";
+const NORTE = "00000000-0000-4000-8000-0000000000a1", SUR = "00000000-0000-4000-8000-0000000000b2";
+const CL_NORTE = "cl_00000000000000000000000001", CL_SUR = "cl_00000000000000000000000002", CL_ARCHIVED = "cl_00000000000000000000000003";
+// El estado del productor del 04-11 (#634): el techo de 1 USD de los fotogramas agotado y Jev 2/8 sin presupuesto.
+const JEV_ESTADO = { schema_version: "oiksys.jev-estado.v1", generado_en: "2026-11-05T14:35:10+01:00",
+  pasada: { id: "2026-11-05T14:30:00+01:00", perfil: "analysis-jev.v2-images.v1" }, ajustes: { origen: "bff", imagenes: true, fotogramas: false },
+  presupuestos: [{ id: "mensual", gastado_nano: 6_420_000_000, limite_nano: 38e9, techo_nano: null },
+    { id: "visual_mensual", gastado_nano: 12_600_000_000, limite_nano: 15e9, techo_nano: 15e9 },
+    { id: "visual_diario", gastado_nano: 180_000_000, limite_nano: 500_000_000, techo_nano: 500_000_000 }],
+  experimentos: [{ id: "fotogramas", gastado_nano: 1e9, techo_nano: 1e9 }],
+  resultado: { estado: "budget_exhausted", clientes: 8, agotadas: 2, fallidas: 0 } };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+
+async function page(browser, { width = 1280, theme = "light", admin = true, additive = false, registryStatus = 200 } = {}) {
+  const p = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme });
+  p.setDefaultTimeout(5000);
+  const errors = []; p.on("pageerror", error => errors.push(error.message));
+  // Estado del «BFF»: Bea activa con login. `write` decide qué pasa con la siguiente escritura.
+  // `beaSub`: el sub de su vínculo de login, o null si no lo tiene.
+  const state = { bea: "active", beaSub: "bea", posts: [], write: null, hold: null, bajas: [] };
+  await p.route(ORIGIN + "/**", async route => {
+    const url = new URL(route.request().url()), method = route.request().method();
+    if (url.pathname.startsWith("/equipo/")) {
+      const file = new URL(url.pathname.slice("/equipo/".length) || "index.html", web);
+      return route.fulfill({ body: await readFile(file), contentType: MIME[extname(file.pathname)] });
+    }
+    // Quien no administra: el BFF le niega las rutas de administración (403).
+    if (!admin && url.pathname.startsWith("/api/admin/")) return route.fulfill({ status: 403, json: { error: { code: "forbidden" } } });
+    if (url.pathname === "/auth/session") return route.fulfill({ json: { authenticated: true, user: { id: ME, display_name: "Ana", role: admin ? "admin" : "paid", is_owner: admin, is_guest: false, can_manage_roles: admin,
+      projects: [{ id: NORTE, name: "Concesionario Norte", identifier: "NOR" }, { id: SUR, name: "Talleres del Sur", identifier: "SUR" }],
+      ...(additive ? { clientes: [{ id: CL_ARCHIVED, nombre: "Wrong source", nivel: "read" }] } : {}) }, csrf_token: "csrf-ui" } });
+    if (url.pathname === "/roles.json") return route.fulfill({ body: await readFile(new URL("../content/roles.json", import.meta.url)), contentType: "application/json" });
+    if (url.pathname === "/api/admin/roles") return route.fulfill({ json: { users: [
+      { id: ME, display_name: "Ana", role: "admin", is_owner: true, is_guest: false },
+      { id: BEA, display_name: "Bea", role: "paid", is_owner: false, is_guest: false }] } });
+    if (url.pathname === "/api/admin/identities" && method === "GET") {
+      const snapshot = state.bea;
+      if (state.hold) await state.hold.shift()?.();
+      return route.fulfill({ json: { identities: [
+      { id: ME, status: "active", issuer: ISS, subject: "ana", generation: GEN },
+      { id: BEA, status: snapshot, issuer: state.beaSub && ISS, subject: state.beaSub, generation: state.beaSub && (state.beaGen === undefined ? GEN : state.beaGen) }] } });
+    }
+    if (url.pathname === "/api/admin/identities" && method === "POST") {
+      assert.equal(route.request().headers()["x-csrf-token"], "csrf-ui");
+      state.posts.push(route.request().postDataJSON());
+      return state.write(route);
+    }
+    if (url.pathname === "/api/equipo/v1/bajas" && method === "GET")
+      return route.fulfill({ json: { schema_version: "oiksys-team.bajas.v1", bajas: state.bajas } });
+    if (url.pathname === "/api/equipo/v1/bajas" && method === "POST") {
+      const row = { id: state.bajas.length ? "99999999-9999-4999-8999-999999999998" : "99999999-9999-4999-8999-999999999999", persona: BEA, actor: ME, estado: "preparada" };
+      state.bajas.push(row); return route.fulfill({ json: { schema_version: "oiksys-team.baja.v1", baja: row } });
+    }
+    if (url.pathname.startsWith("/api/equipo/v1/bajas/") && method === "POST") {
+      const row = state.bajas.find(item => item.id === url.pathname.split("/").at(-2));
+      assert.ok(row);
+      state.lastBajaOperation = url.pathname.split("/").at(-1);
+      if (state.lastBajaOperation === "recuperada") row.resultado = "plane_reactivado";
+      row.estado = state.lastBajaOperation === "recuperada" ? "resuelta" : url.pathname.endsWith("/cancelar") || state.bea === "active" ? "cancelada" : (state.planeResult ?? "hecha");
+      if (["hecha", "cancelada", "resuelta"].includes(row.estado)) state.bajas = state.bajas.filter(item => item.id !== row.id);
+      return route.fulfill({ json: { schema_version: "oiksys-team.baja.v1", baja: row } });
+    }
+    if (url.pathname === "/api/admin/client-registry") return route.fulfill({ status: registryStatus, json: registryStatus === 200
+      ? { schema_version: "oiksys.client-registry.v1", clients: [
+          { id: CL_NORTE, name: "Concesionario Norte", state: "active" },
+          { id: CL_SUR, name: "Talleres del Sur", state: "active" },
+          { id: CL_ARCHIVED, name: "Archived client", state: "archived" }] }
+      : { error: { code: "unavailable" } } });
+    if (url.pathname === "/api/admin/clients") return route.fulfill({ json: { schema_version: "oiksys.clients.v1", clients: [
+      { id: "00000000-0000-4000-8000-000000000009", display_name: "Talleres Manzanos" }] } });
+    if (url.pathname === "/api/admin/config" && method === "PUT") {
+      state.config = route.request().postDataJSON();
+      if (state.configWrite) return state.configWrite(route);
+      return route.fulfill({ json: { version: 2 } });
+    }
+    if (url.pathname === "/api/admin/access" && method === "PUT") {
+      state.access = route.request().postDataJSON();
+      return route.fulfill({ status: 409, json: { error: "version_conflict", version: 8 } });
+    }
+    if (url.pathname === "/api/admin/access") return route.fulfill({ json: { schema_version: "oiksys.access.v1", version: 7,
+      sections: [{ id: "home", label: "Inicio", editable: true }, { id: "administration", label: "Administración", editable: false }],
+      roles: [{ id: "admin", label: "Administrador" }, { id: "agile", label: "Agile Coach" }],
+      access: { admin: { home: "full", administration: "full" }, agile: { home: "full", administration: "partial" } } } });
+    if (url.pathname === "/api/admin/permisos" && method === "PUT") {
+      assert.equal(route.request().headers()["x-csrf-token"], "csrf-ui");
+      state.permisos = route.request().postDataJSON();
+      return route.fulfill({ json: { version: 5 } });
+    }
+    if (url.pathname === "/api/admin/permisos") return route.fulfill({ json: { schema_version: "oiksys.permisos.v1", version: 4,
+      apps: [{ id: "plane", label: "Plane", por_cliente: true }, { id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "crm", label: "CRM", por_cliente: true },
+        { id: "tableros", label: "Tableros", por_cliente: true }, { id: "mcp", label: "Agentes (MCP)", por_cliente: false }],
+      actions: ["leer", "editar", "borrar"], roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid" }],
+      templates: { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTE, CL_NORTE] }, mcp: { leer: "*" } } },
+      exceptions: { [BEA]: { anuncios: { leer: [], borrar: [] } } }, invalid: [{ user_id: BEA, app: "anuncios", action: "borrar" }],
+      ...(state.herramientas ? { herramientas: [{ id: "11111111-1111-4111-8111-111111111111", nombre: "resumen-clientes", titulo: "Resumen de clientes", state: "published" }],
+        herramientas_roles: { paid: { "11111111-1111-4111-8111-111111111111": true } }, herramientas_personas: {} } : {}) } });
+    if (url.pathname === "/api/admin/audit") {
+      const ana = { id: "00000000-0000-4000-8000-000000000001", display_name: "Ana" }, bea = { id: "00000000-0000-4000-8000-000000000002", display_name: "Bea" };
+      return route.fulfill({ json: url.searchParams.get("before") === "c1"
+        ? { schema_version: "oiksys.audit.v1", entries: [{ at: 1761800000000, kind: "identidad", action: "user_disabled", actor: ana, target: bea }], next: null }
+        : { schema_version: "oiksys.audit.v1", next: "c1", entries: [
+          { at: 1761900000000, kind: "ajuste", action: "setting_changed", actor: ana, target: null, key: "clientes.pueden_entrar", before: true, after: false },
+          { at: 1761850000000, kind: "rol", action: "role_confirmed", actor: ana, target: bea, before: null, after: "admin" }] } });
+    }
+    if (url.pathname === "/api/admin/people") return route.fulfill({ json: { schema_version: "oiksys.people.v1", users: state.people ?? [] } });
+    // El directorio de Plane (módulo Equipo): sin `state.plane`, Plane no disponible, como el resto de /api/.
+    if (url.pathname === "/api/equipo/v1/personas" && state.plane) return state.plane(route);
+    if (url.pathname === "/api/admin/config") return route.fulfill({ json: { schema_version: "oiksys.config.v1", owner: "bff", version: 1, can_edit: true, settings: [
+      { key: "administran.roles", type: "roles", label: "Quién administra", value: ["admin"], options: [{ value: "admin", label: "Administrador" }] },
+      { key: "personas.incluir_clientes", type: "boolean", label: "Clientes en el directorio", value: false, group: "clientes" },
+      { key: "clientes.pueden_entrar", type: "boolean", label: "Los clientes pueden entrar", value: true, group: "clientes" },
+      { key: "jev.imagenes", type: "boolean", label: "Imágenes de los anuncios", value: true, group: "jev", help: "Jev ve la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },
+      { key: "jev.fotogramas", type: "boolean", label: "Fotogramas de los vídeos", value: false, group: "jev", help: "Jev ve fotogramas de cada vídeo. Necesita las imágenes y tiene su propio techo de gasto. Vale desde la pasada siguiente." }] } });
+    // Lectura de Jev (#634): el estado que dejó el productor, o «sin datos recientes» con `state.jevViejo`.
+    if (url.pathname === "/api/admin/jev") return route.fulfill({ json: state.jevViejo
+      ? { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: false, generado_en: "2026-11-03T14:35:10+01:00", estado: null }
+      : { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: true, generado_en: JEV_ESTADO.generado_en, estado: JEV_ESTADO } });
+    // Un BFF con L2 (#506) contesta /api/admin/mfa; sin `state.mfa`, el de antes, que no la tiene.
+    if (url.pathname === "/api/admin/mfa" && state.mfa) return route.fulfill({ json: { required_people: [] } });
+    if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 424, json: { error: { code: "plane_unavailable" } } });
+    const asset = new URL("." + url.pathname, publicDir);
+    try { return route.fulfill({ body: await readFile(asset), contentType: MIME[extname(asset.pathname)] ?? "application/octet-stream" }); }
+    catch { return route.fulfill({ status: 404, body: "" }); }
+  });
+  return { p, state, errors };
+}
+
+test("panel (#205): pestañas y altas y bajas; una escritura incierta deja el bloque en solo lectura hasta «Comprobar» (R5 de cx4)", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  if (captures) await mkdir(captures, { recursive: true });
+
+  const { p, state, errors } = await page(browser);
+  await p.goto(ORIGIN + "/equipo/#altas");
+  const block = p.locator("[data-accounts]");
+  await block.getByRole("button", { name: "Dar de baja" }).waitFor();
+  assert.equal(await p.getByRole("tab", { name: "Altas y bajas" }).getAttribute("aria-selected"), "true");
+  assert.equal(await block.getByRole("button", { name: "Dar de baja" }).count(), 1, "solo Bea: a la propietaria (yo) no");
+  if (captures) await p.screenshot({ path: join(captures, "altas-1280-claro.png"), fullPage: true });
+
+  // La escritura se corta sin respuesta, y la lectura que sigue devuelve aún el estado viejo (se adelanta al commit).
+  state.write = route => route.abort("connectionreset");
+  await block.getByRole("button", { name: "Dar de baja" }).click();
+  const dialog = p.getByRole("dialog");
+  assert.match(await dialog.textContent(), /se pedirá también la baja de su membresía en Plane/);
+  if (captures) await p.screenshot({ path: join(captures, "altas-dialogo.png") });
+  await dialog.getByRole("button", { name: "Dar de baja" }).click();
+  await block.getByRole("row", { name: /Bea/ }).waitFor();
+  await p.waitForFunction(() => !document.querySelector("[data-check]")?.disabled);
+  assert.match(await block.locator(".adm-status[role=status]").textContent(), /No sé si se ha hecho.*Comprobar/s);
+  assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /Activa/, "la lectura adelantada trae el estado viejo");
+  assert.equal(await block.getByRole("button", { name: "Dar de baja" }).count(), 0, "con la fila vieja no se puede repetir");
+  const selects = await block.locator("select").evaluateAll(nodes => nodes.map(n => n.disabled));
+  assert.equal(selects.length, 2); assert.ok(selects.every(Boolean), "ni cambiar roles");
+  assert.equal(state.posts.length, 1);
+  if (captures) await p.screenshot({ path: join(captures, "altas-incierto.png"), fullPage: true });
+
+  // La escritura sí terminó: al comprobar, Bea sale de baja y se le ofrece reactivar.
+  state.bea = "disabled";
+  await block.getByRole("button", { name: "Comprobar" }).click();
+  await block.getByRole("button", { name: "Reactivar" }).waitFor();
+  assert.equal(await block.getByRole("button", { name: "Comprobar" }).count(), 0);
+
+  // Una respuesta definitiva no bloquea: resultado true, y la lista vuelve con sus acciones.
+  state.write = route => { state.bea = "active"; return route.fulfill({ json: { orden: "activar", resultado: true } }); };
+  await block.getByRole("button", { name: "Reactivar" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Reactivar" }).click();
+  await block.getByRole("button", { name: "Dar de baja" }).waitFor();
+  assert.match(await block.locator(".adm-status[role=status]").textContent(), /Hecho y registrado/);
+  assert.deepEqual(state.posts.slice(0, 2), [{ orden: "desactivar", user_id: BEA }, { orden: "activar", user_id: BEA }]);
+
+  // Orden inverso de respuestas (R6 de cx4): una lectura vieja que llega tarde no añade su tabla a la nueva.
+  // Una escritura incierta; su lectura automática se queda retenida con el estado «active».
+  let release;
+  state.hold = [() => new Promise(resolve => { release = resolve; })];
+  state.write = route => route.fulfill({ status: 502, body: "" });
+  await block.getByRole("button", { name: "Dar de baja" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
+  await block.getByRole("button", { name: "Comprobar" }).waitFor();
+  assert.equal(await block.getByRole("button", { name: "Comprobar" }).isDisabled(), true, "no se comprueba mientras la lectura sigue en curso");
+  // Aunque se fuerce otra lectura (la del botón, habilitado a mano), la retenida no pinta al llegar tarde.
+  state.bea = "disabled";
+  await block.locator("[data-check]").evaluate(node => { node.disabled = false; node.click(); });
+  await block.getByRole("button", { name: "Reactivar" }).waitFor();
+  release(); await p.waitForTimeout(300);
+  assert.equal(await block.getByRole("row", { name: /Bea/ }).count(), 1, "una sola fila de Bea");
+  assert.equal(await block.locator("table").count(), 1);
+  state.bea = "active"; state.hold = null;
+  await block.getByRole("button", { name: "Reactivar" }).click();
+  state.write = route => route.fulfill({ json: { orden: "activar", resultado: true } });
+  await p.getByRole("dialog").getByRole("button", { name: "Reactivar" }).click();
+  await block.getByRole("button", { name: "Dar de baja" }).waitFor();
+
+  // Clientes (#205): su lista y sus ajustes, que no se repiten en Ajustes; solo se manda lo que cambia.
+  await p.getByRole("tab", { name: "Clientes" }).click();
+  const clientes = p.locator("[data-clients]");
+  await clientes.getByText(/«Dar de baja» en «Altas y bajas» cierra ya las sesiones del login de /).waitFor();
+  await clientes.getByRole("row", { name: /Talleres Manzanos/ }).waitFor();
+  if (captures) await p.screenshot({ path: join(captures, "clientes-1280-claro.png"), fullPage: true });
+  await clientes.getByLabel("Los clientes pueden entrar").uncheck();
+  await clientes.getByRole("button", { name: "Guardar" }).click();
+  await clientes.getByText(/Guardado/).waitFor();
+  assert.deepEqual(state.config, { version: 1, values: { "clientes.pueden_entrar": false } });
+  // Guardar con respuesta perdida (R3 de cx4, #235): mientras se escribe no se edita; luego, solo lectura hasta «Comprobar».
+  let answer;
+  state.configWrite = route => new Promise(resolve => { answer = () => resolve(route.fulfill({ status: 502, body: "" })); });
+  await clientes.getByLabel("Clientes en el directorio").check();
+  await clientes.getByRole("button", { name: "Guardar" }).click();
+  await p.waitForFunction(() => [...document.querySelectorAll("[data-clients] input")].every(n => n.disabled));
+  answer();
+  await clientes.getByRole("button", { name: "Comprobar" }).waitFor();
+  await p.waitForFunction(() => !document.querySelector("[data-clients] button.ok-btn:not(.is-primary)")?.disabled);
+  assert.match(await clientes.locator(".adm-status").first().textContent(), /No sé si se ha hecho.*Comprobar/s);
+  assert.ok(await clientes.locator("input").evaluateAll(nodes => nodes.length === 2 && nodes.every(n => n.disabled)), "sin editar hasta comprobar");
+  assert.equal(await clientes.getByRole("button", { name: "Guardar" }).isDisabled(), true);
+  state.configWrite = null;
+  await clientes.getByRole("button", { name: "Comprobar" }).click();
+  await p.waitForFunction(() => [...document.querySelectorAll("[data-clients] input")].every(n => !n.disabled));
+  await p.getByRole("tab", { name: "Ajustes" }).click();
+  await p.locator("[data-panel-blocks] .adm-block[data-state=ready]").waitFor();
+  assert.equal(await p.locator("[data-panel-blocks]").getByText("Los clientes pueden entrar").count(), 0);
+  await p.getByRole("tab", { name: "Altas y bajas" }).click();
+
+  // Roles y secciones (oiksys#140): solo las secciones del BFF se editan; los módulos, fijos y explicados.
+  await p.getByRole("tab", { name: "Roles y secciones" }).click();
+  const acceso = p.locator("[data-access]");
+  await acceso.getByText(/tienen el acceso fijo aquí: lo decide la identidad de cada módulo/).waitFor();
+  assert.equal(await acceso.getByLabel("Administrador, Administración").count(), 0, "un módulo no tiene selector");
+  await acceso.getByLabel("Administrador, Inicio").selectOption("partial");
+  if (captures) await p.screenshot({ path: join(captures, "acceso-1280-claro.png"), fullPage: true });
+  await acceso.getByRole("button", { name: "Guardar" }).click();
+  await acceso.getByText(/Alguien cambió el acceso mientras tanto/).waitFor();
+  assert.deepEqual(state.access, { version: 7, changes: [{ role: "admin", section: "home", level: "partial" }] });
+  assert.equal(await acceso.getByLabel("Administrador, Inicio").inputValue(), "full", "recargado: no se guardó");
+
+  // Registro (oiksys#137): solo lectura, con nombres y etiquetas, y «Ver más» con el cursor.
+  await p.getByRole("tab", { name: "Registro" }).click();
+  const registro = p.locator("[data-audit]");
+  await registro.getByText("Ana cambió «Los clientes pueden entrar»: sí → no").waitFor();
+  await registro.getByText("Ana cambió el rol de Bea: sin rol → Administrador").waitFor();
+  if (captures) await p.screenshot({ path: join(captures, "registro-1280-claro.png"), fullPage: true });
+  await registro.getByRole("button", { name: "Ver más" }).click();
+  await registro.getByText("Ana dio de baja a Bea").waitFor();
+  assert.equal(await registro.getByRole("button", { name: "Ver más" }).isHidden(), true);
+  assert.equal(await registro.locator("input, select, textarea").count(), 0, "nada editable");
+  await p.getByRole("tab", { name: "Altas y bajas" }).click();
+
+  // Las demás pestañas siguen ahí y se cambian con el teclado.
+  await p.getByRole("tab", { name: "Altas y bajas" }).focus();
+  await p.keyboard.press("ArrowRight");
+  assert.equal(await block.isHidden(), true);
+  assert.deepEqual(errors, []);
+
+  if (captures) for (const [width, theme] of [[390, "light"], [1280, "dark"]]) {
+    const other = await page(browser, { width, theme });
+    await other.p.goto(ORIGIN + "/equipo/#altas");
+    await other.p.locator("[data-accounts]").getByRole("button", { name: "Dar de baja" }).waitFor();
+    await other.p.screenshot({ path: join(captures, `altas-${width}-${theme === "dark" ? "oscuro" : "claro"}.png`), fullPage: true });
+  }
+});
+
+test("enlazar login (#416): pide el UUID, confirma con nombre y sub abreviado, y la fila se rehace desde la lista", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  if (captures) await mkdir(captures, { recursive: true });
+
+  const { p, state, errors } = await page(browser);
+  state.beaSub = null;
+  await p.goto(ORIGIN + "/equipo/#altas");
+  const block = p.locator("[data-accounts]"), bea = block.getByRole("row", { name: /Bea/ });
+  await bea.getByRole("button", { name: "Enlazar login" }).waitFor();
+  assert.equal(await block.getByRole("button", { name: /Enlazar login|Retirar login/ }).count(), 1, "Ana ya tiene login y no se retira el suyo");
+  assert.equal(await bea.getByRole("button", { name: "Dar de baja" }).count(), 0, "sin vínculo no hay baja");
+  if (captures) await p.screenshot({ path: join(captures, "enlazar-antes.png"), fullPage: true });
+
+  // Un correo no vale: no se sigue y no se manda nada. Cancelar tampoco manda nada.
+  await bea.getByRole("button", { name: "Enlazar login" }).click();
+  let dialog = p.getByRole("dialog");
+  assert.equal(await dialog.getByLabel("Rol opcional").count(), 0, "un BFF sin L2 ignoraría el rol: no se ofrece");
+  await dialog.getByLabel(/UUID de Bea en el login/).fill("bea@ejemplo.test");
+  await dialog.getByRole("button", { name: "Seguir" }).click();
+  await dialog.getByRole("alert").getByText(/no es un UUID/).waitFor();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(state.posts.length, 0);
+
+  // Un UUID con mayúsculas y espacios: se normaliza, y la confirmación dice a quién y qué cuenta, abreviada.
+  state.write = route => { state.beaSub = BEA_SUB; return route.fulfill({ json: { orden: "enlazar", resultado: { id: BEA, created: true } } }); };
+  await bea.getByRole("button", { name: "Enlazar login" }).click();
+  dialog = p.getByRole("dialog");
+  await dialog.getByLabel(/UUID de Bea en el login/).fill(" " + BEA_SUB.toUpperCase() + " ");
+  await dialog.getByRole("button", { name: "Seguir" }).click();
+  const confirm = p.getByRole("dialog");
+  await confirm.getByText(/Enlazar el login de .* con Bea\. Quien entre con la cuenta 4b1c2d3e… del login entrará como Bea/).waitFor();
+  assert.ok(!(await confirm.textContent()).includes(BEA_SUB), "el sub sale abreviado");
+  if (captures) await p.screenshot({ path: join(captures, "enlazar-confirmar.png") });
+  await confirm.getByRole("button", { name: "Enlazar login" }).click();
+  await bea.getByRole("button", { name: "Retirar login" }).waitFor();
+  assert.match(await block.locator(".adm-status[role=status]").textContent(), /Login enlazado y registrado: Bea ya tiene login de/);
+  assert.deepEqual(state.posts, [{ orden: "enlazar", issuer: ISS, subject: BEA_SUB, plane_user_id: BEA, nombre: "Bea" }]);
+  assert.equal(await bea.getByRole("button", { name: "Dar de baja" }).count(), 1, "la fila nueva viene de la lista: ya tiene baja");
+
+  // El vínculo ya lo usa otra persona: frase clara y nada bloqueado.
+  state.beaSub = null;
+  state.write = route => route.fulfill({ status: 400, json: { error: { code: "identity_taken" } } });
+  await p.reload();
+  await bea.getByRole("button", { name: "Enlazar login" }).click();
+  await p.getByRole("dialog").getByLabel(/UUID de Bea/).fill(BEA_SUB);
+  await p.getByRole("dialog").getByRole("button", { name: "Seguir" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Enlazar login" }).click();
+  await block.getByText(/Esa cuenta del login ya está enlazada con otra persona/).waitFor();
+  await p.waitForFunction(() => document.querySelector("[data-accounts]").dataset.state === "ready");
+  assert.equal(await bea.getByRole("button", { name: "Enlazar login" }).isEnabled(), true, "una respuesta definitiva no bloquea");
+  assert.equal(await block.getByRole("button", { name: "Comprobar" }).count(), 0);
+
+  // Sin respuesta: no se sabe; solo lectura hasta «Comprobar», y no se puede repetir con la fila vieja.
+  state.write = route => route.abort("connectionreset");
+  await bea.getByRole("button", { name: "Enlazar login" }).click();
+  await p.getByRole("dialog").getByLabel(/UUID de Bea/).fill(BEA_SUB);
+  await p.getByRole("dialog").getByRole("button", { name: "Seguir" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Enlazar login" }).click();
+  await block.getByRole("button", { name: "Comprobar" }).waitFor();
+  assert.match(await block.locator(".adm-status[role=status]").textContent(), /No sé si se ha hecho.*Comprobar/s);
+  assert.equal(await block.getByRole("button", { name: /Enlazar login|Retirar login/ }).count(), 0);
+
+  // Retirar: su vuelta. Si el vínculo cambió entre la lectura y la orden, el BFF no borra (false) y se dice.
+  state.beaSub = BEA_SUB;
+  await block.getByRole("button", { name: "Comprobar" }).click();
+  state.write = route => route.fulfill({ json: { orden: "retirar", resultado: false } });
+  await bea.getByRole("button", { name: "Retirar login" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Retirar login" }).click();
+  await block.getByText(/No se ha retirado nada: ese login ya no estaba enlazado con Bea como se veía/).waitFor();
+  // 403 se dice tal cual.
+  await p.waitForFunction(() => document.querySelector("[data-accounts]").dataset.state === "ready");
+  state.write = route => route.fulfill({ status: 403, json: { error: { code: "forbidden" } } });
+  await bea.getByRole("button", { name: "Retirar login" }).click();
+  assert.match(await p.getByRole("dialog").textContent(), /Retirar el login de .* de Bea \(cuenta 4b1c2d3e…\)/);
+  await p.getByRole("dialog").getByRole("button", { name: "Retirar login" }).click();
+  await block.getByText(/no tienes permiso/).waitFor();
+  state.write = route => { state.beaSub = null; return route.fulfill({ json: { orden: "retirar", resultado: true } }); };
+  await bea.getByRole("button", { name: "Retirar login" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Retirar login" }).click();
+  await bea.getByRole("button", { name: "Enlazar login" }).waitFor();
+  assert.match(await block.locator(".adm-status[role=status]").textContent(), /Login retirado y registrado/);
+  assert.deepEqual(state.posts.at(-1), { orden: "retirar", issuer: ISS, subject: BEA_SUB, user_id: BEA, generation: GEN });
+  if (captures) await p.screenshot({ path: join(captures, "enlazar-despues.png"), fullPage: true });
+  assert.deepEqual(errors, []);
+
+  // Un BFF que no da la generación del vínculo: no se ofrece retirar (no comprobaría a quién se lo quita).
+  state.beaSub = BEA_SUB; state.beaGen = null;
+  await p.reload();
+  await bea.getByText(/Activa/).waitFor();
+  await p.waitForFunction(() => document.querySelector("[data-accounts]").dataset.state === "ready");
+  assert.equal(await bea.getByRole("button", { name: /Retirar login|Enlazar login/ }).count(), 0);
+
+  // Quien no administra no ve el botón: el BFF le niega la lista y la tabla no sale.
+  const other = await page(browser, { admin: false });
+  await other.p.goto(ORIGIN + "/equipo/#altas");
+  await other.p.locator("[data-accounts][data-state=error]").waitFor();
+  assert.equal(await other.p.getByRole("button", { name: /Enlazar login|Retirar login/ }).count(), 0);
+  assert.deepEqual(other.errors, []);
+});
+
+test("enlazar login con un BFF de L2 (#506): ofrece el rol opcional y lo manda con la orden", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const { p, state, errors } = await page(browser);
+  state.beaSub = null; state.mfa = true;
+  await p.goto(ORIGIN + "/equipo/#altas");
+  const block = p.locator("[data-accounts]"), bea = block.getByRole("row", { name: /Bea/ });
+  await bea.getByRole("button", { name: "Enlazar login" }).click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByLabel(/UUID de Bea en el login/).fill(BEA_SUB);
+  await dialog.getByLabel("Rol opcional").selectOption({ index: 1 });
+  const role = await dialog.getByLabel("Rol opcional").inputValue();
+  assert.ok(role, "hay un rol que elegir");
+  state.write = route => { state.beaSub = BEA_SUB; return route.fulfill({ json: { orden: "enlazar", resultado: { id: BEA, created: true } } }); };
+  await dialog.getByRole("button", { name: "Seguir" }).click();
+  await p.getByRole("dialog").getByText(/Se confirmará también el rol/).waitFor();
+  await p.getByRole("dialog").getByRole("button", { name: "Enlazar login" }).click();
+  await bea.getByRole("button", { name: "Retirar login" }).waitFor();
+  assert.deepEqual(state.posts, [{ orden: "enlazar", issuer: ISS, subject: BEA_SUB, plane_user_id: BEA, nombre: "Bea", role }]);
+  assert.deepEqual(errors, []);
+});
+
+for (const additive of [false, true]) test(`permisos (#256): registry picker and legacy scopes, additive session=${additive}`, { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  if (captures) await mkdir(captures, { recursive: true });
+  const { p, state, errors } = await page(browser, { additive });
+  await p.goto(ORIGIN + "/equipo/#permisos");
+  const perm = p.locator("[data-permisos]");
+  await perm.locator(".adm-perm-app").first().waitFor();
+  // Por rol: Paid.
+  await perm.getByLabel("Rol").selectOption("paid");
+  assert.equal(await perm.locator("#perm-rol-anuncios-editar").inputValue(), "some");
+  assert.equal(await perm.getByLabel("Concesionario Norte").first().isChecked(), true);
+  assert.equal(await perm.locator("#perm-rol-mcp-leer option").count(), 2, "el MCP no es por cliente: sí o no");
+  await perm.locator("#perm-rol-crm-leer").selectOption("all");
+  assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + NORTE).isChecked(), true);
+  assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + CL_NORTE).isChecked(), true);
+  assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + CL_ARCHIVED).count(), 0);
+  await perm.locator("#perm-rol-anuncios-editar-" + CL_SUR).check();
+  // De «Nada» a «Algunos clientes»: la lista sigue a la vista y deja marcar el primero (NO APTO de cx4 en c72c640).
+  await perm.locator("#perm-rol-crm-editar").selectOption("some");
+  assert.equal(await perm.locator("#perm-rol-crm-editar").inputValue(), "some");
+  await perm.locator("#perm-rol-crm-editar-" + CL_NORTE).check();
+  if (captures) await p.screenshot({ path: join(captures, "permisos-rol-1280-claro.png"), fullPage: true });
+  // Por persona: Bea, con rol Paid.
+  await perm.getByRole("button", { name: "Por persona" }).click();
+  await perm.getByLabel("Persona").selectOption(BEA);
+  await perm.getByText(/Bea · rol Paid/).waitFor();
+  const leer = perm.locator('[data-app="anuncios"] .adm-perm-cell').first();
+  await leer.getByText("Excepción").waitFor();
+  await perm.getByText(/Esta excepción no se entiende y ahora deniega/).waitFor();
+  const plane = perm.locator('[data-app="plane"] .adm-perm-cell').first();
+  await plane.getByText("Del rol").waitFor();
+  await perm.locator("#perm-persona-anuncios-leer").selectOption("inherit");
+  await perm.locator("#perm-persona-anuncios-borrar").selectOption("none");
+  await perm.locator("#perm-persona-mcp-leer").selectOption("none");
+  if (captures) await p.screenshot({ path: join(captures, "permisos-persona-1280-claro.png"), fullPage: true });
+  await perm.getByRole("button", { name: "Guardar 6 cambios" }).click();
+  await perm.getByText(/Guardado y registrado/).waitFor();
+  assert.deepEqual(state.permisos, { version: 4, changes: [
+    { kind: "rol", role: "paid", app: "anuncios", action: "editar", clients: [NORTE, CL_NORTE, CL_SUR] },
+    { kind: "rol", role: "paid", app: "crm", action: "leer", clients: "*" },
+    { kind: "rol", role: "paid", app: "crm", action: "editar", clients: [CL_NORTE] },
+    { kind: "persona", user_id: BEA, app: "anuncios", action: "leer", clients: null },
+    { kind: "persona", user_id: BEA, app: "anuncios", action: "borrar", clients: [] },
+    { kind: "persona", user_id: BEA, app: "mcp", action: "leer", clients: [] },
+  ] });
+  // Ana es propietaria: puede tocar lo suyo. Sus propios permisos se ofrecen editables.
+  await perm.getByLabel("Persona").selectOption(ME);
+  assert.equal(await perm.locator("#perm-persona-plane-leer").isDisabled(), false);
+  assert.deepEqual(errors, []);
+  if (captures) for (const [width, theme, mode] of [[390, "light", "rol"], [390, "light", "persona"], [1280, "dark", "persona"]]) {
+    const other = await page(browser, { width, theme });
+    await other.p.goto(ORIGIN + "/equipo/#permisos");
+    const block = other.p.locator("[data-permisos]");
+    await block.locator(".adm-perm-app").first().waitFor();
+    if (mode === "rol") await block.getByLabel("Rol").selectOption("paid");
+    else { await block.getByRole("button", { name: "Por persona" }).click(); await block.getByLabel("Persona").selectOption(BEA); }
+    await other.p.screenshot({ path: join(captures, `permisos-${mode}-${width}-${theme === "dark" ? "oscuro" : "claro"}.png`), fullPage: true });
+    await other.p.close();
+  }
+});
+
+for (const registryStatus of [403, 503]) for (const additive of [false, true])
+  test(`permisos: registry ${registryStatus} blocks editing with additive session=${additive}`, { skip: !browserModule }, async t => {
+    const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
+    t.after(() => browser.close());
+    const { p, errors } = await page(browser, { additive, registryStatus });
+    await p.goto(ORIGIN + "/equipo/#permisos");
+    const perm = p.locator("[data-permisos]");
+    await perm.getByText("El registro de clientes no está disponible ahora.", { exact: false }).waitFor();
+    assert.equal(await perm.locator(".adm-perm-grid").count(), 0);
+    assert.equal(await perm.getByText("Concesionario Norte").count(), 0);
+    assert.deepEqual(errors, []);
+  });
+
+test("Plane caído y nadie en OikSys (NO APTO de #655): error «No se ha podido consultar Plane» con Reintentar, no «Nadie»", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const { p, state, errors } = await page(browser, { width: 1440 });
+  state.people = [];
+  let calls = 0;
+  state.plane = route => { calls++; return route.fulfill({ status: 424, json: { error: { code: "plane_unavailable" } } }); };
+  await p.goto(ORIGIN + "/equipo/#personas");
+  const block = p.locator("[data-people]");
+  const box = block.locator(".ok-state.adm-error");
+  await box.waitFor();
+  assert.match(await box.textContent(), /No se ha podido consultar Plane/);
+  assert.equal(await block.getByText("Nadie en el directorio").count(), 0);
+  assert.equal(await block.locator("[data-people-load]").getAttribute("data-state"), "error");
+  state.plane = route => { calls++; return route.fulfill({ json: { schema_version: "oiksys-team.personas.v1", include_clients: false, plane: { people: [
+    { id: BEA, name: "Bea", role: "member", active: true }] } } }); };
+  await box.getByRole("button", { name: "Reintentar" }).click();
+  // Plane vuelve: la persona que solo está en Plane aparece (era la que «Nadie en el directorio» habría escondido).
+  await block.locator("[data-people-rows] tr[data-issue=solo_plane]").waitFor();
+  assert.equal(await box.count(), 0); assert.equal(calls, 2);
+  assert.deepEqual(errors, []);
+});
+
+test("Plane caído (Equipo sin 5xx): Personas enseña las de OikSys con una línea de error y «Reintentar»; lo demás sigue", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  if (captures) await mkdir(captures, { recursive: true });
+  const users = [{ id: ME, display_name: "Ana", role: "admin", is_guest: false }, { id: BEA, display_name: "Bea", role: "paid", is_guest: false }];
+  for (const width of [1440, 390]) {
+    const { p, state, errors } = await page(browser, { width });
+    state.people = users;
+    let calls = 0;
+    state.plane = route => { calls++; return route.fulfill({ status: 424, json: { error: { code: "plane_unavailable" } } }); };
+    await p.goto(ORIGIN + "/equipo/#personas");
+    const block = p.locator("[data-people]"), line = block.locator(".ok-alert.is-bad");
+    await line.waitFor();
+    assert.match(await line.textContent(), /Plane no está disponible ahora: se muestran solo las personas de (OikSys|\{marca\})/);
+    assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "las de OikSys siguen a la vista");
+    assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /No disponible/);
+    assert.equal(await block.locator("[data-people-note]").isHidden(), true, "una sola frase: la de la línea");
+    assert.equal(await block.locator("[data-people-load]").getAttribute("data-state"), "ready");
+    if (captures) await p.screenshot({ path: join(captures, `personas-plane-caido-${width}.png`), fullPage: width === 390 });
+
+    // Reintentar sin quitar lo que se ve: vuelve a pedir; si Plane sigue caído, la línea sigue, sin duplicarse.
+    await line.getByRole("button", { name: "Reintentar" }).click();
+    await p.waitForFunction(() => document.querySelectorAll("[data-plane-down]").length === 1 && !document.querySelector("[data-plane-down] button").disabled);
+    assert.equal(calls, 2); assert.equal(await block.locator("[data-people-rows] tr").count(), 2);
+
+    // Plane vuelve: la línea se va y se cruzan las dos listas.
+    state.plane = route => route.fulfill({ json: { schema_version: "oiksys-team.personas.v1", include_clients: false, plane: { people: [
+      { id: ME, name: "Ana", role: "admin", active: true }, { id: BEA, name: "Bea", role: "member", active: true }] } } });
+    await line.getByRole("button", { name: "Reintentar" }).click();
+    await line.waitFor({ state: "detached" });
+    assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "sin filas repetidas");
+    assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /Miembro/);
+
+    // Lo que no depende de Plane (Roles y secciones, Registro) sigue funcionando con Plane caído.
+    state.plane = route => route.abort("connectionrefused");
+    await p.getByRole("tab", { name: "Roles y secciones" }).click();
+    await p.locator("[data-access]").getByText(/tienen el acceso fijo aquí/).waitFor();
+    await p.getByRole("tab", { name: "Registro" }).click();
+    await p.locator("[data-audit]").getByText("Ana cambió el rol de Bea: sin rol → Administrador").waitFor();
+    await p.getByRole("tab", { name: "Permisos" }).click();
+    await p.locator("[data-permisos] .adm-perm-app").first().waitFor();
+    assert.deepEqual(errors, []);
+  }
+});
+
+test("lectura de Jev (#634): avisos, interruptores, gasto y techos; sin datos recientes no hay cifras", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  if (captures) await mkdir(captures, { recursive: true });
+  const { p, state, errors } = await page(browser, { width: 1440 });
+  await p.goto(ORIGIN + "/equipo/#jev");
+  const jev = p.locator("[data-jev]");
+  await jev.locator(".jev-table").first().waitFor();
+  assert.equal(await p.getByRole("tab", { name: "Lectura de Jev" }).getAttribute("aria-selected"), "true");
+  const avisos = await jev.locator(".jev-aviso").allTextContents();
+  assert.match(avisos[0], /sin presupuesto en 2 de 8 clientes \(budget_exhausted\)/);
+  assert.ok(avisos.some(a => /«Fotogramas de los vídeos» está agotado: 1,00 USD de 1,00 USD/.test(a)), avisos.join(" | "));
+  assert.ok(avisos.some(a => /«Lectura visual, este mes» está casi agotado: quedan 2,40 USD/.test(a)), avisos.join(" | "));
+  assert.match(await jev.getByRole("row", { name: /Mensual general/ }).textContent(), /6,42 USD.*38,00 USD.*31,58 USD.*17 %/);
+  assert.match(await jev.textContent(), /no se suben desde aquí/);
+  assert.match(await jev.textContent(), /Ajustes leídos del panel\./);
+  if (captures) await p.screenshot({ path: join(captures, "jev-1440-claro.png"), fullPage: true });
+  // Sin imágenes no hay fotogramas: la casilla se apaga. Se guarda solo lo que cambia, con la versión leída.
+  const imagenes = jev.getByLabel("Imágenes de los anuncios"), fotogramas = jev.getByLabel("Fotogramas de los vídeos");
+  assert.equal(await fotogramas.isDisabled(), false);
+  await imagenes.uncheck();
+  assert.equal(await fotogramas.isDisabled(), true);
+  await jev.getByRole("button", { name: "Guardar" }).click();
+  await jev.getByText("Guardado. Vale desde la pasada siguiente.").waitFor();
+  assert.deepEqual(state.config, { version: 1, values: { "jev.imagenes": false } });
+  assert.deepEqual(errors, []);
+  for (const [width, theme, viejo] of [[390, "light", false], [1440, "dark", false], [390, "dark", false], [1440, "light", true]]) {
+    const other = await page(browser, { width, theme });
+    other.state.jevViejo = viejo;
+    await other.p.goto(ORIGIN + "/equipo/#jev");
+    const block = other.p.locator("[data-jev]");
+    if (viejo) {
+      await block.getByText("Sin datos recientes del productor").waitFor();
+      assert.equal(await block.locator(".jev-table").count(), 0, "nunca cifras viejas");
+      assert.match(await block.textContent(), /hace más de 26 horas/);
+    } else await block.locator(".jev-table").first().waitFor();
+    if (width === 390) {
+      // Las tablas se desplazan en su caja: la página no.
+      assert.equal(await other.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }
+    if (captures) await other.p.screenshot({ path: join(captures, `jev-${viejo ? "sin-datos-" : ""}${width}-${theme === "dark" ? "oscuro" : "claro"}.png`), fullPage: true });
+    assert.deepEqual(other.errors, []);
+    await other.p.close();
+  }
+  // Quien no administra: el BFF le da 403 y la sección no enseña nada.
+  const visitor = await page(browser, { admin: false });
+  await visitor.p.goto(ORIGIN + "/equipo/#jev");
+  await visitor.p.waitForTimeout(500);
+  assert.equal(await visitor.p.locator("[data-jev] .jev-table").count(), 0);
+  await visitor.p.close();
+});
+
+
+test("permisos: asigna y revoca el uso de una herramienta en la pantalla actual", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const { p, state, errors } = await page(browser); state.herramientas = true;
+  await p.goto(ORIGIN + "/equipo/#permisos");
+  const perm = p.locator("[data-permisos]");
+  await perm.getByLabel("Rol").selectOption("paid");
+  const rol = perm.locator("#perm-rol-herramienta-11111111-1111-4111-8111-111111111111");
+  assert.equal(await rol.inputValue(), "yes"); await rol.selectOption("no");
+  await perm.getByRole("button", { name: "Por persona" }).click();
+  await perm.getByLabel("Persona").selectOption(BEA);
+  await perm.getByRole("heading", { name: "Herramientas" }).waitFor();
+  const persona = perm.locator("#perm-persona-herramienta-11111111-1111-4111-8111-111111111111");
+  assert.equal(await persona.inputValue(), "inherit"); await persona.selectOption("yes");
+  await perm.getByRole("button", { name: "Guardar 2 cambios" }).click();
+  await perm.getByText(/Guardado y registrado/).waitFor();
+  assert.deepEqual(state.permisos, { version:4, changes:[
+    { kind:"rol", role:"paid", herramienta:"11111111-1111-4111-8111-111111111111", action:"usar", permitido:null },
+    { kind:"persona", user_id:BEA, herramienta:"11111111-1111-4111-8111-111111111111", action:"usar", permitido:true },
+  ] });
+  assert.deepEqual(errors, []);
+});
+
+test('baja: Plane pendiente queda visible y se reintenta con confirmación', { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
+  const { p, state, errors } = await page(browser);
+  state.planeResult = 'rechazada';
+  state.people = [{ id: BEA, display_name: 'Bea', role: 'paid', is_guest: false }];
+  state.write = route => { state.bea = 'disabled'; return route.fulfill({ json: { orden: 'desactivar', resultado: true } }); };
+  await p.goto(ORIGIN + '/equipo/#altas');
+  const block = p.locator('[data-accounts]');
+  await block.getByRole('button', { name: 'Dar de baja' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Dar de baja' }).click();
+  await block.getByText(/Plane queda pendiente/).first().waitFor();
+  assert.equal(state.bea, 'disabled');
+  await p.getByRole('tab', { name: 'Personas' }).click();
+  const row = p.locator('[data-people]').getByRole('row', { name: /Bea/ });
+  await row.getByText(/Plane queda pendiente/).waitFor();
+  await row.getByRole('button', { name: 'Reintentar' }).click();
+  assert.equal(await p.getByRole('tab', { name: 'Altas y bajas' }).getAttribute('aria-selected'), 'true');
+  state.planeResult = 'hecha';
+  await block.getByRole('button', { name: 'Reintentar' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Reintentar' }).click();
+  await block.getByText(/comprobada en Plane/).first().waitFor();
+  assert.deepEqual(errors, []);
+});
+
+
+test("reactivación durante la baja: Personas guía la recuperación y permite comprobarla", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
+  const { p, state, errors } = await page(browser);
+  state.people = [{ id: BEA, display_name: "Bea", role: "paid", is_guest: false }];
+  state.bajas = [{ id: "99999999-9999-4999-8999-999999999999", persona: BEA, actor: ME, estado: "reactivada", resultado: "recuperar_plane" }];
+  await p.goto(ORIGIN + "/equipo/");
+  await p.getByRole("tab", { name: "Personas" }).click();
+  const row = p.locator("[data-people]").getByRole("row", { name: /Bea/ });
+  await row.getByText(/recupera su membresía en Plane/).waitFor();
+  assert.equal(await row.getByRole("link", { name: "Recuperar en Plane" }).getAttribute("href"), "https://plane.oiksys.example/");
+  await row.getByRole("button", { name: "Comprobar recuperación" }).click();
+  const accounts = p.locator("[data-accounts]");
+  await accounts.getByRole("button", { name: "Comprobar" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Comprobar" }).click();
+  await accounts.getByText(/Recuperación de Plane comprobada/).first().waitFor();
+  assert.equal(state.lastBajaOperation, "recuperada");
+  assert.deepEqual(errors, []);
+});
+
+
+test("lectura posterior pendiente: Personas no oculta la comprobación de la baja ya enviada", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
+  const { p, state, errors } = await page(browser);
+  state.people = [{ id: BEA, display_name: "Bea", role: "paid", is_guest: false }];
+  state.bajas = [{ id: "99999999-9999-4999-8999-999999999999", persona: BEA, actor: ME, estado: "verificar_bff", resultado: "deactivated" }];
+  await p.goto(ORIGIN + "/equipo/");
+  await p.getByRole("tab", { name: "Personas" }).click();
+  const row = p.locator("[data-people]").getByRole("row", { name: /Bea/ });
+  await row.getByText(/falta comprobar el estado de la persona/).waitFor();
+  await row.getByRole("button", { name: "Reintentar" }).click();
+  await p.locator("[data-accounts]").getByRole("button", { name: "Comprobar" }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+
+test("recuperación pendiente no bloquea otra baja y ambas permanecen visibles", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
+  const { p, state, errors } = await page(browser);
+  state.people = [{ id: BEA, display_name: "Bea", role: "paid", is_guest: false }];
+  state.bajas = [{ id: "99999999-9999-4999-8999-999999999999", persona: BEA, actor: ME, estado: "reactivada", resultado: "recuperar_plane" }];
+  state.planeResult = "rechazada";
+  state.write = route => { state.bea = "disabled"; return route.fulfill({ json: { orden: "desactivar", resultado: true } }); };
+  await p.goto(ORIGIN + "/equipo/#altas");
+  const accounts = p.locator("[data-accounts]");
+  await accounts.getByRole("button", { name: "Dar de baja" }).click();
+  await p.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
+  await accounts.getByText(/Plane queda pendiente/).first().waitFor();
+  assert.deepEqual(state.bajas.map(row => row.estado), ["reactivada", "rechazada"]);
+  await p.getByRole("tab", { name: "Personas" }).click();
+  const row = p.locator("[data-people]").getByRole("row", { name: /Bea/ });
+  await row.getByText(/recupera su membresía en Plane/).waitFor();
+  await row.getByText(/Plane queda pendiente/).waitFor();
+  assert.deepEqual(errors, []);
+});

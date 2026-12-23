@@ -1,0 +1,39 @@
+{
+ "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000002/readings?period=last_30_days",
+ "body": {
+  "schema": "oiksys-ads.readings.v1",
+  "client_id": "5e0c0000-0000-4000-8000-000000000002",
+  "periods": [
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000021",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Europe/Madrid"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000022",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Europe/Madrid"
+   }
+  ],
+  "jev": {
+   "run_id": "5e0e0000-0000-4000-8000-000000000002",
+   "status": "ok",
+   "slot": "2026-10-25T05:00:00Z",
+   "doubt_threshold": "0.55",
+   "missing_reason": "stale_run"
+  },
+  "review": {
+   "count": 0,
+   "items": []
+  },
+  "readers": []
+ }
+}

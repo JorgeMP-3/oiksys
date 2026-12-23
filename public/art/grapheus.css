@@ -1,0 +1,27 @@
+/* Grapheus: estilos propios de su ilustración, siempre bajo .art-grapheus. Mesas de trabajo en
+   blanco sobre el lienzo; el amarillo, para la selección, la aprobación y el botón de cada pieza. */
+.art-grapheus .gr-board { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
+.art-grapheus .gr-sky-top { stop-color: var(--bg-soft); }
+.art-grapheus .gr-sky-low { stop-color: var(--line); }
+.art-grapheus .gr-sun { fill: var(--yellow-20); }
+.art-grapheus .gr-ground { fill: var(--ink); opacity: 0.12; }
+.art-grapheus .gr-car { fill: var(--ink); }
+.art-grapheus .gr-glass { fill: var(--muted); }
+.art-grapheus .gr-hub { fill: var(--line-strong); }
+.art-grapheus .gr-head { fill: var(--ink); }
+.art-grapheus .gr-sub { fill: var(--line-strong); }
+.art-grapheus .gr-cta { fill: var(--yellow); }
+.art-grapheus .gr-logo { fill: var(--line-strong); }
+
+/* Selección de la maestra y su aprobación. */
+.art-grapheus .gr-sel { fill: none; stroke: var(--yellow); stroke-width: 1.5; stroke-dasharray: 100 100; }
+.art-grapheus .gr-handle { fill: var(--surface); stroke: var(--yellow); stroke-width: 1.4; }
+.art-grapheus .gr-pill { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
+
+/* El paso de la maestra a los formatos. */
+.art-grapheus .gr-node { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
+.art-grapheus .gr-label { font-weight: 500; }
+.art-grapheus .gr-light { fill: var(--yellow); }
+/* En oscuro, el amarillo translúcido sobre gris sale oliva: el sol va en amarillo pleno, más suave. */
+:root[data-theme="dark"] .art-grapheus .gr-sun { fill: var(--yellow); opacity: 0.7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .art-grapheus .gr-sun { fill: var(--yellow); opacity: 0.7; } }

@@ -1,0 +1,107 @@
+// The four palettes of the new frame (/_frame/v1/tokens.css, #945): every palette defines every colour token,
+// and the pairs the components actually paint reach WCAG 2.2 AA (4.5:1 for text, 3:1 for controls and focus).
+import assert from "node:assert/strict";
+import { readFile, access } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import test from "node:test";
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), "../public/_frame/v1");
+const css = await readFile(join(dir, "tokens.css"), "utf8");
+const pre = await readFile(join(dir, "pre.js"), "utf8");
+const frameCss = await readFile(join(dir, "frame.css"), "utf8");
+
+function block(selector) {
+  const at = css.indexOf(`${selector} {`);
+  assert.notEqual(at, -1, `falta el bloque ${selector}`);
+  const body = css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at));
+  return Object.fromEntries([...body.matchAll(/(--ok-[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+}
+
+// The themes are whatever tokens.css defines: a new theme enters these checks without touching the test.
+const THEMES = [...new Set([...css.matchAll(/data-ok-theme="([a-z]+)"/g)].map((m) => m[1]))];
+const light = Object.fromEntries(THEMES.map((theme) => [theme, block(`:root[data-ok-theme="${theme}"]`)]));
+const oiksys = light.oiksys;
+const PALETTES = Object.fromEntries(THEMES.flatMap((theme) => [
+  [`${theme} claro`, light[theme]],
+  [`${theme} oscuro`, { ...light[theme], ...block(`:root[data-ok-theme="${theme}"][data-ok-mode="dark"]`) }],
+]));
+const isColour = (v) => /^#[0-9a-f]{6}$/i.test(v);
+const COLOURS = Object.keys(oiksys).filter((k) => isColour(oiksys[k]));
+
+const channel = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const luminance = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.2126 * channel(((n >> 16) & 255) / 255) + 0.7152 * channel(((n >> 8) & 255) / 255) + 0.0722 * channel((n & 255) / 255);
+};
+export const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+// [foreground, background, minimum]
+const PAIRS = [
+  ...["--ok-bg", "--ok-surface", "--ok-surface-2", "--ok-raised"].flatMap((bg) => [
+    ["--ok-fg", bg, 4.5], ["--ok-fg-2", bg, 4.5], ["--ok-fg-3", bg, 4.5], ["--ok-link", bg, 4.5],
+    ["--ok-good", bg, 4.5], ["--ok-bad", bg, 4.5], ["--ok-warn", bg, 4.5], ["--ok-info", bg, 4.5],
+    ["--ok-line-strong", bg, 3], ["--ok-focus", bg, 3],
+  ]),
+  ["--ok-on-accent", "--ok-accent", 4.5],
+  ["--ok-on-accent-soft", "--ok-accent-soft", 4.5],
+  ["--ok-fg", "--ok-marker", 4.5],
+  ["--ok-on-hero", "--ok-hero", 4.5],
+  ["--ok-on-hero-marker", "--ok-hero-marker", 4.5],
+  ["--ok-on-action", "--ok-action", 4.5],
+  ["--ok-on-action", "--ok-action-hover", 4.5],
+  ["--ok-action-mark", "--ok-action", 3],
+  ["--ok-action", "--ok-surface", 3],
+  ["--ok-good", "--ok-good-soft", 4.5],
+  ["--ok-bad", "--ok-bad-soft", 4.5],
+  ["--ok-warn", "--ok-warn-soft", 4.5],
+  ["--ok-info", "--ok-info-soft", 4.5],
+];
+
+test("las cuatro paletas definen los mismos colores", () => {
+  assert.ok(COLOURS.length >= 28, `solo ${COLOURS.length} colores`);
+  for (const [name, palette] of Object.entries(PALETTES)) {
+    for (const token of COLOURS) assert.ok(isColour(palette[token] ?? ""), `${name}: ${token} = ${palette[token]}`);
+  }
+  // Un tema entero cambia la letra y la forma; el modo oscuro solo cambia colores.
+  assert.ok(THEMES.includes("oiksys") && THEMES.includes("ejemplo"), THEMES.join());
+  for (const theme of THEMES) {
+    for (const token of Object.keys(oiksys)) assert.ok(token in light[theme], `${theme} no define ${token}`);
+    for (const token of Object.keys(block(`:root[data-ok-theme="${theme}"][data-ok-mode="dark"]`))) assert.ok(COLOURS.includes(token) || token.startsWith("--ok-shadow"), `${theme} oscuro cambia ${token}`);
+  }
+  // The card shadows are composed in a shadow list with an outline (frame.css): `none` there voids the whole
+  // declaration, so «no depth» is a zero transparent shadow in every palette, and on paper.
+  for (const [name, palette] of Object.entries(PALETTES)) for (const token of ["--ok-shadow-1", "--ok-shadow-2"]) assert.notEqual(palette[token], "none", `${name}: ${token}`);
+  for (const sheet of [css, frameCss]) assert.doesNotMatch(sheet, /--ok-shadow-[12]:\s*none/);
+  // pre.js acepta los mismos temas que define tokens.css.
+  assert.deepEqual(JSON.parse(pre.match(/const THEMES = (\[[^\]]+\]);/)[1]).sort(), [...THEMES].sort());
+});
+
+test("los pares que se pintan llegan a AA en las cuatro paletas", () => {
+  const fallos = [];
+  for (const [name, palette] of Object.entries(PALETTES)) {
+    for (const [fg, bg, min] of PAIRS) {
+      const ratio = contrast(palette[fg], palette[bg]);
+      if (ratio < min) fallos.push(`${name}: ${fg} ${palette[fg]} sobre ${bg} ${palette[bg]} = ${ratio.toFixed(2)} (< ${min})`);
+    }
+  }
+  assert.deepEqual(fallos, []);
+});
+
+test("sin tema ni modo se ve oiksys claro, y sin tema en oscuro, oiksys oscuro", () => {
+  assert.match(css, /:root,\n:root\[data-ok-theme="oiksys"\] \{/);
+  assert.match(css, /:root:not\(\[data-ok-theme\]\)\[data-ok-mode="dark"\],\n:root\[data-ok-theme="oiksys"\]\[data-ok-mode="dark"\] \{/);
+});
+
+test("las fuentes que enlaza existen y son del mismo origen", async () => {
+  const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
+  assert.equal(urls.length, 3);
+  for (const url of urls) {
+    assert.doesNotMatch(url, /^(?:https?:)?\/\//, url);
+    await access(url.startsWith("/") ? join(dir, "../..", url) : join(dir, url));
+  }
+  assert.doesNotMatch(css, /@import/);
+});

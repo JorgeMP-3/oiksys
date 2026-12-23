@@ -1,0 +1,27 @@
+// CSP reports (oiksys.csp-informes.v1, #782): the page a report is counted under. With the new frame the screens
+// live under /next/: each is counted by its own name, never with an identifier in it.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { paginaDeInforme } from "../src/csp-informes.mjs";
+import PAGES from "../public/_frame/v1/pages.js";
+
+test("un informe de una página del marco nuevo se cuenta en esa página; nunca con un identificador", () => {
+  // Every page of the frame is its own bucket, with or without the final slash or a file name.
+  for (const path of Object.values(PAGES)) {
+    assert.equal(paginaDeInforme(path), path, path);
+    if (path !== "/next/") assert.equal(paginaDeInforme(path.slice(0, -1)), path, path);
+  }
+  assert.equal(paginaDeInforme("/next/planificador/"), "/next/planificador/");
+  assert.equal(paginaDeInforme("/next"), "/next/");
+  // A page nested under another is not counted under its parent.
+  assert.equal(paginaDeInforme("/next/conectar/plane/"), "/next/conectar/plane/");
+  assert.equal(paginaDeInforme("/next/guias/movil/"), "/next/guias/movil/");
+  // The page of one client: the list, without the client.
+  assert.equal(paginaDeInforme("/next/clientes/cl_9f2c1e/"), "/next/clientes/");
+  assert.equal(paginaDeInforme("/next/clientes/ana.ruiz@example.test"), "/next/clientes/");
+  // Something under /next/ that is no page: one bucket, with nothing of the address in it.
+  for (const path of ["/next/usuario-privado/", "/next/planificadorx/", "/next/x/planificador/", "/next//"]) assert.equal(paginaDeInforme(path), "/next/[otra]/", path);
+  // Today's pages, as before.
+  assert.deepEqual(["/", "/aplicaciones/usuario-privado", "/guias/", "/usuario-privado/x", "/nextx/planificador/", "/anuncios/app/clientes/7"].map(paginaDeInforme),
+    ["/", "/aplicaciones/", "/guias/", "/[otra]/", "/[otra]/", "/anuncios/"]);
+});

@@ -1,0 +1,1741 @@
+import { personCache } from "./person-cache.mjs";
+import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { conditionalEtag } from "./conditional-etag.mjs";
+import { WhatsAppBindings } from './whatsapp-bindings.mjs';
+import { createWhatsAppDelegationService } from './whatsapp-delegation-service.mjs';
+import { visibleClients, searchAdapters, search, SEARCH_SOURCES } from "./search.mjs";
+import { searchRateLimit } from "./search-rate-limit.mjs";
+import { createSalidaService } from "./eventos-salida.mjs";
+import { probePerson } from './identity/sonda.mjs';
+import { colectorCsp } from "./csp-informes.mjs";
+import { Webs, requestHost, VISTA_HOST } from "./webs.mjs";
+import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { join, extname, posix, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { SessionStore, equalSecret, randomToken, safeNext } from "./session-store.mjs";
+import { frameRoute, frameDefaultLocation } from "./frame-entry.mjs";
+import { RoleStore, UUID } from "./roles.mjs";
+import { SettingsStore } from "./ajustes.mjs";
+import { Invitations, InvitationError } from "./invitaciones.mjs";
+import { AdoptedResends, AdoptedResendError } from "./adopted-resends.mjs";
+import { MfaSync } from "./mfa-sync.mjs";
+import { OAuthClient, OAuthError, ISSUER, PUBLIC_ORIGIN, CALLBACK, RESOURCE, loginScope, APPROVAL_SCOPE } from "./oauth-client.mjs";
+import { peticion as cajaRequest } from '../public/herramientas/rele.js';
+import { handleProfile } from "./profile.mjs";
+import { loadConfig } from "./config.mjs";
+import { Membership } from "./membership.mjs";
+import { sectionParams } from "./sections.mjs";
+import { approvalRequest, approvalResponse } from "./format-approvals.mjs";
+import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
+import { NOMBRES, carpeta, nombreVisible } from "./marca.mjs";
+import { existsSync } from "node:fs";
+import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
+import { IDENTITY_MODULES } from './identity/jwt.mjs';
+import { connect, ready } from "./db.mjs";
+import { OidcError } from "./auth-oidc/client.mjs";
+import { startLogin, finishLogin } from "./auth-oidc/flow.mjs";
+import { IdentityMap, IdentityError } from "./auth-oidc/identity-map.mjs";
+import { wanted as wantedPlaneLinks, diff as diffPlaneLinks, apply as applyPlaneLinks } from "./plane-oidc-link.mjs";
+import { auditLog, auditQuery } from "./registro.mjs";
+import { emergencyPerson, redeem } from "./auth-oidc/emergencia.mjs";
+import { ClientRegistry, RegistryError, registryService } from "./clientes.mjs";
+import { AccessStore, currentActor, currentPerson } from "./acceso.mjs";
+import { ViewsStore, forgetPerson } from "./views.mjs";
+import { PermisosStore, authenticatedService, createPermisosService } from "./permisos.mjs";
+import { disponibles, catalogoEmpaquetado, leerCatalogo } from "./capacidades.mjs";
+import { myPermissions } from "./my-permissions.mjs";
+import { myPieces } from "./my-pieces.mjs";
+import { myClients } from "./my-clients.mjs";
+import { createPersonalTokens } from "./personal-tokens.mjs";
+import { administrators } from "./administrators.mjs";
+import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
+import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
+import { consentHandoffAssertion } from "./mcp-consent-handoff.mjs";
+import { createConsentBindingService } from "./mcp-consent-service.mjs";
+import { createMcpPersonService } from "./identity/mcp-person.mjs";
+import { createDirectorioService } from "./directorio.mjs";
+import { JevStore, createJevService } from "./jev.mjs";
+import { EventosStore, createEventosService } from "./eventos.mjs";
+import { CSP_FICHERO, OPEN_FONT, RegistroHerramientas, catalogoDeCaja, configDeCaja, conGuarda, documentoAdmisible, cspHerramienta, cspPagina, paginaHerramienta, puedeUsar } from "./herramientas.mjs";
+import { INSTALLATION } from "./installation.mjs";
+import { TeamActions } from "./team-actions.mjs";
+
+const COOKIE = "__Host-nexo", FLOW = "__Host-nexo-flow", MCP_FLOW = "__Host-mcp-connect", OIDC = "oidc";
+function cookie(name, value, age) { return `${name}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`; }
+function cookies(req) {
+  const values = new Map();
+  for (const part of (req.headers.cookie ?? "").split(";")) {
+    const at = part.indexOf("="), key = part.slice(0, at).trim(), value = part.slice(at + 1);
+    if (at > 0) values.set(key, values.has(key) ? null : value);
+  }
+  return values;
+}
+// What reaches the log of an unexpected failure: where, and the error's name and code. Never its message, the
+// request or a person (a message may carry a URL or a value).
+export function reportUnexpected(where, error, log = console.error) {
+  log(`BFF unexpected ${where}: ${String(error?.name ?? "Error").slice(0, 60)}${error?.code ? " " + String(error.code).slice(0, 60) : ""}`);
+}
+// Last resort of the process: an error nobody caught is logged and the BFF keeps serving the other requests.
+// A rejected promise nobody awaited is logged and the process goes on. After an uncaught exception the process state
+// is unknown: log the same line and exit non-zero, so Docker starts a clean one.
+export function installLastResort(target = process, log = console.error, exit = code => process.exit(code)) {
+  target.on("unhandledRejection", error => reportUnexpected("rejection", error, log));
+  target.on("uncaughtException", error => { reportUnexpected("exception", error, log); exit(1); });
+}
+function json(res, status, body) { res.writeHead(status, { "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(body)); }
+async function requestBody(req, limit = 16384) {
+  let size = 0; const chunks = [];
+  for await (const chunk of req) { size += chunk.length; if (size > limit) throw new OAuthError(413, "body_too_large"); chunks.push(chunk); }
+  if (!size) return null;
+  if (!req.headers["content-type"]?.startsWith("application/json")) throw new OAuthError(415, "json_required");
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new OAuthError(400, "invalid_json"); }
+}
+export function nativeIdentity(value, workspace) {
+  if (value?.schema_version !== "nexo-me.v1" || !UUID.test(value.user?.id ?? "")
+      || value.workspace?.slug !== workspace || ![5, 10, 15, 20].includes(value.workspace.role)) throw new OAuthError(503, "identity_unavailable");
+  return { id: value.user.id, display_name: typeof value.user.display_name === "string" ? value.user.display_name : "",
+    plane_role: value.workspace.role, is_guest: value.workspace.role === 5,
+    projects: (Array.isArray(value.projects) ? value.projects : []).filter(p => UUID.test(p.id ?? "")).map(p => ({ id: p.id, name: String(p.name ?? ""), identifier: String(p.identifier ?? ""), role: p.role })) };
+}
+// Lecturas del Inicio: las ve quien ve Inicio. Los avisos de un departamento, solo si el rol lo ve.
+const HOME = ["today", "inbox", "notifications", "notices", "plan"];
+const PLAN_SOURCE_AREA = {hoy:"hoy", "hoy-jev":"jev", paid:"ofertas", recepcion:"recepcion"};
+// Jev is not asked for (#1396): Plane switched its source off in r1063 (ANALYSIS_NEXO_HOY_JEV_ENABLED=0), so asking only
+// brought back «Jev no responde ahora». Jev's alerts reach Inicio from Anuncios.
+export function planAreas(canSee) { return ["hoy", ...(canSee("paid") ? ["ofertas"] : []), "recepcion"]; }
+function checkedPlan(value, workspace, areas) {
+  if(value?.schema_version!=="nexo-plan.v1" || value.workspace_slug!==workspace
+      || !["available","partial","unavailable"].includes(value.state)
+      || !Array.isArray(value.items) || value.items.length>7 || !Array.isArray(value.areas)
+      || value.areas.join(",")!==areas.join(",") || !value.sources || typeof value.sources!=="object"
+      || Object.keys(value.sources).some(area=>!areas.includes(area))
+      || value.items.some((item,index)=>item.rank!==index+1 || !areas.includes(PLAN_SOURCE_AREA[item.source?.section])))
+    throw new OAuthError(503,"section_unavailable");
+  return value;
+}
+const NOTICE_DEPARTMENT = { to_review: "studio", ready_to_publish: "paid", alerts: "paid", offer_alerts: "paid" };
+export function noticesFor(value, canSee) {
+  const out = { ...value };
+  for (const [key, department] of Object.entries(NOTICE_DEPARTMENT)) if (!canSee(department)) delete out[key];
+  return out;
+}
+// Una sola app (#96): sin sesión solo se sirve la entrada y lo que se puede ver sin datos (código,
+// estilos, imágenes, fuentes y el manifiesto). Las páginas llevan a la entrada recordando cuál se pidió;
+// lo demás, y siempre lo de guias/ (vídeos y su índice), responde 401. Con sesión, lo de guias/ va con
+// caché privada para que ninguna caché compartida lo entregue a quien no ha entrado.
+const ENTRY_ASSET = /\.(?:css|js|svg|png|webp|woff2|ttf|webmanifest)$/, TEAM_DATA = /^\/guias\//;
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
+  ".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8", ".webmanifest": "application/manifest+json" };
+export const portalHost = host => Boolean(host && (host === INSTALLATION.host || /^(?:localhost|127\.0\.0\.1)(?::[0-9]+)?$/.test(host)));
+function portalHeaders(res) {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Content-Security-Policy", CSP);
+  res.setHeader("Reporting-Endpoints", REPORTING_ENDPOINTS);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+}
+
+// Lease del refresco: mayor que el plazo de la petición de tokens (20 s) para que no lo herede otro a mitad.
+export const REFRESH_LEASE = 30_000;
+const pause = ms => new Promise(done => setTimeout(done, ms));
+// Solo un refresh que no llegó a salir se puede repetir: 503 y la sesión se queda. Si el AS lo rechazó
+// o su resultado es incierto (5xx, plazo, conexión cortada), el refresh pudo gastarse: 401, sin reintento.
+const unsent = error => error instanceof OAuthError && error.code === "upstream_unreachable";
+
+export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogo = catalogoEmpaquetado, permisoHerramienta, setTimer = setInterval, clearTimer = clearInterval, timingLog } = {}) {
+  // Con dist/oiksys y dist/nexo (buildAll), cada petición sirve la del nombre visible (oiksys#10).
+  // Un dist de una sola salida se sirve tal cual.
+  const branded = NOMBRES.every(nombre => existsSync(join(config.dist, carpeta(nombre))));
+  // Cada salida se recorre desde su raíz: las reglas de guias/ y api/ son relativas a ella.
+  const assets = branded ? new Map(NOMBRES.flatMap(nombre => [...publicAssets(join(config.dist, carpeta(nombre)))]))
+    : publicAssets(config.dist);
+  const nombre = nombreVisible({ fetchImpl, now });
+  const distRoot = async () => branded ? join(config.dist, carpeta(await nombre())) : config.dist;
+  // Todo el estado vive en Postgres: dos instancias con la misma clave comparten sesiones, CSRF y flows.
+  const cspInformes = colectorCsp(now);
+  const allowSearch = searchRateLimit(now);
+  const timingContext = new AsyncLocalStorage();
+  const cache = personCache({ ttl: config.personCacheTtl ?? 0, now });
+  const homeTimes = homeTiming({ enabled: config.homeTiming === true, now, ...(timingLog ? { log: timingLog } : {}) });
+  const timed = async (name, operation) => {
+    const timing = timingContext.getStore();
+    if (!timing) return operation();
+    const start = performance.now();
+    try { return await operation(); }
+    finally {
+      const duration = performance.now() - start;
+      timing.entries.push(`${name};dur=${duration.toFixed(2)}`);
+      if (name === "plane") timing.plane = (timing.plane ?? 0) + duration;
+    }
+  };
+  const instrumentDb = source => ({
+    ...source,
+    query: (...args) => timed("oiksys-db", () => source.query(...args)),
+    run: (...args) => timed("oiksys-db", () => source.run(...args)),
+    tx: callback => source.tx(tx => callback(instrumentDb(tx)))
+  });
+  const db = instrumentDb(injected ?? connect(config.database));
+  const membership = new Membership(db, config.membershipMode ?? '0');
+  const membershipReady = membership.prepare().then(() => true, () => false);
+  const store = new SessionStore({ db, key: config.key, now });
+  const personalTokens = createPersonalTokens(db, now);
+  const settings = new SettingsStore(db, config.matrix, now);
+  const roles = new RoleStore(db, config.matrix, config.ownerIds, now, settings);
+  roles.membership = membership;
+  const registry = new ClientRegistry(db, now, Boolean(config.eventosSalida));
+  const sectionAccess = new AccessStore(db, config.matrix, roles, now);
+  const views = new ViewsStore({ db, matrix: config.matrix, roles, access: sectionAccess, now });
+  // Permisos por persona (oiksys.permisos.v1, #255). La API de servicio solo existe con credenciales y con el peer
+  // «proxy» de la identidad de módulos: llega por el listener interno.
+  const permisos = new PermisosStore(db, config.matrix, roles, now);
+  const permisosService = createPermisosService({ store: permisos, services: config.permisos?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  const planeIdentityService = createPlaneIdentityService({ db, services: config.permisos?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  const consentResolver = config.mcpConsentBinding ? createBindingResolver({ db, oidcIssuer: config.oidc.client.issuer,
+    workspace: config.workspace, plane: config.planeLink.client }) : null;
+  const consentStore = consentResolver ? new ConsentBindings({ db, current: consentResolver.current, now }) : null;
+  const consentService = createConsentBindingService({ enabled: Boolean(config.mcpConsentBinding), store: consentStore,
+    services: config.permisos?.services ?? null, isProxy: config.identity?.isInternalRequest ?? null,
+    receiptKeys: config.mcpConsentBinding?.receiptKeys ?? null, signer: config.identity?.signer?.planeCredential, now });
+  const whatsapp = config.whatsappBinding ? new WhatsAppBindings(db, config.whatsappBinding.key, now) : null;
+  // A missing proxy credential closes the internal service; the mTLS listener is installed separately.
+  const whatsappService = createWhatsAppDelegationService({ store: whatsapp, proxyKey: config.delegationProxyKey, clientHeader: 'x-oiksys-service-client' });
+  const mcpPersonService = createMcpPersonService({ db, membership, enabled: config.mcpPerson,
+    services: config.permisos?.services ?? null, isProxy: config.identity?.isInternalRequest ?? null });
+  // oiksys.directorio.v1 (#446): la misma credencial y el mismo peer que permisos, con su alcance propio. El correo
+  // es solo el del emisor del login propio configurado; sin login propio, todos salen en sin_correo.
+  const directorioService = createDirectorioService({ store: permisos, services: config.permisos?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null, issuer: () => config.oidc?.client?.issuer ?? null });
+  // Lectura de Jev del productor del host (oiksys.jev-lectura.v1, #634): la misma credencial y el mismo peer que
+  // permisos, con su alcance propio `jev: "productor"`. El panel lee el estado con /api/admin/jev.
+  const jev = new JevStore(db, settings, now);
+  const jevService = createJevService({ store: jev, services: config.permisos?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null, authenticate: authenticatedService });
+  // Avisos de Eventos en el Inicio (oiksys.eventos.v1, #672): con config.eventos (OIKSYS_BFF_EVENTOS=1). Se recibe por
+  // el listener interno con la firma de la suscripción; el permiso de cada persona se comprueba al leer el Inicio.
+  const salidaService = createSalidaService({ db, config: config.eventosSalida, isProxy: config.identity?.isInternalRequest });
+  const eventos = new EventosStore(db, permisos, now);
+  const eventosService = createEventosService({ store: eventos, eventos: config.eventos ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null, now });
+  const webs = new Webs(db, config.websDir ?? "/srv/nexo/webs", now);
+  // Herramientas del equipo en /m/<nombre>/ (corte 3): con config.herramientas (OIKSYS_BFF_HERRAMIENTAS=1). El BFF solo
+  // lee el directorio montado de solo lectura; publicar o volver atrás no lo redespliega. El permiso por herramienta es
+  // PermisosStore.puedeUsarHerramienta(personaId, nombre); mientras no exista, nadie la ve ni la abre.
+  const herramientas = config.herramientas ? new RegistroHerramientas({ dir: config.herramientas.dir, b2: config.herramientas.b2, db, now }) : null;
+  const permisoDeHerramienta = permisoHerramienta ?? (typeof permisos.puedeUsarHerramienta === "function"
+    ? (id, nombre) => permisos.puedeUsarHerramienta(id, nombre) : async () => false);
+  // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
+  // Shared by the shell menu and bff.my-tools@1. Public fields only: never the tool's owner nor its id.
+  const usableTools = async (identity, session) => {
+    const visibles = [];
+    for (const m of await herramientas.publicadas())
+      if ((session.tokens.provider !== "sonda" || m.id === session.tokens.toolId) && await puedeUsar(identity, m, permisoDeHerramienta))
+        visibles.push({ nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, ruta: m.ruta });
+    return visibles;
+  };
+  // Las capacidades que atiende la caja salen de la misma foto del catálogo que /api/capacidades/v1 (#708). Sin foto
+  // legible, ninguna; se vuelve a intentar en la siguiente página.
+  let catalogoCaja = null;
+  const catalogoDeLaCaja = async () => {
+    if (catalogoCaja) return catalogoCaja;
+    const foto = await Promise.resolve().then(catalogo).catch(() => null);
+    return foto ? (catalogoCaja = catalogoDeCaja(foto)) : new Map();
+  };
+  const oauth = new OAuthClient({ secret: config.secret, fetchImpl: (...args) => timed("plane", () => fetchImpl(...args)), now, formatApprovalsEnabled: config.formatApprovalsEnabled });
+  // Login propio (#153): solo con config.oidc. Sin él, las rutas /auth/oidc/* no existen y una sesión OIDC ya
+  // creada deja de valer en su siguiente petición.
+  const identities = config.oidc ? new IdentityMap({ db, now }) : null;
+  const invitations = identities && config.puertaAltas ? new Invitations({ db, puerta: config.puertaAltas, roles,
+    issuer: config.oidc.client.issuer, now }) : null;
+  const adoptedResends = invitations && config.altasResend === true ? new AdoptedResends({ db, puerta: config.puertaAltas,
+    issuer: config.oidc.client.issuer, now }) : null;
+  const mfa = identities ? new MfaSync({ db, puerta: config.puertaAltas, roles, issuer: config.oidc.client.issuer, now }) : null;
+  settings.mfa = roles.mfa = mfa;
+  // Con la entrada cerrada (NEXO_OIDC_ENTRADA=0), los vínculos se administran pero nadie empieza un login propio.
+  const entrada = Boolean(identities) && config.oidc.entrada === true;
+  let revoking = null;
+  // Tokens que el AS ya entregó pero no se pudieron guardar ni encolar (base caída): se reintentan aquí,
+  // primero encolándolos y, si la base sigue caída, revocándolos directamente en el AS.
+  const orphans = [];
+  async function discard(tokens) {
+    try { await oauth.revoke(tokens); } catch { orphans.push(tokens); }
+  }
+  async function flushRevocations() {
+    // Evita dos drenajes solapados en este proceso; entre instancias, cada fila tiene su dueño.
+    if (revoking) return revoking;
+    revoking = (async () => {
+      for (const tokens of orphans.splice(0)) {
+        try { await store.queueRevoke({ id: "orphan:" + randomToken(), tokens }); }
+        catch { await discard(tokens); }
+      }
+      const owner = randomToken();
+      for (let sent = 0; sent < 20; sent++) {
+        const row = await store.claimRevocation(owner);
+        if (!row) break;
+        try {
+          if (row.tokens?.provider !== "sonda") await oauth.revoke(row.tokens);
+          await store.revoked(row.id, owner);
+        }
+        catch {
+          // Persiste para el siguiente drenaje, incluso tras reiniciar; con el AS fallando no se sigue en esta pasada.
+          await store.retryRevocation(row.id, owner).catch(() => {});
+          break;
+        }
+      }
+    })().finally(() => { revoking = null; });
+    return revoking;
+  }
+  async function cancelFlow(flow) {
+    if (!flow?.state) return;
+    await store.cancelFlow(flow.state, now() + 300_000);
+  }
+  // Una sesión OIDC no guarda tokens de nadie: queueRevoke la borra sin encolar nada, decidiendo con la fila
+  // actual y no con esta copia (puede haber conectado Plane mientras tanto).
+  const retire = session => store.queueRevoke(session);
+  async function endSession(session, res, clearFlow = false) {
+    // Si la base falla aquí, la cookie se queda: un fallo transitorio no cierra la sesión.
+    if (session) { await retire(session); cache.dropSession(session.id); }
+    res.setHeader("set-cookie", [cookie(COOKIE, "", 0), ...(clearFlow ? [cookie(FLOW, "", 0)] : [])]);
+  }
+  async function access(session) {
+    let current = session;
+    // Sin mutex en memoria: quien reclama el lease en la base refresca; los demás esperan su resultado.
+    for (let wait = 0; ; wait += 100) {
+      // Un lease vencido con dueño es un refresh de resultado incierto: se cierra la sesión, sin repetirlo.
+      if (current.refreshOwner && current.refreshUntil <= now()) throw new OAuthError(401, "refresh_uncertain");
+      if (current.tokens.expires_at > now() + 30_000) return current.tokens;
+      const owner = randomToken();
+      if (await store.claimRefresh(current.id, current.generation, owner, REFRESH_LEASE)) {
+        let tokens;
+        try { tokens = await oauth.refresh(current.tokens); }
+        catch (error) {
+          // Solo se libera si la petición no llegó a salir: se puede repetir. Si salió (respuesta perdida, 5xx,
+          // plazo) el AS pudo consumir el refresh: el dueño se queda y su lease vence ya, para que nadie lo
+          // reclame y lo repita mientras esta instancia retira la sesión (#173, R2b de cx4).
+          if (unsent(error)) {
+            await store.releaseRefresh(current.id, owner).catch(() => {});
+            throw new OAuthError(503, "refresh_unavailable");
+          }
+          await store.abandonRefresh(current.id, owner).catch(() => {});
+          throw new OAuthError(401, "refresh_failed");
+        }
+        // La identidad local se liga mediante /me, nunca desde el token opaco.
+        tokens.user = current.tokens.user;
+        if (current.tokens.oidc) tokens.oidc = current.tokens.oidc;
+        // El AS ya rotó: este resultado no se puede volver a pedir. Se insiste en guardarlo y, si no se puede,
+        // se descarta (revocado) y la sesión queda incierta: nadie repetirá el refresh viejo.
+        let saved;
+        for (let attempt = 1; saved === undefined && attempt <= 3; attempt++) {
+          try { saved = await store.finishRefresh(current.id, owner, tokens); }
+          catch { if (attempt < 3) await pause(100 * attempt); }
+        }
+        if (saved === true) return tokens;
+        if (saved === false) {
+          // Logout ganó mientras tanto: los tokens nuevos se revocan con su propio id y la sesión no vuelve.
+          try { await store.queueRevoke({ id: current.id + ":" + owner, tokens }); } catch { await discard(tokens); }
+          throw new OAuthError(401, "session_expired");
+        }
+        // 503 para no borrar la cookie con la base caída, pero con su propio código: no es Plane caído y una sesión
+        // conectada no se degrada con él (#227, P1 de cx4). La siguiente petición ve el lease vencido y la cierra.
+        await store.abandonRefresh(current.id, owner).catch(() => {});
+        await discard(tokens);
+        throw new OAuthError(503, "refresh_unsaved");
+      }
+      if (wait >= REFRESH_LEASE + 5_000) throw new OAuthError(503, "refresh_unavailable");
+      await pause(100);
+      current = await store.byId(current.id);
+      if (!current) throw new OAuthError(401, "session_expired");
+    }
+  }
+  // Cada petición vuelve al mapa: retirar el vínculo o desactivar a la persona cierra la sesión al momento.
+  // Sin conexión con Plane no hay /nexo/me: nombre e invitado son los últimos que dio Plane, y quien nunca
+  // entró por Plane cuenta como invitado. Proyectos y rol de Plane quedan vacíos: los módulos fallan cerrados.
+  // La persona del ancla OIDC de esta sesión, o null si ya no vale: vínculo (iss, sub), persona activa y, con
+  // Plane conectado, el mismo usuario de Plane. Con `map` sobre una transacción, se comprueba dentro de ella.
+  // Personas a las que puede tocar una orden de admin: las que nombra y la dueña del login (issuer, subject).
+  async function planeLinkPeople(body) {
+    const ids = new Set([body?.user_id, body?.plane_user_id].filter(id => typeof id === "string" && UUID.test(id)));
+    if (typeof body?.issuer === "string" && typeof body?.subject === "string") {
+      for (const { user_id } of await db.query("SELECT user_id FROM oiksys_identities WHERE issuer = $1 AND subject = $2", [body.issuer, body.subject])) ids.add(user_id);
+    }
+    return ids;
+  }
+  async function planeLinks(ids) {
+    const rows = [];
+    for (const id of ids) rows.push(...await identities.list(id));
+    return wantedPlaneLinks(rows, config.planeLink.appIssuer);
+  }
+
+  async function anchorPerson(tokens, map = identities) {
+    const anchor = tokens.oidc ?? { issuer: tokens.issuer, subject: tokens.subject, user_id: tokens.user?.id };
+    const person = map && await map.resolve(anchor.issuer, anchor.subject);
+    return person && person.id === anchor.user_id && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
+  }
+  // Una sesión solo de Plane no tiene ancla.
+  async function anchorHolds(tokens, map = identities) {
+    if (tokens.provider === "emergency") return Boolean(await emergencyPerson(map?.db ?? db, roles, tokens.user?.id));
+    return (tokens.provider !== OIDC && !tokens.oidc) || Boolean(await anchorPerson(tokens, map));
+  }
+  // Agentes (/agentes/, Hermes's panel and /api/agentes, #1530): whoever holds agente · administrar enters only from a
+  // session that proved the second factor, whatever its provider. A Plane-only session and an emergency one carry no
+  // proof, so they still administer and recover everything else but not Agentes. Asked by identity.v1 on every verify of
+  // the agente audience, also on a cached assertion; a lookup error throws and closes only Agentes (503). Hermes's panel
+  // asks the proof of everyone: its own gate reads the grant later, and a grant landing in between must not open it.
+  async function agentesSecondFactor(session, userId, hermes = false) {
+    const tokens = session?.tokens ?? {};
+    if (tokens.provider === OIDC ? tokens.mfa === true : tokens.oidc?.mfa === true) return true;
+    if (hermes) return false;
+    return (await permisos.check(userId, "agente", "administrar")).permitido !== true;
+  }
+  // Only after the refusal above (#1544): a holder is told the factor is what is missing; on Hermes, whoever lacks the
+  // grant keeps the generic refusal, which its own panel gate would give anyway.
+  const agentesFactorHolder = async userId => (await permisos.check(userId, "agente", "administrar")).permitido === true;
+  // La persona de OikSys de una sesión OIDC, sin Plane: la de una sesión OIDC pura y la de una con Plane
+  // conectado cuando Plane no responde (#226). Nombre e invitado son los últimos que dio Plane, y quien nunca
+  // entró por Plane cuenta como invitado. Sin proyectos ni rol de Plane: identity.v1 sale sin clientes.
+  async function oidcIdentity(session) {
+    const tokens = session.tokens, person = await anchorPerson(tokens);
+    if (!person) throw new OAuthError(401, "identity_changed");
+    const mode = await membership.current();
+    // Para la interfaz: solo se ofrece «Conectar Plane» a quien el mapa enlaza con un usuario de Plane.
+    session.planeConnectable = Boolean(person.plane_user_id);
+    const [seen] = await db.query(mode === '1' ? "SELECT name FROM identities WHERE user_id=$1" : "SELECT name, is_guest FROM identities WHERE user_id=$1", [person.id]);
+    // Before enforcement only Plane's last answer classifies (oiksys.identity.v1): who has never entered through Plane
+    // stays a guest for data, whatever Administración says, and may still connect Plane (connectBlocked, #1436).
+    const identity = { id: person.id, display_name: seen?.name ?? tokens.name ?? "", plane_role: null,
+      is_guest: seen ? Boolean(seen.is_guest) : true, projects: [] };
+    const resolved = await membership.resolve(identity.id, identity.is_guest, db, false, mode);
+    if (mode === '1') {
+      if (resolved === null) throw new OAuthError(403, 'unclassified');
+      identity.is_guest = resolved; identity.local_membership = true;
+    }
+    const effective = { ...identity, ...await roles.effective(identity) };
+    if (effective.can_manage_roles && (tokens.oidc?.mfa ?? tokens.mfa) !== true)
+      throw new OAuthError(403, "mfa_required");
+    return effective;
+  }
+  async function checkAnchor(tokens) {
+    if (!await anchorHolds(tokens)) throw new OAuthError(401, "identity_changed");
+  }
+  async function anchored(session, res) {
+    try { await checkAnchor(session.tokens); }
+    catch (error) { if (error.status === 401) await endSession(session, res); throw error; }
+  }
+  async function authenticated(req, res) {
+    const session = await store.get(cookies(req).get(COOKIE));
+    if (!session || session.expires <= now()) { await endSession(session, res); throw new OAuthError(401, "authentication_required"); }
+    try {
+      if (session.tokens.provider === "sonda") {
+        const token = session.tokens;
+        if (token.module !== "herramienta" || req.method !== "GET" || !token.paths?.includes(req.url)
+            || !await probePerson(db, session, now())) throw new OAuthError(401, "authentication_required");
+        const active = await herramientas?.activa(token.file);
+        if (!active || active.manifiesto.id !== token.toolId) throw new OAuthError(401, "authentication_required");
+        session.user = await probePerson(db, session, now());
+        return session;
+      }
+      if (session.tokens.provider === "emergency") {
+        session.user = await emergencyPerson(db, roles, session.tokens.user?.id);
+        if (!session.user) throw new OAuthError(401, "identity_changed");
+        return session;
+      }
+      if (session.tokens.provider === OIDC) { session.user = await oidcIdentity(session); return session; }
+      if (session.tokens.oidc) await checkAnchor(session.tokens);
+      let native;
+      try {
+        session.tokens = await access(session);
+        native = nativeIdentity(await oauth.section("me", session.tokens, config.workspace), config.workspace);
+      } catch (error) {
+        // Plane caído (#226): una sesión OIDC con Plane conectado sigue entrando con su persona de OikSys y solo
+        // falla lo que viene de Plane. Un 401 de Plane sigue cerrando la sesión, como antes.
+        // Un refresco ya rotado que no se pudo guardar no es una caída: la sesión es incierta (#227, P1).
+        if (!session.tokens.oidc || error.status !== 503 || error.code === "refresh_unsaved") throw error;
+        session.user = await oidcIdentity(session);
+        // Las aserciones con clientes de Plane, ya emitidas o emitiéndose, dejan de valer: verify emite otra sin
+        // clientes y /me no las encuentra (#227, P2 de cx4).
+        await withdrawClients(db, session.id, now());
+        return session;
+      }
+      if (native.id !== session.tokens.user?.id) throw new OAuthError(401, "identity_changed");
+      // Con Plane conectado a una sesión OIDC, la persona sigue siendo la del mapa (#216, R2): el UUID de Plane
+      // solo comprueba /nexo/me; roles, perfil e identity.v1 van con el id de OikSys.
+      const identity = session.tokens.oidc ? { ...native, id: session.tokens.oidc.user_id } : native;
+      const mode = await membership.current();
+      const resolved = await membership.resolve(identity.id, identity.is_guest, db, false, mode);
+      if (mode === '1') {
+        if (resolved === null) throw new OAuthError(403, 'unclassified');
+      }
+      session.user = await roles.seen(identity, mode === '1' ? resolved : undefined);
+      if (session.tokens.oidc && session.user.can_manage_roles && session.tokens.oidc.mfa !== true)
+        throw new OAuthError(403, "mfa_required");
+      // Per request, never stored: this identity, and its projects, came from Plane's /me (bff.my-clients@1, #948).
+      session.planeIdentity = true;
+      return session;
+    } catch (error) {
+      // Un fallo transitorio (503) nunca borra la cookie ni la sesión.
+      if (error.status === 401 || error.code === "invalid_grant") await endSession(session, res);
+      throw error;
+    }
+  }
+  // Clientes apagados desde el panel (clientes.pueden_entrar, #205): ¿puede esta persona conectar Plane ella misma?
+  // Before enforcement the panel's classification only denies: a known client is who Plane last said is a guest
+  // (identities) or who Administración classifies as a client. Who has never entered through Plane and is not a client
+  // in Administración may connect: connecting is how Plane says what they are, and the session stays a guest for data
+  // until then (#1436). In mode 1 the local classification decides on its own.
+  async function connectBlocked(userId) {
+    if ((await settings.values())["clientes.pueden_entrar"] === true) return false;
+    const mode = await membership.current();
+    if (mode === '1') return await membership.resolve(userId, null, db, false, mode) !== false;
+    const [row] = await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [userId]);
+    const [local] = await db.query("SELECT member_type FROM local_membership WHERE user_id=$1", [userId]);
+    return Boolean(row?.is_guest) || local?.member_type === "client";
+  }
+  // Why /auth/plane/connect would refuse this session, or null. /auth/session serves plane_connectable from this same
+  // decision, so the page never offers a connection the endpoint refuses (a session already connected to Plane, also
+  // while Plane is down, is never connectable).
+  async function connectRefusal(session) {
+    if (session.user.is_guest && await connectBlocked(session.user.id)) return [403, "clients_disabled"];
+    if (session.tokens.provider !== OIDC) return [409, "plane_already_connected"];
+    const person = await identities.resolve(session.tokens.issuer, session.tokens.subject);
+    return person?.plane_user_id ? null : [409, "plane_not_linked"];
+  }
+  // Una aserción de identity.v1 ya emitida a una sesión OIDC vuelve a mirar el mapa antes de usarse (#216, R1):
+  // la baja o el apagado del login propio no esperan a que caduque la caché de 15 s.
+  async function stillAnchored(session) {
+    if (session.tokens.provider === "sonda") return Boolean(await probePerson(db, session, now()));
+    if (session.tokens.provider === "emergency") {
+      if (await emergencyPerson(db, roles, session.tokens.user?.id)) return true;
+      await retire(session); return false;
+    }
+    if (session.tokens.provider !== OIDC && !session.tokens.oidc) return true;
+    try {
+      // Un refresco de resultado incierto (lease vencido con dueño) cierra la sesión también aquí (#227, P1).
+      if (session.refreshOwner && session.refreshUntil <= now()) throw new OAuthError(401, "refresh_uncertain");
+      if (session.tokens.oidc) await checkAnchor(session.tokens); else await oidcIdentity(session);
+      return true;
+    } catch (error) {
+      if (error.status !== 401) throw error;
+      await retire(session);
+      return false;
+    }
+  }
+  async function tokenPerson(id) {
+    const [row] = await db.query(`SELECT u.id,u.status,i.name,m.member_type FROM oiksys_users u
+      LEFT JOIN identities i ON i.user_id=u.id JOIN local_membership m ON m.user_id=u.id
+      JOIN local_membership_mode mode ON mode.id=1 AND mode.mode='1' WHERE u.id=$1`, [id]);
+    if (!row || row.status !== 'active' || row.member_type !== 'team') return null;
+    return { id, is_guest: false, display_name: row.name ?? '', plane_role: null, projects: [], ...await roles.effective({ id, is_guest: false }) };
+  }
+  async function activeToken(id) {
+    if (!config.personalTokens || config.clientesPanel !== '1' || await membership.current() !== '1') return false;
+    const [row] = await db.query('SELECT person_id FROM personal_tokens WHERE id=$1 AND revoked_at IS NULL AND expires_at>$2', [id, now()]);
+    return Boolean(row && await tokenPerson(row.person_id));
+  }
+  async function kitRead(req, res, url) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const reject = (status, code) => json(res, status, { error: { code } });
+    const match = /^\/api\/kit\/v1\/capacidades\/([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)\/([1-9][0-9]{0,3})$/.exec(url.pathname);
+    const auth = /^Bearer (oks_pat_[A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '');
+    if (!auth) return reject(401, 'authentication_required');
+    const token = await personalTokens.lookup(auth[1], true);
+    if (!token) return reject(401, 'authentication_required');
+    const capability = match ? `${match[1]}@${match[2]}` : null;
+    const reply = async (code, body) => {
+      await personalTokens.auditUse(token, capability, code);
+      return res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' }).end(body);
+    };
+    const send = (code, error) => reply(code, JSON.stringify({ error: { code: error } }));
+    if (config.clientesPanel !== '1' || await membership.current() !== '1') return send(503, 'token_no_disponible');
+    if (token.revoked_at !== null || token.expires_at <= now()) return send(401, 'authentication_required');
+    if (!await tokenPerson(token.person_id)) return await membership.current() !== '1' ? send(503, 'token_no_disponible') : send(401, 'authentication_required');
+    let status = 503;
+    try {
+      if (!await personalTokens.takeRate(token)) { status = 429; return send(status, 'rate_limited'); }
+      if (req.method !== 'GET') { status = 405; return send(status, 'method_not_allowed'); }
+      if (!match || url.pathname !== req.url.split('?')[0]) { status = 403; return send(status, 'forbidden'); }
+      const foto = await catalogo(), valid = leerCatalogo(foto).capacidades;
+      const cap = valid.find(c => c.id === match[1] && c.version === match[2]);
+      const rules = catalogoDeCaja(foto).get(capability);
+      if (!cap || !rules || token.scope && !token.scope.some(c => c.id === match[1] && c.version === match[2])) {
+        status = 403; return send(status, 'forbidden');
+      }
+      const params = Object.create(null);
+      for (const [key, value] of url.searchParams) {
+        if (Object.hasOwn(params, key)) { status = 400; return send(status, 'invalid_request'); }
+        params[key] = value;
+      }
+      const checked = cajaRequest({ capacidades: { [cap.id]: rules } }, { v: 1, id: 'kit', capacidad: cap.id, params }, 'http://proxy:8081');
+      if (checked.respuesta) { status = checked.respuesta.status; return send(status, checked.respuesta.code); }
+      const identity = await tokenPerson(token.person_id);
+      if (!identity) { status = await membership.current() !== '1' ? 503 : 401; return send(status, status === 503 ? 'token_no_disponible' : 'authentication_required'); }
+      if (cap.dueno === 'bff') {
+        let value;
+        if (cap.ruta === '/api/bff/v1/my-pieces') { status = 503; return send(status, 'plane_session_required'); }
+        else if (cap.ruta === '/api/bff/v1/my-permissions') value = await myPermissions(permisos, identity.id);
+        else if (cap.ruta === '/api/bff/v1/clientes') value = { schema_version: 'oiksys.bff-clientes.v1', clients: await visibleClients(permisos, identity.id) };
+        else if (cap.ruta === '/api/bff/v1/my-clients') value = await myClients(permisos, identity, false);
+        else if (cap.ruta === '/api/bff/v1/my-tools' && herramientas) value = { schema_version: 'oiksys.bff-my-tools.v1', tools: (await usableTools(identity, { tokens: {} })).map(t => ({ name: t.nombre, title: t.titulo, description: t.descripcion, path: t.ruta })) };
+        else { status = 404; return send(status, 'not_found'); }
+        const body = JSON.stringify(value);
+        if (Buffer.byteLength(body) > 4 * 1024 * 1024) { status = 502; return send(status, 'respuesta_invalida'); }
+        status = 200; return reply(status, body);
+      }
+      if (!config.identity?.signer?.allowsMember(cap.dueno, 'team')) { status = 503; return send(status, 'identity_unavailable'); }
+      await permisos.snapshot(tx => permisos.comprobarCatalogo(identity.id, tx));
+      const clients = ['anuncios', 'crm', 'tableros'].includes(cap.dueno)
+        ? (await permisos.identityClients(identity.id, cap.dueno, [], false, false)).clientes : [];
+      const value = { user: { id: identity.id, member_type: 'team', email: null, email_verified: false, language: 'es' }, clients: [],
+        clientes: clients.map(id => ({ id, nivel: 'read' })), capabilities: { manage_people: identity.can_manage_roles === true, see_clients: identity.can_manage_roles === true && await roles.setting('personas.incluir_clientes', false) === true } };
+      const version = createHash('sha256').update(JSON.stringify(value)).digest('hex');
+      const { token: assertion, claims } = config.identity.signer.issue({ user: value.user, authorization_version: version, audience: cap.dueno,
+        startedAt: now(), now: now(), personalTokenExpires: token.expires_at });
+      const snapshot = { schema_version: 'oiksys.identity.v1', ...value, _membership_mode: await membership.current() === '1' ? 'local' : 'legacy', authorization_version: version, valid_until: new Date(claims.exp * 1000).toISOString() };
+      if (!await activeToken(token.id)) { status = 401; return send(status, 'authentication_required'); }
+      await db.run('DELETE FROM identity_snapshots WHERE expires<=$1', [now()]);
+      await db.run('INSERT INTO identity_snapshots (jti,personal_token_id,expires,body) VALUES ($1,$2,$3,$4)', [claims.jti, token.id, claims.exp * 1000, JSON.stringify(snapshot)]);
+      const response = await fetchImpl(checked.url, { method: 'GET', redirect: 'manual', headers: { 'x-oiksys-identity': assertion, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (response.status >= 300 && response.status < 400) { status = 502; return send(status, 'respuesta_invalida'); }
+      const chunks = []; let size = 0;
+      for await (const chunk of response.body ?? []) { size += chunk.length; if (size > 4 * 1024 * 1024) { status = 502; return send(status, 'respuesta_invalida'); } chunks.push(chunk); }
+      const body = Buffer.concat(chunks).toString('utf8');
+      try { JSON.parse(body); } catch { status = 502; return send(status, 'respuesta_invalida'); }
+      status = response.status;
+      return reply(status, body);
+    } catch { status = 503; return send(status, 'unavailable'); }
+  }
+  const identityHandler = config.identity ? createIdentityHandler({ sessions: store, signer: config.identity.signer,
+    authenticate: authenticated, isInternalRequest: config.identity.isInternalRequest, revalidate: stillAnchored,
+    secondFactor: agentesSecondFactor, secondFactorHolder: agentesFactorHolder,
+    b2: config.herramientas?.b2 && herramientas ? { resolve: async name => (await herramientas.activa(name))?.manifiesto,
+      allowed: (user, tool) => puedeUsar(user, tool, permisoDeHerramienta),
+      granted: (userId, toolId) => permisoDeHerramienta(userId, toolId) } : null,
+    membershipMode: async () => await membership.current() === '1' ? 'local' : 'legacy',
+    membership: async id => {
+      const mode = await membership.current();
+      if (mode !== '1') return undefined;
+      const [probe] = await db.query('SELECT expires FROM sonda_principales WHERE id=$1', [id]);
+      return probe && probe.expires > now() ? false : membership.resolve(id, null, db, false, mode);
+    },
+    clientesPanel: config.clientesPanel ?? '0', panelClients: (...args) => permisos.identityClients(...args),
+    personalTokenActive: activeToken,
+    capabilities: async userId => {
+      const manage = await roles.canManage(userId);
+      return { manage_people: manage, see_clients: manage && await roles.setting("personas.incluir_clientes", false) === true };
+    }, now }) : null;
+  const actionPerson = async id => {
+    const [row] = await db.query(`SELECT u.id,u.status,i.name,i.is_guest FROM oiksys_users u
+      LEFT JOIN identities i ON i.user_id=u.id WHERE u.id=$1`, [id]);
+    if (!row || row.status !== 'active') return null;
+    const guest = await membership.resolve(id, row.is_guest === null || row.is_guest === undefined ? null : Boolean(row.is_guest));
+    if (guest !== true && guest !== false) return null;
+    return { id, is_guest: guest, display_name: row.name ?? '', plane_role: null, projects: [], ...await roles.effective({ id, is_guest: guest }) };
+  };
+  const teamActions = herramientas && identityHandler && config.identity?.signer ? new TeamActions({ db, registry: herramientas,
+    granted: permisoDeHerramienta, catalog: catalogoDeLaCaja, sign: identityHandler.issueForTool,
+    signAttempt: async (row, mode) => {
+      const person = await actionPerson(row.person_id);
+      if (!person) throw new Error('person_unavailable');
+      return identityHandler.issueForAttempt(row, person, mode);
+    }, personById: actionPerson, secretStore: store, fetchImpl, proxyOrigin: 'http://proxy:8081', enabled: () => config.herramientas.acciones === true, now }) : null;
+  const actionsEnabled = Boolean(teamActions && config.herramientas?.acciones);
+  // Lectura del registro de clientes para los servicios (oiksys.client-registry.v1, #261): solo por el listener
+  // interno (la conexión viene del peer «proxy») y con la credencial del servicio, la misma que oiksys.permisos.v1.
+  // Sin el fichero de servicios o sin identidad de módulos, la ruta no existe.
+  async function internalRegistry(req, res) {
+    const reply = (status, code, body) => res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" })
+      .end(JSON.stringify(body ?? { error: { code } }));
+    try {
+      if (!config.identity || !config.clientRegistry) return reply(404, "not_found");
+      let proxy;
+      try { proxy = await config.identity.isInternalRequest(req, "proxy"); }
+      catch (error) { return error.status === 503 ? reply(503, "unavailable") : reply(404, "not_found"); }
+      if (proxy !== true) return reply(404, "not_found");
+      if (req.method !== "GET") return reply(405, "method_not_allowed");
+      const service = registryService(config.clientRegistry.services, req.headers.authorization);
+      if (!service) return reply(401, "invalid_service");
+      if (!service.read) return reply(403, "registry_forbidden");
+      if (req.url.includes("?")) return reply(400, "invalid_request");
+      return reply(200, null, await registry.list());
+    } catch { if (!res.headersSent) reply(503, "unavailable"); else res.end(); }
+  }
+  async function capacidadesService(req, res) {
+    const path = (req.url ?? "").split("?")[0];
+    const match = path.match(/^\/internal\/capacidades\/v1\/personas\/([0-9A-Fa-f-]{36})$/);
+    if (!match) return false;
+    res.setHeader("Cache-Control", "private, no-store");
+    const error = (status, code) => json(res, status, { error: { code } });
+    try {
+      if (!config.capacidades || !config.permisos?.services || !config.identity?.isInternalRequest) { error(404, "not_found"); return true; }
+      let proxy;
+      try { proxy = await config.identity.isInternalRequest(req, "proxy"); }
+      catch (e) { error(e.status === 503 ? 503 : 404, e.status === 503 ? "unavailable" : "not_found"); return true; }
+      if (proxy !== true) { error(404, "not_found"); return true; }
+      if (req.method !== "GET") { error(405, "method_not_allowed"); return true; }
+      const service = authenticatedService(config.permisos.services, req.headers.authorization);
+      if (!service) { error(401, "invalid_service"); return true; }
+      if (service.name !== "mcp") { error(403, "forbidden"); return true; }
+      if (req.url !== path) { error(400, "invalid_request"); return true; }
+      const person = match[1].toLowerCase();
+      if (!UUID.test(person) || (await db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [person])).length
+          || (await permisos.snapshot(tx => permisos.person(person, tx)))?.member_type !== "team") {
+        error(404, "not_found"); return true;
+      }
+      json(res, 200, await disponibles(await catalogo(), permisos, person));
+    } catch { if (!res.headersSent) error(503, "unavailable"); else res.end(); }
+    return true;
+  }
+  async function staticFile(req, res, path, team = false) {
+    const root = await realpath(await distRoot());
+    // By default (#952): every v1 page that loads pre.js leaves the browser marked for the new frame, so a module
+    // opened first from a bookmark already wears it. The build writes the variant; without it, pre.js as always.
+    if (path === "/_shell/v1/pre.js" && config.newFrame === true && config.frameDefault === true
+      && await stat(resolve(root, "./_shell/v1/pre.default.js")).then(found => found.isFile(), () => false)) path = "/_shell/v1/pre.default.js";
+    let file = resolve(root, "." + path);
+    if (file !== root && !file.startsWith(root + sep)) return res.writeHead(404).end();
+    try {
+      if ((await stat(file)).isDirectory()) file = resolve(file, "index.html");
+      file = await realpath(file);
+      if (!file.startsWith(root + sep)) return res.writeHead(404).end();
+      if (file === webs.directory || file.startsWith(webs.directory + sep)) return res.writeHead(404).end();
+      // La fuente del shell y las del marco nuevo, para el marco de una herramienta (origen opaco: las fuentes siempre
+      // van con CORS). Solo los .woff2 de esas dos carpetas: nada más de /_frame/ se abre a otro origen.
+      if (herramientas && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");
+      const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
+      const data = asset?.data ?? await readFile(file);
+      if (path === "/roles.json" && req.method === "GET") {
+        res.setHeader("Content-Type", MIME[".json"]);
+        res.setHeader("Accept-Ranges", "bytes");
+        if (conditionalEtag(req, res, data)) return;
+      }
+      return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", asset);
+    } catch { await notFound(req, res); }
+  }
+  // «No encontrado». A navigation gets the page of the build (/404.html: static, no session, nothing of the person);
+  // anything else (a script, a stylesheet, a fetch) gets the plain text as always.
+  async function notFound(req, res) {
+    const navigation = ["GET", "HEAD"].includes(req.method) && (req.headers["sec-fetch-mode"] === "navigate" || /\btext\/html\b/.test(req.headers.accept ?? ""));
+    const page = navigation ? await readFile(join(await distRoot(), "404.html")).catch(() => null) : null;
+    if (!page) return res.writeHead(404).end("No encontrado");
+    res.writeHead(404, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
+    res.end(req.method === "HEAD" ? undefined : page);
+  }
+  // /m/<nombre>/: la página del shell con la caja (sesión y permiso de quien mira); /m/<nombre>/<fichero>.html: el
+  // documento de la herramienta (igual); el resto de sus ficheros, públicos como el código del shell. Todo lo de la
+  // herramienta va con su CSP aislada (sandbox, sin red). Lo que no está publicado, o no puede ver, da 404.
+  async function servirHerramienta(req, res, url, nombre, resto) {
+    const noEncontrado = () => res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
+    if (!herramientas || !nombre) return noEncontrado();
+    const activa = await herramientas.activa(nombre);
+    if (!activa) return noEncontrado();
+    if (!resto) return res.writeHead(302, { location: `/m/${nombre}/` }).end();
+    const pagina = resto === "/", documento = pagina || /\.html$/i.test(resto);
+    // El documento de la herramienta solo se sirve para cargarlo en un marco de esta misma casa (la caja): abierto
+    // suelto en una pestaña, o desde otro sitio, no existe. Así nunca corre fuera del sandbox del marco.
+    if (documento && !pagina && (req.headers["sec-fetch-dest"] !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin")) return noEncontrado();
+    if (documento) {
+      const local = await store.get(cookies(req).get(COOKIE));
+      if (!local || local.expires <= now()) {
+        if (!pagina) return noEncontrado();
+        return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: `/m/${nombre}/` }) }).end();
+      }
+      const session = await authenticated(req, res);
+      if (!await puedeUsar(session.user, activa.manifiesto, permisoDeHerramienta)) return noEncontrado();
+    }
+    if (pagina) {
+      res.setHeader("Content-Security-Policy", cspPagina(CSP, PUBLIC_ORIGIN, nombre));
+      const html = Buffer.from(paginaHerramienta(activa.manifiesto, configDeCaja(activa.manifiesto, await catalogoDeLaCaja(), { accionesHabilitadas: actionsEnabled })));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length });
+      return res.end(req.method === "HEAD" ? undefined : html);
+    }
+    const fichero = await herramientas.fichero(nombre, resto.slice(1));
+    if (!fichero || fichero.manifiesto.id !== activa.manifiesto.id || fichero.manifiesto.version !== activa.manifiesto.version) return noEncontrado();
+    // Un documento con raíz de sombra declarativa, o que no sea UTF-8 limpio, no se sirve (documentoAdmisible).
+    const texto = documento ? documentoAdmisible(fichero.datos) : null;
+    if (documento && texto === null) return noEncontrado();
+    // El documento, aislado y sin red, con la guarda delante. Lo demás, inerte si se abre suelto (un SVG con script no
+    // corre ni navega) y sin que el navegador adivine otro tipo.
+    res.setHeader("Content-Security-Policy", documento ? cspHerramienta(PUBLIC_ORIGIN, nombre) : CSP_FICHERO);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (documento) fichero.datos = Buffer.from(conGuarda(texto));
+    if (!documento) {
+      // Código y estilos: públicos, como los del shell. El marco tiene origen opaco y Vite los pide con CORS.
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Cache-Control", /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$/.test(resto) ? "public, max-age=31536000, immutable" : "public, no-cache");
+    }
+    res.writeHead(200, { "content-type": fichero.tipo, "content-length": fichero.datos.length });
+    return res.end(req.method === "HEAD" ? undefined : fichero.datos);
+  }
+  const server = createServer((req, res) => {
+    // A request target that cannot be read as a URL (a raw «GET //») is not an address: 400 before any service
+    // parses it. Every handler below may then build its URL from req.url.
+    try { new URL(req.url ?? "", "http://localhost"); }
+    catch { return res.writeHead(400, { "cache-control": "private, no-store" }).end(); }
+    if (req.method === "HEAD" && req.url.length <= 8192 && req.url.split("?", 1)[0] === "/next/" && portalHost(requestHost(req))) {
+      portalHeaders(res);
+      return res.writeHead(config.newFrame === true ? 200 : 404, { "content-type": MIME[".html"], "cache-control": "no-store" }).end();
+    }
+    const target = req.method === "GET" && /^\/(?:auth\/session|roles\.json|api\/profile|api\/herramientas\/v1|api\/sections\/(?:notices|notifications|inbox|plan|planner|studio|paid|results)|api\/bff\/v1\/buscar|api\/webs(?:\/[^/?]+(?:\/versions\/[^/?]+)?)?)(?:\?|$)/.test(req.url ?? "");
+    const timing = target ? { start: performance.now(), entries: [] } : null;
+    if (timing) {
+      const writeHead = res.writeHead;
+      res.writeHead = function (...args) {
+        timing.total = performance.now() - timing.start;
+        this.setHeader("Server-Timing", [`total;dur=${timing.total.toFixed(2)}`, ...timing.entries].join(", "));
+        return writeHead.apply(this, args);
+      };
+      // Selected section reads also feed the hourly aggregate (C1b): route literal, status and durations only.
+      const route = homeTimes.enabled ? homeTimingRoute(req.url) : null;
+      if (route) res.once("finish", () => {
+        try { homeTimes.record(route, { status: res.statusCode, totalMs: timing.total, planeMs: timing.plane ?? null, cacheHit: timing.cache === "hit" }); }
+        catch { /* Never let the aggregate touch a response. */ }
+      });
+    }
+    const writing = !["GET", "HEAD", "OPTIONS"].includes(req.method);
+    if (writing) { cache.beginWrite(); res.once("finish", () => cache.endWrite()); res.once("close", () => { if (!res.writableFinished) cache.endWrite(); }); }
+    return timingContext.run(timing, async () => {
+    if (!await membershipReady) return json(res, 503, { error: { code: 'membership_unavailable' } });
+    if (await whatsappService(req, res)) return;
+    if (await consentService(req, res)) return;
+    if (await capacidadesService(req, res)) return;
+    if (await planeIdentityService(req, res)) return;
+    if (await mcpPersonService(req, res)) return;
+    if (identityHandler && await identityHandler(req, res)) return;
+    if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
+    if (await permisosService(req, res)) return;
+    if (await directorioService(req, res)) return;
+    if (await jevService(req, res)) return;
+    if (await salidaService(req, res)) return;
+    if (await eventosService(req, res)) return;
+    // The deploy kit probes /healthz with its internal Host before switching traffic.
+    if (req.method === "GET" && req.url === "/healthz") {
+      res.setHeader("Cache-Control", "private, no-store");
+      // Readiness: la base responde y su esquema es el que necesita esta versión. Ranura y versión para el proxy.
+      try { return (await ready(db)) ? json(res, 200, { status: "ok", slot: config.slot ?? null, version: config.version ?? null }) : json(res, 503, { status: "unavailable" }); }
+      catch { return json(res, 503, { status: "unavailable" }); }
+    }
+    const host = requestHost(req);
+    if (host === VISTA_HOST) return webs.serve(req,res);
+    if (!portalHost(host)) return res.writeHead(404).end();
+    portalHeaders(res);
+    try {
+      if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
+      const url = new URL(req.url, PUBLIC_ORIGIN), path = decodeURIComponent(url.pathname);
+      if ((path.startsWith('/api/kit/v1/') || path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/')
+        || path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/')) && !config.personalTokens)
+        return json(res, 404, { error: { code: 'not_found' } });
+      if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
+      if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
+      const probeCookie = cookies(req).get(COOKIE);
+      if (probeCookie) {
+        const probeSession = await store.get(probeCookie);
+        if (probeSession?.tokens?.provider === "sonda" && (probeSession.tokens.module !== "herramienta"
+            || req.method !== "GET" || !probeSession.tokens.paths?.includes(req.url)))
+          throw new OAuthError(401, "authentication_required");
+      }
+      if (path === "/api/bff/v1/csp-informes") {
+        if (req.method !== "POST") throw new OAuthError(405, "method_not_allowed");
+        if (url.search) throw new OAuthError(400, "invalid_request");
+        await cspInformes.recibir(req, res);
+        return json(res, 200, { recibido: true });
+      }
+      const ingest = path.match(/^\/api\/webs\/([a-z0-9][a-z0-9-]{0,62})\/ingest$/);
+      if (ingest && req.headers.authorization !== undefined) return json(res,201,await webs.ingest(req,ingest[1],url.searchParams));
+      if (path === "/api/bff/v1/buscar" && !config.buscador) return json(res, 404, { error: { code: "not_found" } });
+      if (path === "/api/capacidades/v1" && !config.capacidades) return json(res, 404, { error: { code: "not_found" } });
+      if (path === "/api/sections/studio/format-approvals" && !config.formatApprovalsEnabled) return json(res, 404, { error: { code: "not_found" } });
+      // El request del MCP viaja en una cookie firmada si hay que entrar primero al shell.
+      if (path === "/auth/mcp/connect" || path === "/auth/mcp/continue") {
+        if (!config.mcpConnect || !config.identity?.signer?.mcpConnect) throw new OAuthError(404, "not_found");
+        if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+        let pending;
+        if (path === "/auth/mcp/connect") {
+          if ([...url.searchParams.keys()].join() !== "request") throw new OAuthError(400, "invalid_request");
+          const request = url.searchParams.get("request");
+          if (!/^[A-Za-z0-9_-]{43}$/.test(request ?? "")) throw new OAuthError(400, "invalid_request");
+          pending = { purpose: "mcp-connect", request, expires: now() + 900_000 };
+        } else {
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          pending = store.readFlow(cookies(req).get(MCP_FLOW));
+          if (pending?.purpose !== "mcp-connect" || !Number.isSafeInteger(pending.expires)
+              || pending.expires <= now() || !/^[A-Za-z0-9_-]{43}$/.test(pending.request ?? ""))
+            throw new OAuthError(400, "invalid_request");
+        }
+        const current = await store.get(cookies(req).get(COOKIE));
+        if (!current || current.expires <= now()) {
+          res.setHeader("set-cookie", cookie(MCP_FLOW, store.signFlow(pending), 900));
+          return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: "/auth/mcp/continue" }) }).end();
+        }
+        const session = await authenticated(req, res);
+        const linked = session.tokens.provider === OIDC || session.tokens.oidc;
+        const [person] = await db.query(linked
+          ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
+          : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL",
+          [session.user.id]);
+        if (!person || !await store.active(session.id)) throw new OAuthError(401, "identity_changed");
+        const assertion = consentStore ? await consentHandoffAssertion({ db, personId: person.id, sessionId: session.id,
+          pending, resolver: consentResolver, now, signer: config.identity.signer.mcpConnect,
+          anchor: async tx => {
+            const map = new IdentityMap({ db: tx, now });
+            if (linked) return (await anchorPerson(session.tokens, map))?.id === person.id;
+            return await anchorHolds(session.tokens, map) && (await tx.query(
+              "SELECT 1 FROM oiksys_users WHERE id=$1 AND plane_user_id=$2 AND status='active' AND plane_link_generation IS NOT NULL",
+              [person.id, session.user.id])).length === 1;
+          } })
+          : config.identity.signer.mcpConnect({ userId: person.id, request: pending.request, now: now() });
+        res.setHeader("set-cookie", cookie(MCP_FLOW, "", 0));
+        return res.writeHead(302, { location: INSTALLATION.mcp + "/oauth/connect/receive#assertion=" + assertion }).end();
+      }
+      // Conectar Plane a una sesión OIDC (#153): el mismo login de Plane, pero su vuelta se queda en esta sesión.
+      let connect = null;
+      if (identities && path === "/auth/plane/connect" && req.method === "GET") {
+        const session = await authenticated(req, res);
+        const refused = await connectRefusal(session);
+        if (refused) throw new OAuthError(...refused);
+        connect = session.id;
+      }
+      if ((path === "/auth/login" || connect) && req.method === "GET") {
+        const state = randomToken(), verifier = randomToken(), expires = now() + 300_000;
+        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        await store.newFlow(state, expires);
+        const next = safeNext(url.searchParams.get("next"));
+        const flow = store.signFlow({ state, verifier, expires, ...(next ? { next } : {}), ...(connect ? { connect } : {}) });
+        res.setHeader("set-cookie", cookie(FLOW, flow, 300));
+        const target = new URL("/oauth/authorize", ISSUER);
+        target.search = new URLSearchParams({ response_type: "code", client_id: "nexo", redirect_uri: CALLBACK,
+          code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
+          state, scope: loginScope(config.formatApprovalsEnabled), resource: RESOURCE });
+        return res.writeHead(302, { location: target.href }).end();
+      }
+      // El código se entrega en el fragmento del enlace; el navegador lo canjea sin pasarlo por la URL.
+      if (path === "/auth/callback" && req.method === "POST") {
+        if (url.search || req.headers.origin !== PUBLIC_ORIGIN || (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin"))
+          throw new OAuthError(403, "forbidden");
+        const body = await requestBody(req);
+        if (!body || Object.keys(body).length !== 1 || typeof body.emergency !== "string") throw new OAuthError(400, "invalid_request");
+        const oldSession = await store.get(cookies(req).get(COOKIE));
+        const session = await redeem({ db, roles, key: config.key, code: body.emergency, oldSession, now });
+        if (!session) throw new OAuthError(400, "invalid_callback");
+        res.setHeader("cache-control", "no-store");
+        res.setHeader("set-cookie", cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000)));
+        return json(res, 200, { authenticated: true });
+      }
+      if (path === "/auth/callback" && req.method === "GET") {
+        const flow = store.readFlow(cookies(req).get(FLOW));
+        res.setHeader("set-cookie", cookie(FLOW, "", 0));
+        if (!flow || flow.v || flow.expires <= now() || !equalSecret(flow.state, url.searchParams.get("state"))
+            || url.searchParams.get("iss") !== ISSUER || ["state", "iss", "code", "error"].some(k => url.searchParams.getAll(k).length > 1)
+            || !await store.consumeFlow(flow.state)) throw new OAuthError(400, "invalid_callback");
+        try {
+          const code = url.searchParams.get("code");
+          if (url.searchParams.has("error") || !code) throw new OAuthError(400, "login_cancelled");
+          const tokens = await oauth.exchange(code, flow.verifier);
+          let seen;
+          try {
+            const identity = nativeIdentity(await oauth.section("me", tokens, config.workspace), config.workspace);
+            // Logout may have cancelled this flow while the AS or /me was pending.
+            if (flow.expires <= now() || await store.flowCancelled(flow.state)) throw new OAuthError(400, "login_cancelled");
+            tokens.user = { id: identity.id };
+            if (flow.connect) {
+              // Solo la sesión OIDC que lo pidió, y solo con el usuario de Plane que el mapa le da a esa persona.
+              const current = await store.get(cookies(req).get(COOKIE));
+              if (!current || current.id !== flow.connect || current.tokens.provider !== OIDC || current.expires <= now()) throw new OAuthError(401, "session_changed");
+              const { issuer, subject, user } = current.tokens, person = identities && await identities.resolve(issuer, subject);
+              if (!person || person.id !== user.id) throw new OAuthError(401, "identity_changed");
+              if (person.plane_user_id !== identity.id) throw new OAuthError(403, "plane_mismatch");
+              tokens.oidc = { issuer, subject, user_id: person.id, mfa: current.tokens.mfa === true, ...(current.tokens.reauthenticatedAt ? { reauthenticatedAt: current.tokens.reauthenticatedAt } : {}) };
+              if (await store.update(current.id, tokens) !== 1) throw new OAuthError(401, "session_changed");
+              seen = { ...identity, id: person.id };
+            } else seen = identity;
+          } catch (error) {
+            const orphan = { id: randomToken(), tokens };
+            await store.queueRevoke(orphan); throw error;
+          }
+          // La fila de equipo en identities (roles.seen) va solo después de guardar la sesión: es la que activa las
+          // excepciones sembradas por adelantado (#328, M2 «b»). Si la conexión o el login no se guardan, o un logout se
+          // lleva la sesión antes (update ≠ 1), no hay alta. Si falla aquí, con la sesión ya guardada, su siguiente
+          // petición lo vuelve a escribir (authenticated → roles.seen).
+          if (flow.connect) {
+            const mode = await membership.current();
+            await roles.seen(seen, mode === '1' ? await membership.resolve(seen.id, null, db, false, mode) : undefined);
+            return res.writeHead(303, { location: safeNext(flow.next) ?? "/" }).end();
+          }
+          const old = await store.get(cookies(req).get(COOKIE));
+          if (old) await retire(old);
+          const session = await store.create(tokens);
+          res.setHeader("set-cookie", [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
+          const mode = await membership.current();
+          await roles.seen(seen, mode === '1' ? await membership.resolve(seen.id, null, db, false, mode) : undefined);
+          return res.writeHead(303, { location: safeNext(flow.next) ?? "/" }).end();
+        } catch (error) {
+          if (flow.automaticConnect && flow.connect) {
+            const current = await store.get(cookies(req).get(COOKIE));
+            if (current?.id === flow.connect && current.tokens.provider === OIDC && current.expires > now())
+              return res.writeHead(303, { location: safeNext(flow.next) ?? "/" }).end();
+          }
+          throw error;
+        }
+      }
+      // Qué entradas ofrece la portada, sin sesión ni datos de nadie: el botón del login propio sale solo si está encendido.
+      // `unico` (corte final de L3, #506): con la entrada propia abierta y el ajuste entrada.un_boton, la portada
+      // ofrece solo «Entrar»; «Entrar con Plane» sigue en /auth/login como ruta de emergencia de administración.
+      if (path === "/auth/metodos" && req.method === "GET")
+        return json(res, 200, { plane: true, propio: entrada, unico: entrada && (await settings.values())["entrada.un_boton"] === true });
+      // Apagado o con la entrada cerrada, /auth/oidc/* no existe: 404, sin mandar a nadie a la portada ni al IdP.
+      if (!entrada && path.startsWith("/auth/oidc/")) throw new OAuthError(404, "not_found");
+      if (entrada && path === "/auth/oidc/login" && req.method === "GET") {
+        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        const { flow, location } = startLogin(config.oidc.client, now(), url.searchParams.get("reauth") === "1");
+        await store.newFlow(flow.state, flow.expires);
+        const next = safeNext(url.searchParams.get("next"));
+        res.setHeader("set-cookie", cookie(FLOW, store.signFlow({ ...flow, ...(next ? { next } : {}) }), 300));
+        return res.writeHead(302, { location }).end();
+      }
+      if (entrada && path === "/auth/oidc/callback" && req.method === "GET") {
+        const flow = store.readFlow(cookies(req).get(FLOW));
+        res.setHeader("set-cookie", cookie(FLOW, "", 0));
+        // El flujo se gasta antes del canje, como en /auth/callback; finishLogin repite y completa las comprobaciones.
+        if (flow?.v !== "oidc1" || !equalSecret(flow.state, url.searchParams.get("state")) || !await store.consumeFlow(flow.state))
+          throw new OAuthError(400, "invalid_callback");
+        const claims = await finishLogin(config.oidc.client, flow, url.searchParams, now()).catch(error => {
+          throw error instanceof OidcError ? new OAuthError(error.status === 400 ? 400 : 503, error.code) : error;
+        });
+        const person = await identities.resolve(claims.issuer, claims.subject);
+        if (flow.expires <= now() || await store.flowCancelled(flow.state)) throw new OAuthError(400, "login_cancelled");
+        // Sin vínculo no hay sesión ni alta: lo da un admin, nunca el correo (oiksys.identity.v1). La entrada lo explica.
+        if (!person) return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        const mode = await membership.current();
+        const [directoryPerson] = mode === '1' ? [] : await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [person.id]);
+        const guest = mode === '1' ? await membership.resolve(person.id, null, db, false, mode) : directoryPerson ? Boolean(directoryPerson.is_guest) : null;
+        // Administrators, and holders of agente · administrar (#1530), get the notice. For the latter a lookup error does
+        // not refuse the login: the Agentes gate denies on its own.
+        if (guest === false && claims.mfa !== true && ((await roles.effective({ id: person.id, is_guest: false })).can_manage_roles
+            || await permisos.check(person.id, "agente", "administrar").then(r => r.permitido === true, () => false)))
+          return res.writeHead(303, { location: "/?aviso=segundo-factor" }).end();
+        // El correo del directorio (#446) se pone o se borra con este login, antes de la sesión: si no se puede
+        // guardar, no se entra (503), para que una dirección que el IdP ya no verifica no siga recibiendo correo.
+        // Atado a la persona y a la generación que dio resolve: si el vínculo cambió entre tanto, no hay sesión.
+        try { await identities.recordEmail(claims.issuer, claims.subject, claims, person); }
+        catch (error) { throw error instanceof IdentityError ? new OAuthError(401, "identity_changed") : error; }
+        const old = await store.get(cookies(req).get(COOKIE));
+        if (old) await retire(old);
+        const attempt = Boolean(config.planeAutolink && person.plane_user_id);
+        const session = await store.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
+          user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && flow.reauthenticate === true ? { reauthenticatedAt: now() } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
+        res.setHeader("set-cookie", [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
+        const next = safeNext(flow.next) ?? "/";
+        if (attempt) {
+          try {
+            const identity = await oidcIdentity(session);
+            if (identity.is_guest && await connectBlocked(identity.id)) throw new OAuthError(403, "clients_disabled");
+            const state = randomToken(), verifier = randomToken(), expires = now() + 300_000;
+            await store.newFlow(state, expires);
+            const pending = store.signFlow({ state, verifier, expires, next, connect: session.id, automaticConnect: true });
+            const target = new URL("/oauth/authorize", ISSUER);
+            target.search = new URLSearchParams({ response_type: "code", client_id: "nexo", redirect_uri: CALLBACK,
+              code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
+              state, scope: loginScope(config.formatApprovalsEnabled), resource: RESOURCE });
+            res.setHeader("set-cookie", [cookie(FLOW, pending, 300), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
+            return res.writeHead(303, { location: target.href }).end();
+          } catch { /* The OIDC session remains available if starting the connection fails. */ }
+        }
+        return res.writeHead(303, { location: next }).end();
+      }
+      if (path === "/auth/logout" && req.method === "POST") {
+        // Salir no depende de que MCP responda ni de que el access token siga vigente.
+        const session = await store.get(cookies(req).get(COOKIE));
+        if (!session) { await endSession(null, res); throw new OAuthError(401, "authentication_required"); }
+        if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) throw new OAuthError(403, "csrf_failed");
+        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        await endSession(session, res, true);
+        json(res, 200, { logged_out: true });
+        void flushRevocations().catch(() => {});
+        return;
+      }
+      if (/^\/api\/herramientas\/v1\/[^/]+\/acciones\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: 'not_found' } });
+      if (path.startsWith("/api/") || path === "/auth/session" || path === "/auth/logout") {
+        const session = await authenticated(req, res);
+        let identity = session.user;
+        if (!["GET", "HEAD"].includes(req.method)) {
+          if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) throw new OAuthError(403, "csrf_failed");
+        }
+        // Clientes apagados desde el panel (clientes.pueden_entrar, #205): el invitado conserva su sesión para
+        // ver el aviso y salir, pero /auth/session no trae sus proyectos y el resto de /api/ da 403. Plane no cambia.
+        const clientAccess = !identity.is_guest || (await settings.values())["clientes.pueden_entrar"] === true;
+        if (!clientAccess) {
+          if (path !== "/auth/session") throw new OAuthError(403, "clients_disabled");
+          identity = { ...identity, projects: [] };
+        }
+        // Acceso por sección del rol (oiksys.access.v1): el de la base; sin ella, la semilla de content/roles.json.
+        const levels = await sectionAccess.forRole(identity.role), see = section => roles.canSee(identity, section, levels);
+        const personalRoute = path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/');
+        const adminTokens = path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/');
+        if (personalRoute || adminTokens) {
+          if (identity.is_guest !== false || (adminTokens && !identity.can_manage_roles)) throw new OAuthError(403, 'forbidden');
+          const base = adminTokens ? '/api/admin/personal-tokens' : '/api/bff/v1/personal-tokens';
+          const authorized = tx => (adminTokens ? currentActor : currentPerson)(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          if (path === base && req.method === 'GET') {
+            const q = url.searchParams;
+            if ([...q.keys()].some(k => !['part', 'cursor', 'limit'].includes(k) || q.getAll(k).length !== 1)) throw new OAuthError(400, 'invalid_request');
+            const part = q.get('part') ?? 'both', after = q.get('cursor'), rawLimit = q.get('limit') ?? '50';
+            if (!['both', 'tokens', 'audit'].includes(part) || part === 'both' && after !== null || !/^[1-9][0-9]{0,2}$/.test(rawLimit) || Number(rawLimit) > 200) throw new OAuthError(400, 'invalid_request');
+            const owner = adminTokens ? null : identity.id, options = { limit: Number(rawLimit), after };
+            try {
+              const [tokenPage, auditPage] = await Promise.all([part !== 'audit' ? personalTokens.list(owner, options) : null, part !== 'tokens' ? personalTokens.audit(owner, options) : null]);
+              return json(res, 200, { ...(tokenPage ? { tokens: tokenPage.items, tokens_next: tokenPage.next } : {}), ...(auditPage ? { audit: auditPage.items, audit_next: auditPage.next } : {}) });
+            } catch (error) { if (error.status === 400) throw new OAuthError(400, error.code); throw error; }
+          }
+          if (url.search) throw new OAuthError(400, 'invalid_request');
+          if (path === base && req.method === 'POST' && !adminTokens) {
+            if (config.clientesPanel !== '1' || await membership.current() !== '1') return json(res, 503, { error: { code: 'token_no_disponible' } });
+            const reauthenticatedAt = session.tokens.oidc?.reauthenticatedAt ?? session.tokens.reauthenticatedAt;
+            if (!Number.isSafeInteger(reauthenticatedAt) || reauthenticatedAt > now() || now() - reauthenticatedAt > 900000) throw new OAuthError(403, 'reauthentication_required');
+            const body = await requestBody(req) ?? {};
+            if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(k => !['hours','scope'].includes(k))) throw new OAuthError(400, 'invalid_request');
+            try { return json(res, 201, await personalTokens.create(identity.id, body, async tx => await membership.current(tx) === '1' && now() - reauthenticatedAt <= 900000 && await authorized(tx))); }
+            catch (error) { if ([400,403,409].includes(error.status)) throw new OAuthError(error.status, error.code); throw error; }
+          }
+          const id = path.slice(base.length + 1);
+          if (path.startsWith(base + '/') && UUID.test(id) && req.method === 'DELETE') {
+            let revoked;
+            try { revoked = await personalTokens.revoke(id, identity.id, adminTokens ? null : identity.id, authorized); }
+            catch (error) { if (error.status === 403) throw new OAuthError(403, 'forbidden'); throw error; }
+            if (!revoked) throw new OAuthError(404, 'not_found');
+            return json(res, 200, { revoked: true });
+          }
+          throw new OAuthError(405, 'method_not_allowed');
+        }
+        if (path === "/auth/session" && req.method === "GET") return json(res, 200, { authenticated: true, user: identity, workspace: { slug: config.workspace }, csrf_token: session.csrf, client_access: clientAccess,
+          plane_connected: session.tokens.provider !== OIDC && session.tokens.provider !== "emergency", plane_connectable: Boolean(identities) && !await connectRefusal(session),
+          // The frame hides its «back to the usual one» link on this signal: with the switch on, that link only redirects back.
+          ...(config.newFrame === true && config.frameDefault === true && !identity.is_guest ? { frame_default: true } : {}),
+          // The frame shows its search box on this signal: present only while the search route is on and open to this person.
+          ...(config.buscador && !identity.is_guest ? { search: true } : {}),
+          // And its person's view (oiksys-views.v1) on this one: only while Views are on and for the team.
+          ...(config.views && !identity.is_guest ? { views: true } : {}),
+          ...(config.planeAutolink ? { plane_autolink_attempted: Boolean(session.tokens.planeAutolinkAttempted) } : {}),
+          login_propio: session.tokens.provider === OIDC || Boolean(session.tokens.oidc),
+          capabilities: { format_approvals: Boolean(config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE && see("studio")),
+            eventos_avisos: Boolean(config.eventos && see("home") && !identity.is_guest),
+            herramientas: Boolean(herramientas && !identity.is_guest) } });
+        if (path === "/api/bff/v1/clientes") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          const clients = await visibleClients(permisos, identity.id);
+          return json(res, 200, { schema_version: "oiksys.bff-clientes.v1", clients });
+        }
+        // Self-reads (acceso: propio, oiksys-capacidades.v1 §3; oiksys-app#749): only the caller's own data, no app
+        // permission, no person identifiers. Team only, like every team read; 503 if anything cannot be read.
+        if (path === "/api/bff/v1/my-pieces") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          const params = {};
+          for (const [key, value] of url.searchParams) {
+            if (!['cursor_pending', 'cursor_to_review'].includes(key) || Object.hasOwn(params, key) || !value || value.length > 4096) throw new OAuthError(400, "invalid_request");
+            params[key] = value;
+          }
+          res.setHeader("Cache-Control", "private, no-store");
+          try { return json(res, 200, await myPieces({ oauth, db, workspace: config.workspace, tokens: session.tokens, params })); }
+          catch (error) { if (error.status === 400) throw new OAuthError(400, "invalid_request"); throw new OAuthError(503, "unavailable"); }
+        }
+        if (path === "/api/bff/v1/my-tools") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          if (!herramientas) throw new OAuthError(404, "not_found");
+          let tools;
+          try { tools = (await usableTools(identity, session)).map(t => ({ name: t.nombre, title: t.titulo, description: t.descripcion, path: t.ruta })); }
+          catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, { schema_version: "oiksys.bff-my-tools.v1", tools });
+        }
+        // bff.my-clients@1 (oiksys-app#948): the clients the caller may see; same setting as /clientes (none).
+        if (path === "/api/bff/v1/my-clients") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          // The probe gate in authenticated() already answers 401 to a probe session here; this keeps it closed if that changes.
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myClients(permisos, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        if (path === "/api/bff/v1/administrators") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await administrators(db, membership, roles); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        if (path === "/api/bff/v1/my-permissions") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myPermissions(permisos, identity.id); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        if (path === "/api/bff/v1/buscar") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (!allowSearch(session.id)) {
+            res.setHeader("Retry-After", "1");
+            return json(res, 429, { error: { code: "rate_limited" } });
+          }
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          const params = url.searchParams;
+          if ([...params.keys()].some(k => !["q", "fuentes"].includes(k)) || params.getAll("q").length !== 1 || params.getAll("fuentes").length > 1) throw new OAuthError(400, "invalid_request");
+          const query = params.get("q").trim();
+          const selected = params.has("fuentes") ? params.get("fuentes").split(",") : SEARCH_SOURCES;
+          if (query.length < 2 || query.length > 100 || !selected.length || new Set(selected).size !== selected.length || selected.some(s => !SEARCH_SOURCES.includes(s))) throw new OAuthError(400, "invalid_request");
+          const adapters = searchAdapters({permisos, herramientas, permisoHerramienta: permisoDeHerramienta}).filter(a => selected.includes(a.fuente));
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, await search(adapters, {identity, session, query:query.toLocaleLowerCase()}));
+        }
+        if (path === "/api/capacidades/v1") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          const result = await disponibles(await catalogo(), permisos, identity.id);
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        if (ingest) return json(res,201,await webs.ingest(req,ingest[1],url.searchParams,identity));
+        if (path === "/api/webs" || path.startsWith("/api/webs/")) {
+          if (url.search) throw new OAuthError(400,"invalid_request");
+          const body = ["POST","PUT"].includes(req.method) ? await requestBody(req) : null;
+          const value = await webs.api(req,path,url,identity,body);
+          return json(res,value.status,value.body);
+        }
+        if (path === "/api/sections/studio/format-approvals") {
+          try {
+            if (!config.formatApprovalsEnabled) throw new OAuthError(404, "not_found");
+            if (req.method !== "POST") throw new OAuthError(405, "method_not_allowed");
+            if (url.search) throw new OAuthError(400, "invalid_request");
+            if (session.tokens.scope !== APPROVAL_SCOPE || !see("studio") || identity.is_guest) throw new OAuthError(403, "insufficient_scope");
+            const body = approvalRequest(await requestBody(req, 12288), config.workspace);
+            const value = approvalResponse(await oauth.approveFormats(session.tokens, body), body);
+            return json(res, 200, value);
+          } catch (error) {
+            if (error.status === 401) await endSession(session, res);
+            const status = error instanceof OAuthError && [400,401,403,404,405,413,415,429,503].includes(error.status) ? error.status : 503;
+            const code = ["invalid_request","invalid_token","insufficient_scope","not_found","method_not_allowed","rate_limited","section_unavailable","approval_unavailable","body_too_large","json_required","invalid_json"].includes(error.code) ? error.code : "approval_unavailable";
+            return json(res, status, { error: { code } });
+          }
+        }
+        if (path === "/api/profile") {
+          const body = ["PUT", "POST", "PATCH"].includes(req.method) ? await requestBody(req) : null;
+          const value = await profileHandler({ method: req.method, body, userId: identity.id, db, csrfToken: session.csrf, identity });
+          return json(res, value.status, value.body);
+        }
+        // Vínculos del login propio (#153, #217): solo quien administra roles, y el actor que queda en la auditoría
+        // es la persona de esta sesión (Origin y CSRF ya comprobados arriba), nunca un UUID que venga en el cuerpo.
+        if (path === "/api/admin/identities") {
+          if (!identities) throw new OAuthError(404, "not_found");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (req.method === "GET") return json(res, 200, { schema_version: "oiksys.identidades.v1", identities: await identities.list() });
+          if (req.method !== "POST") throw new OAuthError(405, "method_not_allowed");
+          const body = await requestBody(req);
+          // Todo lo que hace válido al actor, otra vez al escribir: su rol, su sesión y su ancla OIDC.
+          const authorized = async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          const sync = {
+            before: async (tx, order, data) => {
+              if (order === "enlazar") {
+                if (typeof data.plane_user_id !== "string" || !UUID.test(data.plane_user_id)) throw new IdentityError("invalid_user");
+                if ((data.nombre !== undefined && (typeof data.nombre !== "string" || data.nombre.length > 150 || /[\x00-\x1f]/.test(data.nombre)))
+                    || (data.role !== undefined && !config.matrix.roles.some(r => r.id === data.role && r.id !== "client")))
+                  throw new IdentityError("invalid_request");
+                const mode = await membership.current(tx);
+                const [existing] = mode === '1' ? [] : await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR UPDATE", [data.plane_user_id]);
+                if (mode === '1' ? await membership.resolve(data.plane_user_id, null, tx, true, mode) === true : existing?.is_guest)
+                  throw new IdentityError("invalid_user");
+                if (data.role !== undefined && roles.owners.has(data.plane_user_id) && !identity.is_owner)
+                  throw new IdentityError("forbidden");
+              }
+              if (!mfa) return;
+              let userId = null, subject = null;
+              if (["enlazar", "adoptar"].includes(order) && data.issuer === mfa.issuer) {
+                userId = data.plane_user_id; subject = data.subject;
+              } else if (order === "activar") {
+                userId = data.user_id;
+                subject = (await tx.query("SELECT subject FROM oiksys_identities WHERE issuer=$1 AND user_id=$2", [mfa.issuer, userId]))[0]?.subject;
+              }
+              if (!userId || !subject) return;
+              const currentRole = (await tx.query("SELECT role FROM role_assignments WHERE user_id=$1", [userId]))[0]?.role ?? null;
+              const role = order === "enlazar" && data.role !== undefined ? data.role : currentRole;
+              if (await mfa.required(tx, userId, role, await settings.values(tx))) {
+                if (!mfa.puerta) throw new OAuthError(503, "iam_unavailable");
+                const response = await mfa.puerta.orden("grupo-mfa", { subject, opcional: false });
+                if (response?.ok !== true) throw new OAuthError(503, "iam_unavailable");
+              }
+            },
+            after: async (tx, order, data, result) => {
+              if (order === "enlazar") {
+                const userId = result.id;
+                await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,false) ON CONFLICT (user_id) DO NOTHING",
+                  [userId, (data.nombre ?? "").trim()]);
+                const mode = await membership.current(tx);
+                if (mode === '1' ? await membership.resolve(userId, null, tx, true, mode) === true
+                  : (await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR UPDATE", [userId]))[0]?.is_guest)
+                  throw new IdentityError("invalid_user");
+                if (data.role !== undefined) {
+                  const [previous] = await tx.query("SELECT role FROM role_assignments WHERE user_id=$1 FOR UPDATE", [userId]);
+                  if (previous?.role !== data.role) {
+                    await tx.run(`INSERT INTO role_assignments (user_id,role,confirmed_by,updated_at) VALUES ($1,$2,$3,$4)
+                      ON CONFLICT (user_id) DO UPDATE SET role=excluded.role,confirmed_by=excluded.confirmed_by,updated_at=excluded.updated_at`,
+                    [userId, data.role, identity.id, now()]);
+                    await tx.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,$3,$4,$5)",
+                      [identity.id, userId, previous?.role ?? null, data.role, now()]);
+                  }
+                }
+              }
+              const userId = ["enlazar", "crear", "adoptar"].includes(order) ? result?.id : order === "activar" ? data.user_id : null;
+              if (userId && mfa) await mfa.queue(tx, userId);
+            },
+          };
+          // Con el vínculo de Plane (L3 de #506): el de las personas tocadas, antes y después de la orden ya confirmada;
+          // la diferencia se crea o retira en Plane. Si Plane falla, la orden sigue hecha y la respuesta lo dice; el kit
+          // de relleno (src/auth-oidc/plane-links.mjs comparar) encuentra y corrige lo que falte.
+          const touched = config.planeLink && await planeLinkPeople(body);
+          const before = touched && await planeLinks(touched);
+          let resultado;
+          try { resultado = await identities.administer(body?.orden, body, identity.id, authorized, sync); }
+          catch (error) {
+            if (!(error instanceof IdentityError)) throw error;
+            return json(res, error.code === "forbidden" ? 403 : 400, { error: { code: error.code } });
+          }
+          if (!touched) return json(res, 200, { orden: body?.orden, resultado });
+          const after = await planeLinks(new Set([...touched, ...await planeLinkPeople(body)]));
+          const plane = await applyPlaneLinks(config.planeLink.client, diffPlaneLinks(before, after));
+          for (const r of plane) if (!r.ok) console.warn(JSON.stringify({ event: "plane_link_failed", op: r.op, user_id: r.user_id, error: r.error }));
+          return json(res, 200, { orden: body?.orden, resultado, plane });
+        }
+        // Registro de clientes (oiksys.client-registry.v1, #261). Las escrituras vuelven a comprobar dentro de su
+        // transacción, bajo bff.ajustes, la pertenencia, el rol, la sesión y el ancla del actor.
+        const registryPath = path.match(/^\/api\/admin\/client-registry(?:\/([^/]+)(\/plane-links)?)?$/);
+        if (registryPath) {
+          const [, clientId, links] = registryPath;
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          const allowed = !clientId ? ["GET", "POST"] : links ? ["GET"] : ["PATCH"];
+          if (!allowed.includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+          // currentActor reads membership again (team or client now, not at the start of the request), #982.
+          const authorized = async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          try {
+            if (req.method === "GET") return json(res, 200, clientId ? await registry.history(clientId) : await registry.list());
+            const body = await requestBody(req);
+            if (req.method === "POST") return json(res, 201, { ...await registry.create(identity.id, body, authorized), schema_version: "oiksys.client-registry.cliente.v1" });
+            return json(res, 200, { ...await registry.update(identity.id, clientId, body, authorized), schema_version: "oiksys.client-registry.cliente.v1" });
+          } catch (error) {
+            if (!(error instanceof RegistryError)) throw error;
+            return json(res, error.status, { error: { code: error.code }, ...error.extra });
+          }
+        }
+        if (path === "/api/admin/mfa") {
+          if (!mfa) throw new OAuthError(404, "not_found");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (req.method === "GET") return json(res, 200, { schema_version: "oiksys.mfa.v1", required_people: await mfa.people() });
+          if (req.method !== "PUT") throw new OAuthError(405, "method_not_allowed");
+          const body = await requestBody(req);
+          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          const result = await mfa.setPerson(identity, body?.user_id, body?.required, authorized);
+          return json(res, result.status, result.body);
+        }
+        const adoptedResendPath = path.match(/^\/api\/admin\/adopted-enrollments(?:\/([0-9a-f-]+)\/resend)?$/);
+        if (adoptedResendPath) {
+          if (!adoptedResends) throw new OAuthError(404, "not_found");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const [, personId] = adoptedResendPath;
+          if ((!personId && req.method !== "GET") || (personId && req.method !== "POST"))
+            throw new OAuthError(405, "method_not_allowed");
+          try {
+            if (!personId) return json(res, 200, { schema_version: "oiksys.adopted-enrollments.v1", people: await adoptedResends.list() });
+            const body = await requestBody(req);
+            if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 1 || !("request_id" in body))
+              throw new AdoptedResendError(400, "invalid_request");
+            const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+              () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+            await adoptedResends.resend(identity, personId, body.request_id, authorized);
+            return json(res, 202, { ok: true });
+          } catch (error) {
+            if (!(error instanceof AdoptedResendError)) throw error;
+            return json(res, error.status, { error: { code: error.code } });
+          }
+        }
+        const invitationPath = path.match(/^\/api\/admin\/invitations(?:\/([0-9a-f-]+)\/(resend|cancel|retry))?$/);
+        if (invitationPath) {
+          if (!invitations) throw new OAuthError(404, "not_found");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          const oidcSession = session.tokens.oidc ?? (session.tokens.provider === OIDC ? session.tokens : null);
+          if (oidcSession?.mfa !== true) throw new OAuthError(403, "mfa_required");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const [, invitationId, action] = invitationPath;
+          if ((!invitationId && !["GET", "POST"].includes(req.method)) || (invitationId && req.method !== "POST"))
+            throw new OAuthError(405, "method_not_allowed");
+          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          try {
+            if (req.method === "GET") return json(res, 200, { schema_version: "oiksys.invitaciones.v1", invitations: await invitations.list() });
+            if (!invitationId) return json(res, 202, await invitations.create(identity, await requestBody(req), authorized));
+            if (action === "resend") await invitations.resend(identity, invitationId, authorized);
+            else if (action === "retry") await invitations.retry(identity, invitationId, authorized);
+            else await invitations.cancel(identity, invitationId, authorized);
+            return json(res, 202, { ok: true });
+          } catch (error) {
+            if (!(error instanceof InvitationError)) throw error;
+            return json(res, error.status, { error: { code: error.code, ...(error.field ? { field: error.field } : {}) } });
+          }
+        }
+        if (path === "/api/admin/membership") {
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (req.method === 'GET') return json(res, 200, { people: (await membership.list()).map(row => ({
+            user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, member_type: row.member_type })) });
+          if (req.method !== 'PUT') throw new OAuthError(405, 'method_not_allowed');
+          const body = await requestBody(req);
+          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          const beforeChange = async (tx, userId, before, after) => {
+            if (mfa) {
+              if (after === 'team') {
+                const [assigned] = await tx.query('SELECT role FROM role_assignments WHERE user_id=$1', [userId]);
+                if (await mfa.required(tx, userId, assigned?.role ?? null, await settings.values(tx))) await mfa.beforeRequired(tx, userId);
+              }
+              await mfa.queue(tx, userId);
+            }
+          };
+          const afterChange = async (tx, userId, before, after) => {
+            if (before === 'team' && after === 'client') await forgetPerson(tx, [userId]);
+          };
+          const result = await membership.change(identity, body?.user_id, body?.member_type, authorized, now, beforeChange, afterChange);
+          return json(res, result.status, result.body);
+        }
+        if (path === "/api/admin/roles") {
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (req.method === "GET") return json(res, 200, { schema_version: "oiksys.roles.v1", users: await roles.list(identity) });
+          if (req.method === "PUT") {
+            const body = await requestBody(req);
+            const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+              () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+            const result = await roles.confirm(identity, body?.user_id, body?.role, authorized);
+            return json(res, result.status, result.body);
+          }
+        }
+        // Clientes invitados aparte, para la pestaña Clientes del panel (oiksys.clients.v1, #205, oiksys#133).
+        if (path === "/api/admin/clients") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          return json(res, 200, { schema_version: "oiksys.clients.v1", clients: await roles.clients(identity) });
+        }
+        if (path === "/api/admin/csp-informes") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          return json(res, 200, cspInformes.leer());
+        }
+        // Registro del panel, de solo lectura (oiksys.audit.v1, oiksys#137).
+        if (path === "/api/admin/audit") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const query = auditQuery(url.search);
+          if (!query) throw new OAuthError(400, "invalid_request");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          return json(res, 200, await auditLog(db, query));
+        }
+        // Directorio mínimo para la pantalla Personas (oiksys.people.v1, #205): sin propuestas ni banderas.
+        if (path === "/api/admin/people") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          return json(res, 200, { schema_version: "oiksys.people.v1", users: await roles.directory(identity) });
+        }
+        if (path === "/api/admin/whatsapp-binding") {
+          if (!whatsapp) throw new OAuthError(404, "not_found");
+          if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "no-store");
+          if (req.method === "GET") {
+            const people = await db.query(`SELECT u.id AS person_id, coalesce(i.name,'') AS name, b.binding_id,b.state,b.version,b.last_four
+              FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id
+              LEFT JOIN whatsapp_bindings b ON b.person_id=u.id AND b.state <> 'revoked'
+              WHERE u.status='active' AND NOT EXISTS (SELECT 1 FROM sonda_principales s WHERE s.id=u.id) ORDER BY i.name,u.id`);
+            return json(res, 200, { people });
+          }
+          if (req.method !== "POST") throw new OAuthError(405, "method_not_allowed");
+          const input = await requestBody(req, 1024);
+          if (!input || !UUID.test(input.person_id ?? '') || !['enroll','confirm','revoke'].includes(input.action)) throw new OAuthError(400, 'invalid_request');
+          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          if (input.action === 'enroll') {
+            if (typeof input.sender !== 'string' || !/^\+[1-9][0-9]{7,14}$/.test(input.sender)) throw new OAuthError(400, 'invalid_request');
+            const result = await whatsapp.enroll(input.person_id, identity.id, input.sender, authorized);
+            if (!result) throw new OAuthError(403, 'forbidden');
+          } else if (input.action === 'confirm') {
+            if (!UUID.test(input.binding_id ?? '') || !Number.isSafeInteger(input.version) || input.version < 1) throw new OAuthError(400, 'invalid_request');
+            if (!await whatsapp.confirm(input.person_id, identity.id, input.binding_id, input.version, authorized)) throw new OAuthError(403, 'forbidden');
+          } else if (!await whatsapp.revoke(input.person_id, identity.id, authorized, true)) throw new OAuthError(403, 'forbidden');
+          return json(res, 200, { ok: true });
+        }
+        if (path === "/api/whatsapp-binding") {
+          if (!whatsapp) throw new OAuthError(404, "not_found");
+          if (identity.is_guest || !(session.tokens.provider === OIDC || session.tokens.oidc)) throw new OAuthError(403, 'forbidden');
+          res.setHeader("Cache-Control", "no-store");
+          if (req.method === 'GET') return json(res, 200, await whatsapp.status(identity.id));
+          if (req.method !== 'POST') throw new OAuthError(405, 'method_not_allowed');
+          const input = await requestBody(req, 1024);
+          if (!input || !['opt_in','revoke'].includes(input.action)) throw new OAuthError(400, 'invalid_request');
+          const authorized = async tx => {
+            const [live] = await tx.query('SELECT 1 FROM sessions WHERE id=$1 AND expires>$2 FOR SHARE', [session.id, now()]);
+            const mode = await membership.current(tx);
+            const [legacy] = await tx.query('SELECT is_guest FROM identities WHERE user_id=$1 FOR SHARE', [identity.id]);
+            const guest = await membership.resolve(identity.id, legacy ? Boolean(legacy.is_guest) : null, tx, true, mode);
+            return !!live && guest === false && await anchorHolds(session.tokens, new IdentityMap({ db: tx, now }));
+          };
+          if (input.action === 'opt_in') {
+            if (!UUID.test(input.binding_id ?? '') || !Number.isSafeInteger(input.version) || input.version < 1) throw new OAuthError(400, 'invalid_request');
+            if (!await whatsapp.optIn(identity.id, input.binding_id, input.version, authorized)) throw new OAuthError(403, 'forbidden');
+          } else if (!await whatsapp.revoke(identity.id, identity.id, authorized)) throw new OAuthError(403, 'forbidden');
+          return json(res, 200, { ok: true });
+        }
+        // Ajustes de la plataforma para el panel de administración (oiksys.config.v1, #205).
+        if (path === "/api/admin/config") {
+          if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          const result = req.method === "GET" ? await settings.read(identity) : await settings.update(identity, await requestBody(req), authorized);
+          return json(res, result.status, result.body);
+        }
+        // Avisos de Eventos del Inicio (#672): solo los clientes que esta persona puede leer, comprobado ahora. Apagado, 404.
+        if (path === "/api/inicio/avisos") {
+          if (!config.eventos) throw new OAuthError(404, "not_found");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (!see("home") || identity.is_guest) throw new OAuthError(403, "section_forbidden");
+          try { return json(res, 200, await eventos.inicio(identity.id)); }
+          catch { throw new OAuthError(503, "unavailable"); }
+        }
+        // Estado de la lectura de Jev para el panel (oiksys.jev-lectura.v1, #634): solo lectura, solo quien administra.
+        // Los interruptores se cambian por /api/admin/config (grupo «jev»), con su auditoría.
+        if (path === "/api/admin/jev") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const result = await jev.read(identity);
+          return json(res, result.status, result.body);
+        }
+        // Acceso rol×sección, editable desde el panel (oiksys.access.v1, oiksys#140).
+        if (path === "/api/admin/access") {
+          if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (req.method === "GET") { const result = await sectionAccess.read(identity); return json(res, result.status, result.body); }
+          const body = await requestBody(req);
+          const result = await sectionAccess.update(identity, body, tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          return json(res, result.status, result.body);
+        }
+        // Permisos de cada persona por app, cliente y acción, desde el panel (oiksys.permisos.v1, #255).
+        if (path === "/api/admin/permisos") {
+          if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (req.method === "GET") { const result = await permisos.read(identity, herramientas); return json(res, result.status, result.body); }
+          const body = await requestBody(req, 65536);
+          const result = await permisos.update(identity, body, tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))), herramientas);
+          return json(res, result.status, result.body);
+        }
+        if (path === "/api/views/v1" || path.startsWith("/api/views/v1/")) {
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const route = path.slice("/api/views/v1".length);
+          const match = route.match(/^\/([^/]+)(\/copy)?$/);
+          const methods = route === "" || route === "/" ? ["GET", "POST"] : route === "/active" ? ["GET", "PUT"]
+            : route === "/catalogue" ? ["GET"] : route === "/defaults" ? ["PUT"]
+            : match ? (match[2] ? ["POST"] : ["PUT", "DELETE"]) : [];
+          if (!methods.length) throw new OAuthError(404, "not_found");
+          if (!methods.includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+          const toolsFor = async (person, tx) => {
+            const tools = [];
+            if (!herramientas) return tools;
+            if (tx) await herramientas.registry.lock(tx);
+            for (const m of await herramientas.publicadas(tx))
+              if ((session.tokens.provider !== "sonda" || m.id === session.tokens.toolId)
+                  && await puedeUsar(person, m, (id, tool) => permisoHerramienta
+                    ? permisoHerramienta(id, tool, tx) : permisos.puedeUsarHerramienta(id, tool, tx)))
+                tools.push({ id: m.id, title: m.titulo, path: m.ruta });
+            return tools;
+          };
+          const tools = req.method === "GET" ? await toolsFor(identity) : toolsFor;
+          const authorized = tx => currentPerson(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          const body = ["POST", "PUT"].includes(req.method) ? await requestBody(req, 16384) : null;
+          let result;
+          if (route === "/catalogue") result = await views.catalogueFor(identity, tools);
+          else if (route === "/active") result = req.method === "GET" ? await views.active(identity, tools) : await views.choose(identity, body, authorized, tools);
+          else if (route === "/defaults") result = await views.setDefaults(identity, body, authorized);
+          else if (route === "" || route === "/") result = req.method === "GET" ? await views.list(identity, tools) : await views.create(identity, body, authorized, tools);
+          else if (match[2]) result = await views.copy(identity, match[1], authorized, tools);
+          else result = req.method === "PUT" ? await views.update(identity, match[1], body, authorized, tools) : await views.remove(identity, match[1], authorized, tools);
+          return json(res, result.status, result.body);
+        }
+        const actionRoute = /^\/api\/herramientas\/v1\/([^/]+)\/acciones\/(vista-previa|confirmar)$/.exec(path);
+        if (actionRoute) {
+          res.setHeader('Cache-Control', 'private, no-store');
+          if (!actionsEnabled) return json(res, 404, { error: { code: 'not_found' } });
+          if (req.method !== 'POST') return json(res, 405, { error: { code: 'method_not_allowed' } });
+          if (url.search || identity.is_guest || session.tokens.provider === 'sonda') return json(res, 403, { error: { code: 'caja_revocada' } });
+          try {
+            const input = await requestBody(req, 128 * 1024);
+            const args = { person: identity, session, name: actionRoute[1], input, req, res };
+            const result = actionRoute[2] === 'vista-previa' ? await teamActions.preview(args) : await teamActions.confirm(args);
+            return json(res, 200, result);
+          } catch (error) {
+            const allowed = ['invalid_request', 'caja_revocada', 'caja_desactualizada', 'caja_demasiadas', 'vista_previa_desactualizada',
+              'vista_previa_caducada', 'idempotencia_en_conflicto', 'no_aplicada', 'resultado_incierto', 'respuesta_invalida', 'unavailable'];
+            return json(res, allowed.includes(error.code) ? error.status : 503, { error: { code: allowed.includes(error.code) ? error.code : 'unavailable' } });
+          }
+        }
+        // El menú «Herramientas»: las publicadas que esta persona puede usar (nivel y permiso del panel).
+        if (path === "/api/herramientas/v1") {
+          if (!herramientas) throw new OAuthError(404, "not_found");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: await usableTools(identity, session) });
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          if (conditionalEtag(req, res, body)) return;
+          return res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
+        }
+        // ¿Puede quien mira usar ahora esta herramienta, y en qué versión? Lo pregunta el relé antes de cada lectura, para
+        // que retirar el permiso o publicar otra versión corte también una caja ya abierta. Lo que no puede: 404.
+        const herramientaPedida = path.match(/^\/api\/herramientas\/v1\/([^/]+)$/)?.[1];
+        if (herramientaPedida !== undefined) {
+          if (!herramientas) throw new OAuthError(404, "not_found");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const activa = await herramientas.activa(herramientaPedida);
+          if (!activa || !await puedeUsar(identity, activa.manifiesto, permisoDeHerramienta)) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "no-store");
+          return json(res, 200, { schema_version: "oiksys-herramientas.acceso.v1", id: activa.manifiesto.id, nombre: activa.manifiesto.nombre, version: activa.manifiesto.version });
+        }
+        const section = path.match(/^\/api\/sections\/(results|studio|studio-orientation|studio-ai|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];
+        if (section && req.method === "GET") {
+          if (!see(HOME.includes(section) ? "home" : ["studio-orientation", "studio-ai"].includes(section) ? "studio" : section === "planner" ? "plan" : section)) throw new OAuthError(403, "section_forbidden");
+          if ([OIDC, "emergency"].includes(session.tokens.provider)) {
+            if (identity.is_guest) throw new OAuthError(403, "section_forbidden");
+            return json(res, 409, { error: { code: "plane_link_required", ...(identities && session.tokens.provider === OIDC && session.planeConnectable === true ? { connect: "/auth/plane/connect" } : {}) } });
+          }
+          const params = sectionParams(section, url.searchParams);
+          const areas = section === "plan" ? planAreas(department=>see(department)) : null;
+          if(areas)params.areas=areas.join(",");
+          if (!cache.enabled(path)) {
+            const value = await oauth.section(section, session.tokens, config.workspace, params);
+            if (areas) checkedPlan(value, config.workspace, areas);
+            return json(res, 200, section === "notices" ? noticesFor(value, department => see(department)) : value);
+          }
+          const version = await db.query(`SELECT
+            (SELECT count(*) FROM permisos_cambios) AS permissions,
+            (SELECT revision FROM oiksys_client_registry) AS registry,
+            (SELECT count(*) FROM settings_audit) AS settings`);
+          let result;
+          try { result = await cache.read({ method: req.method, url, person: identity.id, session: session.id,
+            role: identity.role, guest: identity.is_guest, version: [version, levels], headers: () => res.getHeaders() }, async () => {
+            const value = await oauth.section(section, session.tokens, config.workspace, params);
+            if (areas) checkedPlan(value, config.workspace, areas);
+            return { status: 200, body: section === "notices" ? noticesFor(value, department => see(department)) : value };
+          }); } catch (error) { timing?.entries.push("cache;desc=miss"); throw error; }
+          if (result.cache && timing) { timing.entries.push(`cache;desc=${result.cache}`); timing.cache = result.cache; }
+          return json(res, result.status, result.body);
+        }
+        throw new OAuthError(404, "not_found");
+      }
+      if (!["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+      const enM = path.match(/^\/m\/([^/]*)(\/.*)?$/);
+      if (herramientas && (enM || path === "/m")) return await servirHerramienta(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
+      // Se decide sobre la ruta ya normalizada: «/x/..%2Froles.json» es «/roles.json».
+      const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
+      const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
+      // The new frame (#946), off by default: /next/ is the entry page without a session and the frame with one.
+      const frame = frameRoute(clean, { enabled: config.newFrame === true, live, search: url.search });
+      if (frame?.status) return await notFound(req, res);
+      if (frame?.location) return res.writeHead(302, { location: frame.location }).end();
+      if (frame && !frame.session) return await staticFile(req, res, frame.file);
+      // The switch (#952), off by default: the canonical addresses of the ported pages lead to the new frame.
+      // Decided on the request target as it was written, before decoding and normalising: «/x/../noticias/» or
+      // «/noticias%2f» are not addresses of the table and go on as before.
+      const written = (req.url ?? "").split("?", 1)[0];
+      const switched = frame || written !== clean ? null : frameDefaultLocation(written, { enabled: config.newFrame === true && config.frameDefault === true, search: url.search });
+      if (switched) return res.writeHead(302, { location: switched, "cache-control": "no-store" }).end();
+      if (!live) {
+        if (home) return await staticFile(req, res, "/index.html");
+        // Las rutas internas del BFF no son páginas: sin su configuración, siguen sin existir.
+        if (clean.startsWith("/internal/")) return res.writeHead(404).end("No encontrado");
+        if (portalPage) {
+          const next = safeNext(clean);
+          return res.writeHead(302, { location: next ? "/?" + new URLSearchParams({ next }) : "/" }).end();
+        }
+        if (TEAM_DATA.test(clean) || !ENTRY_ASSET.test(clean)) return res.writeHead(401).end();
+        return await staticFile(req, res, clean);
+      }
+      // Con sesión OIDC, un fichero privado (lo que sin sesión da 401) vuelve al mapa como una API: la baja y
+      // el apagado del login propio valen ya en la primera petición, también en HEAD y Range (#209, R1 de cx4).
+      // Con los clientes apagados (#235, R1 de cx4), un invitado no lee ficheros privados (guías, vídeos…), tampoco
+      // por HEAD o Range, y quién es se decide con la identidad vigente: autenticar consulta Plane y actualiza
+      // identities, así que quien acaba de pasar a invitado ya no lee ni el primer fichero. Lo público (estilos,
+      // client.js) sigue: lo necesita el aviso. Con los clientes encendidos, todo como antes.
+      if (!portalPage && (TEAM_DATA.test(clean) || !ENTRY_ASSET.test(clean))) {
+        const closed = (await settings.values())["clientes.pueden_entrar"] !== true;
+        if (local.tokens.provider === OIDC || local.tokens.provider === "emergency" || closed) {
+          const session = await authenticated(req, res);
+          if (closed && session.user.is_guest) return res.writeHead(403).end();
+        } else if (local.tokens.oidc) await anchored(local, res);
+      }
+      // Elegir el HTML antes de pintar evita cargar menús y lectores internos al invitado.
+      if (portalPage) {
+        const session = await authenticated(req, res);
+        const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];
+        if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, "/tu-proyecto/");
+      }
+      return await staticFile(req, res, home ? "/shell/" : clean, TEAM_DATA.test(clean));
+    } catch (error) {
+      const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
+      // Jamás registrar URL/query, cookies, Basic, bearer, cuerpos ni mensajes del emisor.
+      if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : "webs_unavailable"}});
+      else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });
+      else if (!res.headersSent) json(res, status, { error: status === 401 ? "authentication_required" : status === 403 ? "forbidden" : "request_failed" });
+      else res.end();
+    }
+    }).catch(error => {
+      // Last resort: nothing a request does may reach the process as an unhandled rejection.
+      reportUnexpected("request", error);
+      if (res.headersSent || res.writableEnded) return res.destroy();
+      res.writeHead(500, { "cache-control": "private, no-store" }).end();
+    });
+  });
+  // La poda de los avisos de Eventos va aquí, sin mirar el flag: apagado, lo recibido antes también caduca a los 30 días.
+  const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.puerta) mfa.drain().catch(() => {});
+    eventos.podar().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
+  server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
+  return Object.assign(server, { db, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permisos, flushRevocations });
+}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  process.umask(0o077);
+  loadConfig().then(async config => {
+    const server = createBffServer(config);
+    // No escucha con un esquema más viejo que el suyo: las migraciones van antes, con `node src/db.mjs migrar`.
+    if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("esquema"); }
+    installLastResort();
+    server.listen(config.port, config.host, () => console.log("Nexo BFF listo"));
+    const stop = () => server.close(() => process.exit(0));
+    process.on("SIGTERM", stop); process.on("SIGINT", stop);
+  }).catch(() => { console.error("No se pudo iniciar Nexo: revisar configuración externa"); process.exitCode = 1; });
+}

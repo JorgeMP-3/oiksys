@@ -1,0 +1,1499 @@
+{
+ "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads?period=last_30_days&cohort=delivering&order=spend&limit=30",
+ "body": {
+  "schema": "oiksys-ads.ads.v1",
+  "client_id": "5e0c0000-0000-4000-8000-000000000001",
+  "periods": [
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Europe/Madrid"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000012",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Atlantic/Canary"
+   }
+  ],
+  "accounts": [
+   {
+    "id": "5e0a0000-0000-4000-8000-000000000011",
+    "provider": "meta",
+    "external_account_id": "act_900000011",
+    "name": "Norte · Península",
+    "currency": "EUR",
+    "timezone": "Europe/Madrid"
+   },
+   {
+    "id": "5e0a0000-0000-4000-8000-000000000012",
+    "provider": "meta",
+    "external_account_id": "act_900000012",
+    "name": "Norte · Canarias",
+    "currency": "EUR",
+    "timezone": "Atlantic/Canary"
+   }
+  ],
+  "filters": {
+   "cohort": "delivering",
+   "account_id": null,
+   "effective_status": null,
+   "search": null,
+   "verdict": null,
+   "brand": null,
+   "campaign_id": null,
+   "adset_id": null,
+   "ai": null,
+   "order": "spend",
+   "limit": 30,
+   "period": "last_30_days",
+   "from": null,
+   "to": null
+  },
+  "count": 10,
+  "next_cursor": null,
+  "cohort_counts": {
+   "delivering": 10,
+   "not_delivering": 1,
+   "rejected": 1
+  },
+  "kpis": {
+   "ads": 10,
+   "by_verdict": {
+    "good": 4,
+    "warn": 2,
+    "bad": 2,
+    "insufficient": 1,
+    "unknown": 1
+   },
+   "by_verdict_spend": {
+    "good": {
+     "EUR": "3135.47"
+    },
+    "warn": {
+     "EUR": "1290.57"
+    },
+    "bad": {
+     "EUR": "1251.84"
+    },
+    "insufficient": {
+     "EUR": "59.83"
+    },
+    "unknown": {
+     "EUR": "376.54"
+    }
+   }
+  },
+  "totals": [
+   {
+    "currency": "EUR",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "period": {
+     "from": "2026-09-29",
+     "to": "2026-10-28"
+    },
+    "account_ids": [
+     "5e0a0000-0000-4000-8000-000000000011",
+     "5e0a0000-0000-4000-8000-000000000012"
+    ],
+    "current": {
+     "spend": "6114.25",
+     "leads": 246,
+     "cpl": "24.85",
+     "impressions": 723774,
+     "clicks": 8946,
+     "ctr": "1.24",
+     "cpm": "8.45",
+     "delivery_coverage": {
+      "rows_with_data": 263,
+      "rows_reporting": 263,
+      "days_with_data": 30,
+      "days_reporting": 30,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 723774,
+      "clicks": 8946,
+      "ctr": "1.24",
+      "cpm": "8.45"
+     }
+    },
+    "previous": {
+     "spend": "4579.79",
+     "leads": 221,
+     "cpl": "20.72",
+     "impressions": 525369,
+     "clicks": 7212,
+     "ctr": "1.37",
+     "cpm": "8.72",
+     "delivery_coverage": {
+      "rows_with_data": 160,
+      "rows_reporting": 160,
+      "days_with_data": 30,
+      "days_reporting": 30,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 525369,
+      "clicks": 7212,
+      "ctr": "1.37",
+      "cpm": "8.72"
+     }
+    },
+    "change": {
+     "spend_percent": "33.51",
+     "leads_percent": "11.31",
+     "cpl_percent": "19.93"
+    },
+    "coverage": {
+     "requested_days": 30,
+     "days_with_rows": 30,
+     "failed_days": 0
+    }
+   }
+  ],
+  "facets": {
+   "accounts": [
+    {
+     "value": "5e0a0000-0000-4000-8000-000000000011",
+     "count": 8
+    },
+    {
+     "value": "5e0a0000-0000-4000-8000-000000000012",
+     "count": 2
+    }
+   ],
+   "effective_status": [
+    {
+     "value": "ACTIVE",
+     "count": 9
+    },
+    {
+     "value": "WITH_ISSUES",
+     "count": 1
+    }
+   ],
+   "verdicts": [
+    {
+     "value": "good",
+     "count": 4
+    },
+    {
+     "value": "bad",
+     "count": 2
+    },
+    {
+     "value": "warn",
+     "count": 2
+    },
+    {
+     "value": "insufficient",
+     "count": 1
+    },
+    {
+     "value": "unknown",
+     "count": 1
+    }
+   ],
+   "brands": [
+    {
+     "value": "toyota",
+     "count": 6,
+     "name": "Toyota"
+    },
+    {
+     "value": "none",
+     "count": 4,
+     "name": "Sin marca"
+    }
+   ],
+   "campaign_brands": [
+    {
+     "value": "toyota",
+     "count": 6,
+     "name": "Toyota"
+    },
+    {
+     "value": "lexus",
+     "count": 2,
+     "name": "Lexus"
+    },
+    {
+     "value": "none",
+     "count": 2,
+     "name": "Sin marca"
+    }
+   ],
+   "ai": [
+    {
+     "value": "missing",
+     "count": 8
+    },
+    {
+     "value": "agree",
+     "count": 2
+    }
+   ]
+  },
+  "results": [
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000101",
+    "external_ad_id": "120900000000000101",
+    "name": "VN · Berlina híbrida · Oferta del mes",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001001",
+    "adset_id": "120900000000002001",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-08-05T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "toyota:vn",
+     "brand": {
+      "key": "toyota",
+      "name": "Toyota"
+     },
+     "activity": {
+      "key": "vn",
+      "name": "VN"
+     }
+    },
+    "campaign_brand": {
+     "key": "toyota",
+     "name": "Toyota",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000101/images/0/list?v=f47c6240687d052f",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000101/images/0/detail?v=a2217b40029150bc",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "1236.59",
+       "leads": 72,
+       "cpl": "17.17",
+       "impressions": 150789,
+       "clicks": 2397,
+       "ctr": "1.59",
+       "cpm": "8.20",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 150789,
+        "clicks": 2397,
+        "ctr": "1.59",
+        "cpm": "8.20"
+       }
+      },
+      "previous": {
+       "spend": "1277.90",
+       "leads": 76,
+       "cpl": "16.81",
+       "impressions": 155826,
+       "clicks": 2479,
+       "ctr": "1.59",
+       "cpm": "8.20",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 155826,
+        "clicks": 2479,
+        "ctr": "1.59",
+        "cpm": "8.20"
+       }
+      },
+      "change": {
+       "spend_percent": "-3.23",
+       "leads_percent": "-5.26",
+       "cpl_percent": "2.14"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "good",
+     "source": "jev",
+     "confidence": "0.81",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000102",
+    "external_ad_id": "120900000000000102",
+    "name": "VN · SUV compacto · Prueba de conducción",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001001",
+    "adset_id": "120900000000002002",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-09-04T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "carousel",
+     "image_count": 3
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "toyota:vn",
+     "brand": {
+      "key": "toyota",
+      "name": "Toyota"
+     },
+     "activity": {
+      "key": "vn",
+      "name": "VN"
+     }
+    },
+    "campaign_brand": {
+     "key": "toyota",
+     "name": "Toyota",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000102/images/0/list?v=170384b7db54f3b2",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000102/images/0/detail?v=2d256e3ad2a55fa7",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "1059.32",
+       "leads": 45,
+       "cpl": "23.54",
+       "impressions": 116396,
+       "clicks": 1441,
+       "ctr": "1.24",
+       "cpm": "9.10",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 116396,
+        "clicks": 1441,
+        "ctr": "1.24",
+        "cpm": "9.10"
+       }
+      },
+      "previous": {
+       "spend": "1019.15",
+       "leads": 45,
+       "cpl": "22.65",
+       "impressions": 111980,
+       "clicks": 1388,
+       "ctr": "1.24",
+       "cpm": "9.10",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 111980,
+        "clicks": 1388,
+        "ctr": "1.24",
+        "cpm": "9.10"
+       }
+      },
+      "change": {
+       "spend_percent": "3.94",
+       "leads_percent": "0.00",
+       "cpl_percent": "3.93"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "good",
+     "source": "jev",
+     "confidence": "0.48",
+     "uncertain": true,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000104",
+    "external_ad_id": "120900000000000104",
+    "name": "VO · Financiación 0 % · Estática",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001002",
+    "adset_id": "120900000000002003",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-09-19T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "toyota:vo",
+     "brand": {
+      "key": "toyota",
+      "name": "Toyota"
+     },
+     "activity": {
+      "key": "vo",
+      "name": "VO"
+     }
+    },
+    "campaign_brand": {
+     "key": "toyota",
+     "name": "Toyota",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000104/images/0/list?v=fdc5c94ac663f996",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000104/images/0/detail?v=a8b8581058eca6b4",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "901.86",
+       "leads": 14,
+       "cpl": "64.42",
+       "impressions": 76414,
+       "clicks": 519,
+       "ctr": "0.68",
+       "cpm": "11.80",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 76414,
+        "clicks": 519,
+        "ctr": "0.68",
+        "cpm": "11.80"
+       }
+      },
+      "previous": {
+       "spend": "452.70",
+       "leads": 8,
+       "cpl": "56.59",
+       "impressions": 38357,
+       "clicks": 262,
+       "ctr": "0.68",
+       "cpm": "11.80",
+       "delivery_coverage": {
+        "rows_with_data": 15,
+        "rows_reporting": 15,
+        "days_with_data": 15,
+        "days_reporting": 15,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 38357,
+        "clicks": 262,
+        "ctr": "0.68",
+        "cpm": "11.80"
+       }
+      },
+      "change": {
+       "spend_percent": "99.22",
+       "leads_percent": "75.00",
+       "cpl_percent": "13.84"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "bad",
+     "source": "jev",
+     "confidence": "0.74",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [
+     {
+      "reader": "claude",
+      "label": "Opus",
+      "model": "claude-opus-5-5",
+      "run_id": "5e0f0000-0000-4000-8000-000000000001",
+      "read_at": "2026-11-03T06:00:00Z",
+      "judgement": "bad",
+      "confidence": "0.82",
+      "reason": "El CPL de la última semana dobla el de la campaña y los leads bajan.",
+      "action": "Pausarlo y pasar su presupuesto a la versión en vídeo."
+     },
+     {
+      "reader": "codex",
+      "label": "Sol",
+      "model": "gpt-6.1-sol",
+      "run_id": "5e0f0000-0000-4000-8000-000000000002",
+      "read_at": "2026-11-03T06:00:00Z",
+      "judgement": "bad",
+      "confidence": "0.74",
+      "reason": "Gasta como el resto y trae la mitad de leads.",
+      "action": "Bajar el presupuesto a la mitad esta semana."
+     }
+    ],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000103",
+    "external_ad_id": "120900000000000103",
+    "name": "VO · Seminuevos garantizados · Vídeo 20 s",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001002",
+    "adset_id": "120900000000002003",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-08-20T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "video",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "toyota:vo",
+     "brand": {
+      "key": "toyota",
+      "name": "Toyota"
+     },
+     "activity": {
+      "key": "vo",
+      "name": "VO"
+     }
+    },
+    "campaign_brand": {
+     "key": "toyota",
+     "name": "Toyota",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000103/images/0/list?v=e83cd2db4860e680",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000103/images/0/detail?v=e37a14e0aa5af0b7",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "813.02",
+       "leads": 29,
+       "cpl": "28.04",
+       "impressions": 78162,
+       "clicks": 727,
+       "ctr": "0.93",
+       "cpm": "10.40",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 78162,
+        "clicks": 727,
+        "ctr": "0.93",
+        "cpm": "10.40"
+       }
+      },
+      "previous": {
+       "spend": "914.39",
+       "leads": 29,
+       "cpl": "31.53",
+       "impressions": 87910,
+       "clicks": 821,
+       "ctr": "0.93",
+       "cpm": "10.40",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 87910,
+        "clicks": 821,
+        "ctr": "0.93",
+        "cpm": "10.40"
+       }
+      },
+      "change": {
+       "spend_percent": "-11.09",
+       "leads_percent": "0.00",
+       "cpl_percent": "-11.07"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "warn",
+     "source": "jev",
+     "confidence": "0.62",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [
+     {
+      "reader": "claude",
+      "label": "Opus",
+      "model": "claude-opus-5-5",
+      "run_id": "5e0f0000-0000-4000-8000-000000000001",
+      "read_at": "2026-11-03T06:00:00Z",
+      "judgement": "watch",
+      "confidence": "0.61",
+      "reason": "El CPL sube tres días seguidos, aún dentro de lo normal.",
+      "action": "Revisarlo el jueves antes de tocar nada."
+     }
+    ],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000111",
+    "external_ad_id": "120900000000000111",
+    "name": "Canarias · VN · Berlina híbrida",
+    "account_id": "5e0a0000-0000-4000-8000-000000000012",
+    "campaign_id": "120900000000001101",
+    "adset_id": "120900000000002101",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-08-25T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "mixed",
+     "key": null,
+     "brand": null,
+     "activity": null
+    },
+    "campaign_brand": {
+     "key": "lexus",
+     "name": "Lexus",
+     "source": "names"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000111/images/0/list?v=c18b94445564a4fb",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000111/images/0/detail?v=b40c6424e347c050",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000012"
+      ],
+      "current": {
+       "spend": "569.48",
+       "leads": 40,
+       "cpl": "14.24",
+       "impressions": 80193,
+       "clicks": 1389,
+       "ctr": "1.73",
+       "cpm": "7.10",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 80193,
+        "clicks": 1389,
+        "ctr": "1.73",
+        "cpm": "7.10"
+       }
+      },
+      "previous": {
+       "spend": "611.84",
+       "leads": 45,
+       "cpl": "13.60",
+       "impressions": 86156,
+       "clicks": 1493,
+       "ctr": "1.73",
+       "cpm": "7.10",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 86156,
+        "clicks": 1493,
+        "ctr": "1.73",
+        "cpm": "7.10"
+       }
+      },
+      "change": {
+       "spend_percent": "-6.92",
+       "leads_percent": "-11.11",
+       "cpl_percent": "4.71"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "good",
+     "source": "jev",
+     "confidence": "0.77",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "names"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000112",
+    "external_ad_id": "120900000000000112",
+    "name": "Canarias · VO · Kilómetro cero",
+    "account_id": "5e0a0000-0000-4000-8000-000000000012",
+    "campaign_id": "120900000000001101",
+    "adset_id": "120900000000002102",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-09-29T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "video",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "mixed",
+     "key": null,
+     "brand": null,
+     "activity": null
+    },
+    "campaign_brand": {
+     "key": "lexus",
+     "name": "Lexus",
+     "source": "names"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000112/images/0/list?v=d80d097b3cb8949a",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000112/images/0/detail?v=f23a095484bab833",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000012"
+      ],
+      "current": {
+       "spend": "477.55",
+       "leads": 19,
+       "cpl": "25.13",
+       "impressions": 56838,
+       "clicks": 583,
+       "ctr": "1.03",
+       "cpm": "8.40",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 56838,
+        "clicks": 583,
+        "ctr": "1.03",
+        "cpm": "8.40"
+       }
+      },
+      "previous": {
+       "spend": "77.38",
+       "leads": 3,
+       "cpl": "25.79",
+       "impressions": 9210,
+       "clicks": 95,
+       "ctr": "1.03",
+       "cpm": "8.40",
+       "delivery_coverage": {
+        "rows_with_data": 5,
+        "rows_reporting": 5,
+        "days_with_data": 5,
+        "days_reporting": 5,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 9210,
+        "clicks": 95,
+        "ctr": "1.03",
+        "cpm": "8.40"
+       }
+      },
+      "change": {
+       "spend_percent": "517.15",
+       "leads_percent": "533.33",
+       "cpl_percent": "-2.56"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "warn",
+     "source": "jev",
+     "confidence": "0.57",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "names"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000107",
+    "external_ad_id": "120900000000000107",
+    "name": "VN · Monovolumen familiar · Retargeting",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001004",
+    "adset_id": "120900000000002006",
+    "effective_status": "WITH_ISSUES",
+    "created_time": "2026-09-14T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "toyota:vn",
+     "brand": {
+      "key": "toyota",
+      "name": "Toyota"
+     },
+     "activity": {
+      "key": "vn",
+      "name": "VN"
+     }
+    },
+    "campaign_brand": {
+     "key": "toyota",
+     "name": "Toyota",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000107/images/0/list?v=247255b16c846bc5",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000107/images/0/detail?v=54fe91549ccc0f47",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "376.54",
+       "leads": 24,
+       "cpl": "15.69",
+       "impressions": 59756,
+       "clicks": 1122,
+       "ctr": "1.88",
+       "cpm": "6.30",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 59756,
+        "clicks": 1122,
+        "ctr": "1.88",
+        "cpm": "6.30"
+       }
+      },
+      "previous": {
+       "spend": "226.43",
+       "leads": 15,
+       "cpl": "15.10",
+       "impressions": 35930,
+       "clicks": 674,
+       "ctr": "1.88",
+       "cpm": "6.30",
+       "delivery_coverage": {
+        "rows_with_data": 20,
+        "rows_reporting": 20,
+        "days_with_data": 20,
+        "days_reporting": 20,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 35930,
+        "clicks": 674,
+        "ctr": "1.88",
+        "cpm": "6.30"
+       }
+      },
+      "change": {
+       "spend_percent": "66.29",
+       "leads_percent": "60.00",
+       "cpl_percent": "3.91"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "unknown",
+     "source": "none",
+     "confidence": null,
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": null,
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": "not_in_run"
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000105",
+    "external_ad_id": "120900000000000105",
+    "name": "Taller · Revisión de invierno",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001003",
+    "adset_id": "120900000000002004",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-10-14T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "unclassified",
+     "key": null,
+     "brand": null,
+     "activity": null
+    },
+    "campaign_brand": null,
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000105/images/0/list?v=5df1d35768b80cec",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000105/images/0/detail?v=0279673675268f7d",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "349.98",
+       "leads": 0,
+       "cpl": null,
+       "impressions": 46656,
+       "clicks": 269,
+       "ctr": "0.58",
+       "cpm": "7.50",
+       "delivery_coverage": {
+        "rows_with_data": 20,
+        "rows_reporting": 20,
+        "days_with_data": 20,
+        "days_reporting": 20,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 46656,
+        "clicks": 269,
+        "ctr": "0.58",
+        "cpm": "7.50"
+       }
+      },
+      "previous": {
+       "spend": null,
+       "leads": null,
+       "cpl": null,
+       "impressions": null,
+       "clicks": null,
+       "ctr": null,
+       "cpm": null,
+       "delivery_coverage": null,
+       "delivery_observed": null
+      },
+      "change": {
+       "spend_percent": null,
+       "leads_percent": null,
+       "cpl_percent": null
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 20,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "bad",
+     "source": "jev",
+     "confidence": "0.71",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [
+     {
+      "reader": "codex",
+      "label": "Sol",
+      "model": "gpt-6.1-sol",
+      "run_id": "5e0f0000-0000-4000-8000-000000000002",
+      "read_at": "2026-11-03T06:00:00Z",
+      "judgement": "bad",
+      "confidence": "0.69",
+      "reason": "Mucho gasto en posventa sin leads en cinco días.",
+      "action": "Cambiar la creatividad o pausarlo."
+     }
+    ],
+    "observed_business_line": null,
+    "campaign_brand_source": null
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000110",
+    "external_ad_id": "120900000000000110",
+    "name": "Marca · Aniversario del concesionario",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001006",
+    "adset_id": "120900000000002009",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-10-04T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": null,
+     "image_count": 0
+    },
+    "business_line": {
+     "status": "unclassified",
+     "key": null,
+     "brand": null,
+     "activity": null
+    },
+    "campaign_brand": null,
+    "thumbnail": null,
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "270.08",
+       "leads": 1,
+       "cpl": "270.08",
+       "impressions": 51924,
+       "clicks": 427,
+       "ctr": "0.82",
+       "cpm": "5.20",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 51924,
+        "clicks": 427,
+        "ctr": "0.82",
+        "cpm": "5.20"
+       }
+      },
+      "previous": {
+       "spend": null,
+       "leads": null,
+       "cpl": null,
+       "impressions": null,
+       "clicks": null,
+       "ctr": null,
+       "cpm": null,
+       "delivery_coverage": null,
+       "delivery_observed": null
+      },
+      "change": {
+       "spend_percent": null,
+       "leads_percent": null,
+       "cpl_percent": null
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "good",
+     "source": "jev",
+     "confidence": "0.66",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": null
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000106",
+    "external_ad_id": "120900000000000106",
+    "name": "VN · Eléctrico urbano · Lanzamiento",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001001",
+    "adset_id": "120900000000002005",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-10-31T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "dynamic",
+     "image_count": 4
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "toyota:vn",
+     "brand": {
+      "key": "toyota",
+      "name": "Toyota"
+     },
+     "activity": {
+      "key": "vn",
+      "name": "VN"
+     }
+    },
+    "campaign_brand": {
+     "key": "toyota",
+     "name": "Toyota",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000106/images/0/list?v=11c29a9ccf86e1ae",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000106/images/0/detail?v=77953737d89295e9",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "59.83",
+       "leads": 2,
+       "cpl": "29.92",
+       "impressions": 6646,
+       "clicks": 72,
+       "ctr": "1.08",
+       "cpm": "9.00",
+       "delivery_coverage": {
+        "rows_with_data": 3,
+        "rows_reporting": 3,
+        "days_with_data": 3,
+        "days_reporting": 3,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 6646,
+        "clicks": 72,
+        "ctr": "1.08",
+        "cpm": "9.00"
+       }
+      },
+      "previous": {
+       "spend": null,
+       "leads": null,
+       "cpl": null,
+       "impressions": null,
+       "clicks": null,
+       "ctr": null,
+       "cpm": null,
+       "delivery_coverage": null,
+       "delivery_observed": null
+      },
+      "change": {
+       "spend_percent": null,
+       "leads_percent": null,
+       "cpl_percent": null
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 3,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "insufficient",
+     "source": "jev",
+     "confidence": "0.72",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   }
+  ]
+ }
+}

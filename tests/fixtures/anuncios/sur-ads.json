@@ -1,0 +1,528 @@
+{
+ "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000002/ads?period=last_30_days&cohort=delivering&order=spend&limit=30",
+ "body": {
+  "schema": "oiksys-ads.ads.v1",
+  "client_id": "5e0c0000-0000-4000-8000-000000000002",
+  "periods": [
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000021",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Europe/Madrid"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000022",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Europe/Madrid"
+   }
+  ],
+  "accounts": [
+   {
+    "id": "5e0a0000-0000-4000-8000-000000000021",
+    "provider": "meta",
+    "external_account_id": "act_900000021",
+    "name": "Sur Motor · Flotas",
+    "currency": "EUR",
+    "timezone": "Europe/Madrid"
+   },
+   {
+    "id": "5e0a0000-0000-4000-8000-000000000022",
+    "provider": "meta",
+    "external_account_id": "act_900000022",
+    "name": "Sur Motor · Importación USD",
+    "currency": "USD",
+    "timezone": "Europe/Madrid"
+   }
+  ],
+  "filters": {
+   "cohort": "delivering",
+   "account_id": null,
+   "effective_status": null,
+   "search": null,
+   "verdict": null,
+   "brand": null,
+   "campaign_id": null,
+   "adset_id": null,
+   "ai": null,
+   "order": "spend",
+   "limit": 30,
+   "period": "last_30_days",
+   "from": null,
+   "to": null
+  },
+  "count": 2,
+  "next_cursor": null,
+  "cohort_counts": {
+   "delivering": 2,
+   "not_delivering": 0,
+   "rejected": 0
+  },
+  "kpis": {
+   "ads": 2,
+   "by_verdict": {
+    "good": 0,
+    "warn": 0,
+    "bad": 0,
+    "insufficient": 0,
+    "unknown": 2
+   },
+   "by_verdict_spend": {
+    "good": {},
+    "warn": {},
+    "bad": {},
+    "insufficient": {},
+    "unknown": {
+     "EUR": "1032.91",
+     "USD": "672.48"
+    }
+   }
+  },
+  "totals": [
+   {
+    "currency": "EUR",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "period": {
+     "from": "2026-09-29",
+     "to": "2026-10-28"
+    },
+    "account_ids": [
+     "5e0a0000-0000-4000-8000-000000000021"
+    ],
+    "current": {
+     "spend": "1032.91",
+     "leads": 49,
+     "cpl": "21.08",
+     "impressions": 120093,
+     "clicks": 1666,
+     "ctr": "1.39",
+     "cpm": "8.60",
+     "delivery_coverage": {
+      "rows_with_data": 30,
+      "rows_reporting": 30,
+      "days_with_data": 30,
+      "days_reporting": 30,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 120093,
+      "clicks": 1666,
+      "ctr": "1.39",
+      "cpm": "8.60"
+     }
+    },
+    "previous": {
+     "spend": "942.51",
+     "leads": 41,
+     "cpl": "22.99",
+     "impressions": 109578,
+     "clicks": 1521,
+     "ctr": "1.39",
+     "cpm": "8.60",
+     "delivery_coverage": {
+      "rows_with_data": 30,
+      "rows_reporting": 30,
+      "days_with_data": 30,
+      "days_reporting": 30,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 109578,
+      "clicks": 1521,
+      "ctr": "1.39",
+      "cpm": "8.60"
+     }
+    },
+    "change": {
+     "spend_percent": "9.59",
+     "leads_percent": "19.51",
+     "cpl_percent": "-8.31"
+    },
+    "coverage": {
+     "requested_days": 30,
+     "days_with_rows": 30,
+     "failed_days": 0
+    }
+   },
+   {
+    "currency": "USD",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "period": {
+     "from": "2026-09-29",
+     "to": "2026-10-28"
+    },
+    "account_ids": [
+     "5e0a0000-0000-4000-8000-000000000022"
+    ],
+    "current": {
+     "spend": "672.48",
+     "leads": 20,
+     "cpl": "33.62",
+     "impressions": 67912,
+     "clicks": 767,
+     "ctr": "1.13",
+     "cpm": "9.90",
+     "delivery_coverage": {
+      "rows_with_data": 30,
+      "rows_reporting": 30,
+      "days_with_data": 30,
+      "days_reporting": 30,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 67912,
+      "clicks": 767,
+      "ctr": "1.13",
+      "cpm": "9.90"
+     }
+    },
+    "previous": {
+     "spend": "227.86",
+     "leads": 8,
+     "cpl": "28.48",
+     "impressions": 23013,
+     "clicks": 259,
+     "ctr": "1.13",
+     "cpm": "9.90",
+     "delivery_coverage": {
+      "rows_with_data": 10,
+      "rows_reporting": 10,
+      "days_with_data": 10,
+      "days_reporting": 10,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 23013,
+      "clicks": 259,
+      "ctr": "1.13",
+      "cpm": "9.90"
+     }
+    },
+    "change": {
+     "spend_percent": "195.13",
+     "leads_percent": "150.00",
+     "cpl_percent": "18.05"
+    },
+    "coverage": {
+     "requested_days": 30,
+     "days_with_rows": 30,
+     "failed_days": 0
+    }
+   }
+  ],
+  "facets": {
+   "accounts": [
+    {
+     "value": "5e0a0000-0000-4000-8000-000000000021",
+     "count": 1
+    },
+    {
+     "value": "5e0a0000-0000-4000-8000-000000000022",
+     "count": 1
+    }
+   ],
+   "effective_status": [
+    {
+     "value": "ACTIVE",
+     "count": 2
+    }
+   ],
+   "verdicts": [
+    {
+     "value": "unknown",
+     "count": 2
+    }
+   ],
+   "brands": [
+    {
+     "value": "kia",
+     "count": 2,
+     "name": "Kia"
+    }
+   ],
+   "campaign_brands": [
+    {
+     "value": "kia",
+     "count": 2,
+     "name": "Kia"
+    }
+   ],
+   "ai": [
+    {
+     "value": "missing",
+     "count": 2
+    }
+   ]
+  },
+  "results": [
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000201",
+    "external_ad_id": "120900000000000201",
+    "name": "Sur · VN · Oferta flotas",
+    "account_id": "5e0a0000-0000-4000-8000-000000000021",
+    "campaign_id": "120900000000001201",
+    "adset_id": "120900000000002201",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-08-15T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "kia:vn",
+     "brand": {
+      "key": "kia",
+      "name": "Kia"
+     },
+     "activity": {
+      "key": "vn",
+      "name": "VN"
+     }
+    },
+    "campaign_brand": {
+     "key": "kia",
+     "name": "Kia",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000002/ads/5e0d0000-0000-4000-8000-000000000201/images/0/list?v=8a020a93a13c65c6",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000002/ads/5e0d0000-0000-4000-8000-000000000201/images/0/detail?v=a3d4c515d63e9135",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000021"
+      ],
+      "current": {
+       "spend": "1032.91",
+       "leads": 49,
+       "cpl": "21.08",
+       "impressions": 120093,
+       "clicks": 1666,
+       "ctr": "1.39",
+       "cpm": "8.60",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 120093,
+        "clicks": 1666,
+        "ctr": "1.39",
+        "cpm": "8.60"
+       }
+      },
+      "previous": {
+       "spend": "942.51",
+       "leads": 41,
+       "cpl": "22.99",
+       "impressions": 109578,
+       "clicks": 1521,
+       "ctr": "1.39",
+       "cpm": "8.60",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 109578,
+        "clicks": 1521,
+        "ctr": "1.39",
+        "cpm": "8.60"
+       }
+      },
+      "change": {
+       "spend_percent": "9.59",
+       "leads_percent": "19.51",
+       "cpl_percent": "-8.31"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "unknown",
+     "source": "none",
+     "confidence": null,
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": null,
+     "run_id": "5e0e0000-0000-4000-8000-000000000002",
+     "age_seconds": 370800,
+     "missing_reason": "stale_run"
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000202",
+    "external_ad_id": "120900000000000202",
+    "name": "Sur · VO · Importación",
+    "account_id": "5e0a0000-0000-4000-8000-000000000022",
+    "campaign_id": "120900000000001202",
+    "adset_id": "120900000000002202",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-09-24T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "carousel",
+     "image_count": 2
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "kia:vo",
+     "brand": {
+      "key": "kia",
+      "name": "Kia"
+     },
+     "activity": {
+      "key": "vo",
+      "name": "VO"
+     }
+    },
+    "campaign_brand": {
+     "key": "kia",
+     "name": "Kia",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000002/ads/5e0d0000-0000-4000-8000-000000000202/images/0/list?v=542fa21133ada996",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000002/ads/5e0d0000-0000-4000-8000-000000000202/images/0/detail?v=36fafa01b5532006",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "USD",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000022"
+      ],
+      "current": {
+       "spend": "672.48",
+       "leads": 20,
+       "cpl": "33.62",
+       "impressions": 67912,
+       "clicks": 767,
+       "ctr": "1.13",
+       "cpm": "9.90",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 67912,
+        "clicks": 767,
+        "ctr": "1.13",
+        "cpm": "9.90"
+       }
+      },
+      "previous": {
+       "spend": "227.86",
+       "leads": 8,
+       "cpl": "28.48",
+       "impressions": 23013,
+       "clicks": 259,
+       "ctr": "1.13",
+       "cpm": "9.90",
+       "delivery_coverage": {
+        "rows_with_data": 10,
+        "rows_reporting": 10,
+        "days_with_data": 10,
+        "days_reporting": 10,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 23013,
+        "clicks": 259,
+        "ctr": "1.13",
+        "cpm": "9.90"
+       }
+      },
+      "change": {
+       "spend_percent": "195.13",
+       "leads_percent": "150.00",
+       "cpl_percent": "18.05"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "unknown",
+     "source": "none",
+     "confidence": null,
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": null,
+     "run_id": "5e0e0000-0000-4000-8000-000000000002",
+     "age_seconds": 370800,
+     "missing_reason": "stale_run"
+    },
+    "advice": [],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   }
+  ]
+ }
+}

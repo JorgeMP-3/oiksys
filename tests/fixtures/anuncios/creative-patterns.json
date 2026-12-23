@@ -1,0 +1,432 @@
+{
+ "_origen": "tests/test_patrones_creativos_datos.py (P9 · f47): datos sintéticos, con cadena y confirmación",
+ "body": {
+  "cohorts": [
+   {
+    "commercial": {
+     "reasons": [
+      "crm_attribution_unresolved"
+     ],
+     "state": "unavailable"
+    },
+    "coverage": {
+     "analyzed_known_spend_fraction": "1",
+     "analyzed_total_spend_fraction": "1",
+     "complete_days": 1,
+     "eligible_ad_days": 4,
+     "eligible_sizes": {
+      "ad_days": 4,
+      "ads": 4,
+      "campaigns": 2,
+      "days": 1,
+      "designs": 4,
+      "images": 4,
+      "leads": 15,
+      "versions": 4
+     },
+     "eligible_spend": "340.00",
+     "excluded_ad_days": 0,
+     "excluded_known_spend": "0.00",
+     "exclusions": [],
+     "failed_days": 0,
+     "inventory": {
+      "ads": 4,
+      "campaigns": 2,
+      "designs": 4,
+      "images": 4,
+      "scope": "account_line_inventory"
+     },
+     "known_spend": "340.00",
+     "observed_ad_days": 4,
+     "partial_days": 0,
+     "requested_days": 1,
+     "total_spend": "340.00",
+     "total_verified": true,
+     "unknown_spend_ad_days": 0,
+     "unqueried_days": 0
+    },
+    "evidence": {
+     "reasons": [],
+     "state": "descriptive"
+    },
+    "groups": [
+     {
+      "concentration": {
+       "campaign_spend": [
+        {
+         "fraction": "0.5",
+         "id": "c0",
+         "spend": "100.00"
+        },
+        {
+         "fraction": "0.5",
+         "id": "c1",
+         "spend": "100.00"
+        }
+       ],
+       "design_spend": [
+        {
+         "fraction": "0.5",
+         "id": "000000000000000000000000000000000000000000000000000000000000000b",
+         "spend": "100.00"
+        },
+        {
+         "fraction": "0.5",
+         "id": "000000000000000000000000000000000000000000000000000000000000000c",
+         "spend": "100.00"
+        }
+       ],
+       "dominant_campaign_spend_fraction": "0.5",
+       "dominant_design_spend_fraction": "0.5"
+      },
+      "evidence": {
+       "reasons": [],
+       "state": "descriptive"
+      },
+      "examples": {
+       "count": 2,
+       "items": [
+        {
+         "ad_id": "5e0c0000-0000-4000-8000-0000000000d0",
+         "ad_ids": [
+          "5e0c0000-0000-4000-8000-0000000000d0"
+         ],
+         "ad_name": "VW VN · pieza 1",
+         "assessment_id": "assessment-0",
+         "correction_revision": 0,
+         "creative_revision": "0000000000000000000000000000000000000000000000000000000000000001",
+         "design_id": "000000000000000000000000000000000000000000000000000000000000000b",
+         "effective_label": {
+          "state": "present",
+          "value": "single"
+         },
+         "original_label": {
+          "state": "present",
+          "value": "single"
+         },
+         "read_at": "2026-11-04T09:00:00+00:00",
+         "source_sha256": "000000000000000000000000000000000000000000000000000000000000000b"
+        },
+        {
+         "ad_id": "5e0c0000-0000-4000-8000-0000000000d1",
+         "ad_ids": [
+          "5e0c0000-0000-4000-8000-0000000000d1"
+         ],
+         "ad_name": "VW VN · pieza 2",
+         "assessment_id": "assessment-1",
+         "correction_revision": 0,
+         "creative_revision": "0000000000000000000000000000000000000000000000000000000000000002",
+         "design_id": "000000000000000000000000000000000000000000000000000000000000000c",
+         "effective_label": {
+          "state": "present",
+          "value": "single"
+         },
+         "original_label": {
+          "state": "present",
+          "value": "single"
+         },
+         "read_at": "2026-11-04T09:00:00+00:00",
+         "source_sha256": "000000000000000000000000000000000000000000000000000000000000000c"
+        }
+       ],
+       "next_cursor": null,
+       "pagination_required": false,
+       "returned_count": 2,
+       "selection": "stable_design_id"
+      },
+      "feature": "vehicle",
+      "id": "9159cb08769e3636f63e7b65091f5b1740decb5c30f00974b4e520113f3ff957",
+      "interval": {
+       "level": null,
+       "lower": null,
+       "method": null,
+       "reason": "descriptive_v1",
+       "state": "method_pending",
+       "upper": null
+      },
+      "kind": "feature_value",
+      "label": {
+       "state": "present",
+       "value": "single"
+      },
+      "label_provenance": {
+       "corrected_ad_days": 0,
+       "original_ad_days": 2
+      },
+      "membership_sha256": "eed7325fd4fc461c2fcdcf2abd00654e41ad212fd710219561119324d4bddaac",
+      "metrics": {
+       "cpl": "18.18",
+       "cpl_reason": null,
+       "cpm": "100.00",
+       "cpm_denominator_impressions": 2000,
+       "cpm_numerator_spend": "200.00",
+       "ctr": "1.00",
+       "ctr_denominator_impressions": 2000,
+       "ctr_numerator_clicks": 20,
+       "delivery_coverage": {
+        "cpm_rows": 2,
+        "ctr_rows": 2,
+        "eligible_rows": 2
+       },
+       "frequency": null,
+       "leads": 11,
+       "non_additive_reason": "requires_direct_level_and_day",
+       "reach": null,
+       "spend": "200.00"
+      },
+      "observed_dates": [
+       "2026-10-01"
+      ],
+      "sizes": {
+       "ad_days": 2,
+       "ads": 2,
+       "campaigns": 2,
+       "days": 1,
+       "designs": 2,
+       "images": 2,
+       "leads": 11,
+       "versions": 2
+      }
+     },
+     {
+      "concentration": {
+       "campaign_spend": [
+        {
+         "fraction": "0.571428571428571428571428571428571428571428571428571428571429",
+         "id": "c0",
+         "spend": "80.00"
+        },
+        {
+         "fraction": "0.428571428571428571428571428571428571428571428571428571428571",
+         "id": "c1",
+         "spend": "60.00"
+        }
+       ],
+       "design_spend": [
+        {
+         "fraction": "0.571428571428571428571428571428571428571428571428571428571429",
+         "id": "000000000000000000000000000000000000000000000000000000000000000d",
+         "spend": "80.00"
+        },
+        {
+         "fraction": "0.428571428571428571428571428571428571428571428571428571428571",
+         "id": "000000000000000000000000000000000000000000000000000000000000000e",
+         "spend": "60.00"
+        }
+       ],
+       "dominant_campaign_spend_fraction": "0.571428571428571428571428571428571428571428571428571428571429",
+       "dominant_design_spend_fraction": "0.571428571428571428571428571428571428571428571428571428571429"
+      },
+      "evidence": {
+       "reasons": [],
+       "state": "descriptive"
+      },
+      "examples": {
+       "count": 2,
+       "items": [
+        {
+         "ad_id": "5e0c0000-0000-4000-8000-0000000000d2",
+         "ad_ids": [
+          "5e0c0000-0000-4000-8000-0000000000d2"
+         ],
+         "ad_name": "VW VN · pieza 3",
+         "assessment_id": "assessment-2",
+         "correction_revision": 0,
+         "creative_revision": "0000000000000000000000000000000000000000000000000000000000000003",
+         "design_id": "000000000000000000000000000000000000000000000000000000000000000d",
+         "effective_label": {
+          "state": "present",
+          "value": "multiple"
+         },
+         "original_label": {
+          "state": "present",
+          "value": "multiple"
+         },
+         "read_at": "2026-11-04T09:00:00+00:00",
+         "source_sha256": "000000000000000000000000000000000000000000000000000000000000000d"
+        },
+        {
+         "ad_id": "5e0c0000-0000-4000-8000-0000000000d3",
+         "ad_ids": [
+          "5e0c0000-0000-4000-8000-0000000000d3"
+         ],
+         "ad_name": "VW VN · pieza 4",
+         "assessment_id": "assessment-3",
+         "correction_revision": 1,
+         "creative_revision": "0000000000000000000000000000000000000000000000000000000000000004",
+         "design_id": "000000000000000000000000000000000000000000000000000000000000000e",
+         "effective_label": {
+          "state": "present",
+          "value": "multiple"
+         },
+         "original_label": {
+          "state": "present",
+          "value": "single"
+         },
+         "read_at": "2026-11-04T09:00:00+00:00",
+         "source_sha256": "000000000000000000000000000000000000000000000000000000000000000e"
+        }
+       ],
+       "next_cursor": null,
+       "pagination_required": false,
+       "returned_count": 2,
+       "selection": "stable_design_id"
+      },
+      "feature": "vehicle",
+      "id": "9307e6dd47e6343141fe90391a89d7a1a29a226729ee56b58b413c7dd8787193",
+      "interval": {
+       "level": null,
+       "lower": null,
+       "method": null,
+       "reason": "descriptive_v1",
+       "state": "method_pending",
+       "upper": null
+      },
+      "kind": "feature_value",
+      "label": {
+       "state": "present",
+       "value": "multiple"
+      },
+      "label_provenance": {
+       "corrected_ad_days": 1,
+       "original_ad_days": 1
+      },
+      "membership_sha256": "affb5a6bac5f0b79f2c5a12009af372c564ff6a33c5680c54398245e891eec1e",
+      "metrics": {
+       "cpl": "35.00",
+       "cpl_reason": null,
+       "cpm": "70.00",
+       "cpm_denominator_impressions": 2000,
+       "cpm_numerator_spend": "140.00",
+       "ctr": "1.00",
+       "ctr_denominator_impressions": 2000,
+       "ctr_numerator_clicks": 20,
+       "delivery_coverage": {
+        "cpm_rows": 2,
+        "ctr_rows": 2,
+        "eligible_rows": 2
+       },
+       "frequency": null,
+       "leads": 4,
+       "non_additive_reason": "requires_direct_level_and_day",
+       "reach": null,
+       "spend": "140.00"
+      },
+      "observed_dates": [
+       "2026-10-01"
+      ],
+      "sizes": {
+       "ad_days": 2,
+       "ads": 2,
+       "campaigns": 2,
+       "days": 1,
+       "designs": 2,
+       "images": 2,
+       "leads": 4,
+       "versions": 2
+      }
+     }
+    ],
+    "id": "3b288d316d7c1d98b854e17b7ab78614073a0c5997f50178d1e5ba6c09d4bece",
+    "identity": {
+     "account_id": "5e0c0000-0000-4000-8000-0000000000a1",
+     "currency": "EUR",
+     "data_origin": "real",
+     "definition": {
+      "action_report_time": "conversion",
+      "attribution_window": "7d_click",
+      "id": "lead.v1/7d_click/conversion",
+      "lead_rule_version": "lead.v1",
+      "timezone_name": "Europe/Madrid"
+     },
+     "model": "jev-1.14.0",
+     "objective": "OUTCOME_LEADS",
+     "optimization_goal": "LEAD_GENERATION",
+     "preprocessing_version": "detail-identity.v1",
+     "promoted_event": "LEAD",
+     "provider": "meta_ads",
+     "question_profile": "tags_boxes",
+     "rubric_sha256": "bafce62daffac7c9976cdc258da617e88350bbe2089a5b414240d2af2b27f557",
+     "rubric_version": "creative-rubric.v1",
+     "sample_kind": "inventory",
+     "temporal_basis": "confirmed_version",
+     "timezone_name": "Europe/Madrid"
+    },
+    "individual_context": []
+   }
+  ],
+  "evidence": {
+   "reasons": [],
+   "state": "descriptive"
+  },
+  "evidence_hash": "b28850658ac60385bf6b2e9950ab9cc5765a6f5665ddf26a0a1a3d7138a81b18",
+  "limits": [
+   "observational_association_only",
+   "interval_method_pending"
+  ],
+  "mode": "patterns",
+  "policy": {
+   "clarity_grouping": "exact_score_bands_pending",
+   "grouping": "exact_bytes_or_confirmed.v1",
+   "interval": {
+    "method": null,
+    "state": "method_pending"
+   },
+   "label_basis": "effective",
+   "language": "association_only",
+   "projection": {
+    "model": "jev-1.14.0",
+    "preprocessing_version": "detail-identity.v1",
+    "question_profile": "tags_boxes",
+    "rubric_version": "creative-rubric.v1"
+   },
+   "rubric_sha256": "bafce62daffac7c9976cdc258da617e88350bbe2089a5b414240d2af2b27f557",
+   "selection": "authorized_inventory.v1",
+   "temporal_basis": "confirmed_version",
+   "version": "descriptive.v1"
+  },
+  "project_unassigned": [],
+  "query": {
+   "business_line": "volkswagen:vn",
+   "data_origin": "real",
+   "feature": "vehicle",
+   "from": "2026-10-01",
+   "label_basis": "effective",
+   "rubric_sha256": "bafce62daffac7c9976cdc258da617e88350bbe2089a5b414240d2af2b27f557",
+   "sample_kind": "inventory",
+   "temporal_basis": "confirmed_version",
+   "to": "2026-10-01"
+  },
+  "ranking_allowed": false,
+  "schema": "analysis.creative-patterns.v1",
+  "scope": {
+   "business_line": "volkswagen:vn",
+   "project_id": "5e0c0000-0000-4000-8000-000000000001"
+  },
+  "snapshot": {
+   "assessments": "x",
+   "corpus": "x",
+   "corrections": "x",
+   "coverage": "x",
+   "grouping": "x",
+   "intervals": "x",
+   "inventory": "x",
+   "lines": "x",
+   "metrics": "x",
+   "publication": [
+    {
+     "account_id": "5e0c0000-0000-4000-8000-0000000000a1",
+     "inventory_generation": 1,
+     "last_inventory_at": null,
+     "last_metrics_at": null,
+     "metrics_generation": 1
+    }
+   ]
+  },
+  "validity": {
+   "reasons": [],
+   "state": "current"
+  }
+ },
+ "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/creative-patterns?business_line=volkswagen%3Avn&feature=vehicle&from=2026-10-01&to=2026-10-01&sample_kind=inventory"
+}

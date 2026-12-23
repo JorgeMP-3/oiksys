@@ -1,0 +1,82 @@
+// Recorrido del shell con el wire FINAL #1066. Solo datos y SQLite sintéticos.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {once} from "node:events";
+import {build} from "../test-support/build.mjs";
+import {createPortalServer} from "../src/serve.mjs";
+import {emptyProfile} from "../public/profile-model.js";
+import {tempDir} from "../test-support/tmp.mjs";
+import {openProfile, closeProfile} from "../test-support/menu.mjs";
+const browserModule=process.env.PROFILE_BROWSER_MODULE;
+test("Nexo UI: listas nativas, mine/cursores, grupo, retry semanal único y sesión cerrada",{skip:!browserModule},async t=>{
+  const {chromium}=await import(browserModule),dir=await tempDir(t, "n2-shell-");
+  await build(dir);const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+  const origin=`http://127.0.0.1:${server.address().port}`,id="00000000-0000-4000-8000-000000000001";
+  const page=await browser.newPage(),errors=[],calls=[];page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(5000);
+  let expired=false,reportCalls=0,alwaysTooLarge=false,offerMode="list";
+  const work={id,key:"DEMO-1",name:"Pieza del equipo",href:"/ejemplo/browse/DEMO-1/"};
+  await page.route("**/auth/session",route=>route.fulfill({status:expired?401:200,json:expired?{error:"authentication_required"}:{authenticated:true,workspace:{slug:"ejemplo"},csrf_token:"synthetic-csrf",user:{id,display_name:"Persona real",role:"admin",can_manage_roles:true,is_owner:true,projects:[{id,name:"Cliente"}]}}}));
+  await page.route("**/api/profile",route=>route.fulfill({json:{csrf_token:"synthetic-csrf",profile:{...emptyProfile(),status:"complete",block_order:["today","pending","review","grapheus","ready","alerts"]}}}));
+  await page.route("**/api/admin/roles",route=>route.fulfill({json:{users:[]}}));
+  await page.route("**/api/sections/*",async route=>{
+    const url=new URL(route.request().url());calls.push(url);
+    if(expired)return route.fulfill({status:401,json:{error:"authentication_required"}});
+    if(url.pathname.endsWith("today"))return route.fulfill({json:{schema_version:"nexo-hoy.v1",today:{total:1,items:[{name:"Mi Hoy personal",href:work.href,client:{name:"Cliente"},date:"2026-10-21"}]}}});
+    if(url.pathname.endsWith("inbox")){const second=url.searchParams.has("cursor_items");return route.fulfill({json:{schema_version:"nexo-recepcion.v1",workspace_slug:"ejemplo",filters:{project_ids:[]},total:2,items:[second?{id,channel:"whatsapp",received_at:"2026-10-20T09:00:00+00:00",last_message_at:"2026-10-20T09:30:00+00:00",title:"Conversación de WhatsApp · 2026-10-20",summary:"Quiero la oferta [TELÉFONO]",sender:"Perfil · •••123",forwarded:true,project:{id,identifier:"CLI",name:"Cliente"},unassigned:false,href:`/ejemplo/projects/${id}/intake/?currentTab=open&inboxIssueId=${id}`}:{id,channel:"email",received_at:"2026-10-21T08:00:00+00:00",last_message_at:"2026-10-21T08:00:00+00:00",title:"Cambio de campaña",summary:"DNI [DNI/NIE]",sender:"cliente.test",forwarded:false,project:{id,identifier:"RECEP",name:"Sin cliente"},unassigned:true,href:`/ejemplo/projects/${id}/intake/?currentTab=open&inboxIssueId=${id}`},{id,channel:"email",received_at:"x",title:"Fuera de Plane",href:"https://evil.test/ejemplo/"}],next_cursor:{items:second?null:"opaque.inbox"}}});}
+    if(url.pathname.endsWith("studio"))return route.fulfill({json:{schema_version:"nexo-estudio.v1",pending:[{work_item:{...work,name:url.searchParams.has("cursor_pending")?"Segunda página":"Pieza del equipo"},kind:"design",phase:"producing",assignees:[]}],to_review:[{work_item:{...work,name:"Propuesta"},what:"proposal",reviewers:[]}],performance:[{work_item:work,metrics:{spend:"10.00",leads:0,cpl:null},verdict:{state:"vigilar",source:"jev"}}],next_cursor:{pending:url.searchParams.has("cursor_pending")?null:"opaque.native.signed",to_review:null,performance:null}}});
+    if(url.pathname.endsWith("paid"))return route.fulfill({json:{schema_version:"nexo-paid.v1",ready_to_publish:[{work_item:work,formats:["story"],delivery:{state:"ready",href:work.href},linked_ads:0}],stats:[{project:{id,name:"Cliente"},period:{from:"2026-10-01",to:"2026-10-21"},spend:"10.00",leads:0,cpl:null,source:"analysis"}],alerts:{state:"unavailable",reason:"flag_disabled"},offer_alerts:offerMode==="unavailable"?{state:"unavailable",reason:"no_analysis_projects"}:offerMode==="empty"?[]:[url.searchParams.has("cursor_offer_alerts")?{work_item:{...work,name:"Campaña sin fecha"},state:"sin_fecha",valid_until:null,active_ads:2,ads:[{id:"ad-two",name:"Anuncio pendiente",href:"https://evil.test/ejemplo/"}]}:{work_item:{...work,name:"Campaña octubre"},state:"vencida",valid_until:"2026-10-01",active_ads:12,ads:[{id:"ad-one",name:"Anuncio octubre",href:"/ejemplo/analysis/ads/ad-one/"}]}],next_cursor:{ready_to_publish:null,stats:null,alerts:null,offer_alerts:offerMode==="list"&&!url.searchParams.has("cursor_offer_alerts")?".opaque:offer-signed":null}}});
+    // Contadores y notificaciones del Inicio: aquí no se prueban; no cuentan como lecturas de Resultados.
+    if(/\/(notices|notifications|plan)$/.test(url.pathname))return route.fulfill({status:503,json:{error:"request_failed"}});
+    reportCalls++;
+    if(alwaysTooLarge||url.searchParams.get("granularity")!=="week")return route.fulfill({status:409,json:{error:{code:"read_limit"}}});
+    const segment={unit:"lead",status:"complete",table:{total:{total:{current:0,previous:4}},rows:[]},models:{rows:[]},series:{granularity:"week",current:[],previous:[]}};
+    return route.fulfill({json:{schema_version:"nexo-resultados.v1",report:{project_id:id,project_name:"Grupo canónico",totals:[segment],sources:[{name:"DEALER_LITERAL",name_basis:"external_source_id",provider:"crm",tables:[segment]}]},unavailable:[{dimension:"comercial"}]}});
+  });
+  await page.goto(origin+"/shell/");await page.getByText("Mi Hoy personal",{exact:true}).waitFor();
+  assert.equal(calls.find(url=>url.pathname.endsWith("today")).search,"");
+  const inbox=page.locator('[data-panel-block="inbox"]');await inbox.getByText("Cambio de campaña",{exact:true}).waitFor();
+  assert.equal(calls.find(url=>url.pathname.endsWith("inbox")).search,"");assert.equal(await inbox.locator("[data-inbox-total]").textContent(),"2");
+  assert.match(await inbox.textContent(),/Sin cliente/);assert.match(await inbox.textContent(),/cliente\.test/);
+  assert.equal(await inbox.getByRole("link",{name:/Llevar a proyecto/}).first().getAttribute("href"),`https://plane.oiksys.example/ejemplo/projects/${id}/intake/?currentTab=open&inboxIssueId=${id}`);
+  assert.equal(await inbox.getByRole("link").count(),1);
+  await inbox.getByRole("button",{name:"Más antiguos"}).click();await inbox.getByText("Quiero la oferta [TELÉFONO]",{exact:true}).waitFor();
+  assert.equal(calls.findLast(url=>url.pathname.endsWith("inbox")).searchParams.get("cursor_items"),"opaque.inbox");
+  assert.match(await inbox.textContent(),/Reenviado por el equipo/);assert.equal(await inbox.getByRole("button",{name:"Más antiguos"}).isVisible(),false);
+  await page.locator('nav [data-section="studio"]').click();await page.getByText("Pieza del equipo",{exact:true}).first().waitFor();
+  const form=page.locator('[data-piece-filters="studio"]');await form.locator('[name="mine"]').selectOption("1");await Promise.all([page.waitForResponse(response=>response.url().includes("/api/sections/studio?")&&response.url().includes("mine=1")),form.getByRole("button",{name:"Aplicar",exact:true}).click()]);
+  await page.locator('[data-next-list="pending"]').click();await page.getByText("Segunda página",{exact:true}).waitFor();
+  const cursor=calls.find(url=>url.searchParams.has("cursor_pending"));assert.equal(cursor.searchParams.get("mine"),"1");assert.equal(cursor.searchParams.get("cursor_pending"),"opaque.native.signed");
+  await page.locator('nav [data-section="paid"]').click();await page.locator('[data-panel-block="stats"]').getByText("10,00 €",{exact:true}).waitFor();
+  assert.match(await page.locator('[data-panel-block="stats"]').textContent(),/Sin lectura/);
+  const offers=page.locator('[data-panel-block="offer_alerts"]');
+  await offers.getByText("Campaña octubre",{exact:true}).waitFor();assert.equal(await offers.isVisible(),true);
+  assert.match(await offers.textContent(),/Oferta vencida/);assert.match(await offers.textContent(),/1 oct 2026/);assert.match(await offers.textContent(),/12 anuncios activos/);
+  assert.equal(await offers.getByRole("link",{name:"Anuncio octubre",exact:true}).getAttribute("href"),"https://plane.oiksys.example/ejemplo/analysis/ads/ad-one/");
+  const paidForm=page.locator('[data-piece-filters="paid"]');await paidForm.locator('[name="mine"]').selectOption("1");await paidForm.locator('[name="project_id"]').selectOption(id);
+  await paidForm.locator('[name="from"]').fill("2026-10-01");await paidForm.locator('[name="to"]').fill("2026-10-21");
+  await paidForm.getByRole("button",{name:"Aplicar",exact:true}).click();await offers.getByText("Campaña octubre",{exact:true}).waitFor();
+  await offers.getByRole("button",{name:"Siguiente página",exact:true}).click();await offers.getByText("Campaña sin fecha",{exact:true}).waitFor();
+  assert.match(await offers.textContent(),/Sin fecha de validez/);assert.ok(!(await offers.textContent()).includes("null"));assert.equal(await offers.getByRole("link",{name:"Anuncio pendiente",exact:true}).count(),0);
+  const offerCursor=calls.find(url=>url.searchParams.has("cursor_offer_alerts"));assert.equal(offerCursor.searchParams.get("cursor_offer_alerts"),".opaque:offer-signed");
+  assert.equal(offerCursor.searchParams.get("mine"),"1");assert.equal(offerCursor.searchParams.get("project_id"),id);assert.equal(offerCursor.searchParams.get("from"),"2026-10-01");assert.equal(offerCursor.searchParams.get("to"),"2026-10-21");
+  assert.equal(await offers.getByRole("button",{name:"Siguiente página",exact:true}).isVisible(),false);
+  offerMode="unavailable";await paidForm.getByRole("button",{name:"Aplicar",exact:true}).click();await offers.getByText("Este bloque no está disponible ahora.",{exact:true}).waitFor();assert.equal(await offers.getAttribute("data-state"),"error");
+  offerMode="empty";await paidForm.getByRole("button",{name:"Aplicar",exact:true}).click();await offers.getByText("No hay piezas en este bloque con los filtros elegidos.",{exact:true}).waitFor();assert.equal(await offers.getAttribute("data-state"),"empty");
+  await page.locator('nav [data-section="results"]').click();const results=page.locator("[data-results-filters]");await results.locator('[name="project_id"]').selectOption(id);await results.locator('[name="granularity"]').selectOption("day");
+  const original=await results.evaluate(form=>Object.fromEntries(new FormData(form)));
+  for(const [start,end] of [["from","to"],["compare_from","compare_to"]]){
+    await results.locator(`[name="${start}"]`).fill("2026-01-01");await results.locator(`[name="${end}"]`).fill("2026-06-30");
+    assert.equal(await results.locator(`[name="${end}"]`).evaluate(input=>input.validity.rangeOverflow),true);
+    await results.locator(`[name="${end}"]`).fill("2026-06-29");assert.equal(await results.locator(`[name="${end}"]`).evaluate(input=>input.validity.valid),true);
+  }
+  for(const key of ["from","to","compare_from","compare_to"])await results.locator(`[name="${key}"]`).fill(original[key]);
+  await results.getByRole("button",{name:"Ver resultados",exact:true}).click();await page.getByText("DEALER_LITERAL",{exact:true}).waitFor();
+  assert.equal(reportCalls,2);assert.match(await page.locator("[data-results-content]").textContent(),/Mostramos la serie semanal/);assert.equal(await page.locator("[data-results-content] .ox-kpi-n").first().textContent(),"0");assert.equal(await page.locator(".nx-kpi .ox-delta").first().textContent(),"-100 %");assert.equal(await page.locator(".nx-kpi small").first().textContent(),"Anterior: 4");
+  alwaysTooLarge=true;reportCalls=0;await results.getByRole("button",{name:"Ver resultados",exact:true}).click();await page.getByText(/Acota el rango de fechas/).waitFor();assert.equal(reportCalls,2);
+  await openProfile(page);await page.locator("[data-view-as]").selectOption("client");await closeProfile(page);assert.equal(await page.locator('nav [data-section="studio"]').isVisible(),false);assert.ok(calls.every(url=>!url.searchParams.has("view_as")&&!url.searchParams.has("user_id")));
+  expired=true;await results.getByRole("button",{name:"Ver resultados",exact:true}).click();await page.locator("[data-session-error]").waitFor({state:"visible"});
+  await page.evaluate(()=>{location.hash="home";});await page.evaluate(()=>new Promise(requestAnimationFrame));
+  assert.equal(await page.locator('[data-view="home"]').isVisible(),false);assert.equal(await page.locator("[data-results-content]").textContent(),"");assert.equal(await page.locator("[data-user-name]").textContent(),"Sesión cerrada");assert.deepEqual(errors,[]);
+});

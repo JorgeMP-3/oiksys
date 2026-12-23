@@ -1,0 +1,506 @@
+{
+ "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads?period=last_30_days&cohort=delivering&order=spend&verdict=bad&limit=30",
+ "body": {
+  "schema": "oiksys-ads.ads.v1",
+  "client_id": "5e0c0000-0000-4000-8000-000000000001",
+  "periods": [
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Europe/Madrid"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000012",
+    "key": "last_30_days",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Atlantic/Canary"
+   }
+  ],
+  "accounts": [
+   {
+    "id": "5e0a0000-0000-4000-8000-000000000011",
+    "provider": "meta",
+    "external_account_id": "act_900000011",
+    "name": "Norte · Península",
+    "currency": "EUR",
+    "timezone": "Europe/Madrid"
+   },
+   {
+    "id": "5e0a0000-0000-4000-8000-000000000012",
+    "provider": "meta",
+    "external_account_id": "act_900000012",
+    "name": "Norte · Canarias",
+    "currency": "EUR",
+    "timezone": "Atlantic/Canary"
+   }
+  ],
+  "filters": {
+   "cohort": "delivering",
+   "account_id": null,
+   "effective_status": null,
+   "search": null,
+   "verdict": "bad",
+   "brand": null,
+   "campaign_id": null,
+   "adset_id": null,
+   "ai": null,
+   "order": "spend",
+   "limit": 30,
+   "period": "last_30_days",
+   "from": null,
+   "to": null
+  },
+  "count": 2,
+  "next_cursor": null,
+  "cohort_counts": {
+   "delivering": 2,
+   "not_delivering": 0,
+   "rejected": 0
+  },
+  "kpis": {
+   "ads": 2,
+   "by_verdict": {
+    "good": 4,
+    "warn": 2,
+    "bad": 2,
+    "insufficient": 1,
+    "unknown": 1
+   },
+   "by_verdict_spend": {
+    "good": {
+     "EUR": "3135.47"
+    },
+    "warn": {
+     "EUR": "1290.57"
+    },
+    "bad": {
+     "EUR": "1251.84"
+    },
+    "insufficient": {
+     "EUR": "59.83"
+    },
+    "unknown": {
+     "EUR": "376.54"
+    }
+   }
+  },
+  "totals": [
+   {
+    "currency": "EUR",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "period": {
+     "from": "2026-09-29",
+     "to": "2026-10-28"
+    },
+    "account_ids": [
+     "5e0a0000-0000-4000-8000-000000000011"
+    ],
+    "current": {
+     "spend": "1251.84",
+     "leads": 14,
+     "cpl": "89.42",
+     "impressions": 123070,
+     "clicks": 788,
+     "ctr": "0.64",
+     "cpm": "10.17",
+     "delivery_coverage": {
+      "rows_with_data": 50,
+      "rows_reporting": 50,
+      "days_with_data": 30,
+      "days_reporting": 30,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 123070,
+      "clicks": 788,
+      "ctr": "0.64",
+      "cpm": "10.17"
+     }
+    },
+    "previous": {
+     "spend": "452.70",
+     "leads": 8,
+     "cpl": "56.59",
+     "impressions": 38357,
+     "clicks": 262,
+     "ctr": "0.68",
+     "cpm": "11.80",
+     "delivery_coverage": {
+      "rows_with_data": 15,
+      "rows_reporting": 15,
+      "days_with_data": 15,
+      "days_reporting": 15,
+      "ratio": 1.0,
+      "status": "complete"
+     },
+     "delivery_observed": {
+      "impressions": 38357,
+      "clicks": 262,
+      "ctr": "0.68",
+      "cpm": "11.80"
+     }
+    },
+    "change": {
+     "spend_percent": "176.53",
+     "leads_percent": "75.00",
+     "cpl_percent": "58.01"
+    },
+    "coverage": {
+     "requested_days": 30,
+     "days_with_rows": 30,
+     "failed_days": 0
+    }
+   }
+  ],
+  "facets": {
+   "accounts": [
+    {
+     "value": "5e0a0000-0000-4000-8000-000000000011",
+     "count": 2
+    }
+   ],
+   "effective_status": [
+    {
+     "value": "ACTIVE",
+     "count": 2
+    }
+   ],
+   "verdicts": [
+    {
+     "value": "good",
+     "count": 4
+    },
+    {
+     "value": "bad",
+     "count": 2
+    },
+    {
+     "value": "warn",
+     "count": 2
+    },
+    {
+     "value": "insufficient",
+     "count": 1
+    },
+    {
+     "value": "unknown",
+     "count": 1
+    }
+   ],
+   "brands": [
+    {
+     "value": "none",
+     "count": 1,
+     "name": "Sin marca"
+    },
+    {
+     "value": "toyota",
+     "count": 1,
+     "name": "Toyota"
+    }
+   ],
+   "campaign_brands": [
+    {
+     "value": "none",
+     "count": 1,
+     "name": "Sin marca"
+    },
+    {
+     "value": "toyota",
+     "count": 1,
+     "name": "Toyota"
+    }
+   ],
+   "ai": [
+    {
+     "value": "agree",
+     "count": 1
+    },
+    {
+     "value": "missing",
+     "count": 1
+    }
+   ]
+  },
+  "results": [
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000104",
+    "external_ad_id": "120900000000000104",
+    "name": "VO · Financiación 0 % · Estática",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001002",
+    "adset_id": "120900000000002003",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-09-19T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "recognized",
+     "key": "toyota:vo",
+     "brand": {
+      "key": "toyota",
+      "name": "Toyota"
+     },
+     "activity": {
+      "key": "vo",
+      "name": "VO"
+     }
+    },
+    "campaign_brand": {
+     "key": "toyota",
+     "name": "Toyota",
+     "source": "line"
+    },
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000104/images/0/list?v=fdc5c94ac663f996",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000104/images/0/detail?v=a8b8581058eca6b4",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "901.86",
+       "leads": 14,
+       "cpl": "64.42",
+       "impressions": 76414,
+       "clicks": 519,
+       "ctr": "0.68",
+       "cpm": "11.80",
+       "delivery_coverage": {
+        "rows_with_data": 30,
+        "rows_reporting": 30,
+        "days_with_data": 30,
+        "days_reporting": 30,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 76414,
+        "clicks": 519,
+        "ctr": "0.68",
+        "cpm": "11.80"
+       }
+      },
+      "previous": {
+       "spend": "452.70",
+       "leads": 8,
+       "cpl": "56.59",
+       "impressions": 38357,
+       "clicks": 262,
+       "ctr": "0.68",
+       "cpm": "11.80",
+       "delivery_coverage": {
+        "rows_with_data": 15,
+        "rows_reporting": 15,
+        "days_with_data": 15,
+        "days_reporting": 15,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 38357,
+        "clicks": 262,
+        "ctr": "0.68",
+        "cpm": "11.80"
+       }
+      },
+      "change": {
+       "spend_percent": "99.22",
+       "leads_percent": "75.00",
+       "cpl_percent": "13.84"
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 30,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "bad",
+     "source": "jev",
+     "confidence": "0.74",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [
+     {
+      "reader": "claude",
+      "label": "Opus",
+      "model": "claude-opus-5-5",
+      "run_id": "5e0f0000-0000-4000-8000-000000000001",
+      "read_at": "2026-11-03T06:00:00Z",
+      "judgement": "bad",
+      "confidence": "0.82",
+      "reason": "El CPL de la última semana dobla el de la campaña y los leads bajan.",
+      "action": "Pausarlo y pasar su presupuesto a la versión en vídeo."
+     },
+     {
+      "reader": "codex",
+      "label": "Sol",
+      "model": "gpt-6.1-sol",
+      "run_id": "5e0f0000-0000-4000-8000-000000000002",
+      "read_at": "2026-11-03T06:00:00Z",
+      "judgement": "bad",
+      "confidence": "0.74",
+      "reason": "Gasta como el resto y trae la mitad de leads.",
+      "action": "Bajar el presupuesto a la mitad esta semana."
+     }
+    ],
+    "observed_business_line": null,
+    "campaign_brand_source": "line"
+   },
+   {
+    "id": "5e0d0000-0000-4000-8000-000000000105",
+    "external_ad_id": "120900000000000105",
+    "name": "Taller · Revisión de invierno",
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "campaign_id": "120900000000001003",
+    "adset_id": "120900000000002004",
+    "effective_status": "ACTIVE",
+    "created_time": "2026-10-14T09:00:00Z",
+    "cohort": "delivering",
+    "creative": {
+     "format": "single",
+     "image_count": 1
+    },
+    "business_line": {
+     "status": "unclassified",
+     "key": null,
+     "brand": null,
+     "activity": null
+    },
+    "campaign_brand": null,
+    "thumbnail": {
+     "list": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000105/images/0/list?v=5df1d35768b80cec",
+      "width": 320,
+      "height": 320
+     },
+     "detail": {
+      "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000105/images/0/detail?v=0279673675268f7d",
+      "width": 1080,
+      "height": 1080
+     }
+    },
+    "metrics": [
+     {
+      "currency": "EUR",
+      "definition_id": "meta-leads-7d-click",
+      "data_origin": "synthetic",
+      "period": {
+       "from": "2026-09-29",
+       "to": "2026-10-28"
+      },
+      "account_ids": [
+       "5e0a0000-0000-4000-8000-000000000011"
+      ],
+      "current": {
+       "spend": "349.98",
+       "leads": 0,
+       "cpl": null,
+       "impressions": 46656,
+       "clicks": 269,
+       "ctr": "0.58",
+       "cpm": "7.50",
+       "delivery_coverage": {
+        "rows_with_data": 20,
+        "rows_reporting": 20,
+        "days_with_data": 20,
+        "days_reporting": 20,
+        "ratio": 1.0,
+        "status": "complete"
+       },
+       "delivery_observed": {
+        "impressions": 46656,
+        "clicks": 269,
+        "ctr": "0.58",
+        "cpm": "7.50"
+       }
+      },
+      "previous": {
+       "spend": null,
+       "leads": null,
+       "cpl": null,
+       "impressions": null,
+       "clicks": null,
+       "ctr": null,
+       "cpm": null,
+       "delivery_coverage": null,
+       "delivery_observed": null
+      },
+      "change": {
+       "spend_percent": null,
+       "leads_percent": null,
+       "cpl_percent": null
+      },
+      "coverage": {
+       "requested_days": 30,
+       "days_with_rows": 20,
+       "failed_days": 0
+      }
+     }
+    ],
+    "verdict": {
+     "class": "bad",
+     "source": "jev",
+     "confidence": "0.71",
+     "uncertain": false,
+     "doubt_threshold": "0.55",
+     "read_at": "2026-10-29T05:04:00Z",
+     "run_id": "5e0e0000-0000-4000-8000-000000000001",
+     "age_seconds": 25200,
+     "missing_reason": null
+    },
+    "advice": [
+     {
+      "reader": "codex",
+      "label": "Sol",
+      "model": "gpt-6.1-sol",
+      "run_id": "5e0f0000-0000-4000-8000-000000000002",
+      "read_at": "2026-11-03T06:00:00Z",
+      "judgement": "bad",
+      "confidence": "0.69",
+      "reason": "Mucho gasto en posventa sin leads en cinco días.",
+      "action": "Cambiar la creatividad o pausarlo."
+     }
+    ],
+    "observed_business_line": null,
+    "campaign_brand_source": null
+   }
+  ]
+ }
+}

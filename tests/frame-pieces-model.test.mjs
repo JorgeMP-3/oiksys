@@ -1,0 +1,172 @@
+// Estudio › Piezas as the flow of a piece (#1236): the model, without DOM. Which column a piece is in, how true
+// each count is, what a card says and how a link opens the page.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import ES from "../public/_frame/v1/es.js";
+import { COLUMNS, SECTION, SOURCE, addPage, cardOf, columnOfPhase, emptyList, filtersOf, flowOf, opening, pieceAddress, queries } from "../public/_frame/v1/pieces-model.js";
+
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const labels = { ...ES.dept.labels, ...ES.dept.studio.labels };
+const link = (href) => (typeof href === "string" && href.startsWith("/demo/") ? "https://plane.example" + href : null);
+const context = { today: "2026-11-17", link, labels, projects: [{ id: uuid(900), name: "Ribera Motor", identifier: "RIB" }] };
+const work = (n, name = `Pieza ${n}`) => ({ id: uuid(n), key: `RIB-${n}`, name, href: `/demo/browse/RIB-${n}/` });
+const pending = (n, phase, extra = {}) => ({ work_item: work(n), project: { id: uuid(900), identifier: "RIB" }, kind: "design", phase, assignees: [], due_date: null, ...extra });
+const whole = (rows, cursor = null) => addPage(emptyList(), rows, cursor);
+const flow = (lists) => Object.fromEntries(flowOf(lists, context).map((column) => [column.key, column]));
+
+test("las columnas siguen el camino de la pieza y cada una sabe de qué lista sale", () => {
+  assert.deepEqual(COLUMNS, ["todo", "doing", "review", "approved"]);
+  assert.deepEqual(COLUMNS.map((key) => [SOURCE[key], SECTION[SOURCE[key]]]), [["pending", "studio"], ["pending", "studio"], ["to_review", "studio"], ["ready_to_publish", "paid"]]);
+  // Las cinco fases que da `pending` (Plane, nexo_estudio.py), y una que la página no conoce: trabajo abierto, en curso.
+  assert.deepEqual(["briefing", "needs_information", "ready_for_design", "producing", "needs_attention", "otra", undefined].map(columnOfPhase),
+    ["todo", "todo", "todo", "doing", "doing", "doing", "doing"]);
+});
+
+test("cada pieza va a su columna, y la que espera revisión no se repite en curso", () => {
+  const lists = {
+    pending: whole([pending(1, "briefing"), pending(2, "needs_information"), pending(3, "ready_for_design"), pending(4, "producing"), pending(5, "needs_attention"), pending(6, "producing")]),
+    // La pieza 6 espera revisión: Plane la da también en `pending` como «producing».
+    review: whole([{ work_item: work(6), what: "proposal", since: "2026-11-10T09:00:00+00:00", reviewers: [{ id: uuid(70), display_name: "Carlos" }], href: "/demo/browse/RIB-6/" }]),
+    approved: whole({ items: [{ work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", formats: ["1080x1080", "1080x1920"] }] }),
+  };
+  const columns = flowOf(lists, context);
+  assert.deepEqual(columns.map((column) => [column.key, column.cards.map((card) => card.name)]),
+    [["todo", ["Pieza 1", "Pieza 2", "Pieza 3"]], ["doing", ["Pieza 4", "Pieza 5"]], ["review", ["Pieza 6"]], ["approved", ["Pieza 7"]]]);
+  assert.deepEqual(columns.map((column) => [column.state, column.count, column.more]), Array(2).fill(["ready", { n: 3, bound: "exact" }, false]).map((row, i) => (i ? ["ready", { n: 2, bound: "exact" }, false] : row))
+    .concat([["ready", { n: 1, bound: "exact" }, false], ["ready", { n: 1, bound: "exact" }, false]]));
+});
+
+test("un recuento es entero, «al menos» mientras su lista tiene más páginas, o solo lo que está a la vista", () => {
+  const rows = [pending(1, "briefing"), pending(2, "producing")];
+  const review = { work_item: work(2), what: "final_package", since: "2026-11-10T09:00:00+00:00", reviewers: [] };
+  // Todo leído: enteros.
+  assert.deepEqual(Object.values(flow({ pending: whole(rows), review: whole([]), approved: whole([]) })).map((c) => c.count.bound), ["exact", "exact", "exact", "exact"]);
+  // `pending` tiene más páginas: sus dos columnas son un suelo, y las dos ofrecen «Ver más».
+  const more = flow({ pending: whole(rows, "c2"), review: whole([]), approved: whole([], "c9") });
+  assert.deepEqual([more.todo.count, more.doing.count, more.review.count, more.approved.count],
+    [{ n: 1, bound: "atLeast" }, { n: 1, bound: "atLeast" }, { n: 0, bound: "exact" }, { n: 0, bound: "atLeast" }]);
+  assert.deepEqual([more.todo.more, more.doing.more, more.review.more, more.approved.more], [true, true, false, true]);
+  // `to_review` tiene más páginas: alguna pieza de «en curso» puede estar en revisión sin que la página lo sepa.
+  // Ni entero ni suelo: lo que está a la vista. «Por hacer» no depende de eso.
+  const partial = flow({ pending: whole(rows), review: whole([review], "c2"), approved: null });
+  assert.deepEqual([partial.todo.count, partial.doing.count, partial.review.count], [{ n: 1, bound: "exact" }, { n: 0, bound: "inView" }, { n: 1, bound: "atLeast" }]);
+  // Lo mismo si la revisión no ha llegado: la columna lo dice y «en curso» no presume de entero.
+  const down = flow({ pending: whole(rows), review: whole(undefined), approved: null });
+  assert.deepEqual([down.review.state, down.review.count, down.doing.count], ["down", null, { n: 1, bound: "inView" }]);
+  // Las palabras del recuento.
+  assert.deepEqual(["exact", "atLeast", "inView"].map((bound) => ES.dept.studio.count[bound](3)), ["3", "al menos 3", "3 a la vista"]);
+});
+
+test("quien no puede leer Paid Media no tiene la columna de aprobadas; si su lectura falla, la columna lo dice", () => {
+  const lists = { pending: whole([]), review: whole([]) };
+  assert.deepEqual(flowOf({ ...lists, approved: null }, context).map((column) => column.key), ["todo", "doing", "review"]);
+  const down = flowOf({ ...lists, approved: whole(null) }, context).at(-1);
+  assert.deepEqual([down.key, down.state, down.cards, down.count], ["approved", "down", [], null]);
+});
+
+test("una página más se suma a la lista sin repetir piezas; si no llega, lo que había se queda", () => {
+  const first = whole([pending(1, "briefing"), pending(2, "briefing")], "c2");
+  const second = addPage(first, [pending(2, "briefing"), pending(3, "producing")], null);
+  assert.deepEqual([second.rows.map((row) => row.work_item.name), second.cursor, second.down], [["Pieza 1", "Pieza 2", "Pieza 3"], null, false]);
+  // Varios formatos de una misma pieza son filas distintas de la revisión.
+  const format = (n) => ({ work_item: work(5), what: "format", approval: { execution_id: uuid(n) } });
+  assert.equal(addPage(whole([format(1)]), [format(1), format(2)], null).rows.length, 2);
+  // Una página que no llega: la lista conserva sus filas y su cursor, para poder pedirla otra vez.
+  assert.equal(addPage(first, { error: { code: "x" } }, null), first);
+  // La primera que no llega no es una lista vacía.
+  assert.deepEqual(addPage(emptyList(), undefined, "c2"), { rows: [], cursor: null, down: true });
+  assert.deepEqual(addPage(emptyList(), { state: "unavailable", items: [] }), { rows: [], cursor: null, down: true });
+});
+
+test("la tarjeta: nombre, cliente, tipo, quién la lleva y la fecha, con el retraso dicho en palabras", () => {
+  const item = pending(1, "needs_information", { kind: "video", due_date: "2026-11-14", assignees: [{ id: uuid(50), display_name: "Ana" }, { id: uuid(51), display_name: "Bea" }] });
+  const card = cardOf("todo", item, context);
+  assert.deepEqual([card.name, card.href, card.client, card.kind, card.step, card.who], ["Pieza 1", "https://plane.example/demo/browse/RIB-1/", "Ribera Motor", "Vídeo", "Falta información", "La lleva: Ana, Bea"]);
+  assert.deepEqual(card.due, { iso: "2026-11-14", late: true, text: "Con retraso: vencía el 14 nov 2026" });
+  // Hoy no es retraso, y mañana tampoco.
+  assert.deepEqual(cardOf("doing", { ...item, due_date: "2026-11-17" }, context).due, { iso: "2026-11-17", late: false, text: "Entrega: 17 nov 2026" });
+  assert.equal(cardOf("doing", { ...item, due_date: "2026-11-18" }, context).due.late, false);
+  // Sin fecha y sin nadie: se dice, no se calla.
+  const bare = cardOf("todo", pending(2, "briefing"), context);
+  assert.deepEqual([bare.due, bare.who, bare.kind, bare.step], [{ iso: null, late: false, text: "Sin fecha de entrega" }, "Sin asignar", "Diseño", "Briefing"]);
+  // Un cliente que no está entre los proyectos de la sesión: su identificador; un enlace de fuera no se enlaza.
+  const other = cardOf("doing", { work_item: { id: uuid(9), key: "NORTE-12", href: "https://otro.example/x" }, phase: "rara" }, context);
+  assert.deepEqual([other.name, other.href, other.client, other.step, other.who, other.due], ["Sin título", null, "NORTE", "Trabajo abierto", null, null]);
+});
+
+test("en revisión y aprobadas: lo que su lectura trae, y de la pieza lo que `pending` ya dijo", () => {
+  const piece = pending(6, "producing", { kind: "video", due_date: "2026-11-01", assignees: [{ id: uuid(50), display_name: "Ana" }] });
+  const row = { work_item: work(6), what: "final_package", since: "2026-11-10T09:00:00+00:00", reviewers: [{ id: uuid(70), display_name: "Carlos" }], href: "/demo/browse/RIB-6/" };
+  const review = cardOf("review", row, { ...context, piece });
+  assert.deepEqual([review.client, review.kind, review.step, review.who, review.reviewers], ["Ribera Motor", "Vídeo", "Paquete final", "La lleva: Ana", "Revisan: Carlos"]);
+  assert.deepEqual([review.due.late, review.since], [true, { iso: "2026-11-10", text: "En revisión desde el 10 nov 2026" }]);
+  // Sin la pieza a mano, la tarjeta no inventa tipo, persona ni fecha.
+  const alone = cardOf("review", row, context);
+  assert.deepEqual([alone.kind, alone.who, alone.due, alone.client], [null, null, null, "Ribera Motor"]);
+  // flowOf le da la pieza a la tarjeta de revisión.
+  assert.equal(flowOf({ pending: whole([piece]), review: whole([row]), approved: null }, context)[2].cards[0].who, "La lleva: Ana");
+  const approved = cardOf("approved", { work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", formats: ["1080x1080", "1080x1920"] }, context);
+  // Una aprobada está hecha: aunque su fila traiga una fecha de entrega pasada, no va «con retraso».
+  assert.equal(cardOf("approved", { work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", due_date: "2026-11-01" }, context).due, null);
+  assert.deepEqual([approved.since, approved.formats, approved.step, approved.due, approved.who], [{ iso: "2026-11-12", text: "Aprobada el 12 nov 2026" }, "1080x1080 · 1080x1920", null, null, null]);
+});
+
+test("dentro de una columna: primero lo que va con retraso, luego por fecha; la revisión, por lo que más espera", () => {
+  const lists = {
+    pending: whole([pending(1, "briefing"), pending(2, "briefing", { due_date: "2026-12-01" }), pending(3, "briefing", { due_date: "2026-11-20" }), pending(4, "briefing", { due_date: "2026-11-10" })]),
+    review: whole([{ work_item: work(8), what: "proposal", since: "2026-11-15T00:00:00+00:00" }, { work_item: work(9), what: "proposal", since: "2026-11-02T00:00:00+00:00" }]),
+    approved: null,
+  };
+  const columns = flow(lists);
+  assert.deepEqual(columns.todo.cards.map((card) => card.name), ["Pieza 4", "Pieza 3", "Pieza 2", "Pieza 1"]);
+  assert.deepEqual(columns.review.cards.map((card) => card.name), ["Pieza 9", "Pieza 8"]);
+});
+
+test("un enlace abre la página ya filtrada: ?mias=1, ?persona=<id> y la segunda vista", () => {
+  assert.deepEqual(opening(""), { view: "flow", who: "0" });
+  assert.deepEqual(opening("?mias=1"), { view: "flow", who: "1" });
+  assert.deepEqual(opening(`?persona=${uuid(50).toUpperCase()}`), { view: "flow", who: uuid(50) });
+  assert.deepEqual(opening("?vista=rendimiento&mias=1"), { view: "performance", who: "1" });
+  // Lo que no es un identificador no llega a la lectura; con los dos, mandan las mías.
+  for (const search of ["?persona=x", "?persona=", "?mias=si", "?persona=" + uuid(50) + ",", "?vista=otra"]) assert.deepEqual(opening(search), { view: "flow", who: "0" }, search);
+  assert.equal(opening(`?mias=1&persona=${uuid(50)}`).who, "1");
+});
+
+test("los filtros viven en la dirección: se leen, se escriben en un solo orden y lo que no vale no pasa", () => {
+  const none = { who: "0", project_id: "", kind: "all", from: "", to: "" };
+  assert.deepEqual(filtersOf(""), none);
+  assert.equal(pieceAddress("flow", none), "");
+  assert.equal(pieceAddress("flow"), "");
+  const all = { who: uuid(50), project_id: uuid(900), kind: "video", from: "2026-10-01", to: "2026-10-31" };
+  const address = pieceAddress("performance", all);
+  assert.equal(address, `?vista=rendimiento&persona=${uuid(50)}&proyecto=${uuid(900)}&tipo=video&desde=2026-10-01&hasta=2026-10-31`);
+  // What is written is what is read back, in either view.
+  assert.deepEqual([filtersOf(address), opening(address).view], [all, "performance"]);
+  assert.deepEqual(filtersOf(pieceAddress("flow", { ...none, who: "1", kind: "design" })), { ...none, who: "1", kind: "design" });
+  // Not a project, a kind or a day (also a day that does not exist): the filter stays as the page opens.
+  assert.deepEqual(filtersOf("?proyecto=x&tipo=todo&desde=ayer&hasta=2026-02-31"), none);
+  assert.equal(pieceAddress("flow", { who: "x", project_id: "1 OR 1", kind: "todo", from: "ayer", to: "2026-02-31" }), "");
+  assert.equal(filtersOf(`?proyecto=${uuid(900).toUpperCase()}`).project_id, uuid(900));
+});
+
+test("los filtros llegan a cada lectura con sus parámetros; Paid Media no tiene tipo", () => {
+  assert.deepEqual(queries(), { studio: "", paid: "", chosen: false, kind: false });
+  assert.deepEqual(queries({ who: "1", project_id: uuid(900), kind: "video" }),
+    { studio: `project_id=${uuid(900)}&mine=1&kind=video`, paid: `project_id=${uuid(900)}&mine=1`, chosen: true, kind: true });
+  // Una persona es `assignee_ids`, nunca junto a `mine` (el BFF lo rechaza).
+  assert.deepEqual(queries({ who: uuid(50), from: "2026-10-01", to: "2026-10-31" }),
+    { studio: `assignee_ids=${uuid(50)}&from=2026-10-01&to=2026-10-31`, paid: `assignee_ids=${uuid(50)}&from=2026-10-01&to=2026-10-31`, chosen: true, kind: false });
+  assert.deepEqual(queries({ who: "0", kind: "all", project_id: "", from: "", to: "" }), queries());
+  assert.deepEqual([queries({ kind: "design" }).chosen, queries({ kind: "design" }).paid], [true, ""]);
+});
+
+test("en un portátil las columnas van en una fila de anchos iguales; solo el flujo, solo en pantalla", async () => {
+  const css = await readFile(new URL("../public/_frame/v1/frame.css", import.meta.url), "utf8");
+  const rule = '.ok .ok-grid[data-ok-dept="studio"]:has(> [data-ok-block="todo"]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }';
+  // Tantas columnas como haya (tres sin la de Paid Media), no cuatro fijas; la segunda vista no tiene «todo» y sigue con la rejilla de siempre.
+  assert.ok(css.includes(`@media screen and (min-width: 78rem) {\n  ${rule}\n}`), "la regla de la fila no está, o no está dentro de su media de pantalla");
+  assert.equal(css.split('[data-ok-dept="studio"]').length - 1, 2, "otra regla toca la rejilla de Piezas");
+  // En una columna estrecha, el aviso de retraso se parte en dos líneas en vez de salirse.
+  assert.ok(css.includes('.ok .ok-grid[data-ok-dept="studio"] .ok-badge { white-space: normal; }'));
+});

@@ -1,0 +1,62 @@
+{
+  "source": {
+    "repository": "empresa-ejemplo/plugins",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "manifest": {
+    "schema_version": "oiksys.roles-plugins.v1",
+    "roles": {
+      "admin": {
+        "install": [
+          "guia-de-inicio"
+        ],
+        "pending": [
+          "panel-de-permisos"
+        ]
+      },
+      "management": {
+        "install": [
+          "guia-de-inicio"
+        ],
+        "pending": []
+      },
+      "studio": {
+        "install": [
+          "guia-de-inicio",
+          "plantillas-de-diseno"
+        ],
+        "pending": [
+          "revision-de-piezas"
+        ]
+      },
+      "paid": {
+        "install": [
+          "guia-de-inicio"
+        ],
+        "pending": []
+      },
+      "accounts": {
+        "install": [
+          "guia-de-inicio"
+        ],
+        "pending": []
+      },
+      "agile": {
+        "install": [
+          "guia-de-inicio"
+        ],
+        "pending": []
+      },
+      "administration": {
+        "install": [
+          "guia-de-inicio"
+        ],
+        "pending": []
+      },
+      "client": {
+        "install": [],
+        "pending": []
+      }
+    }
+  }
+}

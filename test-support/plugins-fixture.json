@@ -1,0 +1,73 @@
+{
+  "source": {
+    "repository": "empresa-ejemplo/plugins",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "manifest": {
+    "schema_version": "oiksys.roles-plugins.v1",
+    "roles": {
+      "admin": {
+        "install": [
+          "demo-admin"
+        ],
+        "pending": [
+          "futuro-admin"
+        ]
+      },
+      "management": {
+        "install": [
+          "demo-management"
+        ],
+        "pending": [
+          "futuro-management"
+        ]
+      },
+      "studio": {
+        "install": [
+          "videos-explicativos",
+          "guia-de-inicio",
+          "grapheus-diseno"
+        ],
+        "pending": [
+          "futuro-studio"
+        ]
+      },
+      "paid": {
+        "install": [
+          "demo-paid"
+        ],
+        "pending": [
+          "futuro-paid"
+        ]
+      },
+      "accounts": {
+        "install": [
+          "demo-accounts"
+        ],
+        "pending": [
+          "futuro-accounts"
+        ]
+      },
+      "agile": {
+        "install": [
+          "demo-agile"
+        ],
+        "pending": [
+          "futuro-agile"
+        ]
+      },
+      "administration": {
+        "install": [
+          "demo-administration"
+        ],
+        "pending": [
+          "futuro-administration"
+        ]
+      },
+      "client": {
+        "install": [],
+        "pending": []
+      }
+    }
+  }
+}

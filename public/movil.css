@@ -1,0 +1,64 @@
+/* Vista /movil/ (#144): una columna, cabecera fina y dos pestañas abajo, como una app.
+   Sobre los tokens del shell (nexo-theme.css): vale en claro y en oscuro. */
+.mv { min-height: 100svh; background: var(--bg); }
+.mv-app { max-width: 560px; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom)); }
+.mv-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.mv-top .logo { margin-right: auto; display: flex; color: var(--ink); }
+.mv-top .logo svg { height: 26px; width: auto; }
+.mv-main { padding: 18px 16px 8px; }
+.mv-main h1 { margin: 0 0 16px; font-size: 1.6rem; font-weight: 600; letter-spacing: -0.5px; color: var(--ink); }
+
+.mv-loading { margin: 0; color: var(--muted); }
+.mv-app[data-pending] .mv-view, .mv-app[data-pending] .mv-tabs, .mv-app[data-signed-out] .mv-view, .mv-app[data-signed-out] .mv-tabs { display: none; }
+.mv-app:not([data-pending]) .mv-loading { display: none; }
+/* «Salir» ocupa su sitio desde el principio: si apareciera después, la cabecera saltaría. */
+.mv-app:is([data-pending], [data-signed-out]) [data-logout] { visibility: hidden; }
+.mv-login .btn { margin-top: 8px; }
+
+.mv-notices { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
+.mv-notices .nx-notice { min-height: 112px; padding: 14px; }
+.mv-notices .nx-notice-num { font-size: 1.9rem; }
+.mv-notifs { padding: 16px; }
+
+.mv-ads-form { display: grid; gap: 12px; margin-bottom: 16px; }
+.mv-ads-form label { display: grid; gap: 4px; font-size: 0.875rem; color: var(--muted); }
+.mv-ads-form select { min-height: 44px; padding: 0 12px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.mv-period { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.mv-ads-form .mv-period label { position: relative; display: block; }
+.mv-period input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.mv-period span { display: grid; place-items: center; min-height: 36px; border-radius: 7px; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+.mv-period input:checked + span { background: var(--yellow); color: var(--on-yellow); }
+.mv-period input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.mv-ads { display: grid; gap: 12px; min-height: 240px; }
+.mv-ads[aria-busy="true"] { opacity: 0.6; }
+.mv-group, .mv-attention { padding: 16px; }
+.mv-tag { font-size: 0.75rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.mv-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.mv-metric { display: grid; gap: 2px; min-width: 0; }
+.mv-metric-label { font-size: 0.75rem; color: var(--muted); }
+.mv-metric-value { font-size: 1.15rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mv-change { font-size: 0.75rem; color: var(--muted); }
+/* Solo se marca lo que empeora, con el amarillo de atención; lo que mejora queda en el texto. */
+.mv-change.is-good { color: var(--ink); }
+.mv-change.is-bad::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; background: var(--yellow); }
+
+.mv-verdicts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; }
+.mv-verdict { font-size: 0.8rem; color: var(--ink); background: var(--bg-soft); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.mv-verdict.is-bad { border-color: var(--yellow); background: var(--yellow-20); }
+.mv-verdict.is-warn { border-color: var(--yellow-40); background: var(--yellow-10); }
+.mv-ads-list { list-style: none; margin: 0; padding: 0; }
+.mv-ad { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.mv-ad-name { display: grid; min-width: 0; }
+.mv-ad-name b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.mv-ad-name small { color: var(--muted); font-size: 0.8rem; }
+
+.mv-tabs { position: fixed; z-index: 3; inset: auto 0 0; display: grid; grid-template-columns: repeat(2, 1fr); padding: 6px 16px env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); }
+.mv-tabs a { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 0 8px; font-size: 0.75rem; font-weight: 500; color: var(--muted); text-decoration: none; }
+.mv-tabs a[aria-current="page"] { color: var(--ink); }
+.mv-tabs a[aria-current="page"] svg { color: var(--ink); stroke: var(--ink); }
+.mv-tabs a[aria-current="page"]::before { content: ""; position: absolute; top: -6px; width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: var(--yellow); }
+.mv-badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--yellow); color: var(--on-yellow); font-size: 0.7rem; line-height: 18px; text-align: center; }
+.mv-badge[hidden] { display: none; }
+
+@media (min-width: 600px) { .mv-tabs { left: 50%; right: auto; width: 560px; transform: translateX(-50%); } }

@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "kind": "aviso",
+      "app": null,
+      "repo": "empresa-ejemplo/portal",
+      "tag": "aviso-2026-12-01",
+      "title": "Bienvenida al portal de ejemplo",
+      "date": "2026-12-01T09:00:00Z",
+      "url": "https://github.com/empresa-ejemplo/portal/releases",
+      "body": "Este portal pertenece a una **empresa inventada**. Todo lo que ves son datos de prueba.\n\n- Personas, clientes y cifras no existen.\n- Puedes tocarlo todo: al parar el servidor, vuelve a empezar de cero."
+    },
+    {
+      "kind": "novedad",
+      "app": "plane",
+      "repo": "empresa-ejemplo/plane",
+      "tag": "v1.2.0",
+      "title": "Las piezas en revisión, en una sola lista",
+      "date": "2026-11-18T10:30:00Z",
+      "url": "https://github.com/empresa-ejemplo/plane/releases",
+      "body": "- La lista reúne lo que espera tu visto bueno.\n- Cada pieza dice desde cuándo espera."
+    },
+    {
+      "kind": "novedad",
+      "app": "correo",
+      "repo": "empresa-ejemplo/correo",
+      "tag": "v0.9.0",
+      "title": "Elige qué correos puede leer tu asistente",
+      "date": "2026-11-04T08:15:00Z",
+      "url": "https://github.com/empresa-ejemplo/correo/releases",
+      "body": "Cada buzón tiene sus propias reglas, y el envío empieza apagado."
+    }
+  ]
+}
