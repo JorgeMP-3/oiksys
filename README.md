@@ -1,8 +1,16 @@
 # OikSys
 
-The portal a company works from: its people, their permissions, its clients and its applications behind one sign-in, and an entry point for agents. It works for any company.
+OikSys is the portal a company works from: its people, their permissions, its clients and its applications behind one sign-in, with an entry point for AI agents that work under those same permissions. Each company runs its own copy, with its own name, brand and data, without changing the program.
 
-This repository starts with an **invented company**, so you can open the portal and try everything without an account, a server or real data.
+This repository holds three pieces:
+
+| Piece | What it is | Where |
+|---|---|---|
+| **Portal** | The website people open, and the server behind it: sessions, permissions, clients and menu | `src/`, `public/`, `content/` |
+| **Connector** | The door for AI agents. It speaks MCP (Model Context Protocol), the common language agents such as Claude or ChatGPT use to operate other programs | [`mcp/`](mcp/README.md) |
+| **Kit** | What a person and their agent use to build a tool that lives inside the portal, tried against a simulated OikSys | [`devkit/`](devkit/README.md) |
+
+**Status: in development, before its first version.** The portal starts with an invented company, so you can open it and try it without an account, a server or real data. It cannot run a real company yet: the pieces that install it, sign people in and hold the data of most screens are not here. [What is not here](docs/not-included.md) and [what comes next](docs/next-steps.md) say which.
 
 ## Start it
 
@@ -10,7 +18,7 @@ You need a Mac or a Linux computer, a terminal and an internet connection. Copy 
 
 ### 1. Install Node and pnpm (once)
 
-The exact versions are in [`tools/versions.toml`](tools/versions.toml). If `node --version` says `v24.24.0` or later and `pnpm --version` says `11.4.0`, go to step 2.
+Node runs the program; pnpm downloads the packages it uses. The exact versions are in [`tools/versions.toml`](tools/versions.toml). If `node --version` says `v24.24.0` or later and `pnpm --version` says `11.4.0`, go to step 2.
 
 **On Ubuntu or Debian** (Intel or AMD processor):
 
@@ -46,7 +54,7 @@ pnpm build
 pnpm start
 ```
 
-When it says `OikSys is ready`, open <http://localhost:4393/>. You are already signed in as Olga Ejemplo, who owns the invented company. To stop it, press `Ctrl+C`. What you changed is gone: every start is a new one.
+When it says `OikSys is ready`, open <http://localhost:4393/>. You are already signed in as Olga Ejemplo, who owns the invented company. To stop it, press `Ctrl+C`. What you changed is gone: every start is a new one. [The example company](deploy/example/README.md) explains how to see it as another person, with a source that fails, or with a company of your own.
 
 To use another port: `PORT=5000 pnpm start`.
 
@@ -58,49 +66,80 @@ ssh -L 4393:127.0.0.1:4393 <user>@<computer>
 
 ## Test it
 
-The tests open many pages in a real browser, so the first time install that browser (it does not touch yours):
-
-```sh
-pnpm exec playwright-core install chromium              # on a Mac
-pnpm exec playwright-core install --with-deps chromium  # on Linux
-```
-
-Then, one command runs everything:
+One command runs every test of the three pieces:
 
 ```sh
 pnpm test
 ```
 
-It takes a few minutes and ends with `fail 0`. Some tests are skipped, each with its reason:
+It needs two things more than starting the portal:
+
+- **Docker**, running. The connector is tested inside its own image, and the portal against a real PostgreSQL, the database it uses. The command starts that database, and removes it at the end.
+- **The browser of the tests**, which does not touch yours. Install it once:
+
+  ```sh
+  pnpm exec playwright-core install chromium              # on a Mac
+  pnpm exec playwright-core install --with-deps chromium  # on Linux
+  ```
+
+It takes about ten minutes on 12 threads. It ends with the tests it skipped, each with its reason, and one line with the date, the version, the result and the system:
+
+```
+2026-12-24T18:00:00Z · 1a2b3c4 · PASS · 3852 passed, 0 failed, 64 skipped · everything · linux x64, node 24.24.0, real PostgreSQL
+```
+
+`FAIL` also comes out as an exit code other than 0. `-dirty` after the version means there were changes without a commit. The line stays in `test-results/history.log`, next to the whole output of each part.
+
+To run only some parts, name them. Without Docker, `pnpm test start portal kit example` runs all but the connector, with a PostgreSQL that lives in memory.
+
+| Part | What it tests |
+|---|---|
+| `start` | The portal builds, the example company starts and its page answers |
+| `portal` | The server and the pages, many of them in a real browser |
+| `connector` | The connector, without network, and the views it shows inside a chat |
+| `kit` | The commands of the kit, and whole tools created, checked and built with it |
+| `example` | The example tool, with its own packages |
+
+### What is skipped, and why
 
 | Skipped tests | What they need |
 |---|---|
-| The ones that say `Postgres` or `PostgreSQL` | A real PostgreSQL, because they use several connections at once. See below |
-| `emitted events match the published JSON Schema` | The Python package `jsonschema` (`python3-jsonschema` in Ubuntu) |
-| `another local address gets nothing` | Linux |
-| `previous BFF suspends invitation writes…` | A copy of an older version of the server |
-| The ones that say `Grapheus congelado` | Nothing: that block of the portal is retired for now |
-
-With Docker, this starts a PostgreSQL for the tests, runs them all and removes it:
-
-```sh
-docker run -d --name oiksys-test-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:5433:5432 \
-  postgres:18.4-alpine -c max_connections=300 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
-OIKSYS_TEST_PG_URL=postgres://postgres:test@127.0.0.1:5433/postgres pnpm test
-docker rm -f oiksys-test-db
-```
+| `owned … harness`, `fixture` or `catalog required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
+| `monorepo`, `overlay` or `Native Grapheus routes`, in the connector | The source code of that Plane |
+| `needs Node and web/`, in the connector | Nothing: the same checks run in another place of the same part |
+| `Grapheus congelado` | Nothing: that block of the portal is retired |
+| `previous BFF source fixture` | A copy of an older version of the server |
+| `deploy/herramientas`, in the kit | The command that publishes tools, which is not here yet |
+| `Python jsonschema package is not available` | The package `python3-jsonschema`, in Ubuntu |
 
 ## Where things are
 
 | Folder | What it has |
 |---|---|
-| `src/` | The server (sessions, permissions, clients, sections) and the build of the pages |
-| `public/` | What the browser loads: `_frame/v1` is the interface, `_shell/v1` the older one that some modules still use |
+| `src/` | The server of the portal, the build of its pages and, in `src/migraciones/`, the changes of its database |
+| `public/` | What the browser loads. `_frame/v1` is the interface; `_shell/v1` is the older one, still used by tools and modules |
 | `content/` | The texts and catalogues of the product, in Spanish |
-| `deploy/example/` | The invented company: its name, logo, colours, news and data. [How to make your own](deploy/example/README.md) |
-| `modulos/` | What the portal needs of two modules: Equipo (the Administración page) and Eventos |
-| `docs/contracts/` | What each piece promises to the others |
-| `tests/`, `test-support/` | The tests and what they share |
-| `tools/versions.toml` | The exact versions |
+| `modulos/` | What the portal needs of two modules: Equipo (the Administración page) and Eventos (notices between pieces) |
+| `deploy/example/` | The invented company: name, logo, colours, news and data |
+| `mcp/` | The connector for agents |
+| `devkit/` | The kit to build tools |
+| `ejemplo/` | A tool made with the kit, kept as a person would keep theirs |
+| `openapi/` | The interface of the portal's server, in OpenAPI |
+| `docs/` | [The documentation](docs/README.md): how it is built, what each piece promises and what is missing |
+| `tests/`, `test-support/` | The tests of the portal and what they share. The connector and the kit keep theirs in their folders |
+| `tools/` | The command that runs every test, and the exact versions |
 
-[What is not here yet](docs/not-included.md) lists the pieces that stayed in the previous repository. Numbers such as `#946` in comments and contracts are issues of that repository, not of this one.
+New here? Read [how it is built](docs/architecture.md) first. It also explains the names you will meet in the code.
+
+## Contribute
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how a change is made, checked and reviewed. Vulnerabilities are reported in private: [SECURITY.md](SECURITY.md).
+
+## Licence
+
+| What | Licence |
+|---|---|
+| OikSys: the portal, the connector, the example tool and the shared interface (`devkit/ui/`) | [AGPL-3.0-only](LICENSE): you can use it, change it and share it; whoever offers a changed version to others, also as a service over the network, shares those changes |
+| The kit and its templates: `devkit/`, except `devkit/ui/` | [Apache-2.0](devkit/LICENSE): you can use it in open and closed programs, keeping its notices |
+
+The kit's templates use the shared interface, so a tool made from them contains AGPL code. A tool that must be closed needs an interface of its own. Work by other people keeps its own licence: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

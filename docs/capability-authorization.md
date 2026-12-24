@@ -1,5 +1,10 @@
 # Capability authorization
 
+> **A record of the previous repository, kept for its findings.** It was made in November 2026 over the versions below,
+> with modules that are not here. For this repository it is current only in the `bff` rows and in [«Views API»](#views-api),
+> which a test compares with the server. File lines, issue numbers and test files of `modulos/` belong to that
+> repository. What is still open here is in [next steps](next-steps.md).
+
 App SHA: `50ba9c88c80c152428d00d0c8f9e5e70ee01f12f`
 OikSys SHA: `16c8e5460157f24cb1624ec4821cd6335d033079`
 Plane SHA: `9b88f036d00791c4d4e6997a2178b724ea8f04e1` (eight Plane rows; source paths below are relative to Plane-v2)
@@ -29,7 +34,7 @@ Totals: `event`: 3, `matches`: 106, `mode-dependent`: 2, `role gate`: 22, `self`
 | Verdict | Meaning |
 |---|---|
 | `matches` | The owner checks the declared permission in `oiksys.permisos.v1` for the acting person, by the client's `cl_` ID (or on all clients, `"*"`, when the capability has no client), on every call and in every mode |
-| `mode-dependent` | At least one declared permission is asked to the panel only under some values of the module's read and write switches (`ANUNCIOS_PERMISOS_LECTURA`, `ANUNCIOS_WRITE_PERMISSIONS`); the reason says which. Since oiksys-app#978 the code default of both is `panel` and only the reads depend on it: with the rollback read value `plane` or `sombra` that gate is Plane visibility. Production runs reads on `panel` and writes on `plane` |
+| `mode-dependent` | At least one declared permission is asked to the panel only under some values of the module's read and write switches (`ANUNCIOS_PERMISOS_LECTURA`, `ANUNCIOS_WRITE_PERMISSIONS`); the reason says which. Since oiksys-app#978 the code default of both is `panel` and only the reads depend on it: with the rollback read value `plane` or `sombra` that gate is Plane visibility.  |
 | `legacy-id` | The declared permission is asked to the panel on every call and in every mode, but for a client without a `cl_` link the question carries the internal client UUID instead of a `cl_` (finding 3). No row left since oiksys-app#978 |
 | `role gate` | `acceso: administracion`: no panel permission is declared; the owner checks `can_manage_roles` (or `manage_people`) |
 | `self` | `acceso: propio`: any team person, own data only, no client |
@@ -64,8 +69,7 @@ Totals: `event`: 3, `matches`: 106, `mode-dependent`: 2, `role gate`: 22, `self`
   (`"*"`), no client in the question; `a9-readiness` asks `leer`, the others `editar`. `jev-estimar` and `jev-encolar`
   go through `jev_visual_admin` (`app.py:3006`).
 - **E · Anuncios, person reads.** The only gate is `person()` → `lectura_de`: with `ANUNCIOS_PERMISOS_LECTURA=panel`
-  (the code default since oiksys-app#978, and production's value since 09-11 according to the deployment records of
-  oiksys-app#662) the readable clients are the `cl_` that `anuncios · leer` grants; with the rollback values `plane` and
+  (the code default since oiksys-app#978) the readable clients are the `cl_` that `anuncios · leer` grants; with the rollback values `plane` and
   `sombra` they are the clients of `oiksys.identity.v1`, computed from Plane visibility. Those two values stay while
   the comparison window of #662 is open, so the two catalogued reads remain `mode-dependent` (a strict marker in
   `test_capability_scope.py`, `test_reads_in_the_rollback_read_modes`, turns red when the branches go). The same gate
@@ -123,7 +127,7 @@ scope `jev`), and the three CRM service reads (K).
 ### Findings
 
 No catalogued capability is served without authentication. At the header SHA, with the code defaults of then
-(`plane`), twelve capabilities asked the panel for less than they declared (finding 1); production's `panel` read mode
+(`plane`), twelve capabilities asked the panel for less than they declared (finding 1); the `panel` read mode
 closed that gap and only that one. oiksys-app#978 closed findings 1 (except the two reads, under the rollback read
 values only), 2, 3 and 6; finding 5 holds in every mode. What does not meet «panel and `cl_` on every call»:
 
@@ -158,7 +162,7 @@ call. What each case proves depends on the kind of door:
   credential and its scope: no credential, a wrong one or a person's session is refused, and a credential only reaches
   its own clients or channel.
 
-The modules run in production's modes (`panel`). Tables 1 and 2 below keep the SHAs of the header; they were not
+The modules run in `panel` mode. Tables 1 and 2 below keep the SHAs of the header; they were not
 regenerated.
 
 | Provider | Test file | Capabilities | Result | Fails a proof |

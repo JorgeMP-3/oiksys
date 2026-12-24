@@ -1,13 +1,14 @@
 # What is not here yet
 
-The portal came first. These pieces stayed in the previous repository and come in later, each with its tests.
+The portal, the connector and the kit are here. These other pieces stayed in the previous repository and come in later, one at a time, each with its tests.
 
 ## Pieces
 
 | Piece | What the portal does without it |
 |---|---|
 | Anuncios, CRM, Tableros, Recepción, agents | Their entries of the menu open «no está disponible». In the example company, the figures the portal reads from Anuncios are invented |
-| MCP connector, devkit and example tool | The gallery shows two stand-in tools |
+| A Plane with the additions the connector and some screens use | The example company answers for it. The connector starts, but nobody can sign in |
+| The command that publishes a tool (`deploy/herramientas`) | The kit takes a tool as far as the proposal. The gallery of the example company shows a stand-in and, once built, [the example tool](../ejemplo/README.md) |
 | Incidencias (the module) | The page is here; the example company answers for the module |
 | Eventos (the module) | The server's side is here, with the four files of the module its tests use |
 | Equipo (the module's service) | Its page, Administración, is here; the example company answers for the service |

@@ -32,7 +32,11 @@ nobody can sign in, and `/mcp` answers 401.
 `mcp/test.sh` shares the files between containers that run at the same time, as the service's user, with the
 repository read-only and no network. `MCP_TEST_PARTS` sets how many (6; each needs about 250 MB) and
 `MCP_TEST_IMAGE` uses an image that is already built. It ends with the skipped tests, each with its reason, and the
-total. The skipped ones need a real Plane, its source code or a browser.
+total. The skipped ones need a real Plane or its source code.
+
+`pnpm test connector`, from the root of the repository, runs the same script and also opens the widgets in a real
+browser. To do it without pnpm, `PROFILE_BROWSER_MODULE` is the `file://` address of an installed Playwright; the
+widgets need then Node on the machine. Without it, only the data of the widgets is tested.
 
 ## Installation
 

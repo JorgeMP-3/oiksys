@@ -111,5 +111,11 @@ conservando su código de salida y deja el modo como estaba en un `finally`, con
 - `ui/` es el sistema de diseño. Si cambian los colores del portal, `node devkit/scripts/tokens.mjs` renueva su copia.
   Las herramientas que ya existen ejecutan `devkit preparar <herramienta>` para renovar su `oiksys/` antes de que
   `devkit comprobar` las acepte.
-- Todas las pruebas del kit: `npm test` en esta carpeta. Necesitan Linux o macOS, Git, `pnpm` y el comando `script`, y
+- Todas las pruebas del kit: `pnpm test kit` en la raíz del repositorio, o `npm test` en esta carpeta. Necesitan Linux o macOS, Git y `pnpm`, y
   crean y comprueban enteros los ejemplos: la primera vez descargan sus paquetes.
+
+## Licencia
+
+El kit y sus plantillas están bajo Apache 2.0 ([`LICENSE`](LICENSE)). La carpeta `ui/`, la interfaz que comparten el
+portal y las herramientas, está bajo AGPL 3.0 ([`ui/LICENSE`](ui/LICENSE)). Las plantillas la usan, así que una
+herramienta que se distribuya, o se ofrezca por la red, con esa interfaz tiene que cumplir también la AGPL.

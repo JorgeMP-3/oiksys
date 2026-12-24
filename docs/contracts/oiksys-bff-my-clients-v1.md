@@ -53,5 +53,5 @@ for the list of «Clientes» and the page of one client in the new frame
 - An inactive client is never listed. A client whose project the caller is not a member of has `plane_project_id: null`
   even when the panel grants them Ads or CRM for it.
 - Guest 403; anonymous 401; `?x=1` 400; a failing registry or permission store 503.
-- The route is in the BFF's OpenAPI (`test/openapi-bff.test.mjs`) and in
-  `docs/architecture/capability-authorization.md`.
+- The route is in the BFF's OpenAPI (`tests/openapi-bff.test.mjs`) and in
+  `docs/capability-authorization.md`.

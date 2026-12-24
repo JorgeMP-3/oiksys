@@ -64,7 +64,7 @@ has. So, in every assertion bound to a token, `clients` is always `[]` (never Pl
 from the panel and the client registry for the audience's application, as state `1` of the identity transition
 (oiksys-app#883), whatever `OIKSYS_BFF_CLIENTES_PANEL` says. If the panel or the registry cannot be read, the answer
 is 503, never an assumed list. **Activation prerequisite:** the token's flag is switched on only when
-`OIKSYS_BFF_CLIENTES_PANEL` is `1` in production and every owner of a team-catalogue capability authorizes with
+`OIKSYS_BFF_CLIENTES_PANEL` is `1` in that installation and every owner of a team-catalogue capability authorizes with
 `clientes` (cut 2 of #883). Until then, an owner that looks only at `clients` denies, which fails closed. The same holds for
 the classification of the person: without a session, whether someone is still team can only come from the BFF's own
 classification, so `OIKSYS_BFF_MIEMBRO_LOCAL` must also be `1`. If the token's flag is on and either of the two flags

@@ -132,9 +132,7 @@ In the `bff` database, with its own numbered migration:
 | `view_defaults_audit` | `actor_id`, `scope`, `previous_view`, `new_view`, `changed_at`; append-only (§5, `PUT /defaults`) |
 
 - It enters the nightly copy with the rest of `bff`. Losing it loses arrangements, not work.
-- **The migration** takes the next free number when its PR merges (`main` is at 26 on 11-11; production is at 20,
-  with 21 and 22 in flight). It only creates these four tables, with no trigger or change on an existing table, so it cannot enter
-  or alter a release already reviewed, and it ships after the releases that carry the earlier schemas. Rollback is
+- **The migration** is number 27. It only creates these four tables, with no trigger or change on an existing table. Rollback is
   the flag off and the previous image: the BFF accepts a schema newer than the one it requires, and the tables
   stay.
 - **When a person leaves the team or becomes a guest**, their choice and their private views become unreachable at

@@ -1,6 +1,6 @@
 # oiksys-busqueda.v1
 
-**Approved base** (oiksys#491, 09-11: authorized searches and a common contract; approval alone does not enable or deploy it). Not enabled: `OIKSYS_BFF_BUSCADOR` stays 0 until a separate release order. Sources in this version: clients and tools. Plane work items are out of this version, pending decision (oiksys-app#848).
+The search of the portal (oiksys#491). Off by default: `OIKSYS_BFF_BUSCADOR`. Sources in this version: clients and tools. Plane work items are out of this version, pending decision (oiksys-app#848).
 
 `GET /api/bff/v1/buscar?q=...&fuentes=clientes,herramientas` requires a team session. `q` is trimmed and must contain 2–100 characters; matching is case-insensitive. `fuentes` is an optional comma-separated selection, without duplicates; omitted selects both. Unknown, repeated or malformed parameters return 400. The feature flag `OIKSYS_BFF_BUSCADOR` defaults to 0 and the route returns 404 while off. Unauthenticated requests return 401; guests receive 403. Only GET is supported. While the flag is on, `GET /auth/session` carries `search: true` for a team session; the field is absent for guests and while the flag is off (absent means off). Interfaces show their search box only on that signal.
 

@@ -1,0 +1,18 @@
+# Security
+
+## Report a vulnerability
+
+Report it in private, never in an issue or a pull request: in this repository on GitHub, **Security** → **Report a vulnerability**. If that button is not there, ask the maintainers for a private channel without giving the details.
+
+Say which version it affects (the commit), which piece, what someone could do with it and how to reproduce it. Leave out passwords, keys and data of real people.
+
+There is no published version yet, so there are no older versions to support: fixes go to `main`.
+
+## What the design relies on
+
+- **If it cannot be confirmed, it is denied.** A permission that is not written does not exist, and one that cannot be read counts as a no.
+- **Every piece checks again.** The portal signs a pass that lasts 15 seconds and serves one application only. The application checks the pass and asks for the permission itself.
+- **An agent never has more than its person.** Each action of the connector needs what the person allowed that agent, what the person may do in OikSys and what the application admits.
+- **A tool made by the team runs in a closed box:** without the session, without network and reading only what it declared.
+
+[How it is built](docs/architecture.md) explains each one and links its contract. The tests try to break them, but **nobody from outside has reviewed the security of OikSys yet**. The open points are in [next steps](docs/next-steps.md).

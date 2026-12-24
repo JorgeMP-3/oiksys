@@ -1,0 +1,12 @@
+# Documentation
+
+| To know | Read |
+|---|---|
+| What each piece does, how they talk and what the names mean | [How it is built](architecture.md) |
+| What a piece promises to the others | [Contracts](contracts/README.md) |
+| Which pieces and tests have not come from the previous repository | [What is not here](not-included.md) |
+| Which changes come next, in what order and why | [Next steps](next-steps.md) |
+| How a module would be added with one file | [Proposal, not built](one-file-per-module.md) |
+| Which check protects each operation | [Capability authorization](capability-authorization.md), an audit made in the previous repository |
+
+Each piece keeps its own guide: [the connector](../mcp/README.md), [the kit](../devkit/README.md) (in Spanish, for the people who build tools), [the example tool](../ejemplo/README.md) and [the example company](../deploy/example/README.md).

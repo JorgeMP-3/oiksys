@@ -1,0 +1,71 @@
+# Contracts
+
+A contract says what one piece promises to another: the address, the fields, the errors and what happens when something fails. It lets a piece change inside without breaking the rest.
+
+**Three rules.**
+
+- Within a version (`v1`) things are only **added**. Whoever reads ignores the fields they do not know. Changing or removing one is a new version, and both live together until nobody uses the old one.
+- The change of a contract and the change of the code go in the same pull request, with the test that keeps them together.
+- If the code and a contract disagree, that is a bug: say it, do not adjust one in silence.
+
+«In force» works without a switch, once its keys and services are configured. «Off» names the setting that turns it on in a real installation. The example company turns on what it shows.
+
+## What identifies people and pieces
+
+| Contract | What it promises | State |
+|---|---|---|
+| [`oiksys-identity-v1`](oiksys-identity-v1.md) | The signed pass of 15 seconds and what a module can ask about a person | In force |
+| [`oiksys-mcp-person-v1`](oiksys-mcp-person-v1.md) | What the connector can ask about a person | Off: `OIKSYS_BFF_MCP_PERSON` |
+| [`oiksys-invitaciones-v1`](oiksys-invitaciones-v1.md) | Invitations and the second factor | Needs the accounts service |
+| [`oiksys-token-personal-v1`](oiksys-token-personal-v1.md) | A personal key, read-only, to try a tool with real data | Off: `OIKSYS_BFF_TOKEN_PERSONAL` |
+| [`oiksys-directorio-v1`](oiksys-directorio-v1.md) | Who receives the mail of a module | In force |
+
+## What decides who may do what
+
+| Contract | What it promises | State |
+|---|---|---|
+| [`oiksys-permisos-v1`](oiksys-permisos-v1.md) | Permissions by person, application, client and action | In force |
+| [`oiksys-permisos-herramientas-v1`](oiksys-permisos-herramientas-v1.md) | Permission to use each tool | In force |
+| [`oiksys-access-v1`](oiksys-access-v1.md) | Which sections each role sees | In force |
+| [`oiksys-client-registry-v1`](oiksys-client-registry-v1.md) | The identifier of each client and its link with Plane | In force |
+| [`oiksys-config-v1`](oiksys-config-v1.md) | The settings each piece offers to Administración | In force |
+| [`oiksys-team-v1`](oiksys-team-v1.md) | The service behind the Administración page | Its module is not here |
+
+## What the pages and tools read
+
+| Contract | What it promises | State |
+|---|---|---|
+| [`oiksys-bff-respuestas-v1`](oiksys-bff-respuestas-v1.md) | The common shape of the answers | In force |
+| [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients a person can see | In force |
+| [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | The same, for the list and the page of a client | In force |
+| [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |
+| [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
+| [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
+| [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
+| [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
+| [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | Off: `OIKSYS_BFF_BUSCADOR` |
+| [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | Off: `OIKSYS_BFF_VIEWS` |
+| [`nexo-webs-v1`](nexo-webs-v1.md) | Pages under preparation: versions and decisions | In force |
+| [`oiksys-jev-lectura-v1`](oiksys-jev-lectura-v1.md) | The settings of the automatic reading of ads | Whoever produces it is not here |
+
+## How interfaces and tools are built
+
+| Contract | What it promises | State |
+|---|---|---|
+| [`oiksys-frame-v1`](oiksys-frame-v1.md) | The new interface: tokens, components and pages | Off: `OIKSYS_BFF_NEW_FRAME` |
+| [`oiksys-shell-v1`](oiksys-shell-v1.md) | The previous interface, which tools and modules load | In force |
+| [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool | In force |
+| [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
+
+## Agents and events
+
+| Contract | What it promises | State |
+|---|---|---|
+| [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
+| [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
+| [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |
+| [`nexo-issues-oauth-v1`](../../mcp/docs/contracts/nexo-issues-oauth-v1.md) | The same, for Incidencias | Its module is not here |
+| [`nexo-sections-v1`](../../mcp/docs/contracts/nexo-sections-v1.md) | What the portal reads through the connector | Needs Plane |
+| [`oiksys-bff-event-outbox-v1`](oiksys-bff-event-outbox-v1.md) | The events the portal has still to deliver | Off: `OIKSYS_BFF_EVENTOS_SALIDA` |
+
+The whole interface of the portal's server, operation by operation, is in [`openapi/bff.v1.json`](../../openapi/bff.v1.json).

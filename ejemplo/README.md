@@ -14,3 +14,7 @@ pnpm dev                        # open it, change the test person at /_sim/
 
 `pnpm test` and `pnpm dev` look for the kit in `../devkit`; `OIKSYS_DEVKIT` points at another one. After changing the
 kit's `ui/`, `cliente/` or `base/`, run `../devkit/devkit preparar .`.
+
+`pnpm test example`, from the root of the repository, runs its tests with those of the other pieces. Licence: AGPL-3.0
+([`LICENSE`](LICENSE)); the files the kit copies from `base/` are under Apache 2.0
+([`oiksys/LICENSE`](oiksys/LICENSE)).
