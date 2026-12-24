@@ -32,7 +32,10 @@ const STAMP = /\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\
  * @param {{ timeZone?: string }} [o]
  */
 export function readableReason(text, { timeZone } = {}) {
-  return text.replace(STAMP, (stamp) => displayDate(stamp, { timeZone }) || stamp);
+  // An unknown zone makes Intl throw: as urgencyOf does, read the instant in the browser's zone then, and leave what
+  // cannot be read as it came, so that one reason never takes the whole list down.
+  const read = (stamp, zone) => { try { return displayDate(stamp, zone ? { timeZone: zone } : {}); } catch { return ""; } };
+  return text.replace(STAMP, (stamp) => read(stamp, timeZone) || (timeZone && read(stamp)) || stamp);
 }
 /** The groups of «Te toca hoy», from what cannot wait to what can. */
 export const URGENCY = ["late", "today", "week", "later", "undated"];

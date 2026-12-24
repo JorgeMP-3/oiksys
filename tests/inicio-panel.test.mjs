@@ -144,6 +144,12 @@ test("Te toca hoy: las fechas dentro del motivo se leen como las de la fila, en 
   assert.equal(readableReason("Desde 2026-11-09T10:15Z hasta 2026-11-10", madrid), "Desde 9 nov 2026, 11:15 hasta 10 nov 2026");
   // Lo que no es una fecha válida queda como vino.
   for (const text of ["Ref. 2026-13-45", "Versión 2026-02-30", "Pieza 12345678", "SALA-93 SEAT leon FR 153,70€"]) assert.equal(readableReason(text, madrid), text);
+  // A zone that does not exist must not take «Te toca hoy» down: the day stays, the instant is read in the browser's zone.
+  assert.equal(readableReason("Vence el 2026-06-23.", { timeZone: "Europe/Madrd" }), "Vence el 23 jun 2026.");
+  assert.match(readableReason("Desde 2026-11-09T10:15:32+00:00.", { timeZone: "Europe/Madrd" }), /^Desde 9 nov 2026, \d{2}:\d{2}\.$/);
+  const broken = { schema_version: "nexo-plan.v1", state: "available", day: "2026-11-18", timezone: "Europe/Madrd", sources: { recepcion: { state: "available" } },
+    items: [{ title: "Clasifica", reason: "Pendiente desde 2026-11-09T10:15:32+00:00.", urgent: true, date: "2026-11-09", source: { section: "recepcion" } }, { title: "Otra", reason: "Sin fecha.", source: { section: "recepcion" } }] };
+  assert.equal(workBlock(broken, { seesPaid: true, plane: "", workspace: "" }).rows.length, 2);
   const plan = { schema_version: "nexo-plan.v1", state: "available", day: "2026-11-18", timezone: "Europe/Madrid", sources: { recepcion: { state: "available" } },
     items: [{ title: "Clasifica", reason: "Pendiente desde 2026-11-09T10:15:32+00:00.", urgent: true, date: "2026-11-09", source: { section: "recepcion" } }] };
   assert.equal(workBlock(plan, { seesPaid: true, plane: "", workspace: "" }).rows[0].reason, "Pendiente desde 9 nov 2026, 11:15.");
