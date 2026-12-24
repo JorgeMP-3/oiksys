@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "description": "OikSys: the portal and what it needs to run",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=24.24.0"
   },
@@ -13,7 +14,8 @@
     "start:production": "node src/server.mjs",
     "migrate": "node src/db.mjs migrar",
     "news": "node src/news.mjs",
-    "test": "node --test --test-concurrency=8 --test-global-setup=test-support/tmp.mjs tests/*.test.mjs"
+    "test": "node tools/test.mjs",
+    "test:portal": "node --test --test-concurrency=8 --test-global-setup=test-support/tmp.mjs tests/*.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",

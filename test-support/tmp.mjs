@@ -10,7 +10,7 @@ export async function tempDir(t, prefix) {
   return dir;
 }
 
-// Guard of `pnpm test` (--test-global-setup): each run has its own TMPDIR and fails if something is left inside at the
+// Guard of `pnpm test:portal` (--test-global-setup): each run has its own TMPDIR and fails if something is left inside at the
 // end (folders of tests, profiles of Playwright). It is always removed. Chromium leaves the `.org.chromium.Chromium.*`
 // even if it closes well, and Chrome's audio client leaves `pulse-*`: they belong to no test and go with the folder of
 // the run.

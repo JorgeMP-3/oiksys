@@ -22,5 +22,5 @@ test("ningún test crea carpetas en tmpdir() sin tempDir(t, prefijo), que las bo
 
 test("npm test corre con la guarda que falla si queda algo en el TMPDIR de la ejecución", async () => {
   const { scripts } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-  assert.match(scripts.test, /--test-global-setup=test-support\/tmp\.mjs/);
+  assert.match(scripts["test:portal"], /--test-global-setup=test-support\/tmp\.mjs/);
 });
