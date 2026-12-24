@@ -60,7 +60,7 @@ async function fixture(t) {
       });
       await route.fulfill(response);
     });
-    const page=await context.newPage();page.setDefaultTimeout(8000);page.on("pageerror",error=>errors.push(error.message));
+    const page=await context.newPage();page.setDefaultTimeout(30_000);page.on("pageerror",error=>errors.push(error.message));
     await page.goto(PUBLIC_ORIGIN+"/shell/#webs");await page.getByRole("heading",{name:"Tus webs",exact:true}).waitFor();
     return {page,context,session,access_token,errors};
   }

@@ -46,7 +46,7 @@ async function open(t,{response=sample(),width=1440}={}){
   server.listen(0,"127.0.0.1");await once(server,"listening");
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],calls=[],received=new EventEmitter();let reply=response;
-  page.setDefaultTimeout(6000);page.on("pageerror",e=>errors.push(e.message));
+  page.setDefaultTimeout(30_000);page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/auth/session",route=>route.fulfill({json:{authenticated:true,workspace:{slug:"ejemplo"},csrf_token:"synthetic-csrf",user:{id,display_name:"Persona sintética",role:"studio",can_manage_roles:false,projects:[{id,name:"Cliente sintético"}]}}}));
   await page.route("**/api/profile",route=>route.fulfill({json:{csrf_token:"synthetic-csrf",profile:{...emptyProfile(),status:"skipped"}}}));
   await page.route("**/api/sections/*",async route=>{

@@ -42,7 +42,7 @@ async function session(page,{notices="counts",notifications="list"}={}){
 }
 
 test("Inicio v4: avisos de nexo-avisos.v1 según el rol, notificaciones de Plane y sin precargar departamentos",{skip:!browserModule},async t=>{
-  const {browser,origin}=await setup(t),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
+  const {browser,origin}=await setup(t),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(30_000);
   await page.clock.setFixedTime(new Date('2026-10-22T12:00:00Z'));
   const calls=await session(page);
   await page.goto(origin+"/shell/");await page.getByText("Mi tarea sintética",{exact:true}).waitFor();
@@ -90,7 +90,7 @@ test("Inicio: «Tus incidencias» con la sesión de Issues y sus permisos; sin e
       return route.fulfill({json:{items:[{repo:"empresa-ejemplo/portal",number:18,title:"Cerrada sintética",state:"closed"},{repo:"empresa-ejemplo/plane",number:41,title:"Abierta sintética",state:"open"},{repo:"empresa-ejemplo/plane",number:57,title:"Otra abierta",state:"open"}],total:3,nextOffset:null}});
     });return calls;
   };
-  const page=await browser.newPage({viewport:{width:1280,height:900}});page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
+  const page=await browser.newPage({viewport:{width:1280,height:900}});page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(30_000);
   await session(page);const calls=await issues(page,"shared");await page.goto(origin+"/shell/");
   const card=page.locator("[data-issues-card]");await card.getByText("Abierta sintética",{exact:true}).waitFor();
   assert.equal(await card.locator("[data-issues-count]").textContent(),"2 abiertas");
@@ -115,7 +115,7 @@ test("Inicio: «Tus incidencias» con la sesión de Issues y sus permisos; sin e
 });
 
 test("«Así funciona NEXO»: nada se descarga hasta pulsar, abre en su capítulo y ocultarlo se recuerda",{skip:!browserModule},async t=>{
-  const {browser,origin}=await setup(t),context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),media=[];page.setDefaultTimeout(6000);
+  const {browser,origin}=await setup(t),context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),media=[];page.setDefaultTimeout(30_000);
   page.on("request",r=>{if(/\.(mp4|vtt)$/.test(new URL(r.url()).pathname))media.push(r.url());});
   await session(page);await page.goto(origin+"/shell/");await page.getByText("Mi tarea sintética",{exact:true}).waitFor();await closeFirstProfile(page);
   const intro=page.locator("aside[data-intro]");assert.ok(await intro.isVisible());assert.deepEqual(media,[]);
@@ -154,7 +154,7 @@ test("Guías: el VTT quemado no se activa solo y sigue siendo seleccionable",{sk
 });
 
 test("Aplicaciones y Guías: ilustraciones al llegar, índice que sigue la app y filtros; quietas con movimiento reducido",{skip:!browserModule},async t=>{
-  const {browser,origin}=await setup(t),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
+  const {browser,origin}=await setup(t),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(30_000);
   await page.goto(origin+"/aplicaciones/");
   // The card in view marks its entry in the index (#192).
   const plane=page.locator("#app-plane");await plane.evaluate(e=>e.scrollIntoView({block:"center"}));

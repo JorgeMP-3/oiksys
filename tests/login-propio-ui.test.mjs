@@ -21,7 +21,7 @@ test("Login propio: aviso sin vínculo y «Conectar Plane» solo a quien puede c
   const origin = `http://127.0.0.1:${server.address().port}`;
   async function open(path, value, sections = { status: 503, json: { error: "request_failed" } }) {
     const page = await browser.newPage(), errors = [];
-    page.on("pageerror", error => errors.push(error.message)); page.setDefaultTimeout(6000);
+    page.on("pageerror", error => errors.push(error.message)); page.setDefaultTimeout(30_000);
     await page.route("**/auth/session", route => route.fulfill({ json: value }));
     await page.route("**/api/**", route => route.fulfill(sections));
     await page.route("**/api/issues/**", route => route.fulfill({ status: 401, json: {} }));

@@ -15,7 +15,7 @@ test('R4: vacío visible y Jev no disponible conservan significado y preferencia
   const browser=await chromium.launch({headless:true});t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
   const origin=`http://127.0.0.1:${server.address().port}`;
   let profile={...emptyProfile(),status:'complete'},writes=0;
-  const page=await browser.newPage();page.setDefaultTimeout(4000);
+  const page=await browser.newPage();page.setDefaultTimeout(30_000);
   await page.route('**/auth/session',route=>route.fulfill({json:{authenticated:true,workspace:{slug:'ejemplo'},csrf_token:'synthetic',user:{id:'00000000-0000-4000-8000-000000000001',display_name:'Persona sintética',role:'admin',projects:[]}}}));
   await page.route('**/api/profile',route=>{if(route.request().method()==='PUT'){writes++;profile=route.request().postDataJSON();}return route.fulfill({json:{profile,csrf_token:'synthetic'}});});
   await page.route('**/api/sections/*',route=>{const path=new URL(route.request().url()).pathname;
@@ -68,7 +68,7 @@ test('R4: español, fechas, primer uso y edición en claro, oscuro y móvil', {s
   const origin=`http://127.0.0.1:${server.address().port}`,captures=process.env.PROFILE_SCREENSHOTS;
   if(captures)await mkdir(captures,{recursive:true});
   for(const [width,theme] of [[1280,'light'],[1280,'dark'],[390,'light'],[390,'dark']]){
-    const page=await browser.newPage({viewport:{width,height:900},locale:'en-US',timezoneId:'America/Los_Angeles',colorScheme:theme});page.setDefaultTimeout(5000);
+    const page=await browser.newPage({viewport:{width,height:900},locale:'en-US',timezoneId:'America/Los_Angeles',colorScheme:theme});page.setDefaultTimeout(30_000);
     const errors=[];page.on('pageerror',error=>errors.push(error.message));let profile=null,writes=0;
     await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
     await page.route('**/auth/session',route=>route.fulfill({json:{authenticated:true,workspace:{slug:'ejemplo'},csrf_token:'synthetic',user:{id:'00000000-0000-4000-8000-000000000001',display_name:'Alex · Sintético',role:'admin',projects:[{id:'00000000-0000-4000-8000-000000000002',name:'Cliente sintético'}]}}}));

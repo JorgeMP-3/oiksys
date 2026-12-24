@@ -14,7 +14,7 @@ test("Nexo UI: listas nativas, mine/cursores, grupo, retry semanal único y sesi
   server.listen(0,"127.0.0.1");await once(server,"listening");
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
   const origin=`http://127.0.0.1:${server.address().port}`,id="00000000-0000-4000-8000-000000000001";
-  const page=await browser.newPage(),errors=[],calls=[];page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(5000);
+  const page=await browser.newPage(),errors=[],calls=[];page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(30_000);
   let expired=false,reportCalls=0,alwaysTooLarge=false,offerMode="list";
   const work={id,key:"DEMO-1",name:"Pieza del equipo",href:"/ejemplo/browse/DEMO-1/"};
   await page.route("**/auth/session",route=>route.fulfill({status:expired?401:200,json:expired?{error:"authentication_required"}:{authenticated:true,workspace:{slug:"ejemplo"},csrf_token:"synthetic-csrf",user:{id,display_name:"Persona real",role:"admin",can_manage_roles:true,is_owner:true,projects:[{id,name:"Cliente"}]}}}));

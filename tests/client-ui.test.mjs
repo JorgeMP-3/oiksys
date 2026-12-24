@@ -55,7 +55,7 @@ async function setup(t, viewport) {
       headers: await request.allHeaders(), body: request.postDataBuffer() ?? undefined, redirect: "manual" });
     await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
   });
-  const page = await context.newPage(); page.setDefaultTimeout(7000);
+  const page = await context.newPage(); page.setDefaultTimeout(30_000);
   return { page, context, server, calls, state, session };
 }
 

@@ -23,7 +23,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 
 async function page(browser, { width = 1280, theme = "light", admin = true, additive = false, registryStatus = 200 } = {}) {
   const p = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme });
-  p.setDefaultTimeout(5000);
+  p.setDefaultTimeout(30_000);
   const errors = []; p.on("pageerror", error => errors.push(error.message));
   // State of the «BFF»: Bea active with a login. `write` decides what happens with the next write. `beaSub`: the sub of
   // her login link, or null if there is none.

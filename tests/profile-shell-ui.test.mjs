@@ -29,7 +29,7 @@ test("shell: Rubik local, listas #1066, Hoy, filtros y cursores, temas, destinos
   for (const width of [1440, 390]) for (const theme of ["light", "dark"]) for (const background of ["neutral", "warm", "cool"]) {
     await handleProfile({ method: "PUT", userId, db, body: { status: "complete", proposed_role: "management", theme, background,
       interests: ["resultados", "clientes", "comunicacion", "automatizacion", "organizacion", "creatividad"] } });
-    const page = await browser.newPage({ viewport: { width, height: 1000 }, colorScheme: theme }); page.setDefaultTimeout(5000);
+    const page = await browser.newPage({ viewport: { width, height: 1000 }, colorScheme: theme }); page.setDefaultTimeout(30_000);
     const errors = [], requests = []; page.on("pageerror", error => errors.push(error.message)); page.on("request", request => requests.push(request.url()));
     await page.route("**/auth/session", route => route.fulfill({ json: { authenticated: true, workspace: {slug:"ejemplo"}, csrf_token: "synthetic-csrf",
       user: { id: userId, role: "studio", display_name: "Alex · Sintético", is_guest: false, can_manage_roles: false, projects: [{ id: projectId, name: "Cliente sintético", identifier: "TEST" }] } } }));

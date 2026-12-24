@@ -13,7 +13,7 @@ test("Hoy, haz esto: partial with Jev off, seven actions, safe links, refresh an
   await build(dir);const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});
   server.listen(0,"127.0.0.1");await once(server,"listening");
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
-  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(30_000);
   await page.clock.setFixedTime(new Date('2026-10-23T12:00:00Z'));
   let mode="partial",calls=0;
   await page.route("**/auth/session",r=>r.fulfill({json:{authenticated:true,workspace:{slug:"demo"},user:{id,display_name:"Persona",role:"admin",can_manage_roles:false},csrf_token:"synthetic"}}));

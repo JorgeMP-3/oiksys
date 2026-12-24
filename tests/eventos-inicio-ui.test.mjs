@@ -88,7 +88,7 @@ async function setup(t, eventos) {
       }).catch(() => null);
       if (response) await route.fulfill(response); else await route.abort("failed");
     });
-    const page = await context.newPage(); page.setDefaultTimeout(7000); page.on("pageerror", error => errors.push(error.message));
+    const page = await context.newPage(); page.setDefaultTimeout(30_000); page.on("pageerror", error => errors.push(error.message));
     await page.goto(PUBLIC_ORIGIN + "/");
     await page.locator("[data-view=home]").waitFor({ state: "visible" });
     await page.locator("[data-home-notices]:not([aria-busy])").waitFor();

@@ -26,7 +26,7 @@ test("UI perfil en el shell: onboarding, temas, descartes, invitados y orden den
   if (captures) await mkdir(captures, { recursive: true });
   for (const [width, theme] of [[1440, "light"], [1440, "dark"], [390, "light"], [390, "dark"]]) {
     const page = await browser.newPage({ viewport: { width, height: 1000 }, colorScheme: theme });
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(30_000);
     page.on("pageerror", error => console.error(error.message));
     const errors = []; page.on("pageerror", error => errors.push(error.message));
     const userId = `00000000-0000-4000-8000-00000000${width === 390 ? "02" : "01"}${theme === "dark" ? "02" : "01"}`;

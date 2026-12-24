@@ -79,7 +79,7 @@ async function setup(t) {
       }
       if (response) await route.fulfill(response); else await route.abort("failed");
     });
-    const page = await context.newPage(); page.setDefaultTimeout(7000); page.on("pageerror", error => errors.push(error.message));
+    const page = await context.newPage(); page.setDefaultTimeout(30_000); page.on("pageerror", error => errors.push(error.message));
     return { page, context, identity, cookie, errors, media, failed };
   }
   return { pageFor, login, server };

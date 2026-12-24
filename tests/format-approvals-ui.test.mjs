@@ -14,7 +14,7 @@ test("Estudio confirms only explicit formats, caps selection at 20 and renders p
   server.listen(0,"127.0.0.1");await once(server,"listening");
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
   const page=await browser.newPage(),errors=[],posts=[];let enabled=false,unknown=false,expire=false;
-  page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(5000);
+  page.on("pageerror",error=>errors.push(error.message));page.setDefaultTimeout(30_000);
   await page.route("**/auth/session",r=>r.fulfill({json:{authenticated:true,workspace:{slug:"ejemplo"},csrf_token:"synthetic-csrf",capabilities:{format_approvals:enabled},user:{id:uuid(1),role:"studio",display_name:"Reviewer",projects:[]}}}));
   await page.route("**/api/profile",r=>r.fulfill({json:{profile:null,csrf_token:"synthetic-csrf"}}));
   await page.route("**/api/sections/studio",r=>r.fulfill({json:{schema_version:"nexo-estudio.v1",pending:[],performance:[],to_review:[

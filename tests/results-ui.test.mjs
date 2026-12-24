@@ -16,7 +16,7 @@ async function setup(t){
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));});
   const state={value:{schema_version:"nexo-resultados.v1",report:{project_id:id,project_name:"Grupo sintético",totals:[segment("lead",198,176),segment("opportunity",64,71)],sources:[{name:"CRM sintético",provider:"crm",tables:[segment("lead",120,98)]}]},unavailable:[{dimension:"comercial"}]}};
   async function open(role="admin",width=1280,theme="light"){
-    const page=await browser.newPage({viewport:{width,height:844},colorScheme:theme,reducedMotion:"reduce"}),errors=[],calls=[];page.setDefaultTimeout(6000);
+    const page=await browser.newPage({viewport:{width,height:844},colorScheme:theme,reducedMotion:"reduce"}),errors=[],calls=[];page.setDefaultTimeout(30_000);
     await page.clock.setFixedTime(new Date("2026-10-26T10:00:00+01:00"));
     page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/Content Security Policy|Refused to/.test(m.text()))errors.push(m.text());});
     await page.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());

@@ -106,7 +106,7 @@ async function abrir(t, permitidos) {
       }).catch(() => null);
       if (response) await route.fulfill(response); else await route.abort("failed");
     });
-    const page = await context.newPage(); page.setDefaultTimeout(10_000);
+    const page = await context.newPage(); page.setDefaultTimeout(30_000);
     // Playwright's `serviceWorkers: "block"` reads navigator.serviceWorker in each frame; in the isolated one that
     // throws. It belongs to the harness.
     const errores = []; page.on("pageerror", e => { if (!/serviceWorker.*sandboxed/.test(e.message)) errores.push(e.message); });

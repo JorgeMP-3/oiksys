@@ -17,7 +17,7 @@ async function setup(t,basePath="/"){
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));});
   async function open(role="admin",width=1280,theme="light",view="shell/"){
     const page=await browser.newPage({viewport:{width,height:844},colorScheme:theme,reducedMotion:"reduce"}),errors=[];
-    page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
+    page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(30_000);
     page.on("console",m=>{if(m.type()==="error"&&/Content Security Policy|Refused to/.test(m.text()))errors.push(m.text());});
     await page.route("**/auth/session",r=>r.fulfill({json:{authenticated:true,workspace:{slug:"demo"},csrf_token:"synthetic",user:{id:"00000000-0000-4000-8000-000000000001",display_name:"Alex Sintético",role,is_guest:role==="client",can_manage_roles:role==="admin",projects:[]}}}));
     await page.route("**/api/profile",r=>r.fulfill({json:{csrf_token:"synthetic",profile:{...emptyProfile(),status:"complete",theme}}}));

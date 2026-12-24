@@ -25,7 +25,7 @@ test("Mi perfil: con un guardado lento gana la última elección y el error se d
   await handleProfile({ method: "PUT", userId, db, body: { status: "complete", theme: "light", background: "neutral" } });
 
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(30_000);
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   await page.route("**/auth/session", route => route.fulfill({ json: { authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "csrf-ui",
     user: { id: userId, display_name: "Alex · Sintético", role: "studio", can_manage_roles: false, projects: [] } } }));

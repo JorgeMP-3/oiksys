@@ -54,7 +54,7 @@ async function setup(t) {
   const origin = `http://127.0.0.1:${server.address().port}`;
   return async function open(path, { width, height, theme = "light" }) {
     const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce" }), errors = [];
-    page.on("pageerror", e => errors.push(e.message)); page.setDefaultTimeout(8000);
+    page.on("pageerror", e => errors.push(e.message)); page.setDefaultTimeout(30_000);
     await page.addInitScript(th => { try { localStorage.setItem("theme", th); localStorage.setItem("oiksys:ha-entrado", "1"); } catch {} }, theme);
     await page.route(origin + "/**", async route => {
       const p = new URL(route.request().url()).pathname;

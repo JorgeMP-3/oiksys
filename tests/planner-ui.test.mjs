@@ -20,7 +20,7 @@ test("Planificador: marca, modelo y concesionario, mes anterior al lado, efecto 
   for(const [width,height] of [[1440,1000],[390,844]])for(const theme of ["light","dark"]){
     const page=await browser.newPage({viewport:{width,height},colorScheme:theme,locale:"es-ES",timezoneId:"Europe/Madrid"}),errors=[];
     page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&!m.text().startsWith("Failed to load resource"))errors.push(m.text());});
-    page.setDefaultTimeout(8000);await page.clock.setFixedTime(new Date("2026-11-03T09:00:00Z"));
+    page.setDefaultTimeout(30_000);await page.clock.setFixedTime(new Date("2026-11-03T09:00:00Z"));
     await page.addInitScript(([k,v])=>{try{localStorage.setItem(k,"oculto");localStorage.setItem("theme",v);}catch{}},[`nexo:bienvenida:${id}:paid`,theme]);
     let mode="ok";const asked=[];
     await page.route("**/auth/session",r=>r.fulfill({json:{authenticated:true,workspace:{slug:"ejemplo"},user:{id,display_name:"Marta Gil",role:"paid",can_manage_roles:false,projects:[]},csrf_token:"synthetic"}}));

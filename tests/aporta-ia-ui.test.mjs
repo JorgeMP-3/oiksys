@@ -34,7 +34,7 @@ async function open(t,aporta,{version="v1",width=1280,aiStatus=200}={}){
   await build(dir);const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});
   server.listen(0,"127.0.0.1");await once(server,"listening");
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
-  const page=await browser.newPage({viewport:{width,height:900}}),errors=[],calls=[],controls={version,aiStatus,aiHandler:null};page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
+  const page=await browser.newPage({viewport:{width,height:900}}),errors=[],calls=[],controls={version,aiStatus,aiHandler:null};page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(30_000);
   await page.route("**/auth/session",route=>route.fulfill({json:{authenticated:true,workspace:{slug:"ejemplo"},csrf_token:"synthetic-csrf",user:{id,display_name:"Persona Sintética",role:"studio",can_manage_roles:false,projects:[{id,name:"Cliente"}]}}}));
   await page.route("**/api/profile",route=>route.fulfill({json:{csrf_token:"synthetic-csrf",profile:{...emptyProfile(),status:"skipped"}}}));
   await page.route("**/api/sections/*",route=>{

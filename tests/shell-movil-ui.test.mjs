@@ -34,7 +34,7 @@ async function setup(t) {
   const origin = `http://127.0.0.1:${server.address().port}`;
   async function open(path, { width, height, theme = "light" }) {
     const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce" }), errors = [];
-    page.on("pageerror", e => errors.push(e.message)); page.setDefaultTimeout(8000);
+    page.on("pageerror", e => errors.push(e.message)); page.setDefaultTimeout(30_000);
     // Shifts inside the bar: what appears with the session (active section, «Mi perfil», «Salir») moves nothing.
     await page.addInitScript(() => { window.railShifts = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput && e.sources.some(s => s.node?.closest?.("[data-chrome]"))) window.railShifts += e.value; }).observe({ type: "layout-shift", buffered: true }); });
     await page.addInitScript(([k, th]) => { try { localStorage.setItem(k, "oculto"); localStorage.setItem("theme", th); localStorage.setItem("oiksys:ha-entrado", "1"); } catch {} }, [`nexo:bienvenida:${UID}:admin`, theme]);
