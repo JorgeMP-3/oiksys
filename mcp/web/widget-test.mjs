@@ -1,5 +1,6 @@
 // Widgets of pieces, ads and a client's results. The data is synthetic.
 // - Always: the normalization in datos.js, datos-anuncios.js and resultados.js, with node --test.
+// The host's font has a name: with whatever font a machine has by default, the widths would depend on the machine.
 // - With PROFILE_BROWSER_MODULE (Playwright from the synthetic environment) and WIDGET_HTML (the piezas.html built in
 //   the image; anuncios.html and resultados.html are looked for next to it): a synthetic host that does what the
 //   2026-01-26 spec asks (isolated iframe, default CSP, ui/initialize, tool-result, theme change). WIDGET_SHOTS, if it
@@ -98,7 +99,7 @@ window.addEventListener('message', ({ source, data }) => {
   if (source !== marco.contentWindow) return;
   window.registro.push(data.method || 'respuesta');
   const enviar = m => marco.contentWindow.postMessage({ jsonrpc: '2.0', ...m }, '*');
-  if (data.method === 'ui/initialize') enviar({ id: data.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'host-sintetico', version: '1' }, hostCapabilities: {}, hostContext: { theme: tema, displayMode: 'inline', styles: { variables: { '--font-sans': 'system-ui, sans-serif' } } } } });
+  if (data.method === 'ui/initialize') enviar({ id: data.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'host-sintetico', version: '1' }, hostCapabilities: {}, hostContext: { theme: tema, displayMode: 'inline', styles: { variables: { '--font-sans': 'Liberation Sans, Arial, sans-serif' } } } } });
   if (data.method === 'ui/notifications/initialized') {
     enviar({ method: 'ui/notifications/tool-input', params: { arguments: { workspace_slug: 'demo' } } });
     enviar({ method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: '{}' }], structuredContent: resultado } });

@@ -10,8 +10,16 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 [ -n "${MCP_TEST_IMAGE:-}" ] || "$root/mcp/build.sh" "$tag" > /dev/null
 
-docker run --rm --network none -v "$root:/src:ro" -w /src/mcp/web --entrypoint node \
-  "$(sed -n 's/^FROM \(node@[^ ]*\) AS web$/\1/p' "$root/mcp/Dockerfile")" --test widget-test.mjs > "$out/web" 2>&1 &
+# The widgets: with a browser (PROFILE_BROWSER_MODULE, the address of a Playwright; `pnpm test` gives the portal's), the
+# ones just built are opened in it. Without one, only their data is tested, inside a container.
+if [ -n "${PROFILE_BROWSER_MODULE:-}" ]; then
+  built=$(docker create "$tag")
+  docker cp -q "$built:/service/plane_mcp/widgets" "$out/widgets" && docker rm "$built" > /dev/null
+  WIDGET_HTML="$out/widgets/piezas.html" node --test "$root/mcp/web/widget-test.mjs" > "$out/web" 2>&1 &
+else
+  docker run --rm --network none -v "$root:/src:ro" -w /src/mcp/web --entrypoint node \
+    "$(sed -n 's/^FROM \(node@[^ ]*\) AS web$/\1/p' "$root/mcp/Dockerfile")" --test widget-test.mjs > "$out/web" 2>&1 &
+fi
 web=$!
 
 # The largest files first, dealt back and forth, so that the parts take about the same time.
