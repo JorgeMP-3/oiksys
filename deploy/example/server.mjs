@@ -191,7 +191,7 @@ function plan() {
     i === 4 ? "Lleva nueve días sin cambios, el cliente ha escrito dos veces por WhatsApp y la oferta que anuncia vence este viernes; hay que decidir hoy si se cambia o se pausa." : "Espera tu visto bueno.",
     { urgent: i % 7 === 0, ...(i % 5 === 0 ? { scope: "shared" } : {}) }));
   const sources = { hoy: { state: "available" }, jev: { state: planMode === "parcial" ? "unavailable" : "available" }, ofertas: { state: "available" }, recepcion: { state: "available" } };
-  return [200, { schema_version: "nexo-plan.v1", state: planMode === "parcial" ? "partial" : "available", more: planMode === "ok", sources, items }];
+  return [200, { schema_version: "nexo-plan.v1", timezone: "Europe/Madrid", state: planMode === "parcial" ? "partial" : "available", more: planMode === "ok", sources, items }];
 }
 
 const CLIENTS = [["cl_sur", "Grupo Ejemplo Sur", 4212.4, 318, 3890, 287], ["cl_norte", "Concesionario Norte", 3640, 241, 3410, 252], ["cl_levante", "Motor Ejemplo", 2318.5, 187, 2400, 179], ["cl_centro", "Talleres de Prueba", 1402.2, 76, 1310, 93]];
