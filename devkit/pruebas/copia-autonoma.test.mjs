@@ -4,8 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The kit is published as its own repository (scripts/publicar-copia.sh): a file that imports from outside it
-// works inside the OikSys repository and breaks in the copy the team downloads.
+// The kit also has to work on its own, copied out of this repository: a file that imports from outside it works here
+// and breaks in that copy.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const skip = new Set(["node_modules", "dist", ".git"]);
 const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e =>

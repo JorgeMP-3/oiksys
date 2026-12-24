@@ -2,7 +2,7 @@
 // installing): the ejemplo-*.test.mjs files run the whole check.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync, existsSync, unlinkSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync, existsSync, symlinkSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
@@ -207,6 +207,11 @@ test("compara la identidad de una herramienta en un subdirectorio", async (t) =>
   manifest.nombre = "otro-nombre"; manifest.ruta = "/m/otro-nombre/";
   writeFileSync(file, JSON.stringify(manifest));
   assert.match((await errores(tool)).continuidad, /nombre o ruta cambian/);
+  // The same through a link, as in the temporary folder of a Mac.
+  const link = `${repo}-link`;
+  symlinkSync(repo, link);
+  t.after(() => rmSync(link, { force: true }));
+  assert.match((await errores(path.join(link, "tools", "resumen"))).continuidad, /nombre o ruta cambian/);
 });
 
 test("sin referencia git se informa que no se compara", async () => {

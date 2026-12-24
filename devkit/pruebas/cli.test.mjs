@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -15,6 +15,10 @@ const scratch = mkdtempSync(path.join(os.tmpdir(), "devkit-cli-"));
 const bin = path.join(scratch, "bin");
 mkdirSync(bin);
 const fake = (name, body) => { const file = path.join(bin, name); writeFileSync(file, `#!/bin/sh\n${body}\n`); chmodSync(file, 0o755); };
+// `proponer` only asks when there is a person in front. Both ends say they are a terminal, the same way on every system:
+// the `script` command takes other arguments on a Mac.
+const terminal = "data:text/javascript,process.stdin.isTTY = process.stdout.isTTY = true;";
+const inTerminal = (options) => spawnSync(process.execPath, ["--import", terminal, cli, "proponer", tool], options);
 const call = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
 
 test("entorno comprueba versiones y gh es opcional", (t) => {
@@ -65,25 +69,30 @@ test("proponer comprueba, rechaza la plantilla y prepara y crea la issue", (t) =
   result = execute("proponer", tool);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(existsSync(log), false, "sin terminal no llama a gh");
-  const rejected = spawnSync("script", ["-q", "-c", `${process.execPath} ${cli} proponer ${tool}`, "/dev/null"], { env, input: "n\n", encoding: "utf8" });
+  const rejected = inTerminal({ env, input: "n\n", encoding: "utf8" });
   assert.equal(rejected.status, 0, rejected.stdout);
   assert.equal(existsSync(log), false, "sin consentimiento no llama a gh");
-  const interactive = spawnSync("script", ["-q", "-c", `${process.execPath} ${cli} proponer ${tool}`, "/dev/null"], { env, input: "s\n", encoding: "utf8" });
+  const interactive = inTerminal({ env, input: "s\n", encoding: "utf8" });
   assert.equal(interactive.status, 0, interactive.stdout);
   assert.match(readFileSync(log, "utf8"), /^auth status\nissue create/);
   assert.match(readFileSync(log, "utf8"), /Nueva herramienta: prueba-cli-/);
   assert.match(readFileSync(log, "utf8"), /bff\.clientes v1: anuncios:leer/);
   rmSync(log);
-  const failed = spawnSync("script", ["-q", "-c", `${process.execPath} ${cli} proponer ${tool}`, "/dev/null"], { env: { ...env, GH_FAKE_FAIL: "1" }, input: "s\n", encoding: "utf8" });
+  const failed = inTerminal({ env: { ...env, GH_FAKE_FAIL: "1" }, input: "s\n", encoding: "utf8" });
   assert.equal(failed.status, 0, failed.stdout);
   assert.match(failed.stdout, /puedes proponerla manualmente/i);
   assert.equal(readFileSync(log, "utf8"), "auth status\n");
   rmSync(log);
   // A kit without a repository for proposals never calls gh: it prints the text to send.
   writeFileSync(installation, JSON.stringify({ origin: "https://oiksys.example", proposals: null }));
-  const nowhere = spawnSync("script", ["-q", "-c", `${process.execPath} ${cli} proponer ${tool}`, "/dev/null"], { env, input: "s\n", encoding: "utf8" });
+  const nowhere = inTerminal({ env, input: "s\n", encoding: "utf8" });
   assert.equal(nowhere.status, 0, nowhere.stdout);
   assert.match(nowhere.stdout, /quien administra tu OikSys/);
   assert.doesNotMatch(nowhere.stdout, /gh issue create/);
   assert.equal(existsSync(log), false, "sin repositorio no llama a gh");
+  // A tool that already is a repository is not proposed again, also when its path goes through a link.
+  assert.equal(spawnSync("git", ["init", "-q", tool]).status, 0);
+  const link = path.join(dir, "link");
+  symlinkSync(tool, link);
+  for (const folder of [tool, link]) assert.match(execute("proponer", folder).stdout, /ya tiene repositorio/);
 });

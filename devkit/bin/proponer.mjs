@@ -23,8 +23,9 @@ export async function propose(dir, dry) {
     console.error("Una herramienta personal es solo para uso local. Para proponerla, elige grupo con roles o general.");
     return 1;
   }
-  const root = run("git", ["rev-parse", "--show-toplevel"], { cwd: dir });
-  if (root.status === 0 && path.resolve(root.stdout.trim()) === path.resolve(dir)) {
+  // Empty at the root of a repository, also when the path goes through a link.
+  const prefix = run("git", ["rev-parse", "--show-prefix"], { cwd: dir });
+  if (prefix.status === 0 && !prefix.stdout.trim()) {
     console.log("Esta herramienta ya tiene repositorio. Sube version en el manifiesto, prueba y abre una PR; si actualizaste el kit, ejecuta devkit preparar y vuelve a comprobar. Consulta publicar.md §4.");
     return 0;
   }

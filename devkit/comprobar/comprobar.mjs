@@ -153,10 +153,12 @@ export function comprobarManifiesto(dir, catalogo = cargarCatalogo()) {
 
 function comprobarContinuidad(dir, manifiesto, renombrar) {
   const git = (...args) => spawnSync("git", ["-c", "core.fsmonitor=false", "-c", "protocol.allow=never", ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } });
-  const raiz = git("rev-parse", "--show-toplevel");
-  if (raiz.status !== 0 || git("rev-parse", "--verify", "origin/main").status !== 0)
+  // Git itself says where the folder is inside its repository: comparing paths fails when one goes through a link, like
+  // the temporary folder of a Mac.
+  const prefijo = git("rev-parse", "--show-prefix");
+  if (prefijo.status !== 0 || git("rev-parse", "--verify", "origin/main").status !== 0)
     return { errores: [], nota: "sin git u origin/main: no se compara la identidad" };
-  const rel = path.relative(raiz.stdout.trim(), path.join(dir, "oiksys-modulo.json")).split(path.sep).join("/");
+  const rel = prefijo.stdout.replace(/\r?\n$/, "") + "oiksys-modulo.json";
   const entrada = git("ls-tree", "--full-tree", "-r", "--name-only", "origin/main", "--", rel);
   if (entrada.status !== 0) return { errores: ["no se puede consultar el árbol de origin/main"] };
   if (!entrada.stdout.trim()) return { errores: [], nota: "sin manifiesto en origin/main: no se compara la identidad" };

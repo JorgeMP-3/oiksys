@@ -8,7 +8,10 @@ import { oiksysUi } from "./ui/vite.mjs";
 
 const OIKSYS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.dirname(OIKSYS);
-const DEVKIT = process.env.OIKSYS_DEVKIT ?? path.resolve(RAIZ, "..", "..");
+// herramientas/<nombre>/ inside the kit, or a folder next to devkit/ (ejemplo/): the same search as pruebas.mjs.
+const DEVKIT = process.env.OIKSYS_DEVKIT
+  ?? [path.resolve(RAIZ, "..", ".."), path.resolve(RAIZ, "..", "devkit")].find((dir) => existsSync(path.join(dir, "simulador", "servidor.mjs")))
+  ?? path.resolve(RAIZ, "..", "..");
 const DEL_SIMULADOR = ["/api", "/_shell", "/_sim", "/__bloques", "/styles.css", "/nexo-ui.css", "/manifest.webmanifest"];
 
 export function herramienta({ puertoSimulador = Number(process.env.OIKSYS_SIM_PUERTO ?? 4810) } = {}) {
