@@ -85,7 +85,7 @@ It needs two things more than starting the portal:
 It takes about ten minutes on 12 threads. It ends with the tests it skipped, each with its reason, and one line with the date, the version, the result and the system:
 
 ```
-2026-12-24T18:00:00Z · 1a2b3c4 · PASS · 3851 passed, 0 failed, 64 skipped · everything · linux x64, node 24.24.0, real PostgreSQL
+2026-12-24T18:00:00Z · 1a2b3c4 · PASS · 3852 passed, 0 failed, 64 skipped · everything · linux x64, node 24.24.0, real PostgreSQL
 ```
 
 `FAIL` also comes out as an exit code other than 0. `-dirty` after the version means there were changes without a commit. The line stays in `test-results/history.log`, next to the whole output of each part.
