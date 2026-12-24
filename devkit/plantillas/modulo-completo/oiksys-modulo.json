@@ -1,0 +1,28 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "mi-herramienta",
+  "titulo": "Mi herramienta",
+  "descripcion": "Escribe aquí para qué sirve, en una frase.",
+  "tipo": "modulo-completo",
+  "ruta": "/m/mi-herramienta/",
+  "version": "0.1.0",
+  "dueno": {
+    "nombre": "Tu nombre",
+    "correo": "tu.correo@ejemplo.invalid"
+  },
+  "capacidades": [],
+  "permisos": [],
+  "datos_propios": {
+    "base": "postgres",
+    "que": "Notas de la herramienta",
+    "datos_personales": false,
+    "retencion_dias": 365,
+    "alcance": "persona"
+  },
+  "publicacion": {
+    "nivel": "personal"
+  },
+  "servidor": {
+    "memoria_mb": 256
+  }
+}

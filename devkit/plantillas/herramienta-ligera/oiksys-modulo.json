@@ -1,0 +1,14 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "mi-herramienta",
+  "titulo": "Mi herramienta",
+  "descripcion": "Escribe aquí para qué sirve, en una frase.",
+  "tipo": "herramienta-ligera",
+  "ruta": "/m/mi-herramienta/",
+  "version": "0.1.0",
+  "dueno": { "nombre": "Tu nombre", "correo": "tu.correo@ejemplo.invalid" },
+  "capacidades": [{ "id": "bff.clientes", "version": "1" }],
+  "permisos": ["anuncios:leer"],
+  "datos_propios": null,
+  "publicacion": { "nivel": "personal" }
+}

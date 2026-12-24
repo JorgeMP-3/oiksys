@@ -1,0 +1,44 @@
+# The connector as its own Compose project. It joins Plane's network to call http://api:8000 and publishes one
+# port on MCP_BIND for the reverse proxy in FORWARDED_ALLOW_IPS, the only one whose client address it believes.
+# The addresses come from .env next to this file (README.md, "Run it"). The secrets are files the container's
+# user (10001) can read, mode 0400, in /etc/oiksys/plane-mcp; they are never written here.
+name: plane-mcp
+services:
+  plane-mcp:
+    image: ${PLANE_MCP_IMAGE:?exact image id, sha256:...}
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PLANE_MCP_PUBLIC_BASE_URL: ${MCP_PUBLIC_URL:?public origin of the connector}
+      PLANE_MCP_PLANE_BASE_URL: http://api:8000
+      PLANE_MCP_PLANE_PUBLIC_URL: ${PLANE_PUBLIC_URL:?public origin of Plane}
+      PLANE_MCP_ENCRYPTION_KEY_FILE: /run/secrets/plane-mcp/encryption-key
+      PLANE_MCP_SERVICE_SECRET_FILE: /run/secrets/plane-mcp/service-secret
+      # Empty until the internal connection to the portal and its service credential are set up.
+      PLANE_MCP_OIKSYS_BFF_URL: ${PLANE_MCP_OIKSYS_BFF_URL:-}
+      OIKSYS_MCP_PRINCIPAL: ${OIKSYS_MCP_PRINCIPAL:-plane}
+      PLANE_MCP_OIKSYS_BFF_TOKEN_FILE: ${PLANE_MCP_OIKSYS_BFF_TOKEN_FILE:-}
+      PLANE_MCP_CLICKUP_TOKEN_FILE: /run/secrets/plane-mcp/clickup-token
+      # The portal's own client: the secret is read from the mounted directory, never from the environment.
+      PLANE_MCP_NEXO_CLIENT_SECRET_FILE: ${PLANE_MCP_NEXO_CLIENT_SECRET_FILE:-}
+      PLANE_MCP_NEXO_LOOPBACK_REDIRECT_URI: ""
+      # Optional: /run/secrets/plane-mcp/issues-client-secret, once the 0400 file exists.
+      PLANE_MCP_ISSUES_CLIENT_SECRET_FILE: ${PLANE_MCP_ISSUES_CLIENT_SECRET_FILE:-}
+      FORWARDED_ALLOW_IPS: ${MCP_PROXY_IPS:-127.0.0.1}
+    volumes:
+      - state:/state
+      - /etc/oiksys/plane-mcp:/run/secrets/plane-mcp:ro
+      - ${OIKSYS_INSTALLATION_DIR:?directory with the installation's site.json}:/service/installation:ro
+    ports:
+      - ${MCP_BIND:-127.0.0.1:8095}:8000
+    networks: [plane]
+volumes:
+  state:
+networks:
+  plane:
+    external: true
+    name: ${PLANE_NETWORK:-plane_default}

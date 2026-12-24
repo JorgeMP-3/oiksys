@@ -1,0 +1,6 @@
+# OikSys rules for dependencies (./devkit comprobar checks them): a new version of a package is not installed until it
+# has been published for 14 days (in minutes)…
+minimumReleaseAge: 20160
+# …and no package runs install scripts. esbuild brings its binary as an optional dependency.
+allowBuilds:
+  esbuild: false
