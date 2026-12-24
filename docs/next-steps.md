@@ -19,7 +19,7 @@ It goes before adding anything, so that nothing is done twice.
 1. **Remove the previous interface.** 35 of the 68 pages belong to it. First, compare page by page that the new one covers it. The bar that tools load (`public/_shell/v1`) stays until they have another. With it goes a small defect: if the browser paints the page while it is still arriving, or before its font, some blocks move a little (a layout shift of 0.006 at most, where 0.1 is already good. Measured on a busy machine).
 2. **Remove the second build, `dist/nexo`,** and read the settings called `NEXO_…` under a new name, accepting the old one for one version. The first name appears in 62 files of `src/`, `public/` and `content/`.
 3. **Remove what is retired:** Grapheus in the portal and its 51 actions in the connector, which are off. With them go 19 of the skipped tests of the portal.
-4. **Remove GSAP** with the previous front page, or replace it with the browser's own animations. Its licence is not open.
+4. **Remove GSAP** with the previous front page, or replace it with the browser's own animations. Its licence is not open: see [step 7](#7-before-making-it-public).
 
 ## 3. A module, one file
 
@@ -35,7 +35,7 @@ The command that publishes a tool comes with this step. Its two tests in the kit
 
 1. **Plane, mail and passwords stop being required.** Decided: Plane is optional. Today `src/installation.mjs` refuses to start without their addresses, and most of Inicio (the home page) is read from Plane.
 2. **Roles and sections go to the installation.** The eight roles are in `content/roles.json`, are those of an agency, and the kit repeats them.
-3. **The screens speak of clients, not of car dealers.** «Concesionario» appears in nine files of `src/`, `public/` and `content/`, and the Plan screen is made of brands and models.
+3. **The screens speak of clients, not of car dealers.** The connector gives real makes of cars as examples in one description (`_analysis_filters.py`) and reads the simulation of one lender (`offers.py`). «Concesionario» appears in nine files of `src/`, `public/` and `content/`, and the Plan screen is made of brands and models.
 4. **A second invented company,** a workshop without Plane, started in every version together with the agency. It is the check that this step does not go backwards.
 
 ## 5. Install it and sign in for real
@@ -46,7 +46,7 @@ The command that publishes a tool comes with this step. Its two tests in the kit
 2. A sign-in with real accounts, and the connector against a real Plane. Both have only been tested with doubles. 39 tests of the connector wait for that Plane or for its source code.
 3. **A fingerprint of each change of the database.** `src/db.mjs` keeps the number and the name of what it applied, not its content: if someone edits an applied file, nobody notices.
 4. **A link to the source code of the version that is running.** The AGPL asks for it when a changed version is offered over a network. There is none.
-5. The notices of third-party work inside each image that is distributed.
+5. The licences and notices inside each image that is distributed: see [step 7](#7-before-making-it-public).
 
 ## 6. Easier to maintain
 
@@ -60,10 +60,43 @@ None of these is urgent. The first two are good first tasks.
 6. **Two tests of the portal depend on the speed of the machine.** Measured: with three whole runs at the same time, one of the search (`tests/search.test.mjs`) and one of the body that is cut (`tests/bff-oauth.test.mjs`, «after 413, 415 or 429») failed once each. The first meets the limit of one second of the search itself; the second loses the answer when the connection is cut.
 7. **The connector keeps its state in one file,** so two copies cannot run at a time. It matters only if one is not enough.
 
+## 7. Before making it public
+
+It can be done at any moment before opening the repository, and in this order. Copies made by others cannot be recalled, so the last point is the last.
+
+1. **Remove GSAP** (`public/vendor/gsap/`), or replace it. Its [licence](https://gsap.com/community/standard-license/) is not an open one. Done when `git grep -il gsap` finds nothing but this document.
+2. **Write who holds the copyright** in a notice next to each licence: `LICENSE`, `devkit/LICENSE`, `devkit/base/LICENSE`, `devkit/ui/LICENSE` and `ejemplo/LICENSE`. It is a decision of the owner, below.
+3. **Complete the notices.**
+   - `THIRD_PARTY_NOTICES.md` counts three MIT projects in the connector. There are four: the SDK of Plane for Python is in `mcp/THIRD_PARTY_NOTICES.md` and not in the summary.
+   - The image of the connector carries the notices of its adapted helpers, and not the licence of OikSys nor those of its packages. `mcp/Dockerfile` has to copy the first, and gather the MIT, ISC, BSD, Apache-2.0 and PSF-2.0 ones when it builds. `certifi` is under the [MPL](https://www.mozilla.org/en-US/MPL/2.0/): it also has to say where its source is.
+   - The build of a tool (`dist/`) carries none. It needs those of React, Radix UI, `clsx`, `tailwind-merge`, Lucide and `devkit/ui/`.
+   - Fonts travel with their [licence](https://openfontlicense.org/) next to them, also in a build.
+   - Whoever uses a changed version over the network has to be able to get its source: it is the link of step 5.
+4. **Prepare a clean history.** Rewriting the last pull request is not enough, because it is already in `main`.
+   - Every commit carries a personal email address as author.
+   - `AGENTS.md` named a company from `b4cb574` until 2026-12-24.
+   - Earlier versions of the test data had real makes of cars, addresses under domains that are not reserved for examples, and an offer whose figures have no known origin.
+
+   The simplest way is a new repository that begins with one commit of the final state, with an address of the project as its author, and this one kept private as the archive. The numbers of issues and pull requests in comments then stop leading anywhere.
+5. **Review what is not in the files:** the text of the pull requests and issues, the names of the branches, and the settings of the repository. Turn on the private report of vulnerabilities that `SECURITY.md` announces.
+6. **Look for secrets once more** in the exact history that is going to be published, and open it.
+
 ## Decisions for the owner
 
 | Decision | Why it matters |
 |---|---|
-| **Does the shared interface (`devkit/ui/`) stay under the AGPL?** It was decided so on 2026-12-09: Apache for «only the kit and its templates» | The templates use that interface. Today nobody can make a closed tool from them, which was the reason to choose Apache for the kit. Either it goes to Apache too, or the kit gains a template without it |
+| **Does the shared interface (`devkit/ui/`) stay under the AGPL?** It was decided so on 2026-12-09: Apache for «only the kit and its templates» | The templates use that interface and `devkit comprobar` does not accept a tool without it. So today nobody can make a closed tool with the kit, which was the reason to choose Apache for it. The two opinions asked for on 2026-12-24 agree on Apache-2.0. What would change is below |
 | **Whose name goes in the copyright notice?** | The licence files carry the text of each licence and no holder. It has to be written before anyone from outside contributes |
-| **When is the repository made public?** | GSAP has to be out first, private reporting of vulnerabilities has to be turned on, and the history has to be reviewed. Copies made by others cannot be recalled |
+| **When is the repository made public?** | [Step 7](#7-before-making-it-public) has to be finished first |
+
+### If the shared interface goes to Apache-2.0
+
+Nothing of this is done. It is a change of texts, in one pull request:
+
+1. Confirm that whoever decides holds the rights of all of `devkit/ui/src/`.
+2. Put the text of `devkit/LICENSE` in `devkit/ui/LICENSE`, and `Apache-2.0` in `devkit/ui/package.json`.
+3. Take `devkit/ui/tokens-shell.css` out of that folder, to `devkit/simulador/`, with a note that it stays under the AGPL: it is a copy of the portal's `shell.css`. `devkit/scripts/tokens.mjs`, `devkit/simulador/servidor.mjs` and `devkit/bin/preparar.mjs` name its place. The alternative is that the owner also offers those values under Apache.
+4. Correct what says otherwise: the licence sections of `README.md`, `devkit/README.md` and `ejemplo/README.md`, and `devkit/base/LEEME.md`, `devkit/ui/ORIGEN.md` and `THIRD_PARTY_NOTICES.md` if it names it.
+5. Run `../devkit/devkit preparar .` in `ejemplo/`, which renews its copy. Tools that already exist do the same.
+
+The portal, the connector and the example tool stay under the AGPL, which admits Apache-2.0 parts inside.
