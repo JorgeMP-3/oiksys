@@ -563,7 +563,8 @@
 .ok .ok-spark circle { fill: var(--ok-accent); stroke: var(--ok-fg); stroke-width: 1; }
 
 /* ── States: loading, empty, failed, denied ───────────────────────────── */
-.ok .ok-skel { display: block; height: 0.75rem; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
+/* The grey of the unfilled stretches of .ok-track: on a white card, in a bright room, --ok-surface-2 was a blank card. */
+.ok .ok-skel { display: block; height: 0.75rem; border-radius: var(--ok-r-ctl); background: var(--ok-line); }
 .ok .ok-skel.is-figure { width: 6rem; height: 1.75rem; }
 /* A list on its way (loadingRows in dom.js): two lines per row, a title and a longer, thinner line under it. The
    first child is the text for screen readers, so the titles are the even children. */
@@ -622,7 +623,7 @@
   1%, 99% { mask-image: linear-gradient(to right, transparent, black 2.5rem, black calc(100% - 2.5rem), transparent); }
   to { mask-image: linear-gradient(to right, transparent, black 2.5rem); }
 }
-@keyframes ok-pulse { from { opacity: 1; } to { opacity: 0.45; } }
+@keyframes ok-pulse { from { opacity: 1; } to { opacity: 0.6; } }
 .ok .ok-state { display: grid; justify-items: start; gap: var(--ok-sp-2); padding: var(--ok-sp-5) 0; color: var(--ok-fg-2); }
 .ok .ok-state b { color: var(--ok-fg); font-size: var(--ok-t-lead); }
 .ok .ok-state p { max-width: 30rem; margin: 0; }
