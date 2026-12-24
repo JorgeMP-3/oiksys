@@ -1,0 +1,69 @@
+// The log of the Administration panel (oiksys.audit.v1, oiksys#137): it reads, without writing anything, the audit
+// tables kept by the BFF (also that of the access by role×section, oiksys#140). With no addresses or subject of the
+// login: who, when, what and about whom.
+export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
+const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|ajuste|cliente|identidad|invitacion|membresia|mfa|permiso|rol):(\d{1,19})$/;
+
+// `?limit=N&before=<cursor>`; cualquier otra cosa es 400.
+export function auditQuery(search) {
+  const params = new URLSearchParams(search), keys = [...params.keys()];
+  if (keys.some(key => !["limit", "before"].includes(key)) || new Set(keys).size !== keys.length) return null;
+  const limit = params.has("limit") ? Number(params.get("limit")) : AUDIT_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > AUDIT_MAX) return null;
+  if (!params.has("before")) return { limit, before: null };
+  const match = CURSOR.exec(params.get("before"));
+  // Outside the range of bigint it would be a 503 of the database: it is a cursor we did not give, 400.
+  if (!match || Number(match[1]) > Number.MAX_SAFE_INTEGER || BigInt(match[3]) > 9223372036854775807n) return null;
+  return { limit, before: [Number(match[1]), match[2], match[3]] };
+}
+
+const name = value => typeof value === "string" && !value.includes("@") ? value : "";
+const parse = text => { try { return JSON.parse(text); } catch { return null; } };
+
+export async function auditLog(db, { limit, before }) {
+  const where = before ? "WHERE (at, kind, id) < ($2::bigint, $3::text, $4::bigint)" : "";
+  const rows = await db.query(`SELECT * FROM (
+      SELECT confirmed_at AS at, 'rol' AS kind, id, actor_id AS actor, target_id AS target, 'role_confirmed' AS action,
+        NULL AS key, previous_role AS before, new_role AS after, NULL AS role, NULL AS alias, NULL AS scope, NULL AS operation FROM role_audit
+      UNION ALL SELECT changed_at, 'ajuste', id, actor_id, NULL, 'setting_changed', key, previous_value, new_value, NULL, NULL, NULL, NULL FROM settings_audit
+      UNION ALL SELECT changed_at, 'acceso', id, actor_id, NULL, 'access_changed', section, previous_level, new_level, role, NULL, NULL, NULL FROM role_access_audit
+      UNION ALL SELECT changed_at, 'permiso', id, actor_id, target_id, 'permission_changed', app, previous_clients, new_clients, role,
+        NULL, scope, action FROM permisos_audit
+      UNION ALL SELECT a.at, 'identidad', a.id, NULLIF(a.actor, 'host'), a.user_id, a.action, NULL, NULL, NULL, NULL, COALESCE(u.plane_user_id, a.plane_user_id), NULL, NULL
+        FROM oiksys_identity_audit a LEFT JOIN oiksys_users u ON u.id = a.user_id
+      UNION ALL SELECT at, 'cliente', id, actor, NULL, action, client_id, before, after, NULL, NULL, NULL, NULL FROM oiksys_client_audit
+      UNION ALL SELECT a.at, 'invitacion', a.id, a.actor, i.user_id, a.action, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        FROM invitation_audit a JOIN invitations i ON i.id = a.invitation_id
+      UNION ALL SELECT at, 'adopted_resend', id, actor, user_id, action,
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM adopted_resend_audit
+      UNION ALL SELECT at, 'mfa', id, actor, user_id, CASE WHEN required THEN 'mfa_required' ELSE 'mfa_by_role' END,
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM mfa_people_audit
+      UNION ALL SELECT changed_at, 'membresia', id, actor_id, user_id, 'membership_changed', NULL, previous_type, new_type,
+        NULL, NULL, NULL, NULL FROM local_membership_audit
+    ) e ${where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, before ? [limit + 1, ...before] : [limit + 1]);
+  // The subject is the id that was audited: linking with Plane later does not change it. Its name is looked up by that
+  // id and, if it is not there, by its Plane UUID.
+  const page = rows.slice(0, limit), ids = [...new Set(page.flatMap(row => [row.actor, row.target, row.alias]).filter(Boolean))];
+  const names = new Map(ids.length
+    ? (await db.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [ids])).map(row => [row.user_id, name(row.name)]) : []);
+  const person = (id, alias = null) => id ? { id, display_name: names.get(id) || (alias && names.get(alias)) || "" } : null;
+  // Registry of clients (oiksys.client-registry.v1, #261): the client with today's name.
+  const clientIds = [...new Set(page.filter(row => row.kind === "cliente").map(row => row.key))];
+  const clients = new Map(clientIds.length
+    ? (await db.query("SELECT id, name FROM oiksys_clients WHERE id = ANY($1)", [clientIds])).map(row => [row.id, row.name]) : []);
+  const last = page.at(-1);
+  return {
+    schema_version: "oiksys.audit.v1",
+    entries: page.map(row => ({
+      at: Number(row.at), kind: row.kind, action: row.action, actor: person(row.actor), target: person(row.target, row.alias),
+      ...(row.kind === "rol" ? { before: row.before, after: row.after } : {}),
+      ...(row.kind === "membresia" ? { before: row.before, after: row.after } : {}),
+      ...(row.kind === "ajuste" ? { key: row.key, before: parse(row.before), after: parse(row.after) } : {}),
+      ...(row.kind === "permiso" ? { scope: row.scope, ...(row.role ? { role: row.role } : {}), app: row.key,
+        operation: row.operation, before: parse(row.before), after: parse(row.after) } : {}),
+      ...(row.kind === "acceso" ? { role: row.role, section: row.key, before: row.before, after: row.after } : {}),
+      ...(row.kind === "cliente" ? { client: { id: row.key, name: clients.get(row.key) ?? "" }, before: parse(row.before), after: parse(row.after) } : {}),
+    })),
+    next: rows.length > limit ? `${Number(last.at)}:${last.kind}:${last.id}` : null,
+  };
+}

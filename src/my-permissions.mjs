@@ -1,0 +1,31 @@
+import { APPS, ACTIONS } from './permisos.mjs';
+
+export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
+
+// «My permissions» (bff.my-permissions@1, oiksys-app#749): the caller's effective grants per app and action of
+// oiksys.permisos.v1, with their active OikSys client scope. One snapshot; it fails closed (throws) if the person,
+// the role template, an exception or the client registry cannot be read. It never returns who the person is, their
+// role, nor where each grant comes from: only what a tool needs to show or hide things.
+export async function myPermissions(permisos, userId) {
+  return permisos.snapshot(async tx => {
+    await permisos.comprobarCatalogo(userId, tx);
+    const apps = [];
+    for (const app of APPS.filter(app => app.id !== 'agente')) {
+      const actions = {};
+      for (const action of ACTIONS) {
+        if (app.por_cliente) {
+          const { todos, clientes } = await permisos.clients(userId, app.id, action, tx);
+          if (typeof todos !== 'boolean' || !Array.isArray(clientes)
+            || clientes.some(id => typeof id !== 'string' || !/^cl_[0-9a-hjkmnp-tv-z]{26}$/.test(id))) throw new Error('permisos_invalidos');
+          actions[action] = { all: todos, clients: [...clientes].sort() };
+        } else {
+          const { permitido } = await permisos.check(userId, app.id, action, null, tx);
+          if (typeof permitido !== 'boolean') throw new Error('permisos_invalidos');
+          actions[action] = { all: permitido, clients: [] };
+        }
+      }
+      apps.push({ id: app.id, per_client: app.por_cliente, actions });
+    }
+    return { schema_version: MY_PERMISSIONS_SCHEMA, apps };
+  });
+}

@@ -1,0 +1,117 @@
+/* Administración on the OikSys frame («A page of a module», docs/contracts/oiksys-frame-v1.md; oiksys-app#1287).
+   Only the frame's tokens (--ok-*) and components (.ok-*): this sheet defines neither, and adds what is the
+   panel's own (.adm-*, .jev-*). Here, what every block shares; what admin.js draws, in admin.css. */
+/* Until the frame wraps the content (mount.js makes it the .ok-sheet), and if it never does, the content keeps a margin. */
+.adm:not(.ok-sheet) { padding: var(--ok-sp-5) var(--ok-sp-4); }
+.adm-note:empty { display: none; }
+.adm-note { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.adm-blocks { display: grid; gap: var(--ok-sp-5); }
+.adm-block[data-state="error"] { border-style: dashed; box-shadow: none; }
+
+/* Header of each block: title (.ok-h2), the explanation and the state of the last thing that happened. */
+.adm-help { max-width: 80ch; margin: var(--ok-sp-1) 0 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.45; }
+.adm-status { margin: var(--ok-sp-2) 0 0; color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: 1.45; }
+.adm-status:empty { margin: 0; }
+.adm-label { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 500; }
+
+/* Fields: the same box as the drop-downs of the shell (32 px, strong line, radius 8, focus with a halo). */
+.adm-input { box-sizing: border-box; width: 100%; height: var(--ok-h); margin: 0; padding: 0 10px; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl);
+  background: var(--ok-surface); color: var(--ok-fg); font: 400 var(--ok-t-body)/1.2 var(--ok-font); color-scheme: var(--ok-scheme); }
+.adm-input::placeholder { color: var(--ok-fg-3); }
+.adm-input:hover { border-color: var(--ok-fg-3); }
+.adm-input:focus-visible { outline: var(--ok-focus-w) solid var(--ok-focus); outline-offset: 2px; }
+.adm-input[aria-invalid="true"] { border-color: var(--ok-bad); }
+textarea.adm-input { height: auto; min-height: 112px; padding: 8px 10px; font: 400 var(--ok-t-caption)/1.55 var(--ok-font-num); resize: vertical; }
+/* A plain <select> of the panel (roles, levels, people): the same box as a field. */
+:is(.adm, .adm-dialog) select { box-sizing: border-box; height: var(--ok-h); max-width: 100%; margin: 0; padding: 0 var(--ok-sp-2); border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl);
+  background-color: var(--ok-surface); color: var(--ok-fg); font: 400 var(--ok-t-small)/1.2 var(--ok-font); color-scheme: var(--ok-scheme); cursor: pointer;
+  /* Its own arrow, drawn: the same in every browser and in both themes. */
+  appearance: none; padding-right: 1.75rem; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ok-fg-3) 50%), linear-gradient(135deg, var(--ok-fg-3) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+:is(.adm, .adm-dialog) select:focus-visible { outline: var(--ok-focus-w) solid var(--ok-focus); outline-offset: 2px; }
+:is(.adm, .adm-dialog) select:hover { border-color: var(--ok-fg-3); }
+:is(.adm, .adm-dialog) select:disabled { background-color: var(--ok-surface-2); color: var(--ok-fg-3); cursor: default; }
+/* Label above the field, for short forms (Invitations, the role of the dialog). */
+.adm-field-l { display: grid; gap: 6px; min-width: 0; }
+.adm-field-l > .adm-label, .adm-field-l.adm-label { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+
+/* Settings with a switch or a list of roles. */
+.adm-field { padding: var(--ok-sp-4) 0; border-top: 1px solid var(--ok-line); }
+.adm-field:first-of-type { margin-top: var(--ok-sp-4); }
+.adm-roles { display: flex; flex-wrap: wrap; gap: 10px 20px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.adm-roles legend { flex-basis: 100%; margin-bottom: 10px; padding: 0; }
+.adm-switch, .adm-check { display: inline-flex; align-items: center; gap: 8px; color: var(--ok-fg-2); font-size: var(--ok-t-body); cursor: pointer; }
+.adm input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ok-action); color-scheme: var(--ok-scheme); cursor: pointer; }
+.adm input[type="checkbox"]:disabled { cursor: default; }
+.adm input[type="checkbox"]:focus-visible { outline: var(--ok-focus-w) solid var(--ok-focus); outline-offset: 2px; }
+
+/* Foot of a block: the notice on the left, the actions on the right and the main one (yellow) last. */
+.adm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--ok-sp-4); padding-top: var(--ok-sp-3); border-top: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
+.adm-block .adm-foot { flex-wrap: wrap; justify-content: flex-end; gap: var(--ok-sp-2); }
+.adm-block .adm-foot > .adm-status { flex: 1 1 16rem; margin: 0; }
+
+/* State of a row: dot and text (the colour never goes alone). Altas y bajas and Invitations use it. Well (green) ·
+   under way outside here (blue) · queued (ring) · needs attention (red) · inactive (grey). */
+.adm-state { display: inline-flex; align-items: center; gap: 7px; color: var(--ok-fg-2); white-space: nowrap; }
+.adm-state::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg-3); }
+.adm-state:is([data-state="active"], [data-state="completed"])::before { background: var(--ok-good); }
+.adm-state[data-state="sent"]::before { background: var(--ok-info); }
+.adm-state:is([data-state="pending"], [data-state="resend_pending"], [data-state="cancel_pending"], [data-state="none"])::before { background: none; box-shadow: inset 0 0 0 1.5px var(--ok-fg-3); }
+.adm-state[data-state="rejected"] { color: var(--ok-bad); font-weight: 500; }
+.adm-state[data-state="rejected"]::before { background: var(--ok-bad); }
+.adm-state:is([data-state="cancelled"], [data-state="disabled"], [data-state="unknown"]) { color: var(--ok-fg-3); }
+.adm-state-note { color: var(--ok-fg-3); }
+
+/* Tables: that of the frame (.ok-table), with the header fixed inside its box on the desktop. */
+.adm-table-wrap { margin-top: var(--ok-sp-4); box-shadow: none; }
+@media (min-width: 721px) { .adm-table-wrap { max-height: min(70vh, 640px); } }
+/* If it does not fit across, the edge through which it goes on fades (admin.js puts data-more-end), as in a row that
+   scrolls. */
+.adm-table-wrap[data-more-end] { -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); }
+.adm .ok-table :is(td, th) { vertical-align: middle; }
+.adm .ok-table .adm-none { color: var(--ok-fg-3); }
+/* The order of the table, in its header (aria-sort): an arrow as a stroke, in ink. */
+.adm .ok-table thead th[aria-sort]::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 8px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; vertical-align: middle; transform: rotate(45deg); }
+.adm .ok-table thead th[aria-sort="ascending"]::after { margin-bottom: -1px; transform: rotate(-135deg); }
+/* Empty: the state of the frame (.ok-state), centred as in a table with no rows. */
+.adm .ok-state { justify-items: center; margin: var(--ok-sp-4) 0 0; padding: var(--ok-sp-5) var(--ok-sp-4); text-align: center; }
+
+/* Personas (#205): first those that do not match; the notice goes in its column, as a chip. */
+.adm-people { margin-bottom: var(--ok-sp-5); }
+.adm-issue { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: var(--ok-r-pill); background: var(--ok-warn-soft);
+  color: var(--ok-warn); font-size: var(--ok-t-caption); font-weight: 500; white-space: nowrap; }
+.adm-issue::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Adoption (#205): the plan in a code field and each person with their result. */
+.adm-adoption .adm-label { display: block; margin-top: var(--ok-sp-4); }
+.adm-plan { margin-top: var(--ok-sp-2); }
+.adm-adoption-list { display: grid; margin: var(--ok-sp-3) 0 0; padding: 0; list-style: none; font-size: var(--ok-t-small); }
+.adm-adoption-list:empty { display: none; }
+.adm-adoption-list li { display: flex; align-items: center; gap: 8px; min-height: var(--ok-row); padding: 4px 0; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg); }
+.adm-adoption-list li:last-child { border-bottom: 0; }
+.adm-adoption-list li[data-state]::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.adm-adoption-list li[data-state="ok"] { color: var(--ok-good); }
+.adm-adoption-list li[data-state="error"] { color: var(--ok-bad); }
+
+/* The way back when the frame's script does not load (frame-link.js): a full touch target. The paragraph gets no
+   `display`, so `hidden` keeps it out until then. */
+[data-frame-home] { margin: 0; padding: var(--ok-sp-3) var(--ok-sp-4) 0; }
+[data-frame-home] a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+/* ───── States (#614) ─────
+   A mould and its content in one cell, so nothing moves when the data arrives. */
+.adm-load { display: grid; min-width: 0; }
+.adm-load > * { grid-area: 1 / 1; min-width: 0; }
+.adm-load > .adm-load-skel { pointer-events: none; }
+.adm-load[data-state="loading"] > :not(.adm-load-skel) { opacity: 0; }
+.adm-load:not([data-state="loading"]) > .adm-load-skel { visibility: hidden; }
+.adm-load:is([data-state="empty"], [data-state="error"]) > :not(.adm-load-skel) { align-self: center; }
+/* A line of a mould: as high as its text and a share of its cell wide. */
+.adm .ok-skel.adm-sk { display: inline-block; width: 100%; height: 0.7em; vertical-align: middle; }
+.adm .ok-skel.adm-sk-30 { width: 30%; } .adm .ok-skel.adm-sk-45 { width: 45%; } .adm .ok-skel.adm-sk-60 { width: 60%; }
+
+@media (max-width: 720px) {
+  .adm-block .adm-foot > .adm-status { flex-basis: 100%; }
+}

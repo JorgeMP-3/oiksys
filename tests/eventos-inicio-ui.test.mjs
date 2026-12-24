@@ -1,0 +1,142 @@
+// The block «Avisos de tus clientes» of Inicio (oiksys-app#672), with a browser: a synthetic Eventos delivers to the
+// real BFF, and each person sees only the clients they may read. Off, the block does not appear and nobody asks for it.
+// BFF, roles, permissions and register are real; Plane, identities and work sections are synthetic.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { request as httpRequest } from "node:http";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { build } from "../test-support/build.mjs";
+import { createBffServer } from "../src/server.mjs";
+import { createIdentitySigner } from "../src/identity/jwt.mjs";
+import { ClientRegistry } from "../src/clientes.mjs";
+import { RECIBIR, firmar } from "../src/eventos.mjs";
+import { handleProfile } from "../src/profile.mjs";
+import { testDb } from "../test-support/pg.mjs";
+import { PUBLIC_ORIGIN, INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+
+const browserModule = process.env.PROFILE_BROWSER_MODULE;
+const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url)));
+const OWNER = "00000000-0000-4000-8000-000000000001", P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222";
+const SECRETO = "whsec_" + Buffer.alloc(32, 7).toString("base64");
+const CROCKFORD = "0123456789abcdefghjkmnpqrstvwxyz";
+const owner = { id: OWNER, is_owner: true, role: "admin", can_manage_roles: true };
+
+async function setup(t, eventos) {
+  const directory = await tempDir(t, "eventos-ui-"), dist = join(directory, "dist"), identities = new Map();
+  await build(dist);
+  const keys = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: keys.privateKey, kid: "synthetic" });
+  const server = createBffServer({ dist, websDir: join(directory, "webs"), key: randomBytes(32), secret: "synthetic-eventos-" + "s".repeat(40),
+    ownerIds: [OWNER], matrix, workspace: "demo", identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos }, {
+    db: await testDb(t), fetchImpl: async (url, options) => {
+      if (url !== INTERNAL_ORIGIN + "/nexo/me?workspace=demo") return new Response("{}", { status: 503 });
+      const id = identities.get(options.headers.authorization.slice(7)); assert(id);
+      return Response.json({ schema_version: "nexo-me.v1", user: { id, display_name: "Persona de prueba" }, workspace: { slug: "demo", role: 15 }, projects: [] });
+    },
+  });
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
+  t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  // Ana has the CRM of Concesionario Norte; Bea, that of Talleres del Sur. Both are of Paid.
+  await server.roleStore.seen({ id: OWNER, is_guest: false, display_name: "Propietaria" });
+  const registry = new ClientRegistry(server.db, () => 1), yes = async () => true;
+  const norte = (await registry.create(OWNER, { name: "Concesionario Norte", plane_project_id: P1 }, yes)).id;
+  const sur = (await registry.create(OWNER, { name: "Talleres del Sur", plane_project_id: P2 }, yes)).id;
+  async function persona(proyecto) {
+    const id = randomUUID();
+    await server.roleStore.seen({ id, is_guest: false, display_name: "Persona de prueba" });
+    assert.equal((await server.roleStore.confirm(owner, id, "paid")).status, 200);
+    await handleProfile({ method: "PUT", userId: id, db: server.db, body: { status: "skipped" } });
+    const { version } = (await server.permisosStore.read(owner)).body;
+    const as = tx => server.roleStore.effective({ id: OWNER, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
+    assert.equal((await server.permisosStore.update(owner, { version, changes: [{ kind: "persona", user_id: id, app: "crm", action: "leer", clients: [proyecto] }] }, as)).status, 200);
+    return id;
+  }
+  // Synthetic Eventos: the signed POST of §7, like the dispatcher.
+  async function entregar(cliente) {
+    const id = "ev_" + [...randomBytes(26)].map(b => CROCKFORD[b & 31]).join(""), ts = Math.floor(Date.now() / 1000), cambio = randomUUID();
+    const body = JSON.stringify({ schema_version: "oiksys.eventos.v1", id, tipo: "crm.resultados.actualizados", version_tipo: 1, emisor: "crm",
+      origen: "salida", entidad: { tipo: "fuente_crm", id: `crm:${randomUUID()}`, cliente }, secuencia: null,
+      actor: { tipo: "automatizacion", id: "crmnav", via: "servicio" }, ocurrido_en: new Date(Date.now() - 20 * 60_000).toISOString(),
+      correlacion: null, datos: { cambio, lote: cambio, origen: "crmnav", desde: "2026-11-03", hasta: "2026-11-04" } });
+    const response = await fetch(origin + RECIBIR, { method: "POST", body, headers: { "content-type": "application/json", "webhook-id": id,
+      "webhook-timestamp": String(ts), "webhook-signature": firmar(SECRETO, id, ts, body), "oiksys-suscripcion": "bff-inicio-crm",
+      "oiksys-evento-tipo": "crm.resultados.actualizados" } });
+    return response.status;
+  }
+  async function inicio(id, width = 1280) {
+    const token = randomUUID(); identities.set(token, id);
+    const session = await server.sessionStore.create({ access_token: token, refresh_token: "synthetic-refresh", expires_at: Date.now() + 3600000, user: { id } });
+    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
+    await context.addCookies([{ name: "__Host-nexo", value: session.cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
+    const errors = [], avisos = [];
+    await context.route("**/*", async route => {
+      const request = route.request(), url = new URL(request.url()); assert.equal(url.origin, PUBLIC_ORIGIN, "sin destinos externos");
+      if (url.pathname === "/api/inicio/avisos") avisos.push(url.pathname);
+      if (url.pathname.startsWith("/api/sections/")) return route.fulfill({ json: { items: [], today: { items: [], total: 0 }, total: 0, next_cursor: {} } });
+      if (url.pathname.startsWith("/api/issues/") || url.pathname.startsWith("/api/anuncios/")) return route.fulfill({ status: 401, json: {} });
+      const headers = { ...await request.allHeaders(), host: url.host }; delete headers[":authority"];
+      const response = await new Promise((resolve, reject) => {
+        const req = httpRequest({ hostname: "127.0.0.1", port: server.address().port, path: url.pathname + url.search, method: request.method(), headers }, res => {
+          const chunks = []; res.on("data", c => chunks.push(c)); res.on("end", () => resolve({ status: res.statusCode,
+            headers: Object.fromEntries(Object.entries(res.headers).filter(([k]) => !["connection", "transfer-encoding", "keep-alive"].includes(k)).map(([k, v]) => [k, Array.isArray(v) ? v.join("\n") : String(v)])), body: Buffer.concat(chunks) }));
+        }); req.on("error", reject); req.end(request.postDataBuffer());
+      }).catch(() => null);
+      if (response) await route.fulfill(response); else await route.abort("failed");
+    });
+    const page = await context.newPage(); page.setDefaultTimeout(7000); page.on("pageerror", error => errors.push(error.message));
+    await page.goto(PUBLIC_ORIGIN + "/");
+    await page.locator("[data-view=home]").waitFor({ state: "visible" });
+    await page.locator("[data-home-notices]:not([aria-busy])").waitFor();
+    return { page, errors, avisos };
+  }
+  return { server, entregar, persona, inicio, norte, sur };
+}
+
+test("Inicio with notices of Eventos: Ana sees her client with its link to the CRM; Bea, who does not have it, does not see the block", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 90_000 }, async t => {
+  const { entregar, persona, inicio, norte } = await setup(t, { secretos: new Map([["bff-inicio-crm", [SECRETO]]]) });
+  const ana = await persona(P1), bea = await persona(P2);
+  assert.deepEqual([await entregar(norte), await entregar(norte)], [200, 200]);
+
+  const vistaAna = await inicio(ana), bloque = vistaAna.page.locator("[data-home-eventos]");
+  await bloque.waitFor({ state: "visible" });
+  assert.equal(await bloque.locator("h2").textContent(), "Avisos de tus clientes");
+  const enlaces = bloque.locator("a.nx-notif");
+  assert.equal(await enlaces.count(), 1, "agrupado: un cliente y un tipo");
+  assert.equal(await enlaces.first().getAttribute("href"), "/crm/");
+  const texto = await enlaces.first().innerText();
+  assert.match(texto, /Concesionario Norte · Resultados del CRM actualizados \(2\)/);
+  assert.match(texto, /En CRM · (Hoy|Ayer), \d{2}:\d{2}/);
+  assert.doesNotMatch(texto, /Talleres del Sur/);
+  assert.equal(await bloque.locator("img").first().getAttribute("src").then(src => new URL(src, PUBLIC_ORIGIN).pathname), "/brand/apps/crm.svg");
+  // A screenshot to review the design (outside the repository): EVENTOS_UI_CAPTURAS=<directory>.
+  if (process.env.EVENTOS_UI_CAPTURAS) { await bloque.scrollIntoViewIfNeeded(); await vistaAna.page.screenshot({ path: join(process.env.EVENTOS_UI_CAPTURAS, "inicio-ana.png") }); }
+  // On the phone, the same block, without going out of the screen.
+  const movil = await inicio(ana, 390);
+  await movil.page.locator("[data-home-eventos]").waitFor({ state: "visible" });
+  assert.ok(await movil.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sin desbordar en 390 px");
+  assert.deepEqual([...vistaAna.errors, ...movil.errors], []);
+
+  const vistaBea = await inicio(bea);
+  for (let i = 0; i < 50 && !vistaBea.avisos.length; i++) await vistaBea.page.waitForTimeout(100);
+  await vistaBea.page.waitForTimeout(300);
+  assert.equal(await vistaBea.page.locator("[data-home-eventos]").isHidden(), true, "sin avisos, sin bloque");
+  assert.equal(await vistaBea.page.locator("[data-eventos-list] li").count(), 0);
+  assert.deepEqual(vistaBea.avisos, ["/api/inicio/avisos"]);
+  assert.deepEqual(vistaBea.errors, []);
+});
+
+test("Inicio with Eventos off: the block does not exist for anybody and nothing is asked for", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 60_000 }, async t => {
+  const { entregar, persona, inicio, norte } = await setup(t, null);
+  const ana = await persona(P1);
+  assert.equal(await entregar(norte), 404);
+  const { page, errors, avisos } = await inicio(ana);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator("[data-home-eventos]").isHidden(), true);
+  assert.deepEqual(avisos, [], "sin la capacidad en la sesión, el Inicio no pide los avisos");
+  assert.deepEqual(errors, []);
+});

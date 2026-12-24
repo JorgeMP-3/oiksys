@@ -1,0 +1,631 @@
+{
+ "schema_version": "nexo-planificador.v1",
+ "generated_at": "2026-11-03T09:12:00+00:00",
+ "today": "2026-11-03",
+ "month": "2026-11",
+ "previous_month": "2026-10",
+ "periods": {
+  "current": {
+   "from": "2026-11-01",
+   "to": "2026-11-03"
+  },
+  "previous": {
+   "from": "2026-10-01",
+   "to": "2026-10-31"
+  }
+ },
+ "projects": [
+  {
+   "project": {
+    "id": "00000000-0000-4000-8000-0000000000a3",
+    "identifier": "BRISA",
+    "name": "Brisa Motor"
+   },
+   "cycles": {
+    "current": {
+     "state": "missing"
+    },
+    "previous": {
+     "state": "available",
+     "id": "00000000-0000-4000-8000-000000000001",
+     "name": "2026-10",
+     "href": "/ejemplo/projects/00000000-0000-4000-8000-0000000000a3/cycles/x/"
+    }
+   },
+   "analysis": "available"
+  },
+  {
+   "project": {
+    "id": "00000000-0000-4000-8000-0000000000a2",
+    "identifier": "CARH",
+    "name": "Motordemo"
+   },
+   "cycles": {
+    "current": {
+     "state": "available",
+     "id": "00000000-0000-4000-8000-000000000002",
+     "name": "2026-11",
+     "href": "/ejemplo/projects/00000000-0000-4000-8000-0000000000a2/cycles/y/"
+    },
+    "previous": {
+     "state": "available",
+     "id": "00000000-0000-4000-8000-000000000003",
+     "name": "2026-10",
+     "href": "/ejemplo/projects/00000000-0000-4000-8000-0000000000a2/cycles/z/"
+    }
+   },
+   "analysis": "not_enabled"
+  },
+  {
+   "project": {
+    "id": "00000000-0000-4000-8000-0000000000a1",
+    "identifier": "PRUEBAH",
+    "name": "Prueba Hermanos"
+   },
+   "cycles": {
+    "current": {
+     "state": "available",
+     "id": "00000000-0000-4000-8000-000000000004",
+     "name": "2026-11",
+     "href": "/ejemplo/projects/00000000-0000-4000-8000-0000000000a1/cycles/w/"
+    },
+    "previous": {
+     "state": "available",
+     "id": "00000000-0000-4000-8000-000000000005",
+     "name": "2026-10",
+     "href": "/ejemplo/projects/00000000-0000-4000-8000-0000000000a1/cycles/v/"
+    }
+   },
+   "analysis": "available"
+  }
+ ],
+ "current": [
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "key": "PRUEBAH-412",
+    "name": "VN Polo R-Line 239 € noviembre 26",
+    "href": "/ejemplo/browse/PRUEBAH-412/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a1",
+   "state": {
+    "name": "Publicada",
+    "group": "completed"
+   },
+   "phase": null,
+   "piece_type": "vn",
+   "order_type": "clone",
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "Polo",
+    "trim": "R-Line"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "239.00",
+    "down_payment": "0.00",
+    "doubt_fields": 2,
+    "valid_until": "2026-11-30",
+    "expired": false,
+    "legal_status": "generado"
+   },
+   "origin": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "key": "PRUEBAH-377",
+    "href": "/ejemplo/browse/PRUEBAH-377/"
+   },
+   "continued": null,
+   "ads": {
+    "linked": 2,
+    "active": 2
+   },
+   "results": [
+    {
+     "currency": "EUR",
+     "definition_id": "00000000-0000-4000-8000-0000000000d1",
+     "data_origin": "meta",
+     "spend": "123.45",
+     "leads": 12,
+     "cpl": "10.29",
+     "coverage": {
+      "rows_with_data": 3,
+      "rows_reporting": 3,
+      "days_with_data": 3,
+      "days_reporting": 3,
+      "ratio": 1,
+      "status": "complete"
+     }
+    }
+   ]
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "key": "PRUEBAH-415",
+    "name": "VN T-Roc Style 289 € noviembre 26",
+    "href": "/ejemplo/browse/PRUEBAH-415/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a1",
+   "state": {
+    "name": "En diseño",
+    "group": "started"
+   },
+   "phase": "proposal_review",
+   "piece_type": "vn",
+   "order_type": "new_campaign",
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "T-Roc",
+    "trim": "Style"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "289.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": "2026-11-30",
+    "expired": false,
+    "legal_status": "faltan_datos"
+   },
+   "origin": null,
+   "continued": null,
+   "ads": {
+    "linked": 0,
+    "active": 0
+   },
+   "results": []
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000009",
+    "key": "PRUEBAH-418",
+    "name": "VO Golf seminuevos noviembre 26",
+    "href": "/ejemplo/browse/PRUEBAH-418/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a1",
+   "state": {
+    "name": "Publicada",
+    "group": "completed"
+   },
+   "phase": null,
+   "piece_type": "vo",
+   "order_type": "modify_price",
+   "vn_vo": "vo",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "Golf",
+    "trim": null
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vo",
+    "revision": 2,
+    "monthly_payment": "199.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": "2026-10-31",
+    "expired": true,
+    "legal_status": "generado"
+   },
+   "origin": null,
+   "continued": null,
+   "ads": {
+    "linked": 1,
+    "active": 1
+   },
+   "results": [
+    {
+     "currency": "EUR",
+     "definition_id": "00000000-0000-4000-8000-0000000000d1",
+     "data_origin": "meta",
+     "spend": "48.10",
+     "leads": 2,
+     "cpl": "24.05",
+     "coverage": {
+      "rows_with_data": 3,
+      "rows_reporting": 3,
+      "days_with_data": 3,
+      "days_reporting": 3,
+      "ratio": 1,
+      "status": "complete"
+     }
+    }
+   ]
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000011",
+    "key": "CARH-210",
+    "name": "VN Polo Life noviembre 26",
+    "href": "/ejemplo/browse/CARH-210/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a2",
+   "state": {
+    "name": "Lista para diseñar",
+    "group": "unstarted"
+   },
+   "phase": "ready_for_design",
+   "piece_type": "vn",
+   "order_type": "clone",
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "Polo",
+    "trim": "Life"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "219.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": null,
+    "expired": null,
+    "legal_status": "generado"
+   },
+   "origin": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "key": "CARH-188",
+    "href": "/ejemplo/browse/CARH-188/"
+   },
+   "continued": null,
+   "ads": null,
+   "results": null
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "key": "CARH-214",
+    "name": "Vídeo Ibiza FR noviembre 26",
+    "href": "/ejemplo/browse/CARH-214/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a2",
+   "state": {
+    "name": "Briefing",
+    "group": "unstarted"
+   },
+   "phase": "briefing",
+   "piece_type": "video",
+   "order_type": null,
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "SEAT",
+    "model": "Ibiza",
+    "trim": "FR"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "179.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": "2026-11-30",
+    "expired": false,
+    "legal_status": "aportado"
+   },
+   "origin": null,
+   "continued": null,
+   "ads": null,
+   "results": null
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000013",
+    "key": "PRUEBAH-420",
+    "name": "Revisión de invierno",
+    "href": "/ejemplo/browse/PRUEBAH-420/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a1",
+   "state": {
+    "name": "Todo",
+    "group": "unstarted"
+   },
+   "phase": null,
+   "piece_type": null,
+   "order_type": null,
+   "vn_vo": null,
+   "vehicle": null,
+   "offer": {
+    "state": "missing"
+   },
+   "origin": null,
+   "continued": null,
+   "ads": {
+    "linked": 0,
+    "active": 0
+   },
+   "results": []
+  }
+ ],
+ "previous": [
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000015",
+    "key": "PRUEBAH-377",
+    "name": "VN Polo R-Line 239 € octubre 26",
+    "href": "/ejemplo/browse/PRUEBAH-377/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a1",
+   "state": {
+    "name": "Publicada",
+    "group": "completed"
+   },
+   "phase": null,
+   "piece_type": "vn",
+   "order_type": null,
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "Polo",
+    "trim": "R-Line"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "239.00",
+    "down_payment": "0.00",
+    "doubt_fields": 0,
+    "valid_until": "2026-10-31",
+    "expired": true,
+    "legal_status": "generado"
+   },
+   "origin": null,
+   "continued": {
+    "id": "00000000-0000-4000-8000-000000000014",
+    "key": "PRUEBAH-412",
+    "href": "/ejemplo/browse/PRUEBAH-412/"
+   },
+   "ads": {
+    "linked": 2,
+    "active": 2
+   },
+   "results": [
+    {
+     "currency": "EUR",
+     "definition_id": "00000000-0000-4000-8000-0000000000d1",
+     "data_origin": "meta",
+     "spend": "812.30",
+     "leads": 41,
+     "cpl": "19.81",
+     "coverage": {
+      "rows_with_data": 3,
+      "rows_reporting": 3,
+      "days_with_data": 3,
+      "days_reporting": 3,
+      "ratio": 1,
+      "status": "complete"
+     }
+    }
+   ]
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000016",
+    "key": "PRUEBAH-380",
+    "name": "VN Polo Match 229 € octubre 26",
+    "href": "/ejemplo/browse/PRUEBAH-380/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a1",
+   "state": {
+    "name": "Publicada",
+    "group": "completed"
+   },
+   "phase": null,
+   "piece_type": "vn",
+   "order_type": null,
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "Polo",
+    "trim": "Match"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "229.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": "2026-10-31",
+    "expired": true,
+    "legal_status": "generado"
+   },
+   "origin": null,
+   "continued": null,
+   "ads": {
+    "linked": 1,
+    "active": 0
+   },
+   "results": [
+    {
+     "currency": "EUR",
+     "definition_id": "00000000-0000-4000-8000-0000000000d1",
+     "data_origin": "meta",
+     "spend": "402.00",
+     "leads": 11,
+     "cpl": "36.55",
+     "coverage": {
+      "rows_with_data": 3,
+      "rows_reporting": 3,
+      "days_with_data": 3,
+      "days_reporting": 3,
+      "ratio": 1,
+      "status": "complete"
+     }
+    }
+   ]
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000017",
+    "key": "PRUEBAH-383",
+    "name": "VN Tiguan eHybrid octubre 26",
+    "href": "/ejemplo/browse/PRUEBAH-383/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a1",
+   "state": {
+    "name": "Publicada",
+    "group": "completed"
+   },
+   "phase": null,
+   "piece_type": "vn",
+   "order_type": null,
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "Tiguan",
+    "trim": "eHybrid"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "399.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": "2026-12-31",
+    "expired": false,
+    "legal_status": "descuadre"
+   },
+   "origin": null,
+   "continued": null,
+   "ads": {
+    "linked": 1,
+    "active": 1
+   },
+   "results": [
+    {
+     "currency": "EUR",
+     "definition_id": "00000000-0000-4000-8000-0000000000d1",
+     "data_origin": "meta",
+     "spend": "265.90",
+     "leads": 5,
+     "cpl": "53.18",
+     "coverage": {
+      "rows_with_data": 3,
+      "rows_reporting": 3,
+      "days_with_data": 3,
+      "days_reporting": 3,
+      "ratio": 1,
+      "status": "complete"
+     }
+    }
+   ]
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000018",
+    "key": "BRISA-90",
+    "name": "VN Ibiza Style octubre 26",
+    "href": "/ejemplo/browse/BRISA-90/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a3",
+   "state": {
+    "name": "Publicada",
+    "group": "completed"
+   },
+   "phase": null,
+   "piece_type": "vn",
+   "order_type": null,
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "SEAT",
+    "model": "Ibiza",
+    "trim": "Style"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "169.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": null,
+    "expired": null,
+    "legal_status": "generado"
+   },
+   "origin": null,
+   "continued": null,
+   "ads": {
+    "linked": 2,
+    "active": 1
+   },
+   "results": [
+    {
+     "currency": "EUR",
+     "definition_id": "00000000-0000-4000-8000-0000000000d1",
+     "data_origin": "meta",
+     "spend": "190.00",
+     "leads": 9,
+     "cpl": "21.11",
+     "coverage": {
+      "rows_with_data": 3,
+      "rows_reporting": 3,
+      "days_with_data": 3,
+      "days_reporting": 3,
+      "ratio": 1,
+      "status": "complete"
+     }
+    }
+   ]
+  },
+  {
+   "work_item": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "key": "CARH-188",
+    "name": "VN Polo Life octubre 26",
+    "href": "/ejemplo/browse/CARH-188/"
+   },
+   "project_id": "00000000-0000-4000-8000-0000000000a2",
+   "state": {
+    "name": "Publicada",
+    "group": "completed"
+   },
+   "phase": null,
+   "piece_type": "vn",
+   "order_type": null,
+   "vn_vo": "vn",
+   "vehicle": {
+    "brand": "Volkswagen",
+    "model": "Polo",
+    "trim": "Life"
+   },
+   "offer": {
+    "state": "available",
+    "offer_type": "vn",
+    "revision": 2,
+    "monthly_payment": "219.00",
+    "down_payment": null,
+    "doubt_fields": 0,
+    "valid_until": "2026-10-31",
+    "expired": true,
+    "legal_status": "generado"
+   },
+   "origin": null,
+   "continued": {
+    "id": "00000000-0000-4000-8000-000000000019",
+    "key": "CARH-210",
+    "href": "/ejemplo/browse/CARH-210/"
+   },
+   "ads": null,
+   "results": null
+  }
+ ],
+ "decision": {
+  "state": "unavailable",
+  "reason": "sin_fuente_en_plane"
+ },
+ "next_cursor": {
+  "current": null,
+  "previous": null
+ }
+}

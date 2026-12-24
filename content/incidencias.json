@@ -1,0 +1,23 @@
+{
+  "id": "issues",
+  "group": "equipo",
+  "name": "Incidencias",
+  "tagline": "Pide algo en un proyecto y sigue las incidencias que te compartan",
+  "url": "/issues/",
+  "action": "Abrir Incidencias",
+  "what": "Incidencias permite avisar de errores en las apps mediante GitHub. Usa la identidad de {marca} y los permisos asignados.",
+  "uses": [
+    "Crear una issue en un proyecto autorizado.",
+    "Consultar las issues que te han habilitado.",
+    "Si administras, decidir quién puede crear y quién puede leer."
+  ],
+  "steps": [
+    "Abre Incidencias desde {marca}.",
+    "Elige el proyecto autorizado y explica el error.",
+    "Consulta las incidencias que te hayan compartido."
+  ],
+  "connects": [
+    "Usa la identidad de {marca}.",
+    "Crea y consulta incidencias en GitHub con los permisos asignados."
+  ]
+}

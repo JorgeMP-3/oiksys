@@ -1,0 +1,106 @@
+/* The theme of this installation ("company" in the frame): the values of public/_frame/v1/tokens.css that change.
+   Invented colours. test/frame-tokens.test.mjs checks that nothing is missing and that the text can be read. */
+:root[data-ok-theme="company"] {
+  --ok-bg: #f4f8f7;
+  --ok-surface: #ffffff;
+  --ok-surface-2: #ecf3f2;
+  --ok-raised: #ffffff;
+  --ok-line: #dde8e6;
+  --ok-line-strong: #75898a;
+  --ok-fg: #0f1f1d;
+  --ok-fg-2: #3b4f4c;
+  --ok-fg-3: #566a67;
+  --ok-accent: #0f766e;
+  --ok-on-accent: #ffffff;
+  --ok-accent-soft: #d3efeb;
+  --ok-marker: #b5e5de;
+  --ok-hero: #0b2b28;
+  --ok-on-hero: #ffffff;
+  --ok-hero-marker: #7fd6c9;
+  --ok-on-hero-marker: #06231f;
+  --ok-hero-piece-people: #ffffff;
+  --ok-hero-piece-agents: #ffffff;
+  --ok-hero-piece-apps: #ffffff;
+  --ok-on-accent-soft: #0b4f4a;
+  --ok-action: #0f5f58;
+  --ok-on-action: #ffffff;
+  --ok-action-hover: #0b4a45;
+  --ok-action-mark: #7fd6c9;
+  --ok-link: #0b5a53;
+  --ok-link-line: #9cc4bf;
+  --ok-focus: #0a55cc;
+  --ok-good: #1f7a0a;
+  --ok-good-soft: #e6f4e1;
+  --ok-bad: #b52b32;
+  --ok-bad-soft: #fdecec;
+  --ok-warn: #a04000;
+  --ok-warn-soft: #fff0e5;
+  --ok-info: #0a55cc;
+  --ok-info-soft: #e6effe;
+  --ok-shadow: 0 12px 32px rgb(15 31 29 / 0.12);
+  --ok-shadow-1: 0 1px 2px rgb(15 31 29 / 0.06), 0 1px 1px rgb(15 31 29 / 0.03);
+  --ok-shadow-2: 0 6px 16px rgb(15 31 29 / 0.09), 0 1px 2px rgb(15 31 29 / 0.05);
+
+  --ok-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ok-font-head: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ok-font-num: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ok-head-weight: 700;
+  --ok-head-stretch: 100%;
+  --ok-head-tracking: -0.02em;
+  --ok-num-tracking: 0;
+  --ok-label-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ok-label-case: none;
+  --ok-label-tracking: 0;
+  --ok-label-size: 0.75rem;
+
+  --ok-hero-disc: 0.14;
+  --ok-r-ctl: 8px;
+  --ok-r-card: 12px;
+  --ok-r-sheet: 16px;
+  --ok-r-pill: 999px;
+  --ok-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media screen {
+:root[data-ok-theme="company"][data-ok-mode="dark"] {
+  --ok-bg: #0a1211;
+  --ok-surface: #111c1a;
+  --ok-surface-2: #172523;
+  --ok-raised: #20312e;
+  --ok-line: #263a37;
+  --ok-line-strong: #6f8a86;
+  --ok-fg: #ecf5f3;
+  --ok-fg-2: #b2c4c1;
+  --ok-fg-3: #93a8a4;
+  --ok-accent: #5fd0c1;
+  --ok-on-accent: #06231f;
+  --ok-accent-soft: #123b37;
+  --ok-marker: #1a544d;
+  --ok-hero: #04100e;
+  --ok-on-hero: #ffffff;
+  --ok-hero-marker: #7fd6c9;
+  --ok-on-hero-marker: #06231f;
+  --ok-hero-piece-people: #ffffff;
+  --ok-hero-piece-agents: #ffffff;
+  --ok-hero-piece-apps: #ffffff;
+  --ok-on-accent-soft: #c9f0ea;
+  --ok-action: #e6f4f1;
+  --ok-on-action: #0a1f1c;
+  --ok-action-hover: #ffffff;
+  --ok-action-mark: #0f766e;
+  --ok-link: #a9e4db;
+  --ok-link-line: #4f7a74;
+  --ok-focus: #6aa5ff;
+  --ok-good: #7cd98b;
+  --ok-good-soft: #12301a;
+  --ok-bad: #ff8a8e;
+  --ok-bad-soft: #3a1719;
+  --ok-warn: #ffb070;
+  --ok-warn-soft: #3a2410;
+  --ok-info: #8ab8ff;
+  --ok-info-soft: #13294a;
+  --ok-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  --ok-shadow-1: 0 0 0 0 transparent;
+  --ok-shadow-2: 0 0 0 0 transparent;
+}
+}

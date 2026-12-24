@@ -1,0 +1,3 @@
+# Clients a person can see: `oiksys.bff-clientes.v1`
+
+`GET /api/bff/v1/clientes`, capability `bff.clientes@1`, needs a session of the team. It returns `{"schema_version":"oiksys.bff-clientes.v1","clients":[{"id":"cl_…","name":"Trade name"}]}` with the active clients of the registry that the person may read in Anuncios (`anuncios:leer` of `oiksys.permisos.v1`). The IDs are OikSys's. With no grant it returns an empty list; guests get 403. If the permissions or the registry cannot be read it answers 503. The check and the read happen in the same transaction. No parameters; a private answer with no cache.

@@ -1,0 +1,17 @@
+# oiksys-busqueda.v1
+
+**Approved base** (oiksys#491, 09-11: authorized searches and a common contract; approval alone does not enable or deploy it). Not enabled: `OIKSYS_BFF_BUSCADOR` stays 0 until a separate release order. Sources in this version: clients and tools. Plane work items are out of this version, pending decision (oiksys-app#848).
+
+`GET /api/bff/v1/buscar?q=...&fuentes=clientes,herramientas` requires a team session. `q` is trimmed and must contain 2–100 characters; matching is case-insensitive. `fuentes` is an optional comma-separated selection, without duplicates; omitted selects both. Unknown, repeated or malformed parameters return 400. The feature flag `OIKSYS_BFF_BUSCADOR` defaults to 0 and the route returns 404 while off. Unauthenticated requests return 401; guests receive 403. Only GET is supported. While the flag is on, `GET /auth/session` carries `search: true` for a team session; the field is absent for guests and while the flag is off (absent means off). Interfaces show their search box only on that signal.
+
+Authenticated GET requests are limited per session, in memory per BFF instance: a burst of 10 and a refill of 5 per second. Excess requests return 429 with `Retry-After: 1` and `{"error":{"code":"rate_limited"}}`. Idle entries expire after two seconds; at capacity, the least recently used entry is evicted to admit a new session.
+
+A 200 response is private and not cached:
+
+```json
+{"schema_version":"oiksys-busqueda.v1","fuentes":[{"fuente":"clientes","estado":"ok","resultados":[{"tipo":"cliente","id":"cl_00000000000000000000000001","titulo":"Example","url":"/anuncios/?cliente=cl_00000000000000000000000001"}]}]}
+```
+
+Each section has `fuente`, `estado` (`ok`, `parcial`, `error`, `sin_permiso`) and `resultados`. Results have `tipo`, `id`, `titulo`, original `url`, and optional `contexto`. `parcial` means the source exceeded 10 results; `error` has no results and does not affect the other source. The common time budget is 1 second per concurrent source. Empty authorized sets return `ok` with no results, without disclosing inaccessible items. `sin_permiso` is reserved for a future source that can safely report source-wide denial. There is no index; source permissions are rechecked on every request and again by the destination.
+
+The clients adapter declares catalog capability `bff.clientes@1` and checks `anuncios:leer` and the viewer's client scope in the same snapshot as the registry. Its destination is the Anuncios client route. The tools adapter has **no catalog capability** yet; it reads the active published registry and applies publication restrictions and `PermisosStore.puedeUsarHerramienta` to each tool. Its destination is `/m/<nombre>/`. An unavailable source returns `error` without exposing its exception or partial data. Retired, unpublished and ungranted tools are excluded. No module data is copied.

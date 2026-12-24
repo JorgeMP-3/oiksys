@@ -1,0 +1,61 @@
+/* Tokens of the shell with a session, in the brand of the portal (Rubik, yellow #FBBE0A and grey #333). The shell
+   imports this file after styles.css. It does not define its structure. Light or dark theme and neutral, warm or cold
+   background: each person chooses them in their view. */
+
+.nexo-shell {
+  --shell-font: "Rubik", system-ui, sans-serif;
+  --shell-accent: #fbbe0a;
+  --shell-on-accent: #333333;
+  --shell-bg: #f5f5f4;
+  --shell-surface: #ffffff;
+  --shell-side: #fafaf9;
+  --shell-line: #e4e4e1;
+  --shell-muted: #6a6964;
+  --shell-fg: #333333;
+  --shell-warm: #f6f2ea;
+  --shell-cool: #eef2f5;
+  --yellow: var(--shell-accent);
+  --yellow-hover: #f2b200;
+  --yellow-10: rgb(251 190 10 / 0.1);
+  --yellow-20: rgb(251 190 10 / 0.2);
+  --yellow-40: rgb(251 190 10 / 0.4);
+  --bg: var(--shell-bg);
+  --bg-soft: var(--shell-side);
+  --surface: var(--shell-surface);
+  --ink: var(--shell-fg);
+  --text: var(--shell-fg);
+  --muted: var(--shell-muted);
+  --line: var(--shell-line);
+  --on-yellow: var(--shell-on-accent);
+  background: var(--shell-bg);
+  color: var(--shell-fg);
+  font: 400 16px/1.55 var(--shell-font);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nexo-shell {
+    --shell-bg: #1a1a1a;
+    --shell-surface: #282828;
+    --shell-side: #202020;
+    --shell-line: rgb(255 255 255 / 0.1);
+    --shell-muted: #a3a29d;
+    --shell-fg: #f4f4f2;
+    --shell-warm: #1f1c18;
+    --shell-cool: #171c22;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] .nexo-shell {
+  --shell-bg: #1a1a1a;
+  --shell-surface: #282828;
+  --shell-side: #202020;
+  --shell-line: rgb(255 255 255 / 0.1);
+  --shell-muted: #a3a29d;
+  --shell-fg: #f4f4f2;
+  --shell-warm: #1f1c18;
+  --shell-cool: #171c22;
+  color-scheme: dark;
+}
+:root[data-background="warm"] .nexo-shell { --shell-bg: var(--shell-warm); }
+:root[data-background="cool"] .nexo-shell { --shell-bg: var(--shell-cool); }

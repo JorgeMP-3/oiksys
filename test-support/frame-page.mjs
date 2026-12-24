@@ -1,0 +1,124 @@
+// A page as far as the built shell.js and search.js of the frame need it, for the tests that run them
+// (tests/frame-search.test.mjs, tests/frame-default.test.mjs). Each test gives every page its own copy of the
+// built scripts (modules are cached by address). `asked` holds every request but the role matrix and the person's
+// view; each one stays in the air until the test answers it. `old` are the elements marked data-ok-old and `when`
+// the ones marked data-ok-if, by its value ("search", "views"); with
+// `rolesDown`, the role matrix does not answer.
+import { cp } from "node:fs/promises";
+import { join } from "node:path";
+
+// The scripts of a build, and nothing else, where a page can import them: the frame's and the ones they share
+// with today's pages (../../*.js).
+export const copyScripts = (dist, copy) => cp(dist, copy, { recursive: true, filter: (source) => {
+  const inside = source.slice(dist.length);
+  return inside === "" || inside === "/_frame" || inside === "/_frame/v1" || /^(\/_frame\/v1)?\/[^/]+\.js$/.test(inside);
+} });
+// Every element under `node` (itself included) that `is` what is looked for.
+export const all = (node, is) => [...(is(node) ? [node] : []), ...node.children.flatMap((child) => all(child, is))];
+// `matrix`: the role matrix /roles.json answers with, for a test about what a role sees in the menu.
+// `views`: what GET /api/views/v1/active answers ([status, body]); by default 404, as with Views off.
+export function fakePage({ rolesDown = false, session = null, matrix = null, views = [404, { error: { code: "not_found" } }] } = {}) {
+  const page = { asked: [], went: [], ended: 0, window: {}, active: null, parts: new Map(), old: [], before: [], after: [] };
+  const asNode = (kid) => (typeof kid === "string" ? Object.assign(node("#text"), { text: kid }) : kid);
+  const node = (tag = "div") => {
+    const attrs = new Map(), listeners = new Map(), classes = new Set();
+    const self = { tagName: tag.toUpperCase(), attrs, listeners, classes, children: [], dataset: {}, hidden: false, inert: false, value: "", text: "", isConnected: true, shown: true, parent: null,
+      get id() { return attrs.get("id") ?? ""; },
+      get textContent() { return self.text + self.children.map((child) => child.textContent).join(""); },
+      set textContent(value) { self.text = String(value); self.children = []; },
+      set innerHTML(value) { self.text = ""; },
+      classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name), toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+      setAttribute: (name, value) => { attrs.set(name, String(value)); if (name === "class") for (const item of String(value).split(" ")) classes.add(item); if (name === "hidden") self.hidden = true; },
+      getAttribute: (name) => attrs.get(name) ?? null, removeAttribute: (name) => attrs.delete(name), hasAttribute: (name) => attrs.has(name),
+      toggleAttribute: (name, on) => (on ? attrs.set(name, "") : attrs.delete(name)),
+      // A string is appended as text, as in a browser.
+      append: (...kids) => { for (const kid of kids.map(asNode)) { kid.parent = self; self.children.push(kid); } }, prepend: (kid) => { kid.parent = self; self.children.unshift(kid); },
+      replaceChildren: (...kids) => { self.children = []; self.text = ""; self.append(...kids); },
+      contains: (other) => { for (let at = other; at; at = at.parent) if (at === self) return true; return false; },
+      remove: () => { if (self.parent) self.parent.children = self.parent.children.filter((child) => child !== self); },
+      // A part of the page has no parent here: what is put before it goes to `page.before`, in order.
+      before: (...kids) => { for (const kid of kids.map(asNode)) { if (self.parent) { kid.parent = self.parent; self.parent.children.splice(self.parent.children.indexOf(self), 0, kid); } else page.before.push(kid); } },
+      // And what is put after it, to `page.after`.
+      after: (...kids) => { for (const kid of kids.map(asNode).reverse()) { if (self.parent) { kid.parent = self.parent; self.parent.children.splice(self.parent.children.indexOf(self) + 1, 0, kid); } else page.after.unshift(kid); } },
+      getClientRects: () => (self.shown ? [{}] : []),
+      addEventListener: (type, fn, { once = false } = {}) => { listeners.set(type, [...(listeners.get(type) ?? []), { fn, once }]); },
+      fire(type, event = {}) {
+        const fired = { type, target: self, relatedTarget: null, prevented: false, preventDefault() { fired.prevented = true; }, ...event };
+        for (const entry of [...(listeners.get(type) ?? [])]) {
+          if (entry.once) listeners.set(type, listeners.get(type).filter((other) => other !== entry));
+          entry.fn(fired);
+        }
+        return fired;
+      },
+      // Focus as a browser moves it: who loses it hears where it goes, and who gets it, where it comes from.
+      focus() {
+        const from = page.active;
+        if (!self.shown || from === self) return;
+        page.active = self;
+        for (let at = from; at; at = at.parent) at.fire("focusout", { target: from, relatedTarget: self });
+        self.fire("focus", { relatedTarget: from });
+      },
+      blur() {
+        if (page.active !== self) return;
+        page.active = null;
+        for (let at = self; at; at = at.parent) at.fire("focusout", { target: self, relatedTarget: null });
+      },
+      querySelector: (selector) => part(self, selector), querySelectorAll: () => [] };
+    return self;
+  };
+  // A part of the page is found by its selector, and is always the same element.
+  function part(owner, selector) {
+    const key = owner === null ? selector : `${owner.key ?? "?"} ${selector}`;
+    if (!page.parts.has(key)) {
+      const found = node(/input/.test(selector) ? "input" : "div");
+      found.key = key;
+      if (owner) found.parent = owner;
+      page.parts.set(key, found);
+    }
+    return page.parts.get(key);
+  }
+  const html = node("html"), body = node("body");
+  page.box = part(null, "[data-ok-search]");
+  page.box.hidden = true;
+  for (const name of ["input", "panel", "note", "list", "open", "close", "keys"]) page[name] = page.box.querySelector(`[data-ok-search-${name}]`);
+  page.panel.hidden = true;
+  page.outside = Object.assign(node("a"), { key: "outside" });
+  page.field = Object.assign(node("textarea"), { key: "field" });
+  page.old = [Object.assign(node("p"), { hidden: true }), Object.assign(node("section"), { hidden: true })];
+  page.when = { search: [Object.assign(node("li"), { hidden: true })], views: [Object.assign(node("li"), { hidden: true })] };
+  globalThis.document = { documentElement: html, body, querySelectorAll: (selector) => (selector === "[data-ok-old]" ? page.old : page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? []), addEventListener() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
+    querySelector: (selector) => part(null, selector), get activeElement() { return page.active ?? body; } };
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+  globalThis.addEventListener = (type, fn) => { page.window[type] = fn; };
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.location = { href: "http://x/next/", pathname: "/next/", hash: "", assign: (url) => page.went.push(url), replace: (url) => page.went.push(url) };
+  globalThis.fetch = (url, options = {}) => {
+    const path = String(url);
+    // A page that starts the frame by itself (page.js, frame.js) reads the session: `session` is what it gets.
+    if (path === "/auth/session" && session) return Promise.resolve({ ok: true, status: 200, json: async () => session });
+    if (path === "/api/views/v1/active") return Promise.resolve({ ok: views[0] === 200, status: views[0], json: async () => views[1] });
+    if (path === "/roles.json" && rolesDown) return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
+    if (path === "/roles.json") return Promise.resolve({ ok: true, status: 200, json: async () => matrix ?? { sections: [{ id: "home", label: "Inicio", icon: "home" }], roles: [{ id: "paid", label: "Paid Media", access: { home: "full" } }] } });
+    const request = { url: path, signal: options.signal, options };
+    request.answered = new Promise((resolve, reject) => {
+      // `held`: the body of the answer is still coming when the test lets it go.
+      // `headers`: the response headers a script may read, by name in lower case.
+      request.answer = (status, json, headers = {}) => resolve({ ok: status >= 200 && status < 300, status, headers: { get: (name) => headers[name.toLowerCase()] ?? null }, json: async () => { await request.held; return json; } });
+      request.fail = () => reject(new TypeError("network"));
+      // `deaf` requests answer even after they were taken back, as a response already on its way would.
+      options.signal?.addEventListener("abort", () => { if (!request.deaf) reject(new DOMException("aborted", "AbortError")); });
+    });
+    page.asked.push(request);
+    return request.answered;
+  };
+  page.key = (key, extra = {}) => {
+    const event = { key, target: page.active ?? body, defaultPrevented: false, altKey: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { event.prevented = true; }, ...extra };
+    page.window.keydown(event);
+    return event;
+  };
+  page.options = () => page.list.children.flatMap((group) => group.children.filter((child) => child.getAttribute("role") === "option"));
+  page.type = (text) => { page.input.value = text; page.input.fire("input"); };
+  return page;
+}
+export const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); };
+

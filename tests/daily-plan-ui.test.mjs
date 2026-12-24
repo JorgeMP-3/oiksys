@@ -1,0 +1,53 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {once} from "node:events";
+import {closeFirstProfile} from "../test-support/menu.mjs";
+import {build} from "../test-support/build.mjs";
+import {createPortalServer} from "../src/serve.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+const browserModule=process.env.PROFILE_BROWSER_MODULE;
+const id="00000000-0000-4000-8000-000000000001";
+
+test("Hoy, haz esto: partial with Jev off, seven actions, safe links, refresh and signing out",{skip:!browserModule},async t=>{
+  const {chromium}=await import(browserModule),dir=await tempDir(t, "nexo-plan-");
+  await build(dir);const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(6000);
+  await page.clock.setFixedTime(new Date('2026-10-23T12:00:00Z'));
+  let mode="partial",calls=0;
+  await page.route("**/auth/session",r=>r.fulfill({json:{authenticated:true,workspace:{slug:"demo"},user:{id,display_name:"Persona",role:"admin",can_manage_roles:false},csrf_token:"synthetic"}}));
+  await page.route("**/api/profile",r=>r.fulfill({json:{profile:null,csrf_token:"synthetic"}}));
+  await page.route("**/api/sections/*",r=>{
+    const url=new URL(r.request().url());
+    if(!url.pathname.endsWith("/plan"))return r.fulfill({status:503,json:{error:{code:"section_unavailable"}}});
+    calls++;assert.equal(url.search,"");
+    if(mode==="expired")return r.fulfill({status:401,json:{error:{code:"authentication_required"}}});
+    if(mode==="error")return r.fulfill({status:503,json:{error:{code:"section_unavailable"}}});
+    return r.fulfill({json:{schema_version:"nexo-plan.v1",state:mode,more:mode==="partial",sources:{hoy:{state:"available"},jev:{state:mode==="partial"?"unavailable":"available"}},
+      items:mode==="available"?[]:Array.from({length:8},(_,i)=>({id:"synthetic-"+i,rank:i+1,title:i===0?"<img src=x onerror=alert(1)>":"Pieza "+i,reason:"Motivo nativo "+i,urgent:true,scope:i===1?"shared":"personal",date:"2026-10-23",source:{section:i===1?"recepcion":"hoy"},href:i===0?"https://evil.test/demo/":"/demo/browse/NX-"+i+"/"}))}});
+  });
+  await page.goto(`http://127.0.0.1:${server.address().port}/shell/`);await closeFirstProfile(page);
+  const card=page.locator("[data-daily-plan]");await card.getByText("Motivo nativo 0",{exact:true}).waitFor();
+  assert.equal(await card.locator("[data-plan-list] .nx-plan-item").count(),7);
+  assert.deepEqual(await card.locator("[data-plan-list] .nx-plan-step").allTextContents(),['1','2','3','4','5','6','7']);
+  assert.equal(await card.locator(".nx-plan-urgent").count(),7);
+  assert.equal(await card.locator("time").first().textContent(),'Hoy');
+  assert.equal(await card.locator("time").first().getAttribute('aria-label'),'23 oct 2026');
+  assert.equal(await card.locator("[data-plan-list] .nx-plan-go").count(),6,'solo los enlaces validados tienen flecha');
+  assert.match(await card.locator("[data-plan-status]").textContent(),/Jev no disponible/);
+  assert.equal(await card.locator("img").count(),0);
+  assert.equal(await card.locator("[data-plan-list] .nx-plan-item").first().locator("a").count(),0);
+  assert.equal(await card.locator("[data-plan-list] .nx-plan-item").nth(1).locator("a").getAttribute("href"),"https://plane.oiksys.example/demo/browse/NX-1/");
+  assert.match(await card.locator("[data-plan-list] .nx-plan-item").nth(1).textContent(),/Del proyecto/);
+  assert.match(await card.locator("[data-plan-more]").textContent(),/Hay más/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  mode="available";await card.getByRole("button",{name:"Actualizar"}).click();
+  await card.getByText("No hay acciones pendientes en las fuentes consultadas.",{exact:true}).waitFor();
+  mode="error";await card.getByRole("button",{name:"Actualizar"}).click();
+  await card.getByText("Tus próximas acciones no están disponibles ahora. Puedes seguir trabajando en Plane.",{exact:true}).waitFor();
+  mode="expired";await card.getByRole("button",{name:"Actualizar"}).click();
+  await page.locator("[data-session-error]").waitFor({state:"visible"});
+  assert.equal(await card.locator("[data-plan-list] .nx-plan-item").count(),0);
+  assert.equal(calls,4);assert.deepEqual(errors,[]);
+});

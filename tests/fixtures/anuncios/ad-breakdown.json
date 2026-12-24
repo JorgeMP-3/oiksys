@@ -1,0 +1,538 @@
+{
+ "url": "/api/anuncios/v1/clients/5e0c0000-0000-4000-8000-000000000001/ads/5e0d0000-0000-4000-8000-000000000104/breakdown?period=custom&from=2026-09-29&to=2026-10-28&dimension=publisher_platform",
+ "body": {
+  "schema": "oiksys-ads.breakdown.v1",
+  "client_id": "5e0c0000-0000-4000-8000-000000000001",
+  "ad_id": "5e0d0000-0000-4000-8000-000000000104",
+  "dimension": "publisher_platform",
+  "filters": {
+   "period": "custom",
+   "from": "2026-09-29",
+   "to": "2026-10-28",
+   "ad_id": "5e0d0000-0000-4000-8000-000000000104"
+  },
+  "count": 1,
+  "retention_days": 35,
+  "periods": [
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "key": "custom",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "comparison_from": "2026-08-30",
+    "comparison_to": "2026-09-28",
+    "timezone": "Europe/Madrid"
+   }
+  ],
+  "windows": [
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "from": "2026-09-29",
+    "to": "2026-10-28",
+    "timezone": "Europe/Madrid"
+   }
+  ],
+  "groups": [
+   {
+    "currency": "EUR",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "timezone": "Europe/Madrid",
+    "account_ids": [
+     "5e0a0000-0000-4000-8000-000000000011"
+    ],
+    "leads_status": "available",
+    "coverage": {
+     "requested_account_days": 30,
+     "covered_account_days": 30
+    },
+    "values": [
+     {
+      "value": "instagram",
+      "spend": "496.03",
+      "impressions": 42015,
+      "clicks": 271,
+      "leads": 14,
+      "cpl": "35.43",
+      "ctr": "0.65",
+      "cpm": "11.81",
+      "rows": 30,
+      "observed": {
+       "spend": "496.03",
+       "impressions": 42015,
+       "clicks": 271
+      },
+      "metric_availability": {
+       "spend": "available",
+       "impressions": "available",
+       "clicks": "available",
+       "leads": "available",
+       "cpl": "available"
+      }
+     },
+     {
+      "value": "facebook",
+      "spend": "315.66",
+      "impressions": 26732,
+      "clicks": 164,
+      "leads": 0,
+      "cpl": null,
+      "ctr": "0.61",
+      "cpm": "11.81",
+      "rows": 30,
+      "observed": {
+       "spend": "315.66",
+       "impressions": 26732,
+       "clicks": 164
+      },
+      "metric_availability": {
+       "spend": "available",
+       "impressions": "available",
+       "clicks": "available",
+       "leads": "available",
+       "cpl": "available"
+      }
+     },
+     {
+      "value": "audience_network",
+      "spend": "54.09",
+      "impressions": 4571,
+      "clicks": 20,
+      "leads": 0,
+      "cpl": null,
+      "ctr": "0.44",
+      "cpm": "11.83",
+      "rows": 30,
+      "observed": {
+       "spend": "54.09",
+       "impressions": 4571,
+       "clicks": 20
+      },
+      "metric_availability": {
+       "spend": "available",
+       "impressions": "available",
+       "clicks": "available",
+       "leads": "available",
+       "cpl": "available"
+      }
+     },
+     {
+      "value": "messenger",
+      "spend": "36.08",
+      "impressions": 3042,
+      "clicks": 0,
+      "leads": 0,
+      "cpl": null,
+      "ctr": "0.00",
+      "cpm": "11.86",
+      "rows": 30,
+      "observed": {
+       "spend": "36.08",
+       "impressions": 3042,
+       "clicks": 0
+      },
+      "metric_availability": {
+       "spend": "available",
+       "impressions": "available",
+       "clicks": "available",
+       "leads": "available",
+       "cpl": "available"
+      }
+     }
+    ]
+   }
+  ],
+  "coverage": [
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-09-29",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-09-30",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-01",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-02",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-03",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-04",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-05",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-06",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-07",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-08",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 24,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-09",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-10",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-11",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-12",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-13",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-14",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-15",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-16",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-17",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-18",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-19",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-20",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-21",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-22",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 28,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-23",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 32,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-24",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 32,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-25",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 32,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-26",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 32,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-27",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 32,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   },
+   {
+    "account_id": "5e0a0000-0000-4000-8000-000000000011",
+    "date": "2026-10-28",
+    "definition_id": "meta-leads-7d-click",
+    "data_origin": "synthetic",
+    "status": "complete",
+    "metric_availability": {
+     "leads": "available",
+     "cpl": "available"
+    },
+    "rows_returned": 32,
+    "observed_at": "2026-10-29T12:00:00+00:00"
+   }
+  ]
+ }
+}
