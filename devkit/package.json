@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Kit para crear herramientas para OikSys con tu agente. Sin dependencias: solo Node 24.",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=24"
   },

@@ -2,16 +2,10 @@
   "name": "@oiksys/ui",
   "private": true,
   "type": "module",
-  "description": "Sistema de componentes común de los módulos de trabajo en React (oiksys decisiones/2026-11-03-modulos-de-trabajo-en-react.md).",
+  "description": "OikSys design system: the components and tokens the interfaces share. ORIGEN.md says how it reaches a tool.",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=24"
-  },
-  "packageManager": "pnpm@11.4.0+sha512.f0febc7e37552ab485494a914241b338e0b3580b93d54ce31f00933015880863129038a1b4ae4e414a0ee63ac35bf21197e990172c4a68256450b5636310968f",
-  "scripts": {
-    "test": "vitest run",
-    "test:navegador": "node --test pruebas/muestra.navegador.mjs",
-    "typecheck": "tsc -p tsconfig.json",
-    "muestra": "vite build --config muestra/vite.config.mjs --outDir ../dist/muestra --emptyOutDir"
   },
   "peerDependencies": {
     "clsx": "2.1.1",
@@ -20,21 +14,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.4.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "4.1.17",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "clsx": "2.1.1",
-    "lucide-react": "0.469.0",
-    "radix-ui": "1.8.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "tailwind-merge": "3.4.0",
-    "tailwindcss": "4.1.17",
-    "typescript": "5.9.3",
-    "vite": "7.3.2",
-    "vitest": "5.0.5"
   },
   "exports": {
     ".": "./src/index.ts",

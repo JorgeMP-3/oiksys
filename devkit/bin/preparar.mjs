@@ -25,7 +25,7 @@ export function ficherosOiksys(catalogo = cargarCatalogo(), options = {}) {
     if (!previous || cap.version === wanted || (previous.version !== wanted && Number(cap.version) > Number(previous.version))) selected.set(cap.id, cap);
   }
   catalogo = { ...catalogo, capacidades: [...selected.values()] };
-  for (const n of ["LEEME.md", "vite.mjs", "pruebas.mjs"]) f[n] = readFileSync(path.join(DEVKIT, "base", n));
+  for (const n of ["LEEME.md", "LICENSE", "vite.mjs", "pruebas.mjs"]) f[n] = readFileSync(path.join(DEVKIT, "base", n));
   const ui = path.join(DEVKIT, "ui");
   for (const rel of listar(ui)) if (!FUERA_DE_LA_COPIA.has(rel)) f[path.join("ui", rel)] = readFileSync(path.join(ui, rel));
   for (const [n, c] of Object.entries(ficherosCliente(catalogo, options))) f[path.join("cliente", n)] = Buffer.from(c);
