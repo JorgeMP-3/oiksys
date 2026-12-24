@@ -43,7 +43,7 @@ The command that publishes a tool comes with this step. Its two tests in the kit
 `pnpm start:production` starts the server alone, and nobody has run it from this repository. It needs:
 
 1. A recipe that installs the portal, its database, the accounts and the proxy, with its way back.
-2. A sign-in with real accounts, and the connector against a real Plane. Both have only been tested with doubles. 39 tests of the connector wait for that Plane.
+2. A sign-in with real accounts, and the connector against a real Plane. Both have only been tested with doubles. 39 tests of the connector wait for that Plane or for its source code.
 3. **A fingerprint of each change of the database.** `src/db.mjs` keeps the number and the name of what it applied, not its content: if someone edits an applied file, nobody notices.
 4. **A link to the source code of the version that is running.** The AGPL asks for it when a changed version is offered over a network. There is none.
 5. The notices of third-party work inside each image that is distributed.
