@@ -13,6 +13,7 @@ it("muestra los clientes que puede ver Ana", async () => {
   configurarTransporte(sim.como("ana"));
   const clientes = await cargarClientes();
   expect(clientes).toHaveLength(4);
+  expect(clientes.map((c) => c.nombre)).toContain("Motor Ficticio Sur (sintético)");
   const html = renderToString(<Vista estado={{ estado: "listo", clientes }} />);
   expect(html).toContain(clientes[0].nombre);
   expect(html.match(/Cargando…/g)).toHaveLength(8);

@@ -152,6 +152,14 @@ test("la identidad no se escribe en el manifiesto", async () => {
   }
 });
 
+test("a title or a description that is empty or too long is refused", async () => {
+  copia();
+  for (const [campo, largo] of [["titulo", 60], ["descripcion", 280]]) for (const valor of ["", " ", "a".repeat(largo + 1), 7]) {
+    manifiesto((m) => ({ ...m, [campo]: valor }));
+    assert.match((await errores(dir)).manifiesto, new RegExp(`${campo}: de 1 a ${largo} caracteres`));
+  }
+});
+
 test("los valores de ejemplo solo se admiten en personal", async () => {
   copia();
   const plantilla = JSON.parse(readFileSync(path.join(DEVKIT, "plantillas/herramienta-ligera/oiksys-modulo.json"), "utf8"));
