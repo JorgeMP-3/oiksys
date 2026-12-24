@@ -37,7 +37,7 @@ done
 status=0
 for pid in $pids; do wait "$pid" || status=1; done
 wait "$web" || { status=1; cat "$out/web"; }
-[ "$status" = 0 ] || cat "$out"/part*.log
+[ "$status" = 0 ] || grep -hv '^SKIPPED' "$out"/part*.log   # the skipped ones come next, once
 grep -h '^SKIPPED' "$out"/part*.log | sort || true
 grep -hE '^(ℹ|#) (pass|fail|skipped) ' "$out/web" | tr '\n' ' ' | sed 's/^/web: /; s/$/\n/'
 cat "$out"/part*.log | awk '/^[0-9]+ (passed|failed|skipped|error)/ || /^=+ .* in [0-9.]+s/ {
