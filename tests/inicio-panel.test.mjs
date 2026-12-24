@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { ORG_BUDGET_MS, ORG_READS, dayOf, orgBlock, orgFold, orgNext, orgQuery, piecesOf } from "../public/_frame/v1/org-model.js";
-import { URGENCY, urgencyOf, workBlock } from "../public/_frame/v1/work-model.js";
+import { URGENCY, readableReason, urgencyOf, workBlock } from "../public/_frame/v1/work-model.js";
 import { opening } from "../public/_frame/v1/pieces-model.js";
 import { QUICK_MAX, quickAccess } from "../public/_frame/v1/views-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
@@ -135,6 +135,18 @@ test("Te toca hoy: agrupado por urgencia con las fechas que ya trae la lectura",
   assert.deepEqual(workBlock(paid, { seesPaid: false, plane: "", workspace: "" }).groups.map((group) => group.key), ["today"]);
   // Each group has its name.
   assert.deepEqual(Object.keys(ES.inicio.work.groups), URGENCY);
+});
+
+test("Te toca hoy: las fechas dentro del motivo se leen como las de la fila, en la zona del plan", () => {
+  const madrid = { timeZone: "Europe/Madrid" };
+  assert.equal(readableReason("Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", madrid), "Pendiente desde 9 nov 2026, 11:15. Ha alcanzado 24 horas.");
+  assert.equal(readableReason("La pieza asignada a ti vence el 2026-06-23.", madrid), "La pieza asignada a ti vence el 23 jun 2026.");
+  assert.equal(readableReason("Desde 2026-11-09T10:15Z hasta 2026-11-10", madrid), "Desde 9 nov 2026, 11:15 hasta 10 nov 2026");
+  // Lo que no es una fecha válida queda como vino.
+  for (const text of ["Ref. 2026-13-45", "Versión 2026-02-30", "Pieza 12345678", "SALA-93 SEAT leon FR 153,70€"]) assert.equal(readableReason(text, madrid), text);
+  const plan = { schema_version: "nexo-plan.v1", state: "available", day: "2026-11-18", timezone: "Europe/Madrid", sources: { recepcion: { state: "available" } },
+    items: [{ title: "Clasifica", reason: "Pendiente desde 2026-11-09T10:15:32+00:00.", urgent: true, date: "2026-11-09", source: { section: "recepcion" } }] };
+  assert.equal(workBlock(plan, { seesPaid: true, plane: "", workspace: "" }).rows[0].reason, "Pendiente desde 9 nov 2026, 11:15.");
 });
 
 test("Mi organización: el enlace de una persona es la dirección que Piezas acepta", () => {

@@ -5,6 +5,7 @@
 // /__entrar?quien=ana|dueno|invitado signs another person in and /__salir signs out. Any page takes these switches,
 // which stay until they are changed; each one also accepts what the code beside it says:
 //   ?datos=ok|vacio|muchos            every source at once: normal, nothing, or a lot
+//   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
 //   ?marco=defecto|previa             the new interface as the default one, or beside the old one
 //   ?rol=<id>|sin|si                  the role of the session (content/roles.json), or none confirmed
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
@@ -174,6 +175,11 @@ function plan() {
   const items = planMode === "vacio" ? [] : [
     item("hoy", "Subir a Meta las piezas aprobadas de Grupo Ejemplo Sur", "Estudio las aprobó ayer; la campaña empieza el lunes.", { urgent: true }),
     item("paid", "Cambiar la oferta de octubre de Nébula Nova", "Venció el 27-10 y 3 anuncios activos la siguen enseñando.", { urgent: true, scope: "shared" }),
+    // Late and urgent: «Con retraso» already says it, so no «Urgente» badge there; the first two, due today, keep it.
+    item("paid", "Renovar la oferta de renting de Lumen", "El cliente la pidió para el puente y no está publicada.", { urgent: true, date: new Date(Date.now() - 5 * 86400_000).toISOString().slice(0, 10) }),
+    // The sources write dates inside the reason as instants (the plan's zone is Europe/Madrid).
+    item("recepcion", "Clasificar la consulta de Talleres de Prueba", "Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", { urgent: true }),
+    item("paid", "Cerrar la oferta de Motor Ejemplo", "La pieza asignada a ti vence el 2026-12-30.", { date: "2026-12-30" }),
     item("hoy-jev", "Revisar el anuncio «Entrega inmediata»", "Jev lo marca como fatigado desde hace 4 días."),
     item("hoy", "Revisar el presupuesto de diciembre con Cuentas", "Concesionario Norte lleva el 65 % de noviembre en 11 días.", { date: "2026-11-12" }),
     // One for each group of «Te toca hoy» (#1234): this week and later.
@@ -248,7 +254,7 @@ function anuncios(path) {
 // `429` is the request limit on every search (Retry-After: 1) and `429-una`, on every other one, so the retry answers.
 let myClientsMode = "ok";
 let limited = false, linkMode = "ok", searchMode = "ok", frameMode = "previa", roleMode = "si", profileMode = "ok", adminsMode = "ok";
-let projectsMode = "si";
+let projectsMode = "si", slowMs = 0;
 let permissionsMode = "ok", toolsMode = "ok";
 const ADMINS = { ok: ["Ana Ruiz", "Luis Pardo"], uno: ["Ana Ruiz"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
 const TOOLS = [["ejemplo", "Ejemplo"], ["calculadora-cuotas", "Calculadora de cuotas"]];
@@ -317,6 +323,8 @@ async function answer(req, res) {
   if (url.searchParams.has("marco")) frameMode = url.searchParams.get("marco");
   if (url.searchParams.has("noticias")) newsMode = url.searchParams.get("noticias");
   if (url.searchParams.has("rol")) roleMode = url.searchParams.get("rol");
+  if (url.searchParams.has("lento")) { const wait = url.searchParams.get("lento"); slowMs = wait === "si" ? 4000 : Math.min(Number(wait) || 0, 30_000); }
+  if (slowMs && req.method === "GET" && url.pathname.startsWith("/api/sections/")) await new Promise((done) => setTimeout(done, slowMs));
   if (url.searchParams.has("vinculo")) linkMode = url.searchParams.get("vinculo");
   if (url.searchParams.has("proyectos")) projectsMode = url.searchParams.get("proyectos");
   if (url.searchParams.has("perfil")) profileMode = url.searchParams.get("perfil");

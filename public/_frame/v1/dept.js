@@ -3,7 +3,7 @@
 // (/_frame/v1/pieces.js): the flow of a piece.
 import { session } from "./page.js";
 import T from "./es.js";
-import { el, fold, read } from "./dom.js";
+import { el, fold, read, loadingRows } from "./dom.js";
 import { planeLinkNeeded, planeLinkState } from "./plane-link.js";
 import { planeLink } from "./work-model.js";
 import { BLOCKS, blockOf, filtersChosen, rowOf, sectionFailure } from "./dept-model.js";
@@ -66,7 +66,7 @@ if (host) {
 
   async function load(query = "") {
     const mine = ++run;
-    for (const key of Object.keys(lists)) { const target = content(key); target.setAttribute("aria-busy", "true"); target.replaceChildren(el("p", { class: "ok-meta", text: t.loading })); }
+    for (const key of Object.keys(lists)) { const target = content(key); target.setAttribute("aria-busy", "true"); target.replaceChildren(loadingRows(t.loading)); }
     for (const button of nexts) { button.hidden = true; button.disabled = true; }
     document.querySelector("[data-ok-dept-error]")?.remove();
     let value, failure = null, need = null;

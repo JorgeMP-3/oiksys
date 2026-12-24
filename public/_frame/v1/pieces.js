@@ -7,7 +7,7 @@
 import { session } from "./page.js";
 import { roles } from "./shell.js";
 import T from "./es.js";
-import { el, fold, read } from "./dom.js";
+import { el, fold, read, loadingRows } from "./dom.js";
 import { planeLinkNeeded, planeLinkState, planeProjectCount } from "./plane-link.js";
 import { planeLink } from "./work-model.js";
 import { sectionVisible } from "./menu-model.js";
@@ -90,7 +90,7 @@ if (host) {
     host.before(alertBox(el("div", {}, el("b", { text: T.frame.noSession })), el("a", { class: "ok-btn is-sm is-primary", href: location.pathname, text: T.frame.again })));
   }
   function busy() {
-    for (const key of shown) { const target = content(key); target.setAttribute("aria-busy", "true"); target.replaceChildren(el("p", { class: "ok-meta", text: t.loading })); const next = nextOf(key); next.hidden = true; next.disabled = true; }
+    for (const key of shown) { const target = content(key); target.setAttribute("aria-busy", "true"); target.replaceChildren(loadingRows(t.loading)); const next = nextOf(key); next.hidden = true; next.disabled = true; }
     for (const count of host.querySelectorAll("[data-ok-count]")) count.textContent = "";
     clearAlert();
     showScope();

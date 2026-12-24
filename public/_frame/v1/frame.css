@@ -32,7 +32,7 @@
 .ok .ok-main { display: flex; flex-direction: column; min-width: 0; padding: 0 var(--ok-sp-3) var(--ok-sp-3) 0; }
 .ok .ok-top { display: flex; align-items: center; gap: var(--ok-sp-4); min-height: 3.5rem; }
 .ok .ok-top-grow { flex: 1; display: flex; justify-content: center; min-width: 0; }
-.ok .ok-sheet { flex: 1; min-width: 0; padding: var(--ok-sp-6) clamp(var(--ok-sp-4), 3vw, 2.25rem); border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-surface); box-shadow: var(--ok-shadow-1); }
+.ok .ok-sheet { container: ok-sheet / inline-size; flex: 1; min-width: 0; padding: var(--ok-sp-6) clamp(var(--ok-sp-4), 3vw, 2.25rem); border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-surface); box-shadow: var(--ok-shadow-1); }
 /* A panel (Inicio, Clientes, Piezas, Plan): no paper. Its cards sit on the ground, so no box holds another box. */
 .ok .ok-sheet.is-bare { padding: var(--ok-sp-5) clamp(var(--ok-sp-2), 2vw, var(--ok-sp-5)) var(--ok-sp-6); border-color: transparent; background: none; box-shadow: none; }
 .ok .ok-btn.ok-menu-btn { display: none; }
@@ -256,6 +256,11 @@
 .ok .ok-area > .ok-metrics > .ok-metric { padding-inline: var(--ok-sp-5); }
 .ok .ok-h2 + .ok-grid, .ok .ok-h2 + .ok-videos, .ok .ok-h2 + .ok-video, .ok .ok-h2 + .ok-card, .ok .ok-h2 + .ok-block { margin-top: var(--ok-sp-3); }
 .ok .ok-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 21.25rem); gap: var(--ok-sp-6) 2.25rem; }
+/* Two columns only where the sheet has room for both: with the rail open on a laptop the main column would be left
+   narrower than its tables (a client table cut at «Coste por lead»). Then one column, in the phone's order. */
+@container ok-sheet (max-width: 62rem) {
+  .ok .ok-cols { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ── 8. Metric and comparison ─────────────────────────────────────────── */
 /* Flex, not grid: a last metric alone on its row takes the whole row instead of leaving an empty cell. */
@@ -560,6 +565,12 @@
 /* ── States: loading, empty, failed, denied ───────────────────────────── */
 .ok .ok-skel { display: block; height: 0.75rem; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
 .ok .ok-skel.is-figure { width: 6rem; height: 1.75rem; }
+/* A list on its way (loadingRows in dom.js): two lines per row, a title and a longer, thinner line under it. The
+   first child is the text for screen readers, so the titles are the even children. */
+.ok .ok-loading { display: grid; gap: var(--ok-sp-2); padding-block: var(--ok-sp-1); }
+.ok .ok-loading > .ok-skel:nth-child(even) { width: 55%; height: 0.875rem; margin-top: var(--ok-sp-3); }
+.ok .ok-loading > .ok-skel:nth-child(2) { margin-top: 0; }
+.ok .ok-loading > .ok-skel:nth-child(odd) { width: 85%; height: 0.625rem; }
 /* Map of connections (Cómo se conecta): today's drawing in the frame's colours; the same graph in words on a narrow screen. */
 .ok .ok-map { margin: 0; }
 .ok .ok-map > figcaption { max-width: 44rem; margin-top: var(--ok-sp-3); }
