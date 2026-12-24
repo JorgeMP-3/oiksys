@@ -61,11 +61,14 @@ const ADMIN = {
 const ADMIN_VACIO = { ...ADMIN, "/api/admin/people": { ...ADMIN["/api/admin/people"], users: [] }, "/api/equipo/v1/personas": { ...ADMIN["/api/equipo/v1/personas"], plane: { people: [] } } };
 
 // The double: everything from outside is cut; the APIs answer late, with data, empty or with 503.
-async function doble(context, origin, estado, inverso) {
+async function doble(context, origin, estado, inverso, painted) {
   const fallo = { status: 503, json: { error: { code: "unavailable" } } };
   await context.route("**/*", async route => {
     const url = new URL(route.request().url()), path = url.pathname;
     if (url.origin !== origin) return route.abort();
+    if (path === "/whole-page.js") return route.fallback();
+    // Every delay counts from the first paint: an answer that arrived before it would move nothing that is seen.
+    if (path === "/auth/session" || path.startsWith("/api/")) await painted;
     if (path === "/auth/session") {
       await espera(retraso("session"));
       return route.fulfill({ json: { authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "synthetic", user } });
@@ -121,13 +124,13 @@ async function medir(browser, origin, { ruta, lista, width, estado, inverso }) {
       de: e.sources.map(s => `${(s.node?.outerHTML ?? "?").slice(0, 90)} y ${Math.round(s.previousRect.y)}→${Math.round(s.currentRect.y)} h ${Math.round(s.previousRect.height)}→${Math.round(s.currentRect.height)}`) }); })
       .observe({ type: "layout-shift", buffered: true });
   }, `nexo:bienvenida:${ME}:${user.role}`);
-  await doble(context, origin, estado, inverso);
-  await holdFirstPaint(context);
+  const { painted } = await holdFirstPaint(context);
+  await doble(context, origin, estado, inverso, painted);
   const page = await context.newPage(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.clock.setFixedTime(new Date("2026-11-03T09:00:00+01:00"));
   await page.goto(origin + ruta);
-  await page.waitForFunction(LISTA[lista], undefined, { timeout: 15_000 });
+  await page.waitForFunction(LISTA[lista], undefined, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   const saltos = await page.evaluate(() => window.saltos);

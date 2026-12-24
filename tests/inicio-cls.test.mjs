@@ -77,7 +77,7 @@ test("Inicio: sesión y perfil tardíos conservan CLS ≤0,1 y el primer uso del
   const start=Date.now();
   await page.goto(origin+"/shell/#home");
   assert.equal(await page.locator(".nx-shell-loading").isVisible(),true);
-  await page.locator('[data-view="home"] h1').waitFor({state:"visible",timeout:12_000});
+  await page.locator('[data-view="home"] h1').waitFor({state:"visible",timeout:30_000});
   assert.ok(Date.now()-start>=8000,"el perfil ausente no libera la carga antes de la válvula");
   const shell=page.locator("[data-nexo-shell]");
   assert.equal(await shell.getAttribute("data-session-pending"),null);

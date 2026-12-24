@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every test of OikSys with one command: pnpm test. Some parts: pnpm test portal kit.
 //
-//     start       the portal is built, the example company starts and its page answers
+//     start       the portal and the example tool are built, and start.test.mjs opens them in a real browser
 //     portal      tests/, with a real PostgreSQL when Docker is there
 //     connector   mcp/, inside its own image; its widgets, in a real browser
 //     kit         devkit/, creating and checking whole tools
@@ -35,7 +35,7 @@ if (!docker && parts.includes("connector"))
   stop("The connector's tests run inside Docker, and Docker does not answer.\nWithout it: pnpm test start portal kit example");
 const playwright = path.join(ROOT, "node_modules/playwright-core/index.mjs");
 if (!existsSync(playwright)) stop("The dependencies are not installed. Run: pnpm install --frozen-lockfile");
-if (parts.includes("portal") || parts.includes("connector")) {
+if (["start", "portal", "connector"].some(part => parts.includes(part))) {
   const { chromium } = await import(playwright);
   if (!existsSync(chromium.executablePath()))
     stop(`The browser of the tests is not installed. Run: pnpm exec playwright-core install ${process.platform === "linux" ? "--with-deps " : ""}chromium`);
@@ -88,9 +88,10 @@ const nodeTests = text => ({
 
 const HOW = {
   async start() {
-    if (!await run("start", "pnpm", ["build"])) return { passed: 0, failed: 1, skipped: [] };
-    const answered = await exampleAnswers();
-    return { passed: answered ? 1 : 0, failed: answered ? 0 : 1, skipped: [] };
+    const cwd = path.join(ROOT, "ejemplo");
+    const ok = await run("start", "pnpm", ["build"]) && await run("start", "pnpm", ["install", "--frozen-lockfile"], { cwd })
+      && await run("start", "pnpm", ["build"], { cwd }) && await run("start", "node", ["--test", "tools/start.test.mjs"]);
+    return { ok, ...nodeTests(readLog("start")) };
   },
   async portal() {
     const url = process.env.OIKSYS_TEST_PG_URL || (docker ? await startDatabase() : "");
@@ -113,30 +114,6 @@ const HOW = {
     return { ok, passed: count("passed"), failed: count("failed"), skipped: skipped ? [{ n: skipped, reason: "see test-results/example.log" }] : [] };
   },
 };
-
-/** `pnpm start` on a free port: the page of the example company answers, signed in. */
-async function exampleAnswers() {
-  const log = openSync(logOf("start"), "a");
-  running = spawn("pnpm", ["start"], { cwd: ROOT, env: { ...process.env, PORT: "0" }, stdio: ["ignore", log, log], detached: true });
-  const child = running;
-  let ended = false;
-  child.on("exit", () => { ended = true; });
-  try {
-    for (let i = 0; i < 240 && !ended; i++) {
-      const address = readLog("start").match(/^OikSys is ready: (http:\/\/\S+)/m)?.[1];
-      if (address) {
-        const page = await fetch(address, { signal: AbortSignal.timeout(10_000) }), text = await page.text();
-        appendFileSync(logOf("start"), `GET / → ${page.status}, ${text.length} characters\n`);
-        return page.status === 200 && /<title>[^<]*OikSys/.test(text);
-      }
-      await new Promise(done => setTimeout(done, 250));
-    }
-    return false;
-  } catch (error) { appendFileSync(logOf("start"), `${error}\n`); return false; } finally {
-    if (!ended) try { process.kill(-child.pid, "SIGTERM"); } catch { /* it had already ended */ }
-    closeSync(log); running = null;
-  }
-}
 
 mkdirSync(RESULTS, { recursive: true });
 const commit = output("git", ["describe", "--always", "--abbrev=7", "--dirty", "--exclude=*"]) ?? "unknown";

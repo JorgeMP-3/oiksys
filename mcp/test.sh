@@ -14,7 +14,8 @@ trap 'rm -rf "$out"' EXIT
 # ones just built are opened in it. Without one, only their data is tested, inside a container.
 if [ -n "${PROFILE_BROWSER_MODULE:-}" ]; then
   built=$(docker create "$tag")
-  docker cp -q "$built:/service/plane_mcp/widgets" "$out/widgets" && docker rm "$built" > /dev/null
+  trap 'docker rm -v "$built" > /dev/null; rm -rf "$out"' EXIT   # -v: the image declares a volume
+  docker cp -q "$built:/service/plane_mcp/widgets" "$out/widgets"
   WIDGET_HTML="$out/widgets/piezas.html" node --test "$root/mcp/web/widget-test.mjs" > "$out/web" 2>&1 &
 else
   docker run --rm --network none -v "$root:/src:ro" -w /src/mcp/web --entrypoint node \

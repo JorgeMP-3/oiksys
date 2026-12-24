@@ -94,7 +94,7 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 
 | Part | What it tests |
 |---|---|
-| `start` | The portal builds, the example company starts and its page answers |
+| `start` | The portal and the example tool are built, the example company starts and, in a real browser, its owner sees the home page and the tool with its clients |
 | `portal` | The server and the pages, many of them in a real browser |
 | `connector` | The connector, without network, and the views it shows inside a chat |
 | `kit` | The commands of the kit, and whole tools created, checked and built with it |

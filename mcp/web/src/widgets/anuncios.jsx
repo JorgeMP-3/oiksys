@@ -11,9 +11,10 @@ import './widget.css';
 
 const COLUMNAS = 5;
 // Figures never wrap. Below 420 px five columns do not fit: the verdict moves into the ad's cell, with its word, and
-// its column is hidden (from screen readers too, which hear it with the name). There the cells also have less margin,
-// and CPL, now the last column shown, closes the row.
-const CELDA = 'px-1.5 py-1.5 first:pl-2 last:pr-2 min-[420px]:px-2 min-[420px]:first:pl-3 min-[420px]:last:pr-3';
+// its column is hidden (from screen readers too, which hear it with the name). There the cells also have less margin and
+// smaller text, because the chat chooses the font and it may be a wide one, and CPL, now the last column shown, closes
+// the row.
+const CELDA = 'px-1 py-1.5 max-[419px]:text-s first:pl-2 last:pr-2 min-[420px]:px-2 min-[420px]:first:pl-3 min-[420px]:last:pr-3';
 const ULTIMA_ESTRECHA = 'max-[419px]:pr-2';
 const ANCHA = 'hidden min-[420px]:table-cell';
 

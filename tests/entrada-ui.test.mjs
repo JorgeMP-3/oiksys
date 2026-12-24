@@ -53,7 +53,7 @@ test("Front page: the animated entrance is short, can be skipped and is not in t
   await first.page.locator("[data-entrada-saltar]").waitFor({ state: "visible" });
   const enter = first.page.locator("[data-entrada-foco]");
   assert.equal(await enter.evaluate(a => { const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true, "nada tapa «Entrar»");
-  await first.page.waitForFunction(() => !("entrada" in document.documentElement.dataset), null, { timeout: 6000 });
+  await first.page.waitForFunction(() => !("entrada" in document.documentElement.dataset));
   const took = Date.now() - t0;
   t.diagnostic(`la entrada dura ${took} ms (con la carga)`);
   assert.ok(took < 5000, `dura ${took} ms`);
@@ -104,8 +104,10 @@ test("Front page: the animated entrance is short, can be skipped and is not in t
     await page.route(held, async route => { await gate.promise; await route.continue().catch(() => {}); });
     const t1 = Date.now();
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => !("entrada" in document.documentElement.dataset), null, { timeout: 5000 });
-    t.diagnostic(`${held} retenido: acaba en ${Date.now() - t1} ms`);
+    await page.waitForFunction(() => !("entrada" in document.documentElement.dataset));
+    const ended = Date.now() - t1;
+    t.diagnostic(`${held} retenido: acaba en ${ended} ms`);
+    assert.ok(ended < 5000, `${held} retenido: dura ${ended} ms`);
     // Without the font the headline takes another box (fallback font), but it is seen and nothing is left behind.
     const { styled, hidden } = await final(page);
     assert.deepEqual({ styled, hidden }, { styled: 0, hidden: 0 }, `${held}: titular visible y sin estilos`);

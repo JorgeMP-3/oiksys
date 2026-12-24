@@ -1,6 +1,5 @@
 // Widgets of pieces, ads and a client's results. The data is synthetic.
 // - Always: the normalization in datos.js, datos-anuncios.js and resultados.js, with node --test.
-// The host's font has a name: with whatever font a machine has by default, the widths would depend on the machine.
 // - With PROFILE_BROWSER_MODULE (Playwright from the synthetic environment) and WIDGET_HTML (the piezas.html built in
 //   the image; anuncios.html and resultados.html are looked for next to it): a synthetic host that does what the
 //   2026-01-26 spec asks (isolated iframe, default CSP, ui/initialize, tool-result, theme change). WIDGET_SHOTS, if it
@@ -64,7 +63,7 @@ test('datos: un correo o un UUID como nombre no se pinta', () => {
     assert.equal(visible(nombre), limpio, nombre);
   // A UUID the connector cut with «…» does not leave its start in sight either; a normal word that was cut does.
   for (const [nombre, limpio] of [[`Para … ${UUID.slice(0, 26)}…`, 'Para … …'], [`Anuncio ${UUID.slice(0, 8)}…`, 'Anuncio …'],
-                                  ['Formentor renting particular…', 'Formentor renting particular…']])
+                                  ['Ladera renting particular…', 'Ladera renting particular…']])
     assert.equal(visible(nombre), limpio, nombre);
   assert.equal(visible('Ana  Sintética'), 'Ana Sintética');
   assert.equal(visible('Revisar con luis@example.test'), 'Revisar con …');
@@ -86,20 +85,25 @@ test('datos: entradas raras no rompen la tabla', () => {
 
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'";
 
-function host(widget, tema, resultado) {
-  const html = widget.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${CSP}">`);
-  const datos = JSON.stringify({ html, tema, resultado }).replace(/</g, '\\u003c');
+// The fonts a chat gives. The default one of the machine, which can be of any width, and one that is always wider than
+// Arial by the same amount, so that the narrowest case does not depend on the machine.
+const FUENTES = ['system-ui, sans-serif', '"Ancha", sans-serif'];
+const ANCHA = '@font-face { font-family: "Ancha"; src: local("Liberation Sans"), local("Arial"); size-adjust: 110%; }';
+
+function host(widget, tema, resultado, fuente) {
+  const html = widget.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><style>${ANCHA}</style>`);
+  const datos = JSON.stringify({ html, tema, resultado, fuente }).replace(/</g, '\\u003c');
   return `<!doctype html><html><body style="margin:0;background:${tema === 'dark' ? '#262624' : '#f5f4ed'}">
 <iframe id="app" title="Widget" sandbox="allow-scripts" style="border:0;width:100%;height:40px"></iframe>
 <script>
-const { html, tema, resultado } = ${datos};
+const { html, tema, resultado, fuente } = ${datos};
 const marco = document.getElementById('app');
 window.registro = [];
 window.addEventListener('message', ({ source, data }) => {
   if (source !== marco.contentWindow) return;
   window.registro.push(data.method || 'respuesta');
   const enviar = m => marco.contentWindow.postMessage({ jsonrpc: '2.0', ...m }, '*');
-  if (data.method === 'ui/initialize') enviar({ id: data.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'host-sintetico', version: '1' }, hostCapabilities: {}, hostContext: { theme: tema, displayMode: 'inline', styles: { variables: { '--font-sans': 'Liberation Sans, Arial, sans-serif' } } } } });
+  if (data.method === 'ui/initialize') enviar({ id: data.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'host-sintetico', version: '1' }, hostCapabilities: {}, hostContext: { theme: tema, displayMode: 'inline', styles: { variables: { '--font-sans': fuente } } } } });
   if (data.method === 'ui/notifications/initialized') {
     enviar({ method: 'ui/notifications/tool-input', params: { arguments: { workspace_slug: 'demo' } } });
     enviar({ method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: '{}' }], structuredContent: resultado } });
@@ -122,19 +126,19 @@ async function abrirHost(t, { fichero, columnas } = PIEZAS) {
   const widget = (await readFile(join(dirname(construido), fichero), 'utf8')).replaceAll('__OIKSYS_MARCA__', 'Marca sintética');
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const caso = { tema: 'light', resultado };
+  const caso = { tema: 'light', resultado, fuente: FUENTES[0] };
   const server = createServer((req, res) => {
     if (req.url !== '/') return res.writeHead(404).end();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(host(widget, caso.tema, caso.resultado));
+    res.end(host(widget, caso.tema, caso.resultado, caso.fuente));
   });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => new Promise(done => { server.close(done); server.closeAllConnections(); }));
   const origen = `http://127.0.0.1:${server.address().port}/`;
 
   // Opens the host with a result and a theme, waits for the table and checks what every case shares.
-  return async function abrir({ tema, ancho, datos, espera, nombre }) {
-    Object.assign(caso, { tema, resultado: datos });
+  return async function abrir({ tema, ancho, datos, espera, nombre, fuente = FUENTES[0] }) {
+    Object.assign(caso, { tema, resultado: datos, fuente });
     const page = await browser.newPage({ viewport: { width: ancho, height: 700 } });
     const peticiones = [], avisos = [];
     page.on('request', r => { if (r.url() !== origen) peticiones.push(r.url()); });
@@ -219,7 +223,7 @@ test('widget: una última página vacía tampoco habla del proyecto entero', { s
 const muro = {
   schema: 'analysis.wall.v1', mode: 'ads', project_id: UUID, project_name: 'Norte Sintética', count: 9, next_cursor: 'signed-abc',
   results: [
-    { id: UUID, name: '08/10 CUPRA Formentor 203,52€ renting', client: 'Norte Sintética', status: 'ACTIVE',
+    { id: UUID, name: '08/10 Cendra Ladera 203,52€ renting', client: 'Norte Sintética', status: 'ACTIVE',
       spend: '1234.50', leads: 40, cpl: '30.86', cpl_change_pct: -12.5, verdict: 'good',
       effective_verdict: { class: 'good', source: 'jev', read_at: '2026-10-14T08:00:00Z' }, ai: { judgement: 'watch', action: 'Revisar' }, context: 0 },
     { id: UUID, name: `Vídeo VO para ana@example.test ${UUID}`, status: 'PAUSED', spend: '0.00', leads: 0, cpl: null, verdict: 'insufficient', context: 0 },
@@ -250,7 +254,7 @@ test('anuncios: gasto, leads, CPL y veredicto tal como vienen, con su moneda', (
   assert.equal(cliente, 'Norte Sintética');
   assert.equal(ventana, '1 oct 2026 – 14 oct 2026');
   assert.equal(hayMas, true);
-  assert.deepEqual(filas[0], { clave: 0, nombre: '08/10 CUPRA Formentor 203,52€ renting',
+  assert.deepEqual(filas[0], { clave: 0, nombre: '08/10 Cendra Ladera 203,52€ renting',
     grupos: [{ gasto: '1235 €', leads: '40', cpl: '30,86 €' }], veredicto: { nombre: 'Bien', tono: 'good' } });
   assert.deepEqual(filas[1].grupos, [{ gasto: '0 €', leads: '0', cpl: null }]);
   assert.deepEqual(filas[1].veredicto, { nombre: 'Sin datos', tono: 'neutral' });
@@ -289,7 +293,7 @@ test('anuncios: detail=true, páginas vacías y entradas raras', () => {
 test('widget anuncios: tabla accesible, tema del host, 360 px y sin red', { skip: sinNavegador }, async t => {
   const abrir = await abrirHost(t, ANUNCIOS);
   for (const [tema, ancho] of [['light', 640], ['dark', 640], ['light', 420], ['dark', 360]]) {
-    const { page, tabla, texto: crudo } = await abrir({ tema, ancho, datos: muro, espera: /CUPRA Formentor/, nombre: 'base' });
+    const { page, tabla, texto: crudo } = await abrir({ tema, ancho, datos: muro, espera: /Cendra Ladera/, nombre: 'base' });
     const texto = crudo.replaceAll('\u00a0', ' ');
     assert.equal(await tabla.locator('tbody tr').count(), 6);
     for (const visto of ['Anuncios · Norte Sintética', '1 oct 2026', '6 anuncios en esta página', '1235 €', '30,86 €',
@@ -307,8 +311,8 @@ test('widget anuncios: tabla accesible, tema del host, 360 px y sin red', { skip
 
 test('widget anuncios: un nombre de una sola palabra larga y cifras grandes no desbordan a 360 px', { skip: sinNavegador }, async t => {
   const abrir = await abrirHost(t, ANUNCIOS);
-  for (const tema of ['light', 'dark']) {
-    const { page, tabla, texto } = await abrir({ tema, ancho: 360, datos: muroLargo, espera: /Anuncio x+/, nombre: 'largo' });
+  for (const tema of ['light', 'dark']) for (const [n, fuente] of FUENTES.entries()) {
+    const { page, tabla, texto } = await abrir({ tema, ancho: 360, datos: muroLargo, espera: /Anuncio x+/, nombre: `largo-${n}`, fuente });
     for (const visto of ['123.456.789', '123.456', '99.999,99', '987.654.321', 'Sin datos', 'Sin lectura']) assert.ok(texto.includes(visto), visto);
     const salidas = await tabla.locator('td, td [data-slot="badge"]').evaluateAll(nodos => nodos.map(e => e.scrollWidth - e.clientWidth));
     assert.ok(Math.max(...salidas) <= 0, `contenido más ancho que su caja: ${salidas}`);
