@@ -86,7 +86,7 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   page.field = Object.assign(node("textarea"), { key: "field" });
   page.old = [Object.assign(node("p"), { hidden: true }), Object.assign(node("section"), { hidden: true })];
   page.when = { search: [Object.assign(node("li"), { hidden: true })], views: [Object.assign(node("li"), { hidden: true })] };
-  globalThis.document = { documentElement: html, body, querySelectorAll: (selector) => (selector === "[data-ok-old]" ? page.old : page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? []), addEventListener() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
+  const own = globalThis.document = { documentElement: html, body, querySelectorAll: (selector) => (selector === "[data-ok-old]" ? page.old : page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? []), addEventListener() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
     querySelector: (selector) => part(null, selector), get activeElement() { return page.active ?? body; } };
   globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   globalThis.addEventListener = (type, fn) => { page.window[type] = fn; };
@@ -106,7 +106,9 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
       request.answer = (status, json, headers = {}) => resolve({ ok: status >= 200 && status < 300, status, headers: { get: (name) => headers[name.toLowerCase()] ?? null }, json: async () => { await request.held; return json; } });
       request.fail = () => reject(new TypeError("network"));
       // `deaf` requests answer even after they were taken back, as a response already on its way would.
-      options.signal?.addEventListener("abort", () => { if (!request.deaf) reject(new DOMException("aborted", "AbortError")); });
+      // A page another one has replaced, or that the test has removed, is a closed tab: its reads never end. Without
+      // this, a read nobody answered ran out of time seconds later and painted over whatever page was there by then.
+      options.signal?.addEventListener("abort", () => { if (!request.deaf && globalThis.document === own) reject(new DOMException("aborted", "AbortError")); });
     });
     page.asked.push(request);
     return request.answered;
