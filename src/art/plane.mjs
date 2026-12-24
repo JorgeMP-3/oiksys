@@ -1,4 +1,4 @@
-// Illustration of Plane: the board of a campaign. The pointer takes «Piezas Tiguan» from «En curso» to «Hecho», it
+// Illustration of Plane: the board of a campaign. The pointer takes «Piezas Cumbre» from «En curso» to «Hecho», it
 // lands with its tick and the progress of the project goes up. Here everything is in its final place; the entrance
 // (public/art/plane.js) starts from before the drag.
 import { art, backdrop, dotsPattern, win, check, cursor, shadowFilter, shadow } from "./elements.mjs";
@@ -36,7 +36,7 @@ const task = (x, y, title, tag, who) => `<g class="pl-task">
 // The task that is dragged, already in «Hecho»: shadow on lifting it, border of selection and tick.
 const [hx, hy] = [COLS[2] + 6, slot(0)];
 const moved = `<g class="pl-drag"><rect class="pl-lift" x="${hx + 4}" y="${hy + 10}" width="${TW - 8}" height="${TH}" rx="9" filter="url(#art-plane-blur)"/>
-  <g class="pl-tilt">${task(hx, hy, "Piezas Tiguan", "Meta", "a")}<rect class="pl-sel" x="${hx - 0.5}" y="${hy - 0.5}" width="${TW + 1}" height="${TH + 1}" rx="7.5"/></g>
+  <g class="pl-tilt">${task(hx, hy, "Piezas Cumbre", "Meta", "a")}<rect class="pl-sel" x="${hx - 0.5}" y="${hy - 0.5}" width="${TW + 1}" height="${TH + 1}" rx="7.5"/></g>
   <circle class="pl-halo" cx="${hx + TW - 3}" cy="${hy + 3}" r="7.5"/>${check(hx + TW - 3, hy + 3, 7.5, "pl-ok")}</g>`;
 
 // Progress of the project: a ring that starts at the top (pathLength 100) and its percentage.
@@ -53,11 +53,11 @@ ${column(COLS[1], "En curso", "doing", count(COLS[1], "2", "3"))}
 <rect class="pl-drop" x="${COLS[2]}" y="${CY}" width="${CW}" height="230" rx="10"/>
 ${column(COLS[2], "Hecho", "done", count(COLS[2], "6", "5"))}
 <rect class="pl-slot" x="${hx}" y="${hy}" width="${TW}" height="${TH}" rx="7"/>
-${task(COLS[0] + 6, slot(0), "Briefing T-Roc", "Diseño", "b")}
+${task(COLS[0] + 6, slot(0), "Briefing Risco", "Diseño", "b")}
 ${task(COLS[0] + 6, slot(1), "Copys de Meta", "Meta", "c")}
-${task(COLS[0] + 6, slot(2), "Landing Ibiza", "Web", "a")}
+${task(COLS[0] + 6, slot(2), "Landing Arce", "Web", "a")}
 <g class="pl-doing">${task(COLS[1] + 6, slot(0), "Vídeo 15 s", "Vídeo", "c")}${task(COLS[1] + 6, slot(1), "Informe octubre", "Informe", "b")}</g>
-<g class="pl-done">${task(hx, slot(1), "Fotos Formentor", "Diseño", "b")}${task(hx, slot(2), "Plan de medios", "Informe", "c")}</g>
+<g class="pl-done">${task(hx, slot(1), "Fotos Ladera", "Diseño", "b")}${task(hx, slot(2), "Plan de medios", "Informe", "c")}</g>
 ${moved}
 <g class="pl-cursor"><g class="pl-hover">${cursor(hx + 64, hy + 29)}</g></g>`;
 

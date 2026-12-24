@@ -365,10 +365,10 @@ def test_bounded_arguments_reject_bad_paths_and_silent_filters(client, native, n
 def test_analysis_signed_cursor_and_filters_round_trip(client, native):
     token = _tokens(client, _register(client), "person-a")["access_token"]
     cursor = "signed-" + "a" * 300
-    _call(client, token, "list_analysis_ads", {**BASE, "limit": 7, "cursor": cursor, "filters": {"search": "Fiat"}})
+    _call(client, token, "list_analysis_ads", {**BASE, "limit": 7, "cursor": cursor, "filters": {"search": "Galdana"}})
     assert native["calls"][-1].url.params["cursor"] == cursor
     assert native["calls"][-1].url.params["limit"] == "7"
-    assert native["calls"][-1].url.params["search"] == "Fiat"
+    assert native["calls"][-1].url.params["search"] == "Galdana"
 
 
 def test_analysis_continuation_cursor_survives_compaction_and_can_be_followed(client, native):

@@ -36,7 +36,7 @@ const body = `${backdrop("correo", { dots: true })}
 <text class="a-text a-text-xs co-count" x="102" y="99" text-anchor="end">1</text>
 
 <g class="co-list"><rect class="co-picked" x="113" y="55" width="210" height="44"/>
-  ${row(55, { initials: "LG", name: "Laura Gil", subject: "Oferta del Tiguan", time: "9:41" })}
+  ${row(55, { initials: "LG", name: "Laura Gil", subject: "Oferta del Cumbre", time: "9:41" })}
   ${row(99, { widths: [64, 104] })}${row(143, { widths: [78, 92] })}${row(187, { widths: [56, 112] })}${row(231, { widths: [70, 84] })}</g>
 
 <g class="co-rules">
@@ -48,7 +48,7 @@ const body = `${backdrop("correo", { dots: true })}
 <g class="co-draft">
   <rect class="a-surface a-edge" x="228" y="106" width="228" height="166" rx="12" ${shadow}/>
   <circle class="a-surface a-edge" cx="247" cy="121" r="9"/>${spark(247, 121, 5)}
-  <text class="a-text a-text-sm" x="262" y="125">Re: Oferta del Tiguan</text>
+  <text class="a-text a-text-sm" x="262" y="125">Re: Oferta del Cumbre</text>
   <path class="co-split" d="M228 136H456M240 160H444"/>
   <text class="a-text a-text-xs a-muted" x="240" y="152">Para</text><text class="a-text a-text-sm" x="266" y="152">Laura Gil</text>
   <g class="co-lines">${bar(240, 172, 186, "a-fill-line co-ink-line")}${bar(240, 184, 168, "a-fill-line co-ink-line")}${bar(240, 196, 110, "a-fill-line co-ink-line")}</g>

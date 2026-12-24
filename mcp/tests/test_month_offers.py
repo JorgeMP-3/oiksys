@@ -33,7 +33,7 @@ def access(client):
 @pytest.fixture
 def native(monkeypatch, simulated_plane):
     original = plane.transport.handler
-    sheet = dict(offer_type='vn', data={'brand': 'VW'}, provenance={'brand': {**MANUAL, 'status': 'doubt'}}, revision=1)
+    sheet = dict(offer_type='vn', data={'brand': 'Aldora'}, provenance={'brand': {**MANUAL, 'status': 'doubt'}}, revision=1)
     state = dict(sheets={I: copy.deepcopy(sheet), A: copy.deepcopy(sheet)}, writes=[], previews=0, denied=set(), timeout=set())
 
     def respond(request):
@@ -117,7 +117,7 @@ def test_preview_lists_denied_native_values_and_only_claim_no_actions(client, ac
     assert 'work' in error(client, access, confirm_token=preview['confirm_token'])
 
 
-@pytest.mark.parametrize('changes', [dict(work_item_ids=[I]), dict(fields={'brand': 'Audi'}, provenance={'brand': MANUAL}, confirm_fields=[]),
+@pytest.mark.parametrize('changes', [dict(work_item_ids=[I]), dict(fields={'brand': 'Fenora'}, provenance={'brand': MANUAL}, confirm_fields=[]),
     dict(request_id='66666666-6666-4666-8666-666666666666')])
 def test_confirmation_binds_inputs_and_connection(client, access, native, changes):
     preview = call(client, access)

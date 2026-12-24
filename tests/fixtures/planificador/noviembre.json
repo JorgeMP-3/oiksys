@@ -84,7 +84,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000007",
     "key": "PRUEBAH-412",
-    "name": "VN Polo R-Line 239 € noviembre 26",
+    "name": "VN Lumen Sport 239 € noviembre 26",
     "href": "/ejemplo/browse/PRUEBAH-412/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -97,9 +97,9 @@
    "order_type": "clone",
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "Polo",
-    "trim": "R-Line"
+    "brand": "Aldora",
+    "model": "Lumen",
+    "trim": "Sport"
    },
    "offer": {
     "state": "available",
@@ -145,7 +145,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000008",
     "key": "PRUEBAH-415",
-    "name": "VN T-Roc Style 289 € noviembre 26",
+    "name": "VN Risco Style 289 € noviembre 26",
     "href": "/ejemplo/browse/PRUEBAH-415/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -158,8 +158,8 @@
    "order_type": "new_campaign",
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "T-Roc",
+    "brand": "Aldora",
+    "model": "Risco",
     "trim": "Style"
    },
    "offer": {
@@ -185,7 +185,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000009",
     "key": "PRUEBAH-418",
-    "name": "VO Golf seminuevos noviembre 26",
+    "name": "VO Faro seminuevos noviembre 26",
     "href": "/ejemplo/browse/PRUEBAH-418/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -198,8 +198,8 @@
    "order_type": "modify_price",
    "vn_vo": "vo",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "Golf",
+    "brand": "Aldora",
+    "model": "Faro",
     "trim": null
    },
    "offer": {
@@ -242,7 +242,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000011",
     "key": "CARH-210",
-    "name": "VN Polo Life noviembre 26",
+    "name": "VN Lumen Life noviembre 26",
     "href": "/ejemplo/browse/CARH-210/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a2",
@@ -255,8 +255,8 @@
    "order_type": "clone",
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "Polo",
+    "brand": "Aldora",
+    "model": "Lumen",
     "trim": "Life"
    },
    "offer": {
@@ -283,7 +283,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000012",
     "key": "CARH-214",
-    "name": "Vídeo Ibiza FR noviembre 26",
+    "name": "Vídeo Arce Plus noviembre 26",
     "href": "/ejemplo/browse/CARH-214/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a2",
@@ -296,8 +296,8 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "SEAT",
-    "model": "Ibiza",
+    "brand": "Brumela",
+    "model": "Arce",
     "trim": "FR"
    },
    "offer": {
@@ -350,7 +350,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000015",
     "key": "PRUEBAH-377",
-    "name": "VN Polo R-Line 239 € octubre 26",
+    "name": "VN Lumen Sport 239 € octubre 26",
     "href": "/ejemplo/browse/PRUEBAH-377/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -363,9 +363,9 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "Polo",
-    "trim": "R-Line"
+    "brand": "Aldora",
+    "model": "Lumen",
+    "trim": "Sport"
    },
    "offer": {
     "state": "available",
@@ -411,7 +411,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000016",
     "key": "PRUEBAH-380",
-    "name": "VN Polo Match 229 € octubre 26",
+    "name": "VN Lumen Match 229 € octubre 26",
     "href": "/ejemplo/browse/PRUEBAH-380/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -424,8 +424,8 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "Polo",
+    "brand": "Aldora",
+    "model": "Lumen",
     "trim": "Match"
    },
    "offer": {
@@ -468,7 +468,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000017",
     "key": "PRUEBAH-383",
-    "name": "VN Tiguan eHybrid octubre 26",
+    "name": "VN Cumbre Híbrido octubre 26",
     "href": "/ejemplo/browse/PRUEBAH-383/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -481,9 +481,9 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "Tiguan",
-    "trim": "eHybrid"
+    "brand": "Aldora",
+    "model": "Cumbre",
+    "trim": "Híbrido"
    },
    "offer": {
     "state": "available",
@@ -525,7 +525,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000018",
     "key": "BRISA-90",
-    "name": "VN Ibiza Style octubre 26",
+    "name": "VN Arce Style octubre 26",
     "href": "/ejemplo/browse/BRISA-90/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a3",
@@ -538,8 +538,8 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "SEAT",
-    "model": "Ibiza",
+    "brand": "Brumela",
+    "model": "Arce",
     "trim": "Style"
    },
    "offer": {
@@ -582,7 +582,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000020",
     "key": "CARH-188",
-    "name": "VN Polo Life octubre 26",
+    "name": "VN Lumen Life octubre 26",
     "href": "/ejemplo/browse/CARH-188/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a2",
@@ -595,8 +595,8 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Volkswagen",
-    "model": "Polo",
+    "brand": "Aldora",
+    "model": "Lumen",
     "trim": "Life"
    },
    "offer": {

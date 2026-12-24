@@ -15,18 +15,18 @@ export function azar(semilla) {
 }
 const elige = (semilla, lista) => lista[Math.floor(azar(semilla) * lista.length)];
 
-const MARCAS = {
-  toyota: "Toyota", lexus: "Lexus", kia: "Kia", renault: "Renault", dacia: "Dacia", ford: "Ford",
+export const MARCAS = {
+  "marca-a": "Marca A", "marca-b": "Marca B", "marca-c": "Marca C", "marca-d": "Marca D", "marca-e": "Marca E", "marca-f": "Marca F",
 };
 const ACTIVIDADES = { vn: "VN", vo: "VO", posventa: "Posventa" };
 const MODELOS = ["Modelo A", "Modelo B", "Modelo C", "Furgoneta D", "SUV E"];
 const OFERTAS = ["Oferta del mes", "Financiación", "Revisión", "Stock", "Evento"];
 
 const CLIENTES_BASE = [
-  { alias: "norte", nombre: "Concesionario Ejemplo Norte (sintético)", modo: "ads", marcas: ["toyota", "lexus"], cl: "01", fuentes: [{ completa: true }] },
-  { alias: "sur", nombre: "Motor Ficticio Sur (sintético)", modo: "ads", marcas: ["kia"], cl: "02", fuentes: [{ completa: true }, { completa: false }] },
-  { alias: "levante", nombre: "Automoción Demo Levante (sintético)", modo: "ads", marcas: ["renault", "dacia"], cl: null, fuentes: [], empty_totals: true },
-  { alias: "centro", nombre: "Garaje Prueba Centro (sintético)", modo: "shadow", marcas: ["ford"], cl: "04", fuentes: [] },
+  { alias: "norte", nombre: "Concesionario Ejemplo Norte (sintético)", modo: "ads", marcas: ["marca-a", "marca-b"], cl: "01", fuentes: [{ completa: true }] },
+  { alias: "sur", nombre: "Motor Ficticio Sur (sintético)", modo: "ads", marcas: ["marca-c"], cl: "02", fuentes: [{ completa: true }, { completa: false }] },
+  { alias: "levante", nombre: "Automoción Demo Levante (sintético)", modo: "ads", marcas: ["marca-d", "marca-e"], cl: null, fuentes: [], empty_totals: true },
+  { alias: "centro", nombre: "Garaje Prueba Centro (sintético)", modo: "shadow", marcas: ["marca-f"], cl: "04", fuentes: [] },
 ];
 
 const uuid = (prefijo, n) => `00000000-0000-4000-8000-${prefijo}${String(n).padStart(12 - prefijo.length, "0")}`;

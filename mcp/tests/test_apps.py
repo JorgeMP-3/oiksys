@@ -161,23 +161,23 @@ def _wall_row(name):
 
 
 def test_the_wall_result_is_unchanged_by_the_widget(client, native):
-    result = _wall(client, native, [_wall_row('08/10 CUPRA Formentor')])
+    result = _wall(client, native, [_wall_row('08/10 Cendra Ladera')])
     assert not result.get('isError') and 'ui' not in (result.get('_meta') or {})
     assert [block['type'] for block in result['content']] == ['text']
     assert json.loads(result['content'][0]['text']) == result['structuredContent']
     row, = result['structuredContent']['results']
-    assert (row['name'], row['spend'], row['leads'], row['cpl'], row['verdict']) == ('08/10 CUPRA Formentor', '1234.50', 40, '30.86', 'good')
+    assert (row['name'], row['spend'], row['leads'], row['cpl'], row['verdict']) == ('08/10 Cendra Ladera', '1234.50', 40, '30.86', 'good')
 
 
 @pytest.mark.skipif(not (NODE and DATOS_ANUNCIOS.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
 def test_ads_widget_paints_the_wall_figures_and_never_an_email_or_uuid(client, native):
     hidden = str(uuid4())
-    structured = _wall(client, native, [_wall_row('08/10 CUPRA Formentor'), _wall_row(f'Para ana@example.test {hidden}'),
+    structured = _wall(client, native, [_wall_row('08/10 Cendra Ladera'), _wall_row(f'Para ana@example.test {hidden}'),
                                         _wall_row(hidden.upper())])['structuredContent']
     assert structured['results'][1]['name'].startswith('Para ana@example.test')
     shown = _node(DATOS_ANUNCIOS, 'anuncios', structured).replace('\u00a0', ' ')
     painted = json.loads(shown)
-    assert [row['nombre'] for row in painted['filas']] == ['08/10 CUPRA Formentor', 'Para … …', 'Sin nombre']
+    assert [row['nombre'] for row in painted['filas']] == ['08/10 Cendra Ladera', 'Para … …', 'Sin nombre']
     assert painted['filas'][0]['grupos'] == [{'gasto': '1235 €', 'leads': '40', 'cpl': '30,86 €'}]
     assert painted['filas'][0]['veredicto'] == {'nombre': 'Bien', 'tono': 'good'}
     assert (painted['cliente'], painted['ventana'], painted['hayMas']) == ('Norte Sintética', '1 oct 2026 – 14 oct 2026', False)

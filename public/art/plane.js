@@ -1,4 +1,4 @@
-// Animation of the illustration of Plane (src/art/plane.mjs). The pointer picks up «Piezas Tiguan» in «En curso», lifts
+// Animation of the illustration of Plane (src/art/plane.mjs). The pointer picks up «Piezas Cumbre» in «En curso», lifts
 // it and takes it to «Hecho»; the columns make room for it, it is dropped, the tick arrives and the counters and the
 // progress change. Only from/fromTo towards the still drawing: if a property is animated twice, the second one is not
 // painted when it is created (immediateRender: false).

@@ -14,7 +14,7 @@ from test_offers import access, offer_plane, BASE, PATH, call, error, levels
 @pytest.fixture
 def importing(offer_plane, monkeypatch):
     original = plane.transport.handler
-    offer_plane['description'] = 'Marca: Volkswagen\nCuota: 252,10 €/mes'
+    offer_plane['description'] = 'Marca: Aldora\nCuota: 242,21 €/mes'
     offer_plane['import_failure'] = None
 
     def respond(request):
@@ -27,7 +27,7 @@ def importing(offer_plane, monkeypatch):
         if body.get('expected_description_hash', fingerprint) != fingerprint:
             return httpx.Response(409, json={'error': {'code': 'description_conflict'}})
         sheet = offer_plane['sheet']
-        data = {key: value for key, value in {'brand': 'Volkswagen', 'monthly_payment': '252.10'}.items()
+        data = {key: value for key, value in {'brand': 'Aldora', 'monthly_payment': '242.21'}.items()
                 if key not in sheet['data'] or key in body.get('overwrite', [])}
         sources = {key: {'source': 'manual', 'status': 'doubt', 'note': 'Importado de la descripción: «línea»'} for key in data}
         merged = {**sheet['data'], **data}
@@ -68,7 +68,7 @@ def test_preview_is_read_only_shows_native_doubts_and_never_imports_protected_fi
     levels(access, 'read')
     before = copy.deepcopy(importing['sheet'])
     value = preview(client, access)
-    assert value['data'] == {'brand': 'Volkswagen'} and value['skipped'] == ['monthly_payment']
+    assert value['data'] == {'brand': 'Aldora'} and value['skipped'] == ['monthly_payment']
     assert value['provenance']['brand']['status'] == 'doubt'
     assert value['unparsed'][0]['line'] == 'TIN: ilegible' and value['ignored'][0]['line'] == 'Vendedor: nadie'
     assert importing['sheet'] == before and not value['applied']
@@ -84,7 +84,7 @@ def test_apply_records_action_and_undo_restores_values_sources_at_expected_revis
     value = preview(client, access, overwrite=['monthly_payment'])
     saved = apply(client, access, value, overwrite=['monthly_payment'])
     assert saved['applied'] and saved['action_id'] and saved['undoable']
-    assert saved['result']['data']['brand'] == 'Volkswagen' and saved['result']['revision'] == 2
+    assert saved['result']['data']['brand'] == 'Aldora' and saved['result']['revision'] == 2
     assert saved['result']['provenance']['monthly_payment']['status'] == 'doubt'
     assert _call(client, access, 'undo_change', {'action_id': saved['action_id']})['status'] == 'undone'
     assert importing['sheet']['data'] == before['data'] and importing['sheet']['provenance'] == before['provenance']
@@ -126,7 +126,7 @@ def test_lost_import_reply_remains_pending_without_retrying_committed_write(clie
     importing['import_failure'] = 'timeout'
     error(client, access, 'import_offer_from_description', {**BASE, 'apply': True,
         'expected_revision': value['revision'], 'expected_description_hash': value['description_hash']})
-    assert importing['sheet']['revision'] == 2 and importing['sheet']['data']['brand'] == 'Volkswagen'
+    assert importing['sheet']['revision'] == 2 and importing['sheet']['data']['brand'] == 'Aldora'
     assert _call(client, access, 'list_my_changes')['changes'][0]['status'] == 'pending'
     assert len([r for r in importing['requests'] if r.method == 'POST']) == 2  # preview + one apply
 

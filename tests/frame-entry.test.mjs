@@ -596,12 +596,12 @@ test("the report: why it could not be read and how its rows are named", () => {
   for (const error of [{ status: 409 }, { status: 409, code: "conflict" }, { status: 503 }, new TypeError("fetch failed"), undefined]) assert.equal(reportFailure(error), "down");
   const labels = { noBrand: "Sin marca", noVehicle: "Sin clasificar", noModel: "Sin modelo" };
   const total = { current: 10, previous: 8 }, web = { current: 6, previous: 5 }, meta = { current: 4, previous: 3 };
-  const rows = reportRows({ table: { rows: [{ brand: "Kia", vehicle: "Nuevo", channels: { total, web }, meta }, { brand: null, vehicle: null, channels: { total } }] },
-    models: { rows: [{ brand: "Kia", model: null, vehicle: "Nuevo", channels: { total } }] } }, labels);
-  assert.deepEqual(rows.brands, [{ label: "Kia · Nuevo", comparison: total }, { label: "Sin marca · Sin clasificar", comparison: total }]);
+  const rows = reportRows({ table: { rows: [{ brand: "Eluna", vehicle: "Nuevo", channels: { total, web }, meta }, { brand: null, vehicle: null, channels: { total } }] },
+    models: { rows: [{ brand: "Eluna", model: null, vehicle: "Nuevo", channels: { total } }] } }, labels);
+  assert.deepEqual(rows.brands, [{ label: "Eluna · Nuevo", comparison: total }, { label: "Sin marca · Sin clasificar", comparison: total }]);
   // The total is not repeated as a channel, and Meta goes with the channels of its row.
-  assert.deepEqual(rows.channels, [{ label: "Kia · Nuevo · web", comparison: web }, { label: "Kia · Nuevo · Meta", comparison: meta }]);
-  assert.deepEqual(rows.models, [{ label: "Kia · Sin modelo · Nuevo", comparison: total }]);
+  assert.deepEqual(rows.channels, [{ label: "Eluna · Nuevo · web", comparison: web }, { label: "Eluna · Nuevo · Meta", comparison: meta }]);
+  assert.deepEqual(rows.models, [{ label: "Eluna · Sin modelo · Nuevo", comparison: total }]);
   // A reading with no table does not break the page.
   for (const segment of [undefined, {}, { table: {} }, { table: { rows: "x" }, models: { rows: null } }]) assert.deepEqual(reportRows(segment, labels), { brands: [], channels: [], models: [] });
 });
@@ -686,9 +686,9 @@ test("the lists of a department: what is missing is not empty, and each row says
   for (const [status, kind] of [[401, "ended"], [403, "denied"], [500, "down"], [undefined, "down"]]) assert.equal(sectionFailure({ status }), kind);
 
   const labels = ES.dept.labels, link = (href) => (typeof href === "string" && href.startsWith("/demo/") ? "https://plane.example" + href : null);
-  const piece = rowOf("ready", { work_item: { name: "VN Polo", href: "/demo/browse/A-1/" }, project: { identifier: "PRU" }, due_date: "2026-11-14", phase: "producing", kind: "video",
+  const piece = rowOf("ready", { work_item: { name: "VN Lumen", href: "/demo/browse/A-1/" }, project: { identifier: "PRU" }, due_date: "2026-11-14", phase: "producing", kind: "video",
     assignees: [{ display_name: "Ana" }, { display_name: "Bea" }], reviewers: [{ display_name: "Carlos" }], delivery: { href: "/demo/browse/A-1/entrega" } }, link, labels);
-  assert.equal(piece.name, "VN Polo");
+  assert.equal(piece.name, "VN Lumen");
   assert.equal(piece.href, "https://plane.example/demo/browse/A-1/");
   assert.equal(piece.date.iso, "2026-11-14");
   assert.deepEqual(piece.facts, ["PRU", "En producción", "Vídeo", "Ana, Bea", "Revisan: Carlos"]);
@@ -714,12 +714,12 @@ test("the lists of a department: what is missing is not empty, and each row says
   assert.deepEqual(rowOf("alerts", { ad: { name: "Anuncio 1" }, value: null }, link, labels).facts, ["Sin lectura"]);
 
   // An offer with active ads: its state, until when it was valid, how many ads and which.
-  const offer = rowOf("offer_alerts", { work_item: { name: "Oferta Golf" }, state: "vencida", valid_until: "2026-10-31", active_ads: 1, ads: [{ name: "Golf A", href: "/demo/x" }, { href: "//evil" }] }, link, labels).offer;
+  const offer = rowOf("offer_alerts", { work_item: { name: "Oferta Faro" }, state: "vencida", valid_until: "2026-10-31", active_ads: 1, ads: [{ name: "Faro A", href: "/demo/x" }, { href: "//evil" }] }, link, labels).offer;
   assert.equal(offer.state, "Oferta vencida");
   assert.equal(offer.until.iso, "2026-10-31");
   assert.match(offer.until.text, /^Válida hasta 31 oct/);
   assert.equal(offer.ads, "1 anuncio activo");
-  assert.deepEqual(offer.links, [{ name: "Golf A", href: "https://plane.example/demo/x" }, { name: "Anuncio", href: null }]);
+  assert.deepEqual(offer.links, [{ name: "Faro A", href: "https://plane.example/demo/x" }, { name: "Anuncio", href: null }]);
   const unknown = rowOf("offer_alerts", { state: "otra", active_ads: -1 }, link, labels).offer;
   assert.deepEqual([unknown.state, unknown.until, unknown.ads, unknown.links], ["Validez no disponible", null, "Anuncios activos: sin lectura", []]);
 });

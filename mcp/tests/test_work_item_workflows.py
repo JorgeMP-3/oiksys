@@ -28,12 +28,12 @@ def test_filter_work_items_uses_scoped_server_filter_and_preserves_cursor(fake, 
 def test_search_identifier_does_not_match_the_same_sequence_in_another_project(fake, monkeypatch):
     work_items.register(fake.registry, fake.bridge)
     def respond(request):
-        assert request.url.path == "/api/v1/workspaces/demo/work-items/JRV-1/"
-        return httpx.Response(200, json={"id": I, "project": P, "sequence_id": 1, "name": "JRV item"})
+        assert request.url.path == "/api/v1/workspaces/demo/work-items/MEJ-1/"
+        return httpx.Response(200, json={"id": I, "project": P, "sequence_id": 1, "name": "MEJ item"})
     monkeypatch.setattr(plane, "transport", httpx.MockTransport(respond))
-    result = invoke(fake, "search_work_items", workspace_slug="demo", query="JRV-1")
+    result = invoke(fake, "search_work_items", workspace_slug="demo", query="MEJ-1")
     assert [row["id"] for row in result["results"]] == [I]
-    wrong_project = invoke(fake, "search_work_items", workspace_slug="demo", query="JRV-1", project_id=E)
+    wrong_project = invoke(fake, "search_work_items", workspace_slug="demo", query="MEJ-1", project_id=E)
     assert wrong_project["results"] == []
 
 

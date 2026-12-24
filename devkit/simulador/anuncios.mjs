@@ -1,6 +1,6 @@
 // The Anuncios routes that are in the catalogue, in the shape of their contracts (oiksys-ads.v1 and
 // oiksys-ads.encargos.v1) and with synthetic data. What is not in the catalogue answers 404, as if it did not exist.
-import { CLIENTES, MAX_DIAS_CUSTOM, PERIODOS, grupo, hoyEn, periodo, resultadosFuente, sumarDias } from "./datos.mjs";
+import { CLIENTES, MARCAS, MAX_DIAS_CUSTOM, PERIODOS, grupo, hoyEn, periodo, resultadosFuente, sumarDias } from "./datos.mjs";
 
 const CL = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -83,7 +83,7 @@ function anuncioWire(c, a, g, cohorte, ahora) {
     creative: { format: "single", image_count: 1, images: [] },
     business_line: {
       status: "recognized", key: `${a.marca}:${a.actividad}`,
-      brand: { key: a.marca, name: a.marca[0].toUpperCase() + a.marca.slice(1) },
+      brand: { key: a.marca, name: MARCAS[a.marca] },
       activity: { key: a.actividad, name: a.actividad === "posventa" ? "Posventa" : a.actividad.toUpperCase() },
     },
     thumbnail: null,

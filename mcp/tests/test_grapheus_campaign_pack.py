@@ -14,7 +14,7 @@ OFFER = f"/api/v1/workspaces/synthetic/projects/{BASE['project_id']}/work-items/
 
 
 def sheet():
-    return {'schema_version': 'offer-sheet.v1', 'data': {'monthly_payment': '252.10'}, 'provenance': {},
+    return {'schema_version': 'offer-sheet.v1', 'data': {'monthly_payment': '242.21'}, 'provenance': {},
             'offer_type': 'vn', 'calculations': {'derived': {}}, 'revision': 1}
 
 
@@ -27,9 +27,9 @@ def native_legal(text=None):
 
 @pytest.mark.parametrize('mismatch', [False, True])
 def test_provided_legal_pack_and_both_reads_preserve_exact_literal_and_same_revision(client, native, mismatch):
-    text = '  TAE: 10,85 %. CO₂ Škoda ‑ condiciones “literales”.  '
+    text = '  TAE: 9,10 %. CO₂ Šimora ‑ condiciones “literales”.  '
     checks = [{'code': 'provided_legal_mismatch', 'field': 'tae_pct', 'declared': '9.95',
-               'calculated': '10.85', 'against': 'calculated'}] if mismatch else []
+               'calculated': '9.10', 'against': 'calculated'}] if mismatch else []
     native['routes'][('GET', PACK)] = {'schema_version': 'grapheus-campaign-pack.v1'}
     native['routes'][('GET', OFFER)] = {**sheet(), 'revision': 7, 'data': {'provided_legal': text},
         'provenance': {'provided_legal': {'source': 'attachment', 'status': 'confirmed'}},
@@ -60,7 +60,7 @@ def test_pack_reuses_offer_read_and_preserves_literal_legal_and_absence(client, 
     result = _call(client, token, 'get_grapheus_campaign_pack', ITEM_BASE)
     assert result['schema_version'] == 'grapheus-campaign-pack.v1'
     offer = result['offer']
-    assert offer['fields']['monthly_payment']['display'] == '252,10 €/mes'
+    assert offer['fields']['monthly_payment']['display'] == '242,21 €/mes'
     assert offer['legal'] == legal_text
     assert offer['legal_status'] == ('generado' if legal_text else 'sin_plantilla')
     assert offer['headline'] == native_legal(legal_text)['headline']
@@ -78,8 +78,8 @@ def test_pack_inherits_the_offer_retry_and_never_returns_a_mixed_pair(client, na
     import httpx
     from plane_mcp import plane
     native['routes'][('GET', PACK)] = {'schema_version': 'grapheus-campaign-pack.v1'}
-    native['routes'][('GET', OFFER)] = {**sheet(), 'data': {'model': 'T-Roc'}}
-    native['routes'][('GET', OFFER + 'legal/')] = native_legal('Legal del T-Roc.')
+    native['routes'][('GET', OFFER)] = {**sheet(), 'data': {'model': 'Risco'}}
+    native['routes'][('GET', OFFER + 'legal/')] = native_legal('Legal del Risco.')
     original = plane.transport.handler
     legal_reads = 0
     def respond(request):
@@ -88,20 +88,20 @@ def test_pack_inherits_the_offer_retry_and_never_returns_a_mixed_pair(client, na
             legal_reads += 1
             if legal_reads <= changes:
                 revision = legal_reads + 1
-                native['routes'][('GET', OFFER)] = {**sheet(), 'revision': revision, 'data': {'model': 'Golf'}}
-                native['routes'][('GET', OFFER + 'legal/')] = {**native_legal('Legal del Golf.'), 'offer_revision': revision}
+                native['routes'][('GET', OFFER)] = {**sheet(), 'revision': revision, 'data': {'model': 'Faro'}}
+                native['routes'][('GET', OFFER + 'legal/')] = {**native_legal('Legal del Faro.'), 'offer_revision': revision}
         return original(request)
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(respond))
     token = _tokens(client, _register(client), 'person-a')['access_token']
     if changes == 1:
         result = _call(client, token, 'get_grapheus_campaign_pack', ITEM_BASE)
-        assert result['offer']['data']['model'] == 'Golf'
-        assert result['offer']['legal'] == 'Legal del Golf.'
+        assert result['offer']['data']['model'] == 'Faro'
+        assert result['offer']['legal'] == 'Legal del Faro.'
         assert result['offer']['revision'] == result['offer_ref']['revision'] == 2
     else:
         result = _rpc(client, token, 'tools/call', {'name': 'get_grapheus_campaign_pack', 'arguments': ITEM_BASE}).json()['result']
         assert result['isError'] and 'offer_changed_during_read' in json.dumps(result)
-        assert 'Legal del Golf.' not in json.dumps(result)
+        assert 'Legal del Faro.' not in json.dumps(result)
     assert legal_reads == 2
 
 

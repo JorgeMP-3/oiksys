@@ -4,11 +4,11 @@ The portal a company works from, a connector for AI agents and a kit to build to
 
 ## Language
 
-Decided by Jorge, the owner, on 2026-12-23.
+Decided by the owner on 2026-12-23.
 
 - **Everything about developing OikSys is in English:** code, names, comments, commits, branches, issues, pull requests, tests and documentation.
 - **Text people read on screen is in Spanish**, kept in the page's string files, never inside the logic.
-- **Talk to Jorge in Spanish.**
+- **Talk to the owner in Spanish.**
 - Pieces coming from `oiksys-app`, the previous repository, move to English when they come in. Do not rename technical identifiers that other pieces depend on (`nexo-…`): those are contracts.
 
 ## What cannot fail

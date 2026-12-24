@@ -16,10 +16,10 @@ def test_one_personal_read_preserves_policy_partial_states_and_versioned_descrip
         availability=dict(numeric='partial',visual='partial'),unresolved=dict(count=3,href='/settings/'),more=True)
     native['routes'][('GET',PATH)] = value
     token = _tokens(client,_register(client),'person-a')['access_token']
-    assert _call(client,token,'get_winning_ads',BASE | dict(brand='seat',format='vertical')) == value
+    assert _call(client,token,'get_winning_ads',BASE | dict(brand='brumela',format='vertical')) == value
     [request] = native['calls']
     assert request.method == 'GET' and request.url.path == PATH
-    assert dict(request.url.params) == dict(brand='seat',format='vertical',period='last_30_closed_days')
+    assert dict(request.url.params) == dict(brand='brumela',format='vertical',period='last_30_closed_days')
     from sqlmodel import Session, select
     from plane_mcp.db import _engine
     from plane_mcp.models import AgentAction

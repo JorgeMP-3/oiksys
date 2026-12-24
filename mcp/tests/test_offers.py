@@ -19,25 +19,25 @@ I = '33333333-3333-4333-8333-333333333333'
 A = '44444444-4444-4444-8444-444444444444'
 BASE = {'workspace_slug': 'demo', 'project_id': P, 'work_item_id': I}
 PATH = f'/api/v1/workspaces/demo/projects/{P}/work-items/{I}/'
-TROC = {'financed_price': '27100.00', 'down_payment': '3950.00', 'term_months': 60,
-        'monthly_payment': '252.10', 'final_payment': '17890.16', 'tin_pct': '9.50',
-        'tae_pct': '10.85', 'opening_fee_pct': '2.99', 'opening_fee_financed': False,
-        'registration_date': '2025-06-25', 'mileage_km': 15500, 'valid_until': '2026-12-31'}
-GOLD = json.loads((Path(__file__).parent / 'fixtures/offer-legal-troc.json').read_text())
+SHEET_DATA = {'financed_price': '23500.00', 'down_payment': '3500.00', 'term_months': 60,
+        'monthly_payment': '242.21', 'final_payment': '12000.00', 'tin_pct': '8.00',
+        'tae_pct': '9.10', 'opening_fee_pct': '2.50', 'opening_fee_financed': False,
+        'registration_date': '2025-03-14', 'mileage_km': 12000, 'valid_until': '2026-12-31'}
+GOLD = json.loads((Path(__file__).parent / 'fixtures/offer-legal.json').read_text())
 HEADLINE = GOLD['headline']
 MANUAL = {'source': 'manual', 'status': 'confirmed'}
 PDF = {'source': 'attachment', 'attachment_id': A, 'page': 1, 'status': 'confirmed'}
-CALCULATIONS = {'derived': {'financed_amount': '23150.00', 'tae_pct': '10.85'}, 'checks': [], 'incomplete': []}
+CALCULATIONS = {'derived': {'financed_amount': '20000.00', 'tae_pct': '9.10'}, 'checks': [], 'incomplete': []}
 
 
 @pytest.fixture
 def offer_plane(monkeypatch, simulated_plane):
     original = plane.transport.handler
     state = {'sheet': {'schema_version': 'offer-sheet.v1', 'piece_type': 'vo', 'offer_type': 'vo',
-        'can_edit': True, 'data': copy.deepcopy(TROC), 'provenance': {}, 'revision': 1,
+        'can_edit': True, 'data': copy.deepcopy(SHEET_DATA), 'provenance': {}, 'revision': 1,
         'calculations': copy.deepcopy(CALCULATIONS)}, 'requests': [], 'failure': None,
         'race': False, 'attachment_pages': False,
-        'legal': {**GOLD, 'template_id': 'vw-vo', 'revision': 2, 'missing': [], 'unmet': [], 'checks': []}}
+        'legal': {**GOLD, 'template_id': 'aldora-vo', 'revision': 2, 'missing': [], 'unmet': [], 'checks': []}}
 
     def respond(request):
         if not request.url.path.startswith(PATH):
@@ -46,7 +46,7 @@ def offer_plane(monkeypatch, simulated_plane):
         assert 'authorization' not in request.headers
         state['requests'].append(request)
         if request.url.path.endswith('/attachments/'):
-            rows = [{'id': A, 'attributes': {'name': 'Financiera T-Roc.pdf'}, 'is_uploaded': True,
+            rows = [{'id': A, 'attributes': {'name': 'Financiera Risco.pdf'}, 'is_uploaded': True,
                      'asset': 'private/file/path'}]
             if state['attachment_pages']:
                 second = bool(request.url.params.get('cursor'))
@@ -56,12 +56,12 @@ def offer_plane(monkeypatch, simulated_plane):
             return httpx.Response(200, json=rows)
         if request.url.path.endswith('/offer/check/'):
             body = json.loads(request.content)
-            assert body['data']['tae_pct'] == '10.58'
+            assert body['data']['tae_pct'] == '9.01'
             # Native calculations are opaque to the MCP, even if a provider uses
-            # extra result keys. This response models O1's real T-Roc regression.
+            # extra result keys. This response models a real regression.
             return httpx.Response(200, json={'schema_version': 'offer-sheet.v1', **body,
                 'calculations': {**CALCULATIONS, 'checks': [
-                    {'code': 'mismatch', 'field': 'tae_pct', 'declared': '10.58', 'calculated': '10.85'}]}})
+                    {'code': 'mismatch', 'field': 'tae_pct', 'declared': '9.01', 'calculated': '9.10'}]}})
         if request.url.path == PATH + 'offer/legal/':
             assert request.method == 'GET'
             return httpx.Response(200, json={**state['legal'], 'offer_revision': state['sheet']['revision']})
@@ -128,19 +128,19 @@ def levels(access, level):
 
 
 def test_get_troc_literals_headline_doubts_and_attachments(client, access, offer_plane):
-    offer_plane['sheet']['provenance'] = {'model': {**PDF, 'status': 'doubt', 'quote': 'T-Roc?',
+    offer_plane['sheet']['provenance'] = {'model': {**PDF, 'status': 'doubt', 'quote': 'Risco?',
         'by': 'person-a', 'at': '2026-10-16T10:00:00Z'}}
-    offer_plane['sheet']['data']['model'] = 'T-Roc'
+    offer_plane['sheet']['data']['model'] = 'Risco'
     result = call(client, access, 'get_offer_sheet')
     assert result['headline'] == HEADLINE and result['headline_reason'] is None
-    assert result['fields']['monthly_payment'] == {'value': '252.10', 'display': '252,10 €/mes', 'provenance': None}
-    assert result['fields']['tin_pct']['display'] == '9,50 %'
-    assert result['fields']['mileage_km']['display'] == '15.500 km'
+    assert result['fields']['monthly_payment'] == {'value': '242.21', 'display': '242,21 €/mes', 'provenance': None}
+    assert result['fields']['tin_pct']['display'] == '8,00 %'
+    assert result['fields']['mileage_km']['display'] == '12.000 km'
     assert result['fields']['valid_until']['display'] == '31/12/2026'
     assert result['doubt_fields'][0]['field'] == 'model'
-    assert result['doubt_fields'][0]['provenance']['quote'] == 'T-Roc?'
-    assert result['calculations'] == CALCULATIONS and result['calculation_display']['tae_pct'] == '10,85 %'
-    assert result['attachments'] == [{'id': A, 'name': 'Financiera T-Roc.pdf'}]
+    assert result['doubt_fields'][0]['provenance']['quote'] == 'Risco?'
+    assert result['calculations'] == CALCULATIONS and result['calculation_display']['tae_pct'] == '9,10 %'
+    assert result['attachments'] == [{'id': A, 'name': 'Financiera Risco.pdf'}]
     assert result['legal'] == GOLD['legal'] and result['legal_status'] == 'generado'
     assert result['revision'] == 1 and result['legal_revision'] == 2
     assert [(r.method, r.url.path) for r in offer_plane['requests']] == [('GET', PATH + 'offer/'), ('GET', PATH + 'offer/legal/'), ('GET', PATH + 'attachments/')]
@@ -183,20 +183,20 @@ def test_renting_terms_round_trip_through_mcp_without_rates_or_rounding_price_pe
 def test_attachment_pages_are_followed_in_one_tool_call(client, access, offer_plane):
     offer_plane['attachment_pages'] = True
     result = call(client, access, 'get_offer_sheet')
-    assert [row['name'] for row in result['attachments']] == ['Financiera T-Roc.pdf', 'Ficha.pdf']
+    assert [row['name'] for row in result['attachments']] == ['Financiera Risco.pdf', 'Ficha.pdf']
 
 
 def test_update_provenance_returns_native_checks_and_revision_checked_undo(client, access, offer_plane):
     old = {**PDF, 'status': 'doubt', 'by': 'someone', 'at': '2026-10-15T11:00:00Z'}
     offer_plane['sheet']['provenance']['monthly_payment'] = old
-    offer_plane['sheet']['calculations']['checks'] = [{'code': 'mismatch', 'field': 'tae_pct', 'declared': '10.58', 'calculated': '10.85'}]
+    offer_plane['sheet']['calculations']['checks'] = [{'code': 'mismatch', 'field': 'tae_pct', 'declared': '9.01', 'calculated': '9.10'}]
     result = write(client, access)
     assert result['undoable'] and result['action_id']
     assert result['result']['provenance']['monthly_payment']['attachment_id'] == A
     assert result['result']['calculations']['checks'][0]['field'] == 'tae_pct'
     assert _call(client, access, 'undo_change', {'action_id': result['action_id']})['status'] == 'undone'
     sheet = offer_plane['sheet']
-    assert sheet['data']['monthly_payment'] == '252.10' and sheet['revision'] == 3
+    assert sheet['data']['monthly_payment'] == '242.21' and sheet['revision'] == 3
     assert sheet['provenance']['monthly_payment']['status'] == 'doubt'
     assert sheet['provenance']['monthly_payment']['by'] == 'person-a'  # undo has its own audit
     patches = [json.loads(r.content) for r in offer_plane['requests'] if r.method == 'PATCH']
@@ -206,7 +206,7 @@ def test_update_provenance_returns_native_checks_and_revision_checked_undo(clien
 
 def test_first_write_undo_clears_fields_but_keeps_versioned_empty_sheet(client, access, offer_plane):
     offer_plane['sheet'].update(data={}, provenance={}, revision=0)
-    result = call(client, access, 'update_offer_sheet', fields={'brand': 'VW'}, provenance={'brand': MANUAL}, expected_revision=0)
+    result = call(client, access, 'update_offer_sheet', fields={'brand': 'Aldora'}, provenance={'brand': MANUAL}, expected_revision=0)
     assert result['result']['offer_type'] == 'vo'
     _call(client, access, 'undo_change', {'action_id': result['action_id']})
     assert offer_plane['sheet']['data'] == {} and offer_plane['sheet']['provenance'] == {}
@@ -214,7 +214,7 @@ def test_first_write_undo_clears_fields_but_keeps_versioned_empty_sheet(client, 
 
 
 def test_partial_delete_and_web_source_can_be_undone(client, access, offer_plane):
-    result = call(client, access, 'update_offer_sheet', fields={'valid_until': None, 'model': 'T-Roc'},
+    result = call(client, access, 'update_offer_sheet', fields={'valid_until': None, 'model': 'Risco'},
         provenance={'model': {'source': 'url', 'url': 'https://example.org/ficha', 'status': 'doubt'}}, expected_revision=1)
     assert 'valid_until' not in offer_plane['sheet']['data']
     assert offer_plane['sheet']['provenance']['model']['status'] == 'doubt'
@@ -237,8 +237,8 @@ def test_import_without_explicit_complete_provenance_is_rejected_before_http(cli
 
 def test_pdf_quote_without_page_is_accepted(client, access, offer_plane):
     source = {key: val for key, val in PDF.items() if key != 'page'}
-    result = call(client, access, 'update_offer_sheet', fields={'model': 'T-Roc'},
-                  provenance={'model': {**source, 'quote': 'Modelo: T-Roc'}}, expected_revision=1)
+    result = call(client, access, 'update_offer_sheet', fields={'model': 'Risco'},
+                  provenance={'model': {**source, 'quote': 'Modelo: Risco'}}, expected_revision=1)
     assert result['undoable']
 
 
@@ -247,7 +247,7 @@ def test_revision_conflict_never_retries_or_offers_undo(client, access, offer_pl
     offer_plane['race'] = race
     if not race:
         offer_plane['sheet']['revision'] = 2
-    message = error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'model': 'T-Roc'},
+    message = error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'model': 'Risco'},
         'provenance': {'model': MANUAL}, 'expected_revision': 1})
     assert '409' in message
     patches = [r for r in offer_plane['requests'] if r.method == 'PATCH']
@@ -279,18 +279,18 @@ def test_uncertain_undo_is_left_for_reconciliation(client, access, offer_plane, 
 def test_check_is_read_only_native_post_with_bad_tae_and_no_action(client, access, offer_plane):
     levels(access, 'read')
     before = copy.deepcopy(offer_plane['sheet'])
-    result = call(client, access, 'check_offer', fields={**TROC, 'tae_pct': '10.58'})
-    assert result['calculations']['checks'] == [{'code': 'mismatch', 'field': 'tae_pct', 'declared': '10.58', 'calculated': '10.85'}]
+    result = call(client, access, 'check_offer', fields={**SHEET_DATA, 'tae_pct': '9.01'})
+    assert result['calculations']['checks'] == [{'code': 'mismatch', 'field': 'tae_pct', 'declared': '9.01', 'calculated': '9.10'}]
     assert offer_plane['sheet'] == before
-    assert json.loads(offer_plane['requests'][-1].content)['data']['tae_pct'] == '10.58'
+    assert json.loads(offer_plane['requests'][-1].content)['data']['tae_pct'] == '9.01'
     assert _call(client, access, 'list_my_changes')['changes'] == []
     # Read consent does not permit actual mutations.
-    error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'model': 'T-Roc'},
+    error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'model': 'Risco'},
         'provenance': {'model': MANUAL}, 'expected_revision': 1})
     assert [r.method for r in offer_plane['requests']] == ['GET', 'POST']
 
 
-@pytest.mark.parametrize('tool,extra', [('get_offer_sheet', {}), ('get_offer_legal', {}), ('check_offer', {'fields': TROC, 'offer_type': 'vo'})])
+@pytest.mark.parametrize('tool,extra', [('get_offer_sheet', {}), ('get_offer_legal', {}), ('check_offer', {'fields': SHEET_DATA, 'offer_type': 'vo'})])
 def test_no_work_consent_denies_reads_before_native_http(client, access, offer_plane, tool, extra):
     levels(access, 'none')
     error(client, access, tool, {**BASE, **extra})
@@ -304,7 +304,7 @@ def test_schema_exposes_decimal_strings_forbids_unknown_and_server_owned_provena
     assert catalog['check_offer']['annotations']['readOnlyHint']
     assert not catalog['update_offer_sheet']['annotations']['readOnlyHint']
     for fields, source in [({'monthly_payment': 252.1}, PDF), ({'invented': 'x'}, PDF),
-                            ({'monthly_payment': '252.10'}, {**PDF, 'by': 'forged'})]:
+                            ({'monthly_payment': '242.21'}, {**PDF, 'by': 'forged'})]:
         error(client, access, 'update_offer_sheet', {**BASE, 'fields': fields,
             'provenance': {'monthly_payment': source}, 'expected_revision': 1})
     assert offer_plane['requests'] == []
@@ -323,7 +323,7 @@ def test_read_only_post_exception_cannot_be_used_for_mutations(fake):
 @pytest.mark.parametrize('failure,status', [('timeout', 'pending'), (500, 'pending'), (400, 'failed')])
 def test_uncertain_writes_remain_pending_and_validation_failure_has_no_undo(client, access, offer_plane, failure, status):
     offer_plane['failure'] = failure
-    error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'model': 'T-Roc'},
+    error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'model': 'Risco'},
         'provenance': {'model': MANUAL}, 'expected_revision': 1})
     changes = _call(client, access, 'list_my_changes')['changes']
     assert len(changes) == 1 and changes[0]['status'] == status and not changes[0]['undoable']
@@ -332,10 +332,10 @@ def test_uncertain_writes_remain_pending_and_validation_failure_has_no_undo(clie
 
 def test_first_video_sheet_needs_an_explicit_offer_type(client, access, offer_plane):
     offer_plane['sheet'].update(offer_type='', piece_type='video', revision=0, data={}, provenance={})
-    message = error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'brand': 'VW'},
+    message = error(client, access, 'update_offer_sheet', {**BASE, 'fields': {'brand': 'Aldora'},
         'provenance': {'brand': MANUAL}, 'expected_revision': 0})
     assert 'offer_type' in message and not any(r.method == 'PATCH' for r in offer_plane['requests'])
-    result = call(client, access, 'update_offer_sheet', fields={'brand': 'VW'},
+    result = call(client, access, 'update_offer_sheet', fields={'brand': 'Aldora'},
         provenance={'brand': MANUAL}, expected_revision=0, offer_type='renting')
     assert result['result']['offer_type'] == 'renting'
 

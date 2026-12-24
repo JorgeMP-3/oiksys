@@ -41,7 +41,7 @@ const body = `${backdrop("clickup", { dots: true })}
 <circle class="cu-glow" cx="134" cy="${Y}" r="100" fill="url(#art-clickup-glow)"/>
 
 <g class="cu-ask"><rect class="a-surface a-edge" x="40" y="34" width="178" height="34" rx="17" ${shadow}/>
-  ${spark(59, 51, 6)}<text class="a-text a-text-sm cu-query" x="73" y="55">Tiguan 2024</text><rect class="cu-caret" x="137" y="44" width="1.5" height="14" rx="0.75"/>
+  ${spark(59, 51, 6)}<text class="a-text a-text-sm cu-query" x="73" y="55">Cumbre 2024</text><rect class="cu-caret" x="137" y="44" width="1.5" height="14" rx="0.75"/>
   <circle class="cu-glass" cx="198" cy="50" r="4.5"/><path class="cu-glass" d="M201.3 53.3l3 3"/></g>
 
 <path class="cu-hint" d="M130 72V112"/>
@@ -57,7 +57,7 @@ const body = `${backdrop("clickup", { dots: true })}
 <g class="cu-card">
   <rect class="a-surface a-edge" x="252" y="34" width="204" height="230" rx="12" ${shadow}/>
   ${tile("clickup", 278, 60)}
-  <text class="a-text cu-title" x="300" y="57">Campaña Tiguan</text><text class="a-text a-text-xs a-muted" x="300" y="71">Primavera 2024 · archivada</text>
+  <text class="a-text cu-title" x="300" y="57">Campaña Cumbre</text><text class="a-text a-text-xs a-muted" x="300" y="71">Primavera 2024 · archivada</text>
   <path class="cu-split" d="M252 88H456"/>
   <g class="cu-lock"><rect class="cu-lock-bg" x="264" y="98" width="90" height="22" rx="11"/>${eye(276, 109)}<text class="a-text a-text-xs cu-lock-text" x="289" y="112.5">Solo lectura</text></g>
   <g class="cu-tasks">${task(144, "Briefing")}${task(166, "Piezas y formatos")}${task(188, "Resultados")}</g>

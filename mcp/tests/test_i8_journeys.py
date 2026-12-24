@@ -114,7 +114,7 @@ def test_native_guest_can_read_but_cannot_rename_or_undo_after_losing_edit_role(
 def test_confirming_an_offer_doubt_keeps_amount_and_source_and_can_be_undone(client, access, offer_plane):
     original_data = copy.deepcopy(offer_plane['sheet']['data'])
     offer_plane['sheet']['provenance']['monthly_payment'] = {
-        **PDF, 'status': 'doubt', 'quote': 'Cuota: 252,10', 'by': 'old-actor', 'at': '2026-10-15T10:00:00Z'}
+        **PDF, 'status': 'doubt', 'quote': 'Cuota: 242,21', 'by': 'old-actor', 'at': '2026-10-15T10:00:00Z'}
     sheet = call(client, access, 'get_offer_sheet')
     source = {key: value for key, value in sheet['doubt_fields'][0]['provenance'].items() if key not in ('by', 'at')}
     confirmed = call(client, access, 'update_offer_sheet', fields={},

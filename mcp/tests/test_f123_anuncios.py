@@ -17,7 +17,7 @@ from test_m3_tools import native, BASE, PROJECT  # noqa: F401
 from test_oauth import _call
 
 NAME = "get_analysis_creative_patterns"
-ARGS = {**BASE, "business_line": "volkswagen:vn", "from_date": "2026-10-01", "to_date": "2026-10-02",
+ARGS = {**BASE, "business_line": "aldora:vn", "from_date": "2026-10-01", "to_date": "2026-10-02",
         "feature": "vehicle"}
 EXAMPLES = {**ARGS, "view": "examples", "cohort_id": "b" * 64, "group_id": "c" * 64, "evidence_hash": "a" * 64,
             "cursor": "opaque", "limit": 5}
@@ -28,7 +28,7 @@ def patterns(origin="analysis"):
     """The same read in both sources; Anuncios adds `ad_name` to each example."""
     item = {"ad_id": "ad-1", **({"ad_name": "Anuncio sintético"} if origin == "anuncios" else {})}
     return {"schema": "analysis.creative-patterns.v1", "mode": "patterns",
-            "scope": {"project_id": PROJECT, "business_line": "volkswagen:vn"}, "evidence_hash": "a" * 64,
+            "scope": {"project_id": PROJECT, "business_line": "aldora:vn"}, "evidence_hash": "a" * 64,
             "ranking_allowed": False, "policy": {"interval": {"state": "method_pending"}},
             "evidence": {"state": "no_data", "reasons": []},
             "cohorts": [{"id": "b" * 64, "coverage": {"eligible_ad_days": 0, "total_spend": None},
@@ -45,7 +45,7 @@ def test_same_reading_from_anuncios_with_the_same_query(client, token, native, f
     [request] = fake["calls"]
     assert request.url.path == ROOT_PATH
     assert dict(request.url.params) == dict(native["calls"][0].url.params) == {
-        "business_line": "volkswagen:vn", "from": "2026-10-01", "to": "2026-10-02", "feature": "vehicle",
+        "business_line": "aldora:vn", "from": "2026-10-01", "to": "2026-10-02", "feature": "vehicle",
         "temporal_basis": "confirmed_version", "label_basis": "effective", "sample_kind": "balanced",
         "data_origin": "real"}
 

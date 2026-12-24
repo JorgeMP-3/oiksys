@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chain, chainMarks, areaReasons, areas, planState, planAddress, remainingCursors } from "../public/_frame/v1/plan-model.js";
 
-const row = (extra = {}) => ({ work_item: { id: "a" }, project_id: "p", vehicle: { brand: "VW", model: "Polo" },
+const row = (extra = {}) => ({ work_item: { id: "a" }, project_id: "p", vehicle: { brand: "Aldora", model: "Lumen" },
   offer: { state: "available", expired: false }, phase: "production", ads: { linked: 0, active: 0 }, ...extra });
 
 test("offer states and the earliest stopped step use the read, never guessed dates", () => {
@@ -53,19 +53,19 @@ test("area rules keep unknowns, pending approval and paused publication honest",
 
 test("areas use only the selected month's rows, respect every filter and include empty areas", () => {
   const value = { month: "2026-11", current: [row({ vn_vo: "vn" })], previous: [row({ project_id: "other" })], projects: [{ project: { id: "p", name: "Client" } }] };
-  const result = areas(value, { type: "vn", dealer: "p", show: "all" }, "VW", "Polo");
+  const result = areas(value, { type: "vn", dealer: "p", show: "all" }, "Aldora", "Lumen");
   assert.deepEqual(result.map((a) => [a.id, a.items.length]), [["accounts", 0], ["studio", 0], ["paid", 1]]);
   assert.equal(result[2].items[0].project.name, "Client");
-  for (const [filters, brand, model] of [[{ type: "vo" }, null, "all"], [{ dealer: "other" }, null, "all"], [{ show: "live" }, null, "all"], [{}, "SEAT", "all"], [{}, "VW", "Golf"]])
+  for (const [filters, brand, model] of [[{ type: "vo" }, null, "all"], [{ dealer: "other" }, null, "all"], [{ show: "live" }, null, "all"], [{}, "Brumela", "all"], [{}, "Aldora", "Faro"]])
     assert.ok(areas(value, filters, brand, model).every((a) => !a.items.length));
   assert.equal(areas({ month: "2026-11", current: [row({ vehicle: null })] }, {}, "Sin ficha de oferta", "Sin ficha de oferta")[2].items.length, 1);
 });
 
 test("view addresses preserve month, brand, model, all filters and unrelated query parameters", () => {
-  const address = "https://app.test/next/planificador/?month=2026-10&vista=areas&brand=VW&model=Polo&type=vn&dealer=p&show=live&theme=dark";
+  const address = "https://app.test/next/planificador/?month=2026-10&vista=areas&brand=Aldora&model=Lumen&type=vn&dealer=p&show=live&theme=dark";
   const state = planState(address), url = planAddress(address, state, { view: "mes", campaign: "a" });
-  assert.deepEqual(state, { month: "2026-10", view: "areas", brand: "VW", model: "Polo", filters: { type: "vn", dealer: "p", show: "live" } });
-  assert.equal(url, "/next/planificador/?month=2026-10&brand=VW&model=Polo&type=vn&dealer=p&show=live&theme=dark#campaign-a");
+  assert.deepEqual(state, { month: "2026-10", view: "areas", brand: "Aldora", model: "Lumen", filters: { type: "vn", dealer: "p", show: "live" } });
+  assert.equal(url, "/next/planificador/?month=2026-10&brand=Aldora&model=Lumen&type=vn&dealer=p&show=live&theme=dark#campaign-a");
   assert.equal(planState(url).view, "mes");
   assert.equal(planState("/?vista=personas").view, "mes");
   assert.equal(planState("/?month=invalid&type=other&show=other", "2026-11").month, "2026-11");

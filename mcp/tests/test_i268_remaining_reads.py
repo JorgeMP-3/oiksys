@@ -27,7 +27,7 @@ def test_winning_ads_switch_preserves_policy_and_exposes_callable_image(client, 
         'availability': {'numeric': 'partial', 'visual': 'unavailable'}, 'more': False}
     for ref in (PROJECT, CLIENT):
         before = len(native['calls'])
-        result = _call(client, token, 'get_winning_ads', {**BASE, 'project_id': ref, 'brand': 'seat'})
+        result = _call(client, token, 'get_winning_ads', {**BASE, 'project_id': ref, 'brand': 'brumela'})
         assert len(native['calls']) == before
         assert result['project_id'] == ref and result['policy']['version'] == 'synthetic'
         assert result['availability']['numeric'] == 'partial'
@@ -36,7 +36,7 @@ def test_winning_ads_switch_preserves_policy_and_exposes_callable_image(client, 
                          'project_id': ref, 'ad_id': AD, 'index': 1, 'variant': 'detail'}}
         request = fake['calls'][-1]
         assert request.url.path == f'{PREFIX}/{CLIENT}/winning-ads'
-        assert dict(request.url.params) == {'format': 'all', 'period': 'last_30_closed_days', 'brand': 'seat'}
+        assert dict(request.url.params) == {'format': 'all', 'period': 'last_30_closed_days', 'brand': 'brumela'}
 
 
 def test_campaign_history_routes_and_rejects_unsupported_filters(client, token, native, fake):

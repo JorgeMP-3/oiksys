@@ -49,7 +49,7 @@ test("Plan renders only the existing read, preserves the address and keeps incom
   });
 
   await t.test("area lists keep client and reason; their month links keep all filters and target the correct card", async () => {
-    const page = await open("&vista=areas&brand=Volkswagen&type=vn&show=all&theme=dark");
+    const page = await open("&vista=areas&brand=Aldora&type=vn&show=all&theme=dark");
     await page.answer(fixture);
     const sections = page.part("board").children;
     assert.deepEqual(sections.map((s) => s.children[0].children[0].textContent), Object.values(ES.plan.areas));
@@ -60,7 +60,7 @@ test("Plan renders only the existing read, preserves the address and keeps incom
     const url = new URL(links[0].getAttribute("href"), location.href);
     assert.equal(url.searchParams.get("month"), "2026-11");
     assert.equal(url.searchParams.get("type"), "vn");
-    assert.equal(url.searchParams.get("brand"), "Volkswagen");
+    assert.equal(url.searchParams.get("brand"), "Aldora");
     assert.equal(url.searchParams.get("theme"), "dark");
     assert.equal(url.searchParams.get("vista"), null);
     assert.match(url.hash, /^#campaign-/);

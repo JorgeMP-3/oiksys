@@ -30,7 +30,7 @@ def wall_page():
                   "change": {"spend_percent": 23, "leads_percent": 100, "cpl_percent": -38.5},
                   "verdict": {"class": "good", "cause": {"code": "within_goal"}},
                   "coverage": {"requested_days": 30, "queried_days": 30, "failed_days": 0, "partial_days": 0}}
-        rows.append({"id": identity(i + 1), "name": f"08/10 CUPRA {i:02}", "project_id": identity(300 + i % 7),
+        rows.append({"id": identity(i + 1), "name": f"08/10 Cendra {i:02}", "project_id": identity(300 + i % 7),
                      "account_id": identity(100 + i % 31), "effective_status": "ACTIVE", "cohort": "delivering",
                      "metrics": [metric], "verdict": {"class": "good"},
                      "ai": {"judgement": "watch", "action": "Revisar la pieza", "reason": "Motivo largo " * 150,
@@ -39,7 +39,7 @@ def wall_page():
                      "work_item": {"id": identity(500 + i), "name": "Pieza", "closed": False}})
     return {"schema": "analysis.wall.v1", "project_ids": [identity(300 + i) for i in range(7)],
             "projects": [{"id": identity(300 + i), "name": name} for i, name in enumerate(
-                ("JR Ribera", "Norte", "Levante", "AC", "VO", "VN", "Taller"))],
+                ("Motor Ejemplo", "Norte", "Levante", "AC", "VO", "VN", "Taller"))],
             "periods": periods, "accounts": [{"id": p["account_id"], "timezone_name": p["timezone"],
                 "external_account_id": "external", "provider": "meta_ads", "currency": "EUR"} for p in periods],
             "count": 75, "next_cursor": "signed-" + "a" * 943, "mixed_timezones": True,
@@ -51,7 +51,7 @@ def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size
     page = wall_page()
     if long_text:
         for i, row in enumerate(page["results"]):
-            row["name"] = f"08/10 CUPRA FORMENTOR {203 + i},52€ - Renting particular 48 meses, 10.000 km/año 🛞"
+            row["name"] = f"08/10 Cendra LADERA {203 + i},52€ - Renting particular 48 meses, 10.000 km/año 🛞"
             row["ai"]["action"] = "Revisar la pieza y su entrega " * 60
     assert len(json.dumps(page).encode()) > 100_000
     path = "/api/v1/workspaces/synthetic/analysis/user/wall/"
@@ -96,8 +96,8 @@ def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size
         assert all(row["name"].startswith(source["name"][:40]) for row, source in zip(smaller["results"], page["results"]))
 
 
-@pytest.mark.parametrize("projects,root", [([], {}), ([{"id": PROJECT, "name": "JR Ribera"}], {}),
-    ([], {"project_id": PROJECT, "project_name": "JR Ribera"})])
+@pytest.mark.parametrize("projects,root", [([], {}), ([{"id": PROJECT, "name": "Motor Ejemplo"}], {}),
+    ([], {"project_id": PROJECT, "project_name": "Motor Ejemplo"})])
 def test_client_is_inline_or_null_with_project_id_selected_in_fields(client, native, projects, root):
     native["routes"][("GET", f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/")] = {
         **root, "projects": projects, "results": [{"id": identity(1), **({} if root else {"project_id": PROJECT}), "metrics": [
@@ -105,7 +105,7 @@ def test_client_is_inline_or_null_with_project_id_selected_in_fields(client, nat
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_wall", {**BASE, "fields": ["client", "project_id", "cpl_change_pct"]})
     assert result["results"] == [{"id": identity(1), "project_id": PROJECT,
-        "client": "JR Ribera" if projects or root else None, "cpl_change_pct": -38.5, "context": 0}]
+        "client": "Motor Ejemplo" if projects or root else None, "cpl_change_pct": -38.5, "context": 0}]
     assert "clients" not in result and len(native["calls"]) == 1
 
 

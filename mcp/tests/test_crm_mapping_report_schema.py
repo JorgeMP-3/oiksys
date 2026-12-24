@@ -31,7 +31,7 @@ def test_facade_rejects_unknown_destinations_fields_and_executable_patterns(repo
 
 def test_models_and_source_name_round_trip_without_creating_absent_rules():
     payload = {'venta': {'estados': ['Ganada']}, 'fuente': {'nombre': 'Norte Castellón'},
-        'informe': {'modelos': [{'campo': 'modelo', 'operador': 'igual', 'valor': 'ID3', 'destino': 'ID.3'}]}}
+        'informe': {'modelos': [{'campo': 'modelo', 'operador': 'igual', 'valor': 'M3', 'destino': 'Modelo 3'}]}}
     model = Rules.model_validate(payload)
     assert model.model_dump(mode='json', exclude_unset=True) == payload
     model.venta.estados = ['Ganada', 'Vendida']

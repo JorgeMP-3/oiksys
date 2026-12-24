@@ -324,7 +324,7 @@ def test_uncertain_undo_never_reports_success_or_automatically_retries(client, c
 
 def test_model_aliases_source_name_and_literal_origin_round_trip_through_personal_preview_and_confirm(client, crm):
     rich = {**deepcopy(RULES), 'fuente': {'nombre': 'Norte Castellón'}, 'informe': {
-        'modelos': [{'campo': 'modelo', 'operador': 'igual', 'valor': 'ID3', 'destino': 'ID.3'}],
+        'modelos': [{'campo': 'modelo', 'operador': 'igual', 'valor': 'M3', 'destino': 'Modelo 3'}],
         'canales': [{'campo': 'origen_crudo.fuente', 'operador': 'igual', 'valor': 'Campaña pagada', 'destino': 'rrss'}]}}
     args = {**ARGS, 'rules': rich}
     access = token(client)

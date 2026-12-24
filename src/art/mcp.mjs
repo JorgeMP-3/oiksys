@@ -35,11 +35,11 @@ const body = `${backdrop("mcp", { dots: true })}<circle class="mcp-glow" cx="290
   <text class="a-text a-text-xs a-muted" x="324" y="104">Esta semana</text><text class="a-text a-text-xs a-muted" x="444" y="104" text-anchor="end">3</text></g>
 
 <g class="mcp-ask">${bubble(96, 66, 158, 38)}
-  <text class="a-text a-text-sm" x="108" y="81">Crea la pieza del Tiguan</text><text class="a-text a-text-sm" x="108" y="95">para el lunes</text></g>
+  <text class="a-text a-text-sm" x="108" y="81">Crea la pieza del Cumbre</text><text class="a-text a-text-sm" x="108" y="95">para el lunes</text></g>
 
 <g class="mcp-bot"><circle class="a-surface a-edge" cx="44" cy="127" r="10"/>${spark(44, 127, 5.5)}</g>
 <g class="mcp-tool"><rect class="a-surface a-edge" x="60" y="116" width="190" height="44" rx="10"/>${tile("plane", 81, Y)}
-  <text class="a-text a-text-sm" x="102" y="134">Plane · crear pieza</text><text class="a-text a-text-xs a-muted" x="102" y="149">Tiguan · lunes 27</text>
+  <text class="a-text a-text-sm" x="102" y="134">Plane · crear pieza</text><text class="a-text a-text-xs a-muted" x="102" y="149">Cumbre · lunes 27</text>
   <g class="mcp-tool-ok">${check(232, Y, 7)}</g></g>
 <g class="mcp-reply"><g><text class="a-text a-text-sm" x="60" y="182">Listo: ya está en Plane.</text></g><g>${bar(60, 192, 148, "a-fill-line mcp-faint")}</g><g>${bar(60, 204, 96, "a-fill-line mcp-faint")}</g></g>
 
@@ -50,7 +50,7 @@ const body = `${backdrop("mcp", { dots: true })}<circle class="mcp-glow" cx="290
 ${planeCard(168, [62, 40], "mcp-old")}${planeCard(208, [50, 30], "mcp-old")}
 <g class="mcp-new"><rect class="mcp-new-card" x="324" y="116" width="120" height="44" rx="8"/>
   <circle class="mcp-state is-new" cx="335" cy="130" r="3.5"/>
-  <text class="a-text a-text-sm" x="344" y="133.5">Pieza Tiguan</text><text class="a-text a-text-xs a-muted" x="344" y="149">Lun 27</text>
+  <text class="a-text a-text-sm" x="344" y="133.5">Pieza Cumbre</text><text class="a-text a-text-xs a-muted" x="344" y="149">Lun 27</text>
   <g class="mcp-new-ok">${check(444, 116, 8)}</g></g>
 
 <path class="mcp-wire" d="M250 ${Y}H324" pathLength="100"/>

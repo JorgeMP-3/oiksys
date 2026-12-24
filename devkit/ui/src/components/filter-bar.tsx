@@ -28,7 +28,7 @@ const box =
 
 export type FilterOption = { value: string; label: string; hint?: string };
 
-/** A dropdown with the label inside: «Cliente  Grupo Ribera ⌄». Radix Select: keyboard, screen reader and no <style>. */
+/** A dropdown with the label inside: «Cliente  Grupo Ejemplo ⌄». Radix Select: keyboard, screen reader and no <style>. */
 export function FilterSelect({
   label,
   options,

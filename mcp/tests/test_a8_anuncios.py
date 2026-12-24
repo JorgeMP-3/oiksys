@@ -99,9 +99,9 @@ def analysis_row():
              "period": PERIOD, "current": CURRENT, "previous": PREVIOUS, "change": CHANGE,
              "coverage": {"requested_days": 30, "queried_days": 30, "days_with_rows": 28, "failed_days": 0},
              "previous_coverage": {"requested_days": 30}, "attention": {"at_stake": "12.00", "reference": "20.00",
-             "reference_line": "toyota:vn", "quiet": False}, "verdict": verdict}
-    return {"id": AD, "name": "VN · Corolla", "account_id": ACCOUNT, "effective_status": "ACTIVE",
-            "cohort": "delivering", "work_item": None, "link_revision": 0, "link_state": "unlinked", "brand": "toyota",
+             "reference_line": "dravia:vn", "quiet": False}, "verdict": verdict}
+    return {"id": AD, "name": "VN · Roble", "account_id": ACCOUNT, "effective_status": "ACTIVE",
+            "cohort": "delivering", "work_item": None, "link_revision": 0, "link_state": "unlinked", "brand": "dravia",
             "metrics": [group], "work_discrepancy": None, "verdict": verdict, "effective_verdict": verdict,
             "ai": {"judgement": "watch", "reason": "Sube el CPL", "action": "Revisar la pieza", "confidence": "0.70",
                    "at": "2026-11-02T05:07:00Z", "model": "claude-opus-5-5", "agreement": "disagree", "run_id": RUN},
@@ -114,11 +114,11 @@ def anuncios_ad():
     group = {"currency": "EUR", "definition_id": DEFINITION, "data_origin": "real",
              "period": {"from": "2026-10-03", "to": "2026-11-01"}, "account_ids": [ACCOUNT], "current": CURRENT,
              "previous": PREVIOUS, "change": CHANGE, "coverage": {"requested_days": 30, "days_with_rows": 28, "failed_days": 0}}
-    return {"id": AD, "external_ad_id": "120210", "name": "VN · Corolla", "account_id": ACCOUNT,
+    return {"id": AD, "external_ad_id": "120210", "name": "VN · Roble", "account_id": ACCOUNT,
             "campaign_id": "120201", "adset_id": "120203", "effective_status": "ACTIVE",
             "created_time": "2026-05-06T10:11:12Z", "cohort": "delivering",
             "creative": {"format": "single", "image_count": 1},
-            "business_line": {"status": "recognized", "key": "toyota:vn", "brand": {"key": "toyota", "name": "Toyota"},
+            "business_line": {"status": "recognized", "key": "dravia:vn", "brand": {"key": "dravia", "name": "Dravia"},
                               "activity": {"key": "vn", "name": "VN"}},
             "thumbnail": {"list": {"url": f"/api/anuncios/v1/clients/{PROJECT}/ads/{AD}/images/0/list?v=1", "width": 320, "height": 320},
                           "detail": {"url": f"/api/anuncios/v1/clients/{PROJECT}/ads/{AD}/images/0/detail?v=1", "width": 1080, "height": 1080}},
@@ -433,15 +433,15 @@ def test_workspace_accuracy_with_an_unmeasured_client_is_partial_never_ok(client
 
 
 def test_clients_same_shape(client, token, native, fake):
-    analysis = {"schema": "analysis.context.v1", "projects": [{"id": PROJECT, "name": "JR Ribera", "identifier": "JRV", "mode": "ads"}]}
-    ours = {"schema": "oiksys-ads.clients.v1", "clients": [{"id": PROJECT, "oiksys_id": None, "name": "JR Ribera", "level": "read",
+    analysis = {"schema": "analysis.context.v1", "projects": [{"id": PROJECT, "name": "Motor Ejemplo", "identifier": "MEJ", "mode": "ads"}]}
+    ours = {"schema": "oiksys-ads.clients.v1", "clients": [{"id": PROJECT, "oiksys_id": None, "name": "Motor Ejemplo", "level": "read",
             "wall_enabled": True, "accounts": [ANUNCIOS_ACCOUNT]}, {"id": OTHER, "oiksys_id": None, "name": "Sombra",
             "level": "read", "wall_enabled": False, "accounts": []}]}
     before, after = both(client, token, native, fake, "list_analysis_clients", {"workspace_slug": "synthetic"},
                          {("GET", "/api/v1/workspaces/synthetic/analysis/user/projects/"): analysis}, {PREFIX: ours})
     # Anuncios does not know Plane's identifier or tell `shadow` from `legacy`: no `mode` outside the wall.
     same_shape(before, after, missing=("identifier",))
-    assert after["results"] == [{"id": PROJECT, "name": "JR Ribera", "mode": "ads"}, {"id": OTHER, "name": "Sombra"}]
+    assert after["results"] == [{"id": PROJECT, "name": "Motor Ejemplo", "mode": "ads"}, {"id": OTHER, "name": "Sombra"}]
 
 
 @pytest.mark.parametrize("index", [0, "cover"])

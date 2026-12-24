@@ -11,7 +11,7 @@ from test_offers import access, offer_plane, BASE, PATH, call, error, levels
 
 HASH = 'a' * 64
 CONFLICT = {'field': 'monthly_payment', 'stored': None, 'candidates': [
-    {'value': '252.10', 'provenance': {'source': 'manual', 'status': 'doubt', 'note': 'Importado de la descripción: «Cuota»'},
+    {'value': '242.21', 'provenance': {'source': 'manual', 'status': 'doubt', 'note': 'Importado de la descripción: «Cuota»'},
      'source': {'kind': 'description'}},
     {'value': '262.10', 'provenance': {'source': 'attachment', 'status': 'doubt', 'attachment_id': 'b' * 32, 'page': 1},
      'source': {'kind': 'attachment', 'attachment_id': 'b' * 32, 'comment_id': 'c' * 32}}]}
@@ -31,7 +31,7 @@ def drafting(offer_plane, monkeypatch):
         if body.get('expected_sources_hash', offer_plane['sources_hash']) != offer_plane['sources_hash']:
             return httpx.Response(409, json={'error': {'code': 'sources_conflict'}})
         sheet = offer_plane['sheet']
-        data = {} if 'brand' in sheet['data'] else {'brand': 'Volkswagen'}
+        data = {} if 'brand' in sheet['data'] else {'brand': 'Aldora'}
         sources = {key: {'source': 'manual', 'status': 'doubt'} for key in data}
         if body['apply']:
             if body['expected_revision'] != sheet['revision']:
@@ -46,7 +46,7 @@ def drafting(offer_plane, monkeypatch):
             'sources': [{'kind': 'description', 'status': 'read', 'fields': ['brand', 'monthly_payment'], 'unparsed': []}],
             'omitted_attachments': 0, 'data': data, 'provenance': sources, 'conflicts': [CONFLICT],
             'merged_data': {**sheet['data'], **data}, 'calculations': sheet['calculations'],
-            'briefing': {'briefing_text': 'T-Roc 252,10 €', 'legal': copy.deepcopy(offer_plane['legal']), 'confirmed': False},
+            'briefing': {'briefing_text': 'Risco 242,21 €', 'legal': copy.deepcopy(offer_plane['legal']), 'confirmed': False},
             'result': copy.deepcopy(sheet) if body['apply'] else None})
 
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(respond))
@@ -61,7 +61,7 @@ def test_preview_with_read_consent_returns_conflicts_and_unconfirmed_literals_wi
     levels(access, 'read')
     before = copy.deepcopy(drafting['sheet'])
     value = preview(client, access)
-    assert value['conflicts'] == [CONFLICT] and value['data'] == {'brand': 'Volkswagen'}
+    assert value['conflicts'] == [CONFLICT] and value['data'] == {'brand': 'Aldora'}
     assert value['briefing']['confirmed'] is False and value['briefing']['legal']['headline']
     assert drafting['sheet'] == before and not value['applied']
     assert _call(client, access, 'list_my_changes')['changes'] == []
@@ -75,7 +75,7 @@ def test_apply_records_action_and_undo_restores_the_prefill(client, access, draf
     value = preview(client, access)
     saved = call(client, access, 'prepare_briefing_draft', apply=True,
         expected_revision=value['revision'], expected_sources_hash=value['sources_hash'])
-    assert saved['applied'] and saved['undoable'] and saved['result']['data']['brand'] == 'Volkswagen'
+    assert saved['applied'] and saved['undoable'] and saved['result']['data']['brand'] == 'Aldora'
     assert saved['result']['provenance']['brand']['status'] == 'doubt'
     assert _call(client, access, 'undo_change', {'action_id': saved['action_id']})['status'] == 'undone'
     assert drafting['sheet']['data'] == before['data'] and drafting['sheet']['provenance'] == before['provenance']

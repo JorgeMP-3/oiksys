@@ -178,10 +178,10 @@ def test_cli_exits_1_unless_everything_compared_igual(monkeypatch, tmp_path, cap
 
 def test_dynamic_keys_never_reach_the_output():
     a = {'windows': {'cliente_secreto': {'spend': '1.00'}}, 'facets': {'2026-11-02': 1, PROJECT: 2}}
-    b = {'windows': {'cliente_secreto': {'spend': '2.00'}}, 'facets': {'2026-11-02': 2, PROJECT: 2}, 'Toyota VN': 1}
+    b = {'windows': {'cliente_secreto': {'spend': '2.00'}}, 'facets': {'2026-11-02': 2, PROJECT: 2}, 'Dravia VN': 1}
     line = arnes.veredicto(arnes.comparar(a, b, 'get_analysis_heatmap'))
     assert line == 'difiere <clave>:solo-anuncios, facets.<clave>, windows.<clave>.spend'
-    for value in ('cliente_secreto', '2026-11-02', PROJECT, 'Toyota'):
+    for value in ('cliente_secreto', '2026-11-02', PROJECT, 'Dravia'):
         assert value not in line
     # A tool without a list of fields names nothing.
     assert arnes.veredicto(arnes.comparar({'spend': 1}, {'spend': 2}, 'otra')) == 'difiere <clave>'

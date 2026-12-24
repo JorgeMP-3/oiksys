@@ -15,8 +15,8 @@ from test_m3_tools import native, BASE, PROJECT
 from test_oauth import _call
 
 NO_BRAND = "none"
-SEAT = {"key": "seat", "name": "SEAT"}
-CUPRA = {"key": "cupra", "name": "CUPRA"}
+BRUMELA = {"key": "brumela", "name": "Brumela"}
+CENDRA = {"key": "cendra", "name": "Cendra"}
 
 
 def line(status, brand=None):
@@ -30,10 +30,10 @@ def ad(n, business_line, campaign_brand):
             "business_line": business_line, "campaign_brand": campaign_brand}
 
 
-# Four ads: the line recognizes one brand; the campaign, three (and one really without a brand: SEAT and CUPRA).
-ADS = [ad(1, line("recognized", SEAT), {**SEAT, "source": "line"}),
-       ad(2, line("mixed"), {**SEAT, "source": "names"}),
-       ad(3, line("unclassified"), {**CUPRA, "source": "account"}),
+# Four ads: the line recognizes one brand; the campaign, three (and one really without a brand: Brumela and Cendra).
+ADS = [ad(1, line("recognized", BRUMELA), {**BRUMELA, "source": "line"}),
+       ad(2, line("mixed"), {**BRUMELA, "source": "names"}),
+       ad(3, line("unclassified"), {**CENDRA, "source": "account"}),
        ad(4, line("mixed"), None)]
 
 
@@ -86,7 +86,7 @@ def wall(fake, monkeypatch):
     return fake
 
 
-@pytest.mark.parametrize("key", ["seat", "cupra", NO_BRAND])
+@pytest.mark.parametrize("key", ["brumela", "cendra", NO_BRAND])
 def test_the_same_brand_filter_gives_the_same_count_as_the_portal(client, token, wall, key):
     portal = sum(portal_brand(row) == key for row in ADS)
     result = _call(client, token, "get_analysis_wall", {**BASE, "filters": {"brand": key}})
@@ -98,68 +98,68 @@ def test_the_same_brand_filter_gives_the_same_count_as_the_portal(client, token,
 
 def test_before_the_fix_the_line_brand_gave_another_number():
     # What the connector counted filtering `brand` by the line, against the portal: the disagreement this fixed.
-    assert sum(line_key(row) == "seat" for row in ADS) == 1
-    assert sum(portal_brand(row) == "seat" for row in ADS) == 2
+    assert sum(line_key(row) == "brumela" for row in ADS) == 1
+    assert sum(portal_brand(row) == "brumela" for row in ADS) == 2
 
 
 def test_cards_show_the_campaign_brand_and_its_source(client, token, wall):
     result = _call(client, token, "get_analysis_wall", {**BASE, "fields": ["name", "brand"]})
     assert [(r["brand"], r.get("campaign_brand_source")) for r in result["results"]] == [
-        ("seat", "line"), ("seat", "names"), ("cupra", "account"), (None, None)]
-    readings = _call(client, token, "get_analysis_wall_readings", {**BASE, "fields": ["brand"], "filters": {"brand": "seat"}})
-    assert [r["brand"] for r in readings["results"]] == ["seat", "seat"]
+        ("brumela", "line"), ("brumela", "names"), ("cendra", "account"), (None, None)]
+    readings = _call(client, token, "get_analysis_wall_readings", {**BASE, "fields": ["brand"], "filters": {"brand": "brumela"}})
+    assert [r["brand"] for r in readings["results"]] == ["brumela", "brumela"]
 
 
 def test_detail_echoes_the_filter_and_the_facet_of_the_campaign_brand(client, token, wall):
-    result = _call(client, token, "get_analysis_wall", {**BASE, "filters": {"brand": "seat"}, "detail": True})
-    assert result["filters"]["brand"] == "seat" and "campaign_brand" not in result["filters"]
+    result = _call(client, token, "get_analysis_wall", {**BASE, "filters": {"brand": "brumela"}, "detail": True})
+    assert result["filters"]["brand"] == "brumela" and "campaign_brand" not in result["filters"]
     # The `brands` facet is the campaign's, the one the portal presses: each number is a filter that gives that `count`.
-    assert {f["value"]: f["count"] for f in result["facets"]["brands"]} == {"seat": 2, "cupra": 1, NO_BRAND: 1}
+    assert {f["value"]: f["count"] for f in result["facets"]["brands"]} == {"brumela": 2, "cendra": 1, NO_BRAND: 1}
     assert "campaign_brands" not in result["facets"]
-    assert [r["brand"] for r in result["results"]] == ["seat", "seat"]
+    assert [r["brand"] for r in result["results"]] == ["brumela", "brumela"]
 
 
 def test_without_campaign_brand_the_card_keeps_the_line_brand(client, token, wall, monkeypatch):
     old = [{k: v for k, v in row.items() if k != "campaign_brand"} for row in ADS]  # an older Anuncios
     monkeypatch.setattr(sys.modules[__name__], "ADS", old)
     result = _call(client, token, "get_analysis_wall", {**BASE, "fields": ["brand"]})
-    assert [r["brand"] for r in result["results"]] == ["seat", None, None, None]
+    assert [r["brand"] for r in result["results"]] == ["brumela", None, None, None]
     assert all("campaign_brand_source" not in r for r in result["results"])
 
 
 @pytest.mark.parametrize("tool,path", [("get_analysis_heatmap", "heatmap"), ("get_analysis_wall_series", "wall/series")])
 def test_every_wall_selection_sends_the_campaign_brand(client, token, fake, tool, path):
     fake["routes"][f"{PREFIX}/{PROJECT}/{path}"] = {"schema": "oiksys-ads.synthetic", "client_id": PROJECT,
-                                                    "periods": [], "groups": [], "filters": {"campaign_brand": "seat"},
+                                                    "periods": [], "groups": [], "filters": {"campaign_brand": "brumela"},
                                                     "count": 0, "retention_days": 14, "windows": []}
     fake["switch"](tool)
-    _call(client, token, tool, {**BASE, "filters": {"brand": "seat"}})
+    _call(client, token, tool, {**BASE, "filters": {"brand": "brumela"}})
     params = dict(fake["calls"][-1].url.params)
-    assert params.get("campaign_brand") == "seat" and "brand" not in params
+    assert params.get("campaign_brand") == "brumela" and "brand" not in params
 
 
 def test_workspace_wall_sends_the_campaign_brand(client, token, fake):
     fake["routes"]["/api/anuncios/servicio/v1/wall"] = {**anuncios_wall(), "client_ids": [PROJECT], "clients": []}
     fake["switch"]("get_analysis_workspace_wall")
     _call(client, token, "get_analysis_workspace_wall",
-          {"workspace_slug": "synthetic", "project_ids": [PROJECT], "filters": {"brand": "cupra"}})
+          {"workspace_slug": "synthetic", "project_ids": [PROJECT], "filters": {"brand": "cendra"}})
     params = dict(fake["calls"][-1].url.params)
-    assert params.get("campaign_brand") == "cupra" and "brand" not in params
+    assert params.get("campaign_brand") == "cendra" and "brand" not in params
 
 
 def test_with_analysis_the_brand_filter_does_not_change(client, token, native, fake):
     native["routes"][("GET", ANALYSIS + "wall/")] = {"schema": "analysis.wall.v1", "project_id": PROJECT,
                                                      "count": 0, "results": []}
     fake["switch"]()  # Analysis is the source: without `campaign_brand`, as today
-    _call(client, token, "get_analysis_wall", {**BASE, "filters": {"brand": "seat"}})
+    _call(client, token, "get_analysis_wall", {**BASE, "filters": {"brand": "brumela"}})
     assert fake["calls"] == []
     params = dict(native["calls"][-1].url.params)
-    assert params.get("brand") == "seat" and "campaign_brand" not in params
+    assert params.get("brand") == "brumela" and "campaign_brand" not in params
 
 
 def provenance_rows(**extra):
-    """SEAT from the campaign without `campaign_brand.source`; `extra` adds what Anuncios puts at the first level."""
-    return [{**ADS[1], "campaign_brand": dict(SEAT), **extra}]
+    """Brumela from the campaign without `campaign_brand.source`; `extra` adds what Anuncios puts at the first level."""
+    return [{**ADS[1], "campaign_brand": dict(BRUMELA), **extra}]
 
 
 @pytest.mark.parametrize("detail", [False, True])
@@ -169,7 +169,7 @@ def test_without_any_source_only_the_brand_comes_out(client, token, wall, monkey
     monkeypatch.setattr(sys.modules[__name__], "ADS", provenance_rows())
     args = {**BASE, "detail": True} if detail else {**BASE, "fields": ["name", "brand"]}
     [row] = _call(client, token, "get_analysis_wall", args)["results"]
-    assert row["brand"] == "seat" and "campaign_brand_source" not in row
+    assert row["brand"] == "brumela" and "campaign_brand_source" not in row
 
 
 @pytest.mark.parametrize("detail", [False, True])
@@ -178,14 +178,14 @@ def test_the_top_level_source_alone_is_kept(client, token, wall, monkeypatch, de
     monkeypatch.setattr(sys.modules[__name__], "ADS", provenance_rows(campaign_brand_source="names"))
     args = {**BASE, "detail": True} if detail else {**BASE, "fields": ["name", "brand"]}
     [row] = _call(client, token, "get_analysis_wall", args)["results"]
-    assert (row["brand"], row["campaign_brand_source"]) == ("seat", "names")
+    assert (row["brand"], row["campaign_brand_source"]) == ("brumela", "names")
 
 
 def test_the_nested_source_wins_over_the_top_level_one(client, token, wall, monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "ADS",
-                        [{**ADS[1], "campaign_brand": {**SEAT, "source": "account"}, "campaign_brand_source": "names"}])
+                        [{**ADS[1], "campaign_brand": {**BRUMELA, "source": "account"}, "campaign_brand_source": "names"}])
     [row] = _call(client, token, "get_analysis_wall", {**BASE, "fields": ["brand"]})["results"]
-    assert (row["brand"], row["campaign_brand_source"]) == ("seat", "account")
+    assert (row["brand"], row["campaign_brand_source"]) == ("brumela", "account")
 
 
 AD_ID = ADS[1]["id"]
@@ -197,8 +197,8 @@ def anuncios_ad_read(row):
 
 
 @pytest.mark.parametrize("row,expected", [
-    (ADS[1], {"brand": "seat", "campaign_brand_source": "names"}),
-    ({**ADS[1], "campaign_brand": dict(CUPRA)}, {"brand": "cupra"}),  # no origin: it is not invented
+    (ADS[1], {"brand": "brumela", "campaign_brand_source": "names"}),
+    ({**ADS[1], "campaign_brand": dict(CENDRA)}, {"brand": "cendra"}),  # no origin: it is not invented
     (ADS[3], {"brand": None}),  # Anuncios knows it has no brand: a real «Sin marca»
 ])
 def test_the_single_ad_gives_the_campaign_brand_with_anuncios(client, token, fake, row, expected):

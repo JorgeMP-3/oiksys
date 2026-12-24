@@ -55,7 +55,7 @@ const best = `<g class="an-card"><g class="an-float"><rect class="an-card-bg" x=
 
 const body = `${backdrop("analysis", { dots: true })}
 ${win(24, 26, 376, 240, { title: "Analysis", attrs: shadow("analysis") })}
-<text class="a-text an-title" x="38" y="73">Campaña Tiguan</text>
+<text class="a-text an-title" x="38" y="73">Campaña Cumbre</text>
 ${chip(317, 61, "1–31 oct.", { cls: "is-line", w: 69 })}
 ${kpi(38, "Alcance", "48.210", "12 %")}${kpi(158, "CTR", "4,1 %", "0,6")}${kpi(278, "Leads CRM", "126", "38 %", "is-key")}
 ${chart}

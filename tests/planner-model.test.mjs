@@ -13,14 +13,14 @@ test("los meses cruzan el año", () => {
 
 test("marca, modelo y concesionario salen de la ficha y del proyecto; sin ficha va al final", () => {
   const brands = board(value);
-  assert.deepEqual(brands.map((b) => b.name), ["Volkswagen", "SEAT", NO_BRAND]);
-  const polo = brands[0].models.find((m) => m.name === "Polo");
-  assert.deepEqual(polo.dealers.map((d) => d.project.name), ["Prueba Hermanos", "Motordemo"]);
-  const prueba = polo.dealers[0];
+  assert.deepEqual(brands.map((b) => b.name), ["Aldora", "Brumela", NO_BRAND]);
+  const lumen = brands[0].models.find((m) => m.name === "Lumen");
+  assert.deepEqual(lumen.dealers.map((d) => d.project.name), ["Prueba Hermanos", "Motordemo"]);
+  const prueba = lumen.dealers[0];
   assert.deepEqual(prueba.current.map((r) => r.work_item.key), ["PRUEBAH-412"]);
   assert.deepEqual(prueba.previous.map((r) => r.work_item.key), ["PRUEBAH-377", "PRUEBAH-380"]);
   // The model with most spending of the month goes first within the brand.
-  assert.equal(brands[0].models[0].name, "Polo");
+  assert.equal(brands[0].models[0].name, "Lumen");
 });
 
 test("la decisión es el efecto que hay en Plane, nunca una decisión inventada", () => {
