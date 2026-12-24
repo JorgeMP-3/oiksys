@@ -16,7 +16,7 @@ How each point is known: **measured**, it was run; **read**, it is in the code.
 
 It goes before adding anything, so that nothing is done twice.
 
-1. **Remove the previous interface.** 35 of the 68 pages belong to it. First, compare page by page that the new one covers it. The bar that tools load (`public/_shell/v1`) stays until they have another.
+1. **Remove the previous interface.** 35 of the 68 pages belong to it. First, compare page by page that the new one covers it. The bar that tools load (`public/_shell/v1`) stays until they have another. With it goes a small defect: if the browser paints the page while it is still arriving, or before its font, some blocks move a little (a layout shift of 0.006 at most, where 0.1 is already good. Measured on a busy machine).
 2. **Remove the second build, `dist/nexo`,** and read the settings called `NEXO_…` under a new name, accepting the old one for one version. The first name appears in 62 files of `src/`, `public/` and `content/`.
 3. **Remove what is retired:** Grapheus in the portal and its 51 actions in the connector, which are off. With them go 19 of the skipped tests of the portal.
 4. **Remove GSAP** with the previous front page, or replace it with the browser's own animations. Its licence is not open.
@@ -57,7 +57,8 @@ None of these is urgent. The first two are good first tasks.
 3. **Split `src/server.mjs`:** 1,757 lines with nearly all the routes. By area, with no change in what it answers.
 4. **An automatic check of style and common mistakes** (a linter). There is none for JavaScript or Python.
 5. **Run the tests by themselves on each change.** They do not, to avoid the cost while the repository is private. When it is public, GitHub does it for free.
-6. **The connector keeps its state in one file,** so two copies cannot run at a time. It matters only if one is not enough.
+6. **Two tests of the portal depend on the speed of the machine.** Measured: with three whole runs at the same time, one of the search (`tests/search.test.mjs`) and one of the body that is cut (`tests/bff-oauth.test.mjs`, «after 413, 415 or 429») failed once each. The first meets the limit of one second of the search itself; the second loses the answer when the connection is cut.
+7. **The connector keeps its state in one file,** so two copies cannot run at a time. It matters only if one is not enough.
 
 ## Decisions for the owner
 
