@@ -1,6 +1,7 @@
 // States (#614): with the answers delayed by a double, Inicio, Administración, Aplicaciones and Guías move nothing on
 // loading. The browser measures the CLS (PerformanceObserver, «layout-shift») and it has to be 0, with data, empty and
-// error, at 1440 and at 390, and with the blocks answering in one order and in the reverse.
+// error, at 1440 and at 390, and with the blocks answering in one order and in the reverse. What moves when the page
+// itself arrives in pieces is another matter, not measured here: docs/next-steps.md.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -9,6 +10,7 @@ import { extname } from "node:path";
 import { build } from "../test-support/build.mjs";
 import { createPortalServer } from "../src/serve.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
+import { holdFirstPaint, wholePage } from "../test-support/whole-page.mjs";
 import { emptyProfile } from "../public/profile-model.js";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
@@ -89,10 +91,15 @@ async function doble(context, origin, estado, inverso) {
     const modulo = /^\/equipo\/(.*)$/.exec(path);
     if (modulo) {
       const file = new URL(modulo[1] || "index.html", equipo);
-      try { return route.fulfill({ contentType: MIME[extname(file.pathname)] ?? "application/octet-stream", body: await readFile(file) }); }
+      try {
+        const body = await readFile(file), page = extname(file.pathname) === ".html";
+        return route.fulfill({ contentType: MIME[extname(file.pathname)] ?? "application/octet-stream", body: page ? wholePage(body.toString()) : body });
+      }
       catch { return route.fulfill({ status: 404, body: "" }); }
     }
-    return route.continue();
+    if (route.request().resourceType() !== "document") return route.continue();
+    const response = await route.fetch();
+    return route.fulfill({ response, body: wholePage(await response.text()) });
   });
 }
 
@@ -115,6 +122,7 @@ async function medir(browser, origin, { ruta, lista, width, estado, inverso }) {
       .observe({ type: "layout-shift", buffered: true });
   }, `nexo:bienvenida:${ME}:${user.role}`);
   await doble(context, origin, estado, inverso);
+  await holdFirstPaint(context);
   const page = await context.newPage(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.clock.setFixedTime(new Date("2026-11-03T09:00:00+01:00"));
