@@ -1,0 +1,86 @@
+// The public addresses of this installation (oiksys#612 row 39): the core does not hard-code the company that runs
+// it. They come from the same settings the frame reads, site.json ("installation", plus "workspaceSlug" and
+// "mcpUrl"), which the build and the BFF image both carry. Each value is checked once, at start: an address that is
+// not an exact https origin stops the BFF instead of falling back to another one, and nothing here is ever taken from
+// a request. Issuers and callbacks are compared by exact match wherever they are used.
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// The login's providers are OikSys's own (deploy/iam/configurar.py): only the login's address is the installation's.
+const LOGIN_APP = "/application/o/oiksys-app/", LOGIN_PLANE = "/application/o/oiksys-plane/";
+const SECOND_FACTOR = "/if/flow/oiksys-segundo-factor/";
+
+function httpsOrigin(value, name) {
+  let url = null;
+  try { url = new URL(value); } catch { /* invalid below */ }
+  // A plain host name, in lower case: no wildcard or any other character the URL parser lets through in a host.
+  if (typeof value !== "string" || !url || url.protocol !== "https:" || url.origin !== value
+      || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(url.hostname))
+    throw new Error(`Invalid installation ${name}: an https origin, with no path or trailing slash`);
+  return value;
+}
+
+export function installationAddresses(site) {
+  const settings = site?.installation ?? {};
+  const origin = httpsOrigin(settings.origin, "origin"), login = httpsOrigin(settings.login, "login");
+  const plane = httpsOrigin(settings.plane, "plane");
+  // Vista serves the Webs previews on its own host; the mail connector is where each person prepares their mailbox.
+  const vista = httpsOrigin(settings.vista, "vista"), correo = httpsOrigin(site?.correoUrl, "correoUrl");
+  // The password manager the guides send people to.
+  const vault = httpsOrigin(site?.vaultUrl, "vaultUrl");
+  // The MCP's address keeps its path (/mcp); the URL itself is checked before its origin is taken, so a blob: URL or one
+  // with a user, query or fragment stops the start instead of being normalized into an origin.
+  let url = null;
+  try { url = new URL(site?.mcpUrl); } catch { /* invalid below */ }
+  if (typeof site?.mcpUrl !== "string" || !url || url.protocol !== "https:" || url.href !== site.mcpUrl
+      || url.username || url.password || url.search || url.hash) throw new Error("Invalid installation mcpUrl");
+  const mcp = httpsOrigin(url.origin, "mcpUrl");
+  const workspace = site?.workspaceSlug;
+  if (typeof workspace !== "string" || !/^[\w-]+$/.test(workspace)) throw new Error("Invalid installation workspaceSlug");
+  return Object.freeze({
+    origin, host: new URL(origin).host,
+    // The BFF's own login callback and the issuer of the identity it signs for the modules: the installation itself.
+    oidcCallback: origin + "/auth/oidc/callback", identityIssuer: origin,
+    login, loginIssuer: login + LOGIN_APP, planeLoginIssuer: login + LOGIN_PLANE, secondFactor: login + SECOND_FACTOR,
+    plane, workspace, mcp, vista, vistaHost: new URL(vista).host, correo, vault,
+  });
+}
+
+// Everything that belongs to the company lives in one directory (deploy/example/README.md). Without
+// OIKSYS_INSTALLATION_DIR it is the invented company of the repository.
+export const INSTALLATION_DIR = process.env.OIKSYS_INSTALLATION_DIR ? resolve(process.env.OIKSYS_INSTALLATION_DIR)
+  : fileURLToPath(new URL("../deploy/example", import.meta.url));
+export const installationFile = name => join(INSTALLATION_DIR, name);
+export const SITE = JSON.parse(readFileSync(installationFile("site.json"), "utf8"));
+export const INSTALLATION = installationAddresses(SITE);
+
+// The company's name in the texts of the pages: {company}, or {COMPANY} in capitals. It goes into HTML, JSON and
+// scripts as it is, so only plain names are accepted.
+export const COMPANY = SITE.installation.name;
+if (typeof COMPANY !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} .·-]{0,59}$/u.test(COMPANY)) throw new Error("Invalid installation name");
+export const companyText = text => text.replaceAll("{company}", COMPANY).replaceAll("{COMPANY}", COMPANY.toUpperCase());
+
+// The browser scripts of public/ are not rendered: each declares an address once, as a literal followed by the
+// setting it comes from, and the build writes this installation's value in its place (src/build.mjs). The source
+// keeps today's value, so a script loaded without the build behaves as it always did.
+const SCRIPT_ADDRESS = /"[^"\\]*"\/\*installation\.(\w+)\*\//g;
+const SCRIPT_KEYS = ["origin", "login", "plane", "vista", "correo", "mcp"];
+export function installationScript(source, addresses = INSTALLATION) {
+  return source.replace(SCRIPT_ADDRESS, (_, key) => {
+    if (!SCRIPT_KEYS.includes(key)) throw new Error("Unknown installation address in a script: " + key);
+    return `${JSON.stringify(addresses[key])}/*installation.${key}*/`;
+  });
+}
+
+// The words of content/ (guides, application sheets, Webs) name an address as {installation.<key>} (its https origin)
+// or {installation.<key>.host} (what a person types or sees in the address bar). The build reads every content file
+// through this, so the prose keeps reading naturally and still names this installation's own hosts.
+const TEXT_ADDRESS = /\{installation\.(\w+)(\.host)?\}/g;
+const TEXT_KEYS = [...SCRIPT_KEYS, "vault", "workspace"];
+export function installationText(text, addresses = INSTALLATION) {
+  return text.replace(TEXT_ADDRESS, (_, key, host) => {
+    if (!TEXT_KEYS.includes(key)) throw new Error("Unknown installation address in content: " + key);
+    return host ? new URL(addresses[key]).host : addresses[key];
+  });
+}

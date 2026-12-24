@@ -1,0 +1,659 @@
+{
+ "note": "Guides. \"video\" names a recording of the installation (guias/video/ in its public files); without the file, the card says the video is coming and shows its script. \"captions_burned\": true keeps the VTT selectable without turning it on, because the video already carries burned subtitles. \"old_interface\": true says it was recorded with the previous interface.",
+ "tools": {
+  "nexo": "{marca}",
+  "plane": "Plane",
+  "correo": "Correo",
+  "incidencias": "Incidencias",
+  "conectores": "Conectores de IA",
+  "github": "GitHub",
+  "webs": "Webs"
+ },
+ "guides": [
+  {
+   "id": "nexo",
+   "old_interface": true,
+   "tool": "nexo",
+   "icon": "mcp",
+   "title": "Así funciona {marca}",
+   "text": "Tu día, los avisos, el buscador, las aplicaciones y las guías, en medio minuto.",
+   "video": "nexo",
+   "duration": 28,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Tu día"
+    },
+    {
+     "at": 3.2,
+     "title": "Avisos"
+    },
+    {
+     "at": 6.1,
+     "title": "Notificaciones"
+    },
+    {
+     "at": 9.6,
+     "title": "Buscador"
+    },
+    {
+     "at": 12.6,
+     "title": "Aplicaciones"
+    },
+    {
+     "at": 19.4,
+     "title": "Cómo se conecta"
+    },
+    {
+     "at": 23.5,
+     "title": "Guías"
+    }
+   ]
+  },
+  {
+   "id": "incidencias",
+   "old_interface": true,
+   "tool": "incidencias",
+   "icon": "issues",
+   "title": "Crea una incidencia y síguela",
+   "text": "Avisa de un error desde {marca} y consulta las incidencias que te compartan.",
+   "video": "incidencias",
+   "duration": 20,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Entrar"
+    },
+    {
+     "at": 4.6,
+     "title": "Tus incidencias"
+    },
+    {
+     "at": 8.4,
+     "title": "Nueva incidencia"
+    },
+    {
+     "at": 14.4,
+     "title": "Enviarla"
+    },
+    {
+     "at": 17.4,
+     "title": "Seguirla"
+    }
+   ]
+  },
+  {
+   "id": "plane",
+   "tool": "plane",
+   "icon": "plane",
+   "title": "Encuentra tu proyecto",
+   "text": "Abre Plane desde {marca}, elige tu proyecto y consulta una pieza de la lista.",
+   "video": "plane-proyectos",
+   "captions_burned": true,
+   "duration": 40.013,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Abrir Plane"
+    },
+    {
+     "at": 10.001,
+     "title": "Elegir proyecto"
+    },
+    {
+     "at": 20.003,
+     "title": "Reconocer la lista"
+    },
+    {
+     "at": 30.006,
+     "title": "Abrir una pieza"
+    }
+   ],
+   "script": [
+    "Abre Plane desde {marca} para ver los proyectos en los que trabajas.",
+    "Elige tu proyecto. Aquí se reúne el trabajo compartido con su equipo.",
+    "En la lista puedes ver cada pieza, su estado y quién la tiene asignada.",
+    "Abre una pieza para consultar su detalle sin perder el proyecto al que pertenece. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "plane-piezas",
+   "tool": "plane",
+   "icon": "plane",
+   "title": "Crea y sigue una pieza",
+   "text": "Crea una pieza, asígnala y comparte su avance con el equipo.",
+   "video": "plane-piezas",
+   "captions_burned": true,
+   "duration": 55.033333,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Crear una pieza"
+    },
+    {
+     "at": 10.002,
+     "title": "Explicar el trabajo"
+    },
+    {
+     "at": 25.006,
+     "title": "Asignar y guardar"
+    },
+    {
+     "at": 35.011,
+     "title": "Actualizar el estado"
+    },
+    {
+     "at": 45.02,
+     "title": "Compartir un avance"
+    }
+   ],
+   "script": [
+    "Dentro del proyecto, abre el formulario para crear una pieza.",
+    "Pon un título claro y explica qué hay que preparar y para cuándo.",
+    "Asigna la pieza a quien la va a trabajar y guárdala.",
+    "Actualiza el estado para que el equipo sepa en qué punto está.",
+    "Deja un comentario cuando haya un avance o una duda que el equipo deba conocer. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "plane-pasos",
+   "tool": "plane",
+   "icon": "plane",
+   "title": "Actualiza los Pasos de una pieza",
+   "text": "Marca los Pasos como Hecho o No aplica y comprueba el avance de una pieza.",
+   "video": "plane-pasos",
+   "captions_burned": true,
+   "duration": 55.066341,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Los Pasos de la pieza"
+    },
+    {
+     "at": 12.008,
+     "title": "Marcar Hecho"
+    },
+    {
+     "at": 26.014,
+     "title": "Elegir No aplica"
+    },
+    {
+     "at": 40.024,
+     "title": "Comprobar el avance"
+    }
+   ],
+   "script": [
+    "Dentro de la pieza, Pasos desglosa el trabajo que tienes que completar.",
+    "Cuando termines una parte, marca ese paso como Hecho.",
+    "Si un paso no corresponde a esta pieza, elige No aplica. No cuenta como trabajo pendiente.",
+    "Comprueba el avance y lo que falta. Los cambios quedan guardados en esta pieza. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "plane-ciclos",
+   "tool": "plane",
+   "icon": "plane",
+   "title": "Mira el trabajo de un ciclo",
+   "text": "Consulta las fechas de un ciclo y las piezas que reúne.",
+   "video": "plane-ciclos",
+   "captions_burned": true,
+   "duration": 45.033333,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Trabajo por periodo"
+    },
+    {
+     "at": 10.003,
+     "title": "Fechas del ciclo"
+    },
+    {
+     "at": 22.012,
+     "title": "Estado de las piezas"
+    },
+    {
+     "at": 34.017,
+     "title": "Abrir una pieza"
+    }
+   ],
+   "script": [
+    "Los ciclos reúnen el trabajo previsto para un periodo.",
+    "Elige el ciclo y comprueba sus fechas para situar el trabajo.",
+    "Revisa qué piezas están pendientes y cuáles ya han avanzado.",
+    "Desde el ciclo puedes abrir una pieza y continuar el trabajo. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "plane-modulos",
+   "tool": "plane",
+   "icon": "plane",
+   "title": "Reúne el trabajo de una campaña",
+   "text": "Abre una campaña y revisa el trabajo agrupado en su módulo.",
+   "video": "plane-modulos",
+   "captions_burned": true,
+   "duration": 45.033333,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Trabajo por iniciativa"
+    },
+    {
+     "at": 10.002,
+     "title": "Abrir la campaña"
+    },
+    {
+     "at": 22.01,
+     "title": "Consultar las piezas"
+    },
+    {
+     "at": 34.019,
+     "title": "Revisar una pieza"
+    }
+   ],
+   "script": [
+    "Usa Módulos para reunir piezas de una misma iniciativa.",
+    "Abre el módulo de la campaña para ver su trabajo agrupado.",
+    "Consulta las piezas que forman la campaña y el estado de cada una.",
+    "Abre la pieza que necesitas revisar. Sigue siendo la misma pieza del proyecto. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "plane-recepcion",
+   "tool": "plane",
+   "icon": "plane",
+   "title": "Lleva una entrada al proyecto correcto",
+   "text": "Revisa una entrada de Recepción y llévala al proyecto correcto conservando su contenido.",
+   "video": "plane-recepcion",
+   "captions_burned": true,
+   "duration": 60.033333,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Por clasificar"
+    },
+    {
+     "at": 12.005,
+     "title": "Abrir en Plane"
+    },
+    {
+     "at": 24.007,
+     "title": "Leer mensaje y adjunto"
+    },
+    {
+     "at": 37.016,
+     "title": "Elegir destino"
+    },
+    {
+     "at": 49.025,
+     "title": "Confirmar el traslado"
+    }
+   ],
+   "script": [
+    "Por clasificar reúne entradas de Recepción que todavía esperan una revisión.",
+    "Abre la entrada en Plane para revisar lo que ha llegado.",
+    "Lee el mensaje y sus adjuntos antes de decidir a qué proyecto corresponde.",
+    "Elige el proyecto correcto entre los destinos para los que tienes permiso.",
+    "Confirma el traslado y comprueba que el contenido sigue unido a la entrada. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "plane-notificaciones",
+   "tool": "plane",
+   "icon": "plane",
+   "title": "Abre tus notificaciones de Plane",
+   "text": "Abre las notificaciones desde {marca} y gestiona su lectura en Plane.",
+   "video": "plane-notificaciones",
+   "captions_burned": true,
+   "duration": 45.005,
+   "chapters": [
+    {
+     "at": 0.001,
+     "title": "Notificaciones recientes"
+    },
+    {
+     "at": 10.007,
+     "title": "Consultar la pieza"
+    },
+    {
+     "at": 22.009,
+     "title": "Ver todas en Plane"
+    },
+    {
+     "at": 34.015,
+     "title": "Marcar como leídas"
+    }
+   ],
+   "script": [
+    "{marca} muestra tus notificaciones recientes de Plane.",
+    "Abre una notificación para consultar la pieza y entender qué ha cambiado.",
+    "Para consultar la bandeja completa, pulsa Ver todas en Plane.",
+    "Las notificaciones se gestionan y se marcan como leídas en Plane. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "correo",
+   "tool": "correo",
+   "icon": "correo",
+   "title": "Prepara tu buzón para tu asistente",
+   "text": "Conecta tu correo y decide qué puede leer y a quién escribir.",
+   "length": "1:30",
+   "script": [
+    "Entra en {installation.correo.host} con tu correo de la empresa.",
+    "Conecta tu buzón; la contraseña solo se escribe ahí.",
+    "Elige qué puede leer y a quién puede escribir.",
+    "Copia la dirección de tu conector."
+   ]
+  },
+  {
+   "id": "claude",
+   "tool": "conectores",
+   "icon": "mcp",
+   "title": "Conecta Claude al MCP de {marca}",
+   "text": "Añade el conector en Claude con tu propia cuenta.",
+   "guide": "/conectar/plane/",
+   "video": "claude",
+   "duration": 65.11,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "La guía de {marca}"
+    },
+    {
+     "at": 13.008,
+     "title": "Dirección del MCP"
+    },
+    {
+     "at": 27.013,
+     "title": "Permisos del equipo"
+    },
+    {
+     "at": 40.024,
+     "title": "Autorizar en Plane"
+    },
+    {
+     "at": 53.035,
+     "title": "Probar y revocar"
+    }
+   ],
+   "captions_burned": true
+  },
+  {
+   "id": "chatgpt",
+   "tool": "conectores",
+   "icon": "mcp",
+   "title": "Conecta ChatGPT al MCP de {marca}",
+   "text": "El mismo conector, desde ChatGPT.",
+   "guide": "/conectar/plane/",
+   "video": "chatgpt",
+   "duration": 75.105,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "La guía de {marca}"
+    },
+    {
+     "at": 13.008,
+     "title": "Añadir el MCP"
+    },
+    {
+     "at": 27.012,
+     "title": "OAuth y registro"
+    },
+    {
+     "at": 40.023,
+     "title": "Instalar y autorizar"
+    },
+    {
+     "at": 54.035,
+     "title": "Usar el conector"
+    },
+    {
+     "at": 67.046,
+     "title": "Revocar el acceso"
+    }
+   ],
+   "captions_burned": true
+  },
+  {
+   "id": "clickup",
+   "tool": "conectores",
+   "icon": "clickup",
+   "title": "Consulta datos de ClickUp durante la migración",
+   "text": "ClickUp es origen de datos.",
+   "length": "0:45",
+   "script": [
+    "Durante la migración, consulta los datos anteriores de ClickUp.",
+    "El trabajo de diseño se lleva en Plane.",
+    "ClickUp se consulta mientras dure la migración."
+   ],
+   "guide": "/conectar/clickup/"
+  },
+  {
+   "id": "github-repo-rama",
+   "tool": "github",
+   "icon": "webs",
+   "title": "El repositorio y tu rama",
+   "text": "Reconoce un repositorio y prepara tu rama en una práctica local.",
+   "video": "github-repo-rama",
+   "captions_burned": true,
+   "duration": 50.033333,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Reconocer GitHub"
+    },
+    {
+     "at": 5.004,
+     "title": "Tu copia de ejemplo"
+    },
+    {
+     "at": 15.01,
+     "title": "Actualizar referencias"
+    },
+    {
+     "at": 27.018,
+     "title": "Crear tu rama"
+    },
+    {
+     "at": 39.028,
+     "title": "Comprobar la rama"
+    }
+   ],
+   "script": [
+    "En GitHub puedes reconocer el repositorio de una web.",
+    "El repositorio reúne los archivos y el historial. Para practicar, usaremos una copia de ejemplo.",
+    "Antes de empezar, trae las referencias recientes del repositorio compartido.",
+    "Crea tu propia rama desde la principal actualizada para preparar el cambio.",
+    "Comprueba que estás en tu rama antes de editar. Aquí prepararás tu propuesta. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "github-commit-push",
+   "tool": "github",
+   "icon": "webs",
+   "title": "Guarda y comparte un cambio",
+   "text": "Revisa y guarda un cambio, y compártelo con el remoto local de demostración.",
+   "video": "github-commit-push",
+   "captions_burned": true,
+   "duration": 60.066341,
+   "chapters": [
+    {
+     "at": 0.001,
+     "title": "Editar la portada"
+    },
+    {
+     "at": 12.008,
+     "title": "Revisar diferencias"
+    },
+    {
+     "at": 25.012,
+     "title": "Seleccionar el archivo"
+    },
+    {
+     "at": 37.022,
+     "title": "Guardar un commit"
+    },
+    {
+     "at": 49.032,
+     "title": "Compartir la rama"
+    }
+   ],
+   "script": [
+    "Cambia el texto de la portada en tu rama. El cambio empieza en tu copia local.",
+    "Revisa las diferencias para comprobar qué vas a guardar.",
+    "Selecciona el archivo y comprueba el cambio preparado para el commit.",
+    "El commit guarda una versión del cambio en tu historial local.",
+    "Push envía tus commits al repositorio compartido para que puedan revisarse. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "github-pr",
+   "tool": "github",
+   "icon": "webs",
+   "title": "Pide revisión con una PR",
+   "text": "Entiende la propuesta de revisión con una maqueta de PR rotulada.",
+   "video": "github-pr",
+   "captions_burned": true,
+   "duration": 60.033333,
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Elegir las ramas"
+    },
+    {
+     "at": 12.009,
+     "title": "Comprobar los cambios"
+    },
+    {
+     "at": 25.015,
+     "title": "Explicar la propuesta"
+    },
+    {
+     "at": 37.019,
+     "title": "Pedir revisión"
+    },
+    {
+     "at": 49.029,
+     "title": "Preparar una versión para Webs"
+    }
+   ],
+   "script": [
+    "En GitHub, abre una pull request de tu rama hacia la rama principal.",
+    "Comprueba que la propuesta contiene exactamente los cambios que quieres revisar.",
+    "Explica qué cambia, por qué y cómo lo has comprobado.",
+    "La PR reúne los cambios y la conversación para que otra persona los revise.",
+    "Cuando tengas una propuesta para enseñar, publica su versión en Webs siguiendo el flujo del equipo. Lo tienes en {marca}, Guías."
+   ]
+  },
+  {
+   "id": "webs-publicar",
+   "old_interface": true,
+   "tool": "webs",
+   "icon": "webs",
+   "title": "Publica una propuesta en Webs",
+   "text": "Envía una propuesta desde el proyecto y encuéntrala en Webs.",
+   "video": "webs-publicar",
+   "duration": 55.033333,
+   "script": [
+    "Comprueba qué cambio vas a presentar y a qué web pertenece.",
+    "Usa el comando de publicación del proyecto para enviar una nueva propuesta a Webs.",
+    "Espera la confirmación y conserva el identificador de la versión creada.",
+    "En {marca}, abre Webs y entra en la web para encontrar tu propuesta.",
+    "Abre la versión para comprobar lo que verá la persona que la revise. Lo tienes en {marca}, Guías."
+   ],
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Identificar la propuesta"
+    },
+    {
+     "at": 10.007,
+     "title": "Publicar desde el proyecto"
+    },
+    {
+     "at": 23.011,
+     "title": "Conservar la versión"
+    },
+    {
+     "at": 35.019,
+     "title": "Encontrarla en Webs"
+    },
+    {
+     "at": 45.026,
+     "title": "Revisar la portada"
+    }
+   ],
+   "captions_burned": true
+  },
+  {
+   "id": "webs-comparar",
+   "old_interface": true,
+   "tool": "webs",
+   "icon": "webs",
+   "title": "Compara dos versiones de una web",
+   "text": "Compara la portada, la vista móvil y una página interior antes de decidir.",
+   "video": "webs-comparar",
+   "duration": 55.033333,
+   "script": [
+    "Entra en la web que vas a revisar para ver sus versiones.",
+    "Comprueba qué versiones vas a comparar y de qué cambio procede cada una.",
+    "Compara la misma página en ambas versiones para ver qué ha cambiado.",
+    "Revisa la propuesta con el tamaño y el detalle que necesitas antes de decidir. Lo tienes en {marca}, Guías."
+   ],
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Elegir la web"
+    },
+    {
+     "at": 10.003,
+     "title": "Identificar versiones"
+    },
+    {
+     "at": 23.009,
+     "title": "Comparar la portada"
+    },
+    {
+     "at": 39.022,
+     "title": "Revisar móvil y contacto"
+    }
+   ],
+   "captions_burned": true
+  },
+  {
+   "id": "webs-aprobar",
+   "old_interface": true,
+   "tool": "webs",
+   "icon": "webs",
+   "title": "Aprueba una versión de una web",
+   "text": "Añade un comentario, aprueba la versión y comprueba su historial.",
+   "video": "webs-aprobar",
+   "duration": 45.033333,
+   "script": [
+    "Comprueba que estás decidiendo sobre la versión que acabas de revisar.",
+    "Si tienes permiso para aprobar, añade un comentario que explique tu decisión.",
+    "Revisa la versión y confirma la aprobación.",
+    "La decisión queda registrada para esa versión. Aprobarla en Webs no publica la web final. Lo tienes en {marca}, Guías."
+   ],
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Comprobar la versión"
+    },
+    {
+     "at": 10.005,
+     "title": "Explicar la decisión"
+    },
+    {
+     "at": 22.008,
+     "title": "Confirmar aprobación"
+    },
+    {
+     "at": 34.015,
+     "title": "Consultar el registro"
+    }
+   ],
+   "captions_burned": true
+  }
+ ]
+}

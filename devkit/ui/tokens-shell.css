@@ -1,0 +1,111 @@
+/* Copied from public/_shell/v1/shell.css by scripts/tokens.mjs: do not edit. OikSys serves these values at
+   /_shell/v1/shell.css, and the simulator serves this copy at the same path. */
+
+body.ox {
+  --ox-font: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ox-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ox-bg-n: #f5f7fa; --ox-bg-w: #f6f3ec; --ox-bg-c: #eef2f7;
+  --ox-bg: var(--ox-bg-n);
+  --ox-surface: #ffffff; --ox-surface-2: #f3f5f8; --ox-surface-3: #e8ebf0; --ox-raised: #ffffff;
+  --ox-line: #e3e6ec; --ox-line-strong: #c8ced8;
+  --ox-fg: #111318; --ox-fg-2: #454b56; --ox-fg-3: #5d6574;
+  --ox-seg-on: #ffffff;
+  --ox-accent: #fbbe0a; --ox-accent-hover: #f0b100; --ox-accent-press: #e0a500; --ox-accent-ink: #1a1505;
+  --ox-accent-soft: rgb(251 190 10 / 0.18);
+  --ox-hero-num: #111318; --ox-hero-bar: #fbbe0a;
+  --ox-good: #1d7a12; --ox-good-soft: #e6f4e1;
+  --ox-warn: #b2440c; --ox-warn-soft: #fdede3;
+  --ox-bad: #c8313a; --ox-bad-soft: #fce9ea;
+  --ox-learn: #1f5fd6; --ox-learn-soft: #e7effd;
+  --ox-chart-line: #111318; --ox-chart-area: #fbbe0a; --ox-chart-grid: #edf0f4; --ox-chart-ref: #8b93a1;
+  --ox-chart-axis: #5d6574; --ox-chart-cursor: #c8ced8;
+  --ox-chart-1: #1f63e0; --ox-chart-2: #d19200; --ox-chart-3: #0e9f8e; --ox-chart-4: #7556d8; --ox-chart-5: #d6457d;
+  --ox-side-bg: #2b2b2b; --ox-side-hover: #363636; --ox-side-field: #333333; --ox-side-line: #3b3b3b; --ox-side-edge: #2b2b2b;
+  --ox-side-fg: #f4f2ed; --ox-side-fg-2: #c7c3ba; --ox-side-fg-3: #a29e95;
+  --ox-side-raised: #232323; --ox-side-line-strong: #5a5750;
+  --ox-focus: #111318; --ox-focus-halo: rgb(251 190 10 / 0.55);
+  --ox-scrim: rgb(17 19 24 / 0.45);
+  --ox-sh-1: 0 1px 2px rgb(16 20 28 / 0.04), 0 1px 1px rgb(16 20 28 / 0.02);
+  --ox-sh-2: 0 1px 2px rgb(16 20 28 / 0.05), 0 6px 16px -4px rgb(16 20 28 / 0.10);
+  --ox-sh-pop: 0 2px 6px rgb(16 20 28 / 0.06), 0 16px 40px -8px rgb(16 20 28 / 0.20);
+  --ox-sh-seg: 0 1px 2px rgb(16 20 28 / 0.10), 0 0 0 1px rgb(16 20 28 / 0.06);
+  --ox-t-xs: 11px; --ox-t-s: 12px; --ox-t-m: 13px; --ox-t-b: 14px; --ox-t-card: 15px; --ox-t-lead: 18px;
+  --ox-t-h1: 28px; --ox-t-kpi: 28px; --ox-t-hero: 40px;
+  --ox-t-display: var(--ox-t-h1); --ox-t-title: var(--ox-t-lead); --ox-t-subtitle: var(--ox-t-card);
+  --ox-t-body: var(--ox-t-b); --ox-t-small: var(--ox-t-s); --ox-t-caps: var(--ox-t-xs);
+  --ox-w-regular: 400; --ox-w-medium: 500; --ox-w-semibold: 600; --ox-w-bold: 700;
+  --ox-lh-tight: 1.15; --ox-lh-snug: 1.3; --ox-lh-body: 1.5;
+  --ox-ls-display: -0.03em; --ox-ls-title: -0.015em; --ox-ls-caps: 0.06em;
+  --ox-sp-1: 4px; --ox-sp-2: 8px; --ox-sp-3: 12px; --ox-sp-4: 16px; --ox-sp-5: 20px; --ox-sp-6: 24px;
+  --ox-sp-8: 32px; --ox-sp-10: 40px; --ox-sp-12: 48px;
+  --ox-pad-card: 20px; --ox-gap: 16px; --ox-gap-section: 32px; --ox-page-x: 32px;
+  --ox-r-xs: 4px; --ox-r-s: 6px; --ox-r-m: 8px; --ox-r-l: 12px; --ox-r-xl: 16px; --ox-r-pill: 999px;
+  --ox-h-sm: 28px; --ox-h: 32px; --ox-h-lg: 40px; --ox-row: 40px; --ox-row-dense: 32px; --ox-row-head: 36px;
+  --bg: var(--ox-bg); --bg-soft: var(--ox-surface-2); --surface: var(--ox-surface);
+  --ink: var(--ox-fg); --text: var(--ox-fg); --muted: var(--ox-fg-3);
+  --line: var(--ox-line); --line-strong: var(--ox-line-strong);
+  --shadow: var(--ox-sh-1); --yellow-hover: var(--ox-accent-hover);
+  --shell-bg: var(--ox-bg); --shell-surface: var(--ox-surface); --shell-side: var(--ox-surface-2); --shell-line: var(--ox-line);
+  --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
+  background: var(--ox-bg);
+  color: var(--ox-fg);
+  font-family: var(--ox-font);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.ox {
+    --ox-bg-n: #0c0c0d; --ox-bg-w: #0f0d0a; --ox-bg-c: #0a0c10;
+    --ox-surface: #151517; --ox-surface-2: #1c1c1f; --ox-surface-3: #26262a; --ox-raised: #1c1c1f;
+    --ox-line: #27272b; --ox-line-strong: #3a3a3f;
+    --ox-fg: #f4f4f5; --ox-fg-2: #babac1; --ox-fg-3: #8e8e97;
+    --ox-seg-on: #2c2c31;
+    --ox-accent-soft: rgb(251 190 10 / 0.16);
+    --ox-hero-num: #fbbe0a; --ox-hero-bar: transparent;
+    --ox-good: #5fca45; --ox-good-soft: #14250f;
+    --ox-warn: #ff9157; --ox-warn-soft: #2c1a10;
+    --ox-bad: #ff6f73; --ox-bad-soft: #2d1416;
+    --ox-learn: #6aa2ff; --ox-learn-soft: #111d33;
+    --ox-chart-line: #fbbe0a; --ox-chart-area: rgb(251 190 10 / 0.6); --ox-chart-grid: #222226; --ox-chart-ref: #6e6e78; --ox-chart-axis: #8e8e97; --ox-chart-cursor: #3a3a3f;
+    --ox-chart-1: #3b7cf0; --ox-chart-2: #b88700; --ox-chart-3: #139a89; --ox-chart-4: #8a6ff0; --ox-chart-5: #d9508b;
+    --ox-side-bg: #111113; --ox-side-hover: #1c1c1f; --ox-side-field: #18181b; --ox-side-line: #232326; --ox-side-edge: #232326;
+    --ox-side-raised: #18181b; --ox-side-line-strong: #3a3a3f;
+    --ox-focus: #fbbe0a; --ox-focus-halo: rgb(251 190 10 / 0.28);
+    --ox-scrim: rgb(0 0 0 / 0.66);
+    --ox-sh-1: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.4);
+    --ox-sh-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
+    --ox-sh-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 56px -12px rgb(0 0 0 / 0.85);
+    --ox-sh-seg: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
+    --shell-bg: var(--ox-bg); --shell-surface: var(--ox-surface); --shell-side: var(--ox-surface-2); --shell-line: var(--ox-line);
+    --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] body.ox {
+  --ox-bg-n: #0c0c0d; --ox-bg-w: #0f0d0a; --ox-bg-c: #0a0c10;
+  --ox-surface: #151517; --ox-surface-2: #1c1c1f; --ox-surface-3: #26262a; --ox-raised: #1c1c1f;
+  --ox-line: #27272b; --ox-line-strong: #3a3a3f;
+  --ox-fg: #f4f4f5; --ox-fg-2: #babac1; --ox-fg-3: #8e8e97;
+  --ox-seg-on: #2c2c31;
+  --ox-accent-soft: rgb(251 190 10 / 0.16);
+  --ox-hero-num: #fbbe0a; --ox-hero-bar: transparent;
+  --ox-good: #5fca45; --ox-good-soft: #14250f;
+  --ox-warn: #ff9157; --ox-warn-soft: #2c1a10;
+  --ox-bad: #ff6f73; --ox-bad-soft: #2d1416;
+  --ox-learn: #6aa2ff; --ox-learn-soft: #111d33;
+  --ox-chart-line: #fbbe0a; --ox-chart-area: rgb(251 190 10 / 0.6); --ox-chart-grid: #222226; --ox-chart-ref: #6e6e78; --ox-chart-axis: #8e8e97; --ox-chart-cursor: #3a3a3f;
+  --ox-chart-1: #3b7cf0; --ox-chart-2: #b88700; --ox-chart-3: #139a89; --ox-chart-4: #8a6ff0; --ox-chart-5: #d9508b;
+  --ox-side-bg: #111113; --ox-side-hover: #1c1c1f; --ox-side-field: #18181b; --ox-side-line: #232326; --ox-side-edge: #232326;
+  --ox-side-raised: #18181b; --ox-side-line-strong: #3a3a3f;
+  --ox-focus: #fbbe0a; --ox-focus-halo: rgb(251 190 10 / 0.28);
+  --ox-scrim: rgb(0 0 0 / 0.66);
+  --ox-sh-1: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.4);
+  --ox-sh-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
+  --ox-sh-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 56px -12px rgb(0 0 0 / 0.85);
+  --ox-sh-seg: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
+  --shell-bg: var(--ox-bg); --shell-surface: var(--ox-surface); --shell-side: var(--ox-surface-2); --shell-line: var(--ox-line);
+  --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
+  color-scheme: dark;
+}
+:root[data-background="warm"] body.ox { --ox-bg: var(--ox-bg-w); }
+:root[data-background="cool"] body.ox { --ox-bg: var(--ox-bg-c); }

@@ -1,0 +1,26 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "resumen-clientes",
+  "titulo": "Resumen de clientes",
+  "descripcion": "Lista los clientes que puede ver cada persona.",
+  "tipo": "herramienta-ligera",
+  "ruta": "/m/resumen-clientes/",
+  "version": "0.1.0",
+  "dueno": {
+    "nombre": "Persona de ejemplo",
+    "correo": "persona@ejemplo.invalid"
+  },
+  "capacidades": [
+    {
+      "id": "bff.clientes",
+      "version": "1"
+    }
+  ],
+  "permisos": [
+    "anuncios:leer"
+  ],
+  "datos_propios": null,
+  "publicacion": {
+    "nivel": "personal"
+  }
+}

@@ -1,0 +1,431 @@
+[
+  {
+    "id": "plane",
+    "group": "plane",
+    "name": "Plane",
+    "tagline": "El gestor del trabajo de diseño",
+    "url": "{planeUrl}/{workspace}/",
+    "action": "Abrir",
+    "what": "Plane reúne el trabajo de diseño: campañas, anuncios y vídeos, con sus proyectos, encargos, briefing, aprobaciones y adjuntos.",
+    "uses": [
+      "Ver y repartir el trabajo de cada proyecto.",
+      "Seguir una campaña de principio a fin, con sus archivos y decisiones.",
+      "Escribir páginas y documentación del proyecto."
+    ],
+    "steps": [
+      "Abre {installation.plane.host} y entra con tu cuenta de {company}.",
+      "Elige el espacio de trabajo «{installation.workspace}» y, en la barra lateral, el proyecto.",
+      "En «Elementos de trabajo» ves las tareas; arriba a la derecha cambias entre lista, tablero o calendario.",
+      "Para crear una tarea, pulsa C en cualquier sitio de Plane."
+    ],
+    "connects": [
+      "El MCP de {marca} trabaja con Plane por su API.",
+      "ClickUp es origen de datos durante la migración."
+    ],
+    "audience": {
+      "roles": [
+        "management",
+        "accounts",
+        "administration"
+      ],
+      "interests": [
+        "organizacion"
+      ],
+      "description": "Planifica tareas y sigue el trabajo del equipo."
+    },
+    "activation_url": "{planeUrl}/{workspace}/",
+    "help_url": "/apps/plane/",
+    "recommendations": [
+      {
+        "id": "nexo",
+        "name": "{marca}",
+        "audience": {
+          "roles": [
+            "admin",
+            "management",
+            "studio",
+            "paid",
+            "accounts",
+            "agile",
+            "administration",
+            "client"
+          ],
+          "interests": [
+            "organizacion",
+            "resultados"
+          ],
+          "description": "Reúne tu trabajo, resultados y herramientas en {marca}."
+        },
+        "activation_url": "{installation.origin}/auth/login",
+        "help_url": null,
+        "availability_note": "Entra con tu cuenta de Plane para ver tus piezas, proyectos y resultados.",
+        "profile_app": "plane",
+        "activation_label": "Entrar con Plane"
+      },
+      {
+        "id": "reception-mail",
+        "name": "Recepción por correo",
+        "audience": {
+          "roles": [
+            "management",
+            "accounts",
+            "agile",
+            "administration"
+          ],
+          "interests": [
+            "comunicacion",
+            "clientes",
+            "automatizacion"
+          ],
+          "description": "Lleva a Recepción de Plane los correos que tú permitas, sin responder automáticamente."
+        },
+        "activation_url": "{correoUrl}",
+        "help_url": null,
+        "availability_note": "Abre tu buzón conectado y «Alimenta Recepción». Si no aparece tu proyecto, pide a su administrador que conecte el buzón.",
+        "profile_app": "recepcion",
+        "activation_label": "Configurar mi buzón"
+      },
+      {
+        "id": "reception-whatsapp",
+        "name": "Recepción por WhatsApp",
+        "audience": {
+          "roles": [
+            "management",
+            "accounts",
+            "agile"
+          ],
+          "interests": [
+            "comunicacion",
+            "clientes",
+            "automatizacion"
+          ],
+          "description": "Reúne las conversaciones de WhatsApp en Recepción de Plane, con los permisos del proyecto."
+        },
+        "activation_url": null,
+        "help_url": null,
+        "availability_note": "Para recibir conversaciones en tu proyecto, pide a su administrador que confirme la conexión de WhatsApp.",
+        "profile_app": "recepcion",
+        "activation_label": "Abrir"
+      }
+    ],
+    "architecture": "nexo-map.json"
+  },
+  {
+    "id": "anuncios",
+    "group": "plane",
+    "name": "Anuncios",
+    "tagline": "Anuncios de Meta y sus resultados",
+    "url": "/anuncios/",
+    "action": "Abrir",
+    "what": "Consulta los anuncios de Meta, sus resultados, los veredictos y las propuestas por cliente. Anuncios sustituye a Analysis.",
+    "uses": [
+      "Consultar anuncios y resultados por cliente.",
+      "Revisar veredictos y propuestas."
+    ],
+    "steps": [
+      "Entra en {marca} con tu cuenta.",
+      "Abre Anuncios desde la navegación, cuando esté disponible para tu cuenta."
+    ],
+    "connects": [
+      "La pasarela de Meta trae los anuncios y sus resultados."
+    ],
+    "audience": {
+      "roles": [
+        "paid",
+        "accounts"
+      ],
+      "interests": [
+        "organizacion"
+      ],
+      "description": "Anuncios de Meta y sus resultados"
+    },
+    "activation_url": "/anuncios/",
+    "help_url": "/apps/anuncios/",
+    "architecture": "nexo-map.json"
+  },
+  {
+    "id": "crm",
+    "group": "plane",
+    "name": "CRM",
+    "tagline": "Contactos y resultados de concesionarios",
+    "url": "/apps/crm/",
+    "action": "Ver estado",
+    "what": "CRM reúne los contactos y resultados de los concesionarios. El módulo está en pruebas antes de abrirse al equipo.",
+    "uses": [
+      "Consultar contactos, citas y ventas cuando esté disponible."
+    ],
+    "steps": [
+      "Entra en {marca} con tu cuenta.",
+      "Abre CRM desde la navegación, cuando esté disponible para tu cuenta."
+    ],
+    "connects": [
+      "Recibirá datos del navegador CRM y de cargas manuales.",
+      "Se conectará con Anuncios y el MCP."
+    ],
+    "audience": {
+      "roles": [
+        "paid",
+        "accounts"
+      ],
+      "interests": [
+        "organizacion"
+      ],
+      "description": "Contactos y resultados de concesionarios"
+    },
+    "activation_url": null,
+    "help_url": "/apps/crm/",
+    "architecture": "nexo-map.json",
+    "recommendations": [
+      {
+        "id": "crm-report",
+        "name": "Informe CRM",
+        "audience": {
+          "roles": [
+            "management",
+            "paid",
+            "accounts",
+            "agile"
+          ],
+          "interests": [
+            "resultados",
+            "clientes"
+          ],
+          "description": "Consulta los resultados de los concesionarios."
+        },
+        "activation_url": null,
+        "help_url": null,
+        "availability_note": "El informe de CRM estará disponible cuando el módulo se abra al equipo.",
+        "profile_app": "crm",
+        "activation_label": "Consultar estado"
+      }
+    ]
+  },
+  {
+    "id": "tableros",
+    "group": "plane",
+    "name": "Tableros",
+    "tagline": "Pizarras de campañas del equipo",
+    "url": "/tableros/",
+    "action": "Abrir",
+    "what": "Tableros reúne las pizarras de campañas del equipo. Sigue usando ClickUp como origen.",
+    "uses": [
+      "Consultar las campañas en sus pizarras."
+    ],
+    "steps": [
+      "Entra en {marca} con tu cuenta.",
+      "Abre Tableros desde la navegación, cuando esté disponible para tu cuenta."
+    ],
+    "connects": [
+      "Lee Anuncios; ClickUp es origen de datos hasta su corte."
+    ],
+    "audience": {
+      "roles": [
+        "studio",
+        "accounts"
+      ],
+      "interests": [
+        "organizacion"
+      ],
+      "description": "Pizarras de campañas del equipo"
+    },
+    "activation_url": "/tableros/",
+    "help_url": "/apps/tableros/",
+    "architecture": "nexo-map.json"
+  },
+  {
+    "id": "administracion",
+    "group": "plane",
+    "name": "Administración",
+    "tagline": "Personas, roles y permisos",
+    "url": "/equipo/",
+    "action": "Abrir",
+    "what": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, roles y permisos, incluidos los del MCP.",
+    "uses": [
+      "Gestionar personas y permisos según el acceso concedido."
+    ],
+    "steps": [
+      "Entra en {marca} con tu cuenta.",
+      "Abre Administración desde la navegación, cuando esté disponible para tu cuenta."
+    ],
+    "connects": [
+      "Se conecta con {marca}, Plane y el MCP."
+    ],
+    "audience": {
+      "roles": [
+        "administration"
+      ],
+      "interests": [
+        "organizacion"
+      ],
+      "description": "Personas, roles y permisos"
+    },
+    "activation_url": "/equipo/",
+    "help_url": "/apps/administracion/",
+    "architecture": "nexo-map.json"
+  },
+  {
+    "id": "mcp",
+    "group": "ia",
+    "name": "MCP de {marca}",
+    "tagline": "Tu asistente conectado a {marca}",
+    "url": "/conectar/plane/",
+    "action": "Ver la guía",
+    "what": "El MCP de {marca} conecta Claude o ChatGPT con las herramientas de {marca}. Cada acción está limitada por los permisos de la persona.",
+    "uses": [
+      "Consultar proyectos y encargos de Plane.",
+      "Crear o actualizar tareas desde una conversación, con permiso.",
+      "Consultar las herramientas conectadas que permitan tus permisos."
+    ],
+    "steps": [
+      "Abre la guía de conexión para Claude o ChatGPT.",
+      "Añade el conector de {marca} y sigue los pasos de acceso.",
+      "Autoriza solo lo que necesites."
+    ],
+    "connects": [
+      "Trabaja con Plane por su API.",
+      "Durante la migración consulta ClickUp como origen de datos."
+    ],
+    "host": "{installation.mcp.host}",
+    "audience": {
+      "roles": [
+        "management",
+        "accounts",
+        "studio",
+        "administration"
+      ],
+      "interests": [
+        "automatizacion",
+        "organizacion"
+      ],
+      "description": "Conecta tu asistente a {marca} con tus permisos."
+    },
+    "activation_url": "/conectar/plane/",
+    "help_url": "/apps/mcp/",
+    "recommendations": [
+      {
+        "id": "mcp-claude",
+        "name": "MCP de {marca} en Claude",
+        "audience": {
+          "roles": [
+            "management",
+            "studio",
+            "paid",
+            "accounts",
+            "agile",
+            "administration"
+          ],
+          "interests": [
+            "automatizacion",
+            "organizacion"
+          ],
+          "description": "Añade el conector de {marca} a Claude con los permisos que tú autorices."
+        },
+        "activation_url": "/conectar/plane/#claude",
+        "help_url": "/apps/mcp/",
+        "availability_note": null,
+        "profile_app": "mcp",
+        "activation_label": "Configurar en Claude"
+      },
+      {
+        "id": "mcp-chatgpt",
+        "name": "MCP de {marca} en ChatGPT",
+        "audience": {
+          "roles": [
+            "management",
+            "studio",
+            "paid",
+            "accounts",
+            "agile",
+            "administration"
+          ],
+          "interests": [
+            "automatizacion",
+            "organizacion"
+          ],
+          "description": "Añade el conector de {marca} a ChatGPT con los permisos que tú autorices."
+        },
+        "activation_url": "/conectar/plane/#chatgpt",
+        "help_url": "/apps/mcp/",
+        "availability_note": null,
+        "profile_app": "mcp",
+        "activation_label": "Configurar en ChatGPT"
+      }
+    ],
+    "architecture": "nexo-map.json"
+  },
+  {
+    "id": "correo",
+    "group": "ia",
+    "name": "Correo para agentes",
+    "tagline": "Tu correo en Claude y ChatGPT, con las reglas que tú pongas",
+    "url": "{correoUrl}",
+    "guide": "/conectar/correo/",
+    "action": "Abrir",
+    "what": "Correo para agentes conecta tu buzón con tu asistente de IA. Cada persona lo prepara en {installation.correo.host}: conecta su correo, elige qué puede leer el asistente y a quién puede escribir, y copia la dirección de su conector para Claude o ChatGPT.",
+    "uses": [
+      "Pedir al asistente que busque y resuma correos de un cliente o una campaña.",
+      "Leer adjuntos, como PDF, sin descargarlos a mano.",
+      "Enviar avisos a las personas que tú permitas, siempre firmados como enviados por un agente."
+    ],
+    "steps": [
+      "Abre {installation.correo.host} y escribe tu correo de la empresa: te llega un código para entrar.",
+      "Conecta tu buzón con su contraseña. Solo se escribe en esa web, nunca en el asistente.",
+      "Elige qué puede leer y a quién puede escribir. El envío empieza apagado.",
+      "Copia la dirección de tu conector y añádela en Claude o en ChatGPT."
+    ],
+    "connects": [
+      "Une tu buzón con Claude y ChatGPT, en las dos direcciones: leer y escribir.",
+      "Cada buzón tiene su propia dirección de conector y sus propias reglas."
+    ],
+    "audience": {
+      "roles": [
+        "accounts",
+        "administration"
+      ],
+      "interests": [
+        "comunicacion",
+        "automatizacion",
+        "clientes"
+      ],
+      "description": "Prepara tu correo para tu asistente, con tus propias reglas."
+    },
+    "activation_url": "{correoUrl}",
+    "help_url": "/conectar/correo/",
+    "architecture": "nexo-map.json"
+  },
+  {
+    "id": "vault",
+    "group": "equipo",
+    "name": "Vaultwarden",
+    "tagline": "Contraseñas compartidas del equipo",
+    "url": "{vaultUrl}",
+    "action": "Abrir",
+    "what": "Vaultwarden es el gestor de contraseñas del equipo. Es compatible con Bitwarden: puedes usar su web, la extensión del navegador o las apps del móvil y del ordenador.",
+    "uses": [
+      "Guardar y compartir accesos con el equipo, sin pasarlos por chat ni correo.",
+      "Rellenar contraseñas en el navegador con la extensión.",
+      "Generar contraseñas seguras."
+    ],
+    "steps": [
+      "Instala la extensión o la app de Bitwarden.",
+      "En la pantalla de inicio de sesión, cambia «Accediendo a» por «Autoalojado».",
+      "Como URL del servidor, escribe {installation.vault.host}.",
+      "Entra con tu correo y tu contraseña maestra. Nadie, ni el administrador, puede recuperarla si la olvidas."
+    ],
+    "connects": [
+      "Va aparte: no se conecta con las demás apps ni con los asistentes de IA."
+    ],
+    "audience": {
+      "roles": [
+        "administration"
+      ],
+      "interests": [
+        "organizacion"
+      ],
+      "description": "Guarda y comparte los accesos del equipo."
+    },
+    "activation_url": "{vaultUrl}",
+    "help_url": "/apps/vault/",
+    "architecture": "nexo-map.json"
+  }
+]

@@ -1,8 +1,145 @@
 # OikSys
 
-Accounts, permissions, portal and an entry point for agents. Works for any company.
+OikSys is the portal a company works from: its people, their permissions, its clients and its applications behind one sign-in, with an entry point for AI agents that work under those same permissions. Each company runs its own copy, with its own name, brand and data, without changing the program.
 
-New repository, created on 2026-12-23. It has no code yet: pieces come in one at a time from `oiksys-app`, each with its tests passing.
+This repository holds three pieces:
 
-- Previous code, read-only: `JorgeMP-3/oiksys-app`.
-- Previous documentation, tasks and fleet, read-only: `JorgeMP-3/oiksys-archivo` (formerly `oiksys`).
+| Piece | What it is | Where |
+|---|---|---|
+| **Portal** | The website people open, and the server behind it: sessions, permissions, clients and menu | `src/`, `public/`, `content/` |
+| **Connector** | The door for AI agents. It speaks MCP (Model Context Protocol), the common language agents such as Claude or ChatGPT use to operate other programs | [`mcp/`](mcp/README.md) |
+| **Kit** | What a person and their agent use to build a tool that lives inside the portal, tried against a simulated OikSys | [`devkit/`](devkit/README.md) |
+
+**Status: in development, before its first version.** The portal starts with an invented company, so you can open it and try it without an account, a server or real data. It cannot run a real company yet: the pieces that install it, sign people in and hold the data of most screens are not here. [What is not here](docs/not-included.md) and [what comes next](docs/next-steps.md) say which.
+
+## Start it
+
+You need a Mac or a Linux computer, a terminal and an internet connection. Copy each block into the terminal and wait until it finishes.
+
+### 1. Install Node and pnpm (once)
+
+Node runs the program; pnpm downloads the packages it uses. The exact versions are in [`tools/versions.toml`](tools/versions.toml). If `node --version` says `v24.24.0` or later and `pnpm --version` says `11.4.0`, go to step 2.
+
+**On Ubuntu or Debian** (Intel or AMD processor):
+
+```sh
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git xz-utils
+curl -fsSLO https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz
+echo "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17  node-v24.24.0-linux-x64.tar.xz" | sha256sum --check
+sudo tar -xJf node-v24.24.0-linux-x64.tar.xz -C /usr/local --strip-components=1 --no-same-owner
+sudo npm install --global pnpm@11.4.0
+```
+
+**On a Mac**: download and open [the Node 24.24.0 installer](https://nodejs.org/dist/v24.24.0/node-v24.24.0.pkg). Then:
+
+```sh
+sudo npm install --global pnpm@11.4.0
+```
+
+### 2. Get the code
+
+Use the address of this repository, from its green «Code» button:
+
+```sh
+git clone <address of this repository> oiksys
+cd oiksys
+```
+
+### 3. Install, build and start
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
+```
+
+When it says `OikSys is ready`, open <http://localhost:4393/>. You are already signed in as Olga Ejemplo, who owns the invented company. To stop it, press `Ctrl+C`. What you changed is gone: every start is a new one. [The example company](deploy/example/README.md) explains how to see it as another person, with a source that fails, or with a company of your own.
+
+To use another port: `PORT=5000 pnpm start`.
+
+**If it runs on another computer**, it only answers on that one. Bring its port to yours over SSH, leave that terminal open and use the same address:
+
+```sh
+ssh -L 4393:127.0.0.1:4393 <user>@<computer>
+```
+
+## Test it
+
+One command runs every test of the three pieces:
+
+```sh
+pnpm test
+```
+
+It needs two things more than starting the portal:
+
+- **Docker**, running. The connector is tested inside its own image, and the portal against a real PostgreSQL, the database it uses. The command starts that database, and removes it at the end.
+- **The browser of the tests**, which does not touch yours. Install it once:
+
+  ```sh
+  pnpm exec playwright-core install chromium              # on a Mac
+  pnpm exec playwright-core install --with-deps chromium  # on Linux
+  ```
+
+It takes about ten minutes on 12 threads. It ends with the tests it skipped, each with its reason, and one line with the date, the version, the result and the system:
+
+```
+2026-12-24T18:00:00Z · 1a2b3c4 · PASS · 3852 passed, 0 failed, 64 skipped · everything · linux x64, node 24.24.0, real PostgreSQL
+```
+
+`FAIL` also comes out as an exit code other than 0. `-dirty` after the version means there were changes without a commit. The line stays in `test-results/history.log`, next to the whole output of each part.
+
+To run only some parts, name them. Without Docker, `pnpm test start portal kit example` runs all but the connector, with a PostgreSQL that lives in memory.
+
+| Part | What it tests |
+|---|---|
+| `start` | The portal and the example tool are built, the example company starts and, in a real browser, its owner sees the home page and the tool with its clients |
+| `portal` | The server and the pages, many of them in a real browser |
+| `connector` | The connector, without network, and the views it shows inside a chat |
+| `kit` | The commands of the kit, and whole tools created, checked and built with it |
+| `example` | The example tool, with its own packages |
+
+### What is skipped, and why
+
+| Skipped tests | What they need |
+|---|---|
+| `owned … harness`, `fixture` or `catalog required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
+| `monorepo`, `overlay` or `Native Grapheus routes`, in the connector | The source code of that Plane |
+| `needs Node and web/`, in the connector | Nothing: the same checks run in another place of the same part |
+| `Grapheus congelado` | Nothing: that block of the portal is retired |
+| `previous BFF source fixture` | A copy of an older version of the server |
+| `deploy/herramientas`, in the kit | The command that publishes tools, which is not here yet |
+| `Python jsonschema package is not available` | The package `python3-jsonschema`, in Ubuntu |
+
+## Where things are
+
+| Folder | What it has |
+|---|---|
+| `src/` | The server of the portal, the build of its pages and, in `src/migraciones/`, the changes of its database |
+| `public/` | What the browser loads. `_frame/v1` is the interface; `_shell/v1` is the older one, still used by tools and modules |
+| `content/` | The texts and catalogues of the product, in Spanish |
+| `modulos/` | What the portal needs of two modules: Equipo (the Administración page) and Eventos (notices between pieces) |
+| `deploy/example/` | The invented company: name, logo, colours, news and data |
+| `mcp/` | The connector for agents |
+| `devkit/` | The kit to build tools |
+| `ejemplo/` | A tool made with the kit, kept as a person would keep theirs |
+| `openapi/` | The interface of the portal's server, in OpenAPI |
+| `docs/` | [The documentation](docs/README.md): how it is built, what each piece promises and what is missing |
+| `tests/`, `test-support/` | The tests of the portal and what they share. The connector and the kit keep theirs in their folders |
+| `tools/` | The command that runs every test, and the exact versions |
+
+New here? Read [how it is built](docs/architecture.md) first. It also explains the names you will meet in the code.
+
+## Contribute
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how a change is made, checked and reviewed. Vulnerabilities are reported in private: [SECURITY.md](SECURITY.md).
+
+## Licence
+
+| What | Licence |
+|---|---|
+| OikSys: the portal, the connector, the example tool and the shared interface (`devkit/ui/`) | [AGPL-3.0-only](LICENSE): you can use it, change it and share it; whoever offers a changed version to others, also as a service over the network, shares those changes |
+| The kit and its templates: `devkit/`, except `devkit/ui/` | [Apache-2.0](devkit/LICENSE): you can use it in open and closed programs, keeping its notices |
+
+The kit's templates use the shared interface, so a tool made from them contains AGPL code. A tool that must be closed needs an interface of its own. Work by other people keeps its own licence: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

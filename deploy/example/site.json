@@ -1,0 +1,39 @@
+{
+  "title": "{company} {MARCA}",
+  "issuesEnabled": true,
+  "issueProjects": {
+    "empresa-ejemplo/portal": "{MARCA}",
+    "empresa-ejemplo/plane": "Plane"
+  },
+  "installation": {
+    "name": "Empresa Ejemplo",
+    "logo": "/brand/company/logo.svg",
+    "theme": "company",
+    "origin": "https://oiksys.example",
+    "login": "https://id.oiksys.example",
+    "plane": "https://plane.oiksys.example",
+    "vista": "https://vista.oiksys.example",
+    "newInterfaceUntil": ""
+  },
+  "planeUrl": "https://plane.oiksys.example",
+  "workspaceSlug": "ejemplo",
+  "mcpUrl": "https://mcp.oiksys.example/mcp",
+  "correoUrl": "https://correo.oiksys.example",
+  "vaultUrl": "https://vault.oiksys.example",
+  "devkitUrl": "https://github.com/empresa-ejemplo/devkit",
+  "news": {
+    "notices": {
+      "repo": "empresa-ejemplo/portal"
+    },
+    "apps": [
+      {
+        "repo": "empresa-ejemplo/plane",
+        "app": "plane"
+      },
+      {
+        "repo": "empresa-ejemplo/correo",
+        "app": "correo"
+      }
+    ]
+  }
+}

@@ -1,0 +1,58 @@
+# Contributing
+
+## Before you start
+
+1. Start the portal and pass the tests as [README.md](README.md) says. If something there does not work, that is the first thing to fix.
+2. Read [how it is built](docs/architecture.md): what each piece does and what the names mean.
+3. For anything larger than a correction, open an issue first with what will be seen and how it will be checked. [Next steps](docs/next-steps.md) has the changes already agreed or proposed.
+
+## How a change is made
+
+1. **A branch from `main`,** with a name that says what it does: `fix-event-order`.
+2. **One change per pull request.** Moving or renaming goes apart from changing what the program does, so that both can be reviewed.
+3. **Commits that explain themselves:** one line that says what changes, in the imperative, and below it why, if it is not obvious.
+4. **The tests with the change.** A correction brings the test that would have caught it.
+5. **`pnpm test` with zero failures** on your last commit. Paste its last line in the pull request, together with what you checked by hand and what nobody has checked.
+6. **Someone who did not write it reviews it,** and runs the tests again. The owner of the repository merges.
+
+The tests do not run by themselves when a change is pushed: that line is the evidence.
+
+| If you change | It also needs |
+|---|---|
+| Permissions or identity | Two people and two clients: what is allowed is seen and the rest is not, in the portal and through the connector |
+| A database | A new numbered file in `src/migraciones/`, and `REQUIRED_SCHEMA` in `src/db.mjs`. One that has already been applied is never edited. It only adds, so that the previous version of the program keeps working |
+| What a piece answers or asks for | Its [contract](docs/contracts/README.md), in the same pull request |
+| A page | Screenshots on a computer and on a phone, light and dark |
+| `devkit/ui/`, `devkit/cliente/`, `devkit/servidor/` or `devkit/base/` | `../devkit/devkit preparar .` inside `ejemplo/`, which keeps a copy |
+| The colours in `public/_shell/v1/shell.css` | `node devkit/scripts/tokens.mjs` |
+| A dependency | Its exact version, published at least 14 days ago, with a licence compatible with the AGPL. Say why it is needed |
+
+## Rules of the code
+
+- **English** for everything about development: code, names, comments, commits, issues, tests and documentation. **Spanish** for what people read on screen, kept in the text files of each page and never inside the logic.
+- **Only invented data.** No name, address, figure or password of a real company or person enters the repository, not in a test either. What belongs to one company goes in [its installation](deploy/example/README.md).
+- **If in doubt, deny.** A permission that cannot be read is a no, and an unknown figure is `null`, never zero.
+- **A test is not skipped without writing why,** in the test itself. The command lists them all at the end.
+- **Comments say why,** not what the line already says.
+- **Names other pieces depend on are not changed** on their own (`nexo-…`, contract fields, settings): they need a new version of the contract.
+
+## Where to add things
+
+| To add | Go to |
+|---|---|
+| A tool for the team | [The kit](devkit/README.md). It does not touch this repository |
+| An action for agents | [«Add a tool»](mcp/README.md#add-a-tool), in the connector |
+| A text of the interface | `public/_frame/v1/es.js`, or `content/` if it is of the catalogue |
+| Something the portal answers | `src/`, in a file of its own that `src/server.mjs` calls; its contract, and `openapi/bff.v1.json` |
+| A module | Not yet with one file. [The proposal](docs/one-file-per-module.md) says what has to be touched today |
+
+One test at a time:
+
+```sh
+node --test --test-global-setup=test-support/tmp.mjs tests/<name>.test.mjs    # portal
+node --test devkit/pruebas/<name>.test.mjs                                    # kit
+```
+
+## Licence of what you contribute
+
+What you contribute carries the licence of the files you change ([README](README.md#licence)). You keep your copyright. If you are not part of the project, sign each commit with `git commit -s`: it states that you may contribute that work, as the [Developer Certificate of Origin 1.1](https://developercertificate.org/) says.

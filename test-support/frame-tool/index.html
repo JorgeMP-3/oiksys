@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- A stand-in for a team tool, for the preview only (test-support/frame-dev.mjs): the pieces a tool is made of,
+     with the classes of the v1 shell. Nothing inline (the tool's CSP); it reads nothing. -->
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Muestra</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/nexo-ui.css">
+    <link rel="stylesheet" href="/_shell/v1/shell.css">
+    <script src="/_shell/v1/pre.js"></script>
+  </head>
+  <body class="nx ox">
+    <main class="ox-page">
+      <header>
+        <p class="ox-eyebrow">Herramienta del equipo</p>
+        <h1 class="ox-h1">Muestra de piezas</h1>
+      </header>
+      <section class="ox-card">
+        <h2 class="ox-card-t">Acciones</h2>
+        <p class="ox-card-s">Los botones, los filtros y el segmentado de una herramienta.</p>
+        <p>
+          <button class="ox-btn is-primary" type="button">Guardar</button>
+          <button class="ox-btn is-secondary" type="button">Cancelar</button>
+          <button class="ox-btn is-ghost" type="button">Más tarde</button>
+          <button class="ox-btn is-primary" type="button" disabled>No disponible</button>
+          <button class="ox-btn is-secondary is-sm" type="button">Pequeño</button>
+        </p>
+        <p>
+          <button class="ox-chip" type="button" aria-pressed="true">Todos <span class="n">12</span></button>
+          <button class="ox-chip" type="button" aria-pressed="false">Activos <span class="n">9</span></button>
+          <span class="ox-seg"><button type="button" aria-pressed="true">Tarjetas</button><button type="button" aria-pressed="false">Tabla</button></span>
+        </p>
+      </section>
+      <section class="ox-card">
+        <h2 class="ox-card-t">Formulario</h2>
+        <p class="ox-card-s">Texto de ayuda, más suave que el resto.</p>
+        <p><label class="ox-sel"><span>Nombre</span><input type="text" value="Concesionario Norte"></label></p>
+        <p><label class="ox-sel"><span>Periodo</span><select><option>Últimos 30 días</option><option>Este mes</option></select></label></p>
+        <p><label>Nota <input type="text" placeholder="Escribe aquí"></label></p>
+        <p><label><input type="checkbox" checked> Incluir archivados</label></p>
+      </section>
+      <div class="ox-table-wrap">
+        <table class="ox-table">
+          <thead><tr><th>Cliente</th><th>Gasto</th><th>Contactos</th></tr></thead>
+          <tbody>
+            <tr><td><a href="#norte">Concesionario Norte</a></td><td>1.240 €</td><td>120</td></tr>
+            <tr><td><a href="#sur">Grupo Ejemplo Sur</a></td><td>3.105 €</td><td>310</td></tr>
+            <tr><td><a href="#centro">Autos Centro</a></td><td>180 €</td><td>18</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="ox-empty"><b>Aún no hay datos</b><span>Cuando lleguen, salen aquí.</span><button class="ox-btn is-secondary" type="button">Actualizar</button></div>
+      <div class="ox-error" role="alert"><b>No se ha podido cargar</b><span>Inténtalo de nuevo en un momento.</span><button class="ox-btn is-secondary" type="button">Reintentar</button></div>
+    </main>
+  </body>
+</html>

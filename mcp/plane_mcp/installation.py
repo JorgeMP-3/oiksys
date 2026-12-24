@@ -1,0 +1,39 @@
+"""The company that runs this connector: its name and its public addresses.
+
+They come from `site.json` in the directory named by OIKSYS_INSTALLATION_DIR, the same file the portal reads.
+Without that variable it is the invented company of the repository (deploy/example). Each value is checked once,
+at start: a wrong address stops the service instead of trusting the wrong issuer.
+"""
+import json
+import os
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+EXAMPLE = Path(__file__).resolve().parents[2] / 'deploy' / 'example'
+
+
+def _origin(value, name):
+    parts = urlsplit(value) if isinstance(value, str) else None
+    if (parts is None or parts.scheme != 'https' or not parts.hostname or parts.username or parts.password
+            or parts.query or parts.fragment or value != f'https://{parts.netloc}'):
+        raise ValueError(f'Invalid installation {name}: an https origin is required')
+    return value
+
+
+def load(directory=None):
+    """Name, portal origin and connector origin of the installation in `directory`."""
+    path = Path(directory or os.environ.get('OIKSYS_INSTALLATION_DIR') or EXAMPLE) / 'site.json'
+    site = json.loads(path.read_text(encoding='utf-8'))
+    company = site['installation']['name']
+    # The name goes into the instructions an agent reads, so only plain names are accepted (same rule as the portal).
+    if not isinstance(company, str) or len(company) > 60 or not re.fullmatch(r'[^\W_](?:[\w .·-]*)', company) or '_' in company:
+        raise ValueError('Invalid installation name')
+    url = site['mcpUrl']
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if parts is None or parts.query or parts.fragment:
+        raise ValueError('Invalid installation mcpUrl')
+    return company, _origin(site['installation']['origin'], 'origin'), _origin(f'{parts.scheme}://{parts.netloc}', 'mcpUrl')
+
+
+COMPANY, PORTAL_ORIGIN, MCP_ORIGIN = load()

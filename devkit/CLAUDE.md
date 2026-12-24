@@ -1,0 +1,3 @@
+# OikSys Devkit
+
+@AGENTS.md

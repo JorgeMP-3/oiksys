@@ -1,0 +1,34 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "ejemplo",
+  "titulo": "Ejemplo",
+  "descripcion": "Lista los clientes que puedes ver y sus cifras de Anuncios y CRM.",
+  "tipo": "herramienta-ligera",
+  "ruta": "/m/ejemplo/",
+  "version": "0.1.2",
+  "dueno": {
+    "nombre": "Persona de ejemplo",
+    "correo": "persona@oiksys.example"
+  },
+  "capacidades": [
+    {
+      "id": "bff.clientes",
+      "version": "1"
+    },
+    {
+      "id": "anuncios.totales",
+      "version": "1"
+    },
+    {
+      "id": "crm.resultados",
+      "version": "1"
+    }
+  ],
+  "permisos": [
+    "anuncios:leer"
+  ],
+  "datos_propios": null,
+  "publicacion": {
+    "nivel": "general"
+  }
+}

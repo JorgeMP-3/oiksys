@@ -1,0 +1,12 @@
+{
+  "id": "webs",
+  "group": "equipo",
+  "name": "Webs",
+  "tagline": "Revisa propuestas y versiones de las webs del equipo",
+  "url": "/shell/#webs",
+  "action": "Abrir Webs",
+  "what": "Cada web reúne sus propuestas y versiones anteriores. Puedes verlas en móvil o escritorio, compararlas y dejar una decisión con comentario cuando tengas permiso.",
+  "uses": ["Revisar las versiones de una web.", "Comparar dos propuestas lado a lado.", "Aprobar o descartar con comentario y consultar su historial."],
+  "steps": ["Entra en {marca} con tu cuenta de Plane y abre Webs.", "Elige la web y abre una versión o selecciona dos para comparar.", "Si tienes permiso, añade webs, publica versiones y deja tu decisión."],
+  "connects": ["Puede asociarse a un proyecto de Plane para limitar el catálogo y los comentarios.", "Los archivos de las vistas previas son públicos y se sirven desde {installation.vista.host}."]
+}

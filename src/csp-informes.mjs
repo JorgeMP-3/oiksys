@@ -1,0 +1,102 @@
+import { isIP } from "node:net";
+import { OAuthError } from "./oauth-client.mjs";
+import PAGES from "../public/_frame/v1/pages.js";
+import { INSTALLATION } from "./installation.mjs";
+
+// Reports are only kept from the installation's own pages: the shell and its login.
+const SHELL_HOST = new URL(INSTALLATION.origin).hostname, IAM_HOST = new URL(INSTALLATION.login).hostname;
+
+const DIRECTIVAS = new Set("base-uri child-src connect-src default-src font-src form-action frame-ancestors frame-src img-src manifest-src media-src object-src script-src script-src-elem script-src-attr style-src style-src-elem style-src-attr worker-src upgrade-insecure-requests require-trusted-types-for trusted-types".split(" "));
+const PAGINAS = new Set(["aplicaciones", "guias", "noticias", "incidencias", "shell", "tu-proyecto", "auth", "anuncios", "crm", "tableros", "equipo", "issues"]);
+
+// The pages of the new frame (/next/…, public/_frame/v1/pages.js). A report from one of them is counted under that
+// page, so the reports say which screen of the frame broke the policy; before, every one of them fell under «/[otra]/».
+const MARCO = Object.values(PAGES).filter(path => path !== PAGES.home).sort((a, b) => b.length - a.length);
+
+/**
+ * The page a report is counted under, from the path of its document. Only known names: any other segment can be an
+ * identifier or personal data (the page of one client, /next/clientes/<id>/, is counted under the list).
+ */
+export function paginaDeInforme(pathname) {
+  const first = pathname.split("/")[1];
+  if (first === "next") {
+    const path = pathname.endsWith("/") ? pathname : pathname + "/";
+    return path === PAGES.home ? PAGES.home : MARCO.find(page => path.startsWith(page)) ?? "/next/[otra]/";
+  }
+  return PAGINAS.has(first) ? `/${first}/` : first ? "/[otra]/" : "/";
+}
+
+function normalizar(body, modern) {
+  const directive = modern ? body?.effectiveDirective : body?.["effective-directive"] ?? body?.["violated-directive"];
+  if (!DIRECTIVAS.has(directive)) return null;
+  const blocked = modern ? body?.blockedURL : body?.["blocked-uri"];
+  const document = modern ? body?.documentURL : body?.["document-uri"];
+  let page;
+  try { page = new URL(document); } catch { return null; }
+  const local = ["localhost", "127.0.0.1"].includes(page.hostname);
+  if (!((page.protocol === "https:" && [SHELL_HOST, IAM_HOST].includes(page.hostname)) || (page.protocol === "http:" && local))) return null;
+  const doc = page.hostname === IAM_HOST ? "iam" : "shell";
+  // Only names of known paths: an arbitrary segment may be an identifier or personal data.
+  const path = doc === "iam" ? "/" : paginaDeInforme(page.pathname);
+  let origin = null;
+  if (["inline", "eval", "wasm-eval", "data", "blob", "self"].includes(blocked)) origin = blocked;
+  else try {
+    const u = new URL(blocked);
+    if (["http:", "https:"].includes(u.protocol) && u.hostname.length <= 253 && !isIP(u.hostname.replace(/^\[|\]$/g, ""))) origin = u.origin;
+  } catch { /* Some browsers only report a scheme. */ }
+  return { directiva: directive, origen_bloqueado: origin, pagina: page.origin + path, documento: doc };
+}
+
+// After a refusal nothing more is read or drained: it stops listening, asks to close the connection and the socket is
+// destroyed when the answer is sent. So an endless body costs the BFF no work after the 413, 415 or 429.
+function cortar(req, res, error) {
+  req.removeAllListeners("data");
+  req.pause();
+  if (res) {
+    if (!res.headersSent) res.setHeader("Connection", "close");
+    res.once("finish", () => req.destroy());
+    res.once("close", () => req.destroy());
+  } else req.destroy();
+  return error;
+}
+
+export function colectorCsp(now = Date.now) {
+  let start = now(), count = 0;
+  const agregados = new Map(), recientes = [];
+  return {
+    async recibir(req, res) {
+      const time = now();
+      if (time < start || time - start >= 60_000) { start = time; count = 0; }
+      if (++count > 120) throw cortar(req, res, new OAuthError(429, "rate_limited"));
+      const type = (req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
+      if (!["application/csp-report", "application/reports+json"].includes(type)) throw cortar(req, res, new OAuthError(415, "unsupported_media_type"));
+      const declared = Number(req.headers["content-length"]);
+      if (declared > 16384) throw cortar(req, res, new OAuthError(413, "body_too_large"));
+      const chunks = []; let size = 0;
+      const bytes = await new Promise((resolve, reject) => {
+        req.on("data", chunk => {
+          size += chunk.length;
+          if (size > 16384) { chunks.length = 0; reject(cortar(req, res, new OAuthError(413, "body_too_large"))); }
+          else chunks.push(chunk);
+        });
+        req.on("end", () => resolve(Buffer.concat(chunks)));
+        req.on("error", reject);
+        req.on("aborted", () => reject(new OAuthError(400, "invalid_request")));
+      });
+      let value; try { value = JSON.parse(bytes.toString("utf8")); } catch { throw new OAuthError(400, "invalid_json"); }
+      const modern = type === "application/reports+json";
+      const reports = modern ? (Array.isArray(value) ? value.filter(v => v?.type === "csp-violation").map(v => v.body) : []) : [value?.["csp-report"]];
+      const items = reports.map(v => normalizar(v, modern));
+      if (!items.length || items.some(v => !v)) throw new OAuthError(400, "invalid_report");
+      for (const item of items) {
+        const key = JSON.stringify(item);
+        if (!agregados.has(key) && agregados.size >= 100) agregados.delete(agregados.keys().next().value);
+        const previous = agregados.get(key) ?? 0;
+        agregados.delete(key); agregados.set(key, previous + 1);
+        recientes.push({ ...item, recibido: new Date(time).toISOString() });
+        if (recientes.length > 100) recientes.shift();
+      }
+    },
+    leer() { return { schema_version: "oiksys.csp-informes.v1", agregados: [...agregados].map(([key, total]) => ({ ...JSON.parse(key), total })), recientes: [...recientes].reverse() }; }
+  };
+}
