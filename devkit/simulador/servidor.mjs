@@ -315,7 +315,14 @@ export async function arrancar({ puerto = 4810, host = "127.0.0.1", herramientas
       const document = m[2].slice(1);
       const isBlock = (h.manifiesto.bloques ?? []).some(b => b.documento === document);
       const csp = isBlock ? `default-src 'none'; script-src http://${req.headers.host}; style-src http://${req.headers.host}; img-src http://${req.headers.host} data:; font-src http://${req.headers.host}; connect-src 'none'; frame-ancestors http://${req.headers.host}; sandbox allow-scripts` : cspDe(h.manifiesto, capacidades, `http://${req.headers.host}`);
-      return servirFichero(res, fichero, { "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" });
+      const cabeceras = { "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" };
+      // The page of a build comes without the bar (base/vite.mjs): in OikSys it is in the page around the tool, and here
+      // there is none around it.
+      if (!isBlock && path.basename(fichero) === "index.html" && existsSync(fichero)) {
+        res.writeHead(200, { "Content-Type": TIPOS[".html"], "Cache-Control": "no-cache", ...cabeceras });
+        return res.end(readFileSync(fichero, "utf8").replace("</head>", '<script type="module" src="/_shell/v1/shell.js"></script></head>'));
+      }
+      return servirFichero(res, fichero, cabeceras);
     }
 
     // The owner route accepts only a simulated signed broker identity, never a tool session.

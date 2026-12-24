@@ -37,6 +37,9 @@ export function herramienta({ puertoSimulador = Number(process.env.OIKSYS_SIM_PU
         server: { host: '127.0.0.1', cors: { origin: 'null' }, proxy: Object.fromEntries(DEL_SIMULADOR.map((r) => [r, { target: simulador }])) },
       };
       },
+      // The bar that shell.js puts is for `pnpm dev`. In OikSys the tool runs in a box, the bar is in the page around it
+      // and the browser does not let the box load that file: the build leaves it out.
+      transformIndexHtml: { order: "pre", handler: (html, { server }) => server ? html : html.replace(/[ \t]*<script\b[^>]*\ssrc="\/_shell\/v1\/shell\.js"[^>]*><\/script>\r?\n?/g, "") },
       async configureServer(server) {
         if (process.env.VITEST) return; // the tests start their own (pruebas.mjs)
         server.middlewares?.use((req, res, next) => {

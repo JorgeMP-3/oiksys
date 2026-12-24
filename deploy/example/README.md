@@ -21,6 +21,12 @@ OIKSYS_INSTALLATION_DIR=../my-company pnpm build
 OIKSYS_INSTALLATION_DIR=../my-company pnpm start
 ```
 
+The people, the clients and the figures come from [`server.mjs`](server.mjs), whichever folder you use. The first `pnpm start` also builds [the example tool](../../ejemplo/README.md), which is then at `/m/ejemplo/`; after changing it, build it again with `pnpm build` in its folder.
+
+![The example tool inside the portal, with its three clients](../../docs/images/example-tool-desktop.png)
+
+On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png). The rest of the table is reached by scrolling it sideways.
+
 ## Look at other situations
 
 Add these to any address while it runs; they stay until you change them:
@@ -30,6 +36,7 @@ Add these to any address while it runs; they stay until you change them:
 | `/__entrar?quien=ana` | The portal as Ana, who works in Paid Media (`dueno`: the owner; `invitado`: a client) |
 | `/__salir` | The sign-in page |
 | `/next/?datos=vacio` | Nothing to do (`muchos`: a lot; `ok`: back to normal) |
+| `/next/noticias/?noticias=ok` | Invented news of several kinds instead of those of `news.json` (`muchas`: forty) |
 | `/next/?plan=503` | One source that does not answer |
 
 The full list is at the top of [`server.mjs`](server.mjs).

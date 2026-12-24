@@ -12,12 +12,14 @@
 //   ?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=
 //   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
+import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
@@ -27,11 +29,10 @@ import { withNews } from "./news-preview.mjs";
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
 // them; 403, the panel does not let them; ninguna, there is none for them. The last two give the same answers, as in
 // production: the BFF does not tell a tool the person may not use from one that is not there (404, and a menu with
-// no tools). /m/ejemplo/ is the example tool of the repository (ejemplo/dist/, which is not in git:
-// `pnpm install --frozen-lockfile && pnpm build` in ejemplo/); without that build it is the stand-in. /m/muestra/ is
+// no tools). /m/ejemplo/ is the example tool of the repository (ejemplo/dist/, which is not in git: `pnpm start` builds
+// it the first time); without that build it is the stand-in. /m/muestra/ is
 // always the stand-in (test-support/frame-tool/): buttons, filters, a form, a table and the empty and failing states.
 let publishedMode = "ok";
-const toolCatalogue = JSON.parse(await readFile(new URL("./capabilities.json", import.meta.url), "utf8"));
 let f;   // the real BFF of this process (startExample)
 async function bundle(folder, at = "") {
   const files = {};
@@ -216,7 +217,7 @@ function crmOfClient(id) {
   const source = (provider, source_name, leads, appointments, sales, complete = true) => ({ source_id: `src-${provider}`, provider, source_name, timezone_name: "Europe/Madrid", complete,
     counts: { leads_total: leads, appointments_total: appointments, sales_total: sales }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
   return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, from: "2026-10-13", to: "2026-11-11", spend: { currency: "EUR", amount: "1200.00", reason: null },
-    sources: status === "ok" ? [source("walcu", null, 214, 61, 9), source("hubspot", "Formulario web", 88, 20, null, false)] : [] }];
+    sources: status === "ok" ? [source("CRM Ejemplo", null, 214, 61, 9), source("CRM Web", "Formulario web", 88, 20, null, false)] : [] }];
 }
 const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
   .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Concesionario ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
@@ -535,7 +536,7 @@ async function answer(req, res) {
 export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names } = {}) {
   const closers = [], t = { after: (fn) => closers.push(fn) };
   f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: true, marca: "OikSys", names,
-    permiso: () => publishedMode === "ok", catalogo: () => ({ oiksys_sha: "0".repeat(40), catalogo: toolCatalogue }) });
+    permiso: () => publishedMode === "ok", catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];
   await publishExamples();
@@ -554,8 +555,16 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const dist = fileURLToPath(new URL("../../dist/oiksys/", import.meta.url));
   if (!existsSync(join(dist, "index.html"))) { console.error("The portal is not built yet. Run: pnpm build"); process.exit(1); }
+  // The example tool has packages of its own and its build is not in git. Without it (no network, for instance) the rest
+  // starts the same, with the stand-in in its place.
+  const tool = new URL("../../ejemplo/", import.meta.url);
+  if (!existsSync(new URL("dist/index.html", tool))) {
+    console.log("Building the example tool. Only the first time…");
+    const built = [["install", "--frozen-lockfile"], ["build"]].every(args => spawnSync("pnpm", args, { cwd: tool, stdio: ["ignore", "ignore", "inherit"] }).status === 0);
+    if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in ejemplo/");
+  }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, signIn: true, frame: "defecto", person: OWNER, news: "ok", views: "si",
+  const example = await startExample({ port, host, dist, signIn: true, frame: "defecto", person: OWNER, views: "si",
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

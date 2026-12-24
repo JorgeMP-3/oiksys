@@ -9,8 +9,8 @@ of the panel. The shell has no logic of any tool.
 ## Where it lives and who serves it
 
 ```text
-<OIKSYS_BFF_HERRAMIENTAS_RAIZ>/<name>/<version>/   the reviewed bundle (dist/) and its oiksys-modulo.json
-<OIKSYS_BFF_HERRAMIENTAS_RAIZ>/<name>/actual       link to the active version
+<OIKSYS_BFF_HERRAMIENTAS_DIR>/<name>/<version>/   the reviewed bundle (dist/) and its oiksys-modulo.json
+<OIKSYS_BFF_HERRAMIENTAS_DIR>/<name>/actual       link to the active version
 ```
 
 - The BFF reads it from a **read-only** mount. To publish is to copy the version and move `actual` (a new link and a
@@ -61,6 +61,10 @@ function, nobody. If the permission cannot be read: 503, never an assumed yes or
 
   No `unsafe-eval` or `unsafe-inline`, and no CDN. The files of the bundle carry `Access-Control-Allow-Origin: *` (the
   frame has an opaque origin and Vite asks for them with CORS).
+- **The bar stays outside.** It is in the page of the shell, so the document of a tool does not link
+  `/_shell/v1/shell.js`: a module script needs CORS, and the browser would refuse it. The kit leaves it out of the build
+  (`devkit/base/vite.mjs`); with `pnpm dev`, where there is no page around, it is the bar of the simulator. A tool built
+  before this still works, with an error in the console.
 - Everything else in `/m/<nombre>/*` (code, styles, images, an SVG too) carries `default-src 'none'; sandbox`: opened alone
   as a document it runs no script, does not navigate and loads nothing. And everything, `X-Content-Type-Options: nosniff`.
 - **The guard.** The BFF puts `<script src="/herramientas/guarda.js">` as the first element of the document, before anything

@@ -211,11 +211,12 @@ test("una herramienta se sirve en /m/<nombre>/ con la CSP del shell y connect-sr
   const dir = mkdtempSync(path.join(tmpdir(), "devkit-csp-"));
   cpSync(path.join(DEVKIT, "ejemplos", "resumen-clientes", "oiksys-modulo.json"), path.join(dir, "oiksys-modulo.json"));
   mkdirSync(path.join(dir, "dist"));
-  writeFileSync(path.join(dir, "dist", "index.html"), "<!doctype html><title>x</title>");
+  writeFileSync(path.join(dir, "dist", "index.html"), "<!doctype html><head><title>x</title></head>");
   const otro = await arrancar({ puerto: 0, silencioso: true, herramientas: [dir] });
   try {
     const r = await fetch(`${otro.url}/m/resumen-clientes/`);
     assert.equal(r.status, 200);
+    assert.match(await r.text(), /<script type="module" src="\/_shell\/v1\/shell\.js"><\/script><\/head>/, "the build comes without the bar, and the simulator puts it");
     const csp = r.headers.get("content-security-policy");
     assert.match(csp, /script-src 'self'; style-src 'self'/);
     assert.match(csp, /connect-src [^;]*\/api\/bff\/v1\/clientes;/, "la lista, exacta");

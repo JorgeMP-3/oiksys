@@ -1,6 +1,6 @@
 // The whole check (install, types, tests against the simulator, build) on a copy of an example.
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -18,5 +18,9 @@ export function ejemploCompleto(nombre, origen, { preparado = false } = {}) {
     if (!preparado) preparar(copia);
     const { ok, resultados } = await comprobar(copia);
     assert.ok(ok, JSON.stringify(resultados.filter((r) => r.errores.length)));
+    // The browser does not let the box of the portal load the script of the bar: the build does not ask for it.
+    const page = readFileSync(path.join(copia, "dist", "index.html"), "utf8");
+    assert.match(page, /\/_shell\/v1\/pre\.js/);
+    assert.doesNotMatch(page, /\/_shell\/v1\/shell\.js/);
   });
 }
