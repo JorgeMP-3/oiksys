@@ -1,4 +1,4 @@
-// Register of clients of OikSys (oiksys.client-registry.v1, #261).
+// Register of clients of OikSys (oiksys.client-registry.v1).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clientes.mjs";
@@ -27,7 +27,7 @@ test("the ID: cl_ + 26 of Crockford's base32, 128 bits, different on each creati
   assert.equal(ids.size, 500);
   for (const id of ids) assert.match(id, CLIENT_ID);
   assert.doesNotMatch(P1, CLIENT_ID);
-  assert.doesNotMatch("cl_" + "i".repeat(26), CLIENT_ID, "sin i, l, o ni u");
+  assert.doesNotMatch("cl_" + "i".repeat(26), CLIENT_ID, "no i, l, o or u");
 });
 
 test("creation, read and revision: the link in force and what a module sees", async t => {
@@ -57,7 +57,7 @@ test("validation of the creation and of the change: 400 invalid_client", async t
     await fails(registry.update(ADMIN, a.id, body, yes), 400, "invalid_client");
   await fails(registry.update(ADMIN, P1, { version: 1, name: "B" }, yes), 404, "not_found");
   await fails(registry.update(ADMIN, newClientId(), { version: 1, name: "B" }, yes), 404, "not_found");
-  assert.equal((await registry.list()).revision, 1, "lo rechazado no sube la revisión");
+  assert.equal((await registry.list()).revision, 1, "what is rejected does not raise the revision");
 });
 
 test("versioned link: change, unlink, return; a project belongs to its first client for ever", async t => {
@@ -69,11 +69,11 @@ test("versioned link: change, unlink, return; a project belongs to its first cli
   await fails(registry.update(ADMIN, b.id, { version: 1, plane_project_id: P1 }, yes), 409, "plane_project_taken");
   const archived = await registry.update(ADMIN, a.id, { version: 1, state: "archived" }, yes);
   assert.equal(archived.state, "archived");
-  assert.deepEqual(archived.plane.project_id, P1, "archivar no suelta el vínculo");
+  assert.deepEqual(archived.plane.project_id, P1, "archiving does not release the link");
   await fails(registry.update(ADMIN, b.id, { version: 1, plane_project_id: P1 }, yes), 409, "plane_project_taken");
   const moved = await registry.update(ADMIN, a.id, { version: 2, plane_project_id: P2, reason: "proyecto nuevo" }, yes);
   assert.deepEqual([moved.version, moved.plane.project_id, moved.plane.link_version], [3, P2, 2]);
-  assert.deepEqual(moved.plane_history, [P1, P2].sort(), "P1 sigue siendo de A aunque ya no sea su vínculo");
+  assert.deepEqual(moved.plane_history, [P1, P2].sort(), "P1 is still A's even though it is no longer their link");
   const unlinked = await registry.update(ADMIN, a.id, { version: 3, plane_project_id: null }, yes);
   assert.equal(unlinked.plane, null);
   assert.deepEqual(unlinked.plane_history, [P1, P2].sort());
@@ -107,7 +107,7 @@ test("the authority is checked inside the transaction: without it nothing is wri
   let seen = null;
   const no = async tx => { seen = (await tx.query("SELECT count(*)::int AS n FROM oiksys_clients"))[0].n; return false; };
   await fails(registry.create(ADMIN, { name: "A", plane_project_id: P1 }, no), 403, "forbidden");
-  assert.equal(seen, 0, "authorized recibe la transacción");
+  assert.equal(seen, 0, "authorized receives the transaction");
   assert.equal((await registry.list()).revision, 0);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_client_audit"))[0].n, 0);
 });
@@ -130,7 +130,7 @@ test("first load: a trial that writes nothing, then idempotent by project and wa
   const entries = [{ plane_project_id: P1, name: "A" }, { plane_project_id: P2, name: "B" }];
   const rehearsal = await registry.seed(entries);
   assert.deepEqual(rehearsal.map(r => r.action), ["created", "created"]);
-  assert.equal((await registry.list()).clients.length, 0, "el ensayo no deja nada");
+  assert.equal((await registry.list()).clients.length, 0, "the trial leaves nothing");
   const first = await registry.seed(entries, { apply: true });
   const again = await registry.seed([{ plane_project_id: P1, name: "A" }, { plane_project_id: P2, name: "Otro" }], { apply: true });
   assert.deepEqual(again.map(r => [r.action, r.id]), [["exists", first[0].id], ["exists_other_name", first[1].id]]);
@@ -160,28 +160,28 @@ test("service credentials: the permissions file with client_registry; only the h
 
 test("permissions bridge: a cl_ that does not exist is denied before the wildcard; no crossed membership", async () => {
   const { clientAllowed, registryIndex } = await import("../src/clientes.mjs");
-  const A = newClientId(), B = newClientId(), SIN = newClientId(), NADIE = newClientId();
-  const P3 = "33333333-3333-4333-8333-333333333333", HUERFANO = "44444444-4444-4444-8444-444444444444";
-  // A had P1 and now has P2; B has P3; SIN has no project.
-  const index = registryIndex([{ id: A, plane_history: [P1, P2] }, { id: B, plane_history: [P3] }, { id: SIN, plane_history: [] }]);
+  const A = newClientId(), B = newClientId(), UNLINKED = newClientId(), NOBODY = newClientId();
+  const P3 = "33333333-3333-4333-8333-333333333333", ORPHAN = "44444444-4444-4444-8444-444444444444";
+  // A had P1 and now has P2; B has P3; UNLINKED has no project.
+  const index = registryIndex([{ id: A, plane_history: [P1, P2] }, { id: B, plane_history: [P3] }, { id: UNLINKED, plane_history: [] }]);
   const allowed = (scope, asked) => clientAllowed(scope, asked, index);
   // The client that does not exist: not with "*", nor with lists, nor named as it is.
-  for (const scope of ["*", [NADIE], [P1, NADIE], []]) assert.equal(allowed(scope, NADIE), false, JSON.stringify(scope));
+  for (const scope of ["*", [NOBODY], [P1, NOBODY], []]) assert.equal(allowed(scope, NOBODY), false, JSON.stringify(scope));
   for (const asked of ["cl_mal", "", null, 42, "no-uuid"]) assert.equal(allowed("*", asked), false);
   // "*" grants the existing ones and the orphan UUID (compatible with today's).
-  for (const asked of [A, B, SIN, P1, P3, HUERFANO]) assert.equal(allowed("*", asked), true);
+  for (const asked of [A, B, UNLINKED, P1, P3, ORPHAN]) assert.equal(allowed("*", asked), true);
   // The four combinations of UUID and cl_ on the same client; P1 is still A's after the change to P2.
   for (const [scope, asked] of [[[A], A], [[A], P2], [[P2], A], [[P1], A], [[P1], P2], [[P2.toUpperCase()], P1]]) assert.equal(allowed(scope, asked), true);
   // Crossed membership: a permission on A never opens B, in any form.
   for (const scope of [[A], [P1], [P2]]) for (const asked of [B, P3]) assert.equal(allowed(scope, asked), false);
   // A client with no project: only "*" or its cl_. An orphan UUID: only itself, never a cl_ or the other way round.
-  assert.equal(allowed([P1, P3], SIN), false); assert.equal(allowed([SIN], SIN), true);
-  assert.equal(allowed([HUERFANO], HUERFANO), true); assert.equal(allowed([HUERFANO], A), false); assert.equal(allowed([A], HUERFANO), false);
+  assert.equal(allowed([P1, P3], UNLINKED), false); assert.equal(allowed([UNLINKED], UNLINKED), true);
+  assert.equal(allowed([ORPHAN], ORPHAN), true); assert.equal(allowed([ORPHAN], A), false); assert.equal(allowed([A], ORPHAN), false);
   // Denied by default: an empty scope, a malformed one or one with a cl_ that does not exist and matches nothing.
-  for (const scope of [[], null, undefined, "todo", [NADIE]]) assert.equal(allowed(scope, A), false);
+  for (const scope of [[], null, undefined, "todo", [NOBODY]]) assert.equal(allowed(scope, A), false);
 });
 
-// Migration 9 (#272) is applied on a database that is already at the previous one and has data, without touching
+// Migration 9 is applied on a database that is already at the previous one and has data, without touching
 // anything from before. It uses the real migrations of the tree: the chain 1…8 → 9.
 test("migration 9 is applied on a database at the previous version, with data, and does not touch what there was", async t => {
   const db = await testDb(t, { empty: true });
@@ -203,13 +203,13 @@ test("migration 9 is applied on a database at the previous version, with data, a
   const rows = await dump();
 
   assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]);
-  assert.deepEqual(await migrate(db), [], "repetir no hace nada");
+  assert.deepEqual(await migrate(db), [], "repeating does nothing");
   assert.equal(await schemaVersion(db), 33);
   const after = (await db.query(tables)).map(row => row.table_name);
   assert.deepEqual(after.filter(name => !before.includes(name)).sort(),
     ["adopted_resend_audit", "adopted_resend_requests", "agent_grants", "agent_subjects", "emergency_codes", "emergency_issuances", "eventos_avisos", "eventos_salida", "eventos_salida_poda", "invitation_audit", "invitations", "jev_estado", "legacy_tool_person_grants", "legacy_tool_role_grants", "local_membership", "local_membership_audit", "local_membership_mode", "local_membership_seed", "mcp_consent_bindings", "mcp_consent_receipts", "mfa_people_audit", "mfa_required_people", "mfa_sync_queue", "oiksys_client_audit", "oiksys_client_plane_links", "oiksys_client_registry", "oiksys_clients", "oiksys_plane_owners", "permisos_cambios", "permisos_herramientas_persona", "permisos_herramientas_rol", "personal_token_audit", "personal_token_rates", "personal_tokens", "sonda_principales", "sonda_sesiones", "team_action_attempts", "team_action_confirmations", "team_action_rate", "tool_bundles", "tool_registry", "view_choices", "view_defaults", "view_defaults_audit", "views", "whatsapp_binding_audit", "whatsapp_bindings"]);
   assert.ok(before.every(name => after.includes(name)));
-  assert.equal(await dump(), rows, "los datos de 1…8 siguen igual");
+  assert.equal(await dump(), rows, "the data of 1…8 stays the same");
   const registry = new ClientRegistry(db, () => 1);
   const a = await registry.create(ADMIN, { name: "A", plane_project_id: P1 }, yes);
   assert.deepEqual((await registry.list()).clients.map(c => c.id), [a.id]);
