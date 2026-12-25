@@ -548,6 +548,8 @@ The top bar carries a search box for clients and tools the person may see. It is
   «Sin resultados» or «No se pudo buscar»; a source that failed while the other answered is named («No se pudo
   buscar en Herramientas»), and so is one with more results than fit. A list is never left empty without its
   reason. A 401 is the end of the session, as everywhere in the frame; any other failure is «No se pudo buscar».
+  It closes when the focus goes to something else. On a touch screen, closing the keyboard takes the focus nowhere and
+  leaves the results where they are; a press outside the box closes them.
 - **The request limit.** The BFF answers 429 past 10 searches at once and 5 a second per session
   (`oiksys-busqueda-v1.md`). One box asks at most once every 200 ms, so it stays within that alone; several tabs
   may not. A 429 is not a failure to show: the results on screen stay, the list stays `aria-busy` and the last

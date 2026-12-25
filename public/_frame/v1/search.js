@@ -229,7 +229,11 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
   });
   // The mouse on the panel does not take the focus out of the input, so the list stays open while it is used.
   panel.addEventListener("mousedown", (event) => event.preventDefault());
-  box.addEventListener("focusout", (event) => { if (!box.contains(event.relatedTarget)) close(); });
+  // On a phone, closing the keyboard takes the focus nowhere: what was found stays, with the whole screen for it, until
+  // the person presses outside.
+  const touch = matchMedia("(hover: none)");
+  box.addEventListener("focusout", (event) => { if (!box.contains(event.relatedTarget) && (event.relatedTarget || !touch.matches)) close(); });
+  document.addEventListener("pointerdown", (event) => { if (touch.matches && !panel.hidden && !event.composedPath().includes(box)) close(); });
   part("close").addEventListener("click", () => close({ back: true }));
 
   // The person was already in the box when this file arrived, and may have typed meanwhile.

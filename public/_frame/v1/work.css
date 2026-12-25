@@ -582,6 +582,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-writes-back .ok-btn { margin-left: -0.75rem; }
   /* Written beside what it is about: its buttons go over the field, because Safari brings the field, and only it, over the keyboard. */
   .ok-writes-in > .ok-fill-end { order: -1; justify-content: space-between; }
+  /* What says or saves something goes with the part that is seen, and the results of a search end over the keyboard. */
+  [data-ok-keyboard] .ok-work .ok-band { top: calc(var(--ok-away) + var(--ok-seen-top)); }
+  [data-ok-keyboard] .ok-work .ok-done-place { inset: calc(var(--ok-seen-top) + var(--ok-band)) 0 auto; }
+  [data-ok-keyboard] .ok-work .ok-search-panel { max-height: calc(var(--ok-seen) - var(--ok-band)); padding-bottom: 3rem; }
   /* What is under the page being written is not to be reached either. */
   .ok-work:has(.ok-panel.ok-writes) :is(.ok-crown, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-list-area) { visibility: hidden; }
   /* With the keyboard, one pixel more than fits: a finger then moves this and not the page behind, which would leave it blank. */

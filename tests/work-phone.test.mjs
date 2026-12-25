@@ -93,6 +93,24 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.deepEqual(await page.evaluate(() => window.focused.filter(([tag]) => tag === "TEXTAREA")), [["TEXTAREA", false]], "with preventScroll Safari leaves it under the keyboard");
   });
 
+  open("the last result of a search is reached with the keyboard open, and closing it leaves the results", "/next/", ".ok-row", async ({ page }) => {
+    await page.locator("[data-ok-search-open]").click();
+    const panel = page.locator("[data-ok-search-panel]"), box = page.locator("[data-ok-search-input]"), options = panel.locator(".ok-search-option");
+    await box.fill("a");
+    await box.fill("mo");
+    await options.first().waitFor();
+    for (const top of [0, DRAGGED]) {
+      await keyboard(page, SEEN, top);
+      await options.last().evaluate((node) => node.closest("[data-ok-search-panel]").scrollTo(0, 99_999));
+      await seen(page, { box, last: options.last() }, top);
+    }
+    await keyboard(page);
+    await box.evaluate((node) => node.blur());
+    assert.equal(await panel.isVisible(), true, "the keyboard has gone and the results are still there");
+    await page.locator(".ok-crown").dispatchEvent("pointerdown");
+    assert.equal(await panel.isVisible(), false, "a finger outside closes them");
+  });
+
   open("on its side, with a hand of height, there is still the field and its button", "/next/?nuevo=1", ".ok-new", async ({ page }) => {
     const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer"), low = 150;
     await title.focus();
