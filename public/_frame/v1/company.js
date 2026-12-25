@@ -22,6 +22,8 @@ async function redraw() {
   colour(document)?.remove();
   const link = colour(fresh);
   if (link) document.head.append(document.importNode(link, true));
+  document.documentElement.dataset.okThemeDefault = fresh.documentElement.dataset.okThemeDefault;
+  globalThis.oiksysTheme?.set();
 }
 const company = createCompany({ read, send, drafts, saved: redraw, address: { search: () => location.search, push: (query) => history.pushState(null, "", at(query)) } });
 
