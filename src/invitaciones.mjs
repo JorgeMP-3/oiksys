@@ -63,11 +63,13 @@ export class Invitations {
     await tx.run("UPDATE invitations SET suspension_pending=false, expires_at=NULL WHERE id=$1", [row.id]);
   }
   async beforeActivation(tx, userId) {
-    const [row] = await tx.query("SELECT * FROM invitations WHERE user_id=$1 FOR UPDATE", [userId]);
+    const [row] = await tx.query(`SELECT v.* FROM invitations v JOIN oiksys_users u ON u.id=v.user_id
+      WHERE v.user_id=$1 AND u.status='disabled' FOR UPDATE OF u, v`, [userId]);
     if (!row) return;
     if (!row.subject || row.state === "cancelled" || row.state === "cancel_pending")
       throw new InvitationError(409, "invalid_state");
-    if (row.suspension_pending) await this.finishSuspension(tx, row);
+    // Include people disabled by a previous release, before there was a queue.
+    await this.finishSuspension(tx, row);
   }
   async recordEnrollmentPolicy(tx, { id, actor, user_id }) {
     const role = await this.roles.effective({ id: user_id, is_guest: false }, tx);

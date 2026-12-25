@@ -303,6 +303,12 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   assert.equal((await fetch(base + "/auth/callback", { method: "POST",
     headers: { origin: INSTALLATION.origin, "content-type": "application/json" },
     body: JSON.stringify({ emergency: unused.code }) })).status, 400);
-  assert.equal((await inspect(await login(user_id, subject))).status, 200);
+  const fresh = await login(user_id, subject);
+  assert.equal((await inspect(fresh)).status, 200);
+  // An older installation can have a disabled account with sessions and no queued suspension.
+  await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [user_id]);
+  assert.equal((await on()).status, 200);
+  assert.deepEqual(suspensions, [id, id, id, id]);
+  assert.equal((await inspect(fresh)).status, 401);
   assert.equal((await inspect(original)).status, 200);
 });

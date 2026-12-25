@@ -20,8 +20,10 @@ try {
     await recover(db, config, process.env.FIRST_ADMIN, process.env.RECOVERY_ACCOUNT);
     console.log(text.recoverySent);
   } else if (action === 'resend') {
-    if (!owner?.subject || owner.status !== 'active') throw new Error(text.ownerUnavailable);
-    await config.puertaAltas.orden('reenviar', { subject: owner.subject, solicitud: randomUUID() });
+    if (!owner?.subject || owner.status !== 'active') {
+      console.error(text.ownerUnavailable);
+      process.exitCode = 1;
+    } else await config.puertaAltas.orden('reenviar', { subject: owner.subject, solicitud: randomUUID() });
   } else if (!owner && !action) {
     if (!process.env.FIRST_ADMIN || (await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length)
       throw new Error('Expected the original owner');

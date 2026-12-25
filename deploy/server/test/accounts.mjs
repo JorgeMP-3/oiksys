@@ -176,7 +176,9 @@ async function protectOwner(owner, admin) {
   const exchange = emergency.waitForResponse(r => r.url() === origin + "/auth/callback" && r.request().method() === "POST");
   await emergency.goto(link);
   assert.equal((await exchange).status(), 200);
-  await emergency.waitForURL(origin + "/next/");
+  // The fragment is cleared on the public entry page before it reloads at
+  // the same address. Wait for the signed-in page, not just its URL.
+  await emergency.locator("a[data-ok-me]").waitFor();
   assert.equal((await session(emergency)).owner, true);
   assert.equal(await emergency.evaluate(async () => (await fetch("/auth/callback")).status), 404);
   console.log("The emergency link signed the owner in through Caddy");
@@ -394,7 +396,7 @@ try {
   await check();
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.stack?.match(/accounts.mjs:\d+/g));
+  console.error("Failed at", step, error.name, error.stack?.match(/accounts.mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")

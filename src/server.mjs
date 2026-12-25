@@ -1333,11 +1333,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               }
             },
             after: async (tx, order, data, result) => {
-              if (result && (order === "desactivar" || order === "deshacer-adopcion")) {
-                const id = order === "desactivar" ? data.user_id : data.plane_user_id;
+              if (result && ["desactivar", "deshacer-adopcion", "activar"].includes(order)) {
+                const id = order === "deshacer-adopcion" ? data.plane_user_id : data.user_id;
                 const [person] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [id]);
                 await new SessionStore({ db: tx, key: config.key, now }).revokePerson(id, person.plane_user_id);
-                if (!SERVICES.plane && invitations) suspension = await invitations.suspend(tx, id, identity.id);
+                if (!SERVICES.plane && invitations && order === "desactivar") suspension = await invitations.suspend(tx, id, identity.id);
               }
               if (order === "enlazar") {
                 const userId = result.id;

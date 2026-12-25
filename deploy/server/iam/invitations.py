@@ -151,6 +151,7 @@ def handle(path, data):
         else:
             FlowToken.objects.including_expired().filter(user=user).delete()
             user.attributes.pop("grant", None)
+        user.attributes.pop("delivery", None)
         user.save()
         return {"ok": True}
     if path == "/anular":
