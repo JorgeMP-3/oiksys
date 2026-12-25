@@ -609,6 +609,20 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 
 /* ── What has just been done ────────────────────────────────────────────── */
+  /* On its side, the keyboard leaves a strip little higher than a button: one line with the name of the field, the field and
+     the button that saves. work-frame.js keeps in it the field being written, and as much room as over it goes between two
+     fields, so that no other is seen in half. The way out comes back when the keyboard closes. */
+  [data-ok-keyboard="low"] .ok.ok-work :is(.ok-writes, .ok-writes-in) { --ok-beside: 11rem; --ok-over: max(0.5rem, (var(--ok-seen) - 2.75rem) / 2); position: fixed; z-index: 50; inset: var(--ok-seen-top) 0 auto; display: flex; flex-direction: column; gap: var(--ok-over); width: 100%; height: var(--ok-seen); padding: 0 calc(var(--ok-beside) + max(1rem, env(safe-area-inset-right))) calc(var(--ok-seen) / 2) max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: 0; background: var(--ok-paper, var(--ok-surface)); }
+  [data-ok-keyboard="low"] :is(.ok-writes, .ok-writes-in) > * { flex: none; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) :is(.ok-ask-end, .ok-fill-end) { order: -1; position: sticky; z-index: 2; inset: var(--ok-over) 0 auto auto; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-end; height: 0; margin: var(--ok-over) calc(var(--ok-beside) * -1) 0 0; padding: 0; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) :is(.ok-ask-end, .ok-fill-end) > * { flex: none; width: calc(var(--ok-beside) - 1rem); min-height: 2.75rem; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) :is(.ok-ask-end, .ok-fill-end) > :not([type="submit"]) { display: none; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) label:not(.ok-pick) { grid-template-columns: fit-content(9rem) minmax(0, 1fr); align-items: center; gap: 0.75rem; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) textarea { height: calc(var(--ok-seen) - 1rem); min-height: 2.75rem; max-height: 7rem; }
+  /* Nothing of the page stays over a field that is written in its place. */
+  [data-ok-keyboard="low"] .ok-panel:has(.ok-writes-in) { z-index: 50; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-band, .ok-views, .ok-client-top, .ok-own-note.is-late, .ok-pending) { position: static; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-panel-do, .pz-bar) { visibility: hidden; }
 .ok-done-place { position: fixed; z-index: 30; inset: auto 0 var(--ok-bar-h); }
 .ok-done { --ink: #0b0b0f; --paper: #ffffff; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
 [data-ok-mode="dark"] .ok-done { --ink: #262932; box-shadow: 0 -1px 0 var(--ok-line-strong); }

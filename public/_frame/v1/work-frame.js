@@ -229,17 +229,37 @@ export function band({ onAction, onView, onBack } = {}) {
 // The keyboard of a phone covers the page and does not make it shorter, so what is at the bottom stays under it, and what
 // is at the top can be dragged out of sight. While it is open the document says which part is seen, for work.css.
 const KEYBOARD = 120;
+// On its side it leaves less than two buttons: 62 px in Safari on an iPhone 17 and 126 in the installed application.
+const LOW = 160;
 function keyboard(signal) {
   const seen = globalThis.visualViewport, root = document.documentElement;
   if (!seen) return;
+  let height = 0;
+  /** A field in the middle of what is seen: first moves what it is in, and then the page, unless it is fixed over it. */
+  const bring = (field) => {
+    const away = () => { const own = field.getBoundingClientRect(); return own.top + own.height / 2 - Math.max(0, seen.offsetTop) - seen.height / 2; };
+    for (let box = field.parentElement; box && box !== document.body; box = box.parentElement) {
+      const { overflowY, position } = getComputedStyle(box);
+      if (/auto|scroll/.test(overflowY)) box.scrollTop += away();
+      if (position === "fixed") return;
+    }
+    scrollBy(0, away());
+  };
   const tell = () => {
     // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
-    const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, opens = open && !root.hasAttribute("data-ok-keyboard");
-    root.toggleAttribute("data-ok-keyboard", open);
+    const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, field = document.activeElement === document.body ? null : document.activeElement;
+    // What is searched for has its own place, with the results under it.
+    const low = open && seen.height < LOW && !field?.closest(".ok-search-box");
+    open ? root.setAttribute("data-ok-keyboard", low ? "low" : "") : root.removeAttribute("data-ok-keyboard");
     for (const [name, value] of [["--ok-seen", seen.height], ["--ok-seen-top", Math.max(0, seen.offsetTop)]]) open ? root.style.setProperty(name, `${value}px`) : root.style.removeProperty(name);
-    if (opens && document.activeElement?.closest(".ok-writes")) document.activeElement.scrollIntoView({ block: "nearest" });
+    const changes = open && seen.height !== height;
+    height = open ? seen.height : 0;
+    // It opens, or the phone is turned with it open. After that, the finger decides what is seen.
+    if (changes && low && field) bring(field);
+    else if (changes && field?.closest(".ok-writes")) field.scrollIntoView({ block: "nearest" });
   };
   for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
+  addEventListener("focusin", ({ target }) => { if (!root.hasAttribute("data-ok-keyboard")) return; tell(); if (root.dataset.okKeyboard === "low") bring(target); }, { signal });
   // The filter of a list has already filtered: there its key only puts the keyboard away.
   addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented && root.hasAttribute("data-ok-keyboard") && event.target.matches?.('input[type="search"]')) { event.preventDefault(); event.target.blur(); }
