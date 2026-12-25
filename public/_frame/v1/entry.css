@@ -1,10 +1,8 @@
 /* OikSys frame v1 · the entry page without a session (#946). Tokens only; the theme decides field and marker. */
 .ok .ok-entry { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; background: var(--ok-surface); }
 .ok .ok-entry-hero { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1.5rem, 4.5vw, 4rem); background: var(--ok-hero); color: var(--ok-on-hero); }
-.ok .ok-entry-hero .ok-lockup { align-self: flex-start; height: 2.125rem; }
-.ok .ok-entry-hero .ok-brandset { align-self: flex-start; gap: 0.75rem; }
-.ok .ok-entry-hero .ok-company-logo { height: 3.5rem; }
-.ok .ok-entry-hero .ok-brand-by { color: var(--ok-on-hero); font-size: 1.0625rem; }
+.ok .ok-entry-hero .ok-brandset { position: relative; align-self: flex-start; }
+.ok .ok-entry-hero .ok-brand-company { color: inherit; }
 .ok .ok-entry-hero .ok-wordmark { fill: var(--ok-on-hero); }
 .ok .ok-entry-hero .ok-piece-people { fill: var(--ok-hero-piece-people); }
 .ok .ok-entry-hero .ok-piece-agents { fill: var(--ok-hero-piece-agents); }
@@ -17,7 +15,7 @@
 .ok .ok-entry-pieces li { display: flex; align-items: center; gap: var(--ok-sp-2); }
 .ok .ok-entry-pieces li::before { content: ""; width: 0.5625rem; height: 0.5625rem; border-radius: 50%; background: currentColor; }
 .ok .ok-entry-door { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--ok-sp-3); padding: var(--ok-sp-7) clamp(1.5rem, 6.5vw, 6rem); }
-.ok .ok-entry-door .ok-inst { margin: 0 0 var(--ok-sp-3); }
+.ok .ok-entry-door > :is(.ok-inst, .ok-company-logo) { margin: 0 0 var(--ok-sp-3); }
 .ok .ok-entry-h2 { margin: 0; font: var(--ok-head-weight) clamp(1.75rem, 3vw, 2.5rem) / 1.05 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 .ok .ok-entry-door p { max-width: 25rem; margin: 0; color: var(--ok-fg-2); font-size: var(--ok-t-lead); }
 .ok .ok-entry-actions { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); margin: var(--ok-sp-4) 0 var(--ok-sp-1); }

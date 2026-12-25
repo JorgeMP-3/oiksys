@@ -326,7 +326,7 @@ test("the BFF with the flag: sign-in with no session, frame with a session, and 
   const entryHtml = await entry.text();
   assert.match(entryHtml, /data-ok-login-plane/);
   assert.doesNotMatch(entryHtml, /data-ok-menu|\sstyle=|<style/);
-  assert.match(entryHtml, /data-ok-theme-default="company"/);
+  assert.match(entryHtml, /data-ok-theme-default="oiksys"/);
   assert.equal((await f.pedir("/next")).headers.get("location"), "/next/");
   const todo = "/next/bandeja/?ver=todo";
   const entryWithTodo = "/next/?" + new URLSearchParams({ next: todo });
@@ -367,7 +367,7 @@ test("the BFF with the flag: sign-in with no session, frame with a session, and 
   assert.notEqual((await f.pedir("/_frame/v1/frame.json")).status, 200);
   const manifest = await (await f.pedir("/_frame/v1/frame.json", await f.sesion(ANA))).json();
   assert.deepEqual(Object.keys(manifest).sort(), ["issues", "rail", "theme", "top", "version"]);
-  assert.deepEqual([manifest.version, manifest.theme], [1, "company"]);
+  assert.deepEqual([manifest.version, manifest.theme], [1, "oiksys"]);
   assert.ok(frameHtml.includes(manifest.rail), "el raíl del manifiesto es el de la página");
   assert.match(manifest.top, /data-ok-rail-open/);
   assert.doesNotMatch(manifest.rail + manifest.top, /\sstyle=|<style|<script|\son[a-z]+=|\{marca\}/i);
@@ -375,7 +375,7 @@ test("the BFF with the flag: sign-in with no session, frame with a session, and 
   assert.match(mount, /from "\.\/shell\.js\?v=[0-9a-f]{16}"/);
   // The default theme of the installation travels in pre.js: a page that the build does not paint does not flicker with
   // the other one.
-  assert.match(await (await f.pedir("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "company";\n/);
+  assert.match(await (await f.pedir("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "oiksys";\n/);
   // A guest does not see the new frame: they stay on their page, as in /.
   const guest = await (await f.pedir("/next/", await f.sesion(GUEST))).text();
   assert.doesNotMatch(guest, /data-ok-menu/);
