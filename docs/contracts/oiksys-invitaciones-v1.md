@@ -4,6 +4,14 @@ The BFF keeps the request, the person and the role; the door of IAM creates the 
 need a session of administration; the writes need Origin and CSRF, and check the session and the role again inside the
 transaction. The address of the invitation is not added to the directory of verified mail.
 
+The [standalone server](../install.md) enforces an additional site-wide TOTP minimum. The role and person
+settings cannot waive it. Its private adapter accepts `invitar`, `anular`, `reenviar` and `grupo-mfa` with the
+existing BFF request shapes. It creates a native Authentik user with a stable UUID, issues one-use 24-hour
+activation links and checks the current grant again before every activation stage. The first owner is linked once
+in a fresh database. There is no association by email. Giving up an individual requirement acknowledges the
+change without relaxing the site's minimum. A link goes only to the SMTP recipient. Repeating an operation
+after a successful commit sends no second message.
+
 - `GET /api/admin/invitations`: `{schema_version: "oiksys.invitaciones.v1", invitations: [...]}` with `id`, `user_id`,
   `name`, `email`, `role`, `state`, `retryable`, `created` and `updated`. States: `pending`, `sent`, `completed`,
   `resend_pending`, `cancel_pending`, `cancelled`, `rejected`. `completed` means that the BFF has seen a sign-in with

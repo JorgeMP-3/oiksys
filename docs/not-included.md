@@ -12,8 +12,7 @@ The portal, the connector and the kit are here. These other pieces stayed in the
 | Incidencias (the module) | The page is here; the example company answers for the module |
 | Eventos (the module) | The server's side is here, with the four files of the module its tests use |
 | Equipo (the module's service) | Its page, Administración, is here; the example company answers for the service |
-| Login (IAM), mail, WhatsApp, gateway | The example company signs you in by itself |
-| Proxy, containers, release kits, runbooks | `pnpm start:production` runs the server alone; its settings are read in `src/config.mjs` |
+| Personal mail connector, WhatsApp, gateway | [The standalone server](install.md) uses Authentik for accounts and an SMTP relay for invitations. The example company signs you in by itself |
 | Analysis and Grapheus | Retired blocks. Their tests stay skipped, with that reason |
 
 ## Of each installation, not of the product

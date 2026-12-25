@@ -4,6 +4,13 @@ Contract between the BFF, the proxy and the modules (#142). The structure was fi
 
 ## Header: `oiksys.forward-auth.v1`
 
+The [standalone installation](../install.md) has no upstream modules. Its `/equipo/` is the static
+administration page only. The proxy checks the portal's `GET /api/admin/roles` with the original session
+before serving each asset. The browser reads and writes through the protected BFF routes directly. No
+module identity is issued, and the proxy publishes no internal listener. Setting `PLANE` to `null` in
+the panel's installation file disables Plane operations and sends deactivations directly to the identity
+map. A configured Plane that fails to answer still blocks its coordinated removals.
+
 Caddy removes `X-Oiksys-*` and the external identity headers before `forward_auth`.
 In `/api/crm/servicio/v1/*`, the internal proxy sets `X-Oiksys-Origen-IP` to the direct IP of the socket, not to a header of the client.
 The GET subrequest to `/internal/auth/v1/verify` keeps the original cookie, Origin and CSRF, and sets `X-Oiksys-Module`
