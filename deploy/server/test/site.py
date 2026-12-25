@@ -39,6 +39,39 @@ class Installation(unittest.TestCase):
                 self.setup(self.args)
             self.assertFalse(self.state.exists())
 
+    def test_bad_name_or_missing_logo_leaves_no_state(self):
+        self.args.name = "Muebles Ñandú & Faro"
+        with self.assertRaisesRegex(SystemExit, "company name"):
+            self.setup(self.args)
+        self.args.name = "Muebles Ñandú y Faro"
+        self.args.logo = self.site / "missing.svg"
+        with self.assertRaisesRegex(SystemExit, "Cannot read the logo"):
+            self.setup(self.args)
+        self.assertFalse(self.state.exists())
+
+    @patch("socket.create_connection", side_effect=ConnectionRefusedError)
+    def test_missing_public_certificate_fails_setup(self, _connect):
+        with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS unavailable.*oiksys-proxy-1"):
+            self.ops["check_https"]({"LAB": "0", "PORTAL": self.args.portal, "LOGIN": self.args.login}, timeout=0)
+
+    def test_start_recovers_even_between_release_renames(self):
+        old = self.state / "recovery"
+        old.mkdir(parents=True)
+        (old / "revision").write_text("confirmed")
+        observed = []
+        self.setup.__globals__.update(rebuild=lambda: observed.append(self.ops["revision"]()),
+                                      clean_images=lambda: None)
+        self.ops["repair"]()
+        self.assertEqual(observed, ["confirmed"])
+        self.assertFalse(old.exists())
+        self.assertFalse((self.state / "maintenance").exists())
+
+    @patch("os.chown")
+    def test_lab_cannot_send_mail_through_a_replacement_relay(self, _chown):
+        self.setup(self.args)
+        with self.assertRaisesRegex(SystemExit, "private inbox"):
+            self.ops["change_relay"](self.args)
+
     def test_incomplete_restore_does_not_claim_the_server(self):
         source = self.state.parent / "empty.tgz"
         with tarfile.open(source, "w:gz"):

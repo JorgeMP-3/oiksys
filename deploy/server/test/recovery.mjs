@@ -1,11 +1,29 @@
 // Destructive drill for a disposable --lab installation only. Run from accounts.mjs.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync, readdirSync, mkdtempSync, renameSync, statSync } from "node:fs";
+import { once } from "node:events";
+import { appendFileSync, existsSync, readFileSync, readdirSync, mkdtempSync, renameSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 
 const state = "/var/lib/oiksys";
 const revision = () => readFileSync(state + "/release/revision", "utf8").trim();
+
+// Hang up the whole terminal group after the site goes down. The detached job must finish.
+async function hangUp(file, ...args) {
+  const command = spawn(file, args, { stdio: "inherit", detached: true });
+  const finished = once(command, "exit");
+  const marker = state + (args[0] === "backup" ? "/maintenance" : "/recovery");
+  while (command.exitCode === null && command.signalCode === null) {
+    if (existsSync(marker) && !execFileSync("docker", ["ps", "-q", "--filter", "name=oiksys-proxy-1"]).length) break;
+    await wait(100);
+  }
+  assert.ok(existsSync(marker), "The drill missed the outage");
+  process.kill(-command.pid, "SIGHUP");
+  assert.deepEqual(await finished, [0, null]);
+  assert.ok(!existsSync(state + "/recovery") && !existsSync(state + "/maintenance"));
+  console.log("Verified hang-up during", args[0]);
+}
 
 function deliver(cursor = "") {
   return execFileSync("docker", ["exec", "-i", "-e", "OIKSYS_BFF_EVENTOS_SALIDA=1",
@@ -30,7 +48,7 @@ export async function rehearse(check) {
 
   const archive = scratch + "/backup.tar.gz";
   const cursor = deliver();
-  run(cli, "backup", archive);
+  await hangUp(cli, "backup", archive);
   assert.equal(statSync(archive).mode & 0o077, 0);
   run(cli, "stop");
   // Move the entire installation out of the way, without reusing any data or certificates.
@@ -52,7 +70,7 @@ export async function rehearse(check) {
     return execFileSync("git", ["-C", source, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   };
   const next = commit();
-  run(source + "/deploy/server/oiksys", "update");
+  await hangUp(source + "/deploy/server/oiksys", "update");
   await verify("updated", next);
   run(cli, "rollback");
   await verify("rolled-back");
@@ -67,5 +85,7 @@ export async function rehearse(check) {
   assert.equal(rejected.status, 1);
   assert.ok(rejected.stderr.includes(first) && rejected.stderr.includes("Restaura el archivo original"));
   await verify("failed-update");
+  const tags = execFileSync("docker", ["image", "ls", "--format", "{{.Tag}}", "oiksys-local"], { encoding: "utf8" });
+  assert.deepEqual(tags.split("\n").filter(t => /^[0-9a-f]{40}$/.test(t)).sort(), [original, next].sort());
   console.log("Private lab backup and original retained under", scratch);
 }
