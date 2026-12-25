@@ -80,6 +80,12 @@
 .ok-work .ok-rs-seg button:hover { color: var(--ok-fg); }
 .ok-work .ok-rs-seg button[aria-pressed="true"] { background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 -2px 0 var(--ok-accent); }
 .ok-work .ok-rs-seg button:focus-visible { outline-offset: -3px; }
+/* With letters twice as big, the figures go one under another and a selector takes the lines it needs. */
+@container ok-client (max-width: 16rem) {
+  .ok-figures[data-many="2"] { grid-template-columns: minmax(0, 1fr); }
+  .ok-rs-seg { flex-wrap: wrap; }
+  .ok-work .ok-rs-seg button { flex: 1 0 auto; }
+}
 .is-results .ok-block-of > header { align-items: center; min-height: 1.75rem; }
 .ok-rs-units { padding-top: 1rem; border-top: 1px solid var(--ok-line); }
 .ok-work .ok-rs-units + .ok-block-of { border-top: 0; }

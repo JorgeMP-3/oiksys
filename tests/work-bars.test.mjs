@@ -64,6 +64,13 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual(await walk(page, 45), []);
     });
 
+    for (const path of PAGES) open(`with letters twice as big, nothing goes out at the side of a phone: ${path}`, { width: 390, height: 844 }, `${path}?rol=admin`, ".ok-row, .ok-client, .ok-panel", async ({ page }) => {
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      if (path === "/next/resultados/") await page.waitForSelector(".ok-rs-seg");
+      await page.waitForTimeout(800);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    });
+
     open("after «Hecho» with the keyboard, the next rows are not behind the line that says it", { width: 720, height: 450 }, "/next/?rol=admin", ".ok-row", async ({ page }) => {
       await page.locator(".ok-row-do > button", { hasText: "Hecho" }).first().focus();
       await page.keyboard.press("Enter");
