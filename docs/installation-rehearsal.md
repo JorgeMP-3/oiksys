@@ -49,3 +49,7 @@ For an independent check, the first host was stopped and its **32,871,977-byte**
 A separate pre-enrolment snapshot let us replay sign-in on the replacement server without copying passwords, factor seeds or browser cookies between browsers. After upgrading the installation we resent the first invitation, enrolled all three people, removed Sol and restarted the services. The [administration panel after restart](images/install/restarted.png) distinguishes a completed invitation from current access. Sol remains disabled.
 
 The pictures show the second run, from a temporary Git merge of the installer and the standalone portal. The revision in the source link identifies that exact lab build.
+
+## Release changes
+
+The test installed a second local commit. The guest's source link changed from [the initial build](images/install/guest.png) to [the updated build](images/install/updated.png). After [manual rollback](images/install/rolled-back.png) the screenshot matched the initial one byte for byte. At each step the test downloaded and checked the corresponding source archive and verified the owner, guest and disabled user again.
