@@ -226,6 +226,22 @@ export function band({ onAction, onView, onBack } = {}) {
   };
 }
 
+// The keyboard of a phone covers the page and does not make it shorter, so what is at the bottom stays under it, and what
+// is at the top can be dragged out of sight. While it is open the document says which part is seen, for work.css.
+const KEYBOARD = 120;
+function keyboard(signal) {
+  const seen = globalThis.visualViewport, root = document.documentElement;
+  if (!seen) return;
+  const tell = () => {
+    // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
+    const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, opens = open && !root.hasAttribute("data-ok-keyboard");
+    root.toggleAttribute("data-ok-keyboard", open);
+    for (const [name, value] of [["--ok-seen", seen.height], ["--ok-seen-top", Math.max(0, seen.offsetTop)]]) open ? root.style.setProperty(name, `${value}px`) : root.style.removeProperty(name);
+    if (opens && document.activeElement?.closest(".ok-writes")) document.activeElement.scrollIntoView({ block: "nearest" });
+  };
+  for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
+}
+
 // On a phone an offline navigation can leave the page in place without any feedback.
 // Keep the current work visible and explain what the menu needs, including in a module.
 function menuConnection(root, signal) {
@@ -258,7 +274,7 @@ function health(root) {
 export function startFrame({ root = document, source = data, signal, own } = {}) {
   person(root, signal);
   search(root, source, signal, own);
-  if (root === document) { guard(signal); returned(renew); }
+  if (root === document) { guard(signal); returned(renew); keyboard(signal); }
   menuConnection(root, signal);
   health(root);
 }
