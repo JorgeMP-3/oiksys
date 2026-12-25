@@ -103,6 +103,7 @@
 @media (min-width: 45rem) {
   .ok-split.is-company[data-side] { grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr); }
   .ok-work .ok-panel.is-look > .ok-panel-do, .ok-pending-see { display: none; }
+  .ok-pending:has(> span:first-child:empty) { min-height: 0; padding: 0; border: 0; }
   .ok-look[data-device="phone"] iframe { left: max(0px, calc(50% - 12.1875rem)); width: min(100%, 24.375rem); height: min(100%, 52.75rem); }
   .ok-look { margin: 1px; }
 }

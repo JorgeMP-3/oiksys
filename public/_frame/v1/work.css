@@ -131,7 +131,7 @@
 @media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
   .ok-work { --ok-band: 3rem; --ok-views-h: 2.75rem; --ok-bar-h: env(safe-area-inset-bottom); --ok-away: -100rem; }
   .ok-frame { padding: 0 env(safe-area-inset-right) 0 calc(5rem + 1px + env(safe-area-inset-left)); }
-  .ok-crown { min-height: 2.75rem; }
+  .ok-crown { min-height: 2.75rem; padding-block: env(safe-area-inset-top) 0; }
   .ok-bar { inset: 0 auto 0 0; width: calc(5rem + 1px + env(safe-area-inset-left)); padding: 0 0 0 env(safe-area-inset-left); border-width: 0 1px 0 0; border-right: 1px solid var(--ok-line); }
   .ok-bar ul { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: minmax(0, 4.25rem); align-content: center; height: 100%; }
   .ok-bar a, .ok-bar ul:has(li:nth-child(5)) a { padding-inline: 0.5rem; font-size: min(var(--ok-t-caption), 14px); }
