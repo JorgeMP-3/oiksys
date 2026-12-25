@@ -53,3 +53,5 @@ The pictures show the second run, from a temporary Git merge of the installer an
 ## Release changes
 
 The test installed a second local commit. The guest's source link changed from [the initial build](images/install/guest.png) to [the updated build](images/install/updated.png). After [manual rollback](images/install/rolled-back.png) the screenshot matched the initial one byte for byte. At each step the test downloaded and checked the corresponding source archive and verified the owner, guest and disabled user again.
+
+Finally the test appended a statement to `1_estado.sql` in a disposable copy of the release. The upgrade failed with the migration filename and a repair instruction. The installer returned to the previous version automatically. The three access checks passed and the [guest page after the failed update](images/install/failed-update.png) again showed the original revision.
