@@ -1,0 +1,49 @@
+/* The sign-in flow uses the same local fonts and light palette as the portal. */
+@font-face {
+  font-family: Archivo;
+  src: url("/static/fonts/archivo-latin-standard-5.3.0.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+:root, :host, .pf-c-login {
+  color-scheme: light;
+  --pf-global--FontFamily--sans-serif: Archivo, sans-serif;
+  --pf-global--FontFamily--heading--sans-serif: Archivo, sans-serif;
+  --pf-global--FontFamily--monospace: "JetBrains Mono", monospace;
+  --pf-global--primary-color--100: #0047ff;
+  --pf-global--primary-color--200: #0039cc;
+  --pf-global--Color--100: #0b0b0f;
+  --pf-global--Color--200: #454a57;
+  --pf-global--BorderRadius--sm: 0;
+  --pf-global--BorderRadius--lg: 0;
+  --ak-c-login__main--BoxShadow: none;
+  --ak-c-login__main--BackgroundColor: white;
+  font-family: Archivo, sans-serif;
+}
+body, .pf-c-login { background: #eceef2 !important; color: #0b0b0f; }
+.pf-c-login__footer, [part="list-item"], ak-locale-select, :host(ak-locale-select) select {
+  color: #454a57 !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+/* The heading already names the application in Spanish. This version repeats it in English. */
+:host(ak-stage-identification) .pf-c-form p:first-child:not([class]):has(+ .pf-c-form__group) { display: none; }
+.pf-c-login__main {
+  border: 1px solid #d9dce3;
+  border-top: 4px solid #0047ff;
+  background: white !important;
+}
+.pf-c-login__main, .pf-c-button, .pf-c-button::after, .pf-c-form-control { border-radius: 0 !important; }
+.branding-logo { width: 185px; height: auto; }
+.pf-c-title, h1, input, button, label { font-family: Archivo, sans-serif !important; }
+.pf-c-title, h1 { font-weight: 750; color: #0b0b0f; }
+.pf-c-form-control { background: white; color: #0b0b0f; border: 1px solid #7f8592; }
+.pf-c-button.pf-m-primary { background: #0047ff; color: white; font-weight: 650; }
+.pf-c-button.pf-m-primary:hover { background: #0039cc; }
+code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "JetBrains Mono", monospace !important; }

@@ -1,0 +1,179 @@
+name: oiksys
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp:size=128m,mode=1777", "/run:size=32m,mode=1777"]
+  logging: {driver: local, options: {max-size: 5m, max-file: "2"}}
+
+x-iam: &iam
+  <<: *service
+  image: ghcr.io/goauthentik/server:2026.8.5@sha256:6b924afb97053a27ca3f42f006c920464fb77763558c72219019365db191827b
+  user: "1000:1000"
+  shm_size: 256mb
+  environment: &settings
+    AUTHENTIK_POSTGRESQL__HOST: postgres
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__USER: authentik
+    AUTHENTIK_POSTGRESQL__PASSWORD: file:///run/secrets/iam
+    AUTHENTIK_POSTGRESQL__SSLMODE: disable
+    AUTHENTIK_SECRET_KEY: file:///run/secrets/key
+    AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+    AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+    AUTHENTIK_AVATARS: initials
+    AUTHENTIK_LOG_LEVEL: error
+  secrets: [iam, key]
+  networks: [accounts]
+  depends_on: {postgres: {condition: service_healthy}}
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    user: "70:70"
+    shm_size: 256mb
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    # Compiling Authentik's large policy queries costs more than reading these small tables.
+    command: [postgres, -c, jit=off, -c, log_min_error_statement=panic, -c, log_statement=none]
+    secrets:
+      - admin
+      - {source: pg_iam, target: iam}
+      - {source: pg_bff, target: bff}
+    volumes:
+      - ${STATE}/postgres:/var/lib/postgresql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [storage, accounts]
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, postgres]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  login:
+    <<: *iam
+    command: [server]
+    networks: [accounts, login]
+    healthcheck:
+      test: [CMD, ak, healthcheck]
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+  worker:
+    <<: *iam
+    command: [worker]
+    depends_on: {login: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, ak, healthcheck]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  invitations:
+    <<: *iam
+    command: [shell, -c, "import runpy; runpy.run_path('/app/invitations.py', run_name='__main__')"]
+    environment:
+      <<: *settings
+      PORTAL: ${PORTAL}
+      LOGIN: ${LOGIN}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_FROM: ${SMTP_FROM}
+      SMTP_PORT: ${SMTP_PORT}
+      LAB: ${LAB}
+    volumes:
+      - ./iam:/app:ro
+      - ${STATE}/site/site.json:/site.json:ro
+    secrets: [iam, key, door, oidc, smtp]
+    depends_on: {login: {condition: service_healthy}, worker: {condition: service_started}}
+    networks: [accounts, invites, smtp]
+    healthcheck:
+      test: [CMD, python3, -c, "import socket; socket.create_connection(('localhost', 8082), 2)"]
+      interval: 3s
+      timeout: 5s
+      retries: 100
+
+  portal:
+    <<: *service
+    image: oiksys-local:${REVISION}
+    pull_policy: never
+    environment:
+      NEXO_PG_HOST: postgres
+      NEXO_PG_PASSWORD_FILE: /run/secrets/bff
+      NEXO_TOKEN_KEY_FILE: /run/secrets/sessions
+      NEXO_OWNER_IDS_FILE: /run/secrets/owners
+      NEXO_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc
+      NEXO_OIDC_ENTRADA: "1"
+      NEXO_OIDC_INTERNAL_ORIGIN: http://proxy:8081
+      NEXO_VERSION: ${REVISION}
+      OIKSYS_BFF_NEW_FRAME: "1"
+      OIKSYS_BFF_FRAME_DEFAULT: "1"
+      OIKSYS_BFF_MIEMBRO_LOCAL: "1"
+      OIKSYS_BFF_IAM_TOKEN_FILE: /run/secrets/door
+      OIKSYS_BFF_IAM_ORIGIN: http://invitations:8082
+    secrets: [bff, sessions, owners, oidc, door]
+    volumes:
+      - ${STATE}/site:/site:ro
+      - ${STATE}/dist:/app/dist:ro
+    networks: [storage, invites, front]
+    depends_on:
+      postgres: {condition: service_healthy}
+      invitations: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  proxy:
+    <<: *service
+    image: caddy:2.11.7-alpine@sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      PORTAL: ${PORTAL}
+      LOGIN: ${LOGIN}
+      TLS: ${TLS}
+      REVISION: ${REVISION}
+      XDG_CONFIG_HOME: /tmp
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${STATE}/caddy:/data
+      - ${STATE}/site/public/brand:/brand:ro
+      - ../../public/_frame/v1/fonts:/fonts:ro
+      - ${STATE}/release/source.tar.gz:/source/oiksys-${REVISION}.tar.gz:ro
+    networks: [edge, front, login]
+    ports: ["80:80", "443:443"]
+    depends_on: {portal: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8081/application/o/oiksys-app/jwks/]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+networks:
+  edge: {}
+  front: {internal: true}
+  login: {internal: true}
+  invites: {internal: true}
+  storage: {internal: true}
+  accounts: {internal: true}
+  smtp: {}
+
+secrets:
+  admin: {file: "${STATE}/secrets/admin"}
+  pg_iam: {file: "${STATE}/secrets/pg_iam"}
+  pg_bff: {file: "${STATE}/secrets/pg_bff"}
+  iam: {file: "${STATE}/secrets/iam"}
+  bff: {file: "${STATE}/secrets/bff"}
+  key: {file: "${STATE}/secrets/key"}
+  door: {file: "${STATE}/secrets/door"}
+  oidc: {file: "${STATE}/secrets/oidc"}
+  sessions: {file: "${STATE}/secrets/sessions"}
+  owners: {file: "${STATE}/secrets/owners"}
+  smtp: {file: "${STATE}/secrets/smtp"}

@@ -414,7 +414,7 @@ async function invitations(section, me, options, pending, lock, reload, current)
   });
   block.append(form);
   const list = el("ul", "adm-inv-list");
-  const states = { pending: "Pendiente de envío", sent: "Enviada", completed: "Cuenta activa", resend_pending: "Pendiente de reenvío",
+  const states = { pending: "Pendiente de envío", sent: "Enviada", completed: ES.invitationCompleted, resend_pending: "Pendiente de reenvío",
     cancel_pending: "Pendiente de anulación", cancelled: "Anulada", rejected: "Necesita atención" };
   for (const row of response.body.invitations) {
     if (!row || typeof row.id !== "string" || typeof row.name !== "string" || typeof row.email !== "string" || !states[row.state]) continue;

@@ -1065,6 +1065,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           [person.id, claims.name ?? ""]);
         const attempt = Boolean(SERVICES.plane && config.planeAutolink && person.plane_user_id);
         const session = await store.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
+          ...(claims.sid ? { sid: claims.sid } : {}),
           user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && flow.reauthenticate === true ? { reauthenticatedAt: now() } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
         res.setHeader("set-cookie", [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
         const next = safeNext(flow.next) ?? "/";
@@ -1091,6 +1092,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (!session) { await endSession(null, res); throw new OAuthError(401, "authentication_required"); }
         if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) throw new OAuthError(403, "csrf_failed");
         await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        if (!SERVICES.plane && session.tokens.provider === OIDC && config.puertaAltas) {
+          // Keep the button retryable if IAM is down. Never report success with SSO still live.
+          const result = await config.puertaAltas.orden("logout", {
+            subject: session.tokens.subject, sid: session.tokens.sid ?? null,
+          }).catch(() => null);
+          if (result?.ok !== true) throw new OAuthError(503, "iam_unavailable");
+        }
         await endSession(session, res, true);
         json(res, 200, { logged_out: true });
         void flushRevocations().catch(() => {});

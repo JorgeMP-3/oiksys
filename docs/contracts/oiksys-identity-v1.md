@@ -33,6 +33,10 @@ Before asking, it deletes every `X-Oiksys-*` header that comes from outside. The
 - `/internal/*` is 404 on the public listener. The internal one, `http://proxy:8081`, passes it to the portal and writes
   the address of whoever calls in `X-Oiksys-Peer`, after deleting the one that came.
 
+**The [standalone server](../install.md) has no modules behind the proxy,** so there is no pass and no internal listener.
+Its proxy sends `/equipo/` to the portal, which looks at the session and at who may manage roles before it serves the
+page.
+
 ## `verify`
 
 | Answer | When |

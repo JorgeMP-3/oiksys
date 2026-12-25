@@ -213,6 +213,7 @@ export default {
       "emergencia-fallida": "No se ha podido completar la entrada de emergencia. Vuelve a abrir el enlace.",
     },
   },
+  sourceCode: "Código fuente de esta versión",
   frame: {
     title: "Inicio · {marca}",
     nav: "Navegación de {marca}",
