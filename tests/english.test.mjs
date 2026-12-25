@@ -14,7 +14,7 @@ import { isCode, oldIssue, pieces, review, spanishName, spanishText } from "../t
 
 // Words that the dictionary only has in Spanish and are right in the code. Each one with its reason.
 const ALLOWED = {
-  api: "the usual acronym",
+  api: "the usual acronym", nano: "the unit, a billionth",
   nexo: "the prefix of technical names that other pieces depend on (`nexo-…`)",
   cai: "an invented person", dora: "an invented person", luis: "an invented person",
 };
