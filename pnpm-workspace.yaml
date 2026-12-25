@@ -1,4 +1,5 @@
 # A new version of a package is not installed until it has been published for 14 days (in minutes).
 minimumReleaseAge: 20160
-# No package runs install scripts except those listed here, one by one.
-onlyBuiltDependencies: []
+# No package runs install scripts. esbuild, which Vite brings, has its binary as an optional dependency.
+allowBuilds:
+  esbuild: false

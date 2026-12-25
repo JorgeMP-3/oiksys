@@ -2,7 +2,7 @@
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const local = (date) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 const distance = (day, now) => Math.round((Date.parse(day + "T12:00:00Z") - Date.parse(local(now) + "T12:00:00Z")) / 86400_000);
-const format = (day, options) => new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", ...options }).format(new Date(day + "T12:00:00Z")).replace(".", "");
+const format = (day, options) => new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", ...options }).format(new Date(day + "T12:00:00Z")).replace(/[.,]/g, "");
 
 /** «hoy», «mañana», «ayer», «dom», «12 nov», and with the year when it is another one. */
 export function shortDay(day, now = new Date()) {
@@ -12,7 +12,7 @@ export function shortDay(day, now = new Date()) {
   if (days > 1 && days < 7) return format(day, { weekday: "short" });
   return format(day, { day: "numeric", month: "short", ...(day.slice(0, 4) === local(now).slice(0, 4) ? {} : { year: "numeric" }) });
 }
-/** The same, whole: «el domingo 27 de diciembre». */
+/** The same, whole: «hoy, viernes 25 de diciembre». */
 export function longDay(day, now = new Date()) {
   if (!DAY.test(day ?? "")) return "";
   const days = distance(day, now), whole = format(day, { weekday: "long", day: "numeric", month: "long" });
@@ -27,5 +27,7 @@ export function shortMoment(iso, now = new Date()) {
 }
 export function longMoment(iso, now = new Date()) {
   const at = new Date(iso ?? NaN);
-  return Number.isNaN(at.getTime()) ? "" : `${longDay(local(at), now)}, ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(at)}`;
+  if (Number.isNaN(at.getTime())) return "";
+  const day = local(at), days = distance(day, now);
+  return `${days === 0 ? "hoy" : days === -1 ? "ayer" : longDay(day, now)}, ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(at)}`;
 }

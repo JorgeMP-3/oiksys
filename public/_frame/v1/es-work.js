@@ -37,7 +37,7 @@ export default {
     seen: "Ya vistos", showSeen: (n) => (n === 1 ? "Ver el que ya has visto" : `Ver los ${n} que ya has visto`),
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en este navegador mientras no lo envíes.",
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
-    noPreview: "Plane no ha dejado ver la pieza.",
+    preview: "Vista previa", noPreview: "Plane no ha dejado ver la pieza.",
     when: { tomorrow: "Mañana", monday: "El lunes", week: "En una semana" },
     notMine: { author: "La has hecho tú: la aprueba otra persona.", annotations: "Tiene anotaciones sin resolver. Ábrela en Plane." },
     classify: "¿De qué cliente es?",

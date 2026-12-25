@@ -12,6 +12,6 @@ export default {
   agent: '<path d="M12 3.8 13.9 9l5.3 1.9-5.3 1.9L12 18l-1.9-5.2-5.3-1.9L10.1 9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
   later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
   back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', forward: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', down: '<path d="m6 9.5 6 6 6-6"/>',
-  dots: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  dots: '<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></g>', close: '<path d="m6 6 12 12M18 6 6 18"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   sun: ICONS.theme, moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>', tool: '<path d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.6 2.6 1.2 2 2.4.2a4 4 0 0 1-5.4 3.5L8 20.5 4 16.5l7-7a4 4 0 0 1 3.5-3z"/>',
 };

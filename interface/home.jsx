@@ -98,7 +98,7 @@ const names = (people) => people.map((person) => person.name).join(", ");
 function Preview({ row }) {
   if (!row.preview?.src) return null;
   const { src, width, height } = row.preview;
-  return <figure className="ok-shot"><img src={src} width={width} height={height} alt={row.name} /><figcaption><Label needs="preview">{row.format}</Label></figcaption></figure>;
+  return <figure className="ok-shot"><img src={src} width={width} height={height} alt={row.name} /><figcaption><span>{row.format}</span><details><summary><Label needs="preview">{t.preview}</Label></summary><p>{T.needs.preview}</p></details></figcaption></figure>;
 }
 
 function Changes({ home, row, onDone }) {
@@ -151,15 +151,16 @@ function Panel({ home, row, view, people, clients }) {
       {problem && <Problem home={home} row={row} problem={problem} />}
       {row.blocked && <p className="ok-note">{t.notMine[row.blocked] ?? t.notMine.author}</p>}
       {writing && has("changes") && <Changes home={home} row={row} onDone={() => { home.draft(row.key, ""); setWriting(false); }} />}
+      <Preview row={row} />
+      {row.source === "pieces" && row.body && <p className="ok-panel-text">{row.body}</p>}
       <Facts items={[
         [t.facts.client, row.client?.name], [t.facts.due, row.due && (row.urgency === "late" ? t.late(longDay(row.due)) : longDay(row.due)), row.urgency === "late"],
         [t.facts.who, row.kind === "work" && (names(row.people) || t.nobody)], [t.facts.author, row.author], [t.facts.since, row.since && longMoment(row.since)],
         [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, row.kind === "notice" || row.source === "reception" ? longMoment(row.at) : ""],
       ]} />
-      {row.body && (row.source === "reception" || row.kind === "notice" ? <blockquote className="ok-said-text">{row.body}</blockquote> : <p className="ok-panel-text">{row.body}</p>)}
+      {row.body && row.source !== "pieces" && (row.source === "reception" || row.kind === "notice" ? <blockquote className="ok-said-text">{row.body}</blockquote> : <p className="ok-panel-text">{row.body}</p>)}
       {row.ads?.length > 0 && <ul className="ok-panel-list">{row.ads.map((ad) => <li key={ad}>{ad}</li>)}</ul>}
       {has("classify") && <Classify home={home} row={row} clients={clients} />}
-      <Preview row={row} />
       {row.source === "pieces" && <Ask open={asking} onOpenChange={setAsking} title={t.confirm.title(row.name)} text={t.confirm.text}><AskEnd><Button variant="primary" onClick={() => { setAsking(false); home.act("approve", row.key); }}>{t.confirm.action}</Button></AskEnd></Ask>}
     </article>
   );

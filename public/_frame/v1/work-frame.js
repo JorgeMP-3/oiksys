@@ -67,8 +67,12 @@ function search() {
   });
 }
 
-/** A page the browser had kept, or that belongs to somebody who has left in another tab: it is asked again. */
-function guard() {
+/**
+ * Nothing of one person is left for the next. A page the browser keeps to go back to is kept empty, and asked again
+ * when somebody comes back to it; so is the one of somebody who has signed out in another tab.
+ */
+export function guard() {
+  addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; });
   addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } });
   addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } });
 }
