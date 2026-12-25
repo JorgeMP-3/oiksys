@@ -99,6 +99,25 @@ export function listFigures(matched, settled) {
 }
 
 /**
+ * What the list adds up to, with the sums of Inicio: one total for each currency, never of two together, with how many clients
+ * are in it; the one with most clients first. `failed` is how many did not answer. When the figures of one currency are counted
+ * in different ways nothing is added, and `apart` says so. Null with only one client: its row already says it.
+ * @returns {{ rows: object[], failed: number, apart: boolean } | null}
+ */
+export function totalsOf(matched, settled) {
+  const read = settled.flatMap((answer, i) => (answer.status === "fulfilled" && answer.value?.groups?.length ? [[matched[i].client, answer.value.groups]] : []));
+  if (read.length < 2) return null;
+  const kindOf = (group) => [group.currency, group.definition_id, group.data_origin].join("|"), kinds = new Map(read.flatMap(([, groups]) => groups.map((group) => [kindOf(group), group.currency])));
+  const failed = settled.filter((answer) => answer.status === "rejected" && ![403, 404].includes(answer.reason?.status)).length;
+  if (new Set(kinds.values()).size < kinds.size) return { rows: [], failed, apart: true };
+  const rows = [...kinds.keys()].map((kind) => {
+    const { spend, leads, cpl, currency, change, clients } = summarizePaidMedia(read.map(([client]) => client), new Map(read.map(([client, groups]) => [client.id, { groups: groups.filter((group) => kindOf(group) === kind) }])));
+    return { spend, leads, cpl, currency, change, clients };
+  });
+  return { rows: rows.sort((a, b) => b.clients - a.clients || b.spend - a.spend), failed, apart: false };
+}
+
+/**
  * Whether Anuncios denied every client read one by one (each answer a 403): then the person has no access to Anuncios
  * for this list, as when the batch read leaves every client out (`ads_denied` of batchAnswers), and not «no ads».
  * One 404 or one other answer is enough to say nothing: those clients are read, or simply not there.
@@ -127,12 +146,12 @@ export function blockFailure(error) {
 /**
  * Block «Anuncios»: `empty` when Anuncios has nothing for the client in the period, else every group it gives (one per
  * currency and way of counting), in its order, each with its own figures and its own days without data. They are never
- * added, and what is missing in one is never said of another.
+ * added, and what is missing in one is never said of another. `synthetic`: Anuncios says that all of them are invented.
  */
 export function adsBlockOf(totals) {
   if (!Array.isArray(totals?.groups) || totals.groups.some((group) => decimal(group?.current?.spend) === null || total(group?.current?.leads) === null)) return { kind: "down" };
   const groups = totals.groups.map((group) => ({ figures: figuresOf({ groups: [group] }), missing: coverageOf(group) }));
-  return groups.length ? { kind: "ready", groups } : { kind: "empty" };
+  return groups.length ? { kind: "ready", groups, synthetic: groups.every(({ figures }) => figures.synthetic) } : { kind: "empty" };
 }
 
 const total = (value) => (Number.isFinite(value) && value >= 0 ? value : null);
@@ -182,7 +201,7 @@ export function crmBlockOf(body) {
   if (["unlinked", "no_window", "not_in_crm"].includes(body.status)) return { kind: "why", status: body.status };
   if (body.status !== "ok" || !Array.isArray(body.sources)) return { kind: "down" };
   if (!body.sources.length) return { kind: "empty" };
-  return { kind: "ready", from: body.from ?? null, to: body.to ?? null, sources: body.sources.map((source) => ({
+  return { kind: "ready", from: body.from ?? null, to: body.to ?? null, synthetic: body.data_origin === "synthetic", sources: body.sources.map((source) => ({
     name: [source?.provider, source?.source_name].filter((part) => typeof part === "string" && part.trim()).join(" · ") || null,
     leads: total(source?.counts?.leads_total), appointments: total(source?.counts?.appointments_total), sales: total(source?.counts?.sales_total),
     complete: source?.complete !== false })) };
@@ -210,12 +229,16 @@ export function studioBlockOf(value, link, untitled) {
   const list = (field) => {
     const items = Array.isArray(value[field]) ? value[field] : value[field]?.items;
     if (!Array.isArray(items) || value[field]?.state === "unavailable") return null;
-    return { items: items.slice(0, MAX_SHOWN).map((item) => ({ name: typeof item?.work_item?.name === "string" && item.work_item.name.trim() ? item.work_item.name : untitled,
-      href: link(item?.href ?? item?.work_item?.href) })), extra: Math.max(0, items.length - MAX_SHOWN), more: Boolean(value.next_cursor?.[field]) };
+    const known = items.map((item) => ({ name: typeof item?.work_item?.name === "string" && item.work_item.name.trim() ? item.work_item.name : untitled, href: link(item?.href ?? item?.work_item?.href),
+      due: DAY.test(item?.due_date ?? "") ? item.due_date : null, who: item?.author?.display_name ?? item?.assignees?.[0]?.display_name ?? "", key: item?.approval?.execution_id && !item.blocked ? `pieces:${item.approval.execution_id}` : null }));
+    // What is late first, and what has no day last.
+    known.sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
+    return { items: known.slice(0, MAX_SHOWN), extra: Math.max(0, items.length - MAX_SHOWN), more: Boolean(value.next_cursor?.[field]) };
   };
   const pending = list("pending"), review = list("to_review");
   if (!pending && !review) return { kind: "down" };
-  return { kind: (pending?.items.length || review?.items.length) ? "ready" : "empty", pending, review };
+  // With a list that could not be read, or with another page, nobody knows that there is nothing: `null` is said, and not left out.
+  return { kind: [pending, review].every((part) => part && !part.items.length && !part.more) ? "empty" : "ready", pending, review };
 }
 
 /**
@@ -324,4 +347,16 @@ export function publishedWebOf(body) {
 export function planClientPageOf(project, clients, base) {
   const matches = clients.filter((client) => client.plane === project?.id);
   return matches.length === 1 ? clientPageOf(matches[0].id, base) : null;
+}
+
+const SHORT = ["studio", "plan", "webs", "reception"];
+/**
+ * On a computer two short blocks share a row. The ones left without a pair take it whole, so that their line is as long
+ * as the others.
+ * @param {string[]} ids  the blocks that are shown, in order
+ */
+export function aloneOf(ids) {
+  const alone = new Set();
+  for (let i = 0; i < ids.length; i++) if (SHORT.includes(ids[i])) SHORT.includes(ids[i + 1]) ? i++ : alone.add(ids[i]);
+  return alone;
 }

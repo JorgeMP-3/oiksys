@@ -22,7 +22,8 @@ function ClientRow({ client }: { client: VisibleClient }) {
 export function Clients({ clients }: { clients: VisibleClient[] }) {
   if (!clients.length) return <EmptyState title={es.none.title} description={es.none.description} />;
   return (
-    <Table>
+    // On a phone the figures take two lines instead of leaving the last column out of sight.
+    <Table className="[&_td]:py-2 [&_td]:whitespace-normal">
       <TableHeader><TableRow><TableHead>{es.client}</TableHead><TableHead>{es.ads}</TableHead><TableHead>{es.crm}</TableHead></TableRow></TableHeader>
       <TableBody>{clients.map((client) => (
         <ClientRow key={client.id} client={client} />
