@@ -18,10 +18,12 @@
     <div class="columns" aria-hidden="true"><span>Largo (cm)</span><span>Piezas</span><span>Subtotal</span></div>
     <div id="rows"></div>
     <template>
-      <div class="row" role="group" data-name="Medida" data-empty="Completa o elimina esta medida para ver el total.">
+      <div class="row" role="group" data-name="Medida">
         <input name="lengthCm" aria-label="Largo de cada pieza (cm)" inputmode="decimal" maxlength="20"
+               data-missing="Falta el largo de la pieza."
                data-error="El largo debe estar entre 0,1 y 10 000 cm, con un decimal como máximo.">
         <input name="pieces" aria-label="Número de piezas" inputmode="numeric" maxlength="20"
+               data-missing="Falta el número de piezas."
                data-error="Escribe un número entero de piezas entre 1 y 10 000.">
         <span class="subtotal"></span>
         <button type="button" class="remove" aria-label="Eliminar medida">
