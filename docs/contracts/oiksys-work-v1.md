@@ -79,7 +79,7 @@ The optional reads (tools, active view) have a time limit of 1 second between th
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later`, `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
@@ -184,9 +184,9 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 |---|---|---|---|
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`), the items of `hoy` | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
-| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row |
+| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `client` in each piece ready to publish. Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
-| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
+| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`, and `client` (`{ id, name }`): without it, the name of `client_name` counts only when one client alone is called so. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
 | `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
@@ -303,11 +303,17 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | What | Read or write | Exists |
 |---|---|---|
 | The list | `GET /api/bff/v1/my-clients` | Yes |
+| What waits for this person, beside each client | The same `sources` as Inicio, and what they put off | As each source |
 | The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` | Yes |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` | Yes |
 | The figures and each block | The reads of today: Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` | Yes |
 | The to-dos of a client | `GET /api/work/v1/todos?client=<id>` | New |
 | The conversations of a client, only with Recepción installed, with their whole `text`, also once somebody has said whose they are | `GET /api/reception/v1/summary?client=<id>`. `answered` is `true` or `false`, and the page says it; `null` when the server cannot know, because it was done by phone or in another mailbox, and then nothing is said | New |
+
+**The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
+the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
+last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
+Both pages read through `home-reads.js`, so a new source is in the two.
 
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who

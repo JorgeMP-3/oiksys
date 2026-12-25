@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { account, checkGuest } = await import("../test-support/work-pages.mjs");
+const { noBrowser, sameWork } = await import("../test-support/same-work.mjs");
 const { startWorkshop } = await import("../deploy/workshop/server.mjs");
 
 test("workshop home, client scope, concurrent changes and a guest with no menu", { timeout: 120000 }, async t => {
@@ -133,4 +134,10 @@ test("each person has a cut list, and a stale or malformed edit cannot overwrite
   await (await account(demo.address, "client")).json(list, undefined, 403);
   await worker.json("/demo/restart", {});
   assert.deepEqual((await worker.json(list)).rows, []);
+});
+
+test("Inicio and the list of clients say the same to each person of the workshop", { skip: noBrowser, timeout: 120_000 }, async (t) => {
+  const demo = await startWorkshop({ port: 0 });
+  t.after(demo.close);
+  await sameWork(t, demo.address, ["admin", "carpentry"]);
 });

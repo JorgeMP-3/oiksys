@@ -7,6 +7,7 @@ import { account } from "../test-support/work-pages.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/clinic/", import.meta.url));
+const { noBrowser, sameWork } = await import("../test-support/same-work.mjs");
 const { startClinic } = await import("../deploy/clinic/server.mjs");
 const { applicationRows } = await import("../public/_frame/v1/home-model.js");
 const { createHome } = await import("../public/_frame/v1/home-state.js");
@@ -191,4 +192,10 @@ test("whoever opens an agenda they may not read, or a patient who is not theirs,
   const denied = await open(reception, refused.headers.get("location"));
   assert.match(await denied.text(), /No tienes permiso para entrar en Citas/);
   assert.equal((await reception.request("/api/citas/v1/lista")).status, 403);
+});
+
+test("Inicio and the list of patients say the same to each person of the clinic", { skip: noBrowser, timeout: 120_000 }, async (t) => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  await sameWork(t, demo.address, ["admin", "vet", "assistant", "reception"]);
 });

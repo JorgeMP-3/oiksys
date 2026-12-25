@@ -20,6 +20,13 @@ const reviewed = new Map([
   ["146eb781de2cddf85a4f1d5f36645ce543c7df69a15159fc129236a300d50928", "Maskable app icon"],
   ["472e1cf310edccf553717623c774c3b74e73c33c93063fa49c774a61e2df50ac", "Example company, green touch icon"],
   ["3bea6d9e3fd6f730267e59f595489d6e64f0177f0f3218df132239407bebf5df", "Example company, green tab icon"],
+  // The clinic's own mark, a paw on plum, viewed one by one on 2026-12-25.
+  ["2f0b33b6d82abfe2136f323f2bdf345a947c591775f74ea775792c639d2062de", "Clinic, touch icon"],
+  ["f359bb577cc2bf9ec6bd60241c3a2a771109879a7eb64d7d1ae29dfe27c76cf2", "Clinic, tab icon"],
+  ["6fb6f782f72e2dbc2372be6b066b23b9943a87c038078f6b4d89e88aced6f39b", "Clinic, tab icon as a drawing"],
+  ["78e8dfe73f71a26a31428804ff747bbca414cd3a9ff059512ba5f47288a8b4ae", "Clinic, 192 px app icon"],
+  ["b436e3ea3d675a583fcac28ab7be2baf4b85acd25337e80f819f1d0f581be39b", "Clinic, 512 px app icon"],
+  ["e7914c86a11a55876e9a40fc1e40170c74499b3816b2ebbf61325fad50c9138d", "Clinic, maskable app icon"],
   ["3fcb46435498fd8bc9af9207487cf9a255c734c6d788d5d27f92dedd4b5eea15", "Example tool on desktop"],
   ["9876af9dc48a9d1cd02395bdd165a50d9aff1f71b2efd5df7bc2fba0eba45601", "Example tool on mobile"],
   // The screenshots of the installer's guide (docs/images/install/), viewed one by one on 2026-12-25 by the agent that
@@ -102,9 +109,9 @@ export function companyRules(theme) {
 export function previousLook(file, bytes, withoutCompany = text => text) {
   const found = new Set();
   if (/rubik/i.test(file)) found.add("Rubik");
-  if (bytes.includes(0) || /\.(?:png|webp|jpe?g|gif|ico|avif|mp4|webm|mov|woff2?|ttf|otf)$/i.test(file)) {
-    if (!reviewed.has(createHash("sha256").update(bytes).digest("hex"))) found.add("unreviewed media or font");
-  } else {
+  if (reviewed.has(createHash("sha256").update(bytes).digest("hex"))) return [...found];
+  if (bytes.includes(0) || /\.(?:png|webp|jpe?g|gif|ico|avif|mp4|webm|mov|woff2?|ttf|otf)$/i.test(file)) found.add("unreviewed media or font");
+  else {
     const text = bytes.toString();
     if (mark.test(text)) found.add("retired symbol");
     if (/rubik/i.test(text)) found.add("Rubik");
