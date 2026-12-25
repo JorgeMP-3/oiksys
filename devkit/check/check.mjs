@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { RESERVED, CLIENT_MODULES } from "../modules/catalogue.mjs";
 import { teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
@@ -27,7 +28,6 @@ import { stripComments, testCode, testsOf } from "./source.mjs";
 const DEVKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 const TEMPLATE = JSON.parse(readFileSync(path.join(DEVKIT, "templates/light-tool/oiksys-modulo.json"), "utf8")); // its sample texts
-const RESERVED = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
 const SEMVER = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const FIELDS = ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno", "capacidades", "permisos", "datos_propios", "publicacion"];
@@ -89,7 +89,7 @@ export function checkManifest(dir, catalogue = loadCatalogue()) {
   if (m.tipo === "modulo-completo") {
     const d = m.datos_propios;
     const fields = ["base", "que", "datos_personales", "retencion_dias", "alcance", ...(d?.alcance === "cliente" ? ["clientes_de"] : [])];
-    if (!exact(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !["anuncios", "crm", "tableros"].includes(d.clientes_de))) errors.push(es.ownData);
+    if (!exact(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !CLIENT_MODULES.includes(d.clientes_de))) errors.push(es.ownData);
     if (!exact(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb) || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) errors.push(es.serverMemory);
   }
   if (m.ruta !== `/m/${m.nombre}/`) errors.push(es.route(m.nombre));

@@ -2,6 +2,7 @@
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { RESERVED } from "../modules/catalogue.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
@@ -11,7 +12,6 @@ import { DEVKIT, prepare } from "./prepare.mjs";
 import es from "./es.mjs";
 
 const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-const RESERVED = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
 
 function option(args, name) {
   const i = args.indexOf(name);

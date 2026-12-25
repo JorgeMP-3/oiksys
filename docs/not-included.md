@@ -6,13 +6,13 @@ The portal, the connector and the kit are here. These other pieces stayed in the
 
 | Piece | What the portal does without it |
 |---|---|
-| Anuncios, CRM, Tableros, Recepción, agents | Their entries of the menu open «no está disponible». In the example company, the figures the portal reads from Anuncios are invented |
-| A Plane with the additions the connector and some screens use | The example company answers for it. The connector starts, but nobody can sign in |
+| Anuncios, CRM, Tableros, Recepción, agents | The agency includes the modules in its menu and simulates unavailable services. The workshop omits them. In the agency, the figures the portal reads from Anuncios are invented |
+| A Plane with the additions the connector and some screens use | The agency simulates it. The workshop runs without it. The Plane connector still needs a compatible Plane for its own sign-in |
 | The command that publishes a tool (`deploy/herramientas`) | The kit takes a tool as far as the proposal. The gallery of the example company shows a stand-in and, once built, [the example tool](../example/README.md) |
 | Incidencias (the module) | The page is here; the example company answers for the module |
 | Eventos (the module) | The server's side is here, with the four files of the module its tests use |
-| Equipo (the module's service) | Its page, Administración, is here; the example company answers for the service |
-| Login (IAM), mail, WhatsApp, gateway | The example company signs you in by itself |
+| Equipo (the module's service) | The portal serves Administración directly without Plane. The example agency simulates the additional Plane directory and removals |
+| Login (IAM), mail, WhatsApp, gateway | Both local demos sign you in automatically. A real installation uses its own identity provider |
 | Proxy, containers, release kits, runbooks | `pnpm start:production` runs the server alone; its settings are read in `src/config.mjs` |
 | Analysis and Grapheus | Retired blocks. Their tests stay skipped, with that reason |
 

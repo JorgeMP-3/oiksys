@@ -11,8 +11,8 @@ from plane_mcp.identity import AgentCall
 from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.oiksys_identity import Person
 from plane_mcp.oiksys_permissions import RegistrySnapshot
-from test_a8_anuncios import fake, token, PREFIX, PROJECT, anuncios_wall
-from test_f122_anuncios import anuncios_joint_wall
+from test_anuncios_reads import fake, token, PREFIX, PROJECT, anuncios_wall
+from test_anuncios_multi_client import anuncios_joint_wall
 from test_oauth import _call, _rpc
 
 CL = 'cl_00000000000000000000000001'

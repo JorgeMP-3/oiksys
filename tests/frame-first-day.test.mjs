@@ -1,4 +1,4 @@
-// First day (#952): the frame for a person who has nothing set up yet. Each page says once what is missing and
+// First day: the frame for a person who has nothing set up yet. Each page says once what is missing and
 // how to fix it, and hides what cannot help: filters with nothing to filter, a «Actualizar» that brings the same
 // answer, a form with no project to choose, a sentence that blames filters nobody chose, a link to a page that
 // says the same. The built scripts run against the fake page.
@@ -44,7 +44,7 @@ test("First day in a page: what is seen and what is removed", async (t) => {
   await t.test("Inicio with no clients: neither the lead nor «Abrir Anuncios» repeat what the block says", async () => {
     const copy = await tempDir(t, "frame-first-day-");
     await copyScripts(dist, copy);
-    async function inicio(clients) {
+    async function home(clients) {
       const page = fakePage();
       const { mountInicio } = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href + "?" + clients.length);
       const parts = { host: document.createElement("div"), lede: document.createElement("p"), fresh: Object.assign(document.createElement("p"), { lastElementChild: document.createElement("span") }), toAds: document.createElement("a") };
@@ -54,10 +54,10 @@ test("First day in a page: what is seen and what is removed", async (t) => {
       await settled();
       return parts;
     }
-    const none = await inicio([]);
+    const none = await home([]);
     assert.deepEqual([none.lede.textContent, none.toAds.hidden, none.host.textContent], ["", true, ES.inicio.states.empty.join("")]);
     // With a client to follow, the link is there and the lede says how many (the totals are still in the air).
-    const some = await inicio([{ id: "a", name: "Cliente A", wall_enabled: true }]);
+    const some = await home([{ id: "a", name: "Cliente A", wall_enabled: true }]);
     assert.deepEqual([some.toAds.hidden, some.lede.textContent], [false, ES.inicio.lede.loading]);
   });
 

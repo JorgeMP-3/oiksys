@@ -19,8 +19,7 @@ import { loadEventosConfig } from "../src/config.mjs";
 import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { PGlite } from "@electric-sql/pglite";
-import { available, fromPglite, migrate, splitStatements } from "../src/db.mjs";
+import { available, migrate, splitStatements } from "../src/db.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const vectores = JSON.parse(await readFile(new URL("../modulos/eventos/vectores-firma.json", import.meta.url), "utf8"));
@@ -236,8 +235,7 @@ test("receive: the same event through another subscription does not prevent the 
 });
 
 test("migration 17: keeps existing deliveries and admits the same event through another subscription", async t => {
-  const db = fromPglite(await PGlite.create());
-  t.after(() => db.close());
+  const db = await testDb(t, { empty: true });
   await db.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
   for (const { version, name } of (await available()).filter(m => m.version <= 16)) {
     const anterior = await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), "utf8");

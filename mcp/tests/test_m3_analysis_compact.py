@@ -1,4 +1,4 @@
-"""Compact Analysis reports through the public OAuth/MCP tools, synthetic data."""
+"""Compact ad reports through the public OAuth/MCP tools, synthetic data."""
 import json
 from datetime import date, timedelta
 from uuid import UUID
@@ -6,7 +6,8 @@ from uuid import UUID
 import pytest
 
 from test_oauth import _register, _tokens, _call, _rpc
-from test_m3_tools import native, BASE, PROJECT
+from ad_reports import report
+from plane_fixture import BASE, PROJECT
 from plane_mcp.tools._analysis_review import public_readings
 
 
@@ -37,7 +38,7 @@ def wall_page():
                             "run_id": identity(400), "confidence": "0.9", "agreement": "disagree"},
                      "creative": {"images": [{"url": "https://synthetic.invalid/image", "versions": ["v" * 1000]}]},
                      "work_item": {"id": identity(500 + i), "name": "Pieza", "closed": False}})
-    return {"schema": "analysis.wall.v1", "project_ids": [identity(300 + i) for i in range(7)],
+    return {"schema": "oiksys-ads.ads.v1", "project_ids": [identity(300 + i) for i in range(7)],
             "projects": [{"id": identity(300 + i), "name": name} for i, name in enumerate(
                 ("Motor Ejemplo", "Norte", "Levante", "AC", "VO", "VN", "Taller"))],
             "periods": periods, "accounts": [{"id": p["account_id"], "timezone_name": p["timezone"],
@@ -47,15 +48,14 @@ def wall_page():
 
 
 @pytest.mark.parametrize("long_text", [False, True])
-def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size_note(client, native, long_text):
+def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size_note(client, report, long_text):
     page = wall_page()
     if long_text:
         for i, row in enumerate(page["results"]):
             row["name"] = f"08/10 Cendra LADERA {203 + i},52€ - Renting particular 48 meses, 10.000 km/año 🛞"
             row["ai"]["action"] = "Revisar la pieza y su entrega " * 60
     assert len(json.dumps(page).encode()) > 100_000
-    path = "/api/v1/workspaces/synthetic/analysis/user/wall/"
-    native["routes"][("GET", path)] = page
+    report["response"] = page
     token = _tokens(client, _register(client), "person-a")["access_token"]
     response = _rpc(client, token, "tools/call", {"name": "get_analysis_workspace_wall", "arguments":
                     {"workspace_slug": "synthetic", "project_ids": page["project_ids"]}}).json()["result"]
@@ -86,7 +86,7 @@ def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size
         assert "cliente" not in row and "Δcpl%" not in row and "clients" not in result
         context = result["contexts"][row["context"]]
         assert result["windows"][context["window"]]["timezone"] == page["periods"][i % 31]["timezone"]
-    assert len(native["calls"]) == 1
+    assert len(report["calls"]) == 1
     if long_text:
         smaller = _call(client, token, "get_analysis_workspace_wall", {"workspace_slug": "synthetic",
             "project_ids": page["project_ids"], "fields": ["name", "client", "spend", "cpl_change_pct"]})
@@ -98,19 +98,19 @@ def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size
 
 @pytest.mark.parametrize("projects,root", [([], {}), ([{"id": PROJECT, "name": "Motor Ejemplo"}], {}),
     ([], {"project_id": PROJECT, "project_name": "Motor Ejemplo"})])
-def test_client_is_inline_or_null_with_project_id_selected_in_fields(client, native, projects, root):
-    native["routes"][("GET", f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/")] = {
+def test_client_is_inline_or_null_with_project_id_selected_in_fields(client, report, projects, root):
+    report["response"] = {
         **root, "projects": projects, "results": [{"id": identity(1), **({} if root else {"project_id": PROJECT}), "metrics": [
             {"current": {"cpl": "30.75"}, "change": {"cpl_percent": -38.5}}]}]}
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_wall", {**BASE, "fields": ["client", "project_id", "cpl_change_pct"]})
     assert result["results"] == [{"id": identity(1), "project_id": PROJECT,
         "client": "Motor Ejemplo" if projects or root else None, "cpl_change_pct": -38.5, "context": 0}]
-    assert "clients" not in result and len(native["calls"]) == 1
+    assert "clients" not in result and len(report["calls"]) == 1
 
 
 @pytest.mark.parametrize("workspace", [False, True])
-def test_requested_card_series_keeps_every_day_and_shared_provenance(client, native, workspace):
+def test_requested_card_series_keeps_every_day_and_shared_provenance(client, report, workspace):
     page = wall_page()
     page["results"] = page["results"][:1]
     metric = page["results"][0]["metrics"][0]
@@ -119,13 +119,12 @@ def test_requested_card_series_keeps_every_day_and_shared_provenance(client, nat
              "cpl": "30.75" if i == 29 else None, "rows": 1 if i == 29 else 0} for i in range(30)]
     page["card_series"] = [{"id": page["results"][0]["id"], "step_days": 1, "days": days,
                             **{key: metric[key] for key in ("currency", "definition_id", "data_origin", "period")}}]
-    prefix = "/api/v1/workspaces/synthetic/" + ("" if workspace else f"projects/{PROJECT}/")
-    native["routes"][("GET", prefix + "analysis/user/wall/")] = page
+    report["response"] = page
     token = _tokens(client, _register(client), "person-a")["access_token"]
     name = "get_analysis_workspace_wall" if workspace else "get_analysis_wall"
     base = {"workspace_slug": "synthetic", "project_ids": page["project_ids"]} if workspace else BASE
     result = _call(client, token, name, {**base, "filters": {"include": "card_series"}, "fields": ["name"]})
-    assert native["calls"][0].url.params["include"] == "card_series" and len(native["calls"]) == 1
+    assert report["calls"][0]["include"] == "card_series" and len(report["calls"]) == 1
     series = result["card_series"][0]
     assert series["id"] == page["results"][0]["id"] and series["step_days"] == 1
     assert [point["date"] for point in series["days"]] == [point["date"] for point in days]
@@ -140,13 +139,13 @@ def test_requested_card_series_keeps_every_day_and_shared_provenance(client, nat
 
 
 @pytest.mark.parametrize("include_context", ["0", "1"])
-def test_requested_ad_analysis_context_keeps_verdict_cause_and_benchmark(client, native, include_context):
+def test_requested_ad_analysis_context_keeps_verdict_cause_and_benchmark(client, report, include_context):
     ad = identity(1)
     period = {"key": "month", "from": "2026-10-01", "to": "2026-10-14", "timezone": "Europe/Madrid"}
     analytical = {"class": "good", "cause": {"code": "within_goal", "axis": "cpl"}, "trend": None,
                   "rule_version": "v1", "benchmark": {"kind": "client_pooled", "value": "42.00",
                     "line": None, "sample_size": 7, "minimum_leads": 3, "recent": {"spend": "0.00", "leads": 0}}}
-    native["routes"][("GET", f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/ads/{ad}/series/")] = {
+    report["response"] = {
         "period": period, "groups": [{"account_id": identity(100), "currency": "EUR", "data_origin": "real",
             "definition": {"id": identity(200), "timezone_name": "Europe/Madrid"}, "context": analytical,
             "series": [{"date": "2026-10-14", "levels": {"ad": {"metrics": {"spend": "123.00", "leads": 4,
@@ -154,7 +153,7 @@ def test_requested_ad_analysis_context_keeps_verdict_cause_and_benchmark(client,
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_series", {**BASE, "ad_id": ad,
         "filters": {"period": "month", "include_context": include_context}, "fields": ["spend", "leads"]})
-    assert native["calls"][0].url.params["include_context"] == include_context and len(native["calls"]) == 1
+    assert report["calls"][0]["include_context"] == include_context and len(report["calls"]) == 1
     group = result["groups"][0]
     if include_context == "1":
         assert group["analysis_context"] == public_readings({"context":analytical})["context"]
@@ -166,7 +165,7 @@ def test_requested_ad_analysis_context_keeps_verdict_cause_and_benchmark(client,
     assert group["series"] == [{"date": "2026-10-14", "spend": "123.00", "leads": 4}]
 
 
-def test_daily_series_keeps_ninety_dates_and_distinct_levels_with_partial_coverage(client, native):
+def test_daily_series_keeps_ninety_dates_and_distinct_levels_with_partial_coverage(client, report):
     days = []
     for i in range(90):
         days.append({"date": str(date(2026, 7, 1) + timedelta(days=i)), "levels": {
@@ -174,8 +173,7 @@ def test_daily_series_keeps_ninety_dates_and_distinct_levels_with_partial_covera
                                    "reach_unavailable": "not_additive", "delivery_coverage": {"status": "complete"}},
                      "coverage": "complete" if i != 89 else "partial", "rows_returned": 1}
             for family, amount in (("ad", "10.00"), ("campaign", "11.00"), ("account", "12.00"))}})
-    path = f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/series/"
-    native["routes"][("GET", path)] = {"from": "2026-07-01", "to": "2026-09-28", "groups": [
+    report["response"] = {"from": "2026-07-01", "to": "2026-09-28", "groups": [
         {"account_id": identity(100), "currency": "EUR", "definition": {"id": identity(200), "timezone_name": "Europe/Madrid"},
          "data_origin": "real", "series": days},
         {"account_id": identity(101), "currency": "USD", "definition": {"id": identity(201), "timezone_name": "America/New_York"},
@@ -190,10 +188,10 @@ def test_daily_series_keeps_ninety_dates_and_distinct_levels_with_partial_covera
             "account": {"spend": "12.00", "leads": 0, "cpl": None, "ctr": "0.00"}}
         assert group["series"][-1]["ad"]["coverage"] == "partial"
     assert {c["currency"] for c in result["contexts"]} == {"EUR", "USD"}
-    assert "truncated_fields" not in result and len(native["calls"]) == 1
+    assert "truncated_fields" not in result and len(report["calls"]) == 1
 
 
-def test_dealer_months_keep_orders_provenance_and_independent_metric_groups(client, native):
+def test_dealer_months_keep_orders_provenance_and_independent_metric_groups(client, report):
     def month(key, partial):
         return {"month": key, "orders": {"pedidos": 8, "source": "manual", "observed_at": "2026-10-14T10:00:00Z"},
                 "metrics": {"from": key + "-01", "to": key + "-30", "connector": {"configured": True}, "groups": [
@@ -208,8 +206,7 @@ def test_dealer_months_keep_orders_provenance_and_independent_metric_groups(clie
                     for i, currency in enumerate(("EUR", "USD"))]}}
     source = {"project_id": PROJECT, "project_name": "Cliente sintético", "accounts": [{"id": identity(100)}],
               "current": month("2026-10", True), "previous": month("2026-09", False)}
-    path = f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/dealer-results/"
-    native["routes"][("GET", path)] = source
+    report["response"] = source
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_dealer_results", {**BASE, "month": "2026-10"})
     assert result["connector"] == {"configured": True} and "accounts" not in result
@@ -225,17 +222,16 @@ def test_dealer_months_keep_orders_provenance_and_independent_metric_groups(clie
                 assert "coverage" not in group["totals"]["ad"] and "reconciliation" not in group
     assert {c["currency"] for c in result["contexts"]} == {"EUR", "USD"}
     assert {w["from"] for w in result["windows"]} == {"2026-10-01", "2026-09-01"}
-    assert len(native["calls"]) == 1 and native["calls"][0].url.params["month"] == "2026-10"
+    assert len(report["calls"]) == 1 and report["calls"][0]["month"] == "2026-10"
 
 
 @pytest.mark.parametrize("name,suffix,workspace", [
     ("get_analysis_wall", "wall/", False), ("get_analysis_wall_readings", "wall/readings/", False),
     ("get_analysis_workspace_wall", "wall/readings/", True), ("list_analysis_ads", "ads/", False),
 ])
-def test_fields_keep_identity_and_requested_values_and_follow_opaque_cursor(client, native, name, suffix, workspace):
+def test_fields_keep_identity_and_requested_values_and_follow_opaque_cursor(client, report, name, suffix, workspace):
     page = wall_page()
-    path = "/api/v1/workspaces/synthetic/" + ("" if workspace else f"projects/{PROJECT}/") + "analysis/user/" + suffix
-    native["routes"][("GET", path)] = page
+    report["response"] = page
     token = _tokens(client, _register(client), "person-a")["access_token"]
     args = {"workspace_slug": "synthetic", "project_ids": page["project_ids"], "view": "readings"} if workspace else BASE
     args = {**args, "fields": ["name", "spend", "ai.action", "account_id"]}
@@ -245,16 +241,15 @@ def test_fields_keep_identity_and_requested_values_and_follow_opaque_cursor(clie
         assert row["ai"] == {"action": "Revisar la pieza"} and row["spend"] == "123.00"
         assert first["contexts"][row["context"]]["account_id"] == row["account_id"]
     assert first["next_cursor"] == page["next_cursor"]
-    native["routes"][("GET", path)] = {**page, "results": [{**page["results"][0], "id": identity(51)}], "next_cursor": None}
+    report["response"] = {**page, "results": [{**page["results"][0], "id": identity(51)}], "next_cursor": None}
     second = _call(client, token, name, {**args, "cursor": first["next_cursor"]})
     assert second["results"][0]["id"] == identity(51) and second["next_cursor"] is None
-    assert native["calls"][-1].url.params["cursor"] == page["next_cursor"]
-    assert "fields" not in native["calls"][-1].url.params
+    assert report["calls"][-1]["cursor"] == page["next_cursor"]
+    assert "fields" not in report["calls"][-1]
 
 
-def test_inventory_projects_direct_metrics_without_creative_images_or_invented_zeros(client, native):
-    path = f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/ads/"
-    native["routes"][("GET", path)] = {"project_id": PROJECT, "results": [
+def test_inventory_projects_direct_metrics_without_creative_images_or_invented_zeros(client, report):
+    report["response"] = {"project_id": PROJECT, "results": [
         {"id": identity(1), "name": "Con datos", "account_id": identity(100), "effective_status": "PAUSED",
          "creative": {"images": ["unused image"]}, "metrics": [{"definition_id": identity(200), "currency": "EUR",
               "definition": {"timezone_name": "Europe/Madrid"}, "data_origin": "real", "spend": "0.00", "leads": 0, "cpl": None}]},
@@ -267,12 +262,12 @@ def test_inventory_projects_direct_metrics_without_creative_images_or_invented_z
     assert result["windows"][0] == {"from": "2026-10-01", "to": "2026-10-14", "timezone": "Europe/Madrid"}
 
 
-def test_incompatible_metric_groups_are_not_summed_or_replaced_by_first_group(client, native):
+def test_incompatible_metric_groups_are_not_summed_or_replaced_by_first_group(client, report):
     page = wall_page()
     row = page["results"][0]
     row["metrics"].append({**row["metrics"][0], "currency": "USD", "data_origin": "synthetic", "current": {"spend": "999.00", "leads": 2, "cpl": "499.50"}})
     row["verdict"] = {"class": "unknown"}
-    native["routes"][("GET", f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/")] = {**page, "results": [row]}
+    report["response"] = {**page, "results": [row]}
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_wall", BASE)
     ad = result["results"][0]
@@ -283,10 +278,10 @@ def test_incompatible_metric_groups_are_not_summed_or_replaced_by_first_group(cl
 
 @pytest.mark.parametrize("filters", [{"ai": "bad"}, {"verdict": "watch"}, {"cohort": "all"},
     {"link_state": "missing"}, {"order": "descending"}, {"group": "account"}, {"timezone": "UTC"}])
-def test_wall_enum_errors_fail_before_native_http(client, native, filters):
+def test_wall_enum_errors_fail_before_native_http(client, report, filters):
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _rpc(client, token, "tools/call", {"name": "get_analysis_wall", "arguments": {**BASE, "filters": filters}}).json()["result"]
-    assert result["isError"] and native["calls"] == []
+    assert result["isError"] and report["calls"] == []
 
 
 @pytest.mark.parametrize("name,args", [
@@ -295,18 +290,18 @@ def test_wall_enum_errors_fail_before_native_http(client, native, filters):
     ("get_analysis_workspace_wall", {"project_ids": [PROJECT], "view": "series", "cursor": "opaque"}),
     ("get_analysis_workspace_wall", {"project_ids": [PROJECT], "filters": {"by": "project"}}),
 ])
-def test_invalid_fields_or_view_options_are_explicit_and_do_not_send_http(client, native, name, args):
+def test_invalid_fields_or_view_options_are_explicit_and_do_not_send_http(client, report, name, args):
     token = _tokens(client, _register(client), "person-a")["access_token"]
     base = {"workspace_slug": "synthetic"} if "project_ids" in args else BASE
     result = _rpc(client, token, "tools/call", {"name": name, "arguments": {**base, **args}}).json()["result"]
-    assert result["isError"] and native["calls"] == []
+    assert result["isError"] and report["calls"] == []
 
 
-def test_valid_wall_enums_round_trip_and_catalog_advertises_them(client, native):
+def test_valid_wall_enums_round_trip_and_catalog_advertises_them(client, report):
     token = _tokens(client, _register(client), "person-a")["access_token"]
     filters = {"ai": "disagree", "verdict": "good", "cohort": "delivering", "link_state": "linked", "order": "cpl", "group": "client"}
     _call(client, token, "get_analysis_wall", {**BASE, "filters": filters})
-    assert all(native["calls"][-1].url.params[k] == v for k, v in filters.items())
+    assert all(report["calls"][-1][k] == v for k, v in filters.items())
     tools = {t["name"]: t for t in _rpc(client, token, "tools/list").json()["result"]["tools"]}
     schema = tools["get_analysis_wall"]["inputSchema"]
     field_enum = schema["properties"]["fields"]["anyOf"][0]["items"]["enum"]
@@ -324,7 +319,7 @@ def test_valid_wall_enums_round_trip_and_catalog_advertises_them(client, native)
 
 
 @pytest.mark.parametrize("workspace", [False, True])
-def test_wall_series_preserves_mixed_calendars_hourly_dst_boundaries_and_metric_fields(client, native, workspace):
+def test_wall_series_preserves_mixed_calendars_hourly_dst_boundaries_and_metric_fields(client, report, workspace):
     periods = [{"account_id": identity(100 + i), "key": "today", "from": "2026-10-25", "to": "2026-10-25",
                 "timezone": zone} for i, zone in enumerate(("Europe/Madrid", "America/New_York"))]
     hours = [{"date": "2026-10-25", "hour": 2, "hour_label": "02", "hour_start": None, "utc_offset": None,
@@ -334,8 +329,7 @@ def test_wall_series_preserves_mixed_calendars_hourly_dst_boundaries_and_metric_
         "days": [{"date": "2026-10-25", "spend": "7.00", "leads": None, "cpl": None, "rows": 1}],
         "hours": hours, "hourly_status": "partial", "hourly_coverage": [{"account_id": identity(101), "status": "unqueried"}],
         "metric_availability": {"spend": "available", "leads": "unavailable"}}]}
-    prefix = "/api/v1/workspaces/synthetic/" + ("" if workspace else f"projects/{PROJECT}/")
-    native["routes"][("GET", prefix + "analysis/user/wall/series/")] = source
+    report["response"] = source
     token = _tokens(client, _register(client), "person-a")["access_token"]
     name = "get_analysis_workspace_wall" if workspace else "get_analysis_wall_series"
     base = {"workspace_slug": "synthetic", "project_ids": [PROJECT], "view": "series"} if workspace else BASE
@@ -347,12 +341,12 @@ def test_wall_series_preserves_mixed_calendars_hourly_dst_boundaries_and_metric_
     assert group["hours"][0]["leads"] is None and group["hourly_coverage"] == source["groups"][0]["hourly_coverage"]
     context = result["contexts"][group["context"]]
     assert {result["windows"][index]["timezone"] for index in context["account_windows"].values()} == {"Europe/Madrid", "America/New_York"}
-    assert len(native["calls"]) == 1
+    assert len(report["calls"]) == 1
 
 
-def test_single_ad_series_flattens_only_ad_level_and_preserves_missing_delivery(client, native):
+def test_single_ad_series_flattens_only_ad_level_and_preserves_missing_delivery(client, report):
     ad = identity(1)
-    native["routes"][("GET", f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/ads/{ad}/series/")] = {
+    report["response"] = {
         "period": {"key": "today", "from": "2026-10-14", "to": "2026-10-14", "timezone": "Europe/Vienna"},
         "groups": [{"account_id": identity(100), "currency": "EUR", "definition": {"timezone_name": "UTC"}, "series": [{"date": "2026-10-14", "levels": {
             "ad": {"metrics": {"spend": None, "leads": None, "cpl": None, "ctr": None, "delivery_coverage": {"status": "absent"}},
@@ -367,9 +361,9 @@ def test_single_ad_series_flattens_only_ad_level_and_preserves_missing_delivery(
     assert result["definitions"][context["definition"]]["timezone_name"] == "UTC"
 
 
-def test_detail_keeps_native_ai_and_creative_metadata(client, native):
+def test_detail_keeps_native_ai_and_creative_metadata(client, report):
     source = wall_page()
-    native["routes"][("GET", f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/")] = source
+    report["response"] = source
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_wall", {**BASE, "detail": True})
     assert result["results"][0]["ai"]["reason"] == source["results"][0]["ai"]["reason"]
@@ -378,9 +372,8 @@ def test_detail_keeps_native_ai_and_creative_metadata(client, native):
     assert result["periods"] == source["periods"] and result["next_cursor"] == source["next_cursor"]
 
 
-def test_readings_do_not_substitute_delivery_cohort_for_provider_status(client, native):
-    path = f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/readings/"
-    native["routes"][("GET", path)] = {"results": [{"id": identity(1), "cohort": "delivering", "metrics": []}]}
+def test_readings_do_not_substitute_delivery_cohort_for_provider_status(client, report):
+    report["response"] = {"results": [{"id": identity(1), "cohort": "delivering", "metrics": []}]}
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_wall_readings", {**BASE, "fields": ["status", "cohort"]})
     assert result["results"][0] == {"id": identity(1), "status": None, "cohort": "delivering"}

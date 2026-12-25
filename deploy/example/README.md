@@ -6,7 +6,9 @@ It opens with the look of OikSys. That of the company is in Mi perfil → Aspect
 
 Anuncios, CRM, Tableros and Plane are applications of their own and are not here: their entries of the menu open [a page that says so](app-pages.mjs).
 
-An **installation** is one folder like this one:
+For a company without Plane, use the [workshop example](../workshop/README.md) or follow the [installation guide](../../docs/without-plane.md).
+
+An **installation** is one folder like this one.
 
 | File | What it says |
 |---|---|

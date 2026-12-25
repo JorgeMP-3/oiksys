@@ -6,6 +6,7 @@
 // go back is to point it at the previous one), and the operator publishes it without deploying the BFF again.
 // The reads do not go through here: the shell's browser makes them with the session of whoever is looking
 // (public/herramientas/rele.js), and the owning module checks the permission again.
+import { RESERVED_NAMES as RESERVADOS, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
@@ -13,7 +14,7 @@ import { UUID as UUID_PATTERN } from "./roles.mjs";
 import { APPS, ACTIONS, APP_ACTIONS } from "./permisos.mjs";
 
 export const NOMBRE = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-export const RESERVADOS = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
+export { RESERVADOS };
 const VERSION = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
 const CAPACIDAD = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/, PERMISO = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/, ROL = /^[a-z][a-z0-9_-]{0,40}$/;
 const CAMPOS = ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno", "capacidades", "permisos", "datos_propios", "publicacion"];
@@ -37,7 +38,7 @@ export function validarManifiesto(m, { b2 = false } = {}) {
       || d.base !== "postgres" || typeof d.que !== "string" || d.que.length < 1 || d.que.length > 280 || typeof d.datos_personales !== "boolean"
       || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650
       || !["persona", "herramienta", "cliente"].includes(d.alcance)
-      || (client && !["anuncios", "crm", "tableros"].includes(d.clientes_de))
+      || (client && !CLIENT_MODULES.includes(d.clientes_de))
       || !exactas(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb)
       || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) return null;
   }
@@ -181,7 +182,7 @@ function patronDe(schema) {
 export function accionDeEquipo(cap, op) {
   const action = cap?.accion;
   return cap?.tipo === 'accion' && cap.acceso === 'persona' && cap.visibilidad === 'equipo'
-    && ['anuncios', 'crm', 'tableros', 'equipo', 'issues', 'reception', 'agentes'].includes(cap.dueno)
+    && ACTION_OWNERS.includes(cap.dueno)
     && cap.estabilidad === 'estable' && cap.datos_personales === false && Array.isArray(cap.permisos) && cap.permisos.length > 0
     && typeof cap.por_cliente === 'boolean' && typeof cap.contrato === 'string' && cap.contrato.length > 0
     && typeof cap.documento === 'string' && /^https:\/\//.test(cap.documento)

@@ -79,6 +79,7 @@ From the folder of the tool:
 | [`templates/`](templates/) | Where a new tool comes from: `light-tool` and `full-module` |
 | [`examples/`](examples/) | Two finished tools to copy ideas from: a [list of clients](examples/client-summary/README.md) and a [dashboard](examples/client-dashboard/README.md) with filters, tabs, a chart and a dialog |
 | [`catalogue/`](catalogue/README.md) | What a tool can read or propose |
+| `modules/` | The names of the applications of OikSys, their permissions and the reserved names. The portal reads this list too |
 | [`simulator/`](simulator/README.md) | The simulated OikSys, its people and its data |
 | [`check/`](check/README.md) | What `comprobar` looks at |
 | [`ui/`](ui/README.md) | `@oiksys/ui`, the components and tokens the portal and the tools share |

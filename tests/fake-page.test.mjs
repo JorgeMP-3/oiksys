@@ -1,5 +1,6 @@
-// The fake page prints small. A failed assertion on an element used to print the whole page at full depth, and Node
-// spent gigabytes on the message (17-11-2026). assert ignores custom printing, so what links an element to the page
+// The fake page prints small. Without this, a failed assertion on an element prints the whole page at full depth, and
+// Node
+// spends gigabytes on the message. assert ignores custom printing, so what links an element to the page
 // is not enumerable; the label is for logs.
 import assert from "node:assert/strict";
 import { test } from "node:test";

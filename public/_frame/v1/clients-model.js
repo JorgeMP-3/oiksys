@@ -40,7 +40,7 @@ export function myClientsOf(body) {
  * the field (an older BFF) or with true, nothing.
  */
 export function membershipNotice(body, session) {
-  if (body?.plane_membership_known !== false) return null;
+  if (session?.installed?.plane === false || body?.plane_membership_known !== false) return null;
   return session?.plane_connected === false ? "link" : "down";
 }
 
@@ -183,7 +183,7 @@ export function studioBlockOf(value, link, untitled) {
  * of the list has figures (each would be an empty row). While loading, and with Anuncios down, they stay.
  * @param {{ kind: string, figures?: Map<string, object> }} ads
  */
-export const figureColumns = (ads) => ads?.kind !== "denied" && !(ads?.kind === "ready" && !ads.figures?.size);
+export const figureColumns = (ads) => ads?.kind !== "absent" && ads?.kind !== "denied" && !(ads?.kind === "ready" && !ads.figures?.size);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /**

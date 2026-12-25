@@ -23,7 +23,7 @@ export function planeLinkNeeded(error) {
  * person can connect it themselves.
  */
 export function planeLinkOfSession(session) {
-  return session?.plane_connected === false ? { connect: session.plane_connectable === true ? "/auth/plane/connect" : null } : null;
+  return session?.installed?.plane !== false && session?.plane_connected === false ? { connect: session.plane_connectable === true ? "/auth/plane/connect" : null } : null;
 }
 
 // The session can stay connected while /nexo/me is unavailable. The BFF then sends a null Plane role and no projects.
