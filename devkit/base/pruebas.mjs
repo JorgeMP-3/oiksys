@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-// herramientas/<name>/ inside the kit, or a folder next to devkit/ (ejemplo/).
+// herramientas/<name>/ inside the kit, or a folder next to devkit/ (example/).
 const DEVKIT = process.env.OIKSYS_DEVKIT
   ?? [path.resolve(ROOT, "..", ".."), path.resolve(ROOT, "..", "devkit")].find((dir) => existsSync(path.join(dir, "simulator", "server.mjs")))
   ?? path.resolve(ROOT, "..", "..");

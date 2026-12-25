@@ -3,8 +3,8 @@
 import { Button, EmptyState, Skeleton } from "@oiksys/ui";
 import { useEffect, useState } from "react";
 import { ErrorOikSys } from "@oiksys/cliente";
-import { Clients, type VisibleClient } from "./Clientes";
-import { loadClients } from "./datos";
+import { Clients, type VisibleClient } from "./Clients";
+import { loadClients } from "./data";
 import es from "./es";
 
 type State = { status: "loading" } | { status: "ready"; clients: VisibleClient[] } | { status: "error"; error: ErrorOikSys };

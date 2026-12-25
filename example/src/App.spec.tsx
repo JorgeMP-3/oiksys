@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { conSimulador } from "../oiksys/pruebas.mjs";
 import { View } from "./App";
-import { loadClients } from "./datos";
+import { loadClients } from "./data";
 import es from "./es";
 
 let sim: Awaited<ReturnType<typeof conSimulador>>;

@@ -9,7 +9,7 @@ import es from "./es.mjs";
 
 const OIKSYS = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(OIKSYS);
-// herramientas/<name>/ inside the kit, or a folder next to devkit/ (ejemplo/): the same search as pruebas.mjs.
+// herramientas/<name>/ inside the kit, or a folder next to devkit/ (example/): the same search as pruebas.mjs.
 const DEVKIT = process.env.OIKSYS_DEVKIT
   ?? [path.resolve(ROOT, "..", ".."), path.resolve(ROOT, "..", "devkit")].find((dir) => existsSync(path.join(dir, "simulator", "server.mjs")))
   ?? path.resolve(ROOT, "..", "..");

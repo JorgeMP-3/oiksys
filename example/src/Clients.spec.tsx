@@ -2,7 +2,7 @@ import { configurarTransporte, ErrorOikSys, leer } from "@oiksys/cliente";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { conSimulador } from "../oiksys/pruebas.mjs";
-import { Clients, Figures } from "./Clientes";
+import { Clients, Figures } from "./Clients";
 import es from "./es";
 
 let sim: Awaited<ReturnType<typeof conSimulador>>;

@@ -1,5 +1,5 @@
 import { ErrorOikSys, leer } from "@oiksys/cliente";
-import type { VisibleClient } from "./Clientes";
+import type { VisibleClient } from "./Clients";
 
 /** The clients the person sees. An answer with another shape is an error, not an empty list. */
 export async function loadClients(signal?: AbortSignal): Promise<VisibleClient[]> {
