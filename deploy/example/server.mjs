@@ -32,6 +32,8 @@ import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
 import { answerKeys } from "./profile-data.mjs";
+import { adsOf, paidOf, reportOf } from "./results-data.mjs";
+import { previousPeriod } from "../../public/results-model.js";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
@@ -100,17 +102,8 @@ function results(query) {
   if (resultsMode === "503") return [503, { error: { code: "request_failed" } }];
   if (resultsMode === "grande" || (resultsMode === "semanal" && query.get("granularity") !== "week")) return [409, { error: { code: "read_limit" } }];
   if (resultsMode === "vacio") return [200, { report: null }];
-  const weekly = query.get("granularity") === "week", n = weekly ? 4 : 28;
-  const points = (base, gap) => Array.from({ length: n }, (_, i) => ({ date: new Date(Date.parse(query.get(base)) + i * (weekly ? 7 : 1) * 86400_000).toISOString().slice(0, 10), metrics: { total: i === gap ? null : Math.round(8 + 6 * Math.sin(i / 3 + (base === "from" ? 0 : 1)) + i / 4) } }));
-  const cmp = (current, previous) => ({ current, previous });
-  const segment = (unit, k) => ({ unit, status: unit === "lead" ? "complete" : "partial", series: { granularity: weekly ? "week" : "day", current: points("from", 9), previous: points("compare_from", -1) },
-    table: { total: { total: cmp(318 * k, 287 * k) }, rows: [
-      { brand: "Nébula", vehicle: "Nuevo", channels: { total: cmp(180 * k, 150 * k), web: cmp(100 * k, 90 * k), teléfono: cmp(80 * k, 60 * k) }, meta: cmp(64 * k, 71 * k) },
-      { brand: "Nébula", vehicle: "Ocasión", channels: { total: cmp(98 * k, 104 * k) } },
-      { brand: null, vehicle: null, channels: { total: cmp(40 * k, 0) } }] },
-    models: { rows: [{ brand: "Nébula", model: "Nova", vehicle: "Nuevo", channels: { total: cmp(74 * k, 61 * k) } }, { brand: "Nébula", model: null, vehicle: "Nuevo", channels: { total: cmp(null, 12) } }] } });
-  const tables = [segment("lead", 1), segment("opportunity", 0.25)];
-  return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del concesionario", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
+  const index = PROJECTS.findIndex((project) => project.id === query.get("project_id"));
+  return [200, reportOf(index, PROJECTS[index]?.name, query)];
 }
 const FIGURES = [[4212.4, 318, 3890, 287], [3640, 241, 3410, 252], [2318.5, 187, 2400, 179], [1402.2, 76, 1310, 93]];
 // The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each, in the
@@ -173,11 +166,12 @@ function clientBlocks(clients) {
     const indexOf = id => clients.findIndex(client => client.id === id);
     const totals = i => {
       if (mode === "vacio" || !FIGURES[i]) return { groups: [] };
-      const { from, to, share } = windowOf(url.searchParams), [spend, leads, prevSpend, prevLeads] = FIGURES[i].map((n, at) => at % 2 ? Math.round(n * share) : Math.round(n * share * 100) / 100);
+      const { from, to, share } = windowOf(url.searchParams), { compare_from, compare_to } = previousPeriod(from, to) ?? { compare_from: from, compare_to: to };
+      const { spend, leads } = adsOf(i, FIGURES[i], from, to), { spend: prevSpend, leads: prevLeads } = adsOf(i, FIGURES[i], compare_from, compare_to);
       const of = Math.round(share * 30), short = (missing) => ({ coverage: { requested_days: of, days_with_rows: Math.max(0, of - missing), failed_days: 0 } });
       const group = { currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
         data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
-        change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } };
+        change: { leads_percent: prevLeads ? (leads - prevLeads) / prevLeads * 100 : null } };
       if (i !== 0) return { groups: [group] };
       // The figures of the first client lack a day, and its page says so. With ?anuncios=moneda it also has an account in dollars that lacks five.
       return { groups: [{ ...group, ...short(1) }, ...(mode === "moneda" ? [{ ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] : [])] };
@@ -197,11 +191,13 @@ function clientBlocks(clients) {
     return json(200, totals(index));
   }
   return {
-    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/sections/planner", "/api/sections/results"].includes(path),
+    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/sections/planner", "/api/sections/results", "/api/sections/paid"].includes(path),
     answer(context) {
       const { path, url, json, error, visible, entries, req } = context;
       if (req.method !== "GET") return error(405, "method_not_allowed");
       if (path.startsWith("/api/anuncios/")) return ads(context);
+      if (path.endsWith("paid")) return !entries.has("paid") ? error(403, "forbidden") : ["401", "403", "503"].includes(deptMode) ? error(Number(deptMode), "unavailable")
+        : json(200, paidOf(deptMode === "vacio" ? [] : visible.map(client => ({ ...client, index: clients.findIndex(({ id }) => id === client.id) })), FIGURES, url.searchParams));
       const plan = path.endsWith("planner");
       if (!entries.has(plan ? "plan" : "results")) return error(403, "forbidden");
       const project = url.searchParams.get("project_id");

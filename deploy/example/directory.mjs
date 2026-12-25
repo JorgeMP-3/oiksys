@@ -17,7 +17,7 @@ export const PROJECTS = [
   { id: "33333333-3333-4333-8333-333333333333", name: "Motor Ejemplo", identifier: "MOT" },
 ];
 // A single client through the panel for the person with no confirmed role. Other accounts also have native projects.
-export const projects = id => [OWNER, ids.luis, BEA, ids.marta].includes(id) ? PROJECTS : id === ANA ? PROJECTS.slice(0, 2) : [];
+export const projects = id => [OWNER, ids.luis, BEA, ids.marta].includes(id) ? PROJECTS : id === ANA ? PROJECTS.slice(0, 2) : id === ids.eva ? PROJECTS.slice(0, 1) : [];
 
 export async function directory(server) {
   const { db } = server;
