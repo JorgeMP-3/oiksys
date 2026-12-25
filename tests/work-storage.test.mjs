@@ -249,10 +249,10 @@ test("creation is idempotent per person and attempt, including a lost reply, ret
   const { as, a, db, create, items, request } = await setup(t);
   const body = { title: "Lijar", note: "Con cuidado.\nA mano.", client_id: a, assignee_id: employee, request_id: randomUUID() };
   const pair = await Promise.all([0, 1].map(index => request(owner, todos, body, { index })));
-  assert.equal(pair[0].status, 201);
-  assert.deepEqual(pair[0], pair[1]);
+  assert.deepEqual(pair.map(response => response.status).sort(), [200, 201]);
+  assert.deepEqual(pair[0].body, pair[1].body);
   const { id } = pair[0].body.item;
-  assert.equal((await create(owner, body)).id, id);
+  assert.equal((await as(owner, todos, body, 200)).item.id, id);
   await as(owner, todos, { ...body, request_id: "bad" }, 422);
   await as(owner, todos, { ...body, note: "Not the same" }, 422);
   assert.equal((await items(employee)).length, 1);

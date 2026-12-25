@@ -187,7 +187,7 @@ async function create(tx, team, me, body) {
       if (saved.fingerprint !== fingerprint) return invalid();
       const [row] = await tx.query(SELECT + " AND t.id=$1 FOR SHARE OF t", [saved.todo_id]);
       const access = row && accessTo(team, me, row);
-      return access ? result({ item: item(row, access) }, 201) : missing();
+      return access ? result({ item: item(row, access) }) : missing();
     }
   }
   const id = randomUUID();

@@ -86,7 +86,7 @@ assignee defaults to `null`. The due date is a day, including a past day. A row 
 For each new creation the page makes one UUID `request_id`. Keep it for an explicit retry of that
 same submission, across a lost response. A different submission needs a new UUID. Older clients may omit
 it, without duplicate protection. The key belongs to the person. Two identical concurrent attempts commit
-one item and one notice. A replay returns the same ID with the current visible item. A changed payload
+one item and one notice. A replay returns 200 with the same ID and the current visible item. A changed payload
 using that key is 422. Deleting the item leaves a receipt without its contents, so a replay gives 404
 instead of re-creating it. A retry never bypasses current permissions.
 
