@@ -4,7 +4,7 @@
    The module's content takes the frame's palette and type, in the person's theme and mode: the properties its
    stylesheets paint with (--ox-* of /_shell/v1/shell.css, the older names of /styles.css and /nexo-ui.css) get the
    values of the frame's tokens, on <body>, where that shell defines them. The module's own files do not change. Sizes,
-   spacing, radii and the colours of a chart's series (--ox-chart-1 to -5) stay as they are.
+   spacing and the colours of a chart's series (--ox-chart-1 to -5) stay as they are.
    The selector outweighs :root[data-theme="dark"] body.ox, in the sheet before it and in the copy of the
    properties a tool brings in its own stylesheet (devkit/ui/tokens-shell.css), which comes after. */
 :root:root:root[data-ok-look="next"] body {
@@ -20,7 +20,7 @@
   /* The main action, what is active and the highlighted figure: the theme's action and marker. */
   --ox-accent: var(--ok-action); --ox-accent-hover: var(--ok-action-hover); --ox-accent-press: var(--ok-action-hover); --ox-accent-ink: var(--ok-on-action);
   --ox-accent-soft: var(--ok-accent-soft);
-  --ox-hero-num: var(--ok-fg); --ox-hero-bar: var(--ok-marker);
+  --ox-hero-num: var(--ok-fg); --ox-hero-bar: var(--ok-accent);
   /* States. */
   --ox-good: var(--ok-good); --ox-good-soft: var(--ok-good-soft);
   --ox-warn: var(--ok-warn); --ox-warn-soft: var(--ok-warn-soft);
@@ -29,17 +29,19 @@
   /* Focus: the frame's ring; its halo, the pale line of the same colour. */
   --ox-focus: var(--ok-focus); --ox-focus-halo: var(--ok-link-line);
   /* What a chart draws besides its series: grid, axis, reference and cursor are the frame's lines and quiet text;
-     the one-series line and its area, ink over the theme's marker. */
+     the one-series line and its area, ink over the theme's accent. */
   --ox-chart-grid: var(--ok-line); --ox-chart-axis: var(--ok-fg-3); --ox-chart-ref: var(--ok-fg-3); --ox-chart-cursor: var(--ok-line-strong);
-  --ox-chart-line: var(--ok-fg); --ox-chart-area: var(--ok-marker);
+  --ox-chart-line: var(--ok-fg); --ox-chart-area: var(--ok-accent);
   /* The frame is flat: lines draw the cards, and only what floats has a shadow. */
-  --ox-sh-1: none; --ox-sh-seg: none; --ox-sh-2: var(--ok-shadow); --ox-sh-pop: var(--ok-shadow);
+  --ox-sh-1: 0 0 0 0 transparent; --ox-sh-seg: 0 0 0 1px var(--ok-line-strong); --ox-sh-2: var(--ok-shadow); --ox-sh-pop: var(--ok-shadow);
+  /* Corners: those of the theme. */
+  --ox-r-xs: var(--ok-r-ctl); --ox-r-s: var(--ok-r-ctl); --ox-r-m: var(--ok-r-ctl); --ox-r-l: var(--ok-r-card); --ox-r-xl: var(--ok-r-sheet); --ox-r-pill: var(--ok-r-pill);
 
   /* The older names, which the base of a page still reads. */
   --bg: var(--ok-bg); --bg-soft: var(--ok-surface-2); --surface: var(--ok-surface); --hero: var(--ok-bg);
   --ink: var(--ok-fg); --text: var(--ok-fg); --muted: var(--ok-fg-3); --nexo: var(--ok-fg);
   --line: var(--ok-line); --line-strong: var(--ok-line-strong); --edge: var(--ok-line-strong); --edge-on: var(--ok-accent);
-  --shadow: none;
+  --shadow: 0 0 0 0 transparent;
   --yellow: var(--ok-action); --yellow-hover: var(--ok-action-hover); --on-yellow: var(--ok-on-action); --yellow-ink: var(--ok-link);
   --yellow-10: var(--ok-accent-soft); --yellow-20: var(--ok-accent-soft); --yellow-40: var(--ok-marker);
   --band: var(--ok-hero); --band-edge: var(--ok-line); --on-band: var(--ok-on-hero); --on-band-muted: var(--ok-on-hero);

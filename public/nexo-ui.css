@@ -4,16 +4,14 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 140ms;
   --base: 200ms;
-  --yellow-ink: #8a6500;         /* a yellow that reads on white (5.3:1) */
-  --edge-on: #e0a800;
-  --top-bg: rgb(255 255 255 / 0.86);
-  --scrim: rgb(34 34 34 / 0.38);
-  --lift: 0 1px 2px rgb(51 51 51 / 0.06), 0 12px 32px rgb(51 51 51 / 0.1);
+  --top-bg: rgb(236 238 242 / 0.86);
+  --scrim: rgb(11 11 15 / 0.45);
+  --lift: 0 12px 32px rgb(11 11 15 / 0.14);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --yellow-ink: var(--yellow); --edge-on: var(--yellow); --top-bg: rgb(26 26 26 / 0.84); --scrim: rgb(0 0 0 / 0.55); --lift: 0 12px 32px rgb(0 0 0 / 0.45); }
+  :root:not([data-theme="light"]) { --top-bg: rgb(11 11 15 / 0.84); --lift: 0 12px 32px rgb(0 0 0 / 0.5); }
 }
-:root[data-theme="dark"] { --yellow-ink: var(--yellow); --edge-on: var(--yellow); --top-bg: rgb(26 26 26 / 0.84); --scrim: rgb(0 0 0 / 0.55); --lift: 0 12px 32px rgb(0 0 0 / 0.45); }
+:root[data-theme="dark"] { --top-bg: rgb(11 11 15 / 0.84); --lift: 0 12px 32px rgb(0 0 0 / 0.5); }
 
 /* Header: translucent, and it separates from the content only when there is something below. */
 .nx .top { background: var(--top-bg); backdrop-filter: saturate(1.4) blur(12px); border-bottom-color: transparent; transition: border-color var(--base), box-shadow var(--base); }
@@ -23,9 +21,9 @@
 
 /* Answer to a press: the button gives a little. */
 .nx .btn { transition: background-color var(--fast), transform var(--fast) var(--ease), border-color var(--fast); }
-.nx .btn:active { transform: translateY(0) scale(0.97); }
+.nx .btn:active { transform: scale(0.98); }
 
-.nx input:focus-visible, .nx textarea:focus-visible, .nx select:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.nx input:focus-visible, .nx textarea:focus-visible, .nx select:focus-visible { outline: 2px solid var(--edge-on); outline-offset: 2px; }
 
 html { scroll-padding-top: calc(var(--top-h, 76px) + 64px); }
 

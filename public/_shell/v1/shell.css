@@ -1,56 +1,55 @@
 /* The shell for the pages of the modules, contract v1 (docs/contracts/oiksys-shell-v1.md): the grid «rail | content»,
    tokens --ox-* and components .ox-*, in light and dark. The rail itself is the frame's (oiksys-frame.v1, «The
-   bridge»), and so is the palette: the build puts the frame's tokens after these (src/frame-first-paint.mjs). */
+   bridge»). The build puts after this the frame's tokens and fonts (src/frame-first-paint.mjs). */
 
-/* ───────── Tokens · light ───────── They go on body.ox, which every page with the shell has, and so they win over
-   those of styles.css and nexo-theme.css. The old names (--bg, --surface, --ink…) point to the new ones: what already
-   exists adopts the system without changing its HTML. The palette and the type (yellow #fbbe0a, mist #f5f7fa, line
-   #e3e6ec, Rubik), with the craft of a working tool: surfaces in layers, text in three levels with AA contrast in both
-   themes, dense type with tabular figures, contained radii and almost invisible shadows. */
+/* ───────── Tokens · light ───────── The look of OikSys, for every page with body.ox: a module that says nothing of
+   its looks is born with it. The values are those of the theme «oiksys» of the frame (public/_frame/v1/tokens.css; a
+   test keeps them equal), as literals because this file also travels without the portal: the kit copies these tokens
+   and the connector builds its pages from it. In the portal the build puts the person's theme and mode after them.
+   The older names (--bg, --surface, --ink…) point to the new ones. */
 body.ox {
-  --ox-font: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --ox-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ox-font: "OK Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ox-mono: "OK Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Surfaces, from bottom to top: background (bg) · card (surface) · fill inside the card (surface-2: table header,
-     hover, segmented) · what is chosen (surface-3) · what floats (raised: menus, tooltips). */
-  --ox-bg-n: #f5f7fa; --ox-bg-w: #f6f3ec; --ox-bg-c: #eef2f7;
+     hover, segmented) · what is chosen (surface-3) · what floats (raised: menus, tooltips). There is one background. */
+  --ox-bg-n: #eceef2; --ox-bg-w: var(--ox-bg-n); --ox-bg-c: var(--ox-bg-n);
   --ox-bg: var(--ox-bg-n);
-  --ox-surface: #ffffff; --ox-surface-2: #f3f5f8; --ox-surface-3: #e8ebf0; --ox-raised: #ffffff;
-  --ox-line: #e3e6ec; --ox-line-strong: #c8ced8;
-  /* Text: ink (headlines and figures), secondary (body) and muted (labels, axes, metadata). AA on the four surfaces. */
-  --ox-fg: #111318; --ox-fg-2: #454b56; --ox-fg-3: #5d6574;
+  --ox-surface: #ffffff; --ox-surface-2: #f3f4f7; --ox-surface-3: #d9dce3; --ox-raised: #ffffff;
+  --ox-line: #d9dce3; --ox-line-strong: #7f8592;
+  /* Text: ink (headlines and figures), secondary (body) and muted (labels, axes, metadata). AA on the surfaces. */
+  --ox-fg: #0b0b0f; --ox-fg-2: #454a57; --ox-fg-3: #5f6472;
   --ox-seg-on: #ffffff;
 
-  --ox-accent: #fbbe0a; --ox-accent-hover: #f0b100; --ox-accent-press: #e0a500; --ox-accent-ink: #1a1505;
-  /* The highlight of the best: a soft yellow background, the text stays in ink. */
-  --ox-accent-soft: rgb(251 190 10 / 0.18);
-  --ox-hero-num: #111318; --ox-hero-bar: #fbbe0a;
+  /* The main action, the highlight of the best (a soft background, the text stays in ink) and the main figure. */
+  --ox-accent: #0047ff; --ox-accent-hover: #0039cc; --ox-accent-press: #0039cc; --ox-accent-ink: #ffffff;
+  --ox-accent-soft: #e3ebff;
+  --ox-hero-num: #0b0b0f; --ox-hero-bar: #0047ff;
 
-  /* Estados, (verde, naranja, rojo, azul), oscurecidos para texto AA. */
-  --ox-good: #1d7a12; --ox-good-soft: #e6f4e1;
-  --ox-warn: #b2440c; --ox-warn-soft: #fdede3;
-  --ox-bad: #c8313a; --ox-bad-soft: #fce9ea;
-  --ox-learn: #1f5fd6; --ox-learn-soft: #e7effd;
+  /* States: good, to be watched, bad and learning, as AA text and as a soft background. */
+  --ox-good: #1f7a0a; --ox-good-soft: #e6f4e1;
+  --ox-warn: #a04000; --ox-warn-soft: #fff0e5;
+  --ox-bad: #c2333a; --ox-bad-soft: #fdecec;
+  --ox-learn: #0a55cc; --ox-learn-soft: #e6effe;
 
-  /* Charts. One series: an ink line over a yellow area. Several: 1–5 in this order, without skipping or repeating
-     (checked for colour blindness; the yellow of 2 is below 3:1 and asks for a label or a table beside it). */
-  --ox-chart-line: #111318; --ox-chart-area: #fbbe0a; --ox-chart-grid: #edf0f4; --ox-chart-ref: #8b93a1;
-  --ox-chart-axis: #5d6574; --ox-chart-cursor: #c8ced8;
-  --ox-chart-1: #1f63e0; --ox-chart-2: #d19200; --ox-chart-3: #0e9f8e; --ox-chart-4: #7556d8; --ox-chart-5: #d6457d;
+  /* Charts. One series: a line of ink over an area of the accent. Several: 1–5 in this order, without skipping or
+     repeating. Each one has 3:1 on the card, and each can be told from the next with any colour vision. */
+  --ox-chart-line: #0b0b0f; --ox-chart-area: #0047ff; --ox-chart-grid: #d9dce3; --ox-chart-ref: #5f6472;
+  --ox-chart-axis: #5f6472; --ox-chart-cursor: #7f8592;
+  --ox-chart-1: #0047ff; --ox-chart-2: #1795a1; --ox-chart-3: #6f30a6; --ox-chart-4: #34a117; --ox-chart-5: #8e294b;
 
-  /* The bar is charcoal in both themes. */
-  --ox-side-bg: #2b2b2b; --ox-side-hover: #363636; --ox-side-field: #333333; --ox-side-line: #3b3b3b; --ox-side-edge: #2b2b2b;
-  --ox-side-fg: #f4f2ed; --ox-side-fg-2: #c7c3ba; --ox-side-fg-3: #a29e95;
-  --ox-side-raised: #232323; --ox-side-line-strong: #5a5750;
+  /* The side bar of a module's own: the portal's is the frame's. */
+  --ox-side-bg: var(--ox-bg); --ox-side-hover: var(--ox-surface-2); --ox-side-field: var(--ox-surface); --ox-side-line: var(--ox-line); --ox-side-edge: var(--ox-line);
+  --ox-side-fg: var(--ox-fg); --ox-side-fg-2: var(--ox-fg-2); --ox-side-fg-3: var(--ox-fg-3);
+  --ox-side-raised: var(--ox-raised); --ox-side-line-strong: var(--ox-line-strong);
 
-  --ox-focus: #111318; --ox-focus-halo: rgb(251 190 10 / 0.55);
-  --ox-scrim: rgb(17 19 24 / 0.45);
-  /* Shadows: the line draws the card; the shadow only separates it from the background. More height, only in what
-     floats. */
-  --ox-sh-1: 0 1px 2px rgb(16 20 28 / 0.04), 0 1px 1px rgb(16 20 28 / 0.02);
-  --ox-sh-2: 0 1px 2px rgb(16 20 28 / 0.05), 0 6px 16px -4px rgb(16 20 28 / 0.10);
-  --ox-sh-pop: 0 2px 6px rgb(16 20 28 / 0.06), 0 16px 40px -8px rgb(16 20 28 / 0.20);
-  --ox-sh-seg: 0 1px 2px rgb(16 20 28 / 0.10), 0 0 0 1px rgb(16 20 28 / 0.06);
+  --ox-focus: #0047ff; --ox-focus-halo: #9db8ff;
+  --ox-scrim: rgb(11 11 15 / 0.45);
+  /* Flat: the line draws the card, and only what floats has a shadow. The chosen one of a segmented has a line. */
+  --ox-sh-1: 0 0 0 0 transparent;
+  --ox-sh-2: 0 12px 32px rgb(11 11 15 / 0.14);
+  --ox-sh-pop: var(--ox-sh-2);
+  --ox-sh-seg: 0 0 0 1px var(--ox-line-strong);
 
   /* Type. Five named levels (display · title · subtitle · body · small) over the scale of px: 11 (small capitals) · 12
      · 13 (dense body) · 14 (body) · 15 · 18 · 28 · 40. */
@@ -63,22 +62,21 @@ body.ox {
   /* The headline tight, in small; the small capitals, open. */
   --ox-ls-display: -0.03em; --ox-ls-title: -0.015em; --ox-ls-caps: 0.06em;
 
-  /* Espacio: rejilla de 4 px. */
+  /* Space: a grid of 4 px. */
   --ox-sp-1: 4px; --ox-sp-2: 8px; --ox-sp-3: 12px; --ox-sp-4: 16px; --ox-sp-5: 20px; --ox-sp-6: 24px;
   --ox-sp-8: 32px; --ox-sp-10: 40px; --ox-sp-12: 48px;
   --ox-pad-card: 20px; --ox-gap: 16px; --ox-gap-section: 32px; --ox-page-x: 32px;
-  /* Radios: 4 (marcas pequeñas) · 6 (chips cuadrados, celdas) · 8 (controles) · 12 (tarjetas) · 16 (diálogos). */
-  --ox-r-xs: 4px; --ox-r-s: 6px; --ox-r-m: 8px; --ox-r-l: 12px; --ox-r-xl: 16px; --ox-r-pill: 999px;
+  /* Corners: square. 2 px in controls, cells and cards, and 4 in a dialog. */
+  --ox-r-xs: 2px; --ox-r-s: 2px; --ox-r-m: 2px; --ox-r-l: 2px; --ox-r-xl: 4px; --ox-r-pill: 2px;
   /* Density: controls of 28, 32 and 40 px; table rows of 40 (32 in the dense one) under a header of 36. */
   --ox-h-sm: 28px; --ox-h: 32px; --ox-h-lg: 40px; --ox-row: 40px; --ox-row-dense: 32px; --ox-row-head: 36px;
 
   --bg: var(--ox-bg); --bg-soft: var(--ox-surface-2); --surface: var(--ox-surface);
   --ink: var(--ox-fg); --text: var(--ox-fg); --muted: var(--ox-fg-3);
   --line: var(--ox-line); --line-strong: var(--ox-line-strong);
-  --shadow: var(--ox-sh-1); --yellow-hover: var(--ox-accent-hover);
-  /* nexo-theme.css defines the dark of the sections with --shell-*: it is repeated in each block to win over it. */
+  --shadow: var(--ox-sh-1);
   --shell-bg: var(--ox-bg); --shell-surface: var(--ox-surface); --shell-side: var(--ox-surface-2); --shell-line: var(--ox-line);
-  --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
+  --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg); --shell-cool: var(--ox-bg);
   background: var(--ox-bg);
   color: var(--ox-fg);
   font-family: var(--ox-font);
@@ -86,64 +84,46 @@ body.ox {
   color-scheme: light;
 }
 
-/* ───────── Tokens · dark ───────── Really dark: almost black in layers, each surface one step lighter, thin lines and
-   a text that is not pure white. Both blocks have the same values. */
+/* ───────── Tokens · dark ───────── The device's own, unless light was chosen, or asked for with data-theme. Both
+   blocks have the same values. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body.ox {
-    --ox-bg-n: #0c0c0d; --ox-bg-w: #0f0d0a; --ox-bg-c: #0a0c10;
-    --ox-surface: #151517; --ox-surface-2: #1c1c1f; --ox-surface-3: #26262a; --ox-raised: #1c1c1f;
-    --ox-line: #27272b; --ox-line-strong: #3a3a3f;
-    --ox-fg: #f4f4f5; --ox-fg-2: #babac1; --ox-fg-3: #8e8e97;
-    --ox-seg-on: #2c2c31;
-    --ox-accent-soft: rgb(251 190 10 / 0.16);
-    --ox-hero-num: #fbbe0a; --ox-hero-bar: transparent;
-    --ox-good: #5fca45; --ox-good-soft: #14250f;
-    --ox-warn: #ff9157; --ox-warn-soft: #2c1a10;
-    --ox-bad: #ff6f73; --ox-bad-soft: #2d1416;
-    --ox-learn: #6aa2ff; --ox-learn-soft: #111d33;
-    --ox-chart-line: #fbbe0a; --ox-chart-area: rgb(251 190 10 / 0.6); --ox-chart-grid: #222226; --ox-chart-ref: #6e6e78; --ox-chart-axis: #8e8e97; --ox-chart-cursor: #3a3a3f;
-    --ox-chart-1: #3b7cf0; --ox-chart-2: #b88700; --ox-chart-3: #139a89; --ox-chart-4: #8a6ff0; --ox-chart-5: #d9508b;
-    /* In dark the bar melts into the background and a line separates it, instead of being lighter than the content. */
-    --ox-side-bg: #111113; --ox-side-hover: #1c1c1f; --ox-side-field: #18181b; --ox-side-line: #232326; --ox-side-edge: #232326;
-    --ox-side-raised: #18181b; --ox-side-line-strong: #3a3a3f;
-    --ox-focus: #fbbe0a; --ox-focus-halo: rgb(251 190 10 / 0.28);
-    --ox-scrim: rgb(0 0 0 / 0.66);
-    /* In dark the shadow is hardly seen: an edge of light above separates the layer. */
-    --ox-sh-1: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.4);
-    --ox-sh-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
-    --ox-sh-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 56px -12px rgb(0 0 0 / 0.85);
-    --ox-sh-seg: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
-    --shell-bg: var(--ox-bg); --shell-surface: var(--ox-surface); --shell-side: var(--ox-surface-2); --shell-line: var(--ox-line);
-    --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
+    --ox-bg-n: #0b0b0f;
+    --ox-surface: #141519; --ox-surface-2: #1b1d23; --ox-surface-3: #2a2d35; --ox-raised: #1f2128;
+    --ox-line: #2a2d35; --ox-line-strong: #6f7582;
+    --ox-fg: #e9ebef; --ox-fg-2: #b3b8c2; --ox-fg-3: #9095a1;
+    --ox-seg-on: #1f2128;
+    --ox-accent: #e9ebef; --ox-accent-hover: #ffffff; --ox-accent-press: #ffffff; --ox-accent-ink: #0b0b0f;
+    --ox-accent-soft: #0d3438;
+    --ox-hero-num: #e9ebef; --ox-hero-bar: #19e3f0;
+    --ox-good: #7cd98b; --ox-good-soft: #12301a;
+    --ox-warn: #ffb070; --ox-warn-soft: #3a2410;
+    --ox-bad: #ff8a8e; --ox-bad-soft: #3a1719;
+    --ox-learn: #8ab8ff; --ox-learn-soft: #13294a;
+    --ox-chart-line: #e9ebef; --ox-chart-area: #19e3f0; --ox-chart-grid: #2a2d35; --ox-chart-ref: #9095a1; --ox-chart-axis: #9095a1; --ox-chart-cursor: #6f7582;
+    --ox-chart-1: #4f86ff; --ox-chart-2: #1baebb; --ox-chart-3: #7f49ca; --ox-chart-4: #1bbb1b; --ox-chart-5: #cb0b7b;
+    --ox-focus: #19e3f0; --ox-focus-halo: #0f7f87;
+    --ox-sh-2: 0 12px 32px rgb(0 0 0 / 0.5);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] body.ox {
-  --ox-bg-n: #0c0c0d; --ox-bg-w: #0f0d0a; --ox-bg-c: #0a0c10;
-  --ox-surface: #151517; --ox-surface-2: #1c1c1f; --ox-surface-3: #26262a; --ox-raised: #1c1c1f;
-  --ox-line: #27272b; --ox-line-strong: #3a3a3f;
-  --ox-fg: #f4f4f5; --ox-fg-2: #babac1; --ox-fg-3: #8e8e97;
-  --ox-seg-on: #2c2c31;
-  --ox-accent-soft: rgb(251 190 10 / 0.16);
-  --ox-hero-num: #fbbe0a; --ox-hero-bar: transparent;
-  --ox-good: #5fca45; --ox-good-soft: #14250f;
-  --ox-warn: #ff9157; --ox-warn-soft: #2c1a10;
-  --ox-bad: #ff6f73; --ox-bad-soft: #2d1416;
-  --ox-learn: #6aa2ff; --ox-learn-soft: #111d33;
-  --ox-chart-line: #fbbe0a; --ox-chart-area: rgb(251 190 10 / 0.6); --ox-chart-grid: #222226; --ox-chart-ref: #6e6e78; --ox-chart-axis: #8e8e97; --ox-chart-cursor: #3a3a3f;
-  --ox-chart-1: #3b7cf0; --ox-chart-2: #b88700; --ox-chart-3: #139a89; --ox-chart-4: #8a6ff0; --ox-chart-5: #d9508b;
-  /* In dark the bar melts into the background and a line separates it, instead of being lighter than the content. */
-  --ox-side-bg: #111113; --ox-side-hover: #1c1c1f; --ox-side-field: #18181b; --ox-side-line: #232326; --ox-side-edge: #232326;
-  --ox-side-raised: #18181b; --ox-side-line-strong: #3a3a3f;
-  --ox-focus: #fbbe0a; --ox-focus-halo: rgb(251 190 10 / 0.28);
-  --ox-scrim: rgb(0 0 0 / 0.66);
-  /* In dark the shadow is hardly seen: an edge of light above separates the layer. */
-  --ox-sh-1: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.4);
-  --ox-sh-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
-  --ox-sh-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 56px -12px rgb(0 0 0 / 0.85);
-  --ox-sh-seg: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
-  --shell-bg: var(--ox-bg); --shell-surface: var(--ox-surface); --shell-side: var(--ox-surface-2); --shell-line: var(--ox-line);
-  --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
+  --ox-bg-n: #0b0b0f;
+  --ox-surface: #141519; --ox-surface-2: #1b1d23; --ox-surface-3: #2a2d35; --ox-raised: #1f2128;
+  --ox-line: #2a2d35; --ox-line-strong: #6f7582;
+  --ox-fg: #e9ebef; --ox-fg-2: #b3b8c2; --ox-fg-3: #9095a1;
+  --ox-seg-on: #1f2128;
+  --ox-accent: #e9ebef; --ox-accent-hover: #ffffff; --ox-accent-press: #ffffff; --ox-accent-ink: #0b0b0f;
+  --ox-accent-soft: #0d3438;
+  --ox-hero-num: #e9ebef; --ox-hero-bar: #19e3f0;
+  --ox-good: #7cd98b; --ox-good-soft: #12301a;
+  --ox-warn: #ffb070; --ox-warn-soft: #3a2410;
+  --ox-bad: #ff8a8e; --ox-bad-soft: #3a1719;
+  --ox-learn: #8ab8ff; --ox-learn-soft: #13294a;
+  --ox-chart-line: #e9ebef; --ox-chart-area: #19e3f0; --ox-chart-grid: #2a2d35; --ox-chart-ref: #9095a1; --ox-chart-axis: #9095a1; --ox-chart-cursor: #6f7582;
+  --ox-chart-1: #4f86ff; --ox-chart-2: #1baebb; --ox-chart-3: #7f49ca; --ox-chart-4: #1bbb1b; --ox-chart-5: #cb0b7b;
+  --ox-focus: #19e3f0; --ox-focus-halo: #0f7f87;
+  --ox-sh-2: 0 12px 32px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
 
@@ -173,7 +153,7 @@ body.ox {
 .ox-unit { margin-left: 2px; font-size: 0.5em; font-weight: 500; color: var(--ox-fg-3); }
 .ox-mono { font-family: var(--ox-mono); font-size: 0.92em; letter-spacing: -0.01em; }
 
-/* Focus: a ring of ink with a yellow halo (in dark, a yellow ring). Only with the keyboard. */
+/* Focus: a ring with a pale halo of its colour. Only with the keyboard. */
 :where(.ox-btn, .ox-chip, .ox-seg button, .ox-card-link, .ox-table [tabindex], .ox-table a, .ox-table button):focus-visible {
   outline: 2px solid var(--ox-focus); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ox-focus-halo);
 }
@@ -187,9 +167,9 @@ body.ox {
 .ox-lede { max-width: 72ch; margin: 6px 0 0; color: var(--ox-fg-2); font-size: var(--ox-t-body); line-height: var(--ox-lh-body); }
 .ox-ph-acts { display: flex; flex: none; align-items: center; gap: var(--ox-sp-2); }
 
-/* Buttons: primary (the only yellow one), secondary and ghost; small and icon. */
+/* Buttons: primary (the main action), secondary and ghost; small and icon. */
 .ox-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ox-h); padding: 0 12px; border: 1px solid transparent; border-radius: var(--ox-r-m); font: 500 var(--ox-t-m)/1 var(--ox-font); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
-.ox-btn.is-primary { background: var(--ox-accent); color: var(--ox-accent-ink); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.1), 0 1px 2px rgb(120 80 0 / 0.12); }
+.ox-btn.is-primary { background: var(--ox-accent); color: var(--ox-accent-ink); }
 .ox-btn.is-primary:hover { background: var(--ox-accent-hover); }
 .ox-btn.is-primary:active { background: var(--ox-accent-press); }
 .ox-btn.is-secondary { border-color: var(--ox-line-strong); background: var(--ox-surface); color: var(--ox-fg); box-shadow: var(--ox-sh-1); }
@@ -202,7 +182,7 @@ body.ox {
 .ox-btn:is([disabled], [aria-disabled="true"]) { opacity: 0.45; cursor: default; pointer-events: none; }
 .ox-btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Segmented (view Tarjetas/Tabla, period…) and filter chips. What is chosen goes in ink, not in yellow. */
+/* Segmented (view Tarjetas/Tabla, period…) and filter chips. What is chosen goes in ink. */
 .ox-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ox-line); border-radius: var(--ox-r-m); background: var(--ox-surface-2); }
 .ox-seg button { display: inline-flex; align-items: center; gap: 6px; height: calc(var(--ox-h) - 6px); padding: 0 10px; border: 0; border-radius: var(--ox-r-s); background: transparent; color: var(--ox-fg-3); font: 500 var(--ox-t-m)/1 var(--ox-font); white-space: nowrap; cursor: pointer; }
 .ox-seg button:hover { color: var(--ox-fg); }
@@ -275,7 +255,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-kpi-l { color: var(--ox-fg-3); font-size: var(--ox-t-s); font-weight: 500; }
 .ox-kpi-n { color: var(--ox-fg); font-size: var(--ox-t-kpi); font-weight: var(--ox-w-semibold); line-height: 1.05; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .ox-kpi-s { color: var(--ox-fg-3); font-size: var(--ox-t-s); font-variant-numeric: tabular-nums; }
-/* The main figure: one per screen. In light, ink underlined in yellow; in dark, yellow. */
+/* The main figure: one per screen, in ink and underlined with the accent. */
 .ox-hero-n { display: inline-block; padding-bottom: 8px; color: var(--ox-hero-num); font-size: var(--ox-t-hero); font-weight: var(--ox-w-semibold); line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; background: linear-gradient(var(--ox-hero-bar), var(--ox-hero-bar)) 0 100% / 100% 3px no-repeat; }
 
 /* Change against the previous period: the colour says whether it is good, not whether it goes up. Always with its sign.
@@ -311,7 +291,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-table tfoot td { border-top: 1px solid var(--ox-line-strong); border-bottom: 0; background: var(--ox-surface-2); font-weight: 600; }
 
 /* Avatar with initials, neutral: the person does not compete with the data. */
-.ox-face { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ox-surface-3); color: var(--ox-fg-2); font-size: var(--ox-t-xs); font-weight: 600; }
+.ox-face { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--ox-r-pill); background: var(--ox-surface-3); color: var(--ox-fg-2); font-size: var(--ox-t-xs); font-weight: 600; }
 .ox-face.is-lg { width: 32px; height: 32px; font-size: var(--ox-t-s); }
 
 /* States: loading with a skeleton of the same size as what arrives (CLS 0), empty and error with a way out. */
@@ -380,7 +360,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 /* ───────── Additions of #494 (visual level), compatible with v1 ───────── Only new classes. */
 /* Small capitals: the label of a section or of a group of figures («EN EL PERIODO»). */
 .ox-caps { margin: 0; color: var(--ox-fg-3); font-size: var(--ox-t-caps); font-weight: var(--ox-w-semibold); line-height: 1.4; letter-spacing: var(--ox-ls-caps); text-transform: uppercase; }
-/* Highlight of the best of a table or list (the lowest cost per sale…): a soft yellow background, text in ink. */
+/* Highlight of the best of a table or list (the lowest cost per sale…): a soft background, text in ink. */
 .ox-mark { margin: 0 -6px; padding: 2px 6px; border-radius: var(--ox-r-xs); background: var(--ox-accent-soft); color: var(--ox-fg); font-weight: 600; }
 /* A row of KPIs in a card, separated by thin lines. */
 .ox-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); overflow: hidden; }
