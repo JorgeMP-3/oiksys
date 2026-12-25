@@ -18,7 +18,7 @@ const X = 'cl_00000000000000000000000001', Y = 'cl_00000000000000000000000002';
 const owner = '00000000-0000-4000-8000-000000000001';
 const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url)));
 
-test('la sonda solo concede un cliente, oculta los principales y revoca sesiones y fotos', async t => {
+test('the probe grants only one client, hides its principals and revokes sessions and snapshots', async t => {
   const db = await testDb(t), key = randomBytes(32);
   for (const id of [X, Y]) await db.run("INSERT INTO oiksys_clients VALUES ($1,'Sintético','active',1,0,0)", [id]);
   const probe = await startProbe({ db, key, module: 'anuncios', client: X });
@@ -44,7 +44,7 @@ test('la sonda solo concede un cliente, oculta los principales y revoca sesiones
   const permissions = createPermisosService({ store, services, isProxy: () => true });
   const sessions = new SessionStore({ db, key }), keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: 'test' });
-  const identity = createIdentityHandler({ sessions, signer, authenticate: () => { throw new Error('no debe usar login'); },
+  const identity = createIdentityHandler({ sessions, signer, authenticate: () => { throw new Error('it must not use the login'); },
     isInternalRequest: () => true, revalidate: session => probePerson(db, session).then(Boolean) });
   const server = createServer(async (req, res) => { if (await identity(req, res) || await permissions(req, res)) return; res.writeHead(404).end(); });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -68,13 +68,13 @@ test('la sonda solo concede un cliente, oculta los principales y revoca sesiones
   assert.equal((await request('/internal/identity/v1/me', { 'x-oiksys-identity': assertion })).status, 401);
   assert.equal(await sessions.get(probe.sessions[0].cookie), null);
   assert.equal((await db.query('SELECT count(*)::int n FROM permisos_persona'))[0].n, 0);
-  // The snapshot that /me gave is withdrawn with the probe (#795); the audit is kept.
+  // The snapshot that /me gave is withdrawn with the probe; the audit is kept.
   for (const table of ['identity_snapshots', 'sessions', 'sonda_sesiones', 'sonda_principales'])
     assert.equal((await db.query(`SELECT count(*)::int n FROM ${table}`))[0].n, 0, table);
   assert.ok((await db.query("SELECT count(*)::int n FROM oiksys_identity_audit WHERE actor='sonda'"))[0].n > 0);
 });
 
-test('el BFF no acepta la sesión sintética fuera de forward_auth y la caducidad retira el acceso', async t => {
+test('the BFF does not accept the synthetic session outside forward_auth, and its expiry withdraws the access', async t => {
   const { createBffServer } = await import('../src/server.mjs');
   const db = await testDb(t), key = randomBytes(32);
   let time = Date.now();
@@ -100,15 +100,15 @@ test('el BFF no acepta la sesión sintética fuera de forward_auth y la caducida
 });
 
 
-test('el filtro exige un cliente y no acepta resultados de sombra ni permisos extra', () => {
-  const anuncios = { clients: [{ oiksys_id: X }] }, vacio = { clients: [] };
-  assert.equal(filteredCorrectly('anuncios', X, anuncios, vacio), true);
-  assert.equal(filteredCorrectly('anuncios', X, { clients: [{ oiksys_id: X }, { oiksys_id: Y }] }, vacio), false);
-  assert.equal(filteredCorrectly('anuncios', X, anuncios, anuncios), false);
-  const tablero = { permisos: 'panel', anuncios: [{ cliente: X }] }, ninguno = { permisos: 'panel', anuncios: [] };
-  assert.equal(filteredCorrectly('tableros', X, tablero, ninguno), true);
-  assert.equal(filteredCorrectly('tableros', X, { ...tablero, permisos: 'sombra' }, ninguno), false);
-  assert.equal(filteredCorrectly('tableros', X, tablero, tablero), false);
+test('the filter requires a client and accepts neither shadow results nor extra permissions', () => {
+  const ads = { clients: [{ oiksys_id: X }] }, empty = { clients: [] };
+  assert.equal(filteredCorrectly('anuncios', X, ads, empty), true);
+  assert.equal(filteredCorrectly('anuncios', X, { clients: [{ oiksys_id: X }, { oiksys_id: Y }] }, empty), false);
+  assert.equal(filteredCorrectly('anuncios', X, ads, ads), false);
+  const board = { permisos: 'panel', anuncios: [{ cliente: X }] }, none = { permisos: 'panel', anuncios: [] };
+  assert.equal(filteredCorrectly('tableros', X, board, none), true);
+  assert.equal(filteredCorrectly('tableros', X, { ...board, permisos: 'sombra' }, none), false);
+  assert.equal(filteredCorrectly('tableros', X, board, board), false);
 });
 
 

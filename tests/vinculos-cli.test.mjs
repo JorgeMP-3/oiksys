@@ -1,4 +1,4 @@
-// Links of the own login (#153, #217): the command only reads; the writes go through the admin's session
+// Links of the installation's own login: the command only reads; the writes go through the admin's session
 // (tests/bff-oidc.test.mjs). The audit of the link with Plane keeps both UUIDs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { testDb } from "../test-support/pg.mjs";
 const ISSUER = "https://id.oiksys.example/application/o/oiksys-app/", SUB = "4c9a6b1e-1d2f-4a3b-9c8d-0e1f2a3b4c5d";
 const PLANE = "00000000-0000-4000-8000-000000000002", ADMIN = "00000000-0000-4000-8000-0000000000aa";
 
-test("la CLI solo lee: ver; cualquier escritura enseña el uso y no toca nada", async t => {
+test("the CLI only reads: ver; any write shows the usage and touches nothing", async t => {
   const db = await testDb(t), map = new IdentityMap({ db });
   assert.deepEqual(await run(["ver"], { db }), { code: 0, out: "sin personas" });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
@@ -24,7 +24,7 @@ test("la CLI solo lee: ver; cualquier escritura enseña el uso y no toca nada", 
   assert.deepEqual(linked, { id: PLANE, plane_user_id: PLANE });
 });
 
-test("auditoría: enlazar con Plane guarda el id de OikSys y el UUID de Plane elegido", async t => {
+test("audit: linking with Plane keeps the OikSys id and the UUID of Plane that was chosen", async t => {
   const db = await testDb(t), map = new IdentityMap({ db });
   const { id } = await map.createUser(ISSUER, SUB, ADMIN);
   await map.linkPlane(id, PLANE, ADMIN);

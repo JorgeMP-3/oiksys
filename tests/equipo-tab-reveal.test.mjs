@@ -1,5 +1,6 @@
-// The chosen tab of Administración stays in view after the strip changes size (oiksys-app#1303): the frame mounts
-// after the page's script, so bringing the tab into view once at load left it off screen (#permisos at 390 px).
+// The chosen tab of Administración stays in view after the strip changes size: the frame mounts
+// after the page's script, so bringing the tab into view only once at load would leave it off screen (#permisos at 390
+// px).
 // A fake page: a strip with a width and a scroll, tabs at fixed places of its content, and a ResizeObserver whose
 // callback the test fires by hand.
 import test from "node:test";
@@ -20,30 +21,30 @@ const inView = (list, button) => { const box = list.getBoundingClientRect(), r =
 class Observer { static made = []; constructor(run) { this.run = run; this.seen = []; Observer.made.push(this); } observe(node) { this.seen.push(node); } }
 
 test("reveal scrolls the strip just enough, with room at the edge, and never animates", () => {
-  const { list, tab } = strip(), permisos = tab(734, 822);
-  assert.equal(inView(list, permisos), false, "#permisos starts off screen (Sol: x759..847 in a strip of x25..365)");
-  assert.equal(reveal(list, permisos), true);
-  assert.ok(inView(list, permisos));
-  assert.equal(permisos.getBoundingClientRect().right, list.x + list.width - FADE, "it rests where the fade ends");
+  const { list, tab } = strip(), permissionsTab = tab(734, 822);
+  assert.equal(inView(list, permissionsTab), false, "#permisos starts off screen (x759..847 in a strip of x25..365)");
+  assert.equal(reveal(list, permissionsTab), true);
+  assert.ok(inView(list, permissionsTab));
+  assert.equal(permissionsTab.getBoundingClientRect().right, list.x + list.width - FADE, "it rests where the fade ends");
   assert.deepEqual(list.asked, ["instant"]);
-  assert.equal(reveal(list, permisos), false, "already in view: nothing moves");
+  assert.equal(reveal(list, permissionsTab), false, "already in view: nothing moves");
   const first = tab(0, 80); reveal(list, first);
   assert.equal(list.scrollLeft, 0, "the first tab cannot go past the start");
 });
 
 test("the strip changes after the load (the frame mounts): the chosen tab is brought back into view", () => {
   Observer.made.length = 0;
-  const { list, tab } = strip({ x: 16, width: 358 }), permisos = tab(734, 822), host = {};
-  let current = permisos;
+  const { list, tab } = strip({ x: 16, width: 358 }), permissionsTab = tab(734, 822), host = {};
+  let current = permissionsTab;
   reveal(list, current);                                   // what the page did at load
-  assert.ok(inView(list, permisos));
+  assert.ok(inView(list, permissionsTab));
   const observer = keepRevealed(list, () => current, { Observer, also: [host] });
   assert.deepEqual(observer.seen, [list, host], "the strip and the page's host are watched");
   // mount.js wraps the page: the strip is moved (its scroll goes back to the start) and gets another place and width.
   list.scrollLeft = 0; list.x = 25; list.width = 340;
-  assert.equal(inView(list, permisos), false, "what Sol saw: chosen tab off screen with scrollLeft 0");
+  assert.equal(inView(list, permissionsTab), false, "at first the chosen tab is off screen, with scrollLeft 0");
   observer.run();
-  assert.ok(inView(list, permisos), "after the size change the chosen tab is whole in view");
+  assert.ok(inView(list, permissionsTab), "after the size change the chosen tab is whole in view");
   assert.equal(list.asked.at(-1), "instant", "without animation, whatever the motion preference");
   // Another tab is chosen later, then the window is widened and narrowed: the one of now is followed.
   current = tab(900, 1000); list.width = 600; observer.run(); assert.ok(inView(list, current));

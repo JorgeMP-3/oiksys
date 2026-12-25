@@ -31,7 +31,7 @@ async function setup(t) {
 const role=(value,tool=TOOL)=>({kind:'rol',role:'paid',herramienta:tool,action:'usar',permitido:value});
 const person=(id,value,tool=TOOL)=>({kind:'persona',user_id:id,herramienta:tool,action:'usar',permitido:value});
 
-test('uso por herramienta: deniega por defecto, hereda y aplica excepción por persona', async t=>{
+test('use per tool: it denies by default, inherits and applies the exception by person', async t=>{
   const f=await setup(t), allowed=(id,tool=TOOL)=>f.store.puedeUsarHerramienta(id,tool);
   assert.equal(await allowed(ANA),false); assert.equal(await allowed(GUEST),false);
   assert.equal((await f.put([role(true)])).status,200);
@@ -46,9 +46,9 @@ test('uso por herramienta: deniega por defecto, hereda y aplica excepción por p
   assert.equal(await allowed(ANA),false);
 });
 
-test('administración: catálogo único, escritura atómica y auditoría/versiones', async t=>{
+test('administration: a single catalogue, atomic writes and audit/versions', async t=>{
   const f=await setup(t), before=(await f.store.read(f.owner)).body;
-  assert.ok(!Object.hasOwn(before,'herramientas'), 'sin registro no rompe el panel existente');
+  assert.ok(!Object.hasOwn(before,'herramientas'), 'without a registry the existing panel does not break');
   const read=(await f.store.read(f.owner,registry)).body;
   assert.deepEqual(read.herramientas.map(x=>x.nombre),[OTHER_NAME,TOOL_NAME]);
   await f.db.run("UPDATE tool_registry SET title='Pending title' WHERE id=$1", [TOOL]);
@@ -66,21 +66,21 @@ test('administración: catálogo único, escritura atómica y auditoría/version
   assert.equal((await f.put([role(true),role(false)])).status,400);
   const beforeInvalid=(await f.store.read(f.owner)).body.version;
   assert.equal((await f.put([role(true,'no-publicada'),{kind:'rol',role:'paid',app:'crm',action:'leer',clients:'*'}])).status,400);
-  assert.equal((await f.store.read(f.owner)).body.version,beforeInvalid, 'ningún cambio parcial');
+  assert.equal((await f.store.read(f.owner)).body.version,beforeInvalid, 'no partial change');
   assert.equal((await f.put([role(true)],null)).status,503);
   await assert.rejects(f.store.read(f.owner,{publicadas:async()=>{throw new Error('sin registro');}}));
   const personal={publicadas:async()=>[{id:TOOL,nombre:TOOL_NAME,titulo:'Personal',publicacion:{nivel:'personal'}}]};
-  const ausente = (await f.store.read(f.owner,personal)).body;
-  assert.ok(ausente.herramientas.some(item => item.id === TOOL && item.state === 'unpublished'));
-  assert.deepEqual(ausente.herramientas_no_publicadas,[TOOL]);
-  assert.equal(ausente.herramientas_roles.paid[TOOL],true);
-  assert.equal(ausente.herramientas_personas[ANA][TOOL],false);
+  const orphaned = (await f.store.read(f.owner,personal)).body;
+  assert.ok(orphaned.herramientas.some(item => item.id === TOOL && item.state === 'unpublished'));
+  assert.deepEqual(orphaned.herramientas_no_publicadas,[TOOL]);
+  assert.equal(orphaned.herramientas_roles.paid[TOOL],true);
+  assert.equal(orphaned.herramientas_personas[ANA][TOOL],false);
   assert.equal((await f.put([role(true)],personal)).status,400);
   assert.equal((await f.put([role(null),person(ANA,null)],personal)).status,200);
   assert.deepEqual((await f.store.read(f.owner,personal)).body.herramientas_no_publicadas,[]);
 });
 
-test('no permite que una administradora no propietaria se dé permiso propio', async t=>{
+test('it does not let an administrator who is not an owner give themselves a permission', async t=>{
   const f=await setup(t), actor={id:ANA,can_manage_roles:true,is_owner:false,role:'paid'};
   const version=(await f.store.read(f.owner)).body.version;
   for (const changes of [[person(ANA,true)],[role(true)]])
@@ -88,7 +88,7 @@ test('no permite que una administradora no propietaria se dé permiso propio', a
   assert.equal((await f.put([person(GUEST,true)])).status,400);
 });
 
-test('fallo de base se propaga; una invitada nueva no conserva concesiones latentes', async t=>{
+test('a failure of the database goes up; a person who has just become a guest keeps no hidden grants', async t=>{
   const f=await setup(t);
   await f.db.run("INSERT INTO oiksys_users (id,plane_user_id,status,created) VALUES ($1,$1,'active',0)",[GUEST]);
   await f.db.run('DELETE FROM identities WHERE user_id=$1',[GUEST]);
@@ -101,7 +101,7 @@ test('fallo de base se propaga; una invitada nueva no conserva concesiones laten
 });
 
 
-test('una decisión ilegible propaga error en vez de denegarla silenciosamente', async t => {
+test('an unreadable decision passes the error on instead of denying it in silence', async t => {
   const f=await setup(t), original=f.store.person.bind(f.store);
   f.store.person=async()=>({member_type:'team',role:'paid'});
   await assert.rejects(f.store.puedeUsarHerramienta(ANA,TOOL,{query:async()=>[{permitido:'no-legible'}]}), /permiso_herramienta_invalido/);
@@ -109,7 +109,7 @@ test('una decisión ilegible propaga error en vez de denegarla silenciosamente',
 });
 
 
-test('HTTP: el panel asigna a una persona y el menú y la puerta respetan el permiso', async t => {
+test('HTTP: the panel assigns to a person, and the menu and the door respect the permission', async t => {
   const f = await bff(t);
   await publicar(f.raiz, manifiesto(TOOL_NAME));
   const owner = await f.sesion(OWNER), ana = await f.sesion(ANA), bea = await f.sesion(BEA);
@@ -136,7 +136,7 @@ test('HTTP: el panel asigna a una persona y el menú y la puerta respetan el per
   assert.equal((await write(state.version, [person(ANA,true,httpTool)])).status, 409);
 });
 
-test('HTTP: flag apagado y registro inaccesible no habilitan cambios', async t => {
+test('HTTP: with the flag off or the registry out of reach, no change is allowed', async t => {
   const off = await bff(t, { herramientas:false });
   const owner = await off.sesion(OWNER);
   const state = await (await off.pedir('/api/admin/permisos', owner)).json();
@@ -153,17 +153,17 @@ test('HTTP: flag apagado y registro inaccesible no habilitan cambios', async t =
   assert.equal((await broken.pedir('/api/herramientas/v1/resumen-clientes', admin)).status,503);
 });
 
-test('HTTP: tabla de permisos ilegible responde 503 en todas las puertas', async t => {
+test('HTTP: an unreadable table of permissions answers 503 in every door', async t => {
   const f = await bff(t);
   await publicar(f.raiz, manifiesto(TOOL_NAME));
   const ana = await f.sesion(ANA);
   await f.server.db.run('DROP TABLE permisos_herramientas_persona');
-  for (const [ruta, opciones] of [
+  for (const [path, options] of [
     [`/m/${TOOL_NAME}/`, {}],
     [`/m/${TOOL_NAME}/index.html`, { headers: { 'sec-fetch-dest':'iframe', 'sec-fetch-site':'same-origin' } }],
     [`/api/herramientas/v1/${TOOL_NAME}`, {}],
     ['/api/herramientas/v1', {}],
-  ]) assert.equal((await f.pedir(ruta, ana, opciones)).status, 503, ruta);
+  ]) assert.equal((await f.pedir(path, ana, options)).status, 503, path);
 });
 
 test('unmatched legacy grants remain visible, grant nothing and can be removed', async t => {

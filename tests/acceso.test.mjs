@@ -7,7 +7,7 @@ import { testDb } from "../test-support/pg.mjs";
 
 const seed = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 
-test("access (oiksys#140): if the database does not answer the seed holds, never a more open one", async () => {
+test("access: if the database does not answer the seed holds, never a more open one", async () => {
   const down = new AccessStore({ query: async () => { throw new Error("sin base"); } }, seed, null);
   assert.deepEqual(await down.forRole("agile"), seed.roles.find(r => r.id === "agile").access);
   assert.equal(await down.forRole(null), null);
@@ -16,17 +16,17 @@ test("access (oiksys#140): if the database does not answer the seed holds, never
     { role: "agile", section: "administration", level: "full" }];
   const up = new AccessStore({ query: async () => rows }, seed, null);
   const agile = await up.forRole("agile");
-  assert.equal(agile.studio, "full", "lo guardado manda sobre la semilla");
-  assert.equal(agile.results, "full", "un nivel raro no cuenta");
-  assert.equal(agile.administration, "partial", "un módulo no se cambia desde la base");
+  assert.equal(agile.studio, "full", "what is stored rules over the seed");
+  assert.equal(agile.results, "full", "an unknown level does not count");
+  assert.equal(agile.administration, "partial", "a module is not changed from the database");
   assert.equal(agile.nada, undefined);
-  assert.equal((await up.forRole("client")).home, "none", "el rol cliente no se toca desde la base");
+  assert.equal((await up.forRole("client")).home, "none", "the client role is not touched from the database");
 });
 
-// Two real connections (#247): a logout that arrives between the check of the actor and the INSERT waits for the write;
-// it never answers before the write ends. It cannot be tested with PGlite (one connection).
+// Two real connections: a logout that arrives between the check of the actor and the INSERT waits for the write; it
+// never answers before the write ends. It cannot be tested with PGlite (one connection).
 test("access: a logout between the check and the write waits for the write to end", {
-  skip: !process.env.OIKSYS_TEST_PG_URL && "requiere conexiones Postgres independientes", timeout: 20_000,
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent Postgres connections", timeout: 20_000,
 }, async t => {
   const db = await testDb(t), ownerId = "00000000-0000-4000-8000-000000000001";
   const roles = new RoleStore(db, seed, [ownerId]);
@@ -45,16 +45,16 @@ test("access: a logout between the check and the write waits for the write to en
     tx => currentActor(tx, roles, owner, "s1", Date.now(), async () => true));
   // If the write ends without reaching the barrier (403, error), the test fails here instead of waiting for ever.
   const early = await Promise.race([reached.promise.then(() => null), writing.then(result => result, error => error)]);
-  assert.equal(early, null, `la escritura terminó antes de la barrera: ${JSON.stringify(early?.body ?? early?.message ?? early)}`);
+  assert.equal(early, null, `the write ended before the barrier: ${JSON.stringify(early?.body ?? early?.message ?? early)}`);
   // The logout goes through another connection of the pool: with FOR SHARE on the session, its DELETE waits for the
   // write to finish.
   let loggedOut = false;
   const logout = db.tx(tx => tx.run("DELETE FROM sessions WHERE id='s1'")).then(() => { loggedOut = true; });
   await new Promise(resolve => setTimeout(resolve, 300));
-  assert.equal(loggedOut, false, "el logout espera: la sesión estaba viva cuando se comprobó y lo sigue hasta escribir");
+  assert.equal(loggedOut, false, "the logout waits: the session was alive when it was checked and stays so until the write");
   resume.resolve();
   assert.equal((await writing).status, 200);
   await logout;
   assert.equal((await db.query("SELECT count(*)::int AS n FROM sessions"))[0].n, 0);
-  assert.equal((await db.query("SELECT count(*)::int AS n FROM role_access_audit"))[0].n, 1, "la escritura entró entera");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM role_access_audit"))[0].n, 1, "the write went in whole");
 });

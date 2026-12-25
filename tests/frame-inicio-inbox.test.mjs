@@ -13,7 +13,7 @@ const B = ES.inicio?.inbox ?? ES.inbox, URL_ = "/api/sections/inbox";
 const conversation = (n) => ({ id: `i${n}`, channel: "email", received_at: "2026-11-10T10:00:00Z", title: `Conversación ${n}`, summary: "", sender: "cliente@ejemplo.invalid", project: { name: "Recepción" }, unassigned: true, href: `/demo/projects/p/intake/?inboxIssueId=i${n}` });
 const tray = (count, next = null, from = 1) => ({ schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: 120, next_cursor: { items: next }, items: Array.from({ length: count }, (_, i) => conversation(from + i)) });
 
-test("Por clasificar: seis conversaciones a la vista y el resto de la página tras un botón", async (t) => {
+test("Por clasificar: six conversations in view and the rest of the page behind a button", async (t) => {
   const dist = await tempDir(t, "frame-inbox-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -22,14 +22,14 @@ test("Por clasificar: seis conversaciones a la vista y el resto de la página tr
     await copyScripts(dist, copy);
     const page = fakePage();
     location.pathname = "/next/";
-    const inicio = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href);
+    const home = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href);
     page.host = document.createElement("div");
     page.host.dataset.okPlane = "https://plane.example";
     page.section = document.createElement("section");
     page.count = document.createElement("span");
-    inicio.mountInbox({ host: page.host, section: page.section, count: page.count, session: { workspace: { slug: "demo" } } }).load();
+    home.mountInbox({ host: page.host, section: page.section, count: page.count, session: { workspace: { slug: "demo" } } }).load();
     await settled();
-    // Where the Reception module is not routed (404), «Por clasificar» reads Plane's tray (#1105): these cases are that one.
+    // Where the Reception module is not routed (404), «Por clasificar» reads Plane's tray: these cases are that one.
     page.asked.find((request) => request.url.startsWith("/api/reception/v1/summary")).answer(404, { error: { code: "not_found" } });
     await settled();
     page.answer = async (body) => { page.asked.findLast((request) => request.url.startsWith(URL_)).answer(200, body); await settled(); };
@@ -40,7 +40,7 @@ test("Por clasificar: seis conversaciones a la vista y el resto de la página tr
     return page;
   }
 
-  await t.test("cincuenta: seis, «Ver 44 más», y «Más antiguos» solo cuando están todas a la vista", async () => {
+  await t.test("fifty: six, «Ver 44 más», and «Más antiguos» only when all of them are in view", async () => {
     const page = await opened();
     await page.answer(tray(50, "c2"));
     assert.equal(page.rows().length, 50, "the whole page is in the list: the button reveals it, it does not ask again");
@@ -64,7 +64,7 @@ test("Por clasificar: seis conversaciones a la vista y el resto de la página tr
     assert.deepEqual(page.buttons(), []);
   });
 
-  await t.test("sin página siguiente, el botón deja la lista entera y nada más", async () => {
+  await t.test("with no next page, the button leaves the whole list and nothing more", async () => {
     const page = await opened();
     await page.answer(tray(20));
     assert.deepEqual([page.seen().length, page.buttons()], [6, [B.rest(14)]]);
@@ -73,7 +73,7 @@ test("Por clasificar: seis conversaciones a la vista y el resto de la página tr
     assert.deepEqual([page.seen().length, page.buttons()], [20, []]);
   });
 
-  await t.test("hasta siete caben enteras: una conversación no se queda sola tras el botón", async () => {
+  await t.test("up to seven fit whole: a conversation is not left alone behind the button", async () => {
     for (const count of [1, 6, 7]) {
       const page = await opened();
       await page.answer(tray(count, "c2"));

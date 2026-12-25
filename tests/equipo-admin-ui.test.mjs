@@ -9,10 +9,10 @@ const web = new URL("../modulos/equipo/web/", import.meta.url), publicDir = new 
 const ORIGIN = "http://oiksys.test";
 const ME = "00000000-0000-4000-8000-000000000001", BEA = "00000000-0000-4000-8000-000000000002", ISS = "https://id.oiksys.example/application/o/oiksys-app/";
 const BEA_SUB = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d", GEN = "99999999-9999-4999-8999-999999999999";
-const NORTE = "00000000-0000-4000-8000-0000000000a1", SUR = "00000000-0000-4000-8000-0000000000b2";
-const CL_NORTE = "cl_00000000000000000000000001", CL_SUR = "cl_00000000000000000000000002", CL_ARCHIVED = "cl_00000000000000000000000003";
-// The state of the producer (#634): the limit of 1 USD of the video frames used up and Jev 2/8 with no budget.
-const JEV_ESTADO = { schema_version: "oiksys.jev-estado.v1", generado_en: "2026-11-05T14:35:10+01:00",
+const NORTH = "00000000-0000-4000-8000-0000000000a1", SOUTH = "00000000-0000-4000-8000-0000000000b2";
+const CL_NORTH = "cl_00000000000000000000000001", CL_SOUTH = "cl_00000000000000000000000002", CL_ARCHIVED = "cl_00000000000000000000000003";
+// The state of the producer: the limit of 1 USD of the video frames used up and Jev 2/8 with no budget.
+const JEV_STATUS = { schema_version: "oiksys.jev-estado.v1", generado_en: "2026-11-05T14:35:10+01:00",
   pasada: { id: "2026-11-05T14:30:00+01:00", perfil: "analysis-jev.v2-images.v1" }, ajustes: { origen: "bff", imagenes: true, fotogramas: false },
   presupuestos: [{ id: "mensual", gastado_nano: 6_420_000_000, limite_nano: 38e9, techo_nano: null },
     { id: "visual_mensual", gastado_nano: 12_600_000_000, limite_nano: 15e9, techo_nano: 15e9 },
@@ -37,7 +37,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     // Whoever does not administer: the BFF denies them the administration routes (403).
     if (!admin && url.pathname.startsWith("/api/admin/")) return route.fulfill({ status: 403, json: { error: { code: "forbidden" } } });
     if (url.pathname === "/auth/session") return route.fulfill({ json: { authenticated: true, user: { id: ME, display_name: "Ana", role: admin ? "admin" : "paid", is_owner: admin, is_guest: false, can_manage_roles: admin,
-      projects: [{ id: NORTE, name: "Concesionario Norte", identifier: "NOR" }, { id: SUR, name: "Talleres del Sur", identifier: "SUR" }],
+      projects: [{ id: NORTH, name: "Concesionario Norte", identifier: "NOR" }, { id: SOUTH, name: "Talleres del Sur", identifier: "SUR" }],
       ...(additive ? { clientes: [{ id: CL_ARCHIVED, nombre: "Wrong source", nivel: "read" }] } : {}) }, csrf_token: "csrf-ui" } });
     if (url.pathname === "/roles.json") return route.fulfill({ body: await readFile(new URL("../content/roles.json", import.meta.url)), contentType: "application/json" });
     if (url.pathname === "/api/admin/roles") return route.fulfill({ json: { users: [
@@ -72,8 +72,8 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     }
     if (url.pathname === "/api/admin/client-registry") return route.fulfill({ status: registryStatus, json: registryStatus === 200
       ? { schema_version: "oiksys.client-registry.v1", clients: [
-          { id: CL_NORTE, name: "Concesionario Norte", state: "active" },
-          { id: CL_SUR, name: "Talleres del Sur", state: "active" },
+          { id: CL_NORTH, name: "Concesionario Norte", state: "active" },
+          { id: CL_SOUTH, name: "Talleres del Sur", state: "active" },
           { id: CL_ARCHIVED, name: "Archived client", state: "archived" }] }
       : { error: { code: "unavailable" } } });
     if (url.pathname === "/api/admin/clients") return route.fulfill({ json: { schema_version: "oiksys.clients.v1", clients: [
@@ -100,7 +100,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
       apps: [{ id: "plane", label: "Plane", por_cliente: true }, { id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "crm", label: "CRM", por_cliente: true },
         { id: "tableros", label: "Tableros", por_cliente: true }, { id: "mcp", label: "Agentes (MCP)", por_cliente: false }],
       actions: ["leer", "editar", "borrar"], roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid" }],
-      templates: { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTE, CL_NORTE] }, mcp: { leer: "*" } } },
+      templates: { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTH, CL_NORTH] }, mcp: { leer: "*" } } },
       exceptions: { [BEA]: { anuncios: { leer: [], borrar: [] } } }, invalid: [{ user_id: BEA, app: "anuncios", action: "borrar" }],
       ...(state.herramientas ? { herramientas: [{ id: "11111111-1111-4111-8111-111111111111", nombre: "resumen-clientes", titulo: "Resumen de clientes", state: "published" }],
         herramientas_roles: { paid: { "11111111-1111-4111-8111-111111111111": true } }, herramientas_personas: {} } : {}) } });
@@ -121,11 +121,11 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
       { key: "clientes.pueden_entrar", type: "boolean", label: "Los clientes pueden entrar", value: true, group: "clientes" },
       { key: "jev.imagenes", type: "boolean", label: "Imágenes de los anuncios", value: true, group: "jev", help: "Jev ve la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },
       { key: "jev.fotogramas", type: "boolean", label: "Fotogramas de los vídeos", value: false, group: "jev", help: "Jev ve fotogramas de cada vídeo. Necesita las imágenes y tiene su propio techo de gasto. Vale desde la pasada siguiente." }] } });
-    // Lectura de Jev (#634): the state left by the producer, or «sin datos recientes» with `state.jevViejo`.
+    // «Lectura de Jev»: the state left by the producer, or «sin datos recientes» with `state.jevViejo`.
     if (url.pathname === "/api/admin/jev") return route.fulfill({ json: state.jevViejo
       ? { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: false, generado_en: "2026-11-03T14:35:10+01:00", estado: null }
-      : { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: true, generado_en: JEV_ESTADO.generado_en, estado: JEV_ESTADO } });
-    // A BFF with invitations (#506) answers /api/admin/mfa; without `state.mfa`, an earlier one, which does not have
+      : { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: true, generado_en: JEV_STATUS.generado_en, estado: JEV_STATUS } });
+    // A BFF with invitations answers /api/admin/mfa; without `state.mfa`, an earlier one, which does not have
     // it.
     if (url.pathname === "/api/admin/mfa" && state.mfa) return route.fulfill({ json: { required_people: [] } });
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 424, json: { error: { code: "plane_unavailable" } } });
@@ -136,7 +136,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
   return { p, state, errors };
 }
 
-test("panel (#205): tabs and deactivations; an uncertain write leaves the block read-only until «Comprobar»", { skip: !browserModule }, async t => {
+test("panel: tabs and deactivations; an uncertain write leaves the block read-only until «Comprobar»", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -147,7 +147,7 @@ test("panel (#205): tabs and deactivations; an uncertain write leaves the block 
   const block = p.locator("[data-accounts]");
   await block.getByRole("button", { name: "Dar de baja" }).waitFor();
   assert.equal(await p.getByRole("tab", { name: "Altas y bajas" }).getAttribute("aria-selected"), "true");
-  assert.equal(await block.getByRole("button", { name: "Dar de baja" }).count(), 1, "solo Bea: a la propietaria (yo) no");
+  assert.equal(await block.getByRole("button", { name: "Dar de baja" }).count(), 1, "only Bea: the owner (me) no");
   if (captures) await p.screenshot({ path: join(captures, "altas-1280-claro.png"), fullPage: true });
 
   // The write is cut with no answer, and the read that follows still returns the old state (it gets ahead of the
@@ -161,10 +161,10 @@ test("panel (#205): tabs and deactivations; an uncertain write leaves the block 
   await block.getByRole("row", { name: /Bea/ }).waitFor();
   await p.waitForFunction(() => !document.querySelector("[data-check]")?.disabled);
   assert.match(await block.locator(".adm-status[role=status]").textContent(), /No sé si se ha hecho.*Comprobar/s);
-  assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /Activa/, "la lectura adelantada trae el estado viejo");
-  assert.equal(await block.getByRole("button", { name: "Dar de baja" }).count(), 0, "con la fila vieja no se puede repetir");
+  assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /Activa/, "the read that got ahead brings the old state");
+  assert.equal(await block.getByRole("button", { name: "Dar de baja" }).count(), 0, "with the old row it cannot be repeated");
   const selects = await block.locator("select").evaluateAll(nodes => nodes.map(n => n.disabled));
-  assert.equal(selects.length, 2); assert.ok(selects.every(Boolean), "ni cambiar roles");
+  assert.equal(selects.length, 2); assert.ok(selects.every(Boolean), "nor roles changed");
   assert.equal(state.posts.length, 1);
   if (captures) await p.screenshot({ path: join(captures, "altas-incierto.png"), fullPage: true });
 
@@ -190,14 +190,14 @@ test("panel (#205): tabs and deactivations; an uncertain write leaves the block 
   await block.getByRole("button", { name: "Dar de baja" }).click();
   await p.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
   await block.getByRole("button", { name: "Comprobar" }).waitFor();
-  assert.equal(await block.getByRole("button", { name: "Comprobar" }).isDisabled(), true, "no se comprueba mientras la lectura sigue en curso");
+  assert.equal(await block.getByRole("button", { name: "Comprobar" }).isDisabled(), true, "it is not checked while the read is still going");
   // Even if another read is forced (that of the button, enabled by hand), the one held back paints nothing on arriving
   // late.
   state.bea = "disabled";
   await block.locator("[data-check]").evaluate(node => { node.disabled = false; node.click(); });
   await block.getByRole("button", { name: "Reactivar" }).waitFor();
   release(); await p.waitForTimeout(300);
-  assert.equal(await block.getByRole("row", { name: /Bea/ }).count(), 1, "una sola fila de Bea");
+  assert.equal(await block.getByRole("row", { name: /Bea/ }).count(), 1, "a single row for Bea");
   assert.equal(await block.locator("table").count(), 1);
   state.bea = "active"; state.hold = null;
   await block.getByRole("button", { name: "Reactivar" }).click();
@@ -205,58 +205,58 @@ test("panel (#205): tabs and deactivations; an uncertain write leaves the block 
   await p.getByRole("dialog").getByRole("button", { name: "Reactivar" }).click();
   await block.getByRole("button", { name: "Dar de baja" }).waitFor();
 
-  // Clients (#205): their list and their settings, which are not repeated in Ajustes; only what changes is sent.
+  // Clients: their list and their settings, which are not repeated in Ajustes; only what changes is sent.
   await p.getByRole("tab", { name: "Clientes" }).click();
-  const clientes = p.locator("[data-clients]");
-  await clientes.getByText(/«Dar de baja» en «Altas y bajas» cierra ya las sesiones del login de /).waitFor();
-  await clientes.getByRole("row", { name: /Talleres Ejemplo/ }).waitFor();
+  const clientsPanel = p.locator("[data-clients]");
+  await clientsPanel.getByText(/«Dar de baja» en «Altas y bajas» cierra ya las sesiones del login de /).waitFor();
+  await clientsPanel.getByRole("row", { name: /Talleres Ejemplo/ }).waitFor();
   if (captures) await p.screenshot({ path: join(captures, "clientes-1280-claro.png"), fullPage: true });
-  await clientes.getByLabel("Los clientes pueden entrar").uncheck();
-  await clientes.getByRole("button", { name: "Guardar" }).click();
-  await clientes.getByText(/Guardado/).waitFor();
+  await clientsPanel.getByLabel("Los clientes pueden entrar").uncheck();
+  await clientsPanel.getByRole("button", { name: "Guardar" }).click();
+  await clientsPanel.getByText(/Guardado/).waitFor();
   assert.deepEqual(state.config, { version: 1, values: { "clientes.pueden_entrar": false } });
-  // Saving with a lost answer (#235): while it writes it cannot be edited; then, read-only until «Comprobar».
+  // Saving with a lost answer: while it writes it cannot be edited; then, read-only until «Comprobar».
   let answer;
   state.configWrite = route => new Promise(resolve => { answer = () => resolve(route.fulfill({ status: 502, body: "" })); });
-  await clientes.getByLabel("Clientes en el directorio").check();
-  await clientes.getByRole("button", { name: "Guardar" }).click();
+  await clientsPanel.getByLabel("Clientes en el directorio").check();
+  await clientsPanel.getByRole("button", { name: "Guardar" }).click();
   await p.waitForFunction(() => [...document.querySelectorAll("[data-clients] input")].every(n => n.disabled));
   answer();
-  await clientes.getByRole("button", { name: "Comprobar" }).waitFor();
+  await clientsPanel.getByRole("button", { name: "Comprobar" }).waitFor();
   await p.waitForFunction(() => !document.querySelector("[data-clients] button.ok-btn:not(.is-primary)")?.disabled);
-  assert.match(await clientes.locator(".adm-status").first().textContent(), /No sé si se ha hecho.*Comprobar/s);
-  assert.ok(await clientes.locator("input").evaluateAll(nodes => nodes.length === 2 && nodes.every(n => n.disabled)), "sin editar hasta comprobar");
-  assert.equal(await clientes.getByRole("button", { name: "Guardar" }).isDisabled(), true);
+  assert.match(await clientsPanel.locator(".adm-status").first().textContent(), /No sé si se ha hecho.*Comprobar/s);
+  assert.ok(await clientsPanel.locator("input").evaluateAll(nodes => nodes.length === 2 && nodes.every(n => n.disabled)), "not editable until it is checked");
+  assert.equal(await clientsPanel.getByRole("button", { name: "Guardar" }).isDisabled(), true);
   state.configWrite = null;
-  await clientes.getByRole("button", { name: "Comprobar" }).click();
+  await clientsPanel.getByRole("button", { name: "Comprobar" }).click();
   await p.waitForFunction(() => [...document.querySelectorAll("[data-clients] input")].every(n => !n.disabled));
   await p.getByRole("tab", { name: "Ajustes" }).click();
   await p.locator("[data-panel-blocks] .adm-block[data-state=ready]").waitFor();
   assert.equal(await p.locator("[data-panel-blocks]").getByText("Los clientes pueden entrar").count(), 0);
   await p.getByRole("tab", { name: "Altas y bajas" }).click();
 
-  // Roles y secciones (oiksys#140): only the sections of the BFF can be edited; the modules, fixed and explained.
+  // Roles y secciones: only the sections of the BFF can be edited; the modules, fixed and explained.
   await p.getByRole("tab", { name: "Roles y secciones" }).click();
-  const acceso = p.locator("[data-access]");
-  await acceso.getByText(/tienen el acceso fijo aquí: lo decide la identidad de cada módulo/).waitFor();
-  assert.equal(await acceso.getByLabel("Administrador, Administración").count(), 0, "un módulo no tiene selector");
-  await acceso.getByLabel("Administrador, Inicio").selectOption("partial");
+  const accessPanel = p.locator("[data-access]");
+  await accessPanel.getByText(/tienen el acceso fijo aquí: lo decide la identidad de cada módulo/).waitFor();
+  assert.equal(await accessPanel.getByLabel("Administrador, Administración").count(), 0, "a module has no selector");
+  await accessPanel.getByLabel("Administrador, Inicio").selectOption("partial");
   if (captures) await p.screenshot({ path: join(captures, "acceso-1280-claro.png"), fullPage: true });
-  await acceso.getByRole("button", { name: "Guardar" }).click();
-  await acceso.getByText(/Alguien cambió el acceso mientras tanto/).waitFor();
+  await accessPanel.getByRole("button", { name: "Guardar" }).click();
+  await accessPanel.getByText(/Alguien cambió el acceso mientras tanto/).waitFor();
   assert.deepEqual(state.access, { version: 7, changes: [{ role: "admin", section: "home", level: "partial" }] });
-  assert.equal(await acceso.getByLabel("Administrador, Inicio").inputValue(), "full", "recargado: no se guardó");
+  assert.equal(await accessPanel.getByLabel("Administrador, Inicio").inputValue(), "full", "loaded again: it was not saved");
 
-  // Registro (oiksys#137): read-only, with names and labels, and «Ver más» with the cursor.
+  // Registro: read-only, with names and labels, and «Ver más» with the cursor.
   await p.getByRole("tab", { name: "Registro" }).click();
-  const registro = p.locator("[data-audit]");
-  await registro.getByText("Ana cambió «Los clientes pueden entrar»: sí → no").waitFor();
-  await registro.getByText("Ana cambió el rol de Bea: sin rol → Administrador").waitFor();
+  const auditPanel = p.locator("[data-audit]");
+  await auditPanel.getByText("Ana cambió «Los clientes pueden entrar»: sí → no").waitFor();
+  await auditPanel.getByText("Ana cambió el rol de Bea: sin rol → Administrador").waitFor();
   if (captures) await p.screenshot({ path: join(captures, "registro-1280-claro.png"), fullPage: true });
-  await registro.getByRole("button", { name: "Ver más" }).click();
-  await registro.getByText("Ana dio de baja a Bea").waitFor();
-  assert.equal(await registro.getByRole("button", { name: "Ver más" }).isHidden(), true);
-  assert.equal(await registro.locator("input, select, textarea").count(), 0, "nada editable");
+  await auditPanel.getByRole("button", { name: "Ver más" }).click();
+  await auditPanel.getByText("Ana dio de baja a Bea").waitFor();
+  assert.equal(await auditPanel.getByRole("button", { name: "Ver más" }).isHidden(), true);
+  assert.equal(await auditPanel.locator("input, select, textarea").count(), 0, "nothing editable");
   await p.getByRole("tab", { name: "Altas y bajas" }).click();
 
   // The other tabs are still there and are changed with the keyboard.
@@ -273,7 +273,7 @@ test("panel (#205): tabs and deactivations; an uncertain write leaves the block 
   }
 });
 
-test("link a login (#416): asks for the UUID, confirms with the name and the shortened sub, and the row is rebuilt from the list", { skip: !browserModule }, async t => {
+test("link a login: asks for the UUID, confirms with the name and the shortened sub, and the row is rebuilt from the list", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -284,14 +284,14 @@ test("link a login (#416): asks for the UUID, confirms with the name and the sho
   await p.goto(ORIGIN + "/equipo/#altas");
   const block = p.locator("[data-accounts]"), bea = block.getByRole("row", { name: /Bea/ });
   await bea.getByRole("button", { name: "Enlazar login" }).waitFor();
-  assert.equal(await block.getByRole("button", { name: /Enlazar login|Retirar login/ }).count(), 1, "Ana ya tiene login y no se retira el suyo");
-  assert.equal(await bea.getByRole("button", { name: "Dar de baja" }).count(), 0, "sin vínculo no hay baja");
+  assert.equal(await block.getByRole("button", { name: /Enlazar login|Retirar login/ }).count(), 1, "Ana already has a login and does not withdraw their own");
+  assert.equal(await bea.getByRole("button", { name: "Dar de baja" }).count(), 0, "with no link there is no deactivation");
   if (captures) await p.screenshot({ path: join(captures, "enlazar-antes.png"), fullPage: true });
 
   // An email address is not valid: it does not go on and nothing is sent. Cancelling sends nothing either.
   await bea.getByRole("button", { name: "Enlazar login" }).click();
   let dialog = p.getByRole("dialog");
-  assert.equal(await dialog.getByLabel("Rol opcional").count(), 0, "un BFF sin L2 ignoraría el rol: no se ofrece");
+  assert.equal(await dialog.getByLabel("Rol opcional").count(), 0, "a BFF without invitations would ignore the role: it is not offered");
   await dialog.getByLabel(/UUID de Bea en el login/).fill("bea@ejemplo.test");
   await dialog.getByRole("button", { name: "Seguir" }).click();
   await dialog.getByRole("alert").getByText(/no es un UUID/).waitFor();
@@ -307,13 +307,13 @@ test("link a login (#416): asks for the UUID, confirms with the name and the sho
   await dialog.getByRole("button", { name: "Seguir" }).click();
   const confirm = p.getByRole("dialog");
   await confirm.getByText(/Enlazar el login de .* con Bea\. Quien entre con la cuenta 4b1c2d3e… del login entrará como Bea/).waitFor();
-  assert.ok(!(await confirm.textContent()).includes(BEA_SUB), "el sub sale abreviado");
+  assert.ok(!(await confirm.textContent()).includes(BEA_SUB), "the sub shows shortened");
   if (captures) await p.screenshot({ path: join(captures, "enlazar-confirmar.png") });
   await confirm.getByRole("button", { name: "Enlazar login" }).click();
   await bea.getByRole("button", { name: "Retirar login" }).waitFor();
   assert.match(await block.locator(".adm-status[role=status]").textContent(), /Login enlazado y registrado: Bea ya tiene login de/);
   assert.deepEqual(state.posts, [{ orden: "enlazar", issuer: ISS, subject: BEA_SUB, plane_user_id: BEA, nombre: "Bea" }]);
-  assert.equal(await bea.getByRole("button", { name: "Dar de baja" }).count(), 1, "la fila nueva viene de la lista: ya tiene baja");
+  assert.equal(await bea.getByRole("button", { name: "Dar de baja" }).count(), 1, "the new row comes from the list: it can already be deactivated");
 
   // The link is already used by another person: a clear sentence and nothing blocked.
   state.beaSub = null;
@@ -325,7 +325,7 @@ test("link a login (#416): asks for the UUID, confirms with the name and the sho
   await p.getByRole("dialog").getByRole("button", { name: "Enlazar login" }).click();
   await block.getByText(/Esa cuenta del login ya está enlazada con otra persona/).waitFor();
   await p.waitForFunction(() => document.querySelector("[data-accounts]").dataset.state === "ready");
-  assert.equal(await bea.getByRole("button", { name: "Enlazar login" }).isEnabled(), true, "una respuesta definitiva no bloquea");
+  assert.equal(await bea.getByRole("button", { name: "Enlazar login" }).isEnabled(), true, "a final answer does not block");
   assert.equal(await block.getByRole("button", { name: "Comprobar" }).count(), 0);
 
   // No answer: it is not known; read-only until «Comprobar», and it cannot be repeated with the old row.
@@ -346,7 +346,7 @@ test("link a login (#416): asks for the UUID, confirms with the name and the sho
   await bea.getByRole("button", { name: "Retirar login" }).click();
   await p.getByRole("dialog").getByRole("button", { name: "Retirar login" }).click();
   await block.getByText(/No se ha retirado nada: ese login ya no estaba enlazado con Bea como se veía/).waitFor();
-  // 403 se dice tal cual.
+  // A 403 is said as it is.
   await p.waitForFunction(() => document.querySelector("[data-accounts]").dataset.state === "ready");
   state.write = route => route.fulfill({ status: 403, json: { error: { code: "forbidden" } } });
   await bea.getByRole("button", { name: "Retirar login" }).click();
@@ -378,7 +378,7 @@ test("link a login (#416): asks for the UUID, confirms with the name and the sho
   assert.deepEqual(other.errors, []);
 });
 
-test("link a login with a BFF with invitations (#506): offers the optional role and sends it with the order", { skip: !browserModule }, async t => {
+test("link a login with a BFF with invitations: offers the optional role and sends it with the order", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -391,7 +391,7 @@ test("link a login with a BFF with invitations (#506): offers the optional role 
   await dialog.getByLabel(/UUID de Bea en el login/).fill(BEA_SUB);
   await dialog.getByLabel("Rol opcional").selectOption({ index: 1 });
   const role = await dialog.getByLabel("Rol opcional").inputValue();
-  assert.ok(role, "hay un rol que elegir");
+  assert.ok(role, "there is a role to choose");
   state.write = route => { state.beaSub = BEA_SUB; return route.fulfill({ json: { orden: "enlazar", resultado: { id: BEA, created: true } } }); };
   await dialog.getByRole("button", { name: "Seguir" }).click();
   await p.getByRole("dialog").getByText(/Se confirmará también el rol/).waitFor();
@@ -401,7 +401,7 @@ test("link a login with a BFF with invitations (#506): offers the optional role 
   assert.deepEqual(errors, []);
 });
 
-for (const additive of [false, true]) test(`permisos (#256): registry picker and legacy scopes, additive session=${additive}`, { skip: !browserModule }, async t => {
+for (const additive of [false, true]) test(`permissions: registry picker and legacy scopes, additive session=${additive}`, { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -410,27 +410,27 @@ for (const additive of [false, true]) test(`permisos (#256): registry picker and
   await p.goto(ORIGIN + "/equipo/#permisos");
   const perm = p.locator("[data-permisos]");
   await perm.locator(".adm-perm-app").first().waitFor();
-  // Por rol: Paid.
+  // By role: Paid.
   await perm.getByLabel("Rol").selectOption("paid");
   assert.equal(await perm.locator("#perm-rol-anuncios-editar").inputValue(), "some");
   assert.equal(await perm.getByLabel("Concesionario Norte").first().isChecked(), true);
-  assert.equal(await perm.locator("#perm-rol-mcp-leer option").count(), 2, "el MCP no es por cliente: sí o no");
+  assert.equal(await perm.locator("#perm-rol-mcp-leer option").count(), 2, "the MCP is not per client: yes or no");
   await perm.locator("#perm-rol-crm-leer").selectOption("all");
-  assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + NORTE).isChecked(), true);
-  assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + CL_NORTE).isChecked(), true);
+  assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + NORTH).isChecked(), true);
+  assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + CL_NORTH).isChecked(), true);
   assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + CL_ARCHIVED).count(), 0);
-  await perm.locator("#perm-rol-anuncios-editar-" + CL_SUR).check();
+  await perm.locator("#perm-rol-anuncios-editar-" + CL_SOUTH).check();
   // From «Nada» to «Algunos clientes»: the list stays in view and lets the first one be ticked.
   await perm.locator("#perm-rol-crm-editar").selectOption("some");
   assert.equal(await perm.locator("#perm-rol-crm-editar").inputValue(), "some");
-  await perm.locator("#perm-rol-crm-editar-" + CL_NORTE).check();
+  await perm.locator("#perm-rol-crm-editar-" + CL_NORTH).check();
   if (captures) await p.screenshot({ path: join(captures, "permisos-rol-1280-claro.png"), fullPage: true });
   // By person: Bea, with the role Paid.
   await perm.getByRole("button", { name: "Por persona" }).click();
   await perm.getByLabel("Persona").selectOption(BEA);
   await perm.getByText(/Bea · rol Paid/).waitFor();
-  const leer = perm.locator('[data-app="anuncios"] .adm-perm-cell').first();
-  await leer.getByText("Excepción").waitFor();
+  const read = perm.locator('[data-app="anuncios"] .adm-perm-cell').first();
+  await read.getByText("Excepción").waitFor();
   await perm.getByText(/Esta excepción no se entiende y ahora deniega/).waitFor();
   const plane = perm.locator('[data-app="plane"] .adm-perm-cell').first();
   await plane.getByText("Del rol").waitFor();
@@ -441,14 +441,14 @@ for (const additive of [false, true]) test(`permisos (#256): registry picker and
   await perm.getByRole("button", { name: "Guardar 6 cambios" }).click();
   await perm.getByText(/Guardado y registrado/).waitFor();
   assert.deepEqual(state.permisos, { version: 4, changes: [
-    { kind: "rol", role: "paid", app: "anuncios", action: "editar", clients: [NORTE, CL_NORTE, CL_SUR] },
+    { kind: "rol", role: "paid", app: "anuncios", action: "editar", clients: [NORTH, CL_NORTH, CL_SOUTH] },
     { kind: "rol", role: "paid", app: "crm", action: "leer", clients: "*" },
-    { kind: "rol", role: "paid", app: "crm", action: "editar", clients: [CL_NORTE] },
+    { kind: "rol", role: "paid", app: "crm", action: "editar", clients: [CL_NORTH] },
     { kind: "persona", user_id: BEA, app: "anuncios", action: "leer", clients: null },
     { kind: "persona", user_id: BEA, app: "anuncios", action: "borrar", clients: [] },
     { kind: "persona", user_id: BEA, app: "mcp", action: "leer", clients: [] },
   ] });
-  // Ana is an owner: she can touch her own. Her own permissions are offered as editable.
+  // Ana is an owner: they can touch their own. Their own permissions are offered as editable.
   await perm.getByLabel("Persona").selectOption(ME);
   assert.equal(await perm.locator("#perm-persona-plane-leer").isDisabled(), false);
   assert.deepEqual(errors, []);
@@ -465,7 +465,7 @@ for (const additive of [false, true]) test(`permisos (#256): registry picker and
 });
 
 for (const registryStatus of [403, 503]) for (const additive of [false, true])
-  test(`permisos: registry ${registryStatus} blocks editing with additive session=${additive}`, { skip: !browserModule }, async t => {
+  test(`permissions: registry ${registryStatus} blocks editing with additive session=${additive}`, { skip: !browserModule }, async t => {
     const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
     t.after(() => browser.close());
     const { p, errors } = await page(browser, { additive, registryStatus });
@@ -477,7 +477,7 @@ for (const registryStatus of [403, 503]) for (const additive of [false, true])
     assert.deepEqual(errors, []);
   });
 
-test("Plane down and nobody in OikSys (#655): the error «No se ha podido consultar Plane» with Reintentar, not «Nadie»", { skip: !browserModule }, async t => {
+test("Plane down and nobody in OikSys: the error «No se ha podido consultar Plane» with Reintentar, not «Nadie»", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -516,9 +516,9 @@ test("Plane down (Equipo without 5xx): Personas shows those of OikSys with an er
     const block = p.locator("[data-people]"), line = block.locator(".ok-alert.is-bad");
     await line.waitFor();
     assert.match(await line.textContent(), /Plane no está disponible ahora: se muestran solo las personas de (OikSys|\{marca\})/);
-    assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "las de OikSys siguen a la vista");
+    assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "those of OikSys stay in view");
     assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /No disponible/);
-    assert.equal(await block.locator("[data-people-note]").isHidden(), true, "una sola frase: la de la línea");
+    assert.equal(await block.locator("[data-people-note]").isHidden(), true, "a single sentence: the one of the line");
     assert.equal(await block.locator("[data-people-load]").getAttribute("data-state"), "ready");
     if (captures) await p.screenshot({ path: join(captures, `personas-plane-caido-${width}.png`), fullPage: width === 390 });
 
@@ -533,7 +533,7 @@ test("Plane down (Equipo without 5xx): Personas shows those of OikSys with an er
       { id: ME, name: "Ana", role: "admin", active: true }, { id: BEA, name: "Bea", role: "member", active: true }] } } });
     await line.getByRole("button", { name: "Reintentar" }).click();
     await line.waitFor({ state: "detached" });
-    assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "sin filas repetidas");
+    assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "no repeated rows");
     assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /Miembro/);
 
     // What does not depend on Plane (Roles y secciones, Registro) goes on working with Plane down.
@@ -548,7 +548,7 @@ test("Plane down (Equipo without 5xx): Personas shows those of OikSys with an er
   }
 });
 
-test("Lectura de Jev (#634): notices, switches, spending and limits; with no recent data there are no figures", { skip: !browserModule }, async t => {
+test("«Lectura de Jev»: notices, switches, spending and limits; with no recent data there are no figures", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -558,39 +558,39 @@ test("Lectura de Jev (#634): notices, switches, spending and limits; with no rec
   const jev = p.locator("[data-jev]");
   await jev.locator(".jev-table").first().waitFor();
   assert.equal(await p.getByRole("tab", { name: "Lectura de Jev" }).getAttribute("aria-selected"), "true");
-  const avisos = await jev.locator(".jev-aviso").allTextContents();
-  assert.match(avisos[0], /sin presupuesto en 2 de 8 clientes \(budget_exhausted\)/);
-  assert.ok(avisos.some(a => /«Fotogramas de los vídeos» está agotado: 1,00 USD de 1,00 USD/.test(a)), avisos.join(" | "));
-  assert.ok(avisos.some(a => /«Lectura visual, este mes» está casi agotado: quedan 2,40 USD/.test(a)), avisos.join(" | "));
+  const notices = await jev.locator(".jev-aviso").allTextContents();
+  assert.match(notices[0], /sin presupuesto en 2 de 8 clientes \(budget_exhausted\)/);
+  assert.ok(notices.some(a => /«Fotogramas de los vídeos» está agotado: 1,00 USD de 1,00 USD/.test(a)), notices.join(" | "));
+  assert.ok(notices.some(a => /«Lectura visual, este mes» está casi agotado: quedan 2,40 USD/.test(a)), notices.join(" | "));
   assert.match(await jev.getByRole("row", { name: /Mensual general/ }).textContent(), /6,42 USD.*38,00 USD.*31,58 USD.*17 %/);
   assert.match(await jev.textContent(), /no se suben desde aquí/);
   assert.match(await jev.textContent(), /Ajustes leídos del panel\./);
   if (captures) await p.screenshot({ path: join(captures, "jev-1440-claro.png"), fullPage: true });
   // With no images there are no video frames: the box is switched off. Only what changes is saved, with the version
   // that was read.
-  const imagenes = jev.getByLabel("Imágenes de los anuncios"), fotogramas = jev.getByLabel("Fotogramas de los vídeos");
-  assert.equal(await fotogramas.isDisabled(), false);
-  await imagenes.uncheck();
-  assert.equal(await fotogramas.isDisabled(), true);
+  const images = jev.getByLabel("Imágenes de los anuncios"), frames = jev.getByLabel("Fotogramas de los vídeos");
+  assert.equal(await frames.isDisabled(), false);
+  await images.uncheck();
+  assert.equal(await frames.isDisabled(), true);
   await jev.getByRole("button", { name: "Guardar" }).click();
   await jev.getByText("Guardado. Vale desde la pasada siguiente.").waitFor();
   assert.deepEqual(state.config, { version: 1, values: { "jev.imagenes": false } });
   assert.deepEqual(errors, []);
-  for (const [width, theme, viejo] of [[390, "light", false], [1440, "dark", false], [390, "dark", false], [1440, "light", true]]) {
+  for (const [width, theme, stale] of [[390, "light", false], [1440, "dark", false], [390, "dark", false], [1440, "light", true]]) {
     const other = await page(browser, { width, theme });
-    other.state.jevViejo = viejo;
+    other.state.jevViejo = stale;
     await other.p.goto(ORIGIN + "/equipo/#jev");
     const block = other.p.locator("[data-jev]");
-    if (viejo) {
+    if (stale) {
       await block.getByText("Sin datos recientes del productor").waitFor();
-      assert.equal(await block.locator(".jev-table").count(), 0, "nunca cifras viejas");
+      assert.equal(await block.locator(".jev-table").count(), 0, "never old figures");
       assert.match(await block.textContent(), /hace más de 26 horas/);
     } else await block.locator(".jev-table").first().waitFor();
     if (width === 390) {
       // The tables scroll in their box: the page does not.
       assert.equal(await other.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
-    if (captures) await other.p.screenshot({ path: join(captures, `jev-${viejo ? "sin-datos-" : ""}${width}-${theme === "dark" ? "oscuro" : "claro"}.png`), fullPage: true });
+    if (captures) await other.p.screenshot({ path: join(captures, `jev-${stale ? "sin-datos-" : ""}${width}-${theme === "dark" ? "oscuro" : "claro"}.png`), fullPage: true });
     assert.deepEqual(other.errors, []);
     await other.p.close();
   }
@@ -610,13 +610,13 @@ test("permissions: gives and revokes the use of a tool in the current screen", {
   await p.goto(ORIGIN + "/equipo/#permisos");
   const perm = p.locator("[data-permisos]");
   await perm.getByLabel("Rol").selectOption("paid");
-  const rol = perm.locator("#perm-rol-herramienta-11111111-1111-4111-8111-111111111111");
-  assert.equal(await rol.inputValue(), "yes"); await rol.selectOption("no");
+  const roleSelect = perm.locator("#perm-rol-herramienta-11111111-1111-4111-8111-111111111111");
+  assert.equal(await roleSelect.inputValue(), "yes"); await roleSelect.selectOption("no");
   await perm.getByRole("button", { name: "Por persona" }).click();
   await perm.getByLabel("Persona").selectOption(BEA);
   await perm.getByRole("heading", { name: "Herramientas" }).waitFor();
-  const persona = perm.locator("#perm-persona-herramienta-11111111-1111-4111-8111-111111111111");
-  assert.equal(await persona.inputValue(), "inherit"); await persona.selectOption("yes");
+  const personSelect = perm.locator("#perm-persona-herramienta-11111111-1111-4111-8111-111111111111");
+  assert.equal(await personSelect.inputValue(), "inherit"); await personSelect.selectOption("yes");
   await perm.getByRole("button", { name: "Guardar 2 cambios" }).click();
   await perm.getByText(/Guardado y registrado/).waitFor();
   assert.deepEqual(state.permisos, { version:4, changes:[

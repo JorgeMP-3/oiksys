@@ -1,4 +1,4 @@
-// Inicio as the panel (#1234): the rules of «Mi organización», the urgency groups of «Te toca hoy» and quick
+// Inicio as the panel: the rules of «Mi organización», the urgency groups of «Te toca hoy» and quick
 // access, decided without DOM.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ const review = (id, ...reviewers) => ({ work_item: { id }, what: "proposal", rev
 const answer = (pending, to_review, next_cursor = {}) => ({ schema_version: "nexo-estudio.v2", pending, to_review, performance: [], next_cursor });
 const TODAY = "2026-11-17", PAGE = "/next/estudio/";
 
-test("Mi organización: por persona, cuántas abiertas, cuántas con retraso y cuántas por revisar; el total con retraso", () => {
+test("Mi organización: by person, how many open, how many late and how many to review; the total with those late", () => {
   const state = orgFold(null, answer([
     piece("1", "2026-11-10", who(ANA, "Ana")), piece("2", "2026-11-17", who(ANA, "Ana"), who(BEA, "Bea")), piece("3", "2026-11-16", who(BEA, " Bea ")),
     piece("4", null, who(BEA, "Bea")), piece("5", "2026-11-01"), piece("6", "2026-12-01")], [review("7", who(CAI, "Cai")), review("8", who(CAI, "Cai"), who(ANA, "Ana"))]));
@@ -46,7 +46,7 @@ test("Mi organización: por persona, cuántas abiertas, cuántas con retraso y c
   assert.equal(piecesOf("", ANA), null);
 });
 
-test("Mi organización: las listas van por páginas; lo leído a medias es un mínimo, nunca un total", () => {
+test("Mi organización: the lists come in pages; what is half read is a minimum, never a total", () => {
   // The first answer brings the next page of both lists.
   let state = orgFold(null, answer([piece("1", "2026-11-01", who(ANA, "Ana"))], [review("9", who(BEA, "Bea"))], { pending: "p2", to_review: "r2" }));
   assert.equal(orgQuery(state), "cursor_pending=p2&cursor_to_review=r2");
@@ -72,16 +72,16 @@ test("Mi organización: las listas van por páginas; lo leído a medias es un m�
   // An answer that is not of the contract changes nothing: whoever calls keeps what they had.
   assert.equal(orgFold(state, { schema_version: "otro", pending: [] }), null);
   assert.equal(orgFold(null, null), null);
-  assert.ok(ORG_READS >= 1 && ORG_READS <= 5, "pocas lecturas por carga de Inicio");
+  assert.ok(ORG_READS >= 1 && ORG_READS <= 5, "few reads per load of Inicio");
   // The first page waits as long as the page of Estudio; the following ones, only within the time limit and what is
   // left of it.
   assert.equal(orgNext(0, 0), 65_000);
   assert.deepEqual([orgNext(1, 500), orgNext(1, ORG_BUDGET_MS - 200), orgNext(1, ORG_BUDGET_MS), orgNext(2, 60_000)], [ORG_BUDGET_MS - 500, 1_000, null, null]);
   assert.deepEqual([orgNext(ORG_READS - 1, 10) != null, orgNext(ORG_READS, 10)], [true, null]);
-  assert.ok(ORG_BUDGET_MS <= 10_000, "Inicio no espera a un equipo largo");
+  assert.ok(ORG_BUDGET_MS <= 10_000, "Inicio does not wait for a long team");
 });
 
-test("Mi organización: una lista que no llega es desconocida, nunca cero; vacío y caído son distintos", () => {
+test("Mi organización: a list that does not arrive is unknown, never zero; empty and down are different", () => {
   assert.deepEqual(orgBlock(null, { today: TODAY }), { kind: "down" });
   assert.deepEqual(orgBlock(orgFold(null, answer({ state: "unavailable" }, { error: "x" })), { today: TODAY }), { kind: "down" });
   assert.deepEqual(orgBlock(orgFold(null, answer([], [])), { today: TODAY }), { kind: "empty" });
@@ -99,8 +99,8 @@ test("Mi organización: una lista que no llega es desconocida, nunca cero; vací
   assert.match(dayOf(new Date("2026-11-17T12:00:00Z")), /^2026-11-1[678]$/);
 });
 
-test("Te toca hoy: agrupado por urgencia con las fechas que ya trae la lectura", () => {
-  const when = { today: "2026-11-17" };   // martes
+test("Te toca hoy: grouped by urgency with the dates the read already brings", () => {
+  const when = { today: "2026-11-17" };   // Tuesday
   assert.deepEqual(["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-22", "2026-11-23", null, "mañana", "2026-02-30"].map((date) => urgencyOf(date, when)),
     ["late", "today", "week", "week", "later", "undated", "undated", "undated"]);
   // On a Sunday the week ends today: tomorrow is already «más adelante».
@@ -137,12 +137,12 @@ test("Te toca hoy: agrupado por urgencia con las fechas que ya trae la lectura",
   assert.deepEqual(Object.keys(ES.inicio.work.groups), URGENCY);
 });
 
-test("Te toca hoy: las fechas dentro del motivo se leen como las de la fila, en la zona del plan", () => {
+test("Te toca hoy: the dates inside the reason are read like those of the row, in the time zone of the plan", () => {
   const madrid = { timeZone: "Europe/Madrid" };
   assert.equal(readableReason("Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", madrid), "Pendiente desde 9 nov 2026, 11:15. Ha alcanzado 24 horas.");
   assert.equal(readableReason("La pieza asignada a ti vence el 2026-06-23.", madrid), "La pieza asignada a ti vence el 23 jun 2026.");
   assert.equal(readableReason("Desde 2026-11-09T10:15Z hasta 2026-11-10", madrid), "Desde 9 nov 2026, 11:15 hasta 10 nov 2026");
-  // Lo que no es una fecha válida queda como vino.
+  // What is not a valid date stays as it came.
   for (const text of ["Ref. 2026-13-45", "Versión 2026-02-30", "Pieza 12345678", "SALA-93 SEAT leon FR 153,70€"]) assert.equal(readableReason(text, madrid), text);
   // A zone that does not exist must not take «Te toca hoy» down: the day stays, the instant is read in the browser's zone.
   assert.equal(readableReason("Vence el 2026-06-23.", { timeZone: "Europe/Madrd" }), "Vence el 23 jun 2026.");
@@ -155,7 +155,7 @@ test("Te toca hoy: las fechas dentro del motivo se leen como las de la fila, en 
   assert.equal(workBlock(plan, { seesPaid: true, plane: "", workspace: "" }).rows[0].reason, "Pendiente desde 9 nov 2026, 11:15.");
 });
 
-test("Mi organización: el enlace de una persona es la dirección que Piezas acepta", () => {
+test("Mi organización: the link of a person is the address Piezas accepts", () => {
   const href = piecesOf(PAGE, ANA.toUpperCase());
   assert.equal(href, `${PAGE}?persona=${ANA}`);
   // Piezas opens with the pieces of that person, not with those of the whole team or with «mías».
@@ -163,7 +163,7 @@ test("Mi organización: el enlace de una persona es la dirección que Piezas ace
   assert.equal(opening("").who, "0");
 });
 
-test("Accesos rápidos: las primeras entradas del menú de la vista, sin Inicio, como mucho seis y con herramientas", async () => {
+test("Accesos rápidos: the first entries of the menu of the view, without Inicio, six at most and with tools", async () => {
   const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
   const tools = [{ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, { nombre: "otra", titulo: "Otra", ruta: "/m/otra/" }];
   const menu = menuFor({ matrix, user: { role: "admin" }, labels: ES.frame.entries, pages: { home: "/next/", clients: "/next/clientes/" }, plane: "https://plane.example", tools });
@@ -203,21 +203,21 @@ test("Accesos rápidos: las primeras entradas del menú de la vista, sin Inicio,
   assert.deepEqual(quickAccess(null, view(["crm"])), []);
 });
 
-test("Inicio: los textos nuevos solo están en es.js y los montajes usan los modelos", async () => {
+test("Inicio: the texts are only in es.js and the mounts use the models", async () => {
   const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-  const [inicio, frame] = await Promise.all(["public/_frame/v1/inicio.js", "public/_frame/v1/frame.js"].map(read));
-  for (const text of [ES.inicio.org.title, ES.inicio.quick.title, ES.inicio.notices.title, ES.inicio.work.groups.late]) for (const source of [inicio, frame]) assert.ok(!source.includes(`"${text}"`), text);
+  const [home, frame] = await Promise.all(["public/_frame/v1/inicio.js", "public/_frame/v1/frame.js"].map(read));
+  for (const text of [ES.inicio.org.title, ES.inicio.quick.title, ES.inicio.notices.title, ES.inicio.work.groups.late]) for (const source of [home, frame]) assert.ok(!source.includes(`"${text}"`), text);
   // No more reads than the limit, and whoever receives 403 stays without the block.
-  assert.match(inicio, /timeout = orgNext\(reads, performance\.now\(\) - started\);\n        if \(\(state && !query\) \|\| timeout == null\) break;/);
+  assert.match(home, /timeout = orgNext\(reads, performance\.now\(\) - started\);\n        if \(\(state && !query\) \|\| timeout == null\) break;/);
   // With no shortcuts, the whole block stays hidden; each shortcut carries its icon and its name.
-  assert.match(inicio, /section\.hidden = !list\.length;/);
-  assert.match(inicio, /icon\(ICONS\[item\.icon\]\), el\("span", \{ text: item\.label \}\)/);
+  assert.match(home, /section\.hidden = !list\.length;/);
+  assert.match(home, /icon\(ICONS\[item\.icon\]\), el\("span", \{ text: item\.label \}\)/);
   assert.match(frame, /if \(shows\("quick\.access"\)\) mountQuick\(/);
   assert.match(frame, /return quickAccess\(menu, active, await toolPathsFor\(active\)\);/);
-  assert.doesNotMatch(inicio.slice(inicio.indexOf("export function mountOrg")), /el\("br"\)/);
-  assert.match(inicio, /if \(error\.status === 403\) \{ section\.hidden = true; return; \}\n      need = planeLinkNeeded\(error\);\n    \}\n    if \(mine !== run\) return;\n    host\.setAttribute\("aria-busy", "false"\);\n    if \(need\) return host\.replaceChildren\(planeLinkLine\(need\)\);\n    const block = orgBlock/);
+  assert.doesNotMatch(home.slice(home.indexOf("export function mountOrg")), /el\("br"\)/);
+  assert.match(home, /if \(error\.status === 403\) \{ section\.hidden = true; return; \}\n      need = planeLinkNeeded\(error\);\n    \}\n    if \(mine !== run\) return;\n    host\.setAttribute\("aria-busy", "false"\);\n    if \(need\) return host\.replaceChildren\(planeLinkLine\(need\)\);\n    const block = orgBlock/);
   // A figure that is a minimum says so: «+» in view and «o más» for the screen reader.
-  assert.match(inicio, /value != null && more && el\("span", \{ class: "ok-sr", text: " " \+ o\.orMore \}\)/);
+  assert.match(home, /value != null && more && el\("span", \{ class: "ok-sr", text: " " \+ o\.orMore \}\)/);
   assert.match(frame, /if \(shows\("org\.work"\)\) mountOrg\(/);
   // The editor of «Mi vista» ticks the shortcuts in the list of the menu, and only if the view shows that block.
   const views = await read("public/_frame/v1/views.js");
