@@ -74,7 +74,9 @@
   .ok-plan-date { max-width: 6rem; }
   .ok-plan-name small { display: grid; }
   .ok-plan-name small > span + span::before { display: none; }
-  .ok-plan-row .ok-row-main { align-items: baseline; }
+  /* With big letters the date goes under the name, instead of leaving it a few letters in each line. */
+  .ok-plan-row .ok-row-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+  .ok-plan-name { flex: 1 1 10rem; }
   .is-plan .ok-panel-kind { flex-wrap: wrap; }
   .is-plan .ok-sources :is(th, td) { padding-left: 0.5rem; font-size: var(--ok-t-small); }
 }

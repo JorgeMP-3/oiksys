@@ -1,6 +1,6 @@
 // What the two invented companies answer about the work of a person: the reads Inicio and Clientes are drawn from, and
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
-// and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
+// and shared by whoever opens the example, its days are counted from today, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
 import { onWorkday, workday } from "./calendar.mjs";
 import { busyTasks } from "./example/busy-day.mjs";
@@ -90,12 +90,12 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     }
   }
   restart();
-  // Sample work stays put. The current day and the end of a snooze still follow the clock.
+  // The sample work is always as far from today as at the start, as the campaigns of Plan are. What somebody has dated stays.
   const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
-  const start = now().getTime(), firstDay = madrid.format(start);
+  const start = now().getTime();
   const today = () => madrid.format(now());
-  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
-  const due = (value) => (typeof value === "number" ? workday(firstDay, value, { saturdays: fixtures?.saturdays }) : value ?? null);
+  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? today()) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
+  const due = (value) => (typeof value === "number" ? workday(today(), value, { saturdays: fixtures?.saturdays }) : value ?? null);
   const ago = (hours) => new Date(onWorkday(start - hours * 3600_000, start)).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];

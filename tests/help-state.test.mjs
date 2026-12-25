@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
-import { guidesFor, meantBy } from "../public/_frame/v1/help-model.js";
+import { guidesFor, hasOf, meantBy } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
 
 function page({ write, installed = true, issues = [] } = {}) {
@@ -62,6 +62,13 @@ test("the answers use the words of each company, and nobody reads about what the
   assert.match(clinic, /Pacientes/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["approve", "keys", "connect_plane"]), /Aprobar una pieza.*Plane/);
+});
+
+test("the first day and where each thing is now are told with the menu of today, where there was one before", () => {
+  const names = { who: "Ana", clients: "Clientes", all: "Menú completo", mine: "Te toca", arrived: "Avisos" };
+  const ids = (guides) => guidesFor({ guides, tools: {} }, hasOf({}, { guides }), names).flatMap((group) => group.items.map((one) => one.id));
+  assert.ok(["primer-dia", "interfaz"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }]).includes(id) && !ids([]).includes(id)));
+  assert.doesNotMatch(T.answers["primer-dia"].flat(2).join(" "), /Bandeja|Estudio|Paid Media|Incidencias|\brol\b/);
 });
 
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
