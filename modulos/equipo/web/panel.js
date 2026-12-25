@@ -224,8 +224,9 @@ async function start() {
   await Promise.all([people(), ...OWNERS.map(owner => { const card = el("section", "ok-card adm-block"); card.dataset.owner = owner.id; blocks.append(card); return block(owner, card); })]);
   root.removeAttribute("aria-busy");
 }
-if (root?.hasAttribute("data-local")) {
-  const { session: current } = await import("/_frame/v1/page.js");
+export function startLocalSettings(current) {
   csrf = current?.csrf_token;
-  if (csrf) await block(OWNERS[0], blocks);
-} else start();
+  if (csrf && current.user?.can_manage_roles === true) return block(OWNERS[0], blocks);
+}
+
+if (!root?.hasAttribute("data-local")) start();

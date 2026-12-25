@@ -18,13 +18,13 @@ export function localHomePage(options) {
 </section>
 <section class="ok-section">
 <div class="ok-h2"><h2 class="ok-h2">${esc(T.inicio.clients)}</h2>
-<a class="ok-link" href="${PAGES.clients}">${esc(T.clients.title)}</a></div>
+<a class="ok-link" href="${PAGES.clients}">${esc(T.local.allClients)}</a></div>
 <div class="ok-card" data-local-clients aria-busy="true"><span class="ok-skel"></span></div>
 </section>` });
 }
 
 export function localGuestPage(options) {
-  return frameDocument({ ...options, title: T.local.guest, current: "guest", back: "",
+  return frameDocument({ ...options, title: T.local.guest, current: "guest", back: "", panel: true,
     script: "/_frame/v1/local-guest.js", main: `
 <header class="ok-ph"><div class="ok-ph-main"><p class="ok-label">${esc(T.local.guest)}</p>
 <h1 class="ok-h1" data-local-greeting></h1></div></header>

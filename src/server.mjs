@@ -30,7 +30,7 @@ import { Membership } from "./membership.mjs";
 import { sectionParams } from "./sections.mjs";
 import { approvalRequest, approvalResponse } from "./format-approvals.mjs";
 import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
-import { NOMBRES, carpeta, nombreVisible } from "./marca.mjs";
+import { NOMBRES, POR_DEFECTO, carpeta, nombreVisible } from "./marca.mjs";
 import { existsSync } from "node:fs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
 import { IDENTITY_MODULES } from './identity/jwt.mjs';
@@ -153,7 +153,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // Each output is walked from its root: the rules of guias/ and api/ are relative to it.
   const assets = branded ? new Map(NOMBRES.flatMap(nombre => [...publicAssets(join(config.dist, carpeta(nombre)))]))
     : publicAssets(config.dist);
-  const nombre = nombreVisible({ fetchImpl, now });
+  const nombre = SERVICES.plane ? nombreVisible({ fetchImpl, now }) : () => POR_DEFECTO;
   const distRoot = async () => branded ? join(config.dist, carpeta(await nombre())) : config.dist;
   // All the state lives in PostgreSQL: two instances with the same key share sessions, CSRF and flows.
   const cspInformes = colectorCsp(now);
@@ -415,7 +415,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const identity = { id: person.id, display_name: seen?.name ?? tokens.name ?? "", plane_role: null,
       is_guest: seen ? Boolean(seen.is_guest) : true, projects: [] };
     const resolved = await membership.resolve(identity.id, identity.is_guest, db, false, mode);
-    if (!SERVICES.plane && mode !== '1') throw new OAuthError(503, "membership_unavailable");
     if (mode === '1') {
       if (resolved === null && SERVICES.plane) throw new OAuthError(403, 'unclassified');
       // Without a classification keep the historical guest experience, even for an owner ID.

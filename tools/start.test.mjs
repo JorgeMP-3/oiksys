@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { chromium } from "playwright-core";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -71,6 +72,18 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
   t.after(() => browser.close());
   const first = "Librería Papel de Río", other = "Café de la Plazuela";
   const absent = /\bPlane\b|conectar correo|gestor de contraseñas|bandeja|planificador/i;
+  async function pictures(page, name, mobile) {
+    const directory = process.env.OIKSYS_WORKSHOP_SCREENSHOTS;
+    if (!directory) return;
+    await page.evaluate(() => document.fonts.ready);
+    for (const colorScheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.waitForFunction(mode => document.documentElement.dataset.okMode === mode, colorScheme);
+      const path = join(directory, `workshop-${name}-${mobile ? "phone" : "desktop"}-${colorScheme}.png`);
+      await page.screenshot({ path, fullPage: true, animations: "disabled" });
+    }
+  }
+
   const visit = async (mobile, who, task) => {
     const context = await browser.newContext({ baseURL, locale: "es-ES", isMobile: mobile, hasTouch: mobile,
       viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 850 } });
@@ -103,12 +116,14 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       await visit(mobile, who, async (page, open, user) => {
         const owner = who === "dueno", guest = who === "invitado";
         assert.equal(user.is_guest, guest);
+        await pictures(page, owner ? "owner" : guest ? "guest" : "employee", mobile);
         if (!owner) {
           for (const path of ["/equipo/", "/api/admin/roles", "/api/admin/membership"])
             assert.equal((await page.request.get(path)).status(), 403, path);
           assert.equal(await page.locator('a[href="/equipo/"]').count(), 0);
         }
         if (guest) {
+          assert.equal(await page.locator("[data-ok-rail-open]:visible").count(), 0);
           assert.match(await page.locator("main").innerText(), /Clara Prado/);
           for (const path of ["/api/bff/v1/my-clients", "/api/bff/v1/my-tools"])
             assert.equal((await page.request.get(path)).status(), 403, path);
@@ -129,6 +144,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         }
         await open("/next/clientes/?cliente=" + client.id);
         assert.match(await page.locator("main").innerText(), /Referencia del cliente/);
+        await open("/next/noticias/");
         await open("/next/perfil/");
         await open("/next/herramientas/");
         await open("/m/cortes/");
@@ -137,6 +153,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         assert.match(await frame.locator("output").innerText(), /4\s*m/);
         if (owner) {
           await open("/equipo/");
+          await pictures(page, "admin", mobile);
           for (const tab of await page.getByRole("tab").all()) {
             await tab.click();
             assert.doesNotMatch(await page.getByRole("tabpanel").innerText(), absent);

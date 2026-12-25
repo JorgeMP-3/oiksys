@@ -6,6 +6,7 @@ export default {
     proposal: "Puedes proponer tu función y tu departamento. Los permisos los decide quien administra.",
     start: "Inicio",
     clientsHelp: "Clientes a los que tienes acceso.",
+    allClients: "Ver todos",
     activeClient: "Cliente activo", reference: "Referencia del cliente",
     directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
     guestSetting: "Si las personas invitadas pueden entrar. Con «no», ven «Tu acceso no está activo».",

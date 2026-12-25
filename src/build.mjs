@@ -164,6 +164,12 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), marcar(own, marca));
     else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
   }
+  if (!SERVICES.plane) {
+    // The legacy mobile dashboard reads projects. A home-screen icon must open the installed home page.
+    const path = join(outDir, "manifest.webmanifest"), manifest = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, JSON.stringify({ ...manifest, start_url: "./next/", short_name: site.installation.name,
+      description: site.installation.name }));
+  }
   await writeFile(join(outDir, "art.css"), (await Promise.all(artCss.map(f => readFile(join(root, "public/art", f), "utf8")))).join("\n"));
   await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));
   // Contract v1 of the shell for the modules: the bar already painted, with the visible name of this output.

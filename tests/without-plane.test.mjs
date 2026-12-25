@@ -9,6 +9,7 @@ import test from "node:test";
 import { tempDir } from "../test-support/tmp.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
+const { buildAll } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
@@ -50,6 +51,9 @@ async function configFor(t) {
 
 test("own login checks the directory, owner MFA, current classification and per-client permissions on every request", async t => {
   const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  // A production build served from dist/ must not ask the connector for a brand name.
+  await buildAll(join(config.dist, "published"));
+  config.dist = join(config.dist, "published");
   await map.firstOwner(issuer, "initial", owner);
   await assert.rejects(map.firstOwner(issuer, "other", randomUUID()), /directory_not_empty/);
   const worker = (await map.createUser(issuer, "joiner", owner)).id;
@@ -94,6 +98,13 @@ test("own login checks the directory, owner MFA, current classification and per-
   const admin = await login("initial"), employee = await login("joiner");
   const who = await session(admin);
   assert.deepEqual(who.installed, installed);
+  assert.equal((await (await get("/manifest.webmanifest", admin)).json()).start_url, "./next/");
+  const adminPage = await get("/equipo/", admin);
+  assert.equal(adminPage.status, 200);
+  assert.match(await adminPage.text(), /data-local/);
+  assert.equal((await get("/equipo/", employee)).status, 403);
+  assert.equal((await get("/api/admin/invitations", admin)).status, 404);
+  assert.equal(who.capabilities.invitations, false);
   assert.equal(who.user.is_owner, true);
   assert.equal((await session(employee)).user.is_guest, true);
   for (const path of ["/auth/login", "/api/webs", "/auth/plane/connect", "/auth/callback", "/api/sections/plan", "/api/bff/v1/my-pieces"])

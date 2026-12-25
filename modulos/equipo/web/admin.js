@@ -12,7 +12,7 @@ import { ACCESS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL
 
 const main = document.querySelector("[data-panel]");
 const local = main?.hasAttribute("data-local");
-const localSession = local ? (await import("/_frame/v1/page.js")).session : null;
+let localSession = null;
 // The frame's phone form of a table of figures (`phoneRows` of /_frame/v1/dom.js): on a phone each row is a block
 // and nothing scrolls sideways. The module does not depend on it: with a frame that has no such helper, or none at
 // all, the table stays a table that scrolls in its box.
@@ -976,4 +976,10 @@ async function personalTokens(parent, me) {
   }
   await load();
 }
-start();
+export function startLocalAdministration(session) {
+  if (!local || !session?.user?.can_manage_roles) return;
+  localSession = session;
+  return start();
+}
+
+if (!local) start();
