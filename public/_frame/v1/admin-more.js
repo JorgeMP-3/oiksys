@@ -7,7 +7,7 @@ import A from "./es-admin.js";
 import { adoptionOf, nameOf, settingChanges } from "./admin-model.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment } from "./work-dates.js";
-import { button, empty, loading, problemLine } from "./work-controls.js";
+import { button, empty, label, loading, problemLine } from "./work-controls.js";
 
 const r = A.record, s = A.settings;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, moment = (at) => longMoment(new Date(at).toISOString()), dayOf = (at) => new Intl.DateTimeFormat("sv-SE").format(new Date(at)), hour = (at) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
@@ -47,7 +47,7 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
   // ── The settings ──
   const value = (setting) => (Array.isArray(setting.value) ? A.first(setting.value.map(roleName), 3) || A.noneRoles : setting.value ? A.yes : A.no);
   const summary = (topic) => (topic.id === "guests" ? `${A.settingNames[topic.settings[0].key][0]}: ${value(topic.settings[0]).toLowerCase()}` : topic.id === "entry" ? `${A.settingNames["entrada.un_boton"][0]}: ${value(topic.settings[0]).toLowerCase()}` : topic.id === "jev" ? topic.settings.map((one) => `${A.settingNames[one.key][0]}: ${value(one).toLowerCase()}`).join(". ") : topic.settings.length ? value(topic.settings[0]) : s[topic.id][1]);
-  const topics = (row) => html`<ul class="ok-rows">${repeat(state().topics, (one) => one.id, (one) => row(one, html`<b>${s[one.id][0]}</b><span class="ok-client-next">${summary(one)}</span>`))}</ul>`;
+  const topics = (row) => html`<ul class="ok-rows">${repeat(state().topics, (one) => one.id, (one) => row(one, html`<b>${label(one.needs, s[one.id][0])}</b><span class="ok-client-next">${summary(one)}</span>`))}</ul>`;
 
   function settingForm(topic) {
     const key = `${topic.id} ${state().config.version}`, { form } = state(), set = (id, next) => { draft = { ...draft, [id]: next }; if (id === "jev.imagenes" && !next) draft["jev.fotogramas"] = false; form?.quiet ? admin.closeForm() : admin.filter(state().filter); };
@@ -92,6 +92,6 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
     const all = state().people.filter((one) => one.guest);
     return html`<section class="ok-block-of"><header><h3>${A.guests.who}</h3></header>${all.length ? html`<ul class="ok-todos">${all.map((one) => html`<li><span><b>${name(one)}</b></span></li>`)}</ul>` : quiet(A.guests.none)}</section>`;
   }
-  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests }[one.id]?.() ?? nothing}` });
+  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}</p>${one.needs ? html`<p class="ok-note"><b>${label(true, T.needs.title)}.</b> ${s.companyNeeds}</p>` : nothing}${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests }[one.id]?.() ?? nothing}` });
   return { record, topics, topic };
 }

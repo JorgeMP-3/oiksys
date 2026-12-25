@@ -2,6 +2,7 @@
    what a person's row and their permissions add. */
 .ok-work .ok-btn.is-grave { border-color: var(--ok-bad); background: var(--ok-bad); color: var(--ok-surface); font-weight: var(--ok-strong); }
 .ok-work .ok-btn.is-grave:hover { border-color: var(--ok-bad); background: color-mix(in srgb, var(--ok-bad) 88%, var(--ok-fg)); }
+.ok-work .adm-grave { color: var(--ok-bad); }
 .ok-work .is-admin h2.ok-group { font: var(--ok-strong) var(--ok-t-caption) / 1.3 var(--ok-font); }
 
 /* ── A row: who, their role, what they see and what is only theirs ──────── */
@@ -39,7 +40,9 @@
 .adm-people a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .adm-save { display: flex; }
 .adm-older { margin-inline: 0; }
-.ok-ask .adm-clients { max-height: 14.5rem; overflow-y: auto; }
+/* The buttons of a long question stay in sight, on a phone and on a computer. */
+.ok-ask:has(.adm-clients) .ok-ask-end { position: sticky; bottom: calc(-1.5rem - 1px); margin-inline: -0.25rem; padding: 0.75rem 0.25rem; background: var(--ok-raised); }
+.ok-work .ok-fill .ok-pick input[type="checkbox"] { flex: none; width: 1.125rem; min-width: 0; height: 1.125rem; min-height: 0; margin: 0; padding: 0; }
 .ok-work .ok-fill .ok-pick:has(small) { padding-block: 0.5rem; }
 .ok-work .ok-fill .ok-pick small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-panel .ok-fill .ok-pick small { display: block; }
@@ -51,6 +54,7 @@
   .adm-people { margin-block: -0.75rem; }
 }
 @media (max-width: 44.99rem) {
+  .ok-ask:has(.adm-clients) .ok-ask-end { bottom: calc(-1rem - env(safe-area-inset-bottom)); }
   /* Where there is nothing to press at the foot, the bar of the application stays. */
   .ok-work[data-ok-open][data-ok-current="administration"]:not(:has(.ok-panel[data-do])) .ok-bar { display: block; }
 }

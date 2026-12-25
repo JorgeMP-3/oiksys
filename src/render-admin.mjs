@@ -6,9 +6,10 @@ import { INSTALLATION } from "./installation.mjs";
 import { workDocument } from "./render-layout.mjs";
 
 const VIEWS = [["people", "?"], ["roles", "?ver=puestos"], ["record", "?ver=registro"], ["settings", "?ver=ajustes"]];
-export function adminPage({ matrix, ...options }) {
+/** @param {object} o  `company`: the address of the page where a company makes OikSys its own, when it is built. */
+export function adminPage({ matrix, company = "", ...options }) {
   // The applications of this company that have a page. The others only show when somebody already has a permission.
   const installed = ["clientes", ...matrix.sections.filter((section) => section.status === "module").map((section) => APP_OF[section.id]).filter(Boolean), ...(options.site.mcpUrl ? ["mcp"] : [])];
   return workDocument({ ...options, current: "administration", title: A.title, script: "/_frame/v1/admin.js", styles: ["/_frame/v1/admin.css"], action: { id: "invite", label: A.invite },
-    views: VIEWS.map(([id, href]) => ({ id, label: A.views[id], href })), main: `<div class="ok-app-root" data-ok-admin data-issuer="${INSTALLATION.loginIssuer}" data-installed="${installed.join(" ")}"></div>` });
+    views: VIEWS.map(([id, href]) => ({ id, label: A.views[id], href })), main: `<div class="ok-app-root" data-ok-admin data-issuer="${INSTALLATION.loginIssuer}" data-installed="${installed.join(" ")}" data-company="${company}"></div>` });
 }

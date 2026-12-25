@@ -29,7 +29,7 @@ export function createAdmin({ read, send, address, me, where }) {
   function derive(answers) {
     const permits = permitsOf(answers.permits, { local, installed: where.installed }), body = (id) => answers[id] ?? null;
     const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local }), config = body("config"), known = clientsOf(body("clients"));
-    return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access: body("access"), config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: state.has.tokens !== "absent", local, agents: state.agentsPage }) };
+    return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access: body("access"), config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));
@@ -85,11 +85,11 @@ export function createAdmin({ read, send, address, me, where }) {
   // ── The form that is open, and doing what it says ──
   function ask(action, input = {}) { set({ form: { action, ...input, problem: null, saving: false, request: uuid() }, done: null }); }
   const change = (input) => set({ form: { ...state.form, ...input, problem: null } });
-  /** A permission starts from what there is now, so what is ticked is what the person has. */
+  /** Changing starts from what there is now. Giving starts from nothing: only what somebody ticks is given. */
   function pick(thing, { target = state.form.target, give = state.form?.give ?? false, actions: fixed } = {}) {
     const own = thingOf(state.permits, thing), actions = own ? fixed ?? [own.actions[0]] : [], value = own ? valueOf(state.permits, target, own, actions[0]).value : [];
     const scope = value === "*" ? "all" : value.length || give ? (own?.byClient ? "some" : "all") : "none";
-    const input = { target, give, thing, actions, scope, clients: value === "*" ? [] : value };
+    const input = { target, give, thing, actions, scope, clients: give || value === "*" ? [] : value };
     state.form?.action === "permit" ? change(input) : ask("permit", input);
   }
   async function save() {
