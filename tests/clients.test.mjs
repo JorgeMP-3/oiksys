@@ -199,7 +199,7 @@ test("migration 9 is applied on a database at the previous version, with data, a
   await db.run("INSERT INTO identities (user_id, name, is_guest) VALUES ($1, 'Ana', false)", [ADMIN]);
   const tables = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1";
   const before = (await db.query(tables)).map(row => row.table_name);
-  const dump = async () => JSON.stringify([await db.query("SELECT * FROM settings"), await db.query("SELECT * FROM identities")]);
+  const dump = async () => JSON.stringify([await db.query("SELECT * FROM settings"), await db.query("SELECT user_id, name, is_guest FROM identities")]);
   const rows = await dump();
 
   assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]);

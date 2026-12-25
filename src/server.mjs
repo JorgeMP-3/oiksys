@@ -216,7 +216,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const eventos = new EventosStore(db, permisos, now);
   const eventosService = createEventosService({ store: eventos, eventos: config.eventos ?? null,
     isProxy: config.identity?.isInternalRequest ?? null, now });
-  const webs = new Webs(db, config.websDir ?? "/srv/nexo/webs", now);
+  // Who made a Webs token, as they are now: active, of the team and with the section open.
+  const webs = new Webs(db, config.websDir ?? "/srv/nexo/webs", now, async (id, q) => {
+    if ((await permisos.person(id, q))?.member_type !== "team") return null;
+    const [seen] = await q.query("SELECT plane_role, plane_projects FROM identities WHERE user_id=$1", [id]);
+    const person = { id, is_guest: false, plane_role: seen?.plane_role ?? null, projects: JSON.parse(seen?.plane_projects ?? "[]").map(project => ({ id: project })),
+      ...await roles.effective({ id, is_guest: false }, q) };
+    return roles.canSee(person, "webs") ? person : null;
+  });
   // Tools of the team in /m/<name>/: with config.herramientas (OIKSYS_BFF_HERRAMIENTAS=1). The BFF only reads the
   // directory mounted read-only; publishing or going back does not deploy it again. The permission for each tool is
   // PermisosStore.puedeUsarHerramienta(personaId, toolId).

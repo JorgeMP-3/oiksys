@@ -110,7 +110,7 @@ They serve the portal's own pages, so they are not offered to tools or agents.
 | `POST /api/sections/studio/format-approvals` | **Team**, the section Estudio, and a sign-in that included that permission in Plane | `bff-oauth` |
 | `GET /api/inicio/avisos` | **Team**, the section Inicio, and for each notice the permission on its client, read at that moment | `events-bff` |
 | `/api/webs/…` | **Section**, and the rules of [Webs](contracts/nexo-webs-v1.md): who reads, creates, publishes and decides. A web of a client is only seen by who is in its project in Plane, and by the owner | `webs`, `installation-roles` |
-| `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web | `webs` |
+| `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web, while whoever made it may publish. What depends on Plane is what it said on their last visit | `webs` |
 | `POST /api/herramientas/v1/{nombre}/acciones/…` | **Tool**, asked in the preview and again before applying it. Only the session that saw the preview can confirm it | `tools`, `team-actions` |
 | `GET /api/profile`, `PUT /api/profile`, `DELETE /api/profile` | The person of the session, guests included | `profile-http` |
 | `/m/{nombre}/` | **Tool** for its page and documents. Its styles and code are public, like those of the portal | `tools` |

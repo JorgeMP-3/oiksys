@@ -22,9 +22,12 @@ export class RoleStore {
     return this.effectiveRole(identity, row?.role, await this.setting("administran.roles", DEFAULT_ADMIN_ROLES, handle));
   }
   async seen(identity, localGuest = undefined) {
-    const row = [identity.id, identity.display_name ?? "", Boolean(identity.is_guest)];
-    const upsert = `INSERT INTO identities VALUES ($1, $2, $3)
-      ON CONFLICT (user_id) DO UPDATE SET name=excluded.name, is_guest=excluded.is_guest`;
+    // Plane's last answer: what arrives later without the person's session (a Webs token) has nobody to ask it.
+    const row = [identity.id, identity.display_name ?? "", Boolean(identity.is_guest), identity.plane_role ?? null,
+      JSON.stringify((identity.projects ?? []).map(project => project.id))];
+    const upsert = `INSERT INTO identities (user_id, name, is_guest, plane_role, plane_projects) VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (user_id) DO UPDATE SET name=excluded.name, is_guest=excluded.is_guest,
+        plane_role=excluded.plane_role, plane_projects=excluded.plane_projects`;
     // Whoever first signs in as a guest does not keep what was seeded in advance (#328): with no row in identities,
     // their exceptions could only come from the seeding, and if one day they became team they would revive without
     // anybody giving them. They are withdrawn through permisos (the same lock, audit and version as a PUT): either the
