@@ -112,10 +112,10 @@ export async function read(url, { timeout = 15_000 } = {}) {
   return response.json();
 }
 
-// A line icon from the shared set (/_frame/v1/icons.js). Its shapes are the build's own markup (src/rail.mjs),
+// A line icon from the shared set (/_frame/v1/icons.js). Its shapes are the build's own markup (src/icons.mjs),
 // never data from an API, so they are parsed as SVG; an unknown name draws nothing.
-export function icon(shapes) {
-  const svg = el("svg", { class: "ok-ic", viewBox: "0 0 24 24", "aria-hidden": "true" });
+export function icon(shapes, look = "") {
+  const svg = el("svg", { class: ("ok-ic " + look).trim(), viewBox: "0 0 24 24", "aria-hidden": "true" });
   if (typeof shapes === "string") svg.innerHTML = shapes;
   return svg;
 }

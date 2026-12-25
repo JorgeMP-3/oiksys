@@ -45,7 +45,7 @@ def access_context(value, *, approve=False):
 @router.get('/.well-known/oauth-protected-resource/nexo')
 async def metadata():
     return {'resource': nexo_profile.resource_url(), 'authorization_servers': [tokens.issuer()],
-            'scopes_supported': nexo_profile.supported_scopes(), 'bearer_methods_supported': ['header'], 'resource_name': await branding.product_name()}
+            'scopes_supported': nexo_profile.supported_scopes(), 'bearer_methods_supported': ['header'], 'resource_name': branding.NAME}
 
 
 @router.get('/nexo/me')

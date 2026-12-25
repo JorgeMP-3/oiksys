@@ -19,7 +19,7 @@ const plane = (title, next = null) => ({ schema_version: "nexo-recepcion.v1", to
 
 test("Por clasificar in a page: the module, or Plane's tray with 403 or 404", async (t) => {
   const dist = await tempDir(t, "frame-inbox-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   async function opened() {
     const copy = await tempDir(t, "frame-inbox-");

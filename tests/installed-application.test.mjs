@@ -102,7 +102,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
     assert.ok(installedModules().reserved.has(name));
   }
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "example" });
-  const f = await bff(t, { construir: true, newFrame: true, frameDefault: true, views: true, signer });
+  const f = await bff(t, { construir: true, views: true, signer });
   const { db, permisosStore: store } = f.server;
   const { APP_OF } = await import("../public/_frame/v1/menu-model.js");
   for (const name of Object.keys(APP_OF)) assert.equal(availableName(name), false, "Menu alias " + name);

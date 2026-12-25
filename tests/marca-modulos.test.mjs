@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import vm from "node:vm";
-import { marcar } from "../src/marca.mjs";
+import { withNames } from "../src/product-name.mjs";
 
 const repo = new URL("..", import.meta.url).pathname;
 const ATRIBUTO = "data-oiksys-marca";
@@ -35,12 +35,12 @@ function dom() {
   return { Text, El, queue };
 }
 
-async function page(root, { queue }, nombre = "OikSys") {
+async function page(root, { queue }) {
   let observed;
   const context = { document: { documentElement: root }, MutationObserver: class { constructor(fn) { observed = fn; } observe() {} } };
   context.window = context;
-  // As each output of the build publishes it.
-  vm.runInNewContext(marcar(await readFile(join(repo, "public/_shell/v1/marca.js"), "utf8"), nombre), context);
+  // As the build publishes it.
+  vm.runInNewContext(withNames(await readFile(join(repo, "public/_shell/v1/marca.js"), "utf8")), context);
   const flush = () => { for (let i = 0; queue.length; i++) { assert.ok(i < 20, "las mutaciones no terminan"); observed(queue.splice(0)); } };
   flush();
   return { flush, marcar: context.window.oiksysMarcar };
@@ -68,14 +68,6 @@ test("marca.js pone el nombre solo en las plantillas, nunca en los datos del mó
   const writes = span.writes;
   span.setAttribute(ATRIBUTO, "{marca}"); p.flush();
   assert.equal(span.writes, writes, "sin cambios no se escribe");
-});
-
-test("marca.js lleva el nombre de su salida: Nexo en dist/nexo", async () => {
-  const d = dom(), el = new d.El({ [ATRIBUTO]: "Empresa Ejemplo {MARCA}" }), dato = new d.El({}, [new d.Text("{marca}")]);
-  const p = await page(new d.El({}, [el, dato]), d, "Nexo");
-  assert.equal(el.textContent, "Empresa Ejemplo NEXO");
-  assert.equal(dato.textContent, "{marca}");
-  assert.equal(p.marcar("{marca} y Plane"), "Nexo y Plane");
 });
 
 test("Equipo pone el nombre en la plantilla antes que los datos, y sin marca.js no se rompe", async () => {

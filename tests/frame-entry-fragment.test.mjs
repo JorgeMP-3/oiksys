@@ -12,7 +12,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 
 test("the sign-in returns to the page of the section that the old link asked for; a next asked for on purpose wins", async (t) => {
   const dist = await tempDir(t, "frame-entry-fragment-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   // The entry page opened at `address` (search and fragment); `own`: what /auth/metodos answers.
   async function entry({ search = "", hash = "" }, own = true) {

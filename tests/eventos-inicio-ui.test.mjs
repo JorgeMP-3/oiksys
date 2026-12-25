@@ -1,4 +1,4 @@
-// The block «Avisos de tus clientes» of Inicio (oiksys-app#672), with a browser: a synthetic Eventos delivers to the
+// The block «Avisos de tus clientes» of Inicio , with a browser: a synthetic Eventos delivers to the
 // real BFF, and each person sees only the clients they may read. Off, the block does not appear and nobody asks for it.
 // BFF, roles, permissions and register are real; Plane, identities and work sections are synthetic.
 import { test } from "node:test";
@@ -89,9 +89,8 @@ async function setup(t, eventos) {
       if (response) await route.fulfill(response); else await route.abort("failed");
     });
     const page = await context.newPage(); page.setDefaultTimeout(30_000); page.on("pageerror", error => errors.push(error.message));
-    await page.goto(PUBLIC_ORIGIN + "/");
-    await page.locator("[data-view=home]").waitFor({ state: "visible" });
-    await page.locator("[data-home-notices]:not([aria-busy])").waitFor();
+    await page.goto(PUBLIC_ORIGIN + "/next/");
+    await page.locator("[data-ok-notices][aria-busy=\"false\"]").waitFor({ state: "attached" });
     return { page, errors, avisos };
   }
   return { server, entregar, persona, inicio, norte, sur };
@@ -102,30 +101,29 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   const ana = await persona(P1), bea = await persona(P2);
   assert.deepEqual([await entregar(norte), await entregar(norte)], [200, 200]);
 
-  const vistaAna = await inicio(ana), bloque = vistaAna.page.locator("[data-home-eventos]");
+  const vistaAna = await inicio(ana), bloque = vistaAna.page.locator("[data-ok-client-notices]");
   await bloque.waitFor({ state: "visible" });
   assert.equal(await bloque.locator("h2").textContent(), "Avisos de tus clientes");
-  const enlaces = bloque.locator("a.nx-notif");
+  const enlaces = bloque.locator("a.ok-item-title");
   assert.equal(await enlaces.count(), 1, "agrupado: un cliente y un tipo");
   assert.equal(await enlaces.first().getAttribute("href"), "/crm/");
-  const texto = await enlaces.first().innerText();
+  const texto = await bloque.locator("li").first().innerText();
   assert.match(texto, /Concesionario Norte · Resultados del CRM actualizados \(2\)/);
   assert.match(texto, /En CRM · (Hoy|Ayer), \d{2}:\d{2}/);
   assert.doesNotMatch(texto, /Talleres del Sur/);
-  assert.equal(await bloque.locator("img").first().getAttribute("src").then(src => new URL(src, PUBLIC_ORIGIN).pathname), "/brand/apps/crm.svg");
   // A screenshot to review the design (outside the repository): EVENTOS_UI_CAPTURAS=<directory>.
   if (process.env.EVENTOS_UI_CAPTURAS) { await bloque.scrollIntoViewIfNeeded(); await vistaAna.page.screenshot({ path: join(process.env.EVENTOS_UI_CAPTURAS, "inicio-ana.png") }); }
   // On the phone, the same block, without going out of the screen.
   const movil = await inicio(ana, 390);
-  await movil.page.locator("[data-home-eventos]").waitFor({ state: "visible" });
+  await movil.page.locator("[data-ok-client-notices]").waitFor({ state: "visible" });
   assert.ok(await movil.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sin desbordar en 390 px");
   assert.deepEqual([...vistaAna.errors, ...movil.errors], []);
 
   const vistaBea = await inicio(bea);
   for (let i = 0; i < 50 && !vistaBea.avisos.length; i++) await vistaBea.page.waitForTimeout(100);
   await vistaBea.page.waitForTimeout(300);
-  assert.equal(await vistaBea.page.locator("[data-home-eventos]").isHidden(), true, "sin avisos, sin bloque");
-  assert.equal(await vistaBea.page.locator("[data-eventos-list] li").count(), 0);
+  assert.equal(await vistaBea.page.locator("[data-ok-client-notices]").isHidden(), true, "sin avisos, sin bloque");
+  assert.equal(await vistaBea.page.locator("[data-ok-client-notices-list] li").count(), 0);
   assert.deepEqual(vistaBea.avisos, ["/api/inicio/avisos"]);
   assert.deepEqual(vistaBea.errors, []);
 });
@@ -136,7 +134,7 @@ test("Inicio with Eventos off: the block does not exist for anybody and nothing 
   assert.equal(await entregar(norte), 404);
   const { page, errors, avisos } = await inicio(ana);
   await page.waitForTimeout(300);
-  assert.equal(await page.locator("[data-home-eventos]").isHidden(), true);
+  assert.equal(await page.locator("[data-ok-client-notices]").isHidden(), true);
   assert.deepEqual(avisos, [], "sin la capacidad en la sesión, el Inicio no pide los avisos");
   assert.deepEqual(errors, []);
 });

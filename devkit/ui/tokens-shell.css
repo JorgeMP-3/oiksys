@@ -107,5 +107,3 @@ body.ox {
   --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
   color-scheme: dark;
 }
-:root[data-background="warm"] body.ox { --ox-bg: var(--ox-bg-w); }
-:root[data-background="cool"] body.ox { --ox-bg: var(--ox-bg-c); }

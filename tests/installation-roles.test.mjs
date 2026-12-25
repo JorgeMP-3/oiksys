@@ -72,7 +72,7 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
   const rolesMatrix = structuredClone(MATRIX), row = rolesMatrix.roles.find(r => r.id === "paid");
   row.access.webs = "none";
   rolesMatrix.sections.find(s => s.id === "studio").status = "soon";
-  const f = await bff(t, { rolesMatrix, newFrame: true, construir: true });
+  const f = await bff(t, { rolesMatrix, construir: true });
   const denied = await f.sesion(ANA), member = await f.sesion(BEA);
   await f.server.db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
   const user = { role: "paid", is_guest: false };

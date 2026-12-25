@@ -1,6 +1,6 @@
 // OikSys frame v1 · what every page inside the frame shares: drawer, theme, who you are, sign-out and menu.
 // A page of the shell imports this and calls startFrame(); a page of a module gets it through mount.js.
-// The menu comes from the same session and role matrix as the v1 rail (menu-model.js). No inline code: CSP.
+// The menu comes from the session and the role matrix (menu-model.js). No inline code: CSP.
 import T from "./es.js";
 import ICONS from "./icons.js";
 import PAGES from "./pages.js";
@@ -11,10 +11,6 @@ import { el, icon, read } from "./dom.js";
 
 const t = T.frame, root = document.documentElement, $ = (selector) => document.querySelector(selector);
 const HOME = PAGES.home;
-// While both frames live side by side, this browser remembers that the person is using the new one, so the pages
-// of modules that still link the v1 shell show the new rail too (bridge.js). «Volver al de siempre» forgets it.
-export const FRAME_MARK = "ok:frame";
-const remember = (on) => { try { on ? localStorage.setItem(FRAME_MARK, "next") : localStorage.removeItem(FRAME_MARK); } catch { /* private mode */ } };
 let rail, scrim, opener, main, current;
 
 // The drawer (narrow screens): focus goes into it, the page behind is inert, Escape closes and focus returns.
@@ -64,7 +60,7 @@ function showSearch(session) {
 
 // Runs once the frame's markup is in the document: the build put it there, or mount.js just did.
 // `signal` takes back the listeners that outlive the rail (window, document, media query): the bridge aborts it
-// when the frame cannot start, so the v1 rail it falls back to is alone on the page.
+// when the frame cannot start.
 function wire(signal) {
   rail = $("#ok-rail"); scrim = $(".ok-scrim"); opener = $("[data-ok-rail-open]"); main = $(".ok-main");
   current = document.body.dataset.okCurrent ?? $("[data-ok-frame]")?.dataset.okCurrent ?? "";
@@ -73,7 +69,7 @@ function wire(signal) {
   matchMedia("(min-width: 60.0625rem)").addEventListener("change", (event) => { if (event.matches && rail.hasAttribute("data-open")) drawer(false, { focus: false }); }, { signal });
   opener.addEventListener("click", () => drawer(!rail.hasAttribute("data-open")));
   scrim.addEventListener("click", () => drawer(false));
-  // «Skip to content»: the focus goes to the page's <main>, whoever wrote it (the build, a module or the v1 shell).
+  // «Skip to content»: the focus goes to the page's <main>, whoever wrote it (the build or a module).
   rail.querySelector("[data-ok-skip]")?.addEventListener("click", (event) => {
     const target = document.querySelector("main");
     if (!target) return;
@@ -87,7 +83,6 @@ function wire(signal) {
   }, { signal });
 
   document.addEventListener("click", (event) => {
-    if (event.target.closest("[data-ok-back]")) return remember(false);
     const b = event.target.closest("[data-ok-theme-set],[data-ok-mode-set]");
     if (!b) return;
     globalThis.oiksysTheme?.set(b.dataset.okThemeSet ? { theme: b.dataset.okThemeSet } : { mode: b.dataset.okModeSet });
@@ -97,8 +92,21 @@ function wire(signal) {
   markTheme();
 }
 
+// A module is another application behind the same proxy. When its health does not answer (a 5xx, no network or more than
+// five seconds) its entry says so. Any other answer, a 404 included, is not being down. Each one is asked once on each page.
+const healthReads = new Map();
+function isDown(path) {
+  if (!healthReads.has(path)) healthReads.set(path, fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true));
+  return healthReads.get(path);
+}
+// The entry of this page: the one it names or, in a module or a tool that names none, the one its address starts with.
+const isCurrent = (item) => (current ? item.id === current : !item.out && !item.href.startsWith(HOME) && location.pathname.startsWith(item.href));
 // A link that leaves the portal (Plane) opens beside it, so the person does not lose their place.
-const link = (item) => el("li", {}, el("a", { href: item.href, "aria-current": item.id === current ? "page" : null, target: item.out ? "_blank" : null, rel: item.out ? "noopener" : null }, icon(ICONS[item.icon]), el("span", { text: item.label })));
+function link(item) {
+  const entry = el("a", { href: item.href, "aria-current": isCurrent(item) ? "page" : null, target: item.out ? "_blank" : null, rel: item.out ? "noopener" : null }, icon(ICONS[item.icon]), el("span", { text: item.label }));
+  if (item.health) isDown(item.health).then((down) => { if (down) entry.append(el("small", { class: "ok-badge", text: t.entryDown })); });
+  return el("li", {}, entry);
+}
 const list = (items, labelledby = null) => el("ul", { class: "ok-nav", "aria-labelledby": labelledby }, ...items.map(link));
 // An area of the menu: its title and its applications under it.
 function group(id, items, label = t.groups[id]) {
@@ -129,11 +137,6 @@ export const roles = () => (matrixRead ??= read("/roles.json").catch((error) => 
 let menuKnown;
 export const menuReady = new Promise((resolve) => { menuKnown = resolve; });
 
-// Once the usual addresses lead to the new frame, the BFF says so in the session (`frame_default: true`; absent
-// means no). The frame is then no preview: what speaks of «el de siempre» or leads to a v1 address, which would
-// only come back here, is not shown.
-const frameIsDefault = (session) => session.frame_default === true;
-
 // The person's view (oiksys-views.v1), read once per page and only when the session says Views are on
 // (`views: true`, as `search`): with them off no page asks for it. `on`: the read answered. Without them, or when the
 // read fails, the menu and Inicio are the frame's own.
@@ -147,7 +150,7 @@ export const toolPathsFor = async (active) => (toolsNeeded(active) ? (pathsRead 
 const withView = async (menu, active) => menuWithView(menu, active, await toolPathsFor(active));
 function drawMenu(menu) {
   const host = $("[data-ok-menu]");
-  // Help is the same five links as in the v1 rail, folded: they are looked up now and then, not every day.
+  // Help is folded: its links are looked up now and then, not every day.
   const help = el("details", { class: "ok-nav-more", open: menu.help.some((item) => item.id === current) }, el("summary", {}, icon(ICONS.guides), el("span", { id: "ok-g-help", text: t.groups.help })), list(menu.help, "ok-g-help"));
   host.replaceChildren(list(menu.top), ...menu.areas.flatMap((area) => group(area.id, area.items, area.label)), ...group("tools", menu.tools), help);
   host.removeAttribute("aria-busy");
@@ -183,14 +186,14 @@ export async function previewMenu(role) {
 const readable = (user) => (user.role || user.is_guest ? Promise.resolve(undefined)
   : read("/api/bff/v1/my-permissions", { timeout: 4_000 }).then(readableApps, () => undefined));
 
-// The menu fails alone: the rest of the frame keeps working, with a retry and a way to today's Inicio.
+// The menu fails alone: the rest of the frame keeps working, with a retry.
 async function loadMenu(session) {
   const host = $("[data-ok-menu]"), user = session.user, grants = readable(user);
   let matrix;
   try { matrix = await roles(); } catch {
     const retry = el("button", { class: "ok-btn is-sm", type: "button", text: t.retry });
     retry.addEventListener("click", () => loadMenu(session));
-    host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: t.menuDown }), retry, !frameIsDefault(session) && el("a", { class: "ok-link", href: "/", text: t.oldHome })));
+    host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: t.menuDown }), retry));
     return host.removeAttribute("aria-busy");
   }
   let tools = [];
@@ -219,10 +222,6 @@ export async function startFrame({ session: known, signal } = {}) {
   const user = session.user;
   // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
   if (user.is_guest) { location.replace("/"); return null; }
-  remember(true);
-  // What belongs to the time both frames live side by side (the preview line of the top bar, the way to today's
-  // preferences in Mi perfil) comes hidden in the markup, so the default state never flashes it.
-  if (!frameIsDefault(session)) for (const node of document.querySelectorAll("[data-ok-old]")) node.hidden = false;
   // What a page says only where something is on for this session (the written guide: the search box, Mi vista).
   for (const [name, on] of [["search", session.search === true], ["views", session.views === true]]) if (on) for (const node of document.querySelectorAll(`[data-ok-if="${name}"]`)) node.hidden = false;
   // Search is on only when the session says so (oiksys-busqueda.v1 is behind a flag of the BFF).
@@ -239,7 +238,7 @@ export async function startFrame({ session: known, signal } = {}) {
   const logout = $("[data-ok-logout]");
   logout?.addEventListener("click", async () => {
     const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": session.csrf_token } }).catch(() => null);
-    // The session may still be open: say so and leave the button to try again, as the v1 bar does.
+    // The session may still be open: say so and leave the button to try again.
     if (!signedOut(response)) return void (logout.textContent = t.logoutFailed);
     location.assign(HOME);
   });

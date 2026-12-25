@@ -81,12 +81,9 @@ def simulated_plane(monkeypatch, request):
     revoked=[]
     requests=[]
     entities={}
-    branding={'nombre': 'OikSys', 'status': 200}
     def respond(request):
         import json
         requests.append(request)
-        if request.url.path=='/api/oiksys/marca/':
-            return httpx.Response(branding['status'],json={'nombre':branding['nombre']})
         if request.url.path.startswith('/auth/mcp/'):
             assert request.headers['authorization']=='Bearer '+os.environ['PLANE_MCP_SERVICE_SECRET']
             data=json.loads(request.content)
@@ -132,8 +129,4 @@ def simulated_plane(monkeypatch, request):
             return httpx.Response(200,json=entities[path])
         return httpx.Response(200,json={'results':[v for k,v in entities.items() if k.startswith(path) and k.count('/')==path.count('/')+1], 'next_page_results':False})
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(respond))
-    # A fresh name, so tests with their own Plane transport never ask for it.
-    import time
-    from plane_mcp import branding as cached_name
-    cached_name._cached = (cached_name.DEFAULT, time.monotonic())
-    return {'pending':pending,'revoked':revoked,'requests':requests,'entities':entities,'branding':branding}
+    return {'pending':pending,'revoked':revoked,'requests':requests,'entities':entities}

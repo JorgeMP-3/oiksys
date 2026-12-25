@@ -1,5 +1,5 @@
 // OikSys frame v1 · Incidencias, without the DOM: what the page decides from the answers of the module `issues`
-// (/api/issues/*), with the rules of today's page (/incidencias.js). Names of projects come from the page's texts.
+// (/api/issues/*). Names of projects come from the page's texts.
 
 // The project of a repository as the team names it; an unknown one is the repository's own name.
 export const project = (repo, names = {}) => (Object.hasOwn(names, repo) ? names[repo] : String(repo ?? "").split("/")[1] ?? "");

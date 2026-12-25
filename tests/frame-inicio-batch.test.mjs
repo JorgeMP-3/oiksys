@@ -34,7 +34,7 @@ test("the batch as loose answers: an error is a failed client, an omitted one is
 
 test("Tus clientes in a page: one read with the batch; 404 and 405, client by client; 503, 401 and 403, the failure of the block", async (t) => {
   const dist = await tempDir(t, "frame-inicio-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   // Inicio's block on a page of its own: each page has its own copy of the script, as each page load has.
   async function opened() {

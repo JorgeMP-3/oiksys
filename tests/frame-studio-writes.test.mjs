@@ -1,4 +1,4 @@
-// Estudio › Piezas in the new frame (/next/estudio/, #946; the flow of a piece, #1236): its columns, its second
+// Estudio › Piezas in the new frame (/next/estudio/; the flow of a piece): its columns, its second
 // view and the one thing the page writes, approving formats in review.
 // The built scripts (pieces.js, with /format-approvals.js) run here on a small fake page, with no browser: what is
 // painted, what is asked, what is sent and what is left after the session ends are checked by executing them.
@@ -185,7 +185,7 @@ function pending() { let release; const promise = new Promise((resolve) => { rel
 const results = (body) => [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item) => ({ execution_id: item.execution_id, status: "approved", review_version: 1 })) }];
 
 test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones construidos", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   // The fake page has the hooks of the real one: if the built page loses one, this test must be looked at again.
   const built = await readFile(join(f.dist, "next/estudio/index.html"), "utf8");
   for (const hook of ['data-ok-dept="studio"', "data-ok-dept-filters", "data-ok-dept-scope", ...KEYS.flatMap((key) => [`data-ok-block="${key}"`, `data-ok-next="${key}"`]), "data-ok-block-content", "data-ok-count",
@@ -239,6 +239,38 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.match(sent.body.request_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.deepEqual(sent.body.items, [approval(1), approval(2)]);
     assert.deepEqual(page.alerts(), []);
+  });
+
+  await t.test("at most 20 at once, and each format says what happened to it", async (t) => {
+    const many = () => ({ ...studio(), to_review: Array.from({ length: 21 }, (_, i) => ({ what: "format", work_item: { name: `Formato ${i + 1}` }, approval: approval(i + 1) })) });
+    const mixed = (body) => [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item, i) => i
+      ? { execution_id: item.execution_id, status: "failed", error: { code: "author_cannot_approve", status: 403 } } : { execution_id: item.execution_id, status: "approved", review_version: 1 }) }];
+    const page = await openEstudio(t, f.dist, { approvals: true, lists: many, rows: 21, post: mixed });
+    const [button] = page.approveButtons(), [, confirm] = page.dialogs()[0].querySelectorAll("button"), choices = page.choices();
+    await page.choose(...Array.from({ length: 20 }, (_, i) => i + 1));
+    assert.equal(choices[20].disabled, true, "with 20 chosen, one more cannot be");
+    choices[0].checked = false;
+    await choices[0].fire("change");
+    assert.equal(choices[20].disabled, false);
+    await page.choose(21);
+    await button.fire("click");
+    await confirm.fire("click");
+    await page.until(() => /Aprobado · revisión 1/.test(page.content("review").textContent), "the results");
+    assert.equal(page.posts()[0].body.items.length, 20);
+    assert.match(page.content("review").textContent, /No puedes aprobar un formato de tu autoría\./);
+    assert.deepEqual([choices[0].disabled, choices[1].disabled, choices[1].checked], [false, true, false], "only what was not sent can be chosen again");
+  });
+
+  await t.test("an answer that does not say what happened is unknown: said so, and never sent again", async (t) => {
+    const page = await openEstudio(t, f.dist, { approvals: true, post: () => [503, { error: { code: "approval_unavailable" } }] });
+    const [button] = page.approveButtons(), [, confirm] = page.dialogs()[0].querySelectorAll("button");
+    await page.choose(1, 2);
+    await button.fire("click");
+    await confirm.fire("click");
+    await page.until(() => /Resultado desconocido/.test(page.content("review").textContent), "the unknown result");
+    await page.settle();
+    assert.equal(page.posts().length, 1);
+    assert.deepEqual(page.choices().map((input) => input.disabled), [true, true, false]);
   });
 
   await t.test("el POST responde 401: las listas se vacían, el aviso de sesión terminada sale una vez y ya no se envía nada", async (t) => {
@@ -372,7 +404,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual([rowsOf(page, "todo").length, page.paidReads], [6, [""]]);
   });
 
-  // The flow (#1236): each piece in its column, in order, with counts that are true and what a card says.
+  // The flow: each piece in its column, in order, with counts that are true and what a card says.
   const flowLists = (search) => {
     const more = search.includes("cursor_pending");
     return { schema_version: "nexo-estudio.v2", performance: [], next_cursor: { pending: more ? null : "p2", to_review: null },

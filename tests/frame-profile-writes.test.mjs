@@ -1,4 +1,4 @@
-// Mi perfil in the new frame (/next/perfil/, #947): the one thing the page writes, the person's access to the
+// Mi perfil in the new frame (/next/perfil/): the one thing the page writes, the person's access to the
 // WhatsApp agent. The built profile.js runs here on a small fake page, with no browser: what is sent, what is
 // said and what is left after the session ends are checked by executing it, not by reading it.
 import assert from "node:assert/strict";
@@ -121,7 +121,7 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
 function pending() { let release; const promise = new Promise((resolve) => { release = resolve; }); return { wait: () => promise, answer: (status, body) => release([status, body]) }; }
 
 test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando el guion construido", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   // The fake page has the hooks of the real one.
   const built = await readFile(join(f.dist, "next/perfil/index.html"), "utf8");
   for (const hook of ["data-ok-whatsapp hidden", "data-ok-logout", 'data-ok-current="perfil"', 'src="/_frame/v1/profile.js']) assert.ok(built.includes(hook), `la página construida ya no trae ${hook}`);
