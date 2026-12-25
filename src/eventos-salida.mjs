@@ -1,8 +1,10 @@
 // Output of the registry: the envelope is fixed with the version, in the same transaction.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { newClientId } from "./clientes.mjs";
+import { requireOutboxCheckpoint } from "./db.mjs";
 
 export async function emitirCliente(tx, cliente, acciones, actor, at) {
+  await requireOutboxCheckpoint(tx);
   const persona = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(actor);
   const sobre = { schema_version: "oiksys.eventos.v1", id: "ev_" + newClientId().slice(3),
     tipo: "oiksys.cliente.cambiado", version_tipo: 2, emisor: "oiksys", origen: "salida",
@@ -28,9 +30,11 @@ export async function leerSalida(db, desde, limite) {
   if (!Number.isInteger(limite) || limite < 1 || limite > 500) throw new Error("invalid_request");
   return db.tx(async tx => {
     await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-    const [poda] = await tx.query("SELECT txid::text, seq FROM eventos_salida_poda");
-    let [id, seq] = desde === null ? (poda ? [BigInt(poda.txid), BigInt(poda.seq)] : [0n, 0n]) : decode(desde);
-    if (poda && (id < BigInt(poda.txid) || (id === BigInt(poda.txid) && seq < BigInt(poda.seq)))) throw new Error("cursor_expired");
+    const poda = await requireOutboxCheckpoint(tx);
+    let [id, seq] = desde === null ? [BigInt(poda.txid), BigInt(poda.seq)] : decode(desde);
+    if (id < BigInt(poda.txid) || (id === BigInt(poda.txid) && seq < BigInt(poda.seq))) throw new Error("cursor_expired");
+    // Issued cursors are below xmin. After a restore they can reach or exceed the new snapshot's xmax.
+    if (id >= BigInt(poda.upper_txid)) throw new Error("cursor_expired");
     // Qualify the column so ORDER BY uses xid8, not the text returned for the cursor.
     const rows = await tx.query("SELECT txid::text, seq, sobre FROM eventos_salida WHERE (txid,seq) > ($1::text::xid8,$2::bigint) AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY eventos_salida.txid,seq LIMIT $3", [String(id), String(seq), limite + 1]);
     const mas = rows.length > limite, page = rows.slice(0, limite);
@@ -53,10 +57,11 @@ export async function leerSalida(db, desde, limite) {
 export async function podarSalida(db) {
   return db.tx(async tx => {
     await tx.query("LOCK TABLE eventos_salida_poda IN EXCLUSIVE MODE");
+    await requireOutboxCheckpoint(tx);
     const [last] = await tx.query("SELECT txid::text, seq FROM eventos_salida WHERE creado_en < now() - interval '30 days' AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY eventos_salida.txid DESC, seq DESC LIMIT 1");
     if (!last) return;
     await tx.run("DELETE FROM eventos_salida WHERE (txid,seq) <= ($1::text::xid8,$2::bigint)", [last.txid, last.seq]);
-    await tx.run("INSERT INTO eventos_salida_poda (unica,txid,seq) VALUES (true,$1::text::xid8,$2) ON CONFLICT (unica) DO UPDATE SET txid=excluded.txid,seq=excluded.seq", [last.txid, last.seq]);
+    await tx.run("UPDATE eventos_salida_poda SET txid=$1::text::xid8, seq=$2", [last.txid, last.seq]);
   });
 }
 export function createSalidaService({ db, config, isProxy }) {
