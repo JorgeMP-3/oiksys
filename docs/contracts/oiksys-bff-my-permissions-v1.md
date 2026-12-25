@@ -1,7 +1,7 @@
 # My permissions: `oiksys.bff-my-permissions.v1`
 
-`GET /api/bff/v1/my-permissions` is capability `bff.my-permissions@1`. It is an own read (`acceso: propio` in
-[`oiksys-capacidades.v1`](oiksys-capacidades-v1.md)) and needs no permission of an app.
+`GET /api/bff/v1/my-permissions` is capability `bff.my-permissions@1`. It is a **self-read** (`acceso: propio` in
+`oiksys-capacidades.v1` §3, decided on #749). It needs no app permission.
 It returns the caller's effective grants under
 [`oiksys.permisos.v1`](oiksys-permisos-v1.md), so a tool can show or hide things. Each API still checks its own permission
 on every request: this read grants nothing.

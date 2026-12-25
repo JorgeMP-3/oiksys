@@ -1,8 +1,9 @@
 # My clients: `oiksys.bff-my-clients.v1`
 
 `GET /api/bff/v1/my-clients` is capability `bff.my-clients@1`: the clients the signed-in person of the team may see,
-for the list of «Clientes» and the page of one client.
-[`GET /api/bff/v1/clientes`](oiksys-bff-clientes-v1.md) lists only those whose ads they may read.
+for the list of «Clientes» and the page of one client in the new frame
+(decided on 12-11; oiksys-app#948). It is the
+`clients.visible` of the interface plan. `GET /api/bff/v1/clientes` (`oiksys.bff-clientes.v1`, Ads only) does not change.
 
 ```json
 {"schema_version": "oiksys.bff-my-clients.v1",
@@ -46,3 +47,13 @@ for the list of «Clientes» and the page of one client.
   `anuncios · leer`, `crm · leer`) fails it gives 503, never a guessed or partial list.
   With the client registry off it answers as `GET /api/bff/v1/clientes` does. `Cache-Control: private, no-store`.
 - Within v1, fields are only added; consumers ignore the ones they do not know.
+
+## How it is checked
+
+- Two people with different grants get different lists; a client appears for a person through each rule alone
+  (only Ads, only CRM, only the Plane project, or only the local directory) and for nobody without one.
+- An inactive client is never listed. A client whose project the caller is not a member of has `plane_project_id: null`
+  even when the panel grants them Ads or CRM for it.
+- Guest 403; anonymous 401; `?x=1` 400; a failing registry or permission store 503.
+- The route is in the BFF's OpenAPI (`tests/openapi-bff.test.mjs`) and in
+  `docs/capability-authorization.md`.
