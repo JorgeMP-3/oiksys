@@ -20,10 +20,19 @@ const ALLOWED = {
 
 // What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
 const PENDING = [
-  "deploy/", "devkit/", "example/", "mcp/", "modulos/", "public/", "src/",
+  "devkit/", "example/", "mcp/",
+  // Shared byte for byte with the copies that «Anuncios» and the CRM keep, whose tests compare them: all change at once.
+  "modulos/eventos/",
+  // Open in another branch: the proposal of the interface.
+  "public/_frame/",
   // Open in other branches: the proposal of the interface and the corner of the brand.
   "test-support/frame-muestra/", "test-support/herramientas.mjs", "tests/frame-incidencias.test.mjs",
 ];
+// Files whose name is an address: pages, tools and installed modules ask for them by it. Their content is looked at.
+const SERVED = new Set([
+  "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
+  ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
+]);
 // Not ours, or made by a program.
 const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
 
@@ -33,7 +42,8 @@ const files = (await readdir(root, { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile() && isCode(entry.name))
   .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, "/"))
   .filter((file) => !SKIPPED.test(file)).sort();
-const read = async (file) => review(file, await readFile(path.join(root, file), "utf8"), allowed);
+const read = async (file) => review(file, await readFile(path.join(root, file), "utf8"), allowed)
+  .filter((found) => !(SERVED.has(file) && found.includes(" file in Spanish ")));
 const isPending = (file) => PENDING.some((start) => file.startsWith(start));
 
 test("the code that is not on the pending list is in English and points at no issue of the previous repository", async () => {
@@ -49,6 +59,16 @@ test("every entry of the pending list still has something to translate", async (
     t.diagnostic(`${start} ${left.length} left`);
     assert.notEqual(left.length, 0, `${start} is done: take it off the pending list`);
   }
+});
+
+test("the description of the API is in English and points at no issue of the previous repository", async () => {
+  const wrong = [];
+  JSON.parse(await readFile(path.join(root, "openapi/bff.v1.json"), "utf8"), (key, value) => {
+    if (!["title", "summary", "description", "x-oiksys-sin-capacidad"].includes(key) || typeof value !== "string") return value;
+    if (spanishText(value).length || oldIssue(value)) wrong.push(value);
+    return value;
+  });
+  assert.deepEqual(wrong, []);
 });
 
 test("a sentence is told by its words, not by one name of a contract or one word of both languages", () => {
