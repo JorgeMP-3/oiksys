@@ -9,7 +9,7 @@ export default {
     notice: "Aviso", unchanged: "Esta pantalla aún no ha cambiado.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
   titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda" },
-  retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", loading: "Cargando…", more: "Más acciones",
+  retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", written: "Habías escrito:", loading: "Cargando…", more: "Más acciones",
   home: {
     views: { mine: "Te toca", arrived: "Avisos", later: "Más tarde" },
     groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", others: "Espera a otra persona" }, byYou: "Hecha por ti",
@@ -36,7 +36,7 @@ export default {
     backOn: (day) => `Vuelve ${day}`, choose: ["Elige algo de la lista", "Se abre aquí, sin perder tu sitio."],
     older: "Ver conversaciones más antiguas", allInPlane: "Ver todos en Plane", seen: "Vistos",
     gone: (who) => `Esto ya no está pendiente. ${who ? `El último cambio es de ${who}.` : "Puede que alguien lo haya resuelto."}`,
-    draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", written: "Habías escrito:", sinceDay: (day) => `desde ${day}`,
+    draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
     preview: "Vista previa", noPreview: "Plane no ha dejado ver la pieza.",
     when: { tomorrow: "Mañana", monday: "El lunes", week: "En una semana", other: "Elegir día" }, otherDay: "¿Hasta qué día?",
@@ -75,7 +75,7 @@ export default {
       renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
       repeated: (name) => `Ya hay uno que se llama «${name}».`, repeatedArchived: (name) => `Hay uno archivado que se llama «${name}».`, another: "Crear otro igual",
       archive: (name) => `¿Archivar ${name}?`, archiveHas: (n) => `Tiene ${plural(n, "pendiente", "pendientes")}, que ${n === 1 ? "deja" : "dejan"} de verse con él. `, archiveAbout: "Sale de las listas. No se borra nada: se recupera en «Ver archivados»." },
-    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: "Archivado", recover: "Recuperado", notRecovered: "Sigue archivado", todo: "Pendiente guardado", link: "Enlace copiado", notCopied: "No se ha podido copiar. El enlace es" },
+    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: "Archivado", recover: "Recuperado", notRecovered: "Sigue archivado", todo: "Pendiente guardado", link: "Enlace copiado", notCopied: "No se ha podido copiar. El enlace es", unsure: "Sin confirmar" },
   },
   todo: {
     new: "Nuevo pendiente", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: "Ninguno", save: "Guardar pendiente",

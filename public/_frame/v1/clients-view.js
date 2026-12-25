@@ -11,7 +11,7 @@ import { addressOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText } from "./work-actions.js";
 import { namedDay, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, kept, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
 
 const t = T.clients, a = T.actions;
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -91,7 +91,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   function list() {
     const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
     if (all.kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
-    if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied : t.down, all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start }))}</section>`;
+    if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied : t.down, html`${kept(clients.draftOf())}${all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start })}`)}</section>`;
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${all.clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
       ${all.missing ? html`<p class="ok-list-note">${t.missing[all.missing]}</p>` : nothing}
@@ -119,16 +119,16 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     const state = clients.state();
     const add = async (event) => {
       event.preventDefault();
-      const field = event.currentTarget.querySelector("input"), text = ui.text.trim();
+      const field = event.currentTarget.querySelector("input"), text = ui.text.trim(), { id } = clients.client();
       if (text) {
         const problem = await clients.add(text, me);
         // The second Enter of two: the first one is on its way, and says how it went.
-        if (problem?.kind === "busy") return;
+        if (problem?.kind === "twice") return;
+        // Another client is open, or this one is no longer of this person.
+        if (clients.client()?.id !== id) return;
         ui.problem = problem;
-        // The client is no longer of this person: what was written stays in this tab, and nothing else does.
-        if (!clients.client()) return;
         // What was written meanwhile is another one, and stays.
-        if (!problem && ui.text.trim() === text) clients.draft(ui.text = "");
+        if (!problem && ui.text.trim() === text) ui.text = "";
         draw();
       }
       field.focus();
@@ -206,12 +206,12 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
-    const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind !== "loading", open = one && side ? one.id : null, opened = open !== seen.open;
+    const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind === "ready", open = one && side ? one.id : null, opened = open !== seen.open;
     if (opened) Object.assign(ui, { text: open ? clients.draftOf() : "", problem: null });
     if (!state.form && question) { question.close(); question = null; }
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
-      ${keyed(open, !side ? nothing : one ? page(one) : all.kind === "ready" ? html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>` : nothing)}
+      ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, html`${kept(clients.draftOf())}${button({ label: t.list, click: () => clients.open(null) })}`)}</article>`)}
       ${doneLine({ done, name: done && (t.did[done.action] ?? a.did[done.action]), undo: (done?.undo || done?.todo) && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     const rows = clients.waiting() ?? 0;

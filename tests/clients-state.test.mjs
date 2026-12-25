@@ -4,13 +4,14 @@ import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [] } = {}) {
+function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
-  const asked = [], sent = [], history = [];
+  const asked = [], sent = [], history = [], kept = new Map();
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), beside: {},
-    reads: { clients: async () => ({ clients: list, missing: null }), figures: async () => new Map(), todos: async () => [], registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
-    send: async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; },
+    drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
+    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: async () => new Map(), todos: async () => [], registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
+    send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
 }
@@ -151,6 +152,63 @@ test("whoever loses a client while it is open is left with nothing of it", async
   list([{ id: ID(2), name: "Dos", plane: null }]);
   assert.equal((await clients.add("Medir", "me")).kind, "denied");
   assert.deepEqual([clients.client(), clients.state().list.clients.map((one) => one.name)], [null, ["Dos"]]);
+});
+
+test("a no that cannot be checked leaves nothing of the client on screen, and what was written can still be copied", async () => {
+  for (const [status, kind] of [[403, "denied"], [503, "down"]]) {
+    const { clients, list } = setup({ search: "?cliente=" + ID(1), answers: [{ status: 403, body: {} }] });
+    await clients.start();
+    clients.draft("Medir");
+    list(Object.assign(new Error(), { status }));
+    assert.equal((await clients.add("Medir", "me")).kind, "denied");
+    assert.deepEqual([clients.state().list, clients.client(), clients.answer("ads"), clients.draftOf()], [{ kind, clients: [] }, null, null, "Medir"]);
+    list([{ id: ID(1), name: "Uno", plane: "p1" }]);
+    await clients.start();
+    assert.equal(clients.client().name, "Uno", "and it comes back when it can be read");
+  }
+});
+
+test("the draft that goes is the one of the client it was saved for", async () => {
+  const waits = [], { clients } = setup({ search: "?cliente=" + ID(1), send: () => new Promise((resolve) => waits.push(resolve)) });
+  await clients.start();
+  clients.draft("Medir");
+  const adding = clients.add("Medir", "me");
+  assert.equal((await clients.add("Medir", "me")).kind, "twice");
+  clients.open(ID(2));
+  clients.draft("Medir");
+  assert.equal((await clients.add("Medir", "me")).kind, "busy", "another client's is another one");
+  waits.shift()({ status: 201, body: { item: { id: "d1", title: "Medir" } } });
+  assert.equal(await adding, null);
+  assert.equal(clients.draftOf(), "Medir");
+  clients.open(ID(1));
+  assert.equal(clients.draftOf(), "");
+});
+
+test("a form that was cancelled sends nothing more, and does not touch the next one", async () => {
+  const reading = [], waits = [], registry = { then: (yes) => reading.push(() => yes([])) };
+  const { clients, sent } = setup({ registry, send: async (url, body) => { sent.push(body); return new Promise((resolve) => waits.push(resolve)); } });
+  await clients.start();
+  await clients.ask("create");
+  clients.type("Tres");
+  const first = clients.save();
+  await tick();
+  clients.closeForm();
+  await clients.ask("create");
+  clients.type("Cuatro");
+  reading.shift()();
+  await first;
+  assert.deepEqual([sent, clients.state().form.name, clients.state().form.saving], [[], "Cuatro", false]);
+  // Cancelled when it had already gone: it was created, it is said, and the next form stays.
+  const second = clients.save();
+  await tick();
+  reading.shift()();
+  await tick();
+  clients.closeForm();
+  await clients.ask("create");
+  clients.type("Cinco");
+  waits.shift()({ status: 201, body: { id: ID(4), name: "Cuatro", version: 1 } });
+  await second;
+  assert.deepEqual([clients.state().form.name, clients.state().done.title, clients.state().chosen.kind], ["Cinco", "Cuatro", "list"]);
 });
 
 test("when the version cannot be read, it says so and can be read again; nothing is sent without it", async () => {
