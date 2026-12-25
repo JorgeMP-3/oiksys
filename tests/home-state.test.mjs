@@ -8,6 +8,7 @@ import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
 const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
+const turn = () => new Promise((done) => { setTimeout(done); });
 async function setup({ answers = [], sources = {}, search = "", send, ...more } = {}) {
   let query = search;
   const sent = [], kept = new Map();
@@ -143,15 +144,42 @@ test("what is said of something already resolved is asked again on coming back, 
     for (const lost of [async () => null, async () => { throw no(403); }, async () => { throw no(404); }]) assert.deepEqual(await said(sure, lost), unnamed, "it may not be seen any more");
     assert.deepEqual(await said(sure, async () => { throw no(503); }), sure ? unnamed : kept, "nobody answers");
   }
-  // The answer that was on its way when they left does not come in after.
-  const waits = [], { home } = await setup({ search: "?abre=todos:d7", outcome: () => new Promise((done) => { waits.push(done); }) });
+  // The answer that was on its way when they left counts for nothing, whether it comes in before the second one or after.
+  for (const sure of [false, true]) for (const order of [[0, 1], [1, 0]]) {
+    const waits = [], { home } = await setup({ search: "?abre=todos:d7", outcome: () => new Promise((done) => { waits.push(done); }) });
+    const reading = home.fresh(sure);
+    await turn();
+    for (const one of order) { waits[one](one ? null : known); await turn(); }
+    await reading;
+    assert.deepEqual(home.state().gone, unnamed, `${sure} ${order}`);
+  }
+});
+
+test("after more than a minute away, what was still on its way does not bring back what was taken from them", async () => {
+  // «Ver más antiguas» and a button that nobody had answered yet: the phone cuts them, or they are answered on coming back.
+  for (const ends of ["answered", "cut"]) {
+    let taken = false, wait;
+    const later = () => new Promise((done, fail) => { wait = () => (ends === "cut" ? fail(new TypeError("cut")) : done(Object.assign(items("Uno", "Dos", "Tres").slice(2), { next: null }))); });
+    const { home, rows } = await setup({ sources: { todos: async (from) => (taken ? [] : from ? later() : Object.assign(items("Uno", "Dos"), { next: "2" })) } });
+    home.load("todos", true);
+    await turn();
+    taken = true;
+    const reading = home.fresh(true);
+    await turn();
+    wait();
+    await reading;
+    await turn();
+    assert.deepEqual(rows(), [], `older ones, ${ends}`);
+  }
+  let taken = false, answer;
+  const { home, rows } = await setup({ sources: { todos: async () => (taken ? [] : items("Uno", "Dos")) }, send: () => new Promise((_, fail) => { answer = fail; }) });
+  home.act("done", "todos:d1");
+  taken = true;
   const reading = home.fresh(true);
-  await new Promise((done) => { setTimeout(done); });
-  waits[1](null);
+  await turn();
+  answer(new TypeError("cut"));
   await reading;
-  waits[0](known);
-  await new Promise((done) => { setTimeout(done); });
-  assert.deepEqual(home.state().gone, unnamed);
+  assert.deepEqual(rows(), [], "a button");
 });
 
 test("after more than a minute away what was just done is not named any more, and what was not saved still is", async () => {

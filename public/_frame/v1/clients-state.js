@@ -2,7 +2,7 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { copyOf, perform, problemOf, todoMaker, undoOf } from "./work-actions.js";
+import { copyOf, onTheWay, perform, problemOf, todoMaker, undoOf } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -17,6 +17,7 @@ const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [o.drafts]
  */
 export function createClients({ reads, blocks, send, address, beside = {}, drafts }) {
+  const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map(), make = todoMaker(send, drafts);
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: beside.figures ? "loading" : "absent", of: new Map() }, todos: { kind: beside.todos ? "loading" : "absent", rows: [] }, later: new Map(), archived: null,
@@ -29,7 +30,13 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   // ── The list ──
   /** With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. */
   async function readList(sure = false) {
-    try { set({ list: { kind: "ready", ...await reads.clients() } }); return true; } catch (error) {
+    const still = last("list");
+    try {
+      const found = await reads.clients();
+      if (still()) set({ list: { kind: "ready", ...found } });
+      return true;
+    } catch (error) {
+      if (!sure && !still()) return true;
       const kind = listFailure(error);
       if (sure || kind === "denied" || state.list.kind !== "ready") {
         answers.clear();
@@ -39,16 +46,16 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     }
   }
   // Only the last one that was asked for counts: what was read before something was saved does not cover it.
-  let asked = 0;
   async function readTodos(failed = {}) {
-    const run = ++asked, change = await reads.todos().then((rows) => ({ todos: { kind: "ready", rows } }), () => failed);
-    if (run === asked) set(change);
+    const still = last("todos"), change = await reads.todos().then((rows) => ({ todos: { kind: "ready", rows } }), () => failed);
+    if (still()) set(change);
   }
   async function readBeside() {
+    const still = last("beside");
     await Promise.all([
-      beside.figures && reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
+      beside.figures && reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
       beside.todos && readTodos({ todos: { kind: "absent", rows: [] } }),
-      beside.later && reads.later().then((later) => set({ later }), () => {}),
+      beside.later && reads.later().then((later) => still() && set({ later }), () => {}),
     ]);
   }
   async function start() {
@@ -65,6 +72,8 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     return looking ??= (async () => { while (more) { more = false; await look(); } })().finally(() => { looking = null; strict = false; });
   }
   async function look() {
+    // What was asked for before they left, or done, is answered first: it would put back what this is about to take away.
+    if (strict) await ended();
     if (state.list.kind !== "ready") return start();
     if (!await readList(strict)) return;
     // The name in what was just done is of a minute ago. What was not saved is their own, and is still said.
@@ -179,7 +188,8 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   // ── What was archived, and its way back ──
   async function readArchived() {
     if (!state.archived) set({ archived: { kind: "loading", rows: [] } });
-    set({ archived: await reads.registry().then((all) => ({ kind: "ready", rows: all.filter((one) => one.state === "archived") }), () => ({ kind: "down", rows: [] })) });
+    const still = last("archived"), archived = await reads.registry().then((all) => ({ kind: "ready", rows: all.filter((one) => one.state === "archived") }), () => ({ kind: "down", rows: [] }));
+    if (state.archived && still()) set({ archived });
   }
   async function recover({ id, name, version }) {
     if (state.busy.has(id)) return;
@@ -276,14 +286,14 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   const back = (row) => { const until = state.later.get(row.key); return until > today() ? { ...row, until } : row; };
 
   return {
-    start, fresh, open, choosePeriod, filter, ask, again: seeNow, save, finish, edit: (row, change) => change_("edit", row, change), remove: (row) => change_("delete", row), add, client, recover, people: reads.people,
+    start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), finish: track(finish), edit: track((row, change) => change_("edit", row, change)), remove: track((row) => change_("delete", row)), add: track(add), client, recover: track(recover), people: reads.people,
     draft: (text) => drafts?.set(`todo:${client()?.id}`, text || null), /** What was half written for the client of the address, also when it is not of this person any more. */
     draftOf: () => draftOf(state.chosen.id),
-    archived: (on) => (on ? readArchived() : set({ archived: null })),
+    archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
     /** How many to-dos the open client has, of everybody; null while nobody knows. */
     waiting: () => { const one = client(), answer = one && answers.get(keyOf(one, "todos")); return answer?.kind === "ready" ? answer.rows.length : answer?.kind === "empty" ? 0 : null; },
     type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), tell: (action, title) => set({ done: { action, title } }),
-    undo: () => (state.done?.todo ? unfinish() : undo()),
+    undo: track(() => (state.done?.todo ? unfinish() : undo())),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
     retry: (id) => readBlock(client(), id),

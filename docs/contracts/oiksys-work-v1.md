@@ -188,6 +188,8 @@ link to it. It is new and only the example answers it: the page asks when `can` 
 moment out. It asks for the same permission as the list the row was in. What still waits, does not exist or this person may
 not see gives the same 404, and the page only says that it no longer waits. It is asked again each time somebody comes back
 to the tab, like the lists.
+After more than a minute away, what was still on its way ends before anything is read again: an answer of before never puts
+back what this person has lost. Of two answers to the same question, only the one asked for last counts.
 
 `GET /api/work/v1/people` gives the team members who can receive work.
 
