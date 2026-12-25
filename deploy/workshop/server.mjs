@@ -1,10 +1,11 @@
-// A local demo. Only the identity provider and the initial directory are simulated.
+// A local demo. The portal owns the directory, permissions and sessions. Work stays in memory.
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { demoTransport, listenDemo, respond } from "../demo.mjs";
+import { renderWork, workRoutes } from "../work-routes.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
 import { ClientRegistry } from "../../src/clientes.mjs";
@@ -37,12 +38,13 @@ async function directory(db) {
   await db.run("INSERT INTO role_assignments VALUES ($1, 'carpentry', $2, 0)", [ANA, OWNER]);
   const clients = new ClientRegistry(db);
   const first = await clients.create(OWNER, { name: "Librería Papel de Río" }, async () => true);
-  await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
-  await clients.create(OWNER, { name: "Hostal Las Balconadas" }, async () => true);
+  const second = await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
+  const third = await clients.create(OWNER, { name: "Hostal Las Balconadas" }, async () => true);
   for (const [role, scope] of [["admin", "*"], ["carpentry", [first.id]]]) {
     await db.run("INSERT INTO permisos_rol VALUES ($1,'clientes','leer',$2,$3,0)", [role, JSON.stringify(scope), OWNER]);
     await db.run("INSERT INTO permisos_herramientas_rol SELECT $1,id,true,$2,0 FROM tool_registry WHERE name='cortes'", [role, OWNER]);
   }
+  return [first, second, third];
 }
 
 async function publishTool(root) {
@@ -54,35 +56,38 @@ async function publishTool(root) {
     "assets/cuts-CmMe1234.css": await file("style.css") });
 }
 
-export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
-  const root = await tempDir(t, "workshop-"), dist = join(root, "portal"), dir = join(root, "tools");
-  await build(dist, { marca: "OikSys" });
+  const root = await tempDir(t, "workshop-"), dist = built ?? join(root, "portal"), dir = join(root, "tools");
+  if (!built) await build(dist, { marca: "OikSys" });
   const db = await testDb(t);
   attachToolFixtures(t, dir, db);
   await publishTool(dir);
-  await directory(db);
+  const clients = await directory(db);
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    newFrame: true, frameDefault: true, herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
-  }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
+    newFrame: true, frameDefault: true, buscador: true, herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
+  }, { db, renderFrame: renderWork("workshop"), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const base = "http://127.0.0.1:" + server.address().port;
-  const { enter, forward } = demoTransport("oiksys-workshop", async person => {
+  const transport = demoTransport("oiksys-workshop", async person => {
     const { id, name } = person;
     const subject = Object.keys(people).find(key => people[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true })).cookie;
   });
+  const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
+  const work = workRoutes({ company: "workshop", server, base, transport, clients, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
-    if (await enter(req, res, url, { signIn: true, plane: false, person: people.dueno }, people)) return;
-    const { upstream, headers } = await forward(req, base);
+    if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
+    if (await work(req, res, url)) return;
+    const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);
 }

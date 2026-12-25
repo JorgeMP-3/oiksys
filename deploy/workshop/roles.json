@@ -9,8 +9,8 @@
     { "id": "administration", "label": "Administración", "icon": "administration", "group": "departments", "status": "module", "href": "/equipo/" }
   ],
   "roles": [
-    { "id": "admin", "label": "Encargada", "access": { "home": "full", "administration": "full" } },
-    { "id": "carpentry", "label": "Carpintería", "access": { "home": "full", "administration": "none" } },
+    { "id": "admin", "label": "Encargada", "menu": ["home", "clients", "tool:cortes"], "access": { "home": "full", "administration": "full" } },
+    { "id": "carpentry", "label": "Carpintería", "menu": ["home", "clients", "tool:cortes"], "access": { "home": "full", "administration": "none" } },
     { "id": "client", "label": "Invitado", "access": { "home": "none", "administration": "none" } }
   ]
 }

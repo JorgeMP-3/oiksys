@@ -174,7 +174,7 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 |---|---|---|
 | `sources` | `tasks`, `pieces`, `reception`, `signals`, `notifications`, `agents` | `todos` |
 | `can` | By role: `approve` for who approves, `clients` for who administers, `later` for all | `todos`, `later`; `clients` for the manager |
-| `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it | `todos`, `tool:lista-de-cortes` |
+| `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
 
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.

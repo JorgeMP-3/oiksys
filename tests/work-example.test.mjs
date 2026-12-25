@@ -1,13 +1,9 @@
+import { account, examplePages } from "../test-support/work-pages.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { startExample } from "../deploy/example/server.mjs";
-import { tempDir } from "../test-support/tmp.mjs";
 import { CLIENT_ID } from "../src/clientes.mjs";
-import { homePage } from "../src/render-layout.mjs";
-import { SITE } from "../src/installation.mjs";
 
 const registry = "/api/admin/client-registry", list = "/api/bff/v1/my-clients", work = "/api/work/v1";
 const studio = "/api/sections/studio", tasks = "/api/sections/plan";
@@ -22,38 +18,8 @@ const order = {
   sin: ["Inicio", "Resultados", "Anuncios", "Piezas", "Resumen", "Webs"],
 };
 
-async function account(address, role) {
-  const cookies = new Map();
-  let csrf;
-  async function request(path, body, method = body === undefined ? "GET" : "POST") {
-    const response = await fetch(address + path, { method, redirect: "manual", headers: {
-      cookie: [...cookies.values()].join("; "), ...(csrf && { "x-csrf-token": csrf }), "content-type": "application/json",
-    }, body: JSON.stringify(body) });
-    for (const set of response.headers.getSetCookie()) cookies.set(set.split("=")[0], set.split(";")[0]);
-    return response;
-  }
-  async function json(path, body, status = 200, method) {
-    const response = await request(path, body, method);
-    assert.equal(response.status, status, path);
-    return response.json();
-  }
-  const login = await request("/next/?rol=" + role);
-  assert.equal(login.status, 302);
-  assert.equal(login.headers.get("location"), "/next/");
-  const session = await json("/auth/session");
-  csrf = session.csrf_token;
-  return { request, json, session, page: async () => {
-    const response = await request("/next/");
-    assert.equal(response.headers.get("cache-control"), "private, no-store");
-    const html = await response.text();
-    return { html, data: JSON.parse(/id="ok-data">([^<]+)</.exec(html)[1]) };
-  } };
-}
-
 test("agency sessions, registry, work, restricted previews and browser-specific failures", { timeout: 120000 }, async t => {
-  const dist = await tempDir(t, "agency-");
-  await mkdir(join(dist, "next"));
-  await writeFile(join(dist, "next/index.html"), homePage({ site: SITE, lockup: "" }));
+  const dist = await examplePages(t);
   const demo = await startExample({ port: 0, dist });
   t.after(demo.close);
   const accounts = {}, users = new Set();
