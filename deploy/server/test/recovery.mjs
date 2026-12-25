@@ -1,7 +1,7 @@
 // Destructive drill for a disposable --lab installation only. Run from accounts.mjs.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, renameSync, writeFileSync, statSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, mkdtempSync, renameSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 const state = "/var/lib/oiksys";
@@ -57,9 +57,15 @@ export async function rehearse(check) {
   run(cli, "rollback");
   await verify("rolled-back");
 
-  writeFileSync(source + "/deploy/server/bootstrap.mjs", "process.exit(1);\n");
+  // Change only a throwaway copy of a migration. The rejection must reach the operator.
+  const migrations = source + "/src/migraciones/";
+  const first = readdirSync(migrations).find(file => /^1_.*\.sql$/.test(file));
+  assert.ok(first);
+  appendFileSync(migrations + first, "\nSELECT 1;\n");
   commit();
-  assert.throws(() => run(source + "/deploy/server/oiksys", "update"));
+  const rejected = spawnSync(source + "/deploy/server/oiksys", ["update"], { cwd: scratch, encoding: "utf8" });
+  assert.equal(rejected.status, 1);
+  assert.ok(rejected.stderr.includes(first) && rejected.stderr.includes("Restaura el archivo original"));
   await verify("failed-update");
   console.log("Private lab backup and original retained under", scratch);
 }

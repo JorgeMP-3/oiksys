@@ -2,12 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import text from './es.json' with { type: 'json' };
 import { loadConfig } from './src/config.mjs';
-import { connect, migrate } from './src/db.mjs';
+import { connect, migrate, MigrationHistoryError } from './src/db.mjs';
 import { IdentityMap } from './src/auth-oidc/identity-map.mjs';
 
-const config = await loadConfig();
-const db = connect(config.database);
+let db;
 try {
+  const config = await loadConfig();
+  db = connect(config.database);
   await migrate(db);
   const [id] = config.ownerIds;
   const issuer = config.oidc.client.issuer;
@@ -23,8 +24,8 @@ try {
     await new IdentityMap({ db }).firstOwner(issuer, subject, id);
   }
 } catch (error) {
-  console.error('Portal setup failed:', error.code ?? error.name);
+  console.error('Portal setup failed:', error instanceof MigrationHistoryError ? error.message : error.code ?? error.name);
   process.exitCode = 1;
 } finally {
-  await db.close();
+  await db?.close();
 }
