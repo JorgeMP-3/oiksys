@@ -20,7 +20,7 @@ import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
-import { packagedCatalogue } from "../../src/capacidades.mjs";
+import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";

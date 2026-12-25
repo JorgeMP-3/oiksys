@@ -76,7 +76,7 @@ export async function rehearse(check) {
   await verify("rolled-back");
 
   // Change only a throwaway copy of a migration. The rejection must reach the operator.
-  const migrations = source + "/src/migraciones/";
+  const migrations = source + "/src/migrations/";
   const first = readdirSync(migrations).find(file => /^1_.*\.sql$/.test(file));
   assert.ok(first);
   appendFileSync(migrations + first, "\nSELECT 1;\n");

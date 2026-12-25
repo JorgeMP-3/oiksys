@@ -6,7 +6,7 @@ import { IncomingMessage, request as httpRequest } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createBffServer } from '../src/server.mjs';
 import { ViewsStore, forgetPerson } from '../src/views.mjs';
-import { AccessStore } from '../src/acceso.mjs';
+import { AccessStore } from '../src/access.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 

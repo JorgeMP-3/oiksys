@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { myPermissions } from '../src/my-permissions.mjs';
-import { APPS } from '../src/permisos.mjs';
+import { APPS } from '../src/permissions.mjs';
 
 test('my permissions only exposes scopes and uses a single snapshot', async () => {
   const tx = {}, id = 'persona-privada', client = 'cl_00000000000000000000000001';

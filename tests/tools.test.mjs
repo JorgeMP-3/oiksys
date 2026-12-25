@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
 import { mkdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage } from "../src/herramientas.mjs";
+import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage } from "../src/tools.mjs";
 import { peticion, crearRele } from "../public/herramientas/rele.js";
 import { loadToolsConfig } from "../src/config.mjs";
 import { CSP } from "../src/serve.mjs";

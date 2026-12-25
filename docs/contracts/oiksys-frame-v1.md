@@ -211,7 +211,7 @@ on beside the previous one, are not read any more: an installation that still ha
   (the redirect of `/` keeps it), and signing in would lose it. `entry.js` reads it: the way back it gives the
   sign-in routes is that section's page (`pageOfFragment`, the same rule Inicio uses with a session). A `next` in the
   address comes first; an unknown fragment or `#home` leads to Inicio.
-- **The emergency link** (`src/auth-oidc/emergencia.mjs`). `/#emergencia=<43 characters>` carries a code of one use.
+- **The emergency link** (`src/auth-oidc/emergency.mjs`). `/#emergencia=<43 characters>` carries a code of one use.
   `entry.js` takes it out of the address and the history before anything else and sends it only in the body of
   `POST /auth/callback` (`{ emergency }`); with a session it goes to Inicio, and otherwise one of two notices says that
   the link is not valid or that it could not be completed.

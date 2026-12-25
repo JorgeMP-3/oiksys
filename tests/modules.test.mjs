@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { APPS, ACTIONS, APP_ACTIONS } from "../src/permisos.mjs";
+import { APPS, ACTIONS, APP_ACTIONS } from "../src/permissions.mjs";
 import { AGENT_APPS, MODULE_PAGES, MODULE_PATHS, CLIENT_MODULES } from "../src/modules.mjs";
 import { IDENTITY_MODULES } from "../src/identity/jwt.mjs";
-import { RESERVADOS } from "../src/herramientas.mjs";
+import { RESERVADOS } from "../src/tools.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
 import { ViewsStore } from "../src/views.mjs";
 

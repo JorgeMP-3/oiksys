@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { availableCapabilities, readCatalogue, packagedCatalogue } from '../src/capacidades.mjs';
-import { readBoxCatalogue, boxConfig } from '../src/herramientas.mjs';
+import { availableCapabilities, readCatalogue, packagedCatalogue } from '../src/capabilities.mjs';
+import { readBoxCatalogue, boxConfig } from '../src/tools.mjs';
 import { peticion } from '../public/herramientas/rele.js';
 import { createBffServer } from '../src/server.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
-import { tokenHash } from '../src/permisos.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
+import { tokenHash } from '../src/permissions.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 

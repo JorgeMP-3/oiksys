@@ -1,5 +1,5 @@
 // Search adapters query their owners on every request; they never build an index.
-import { mayUse } from './herramientas.mjs';
+import { mayUse } from './tools.mjs';
 import { SERVICES } from './installation.mjs';
 import { myClients } from './my-clients.mjs';
 

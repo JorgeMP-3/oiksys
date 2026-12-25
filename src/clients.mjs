@@ -2,7 +2,7 @@
 // 26 of Crockford's base32, opaque and never reused) and zero or one current link to a Plane project, versioned and
 // with history. The modules read it through the internal listener; whoever administers edits it.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { emitClient } from "./eventos-salida.mjs";
+import { emitClient } from "./events-outbox.mjs";
 
 export const SCHEMA = "oiksys.client-registry.v1", LINKS_SCHEMA = "oiksys.client-registry.links.v1";
 export const CLIENT_ID = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
@@ -147,7 +147,7 @@ export class ClientRegistry {
     });
   }
 
-  // First load (src/sembrar-clientes.mjs): idempotent by Plane project. With a project already linked it creates
+  // First load (src/seed-clients.mjs): idempotent by Plane project. With a project already linked it creates
   // nothing, and warns if the name differs. `apply: false` does everything and undoes it at the end.
   async seed(entries, { actor = "sembrar-clientes", apply = false } = {}) {
     if (!Array.isArray(entries) || !entries.length) throw invalid();

@@ -5,7 +5,7 @@ import { IdentityMap } from "./identity-map.mjs";
 import { SessionStore, randomToken, tokenHash } from "../session-store.mjs";
 import { UUID, RoleStore } from "../roles.mjs";
 import { INSTALLATION } from "../installation.mjs";
-import { SettingsStore } from "../ajustes.mjs";
+import { SettingsStore } from "../settings.mjs";
 import { Membership } from "../membership.mjs";
 
 // The command reads the same live classification as redemption. It must never switch the portal's current mode.
@@ -202,7 +202,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const issuing = process.argv.length === 3 && UUID.test(first ?? "");
   if (process.argv.length === 3 && first === "pending") process.exitCode = await operate(pending);
   else if (!issuing && !(process.argv.length === 4 && Object.hasOwn(actions, first) && REFERENCE.test(second ?? ""))) {
-    console.error("uso: node src/auth-oidc/emergencia.mjs <id-de-admin>\n     node src/auth-oidc/emergencia.mjs status|close|revoke <emg_…>\n     node src/auth-oidc/emergencia.mjs pending");
+    console.error("uso: node src/auth-oidc/emergency.mjs <id-de-admin>\n     node src/auth-oidc/emergency.mjs status|close|revoke <emg_…>\n     node src/auth-oidc/emergency.mjs pending");
     process.exitCode = 2;
   } else if (issuing) {
     const { loadConfig } = await import("../config.mjs");

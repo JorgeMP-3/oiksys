@@ -1,5 +1,5 @@
 import { UUID } from './roles.mjs';
-import { IamGateError } from './auth-oidc/puerta-altas.mjs';
+import { IamGateError } from './auth-oidc/iam-gate.mjs';
 
 const MAX_ATTEMPTS = 5;
 // Longer than the IAM client's 15 s deadline, so a live claim is never taken twice.

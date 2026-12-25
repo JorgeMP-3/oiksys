@@ -1,4 +1,4 @@
-import { DEFAULT_ADMIN_ROLES } from './ajustes.mjs';
+import { DEFAULT_ADMIN_ROLES } from './settings.mjs';
 import { effectiveRole } from './roles.mjs';
 
 export async function administrators(db, membership, roles) {

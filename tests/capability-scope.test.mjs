@@ -23,8 +23,8 @@ import { once } from 'node:events';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createBffServer } from '../src/server.mjs';
-import { ClientRegistry, parseRegistryServices } from '../src/clientes.mjs';
-import { parseServices, tokenHash } from '../src/permisos.mjs';
+import { ClientRegistry, parseRegistryServices } from '../src/clients.mjs';
+import { parseServices, tokenHash } from '../src/permissions.mjs';
 import { OidcClient } from '../src/auth-oidc/client.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
 import { attachToolFixtures, manifiesto, publicar } from '../test-support/herramientas.mjs';
@@ -489,13 +489,13 @@ test('panel decision: a Plane project UUID never widens a grant (another client\
 // Rule of the system: `cl_…` identifies a client, never a Plane project UUID. The permissions still accept such a UUID
 // (docs/capability-authorization.md, «What these checks do not cover»).
 finding('panel decision: a Plane project UUID is not accepted as the client of a cl_ grant',
-  'comprobar accepts the Plane project UUID of a linked client and answers permitido:true for a grant on its cl_ (check in src/permisos.mjs, clientAllowed in src/clientes.mjs)',
+  'comprobar accepts the Plane project UUID of a linked client and answers permitido:true for a grant on its cl_ (check in src/permissions.mjs, clientAllowed in src/clients.mjs)',
   async () => {
     const response = await f.service(TOKENS.anuncios, 'GET', '/internal/permisos/v1/comprobar' + query({ persona: ANA, app: 'anuncios', accion: 'leer', cliente: P1 }));
     assert.ok(response.status === 400 || (await response.json()).permitido === false, 'a Plane project UUID is refused or denied');
   });
 finding('panel decision: a Plane project UUID of no client is denied, also with "*"',
-  'with a "*" grant, comprobar answers permitido:true for any well-formed UUID that is no client at all (canonical and clientAllowed in src/clientes.mjs)',
+  'with a "*" grant, comprobar answers permitido:true for any well-formed UUID that is no client at all (canonical and clientAllowed in src/clients.mjs)',
   async () => {
     const response = await f.service(TOKENS.anuncios, 'GET', '/internal/permisos/v1/comprobar' + query({ persona: CAROL, app: 'anuncios', accion: 'leer', cliente: ORPHAN_PROJECT }));
     assert.ok(response.status === 400 || (await response.json()).permitido === false, 'an orphan UUID is refused or denied');

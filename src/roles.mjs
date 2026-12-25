@@ -1,5 +1,5 @@
 // Display roles; they never change the token or the memberships of Plane.
-import { DEFAULT_ADMIN_ROLES } from "./ajustes.mjs";
+import { DEFAULT_ADMIN_ROLES } from "./settings.mjs";
 import { forgetPerson } from "./views.mjs";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_ADMIN_ROLES) {
@@ -8,7 +8,7 @@ export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_A
   return { role, is_owner: owner, can_manage_roles: owner || adminRoles.includes(role) };
 }
 export class RoleStore {
-  // settings: the settings of the platform (src/ajustes.mjs). Who administers comes from there (#205).
+  // settings: the settings of the platform (src/settings.mjs). Who administers comes from there (#205).
   constructor(db, matrix, ownerIds, now = Date.now, settings = null) {
     if (!Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Lista fija de propietarios inválida");
     this.db = db; this.matrix = matrix; this.owners = new Set(ownerIds); this.now = now; this.settings = settings;
@@ -43,7 +43,7 @@ export class RoleStore {
     const effectiveIdentity = localGuest === undefined ? identity : { ...identity, is_guest: localGuest, local_membership: true };
     return { ...effectiveIdentity, ...await this.effective(effectiveIdentity) };
   }
-  // levels: the access of the role given by the database (src/acceso.mjs); without it, the installation matrix.
+  // levels: the access of the role given by the database (src/access.mjs); without it, the installation matrix.
   canSee(identity, section, levels = null) {
     if (!this.matrix.sections.some(item => item.id === section && item.status !== "soon")) return false;
     if (!identity.role) return ["home", "results", "studio", "paid", "webs"].includes(section) && !identity.is_guest;

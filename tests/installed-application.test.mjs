@@ -92,7 +92,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const { installedModules } = await import("../devkit/installation.mjs");
   const { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { loadInstallation } = await import("../src/installation-roles.mjs");
-  const { reportPage } = await import("../src/csp-informes.mjs");
+  const { reportPage } = await import("../src/csp-reports.mjs");
   const { parsePermisos } = await import("../modulos/equipo/web/admin-model.js");
   const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
   assert.equal(reportPage("/citas/una-persona"), "/citas/");
@@ -179,7 +179,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
     import assert from "node:assert/strict";
     import { APPS, RESERVED_NAMES, ROUTES, IDENTITY_MODULES } from "./src/modules.mjs";
     import { loadIdentityConfig } from "./src/identity/config.mjs";
-    import { parseServices } from "./src/permisos.mjs";
+    import { parseServices } from "./src/permissions.mjs";
     assert.equal(APPS.some(m => m.id === "cita"), false);
     assert.equal(RESERVED_NAMES.has("citas"), false);
     assert.equal(Object.hasOwn(IDENTITY_MODULES, "cita"), false);

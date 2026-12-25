@@ -1,10 +1,10 @@
-// Links of the own login (#153), read-only: node src/auth-oidc/vinculos.mjs ver [<id>], inside the BFF's container.
+// Links of the own login (#153), read-only: node src/auth-oidc/identity-links.mjs ver [<id>], inside the BFF's container.
 // Giving, withdrawing or deactivating goes through POST /api/admin/identities with an administrator's session: so the
 // audit keeps the person who did it, verified by their session, and not a UUID that anybody could type (#217).
 import { pathToFileURL } from "node:url";
 import { IdentityMap } from "./identity-map.mjs";
 
-export const USAGE = `uso: node src/auth-oidc/vinculos.mjs ver [<id>]
+export const USAGE = `uso: node src/auth-oidc/identity-links.mjs ver [<id>]
   personas, vínculos y Plane, en solo lectura. Para cambiarlos: POST /api/admin/identities con sesión de admin.`;
 
 export async function run(argv, { db }) {

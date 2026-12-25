@@ -11,7 +11,7 @@ import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
 import { UUID as UUID_PATTERN } from "./roles.mjs";
-import { APPS, ACTIONS, APP_ACTIONS } from "./permisos.mjs";
+import { APPS, ACTIONS, APP_ACTIONS } from "./permissions.mjs";
 
 export const TOOL_NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 export { RESERVADOS };

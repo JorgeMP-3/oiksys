@@ -1,4 +1,4 @@
-import { IamGateError } from "./auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "./auth-oidc/iam-gate.mjs";
 import { UUID } from "./roles.mjs";
 
 // Every caller keeps bff.ajustes until it finishes: so a delayed demotion does not undo a promotion.

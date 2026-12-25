@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateManifest, boxConfig } from '../src/herramientas.mjs';
+import { validateManifest, boxConfig } from '../src/tools.mjs';
 import { loadToolsConfig } from '../src/config.mjs';
 import { peticion, crearRele } from '../public/herramientas/rele.js';
 import { manifiesto } from '../test-support/herramientas.mjs';
@@ -44,7 +44,7 @@ test('a tool with an API of its own is visible only with the flag and the verifi
   const { testDb } = await import('../test-support/pg.mjs');
   const { publicar } = await import('../test-support/herramientas.mjs');
   const { ToolRegistry, bundleDigest } = await import('../src/tool-registry.mjs');
-  const { PublishedTools } = await import('../src/herramientas.mjs');
+  const { PublishedTools } = await import('../src/tools.mjs');
   const root = await tempDir(t, 'b2-registry-'), db = await testDb(t);
   await mkdir(join(root, 'tools'));
   const toolDir = await publicar(join(root, 'tools'), base);

@@ -1,6 +1,6 @@
 import { chmod, lstat, mkdir, realpath, rename, rmdir, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { TOOL_NAME, PublishedTools } from "../../src/herramientas.mjs";
+import { TOOL_NAME, PublishedTools } from "../../src/tools.mjs";
 import { UUID } from "../../src/roles.mjs";
 import { ToolRegistry, bundleDigest } from "../../src/tool-registry.mjs";
 import { checkArea, withBundle } from "./bundle.mjs";

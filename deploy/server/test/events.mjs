@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import { loadConfig } from "./src/config.mjs";
 import { connect } from "./src/db.mjs";
-import { ClientRegistry } from "./src/clientes.mjs";
-import { readOutbox } from "./src/eventos-salida.mjs";
+import { ClientRegistry } from "./src/clients.mjs";
+import { readOutbox } from "./src/events-outbox.mjs";
 
 const config = await loadConfig();
 assert.ok(config.eventsOutbox);

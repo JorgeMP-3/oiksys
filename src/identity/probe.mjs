@@ -1,8 +1,8 @@
 // A probe session only counts inside forward_auth and for its two read paths.
 import { randomUUID } from 'node:crypto';
-import { CLIENT_ID } from '../clientes.mjs';
+import { CLIENT_ID } from '../clients.mjs';
 import { SessionStore } from '../session-store.mjs';
-import { TOOL_NAME, RESERVADOS } from '../herramientas.mjs';
+import { TOOL_NAME, RESERVADOS } from '../tools.mjs';
 
 const MODULES = new Set(['anuncios', 'tableros']);
 export function probePaths(module, client, file) {

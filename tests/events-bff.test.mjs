@@ -9,9 +9,9 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { EventsStore, createEventsService, sign, verify, parseSecrets, readEnvelope, RECEIVE_PATH, MAX_GROUPS, TYPES, PRUNE_EVERY_MS } from "../src/eventos.mjs";
-import { PermissionsStore } from "../src/permisos.mjs";
-import { ClientRegistry } from "../src/clientes.mjs";
+import { EventsStore, createEventsService, sign, verify, parseSecrets, readEnvelope, RECEIVE_PATH, MAX_GROUPS, TYPES, PRUNE_EVERY_MS } from "../src/events.mjs";
+import { PermissionsStore } from "../src/permissions.mjs";
+import { ClientRegistry } from "../src/clients.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { createBffServer } from "../src/server.mjs";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
@@ -238,7 +238,7 @@ test("migration 17: keeps existing deliveries and admits the same event through 
   const db = await testDb(t, { empty: true });
   await db.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
   for (const { version, name } of (await available()).filter(m => m.version <= 16)) {
-    const earlier = await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), "utf8");
+    const earlier = await readFile(new URL(`../src/migrations/${name}`, import.meta.url), "utf8");
     for (const statement of splitStatements(earlier)) await db.query(statement);
     await db.run("INSERT INTO schema_migrations(version, name) VALUES ($1, $2)", [version, name]);
   }

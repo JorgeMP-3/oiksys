@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBffServer } from "../src/server.mjs";
-import { validateManifest } from "../src/herramientas.mjs";
+import { validateManifest } from "../src/tools.mjs";
 import { ToolRegistry, bundleDigest } from "../src/tool-registry.mjs";
 import { build } from "./build.mjs";
 import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";

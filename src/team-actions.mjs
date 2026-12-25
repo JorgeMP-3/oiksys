@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { peticion } from '../public/herramientas/rele.js';
-import { mayUse } from './herramientas.mjs';
+import { mayUse } from './tools.mjs';
 
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);

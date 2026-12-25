@@ -2,7 +2,7 @@ import { lstat, readFile, readlink, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { connect } from "./db.mjs";
 import { loadDatabaseConfig } from "./config.mjs";
-import { validateManifest } from "./herramientas.mjs";
+import { validateManifest } from "./tools.mjs";
 import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
 
 const [command, name, version, suppliedId, newName] = process.argv.slice(2);

@@ -2,7 +2,7 @@
 // live under /next/: each is counted by its own name, never with an identifier in it.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reportPage } from "../src/csp-informes.mjs";
+import { reportPage } from "../src/csp-reports.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 
 test("a report of a page of the frame is counted on that page; never with an identifier", () => {

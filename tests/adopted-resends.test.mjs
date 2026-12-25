@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { testDb } from '../test-support/pg.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
 import { AdoptedResends } from '../src/adopted-resends.mjs';
-import { IamGateError } from '../src/auth-oidc/puerta-altas.mjs';
-import { auditLog } from '../src/registro.mjs';
+import { IamGateError } from '../src/auth-oidc/iam-gate.mjs';
+import { auditLog } from '../src/audit-log.mjs';
 
 const issuer = 'https://id.oiksys.test/application/o/oiksys-app/';
 const actor = { id: '00000000-0000-4000-8000-000000000001', can_manage_roles: true };

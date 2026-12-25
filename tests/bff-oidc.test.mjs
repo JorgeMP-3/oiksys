@@ -16,9 +16,9 @@ import { PlaneLinkError } from "../src/plane-oidc-link.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { IDENTITY_MODULES, createIdentitySigner } from "../src/identity/jwt.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { PermissionsStore, parseServices, tokenHash } from "../src/permisos.mjs";
+import { PermissionsStore, parseServices, tokenHash } from "../src/permissions.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { SettingsStore } from "../src/ajustes.mjs";
+import { SettingsStore } from "../src/settings.mjs";
 import { SessionStore } from "../src/session-store.mjs";
 
 const ISSUER = "https://id.oiksys.test/application/o/oiksys-app/";
@@ -1307,8 +1307,8 @@ test("invitations through the BFF: role and link for MCP before answering, with 
 test('previous BFF suspends invitation writes and delivery retries while preserving IAM login and roles', {
   skip: !process.env.OIKSYS_PREVIOUS_INVITATION_BFF && 'previous BFF source fixture required'
 }, async t => {
-  const { Invitations } = await import('../src/invitaciones.mjs');
-  const { IamGateError } = await import('../src/auth-oidc/puerta-altas.mjs');
+  const { Invitations } = await import('../src/invitations.mjs');
+  const { IamGateError } = await import('../src/auth-oidc/iam-gate.mjs');
   const previous = file => import(pathToFileURL(join(process.env.OIKSYS_PREVIOUS_INVITATION_BFF, 'src', file)));
   const { createBffServer: previousServer } = await previous('server.mjs');
   const { loadConfig: previousConfig } = await previous('config.mjs');
@@ -1397,8 +1397,8 @@ test('previous BFF suspends invitation writes and delivery retries while preserv
 test('linking a login creates identity and role before coming in; Plane corrects it if they are a guest', async t => {
   const { request, login, map, sessionCookie, db, claims, connect, planeAs } = await fixture(t);
   const { RoleStore } = await import('../src/roles.mjs');
-  const { SettingsStore } = await import('../src/ajustes.mjs');
-  const { PermissionsStore } = await import('../src/permisos.mjs');
+  const { SettingsStore } = await import('../src/settings.mjs');
+  const { PermissionsStore } = await import('../src/permissions.mjs');
   const subject = '00000000-0000-4000-8000-000000000009';
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1,'Administradora',false)", [OWNER]);

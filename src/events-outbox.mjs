@@ -1,6 +1,6 @@
 // Output of the registry: the envelope is fixed with the version, in the same transaction.
 import { createHash, timingSafeEqual } from "node:crypto";
-import { newClientId } from "./clientes.mjs";
+import { newClientId } from "./clients.mjs";
 
 export async function emitClient(tx, client, actions, actor, at) {
   const person = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(actor);

@@ -6,11 +6,11 @@ import { fileURLToPath } from "node:url";
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, loginScope } from "./oauth-client.mjs";
 import { UUID } from "./roles.mjs";
 import { loadIdentityConfig } from './identity/config.mjs';
-import { parseRegistryServices } from "./clientes.mjs";
-import { parseServices } from "./permisos.mjs";
-import { parseSecrets } from "./eventos.mjs";
+import { parseRegistryServices } from "./clients.mjs";
+import { parseServices } from "./permissions.mjs";
+import { parseSecrets } from "./events.mjs";
 import { OidcClient, ISSUER as OIDC_ISSUER, INTERNAL_ORIGIN as OIDC_INTERNAL_ORIGIN } from "./auth-oidc/client.mjs";
-import { IamGate } from "./auth-oidc/puerta-altas.mjs";
+import { IamGate } from "./auth-oidc/iam-gate.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
 

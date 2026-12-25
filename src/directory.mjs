@@ -7,7 +7,7 @@
 // module writes to no log, and an error answers only with its code: never with the address or the message of the
 // database.
 import { createHash } from "node:crypto";
-import { APPS, actionsFor, authenticatedService } from "./permisos.mjs";
+import { APPS, actionsFor, authenticatedService } from "./permissions.mjs";
 
 export const DIRECTORY_SCHEMA = "oiksys.directorio.v1";
 const PREFIX = "/internal/directorio/v1/", PATH = PREFIX + "destinatarios", NAMES_PATH = PREFIX + "nombres";

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CSP, CSP_REPORTS, REPORTING_ENDPOINTS } from "../src/serve.mjs";
-import { toolCsp, toolPageCsp, FILE_CSP } from "../src/herramientas.mjs";
+import { toolCsp, toolPageCsp, FILE_CSP } from "../src/tools.mjs";
 import { VISTA_CSP } from "../src/webs.mjs";
 
 test("the CSPs of the BFF report without altering their other directives; Vista stays intact", () => {

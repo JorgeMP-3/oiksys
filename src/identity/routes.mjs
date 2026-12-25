@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { equalSecret, safeNext } from '../session-store.mjs';
 import { IDENTITY_ISSUER, IDENTITY_MODULES } from './jwt.mjs';
 import { INSTALLATION } from '../installation.mjs';
-import { probePerson } from './sonda.mjs';
+import { probePerson } from './probe.mjs';
 
 const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';
 const PERSON = '/internal/identity/v1/people/';

@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { SettingsStore } from "../src/ajustes.mjs";
+import { SettingsStore } from "../src/settings.mjs";
 import { JevStore, createJevService, validState, STATE_SCHEMA, FRESHNESS_MS } from "../src/jev.mjs";
-import { PermissionsStore, authenticatedService, createPermissionsService, parseServices, tokenHash } from "../src/permisos.mjs";
-import { parseRegistryServices } from "../src/clientes.mjs";
-import { createDirectoryService } from "../src/directorio.mjs";
+import { PermissionsStore, authenticatedService, createPermissionsService, parseServices, tokenHash } from "../src/permissions.mjs";
+import { parseRegistryServices } from "../src/clients.mjs";
+import { createDirectoryService } from "../src/directory.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { auditLog } from "../src/registro.mjs";
+import { auditLog } from "../src/audit-log.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));

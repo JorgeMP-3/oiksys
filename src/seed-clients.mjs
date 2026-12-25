@@ -1,15 +1,15 @@
 // First load of the registry of clients (oiksys.client-registry.v1, #261) from the clients of Anuncios.
-// Use, inside the slot of the BFF: node src/sembrar-clientes.mjs [--aplicar] < clientes.json
+// Use, inside the slot of the BFF: node src/seed-clients.mjs [--aplicar] < clientes.json
 // clientes.json = [{"plane_project_id": "<UUID>", "name": "…"}], taken from the anuncios database with a read-only
 // query.
 // Without --aplicar it is a rehearsal: it does everything and undoes it.
 import { text } from "node:stream/consumers";
 import { connect } from "./db.mjs";
 import { loadDatabaseConfig } from "./config.mjs";
-import { ClientRegistry } from "./clientes.mjs";
+import { ClientRegistry } from "./clients.mjs";
 
 const args = process.argv.slice(2);
-if (args.some(arg => arg !== "--aplicar")) { console.error("uso: node src/sembrar-clientes.mjs [--aplicar] < clientes.json"); process.exit(2); }
+if (args.some(arg => arg !== "--aplicar")) { console.error("uso: node src/seed-clients.mjs [--aplicar] < clientes.json"); process.exit(2); }
 const apply = args.includes("--aplicar");
 const db = connect(await loadDatabaseConfig());
 try {

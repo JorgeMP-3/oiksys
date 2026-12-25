@@ -8,7 +8,7 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { tempDir } from '../test-support/tmp.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
 
 test('personal token storage never stores the secret and enforces ownership, expiry and the active limit', async t => {
   const db = await testDb(t);

@@ -26,7 +26,7 @@ import { IDENTITY_ISSUER, createIdentitySigner, verifyIdentity } from "./src/ide
 import { PLANE_ISSUER } from "./src/plane-oidc-link.mjs";
 import { ISSUER as MCP_ISSUER, PUBLIC_ORIGIN, CALLBACK as MCP_CALLBACK } from "./src/oauth-client.mjs";
 import { portalHost } from "./src/server.mjs";
-import { cspCollector } from "./src/csp-informes.mjs";
+import { cspCollector } from "./src/csp-reports.mjs";
 import { loadConfig } from "./src/config.mjs";
 import { VISTA_HOST, VISTA_CSP } from "./src/webs.mjs";
 import { versionValue } from "./src/webs-store.mjs";

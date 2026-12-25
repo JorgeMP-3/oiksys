@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { APPS, ACTIONS, APP_ACTIONS } from './permisos.mjs';
-import { isTeamAction } from './herramientas.mjs';
+import { APPS, ACTIONS, APP_ACTIONS } from './permissions.mjs';
+import { isTeamAction } from './tools.mjs';
 import { installationFile } from './installation.mjs';
 
 // The output only copies known public fields; it never copies gates or the whole OpenAPI.

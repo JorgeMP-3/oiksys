@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { toolPage } from "../src/herramientas.mjs";
+import { toolPage } from "../src/tools.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let run = 0;
@@ -133,7 +133,7 @@ test("the first-paint block matches with the look and not with the mark: the gap
 });
 
 test("the tool's policy admits the fonts of the frame and nothing else of /_frame/; the rule only opens to another origin the .woff2 of its two folders", async (t) => {
-  const { toolCsp } = await import("../src/herramientas.mjs");
+  const { toolCsp } = await import("../src/tools.mjs");
   const origin = "https://oiksys.example", policy = toolCsp(origin, "ejemplo");
   const directives = Object.fromEntries(policy.split(";").map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
   assert.deepEqual(directives["font-src"], [`${origin}/m/ejemplo/`, `${origin}/brand/`, `${origin}/_frame/v1/fonts/`, "data:"]);
@@ -141,7 +141,7 @@ test("the tool's policy admits the fonts of the frame and nothing else of /_fram
   assert.equal(policy.split("/_frame").length, 2, "a single mention of /_frame/, the folder of fonts");
   assert.deepEqual([directives["connect-src"], directives["frame-src"], directives.sandbox], [["'none'"], ["'none'"], ["allow-scripts"]]);
   // The fonts the block names are in that folder (the block is built from tokens.css: no build needed to know them).
-  const { markedTokens } = await import("../src/frame-first-paint.mjs"), { OPEN_FONT } = await import("../src/herramientas.mjs");
+  const { markedTokens } = await import("../src/frame-first-paint.mjs"), { OPEN_FONT } = await import("../src/tools.mjs");
   const named = [...markedTokens(await readFile(join(root, "public/_frame/v1/tokens.css"), "utf8")).matchAll(/url\("([^"]+)"\)/g)].map((m) => new URL(m[1], "https://x.invalid/_shell/v1/shell.css").pathname);
   assert.ok(named.length >= 2 && named.some((path) => path.startsWith("/_frame/v1/fonts/")));
   for (const path of named) assert.match(path, OPEN_FONT, path);

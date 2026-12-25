@@ -1,4 +1,4 @@
-import { APPS, ACTIONS } from './permisos.mjs';
+import { APPS, ACTIONS } from './permissions.mjs';
 import { INSTALLED } from './modules.mjs';
 
 export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';

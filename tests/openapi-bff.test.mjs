@@ -199,9 +199,9 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permisos.mjs'], ['directorio', 'src/directorio.mjs'],
+  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
-  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/eventos.mjs'], ['eventsOutbox', 'src/eventos-salida.mjs'], ['webs', 'src/webs.mjs'],
+  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
 test('an installed application cannot claim an API prefix from the BFF routers or their specification', async () => {
@@ -347,7 +347,7 @@ test('every operation of the catalogue has exactly one row that says which check
 });
 
 test('OpenAPI shows the example catalogue without restricting installations to it', async () => {
-  const { APPS } = await import('../src/permisos.mjs');
+  const { APPS } = await import('../src/permissions.mjs');
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const ids = APPS.filter(app => app.id !== 'agente').map(app => app.id), perClient = APPS.filter(app => app.por_cliente).map(app => app.id);
   const param = (path, name) => spec.paths[path].get.parameters.find(p => p.name === name).schema.examples;
@@ -357,7 +357,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
   assert.deepEqual(appSchema(JSON.parse(await read('devkit/catalogue/capabilities.openapi.json'))), appSchema(spec));
   assert.deepEqual(appSchema(JSON.parse(await read('deploy/example/capabilities.json')).catalogo), appSchema(spec));
   assert.deepEqual(param('/internal/permisos/v1/comprobar', 'app'), APPS.map(a => a.id));
-  // «clientes» only answers for per-client apps (src/permisos.mjs).
+  // «clientes» only answers for per-client apps (src/permissions.mjs).
   assert.deepEqual(param('/internal/permisos/v1/clientes', 'app'), perClient);
 });
 

@@ -1,4 +1,4 @@
-import { CLIENT_ID } from './clientes.mjs';
+import { CLIENT_ID } from './clients.mjs';
 import { SERVICES } from './installation.mjs';
 
 export const MY_CLIENTS_SCHEMA = 'oiksys.bff-my-clients.v1';

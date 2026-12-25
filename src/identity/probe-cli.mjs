@@ -1,11 +1,11 @@
 // It is run with docker exec in the BFF; cookies and bodies live only in memory.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PublishedTools } from '../herramientas.mjs';
+import { PublishedTools } from '../tools.mjs';
 import { privateFile, loadDatabaseConfig, loadToolsConfig } from '../config.mjs';
 import { INSTALLATION } from '../installation.mjs';
 import { connect, ready } from '../db.mjs';
-import { startProbe, endProbe, probePaths, removeAllProbes, filteredCorrectly } from './sonda.mjs';
+import { startProbe, endProbe, probePaths, removeAllProbes, filteredCorrectly } from './probe.mjs';
 
 const [module, mode, client, argument] = process.argv.slice(2);
 const file = module === 'herramienta' ? mode : argument;

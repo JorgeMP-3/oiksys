@@ -3,7 +3,7 @@ import { SERVICES } from "./installation.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { IdentityMap } from "./auth-oidc/identity-map.mjs";
-import { IamGateError } from "./auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "./auth-oidc/iam-gate.mjs";
 
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 const MAX_ATTEMPTS = 5;

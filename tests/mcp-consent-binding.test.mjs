@@ -6,7 +6,7 @@ import { testDb } from '../test-support/pg.mjs';
 import { ConsentBindings, createBindingResolver } from '../src/mcp-consent-binding.mjs';
 import { parseFlat, verifyConsentReceipt } from '../src/mcp-consent-receipt.mjs';
 import { createConsentBindingService } from '../src/mcp-consent-service.mjs';
-import { parseServices } from '../src/permisos.mjs';
+import { parseServices } from '../src/permissions.mjs';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
 
 const PERSON = '11111111-1111-4111-8111-111111111111';

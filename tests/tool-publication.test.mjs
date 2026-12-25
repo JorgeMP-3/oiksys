@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
 import { publish } from "../deploy/herramientas/publish.mjs";
-import { PublishedTools } from "../src/herramientas.mjs";
+import { PublishedTools } from "../src/tools.mjs";
 import { OWNER } from "../test-support/herramientas.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bff, publicar, manifiesto, ANA, GUEST } from '../test-support/herramientas.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
 import { search, searchAdapters } from '../src/search.mjs';
 import { searchRateLimit } from '../src/search-rate-limit.mjs';
 

@@ -11,7 +11,7 @@ It covers this server only. A module checks again by itself, with the [permissio
 3. **The second factor.** With an OikSys sign-in, whoever administers and did not prove it gets 403 everywhere. A session that comes only from Plane, or from the emergency link, carries no proof, and is only refused where it says so below.
 4. **Writes** also need the portal's `Origin` and the token of that same session in `X-CSRF-Token` (403).
 5. **Guests** get 403 in all of `/api/` unless «Los clientes pueden entrar» is on.
-6. **The session of an automatic check** (`src/identity/sonda.mjs`) only reaches the addresses it was created for.
+6. **The session of an automatic check** (`src/identity/probe.mjs`) only reaches the addresses it was created for.
 
 Without a session there are only the sign-in, the reports of the content policy, the reads with a personal key, the upload to Webs with its own key, and the doors for other services. Each one is below.
 
@@ -20,12 +20,12 @@ Without a session there are only the sign-in, the reports of the content policy,
 | Check | What it asks | Where |
 |---|---|---|
 | **Administrator** | A role that administers, or being an owner. Never a guest | `can_manage_roles`, `src/roles.mjs` |
-| **Administrator, again** | The same inside the transaction that writes, with the session, the team and the sign-in as they are at that moment. Whoever loses any of them while the request is on its way writes nothing | `currentActor`, `src/acceso.mjs` |
+| **Administrator, again** | The same inside the transaction that writes, with the session, the team and the sign-in as they are at that moment. Whoever loses any of them while the request is on its way writes nothing | `currentActor`, `src/access.mjs` |
 | **Team** | A person of the team, not a guest | `is_guest === false` in the route |
 | **Own data** | Team, and the answer is made only from the person of the session. No parameter names another person | the route |
 | **Section** | The role sees that section of the menu, as set in Administración. If that cannot be read, as the installation says | `canSee`, `src/roles.mjs` |
-| **Tool** | The tool is published for that person, and Administración lets them use it. A guest, never | `mayUse`, `src/herramientas.mjs` |
-| **Service** | The connection comes from the internal proxy, with the key of a service that has the scope of that door. From anywhere else the door does not exist (404) | `authenticatedService`, `src/permisos.mjs` |
+| **Tool** | The tool is published for that person, and Administración lets them use it. A guest, never | `mayUse`, `src/tools.mjs` |
+| **Service** | The connection comes from the internal proxy, with the key of a service that has the scope of that door. From anywhere else the door does not exist (404) | `authenticatedService`, `src/permissions.mjs` |
 
 If a permission on a client, an application or a tool cannot be read, the answer is 503, never a yes.
 

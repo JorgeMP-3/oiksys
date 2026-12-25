@@ -8,10 +8,10 @@ import { testDb } from '../test-support/pg.mjs';
 import { SessionStore } from '../src/session-store.mjs';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
 import { createIdentityHandler } from '../src/identity/routes.mjs';
-import { startProbe, endProbe, probePerson, removeAllProbes, filteredCorrectly } from '../src/identity/sonda.mjs';
-import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from '../src/permisos.mjs';
+import { startProbe, endProbe, probePerson, removeAllProbes, filteredCorrectly } from '../src/identity/probe.mjs';
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from '../src/permissions.mjs';
 import { RoleStore } from '../src/roles.mjs';
-import { PublishedTools } from '../src/herramientas.mjs';
+import { PublishedTools } from '../src/tools.mjs';
 import { bff, publicar, manifiesto } from '../test-support/herramientas.mjs';
 
 const X = 'cl_00000000000000000000000001', Y = 'cl_00000000000000000000000002';

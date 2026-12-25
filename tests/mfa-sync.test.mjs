@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { testDb } from "../test-support/pg.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { SettingsStore } from "../src/ajustes.mjs";
+import { SettingsStore } from "../src/settings.mjs";
 import { MfaSync } from "../src/mfa-sync.mjs";
-import { IamGateError } from "../src/auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "../src/auth-oidc/iam-gate.mjs";
 
 test('the drains of the second factor do not overlap', async () => {
   let calls = 0, release, start;
@@ -118,7 +118,7 @@ test('if the identity service fails halfway through a setting, the change is nei
 // agente · administrar (the panel of the agents, their keys and their terminal) needs the second factor like an
 // administrator.
 test("granting or removing agente · administrar synchronizes the second factor, by exception or by template", async t => {
-  const { PermissionsStore } = await import("../src/permisos.mjs");
+  const { PermissionsStore } = await import("../src/permissions.mjs");
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
   const door = { async send(order, data) { calls.push({ order, ...data }); if (!available) throw new IamGateError(503, "iam_unavailable"); return { ok: true }; } };
@@ -186,7 +186,7 @@ test("granting or removing agente · administrar synchronizes the second factor,
 });
 
 test("a refused write of permissions queues nothing", async t => {
-  const { PermissionsStore } = await import("../src/permisos.mjs");
+  const { PermissionsStore } = await import("../src/permissions.mjs");
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const mfa = new MfaSync({ db, roles, iamGate: { async send() { throw new Error("IAM must not be called"); } }, issuer }); roles.mfa = settings.mfa = mfa;
   const permissions = new PermissionsStore(db, matrix, roles);

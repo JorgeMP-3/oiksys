@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { IamGate, IamGateError } from "../src/auth-oidc/puerta-altas.mjs";
+import { IamGate, IamGateError } from "../src/auth-oidc/iam-gate.mjs";
 
 test("the door sends the order only to the configured origin and fails closed", async () => {
   const token = "x".repeat(43), seen = [];

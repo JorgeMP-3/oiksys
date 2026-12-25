@@ -1,9 +1,9 @@
 // Register of clients of OikSys (oiksys.client-registry.v1).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clientes.mjs";
+import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clients.mjs";
 import { createHash } from "node:crypto";
-import { auditLog } from "../src/registro.mjs";
+import { auditLog } from "../src/audit-log.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { readFile } from "node:fs/promises";
 import { available, migrate, schemaVersion, splitStatements } from "../src/db.mjs";
@@ -159,7 +159,7 @@ test("service credentials: the permissions file with client_registry; only the h
 });
 
 test("permissions bridge: a cl_ that does not exist is denied before the wildcard; no crossed membership", async () => {
-  const { clientAllowed, registryIndex } = await import("../src/clientes.mjs");
+  const { clientAllowed, registryIndex } = await import("../src/clients.mjs");
   const A = newClientId(), B = newClientId(), UNLINKED = newClientId(), NOBODY = newClientId();
   const P3 = "33333333-3333-4333-8333-333333333333", ORPHAN = "44444444-4444-4444-8444-444444444444";
   // A had P1 and now has P2; B has P3; UNLINKED has no project.
@@ -186,11 +186,11 @@ test("permissions bridge: a cl_ that does not exist is denied before the wildcar
 test("migration 9 is applied on a database at the previous version, with data, and does not touch what there was", async t => {
   const db = await testDb(t, { empty: true });
   const all = await available();
-  assert.equal(all.find(m => m.version === 9).name, "9_registro_clientes.sql");
+  assert.equal(all.find(m => m.version === 9).name, "9_client_registry.sql");
   await db.tx(async tx => {
     await tx.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
     for (const { version, name } of all.filter(m => m.version <= 8)) {
-      for (const statement of splitStatements(await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), "utf8"))) await tx.query(statement);
+      for (const statement of splitStatements(await readFile(new URL(`../src/migrations/${name}`, import.meta.url), "utf8"))) await tx.query(statement);
       await tx.query("INSERT INTO schema_migrations (version, name) VALUES ($1, $2)", [version, name]);
     }
   });

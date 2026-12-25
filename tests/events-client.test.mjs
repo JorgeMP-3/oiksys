@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { ClientRegistry } from '../src/clientes.mjs';
-import { emitClient, readOutbox, pruneOutbox } from '../src/eventos-salida.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
+import { emitClient, readOutbox, pruneOutbox } from '../src/events-outbox.mjs';
 import { testDb } from '../test-support/pg.mjs';
 
 const actor = '00000000-0000-4000-8000-000000000001', project = '11111111-1111-4111-8111-111111111111';
@@ -255,7 +255,7 @@ test('a failure in the sending or in the audit reverts version and audit', async
 
 test('a route only internal, authenticated and private', async t => {
   const { createServer } = await import('node:http'), { once } = await import('node:events');
-  const { createHash } = await import('node:crypto'), { createOutboxService } = await import('../src/eventos-salida.mjs');
+  const { createHash } = await import('node:crypto'), { createOutboxService } = await import('../src/events-outbox.mjs');
   const db = await testDb(t), token = 'token-sintetico-de-eventos', hash = createHash('sha256').update(token).digest('hex');
   let internal = false;
   const handler = createOutboxService({db, config:{hash}, isProxy: async () => internal});

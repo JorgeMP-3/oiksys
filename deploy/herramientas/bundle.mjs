@@ -5,7 +5,7 @@ import { chmod, lstat, mkdir, mkdtemp, open, readdir, readlink, rename, rm, writ
 import { extname, join } from "node:path";
 import { parse } from "parse5";
 import { checkBuild, checkManifest, checkSecrets } from "../../devkit/check/check.mjs";
-import { admissibleDocument, TOOL_NAME, SEGMENT, MIME_TYPES, validateManifest } from "../../src/herramientas.mjs";
+import { admissibleDocument, TOOL_NAME, SEGMENT, MIME_TYPES, validateManifest } from "../../src/tools.mjs";
 import { bundleDigest } from "../../src/tool-registry.mjs";
 
 const FILE = "oiksys-modulo.json";

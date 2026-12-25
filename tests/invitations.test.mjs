@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Invitations } from "../src/invitaciones.mjs";
+import { Invitations } from "../src/invitations.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { IamGateError } from "../src/auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "../src/auth-oidc/iam-gate.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
 const owner = { id: "00000000-0000-4000-8000-000000000001", can_manage_roles: true, is_owner: true };
@@ -125,7 +125,7 @@ test("a pending cancellation is retried without sending the invitation again", a
 });
 
 test('the audit of an invitation shows the actor and the person without including the address', async t => {
-  const { auditLog, auditQuery } = await import('../src/registro.mjs');
+  const { auditLog, auditQuery } = await import('../src/audit-log.mjs');
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   const store = new Invitations({ db, iamGate: { async send() { return { subject }; } }, roles, issuer });
   await db.run("INSERT INTO identities VALUES ($1,'Administradora',false)", [owner.id]);
@@ -163,7 +163,7 @@ test('a revoked authorization creates no person, role or audit and does not call
 });
 
 test('an invitation applies the second factor required for the role from the first link on', async t => {
-  const { SettingsStore } = await import('../src/ajustes.mjs');
+  const { SettingsStore } = await import('../src/settings.mjs');
   const { MfaSync } = await import('../src/mfa-sync.mjs');
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const calls = [], door = { async send(order, body) { calls.push({ order, body }); return { subject }; } };

@@ -47,7 +47,7 @@ Administering is apart: it lets a person change the permissions of others, not s
 
 ## Data
 
-- **The portal** has its own PostgreSQL. Its changes are the numbered files in `src/migraciones/`, applied in order with `pnpm migrate`. The server does not start serving with a database older than it needs.
+- **The portal** has its own PostgreSQL. Its changes are the numbered files in `src/migrations/`, applied in order with `pnpm migrate`. The server does not start serving with a database older than it needs.
 - **Each module** has its own database. No piece reads the database of another: it asks for the data, or receives an **event** (a signed notice that something changed).
 - **A company** has its own copy of everything. No table separates companies, so two of them cannot share a database.
 - **An unknown figure is `null`**, never zero, from the database to the screen.

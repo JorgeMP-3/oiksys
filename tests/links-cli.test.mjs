@@ -2,7 +2,7 @@
 // (tests/bff-oidc.test.mjs). The audit of the link with Plane keeps both UUIDs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { run, USAGE } from "../src/auth-oidc/vinculos.mjs";
+import { run, USAGE } from "../src/auth-oidc/identity-links.mjs";
 import { IdentityMap } from "../src/auth-oidc/identity-map.mjs";
 import { testDb } from "../test-support/pg.mjs";
 

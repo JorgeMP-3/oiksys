@@ -3,7 +3,7 @@
 // through the internal listener of the proxy, with their service credential; each destination API checks them again.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
+import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
 
 import { availableName } from "../devkit/modules/application.mjs";
 import { APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
@@ -125,7 +125,7 @@ export class PermissionsStore {
   }
 
   // authorized(tx): the actor's current role, read again inside the transaction (guest or not, role, session and OIDC
-  // anchor), or null. It is currentActor of src/acceso.mjs.
+  // anchor), or null. It is currentActor of src/access.mjs.
   async update(actor, body, authorized, registry = null) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
     const changes = body?.changes, seen = new Set(), invalid = { status: 400, body: { error: "invalid_permissions" } };

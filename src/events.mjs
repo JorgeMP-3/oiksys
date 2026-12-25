@@ -9,7 +9,7 @@
 // Off (OIKSYS_BFF_EVENTOS=0, by default) both paths give 404 and nothing is written; only what was left from when it
 // was on is pruned, after 30 days.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { CLIENT_ID } from "./clientes.mjs";
+import { CLIENT_ID } from "./clients.mjs";
 
 export const SCHEMA = "oiksys.eventos.v1";
 export const NOTICES_SCHEMA = "oiksys.bff.avisos.v1";

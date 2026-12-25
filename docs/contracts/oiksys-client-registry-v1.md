@@ -90,7 +90,7 @@ Otherwise it behaves as if the client did not exist.
 ## Bridge of permissions
 
 A permission may name a client by its `cl_…` or by the UUID of a Plane project of its own. This is how the two are
-compared, in `clientAllowed(scope, asked, index)` of `src/clientes.mjs`. A service that reads the stored lists
+compared, in `clientAllowed(scope, asked, index)` of `src/clients.mjs`. A service that reads the stored lists
 (`GET /internal/permisos/v1/personas/<id>`) and decides by itself applies the same rule.
 
 1. **What is asked.** A `cl_…` that is not in the registry is denied at once, also with `"*"`.
@@ -140,6 +140,6 @@ Each change is written in the log of the panel (`oiksys.audit.v1`, `kind: "clien
 
 ## Adding many clients at once
 
-`node src/sembrar-clientes.mjs < clients.json`, where the portal's server runs, reads
+`node src/seed-clients.mjs < clients.json`, where the portal's server runs, reads
 `[{"plane_project_id": "<UUID>", "name": "…"}]`. It only rehearses; `--aplicar` saves. It can be repeated: a project that
 already belongs to a client creates nothing, and a different name is reported.
