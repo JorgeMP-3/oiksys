@@ -4,7 +4,7 @@ import { cn, focusRing } from "../cn";
 
 /* A module's side bar: the list that goes with the content (clients, accounts, folders), on the left on a desktop and
    at the top, scrolling sideways, on a phone. It is not the shell's bar (that one comes from /_shell/v1/): what is
-   chosen here is ink over a surface, never yellow (yellow is what is active in the shell's bar).
+   chosen here is ink over a surface, never the accent (the accent is what is active in the shell's bar).
    
        <SidebarLayout sidebar={<Sidebar label="Clientes">…</Sidebar>}>content</SidebarLayout> */
 export function SidebarLayout({ sidebar, className, children, ...props }: React.ComponentProps<"div"> & { sidebar: React.ReactNode }) {

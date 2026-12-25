@@ -157,8 +157,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.locator(".ok-side [data-ok-logout]").click();
       await page.waitForURL(/\/next\/$/);
       await page.goBack();
-      await page.getByRole("link", { name: "Ir a Inicio" }).waitFor();
-      assert.equal(await page.locator(".ok-who, .ok-menu").count(), 0);
+      await page.locator("[data-ok-login-plane]").waitFor();
+      assert.equal(await page.locator(".ok-who, .ok-menu, .ok-bridge").count(), 0);
+      assert.equal(await page.getByText("Contenido de").count(), 0);
     });
   });
 }

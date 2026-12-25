@@ -14,7 +14,7 @@ TOOL = 'use_generated_offer_legal'
 
 @pytest.fixture
 def generated(offer_plane):
-    offer_plane['legal'].update(generated={**GOLD, 'template_id': 'aldora-vo', 'revision': 2,
+    offer_plane['legal'].update(generated={**GOLD, 'template_id': 'equipamiento', 'revision': 2,
         'missing': [], 'checks': [], 'unmet': []},
         validity={'valid_until': '2026-12-31', 'expired': False, 'today': '2026-10-21'},
         comparison=None)
@@ -40,7 +40,7 @@ def test_preview_apply_and_undo_preserve_literal_and_prior_evidence(client, acce
     payload = preview['preview']['after']
     assert payload == {'data': {'provided_legal': GOLD['legal']}, 'expected_revision': 1,
         'provenance': {'provided_legal': {'source': 'manual', 'status': 'doubt',
-            'note': 'generado desde plantilla «aldora-vo» (revisión 2)'}}}
+            'note': 'generado desde plantilla «equipamiento» (revisión 2)'}}}
     result = call(client, access, TOOL, confirm_token=preview['confirm_token'])
     assert result['undoable'] and result['result']['revision'] == 2
     patches = [r for r in generated['requests'] if r.method == 'PATCH']

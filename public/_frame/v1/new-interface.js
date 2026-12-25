@@ -1,5 +1,5 @@
-// OikSys frame v1 · the line of Inicio for the first days of the new interface (docs/contracts/oiksys-frame-v1.md,
-// «The line of the first week»): one sentence and the link to the written guide. It is shown until the day the
+// OikSys frame v1 · the line of Inicio for the first days of the new interface: one sentence and the
+// link to the written guide. It is shown until the day the
 // installation names (data-ok-until, a local date), and until the person closes it: closed, it does not come back
 // for that person in this browser. Past the day it never shows again, closed or not.
 const KEY = (id) => `ok:new-interface:${id}`;

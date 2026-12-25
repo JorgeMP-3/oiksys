@@ -344,7 +344,7 @@ def _detail_tool(notice: EventNotice, project: str | None):
         tool, arguments = 'get_analysis_ad', {'ad_id': native_id}
     elif notice.entity_type == 'cuenta_publicitaria':
         tool, arguments = 'get_analysis_totals', {}
-    else:  # fuente_crm: the dealer's results
+    else:  # fuente_crm: the client's results
         tool, arguments = 'get_analysis_dealer_results', {}
     if tool != 'get_work_item' and tool not in get_settings().anuncios_tool_set:
         return None

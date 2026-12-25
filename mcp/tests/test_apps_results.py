@@ -25,7 +25,7 @@ def _access(client):
     return _tokens(client, _register(client), 'person-a')['access_token']
 
 
-def _dealer(report, name='Concesionario Sintético', source='manual'):
+def _client_results(report, name='Estudio Brumela', source='manual'):
     def month(key, orders):
         return {'month': key, 'orders': orders, 'metrics': {'from': key + '-01', 'to': key + '-30', 'connector': {'configured': True},
             'groups': [{'account_id': identity(100), 'currency': 'EUR', 'data_origin': 'real',
@@ -40,21 +40,23 @@ def _dealer(report, name='Concesionario Sintético', source='manual'):
         'previous': month('2026-09', None)}
 
 
-def test_dealer_results_links_the_results_widget(client):
+def test_client_results_link_the_results_widget(client):
     catalog = {tool['name']: tool for tool in _rpc(client, _access(client), 'tools/list').json()['result']['tools']}
     tool = catalog['get_analysis_dealer_results']
+    assert 'client orders' in tool['description']
     assert tool['_meta'] == {'ui': {'resourceUri': URI}}
     assert tool['annotations']['readOnlyHint']
 
 
-def test_the_dealer_result_is_unchanged_by_the_widget(client, report):
-    _dealer(report)
+def test_the_client_result_is_unchanged_by_the_widget(client, report):
+    _client_results(report)
     result = _rpc(client, _access(client), 'tools/call', {'name': 'get_analysis_dealer_results',
                   'arguments': {**BASE, 'month': '2026-10'}}).json()['result']
     assert not result.get('isError') and 'ui' not in (result.get('_meta') or {})
     assert [block['type'] for block in result['content']] == ['text']
     structured = result['structuredContent']
     assert json.loads(result['content'][0]['text']) == structured
+    assert structured['project_name'] == 'Estudio Brumela'
     assert structured['current']['orders']['pedidos'] == 8 and structured['previous']['orders'] is None
     assert structured['current']['groups'][0]['totals']['account']['spend'] == '1234.50'
 
@@ -62,7 +64,7 @@ def test_the_dealer_result_is_unchanged_by_the_widget(client, report):
 @pytest.mark.skipif(not (NODE and DATA_MODULE.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
 def test_results_widget_paints_the_real_result_without_ids_or_emails(client, report):
     """The model still gets the native result; the widget names accounts «Cuenta N» and cleans free text."""
-    _dealer(report, name=f'Cliente ana@example.test {identity(9)}', source=f'import_{identity(5)}')
+    _client_results(report, name=f'Cliente ana@example.test {identity(9)}', source=f'import_{identity(5)}')
     result = _rpc(client, _access(client), 'tools/call', {'name': 'get_analysis_dealer_results',
                   'arguments': {**BASE, 'month': '2026-10'}}).json()['result']
     structured = result['structuredContent']

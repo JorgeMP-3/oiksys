@@ -140,7 +140,8 @@ export function fakePage(t, { path = "/", respond }) {
   page.document = { documentElement, body, fullscreenElement: null,
     createElement: (tag) => new FakeElement(tag, page), createElementNS: (namespace, tag) => new FakeElement(tag, page),
     querySelector: (selector) => documentElement.querySelector(selector), querySelectorAll: (selector) => documentElement.querySelectorAll(selector),
-    addEventListener: (type, fn) => page.listeners.document.push({ type, fn }) };
+    addEventListener: (type, fn) => page.listeners.document.push({ type, fn }),
+    dispatchEvent: (event) => { for (const listener of [...page.listeners.document]) if (listener.type === event.type) listener.fn(event); return true; } };
   const globals = {
     document: page.document,
     location: { pathname: path, search: "", href: "https://oiksys.test" + path, replaced: [], assigned: [], replace(url) { this.replaced.push(url); }, assign(url) { this.assigned.push(url); } },

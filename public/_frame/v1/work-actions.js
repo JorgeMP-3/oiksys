@@ -2,6 +2,7 @@
 // needs, and each way it can fail. One list for the row, the panel, the menu and, later, ⌘K. No DOM and no React here
 // (tests/home-state.test.mjs). A request is sent once: when nobody knows whether it was saved, it says so and the
 // person checks; it is never sent again by itself.
+import { ask } from "./session.js";
 import T from "./es-work.js";
 
 // Each source answers when it can. What arrives in this time is shown at once, so that nothing moves under a finger, and
@@ -133,7 +134,7 @@ export const problemText = (problem) => (problem.kind === "changed" ? T.problems
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
 export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST") => {
-  const response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(timeout),
+  const response = await ask(url, { method, signal: AbortSignal.timeout(timeout),
     headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };

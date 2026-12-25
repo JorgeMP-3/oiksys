@@ -18,13 +18,13 @@ def test_create_with_subitems_creates_one_piece_with_explicit_steps(fake, monkey
     def respond(request):
         assert request.method == 'POST'
         writes.append((request.url.path, json.loads(request.content)))
-        return httpx.Response(201, json={'id': created, 'name': 'VN campaign',
+        return httpx.Response(201, json={'id': created, 'name': 'Autumn campaign',
             'steps': [{'id': step_id, 'title': 'WhatsApp', 'state': 'pending', 'assignee_id': None}]})
 
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(respond))
     result = invoke(fake, 'create_work_item_with_subitems', workspace_slug='demo', project_id=P,
-                    fields={'name': 'VN campaign'}, subitems=['WhatsApp'])
-    assert writes == [(ROOT + 'work-items/with-steps/', {'name': 'VN campaign', 'steps': [{'title': 'WhatsApp'}]})]
+                    fields={'name': 'Autumn campaign'}, subitems=['WhatsApp'])
+    assert writes == [(ROOT + 'work-items/with-steps/', {'name': 'Autumn campaign', 'steps': [{'title': 'WhatsApp'}]})]
     assert result['created_work_item_ids'] == [created]
     assert result['created_step_ids'] == [step_id]
     assert action_rows()[0].status == 'applied'
@@ -62,7 +62,7 @@ def test_duplicate_resets_steps_without_creating_descendant_work_items(fake, mon
             assert request.url.path == ITEM + 'copy-source/'
             assert request.url.params['subitems'] == 'false'
             assert request.url.params['steps'] == 'true'
-            return httpx.Response(200, json={'nodes': [{'work_item': {'id': I, 'name': 'VN campaign'},
+            return httpx.Response(200, json={'nodes': [{'work_item': {'id': I, 'name': 'Autumn campaign'},
                 'parent_key': None, 'steps': source_steps, 'piece_type': 'vn',
                 'links': [], 'attachments': [], 'memberships': {}}], 'target_member_ids': [I]})
         writes.append(json.loads(request.content))

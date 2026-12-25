@@ -15,7 +15,7 @@ export OIKSYS_INSTALLATION_DIR="$PWD/../my-company"
 1. Edit `site.json`. Set `installation.name`, `installation.origin` (the portal) and `installation.login` (the account provider). Use exact HTTPS origins without a path or trailing slash. The portal has the look of OikSys. A logo, tab icons and colours of the company are optional: see `public/` and `theme.css` in [the example](../deploy/example/README.md). Keep the news list empty until you have notices to publish.
 2. Omit `installation.plane`, `planeUrl`, `workspaceSlug`, `correoUrl` and `vaultUrl`. Do not use blank strings or substitute hosts. When Plane is absent, `installation.vista` and `mcpUrl` may also be omitted. Without Vista there are no Webs previews. A site with Plane keeps its existing addresses, workspace, login choices and membership settings.
 3. Edit [the role matrix](contracts/oiksys-access-v1.md#installation-matrix). Include only the sections the company provides. Keep `home` and the `administration` section at `/equipo/` for the local administration page. The build needs `modulos/equipo/web` from this repository. No separate Equipo service is required. An older installation without `roles.json` uses the agency defaults.
-4. Run `pnpm install --frozen-lockfile` and `pnpm build`. Set `NEXO_DIST_DIR` to the absolute path of `dist/oiksys`. Rebuild and restart after changing installation files. Serving files from a different installation can expose the wrong navigation.
+4. Run `pnpm install --frozen-lockfile` and `pnpm build`. Set `OIKSYS_DIST_DIR` to the absolute path of `dist/oiksys`. Rebuild and restart after changing installation files. Serving files from a different installation can expose the wrong navigation.
 
 ## Accounts and database
 
@@ -25,15 +25,15 @@ Supply these environment variables to the server and setup commands. File settin
 
 | Variable | Value |
 |---|---|
-| `NEXO_PG_HOST`, `NEXO_PG_PORT`, `NEXO_PG_DATABASE`, `NEXO_PG_USER` | Database host, port, database and user. Defaults are `oiksys-db`, `5432`, `bff` and `bff` |
-| `NEXO_PG_PASSWORD_FILE` | Private file supplied by the database operator |
-| `NEXO_TOKEN_KEY_FILE` | Private file with exactly 32 random bytes for the session store |
-| `NEXO_OWNER_IDS_FILE` | Private JSON array containing a single newly generated, lowercase UUID for the first owner |
-| `NEXO_OIDC_CLIENT_SECRET_FILE` | Private file supplied by the OIDC provider for this client |
-| `NEXO_OIDC_ENTRADA` | `1` to open the company’s login |
-| `NEXO_DIST_DIR` | The absolute path of this installation’s `dist/oiksys` |
+| `OIKSYS_PG_HOST`, `OIKSYS_PG_PORT`, `OIKSYS_PG_DATABASE`, `OIKSYS_PG_USER` | Database host, port, database and user. Defaults are `oiksys-db`, `5432`, `bff` and `bff` |
+| `OIKSYS_PG_PASSWORD_FILE` | Private file supplied by the database operator |
+| `OIKSYS_TOKEN_KEY_FILE` | Private file with exactly 32 random bytes for the session store |
+| `OIKSYS_OWNER_IDS_FILE` | Private JSON array containing a single newly generated, lowercase UUID for the first owner |
+| `OIKSYS_OIDC_CLIENT_SECRET_FILE` | Private file supplied by the OIDC provider for this client |
+| `OIKSYS_OIDC_ENTRADA` | `1` to open the company’s login |
+| `OIKSYS_DIST_DIR` | The absolute path of this installation’s `dist/oiksys` |
 
-Omit `NEXO_OAUTH_CLIENT_SECRET_FILE`, Plane linking, automatic linking, format approval and MCP connection flags. Local membership and panel client permissions are enforced automatically. The pages are at `/next/`, and `/` leads there. Its default port is 8080. Publish the portal through an HTTPS proxy that keeps `/internal/` private and forwards `/equipo/`, `/auth/` and `/api/` to this server.
+Omit `OIKSYS_OAUTH_CLIENT_SECRET_FILE`, Plane linking, automatic linking, format approval and MCP connection flags. Local membership and panel client permissions are enforced automatically. The pages are at `/next/`, and `/` leads there. Its default port is 8080. Publish the portal through an HTTPS proxy that keeps `/internal/` private and forwards `/equipo/`, `/auth/` and `/api/` to this server.
 
 ## First sign-in
 

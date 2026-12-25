@@ -317,7 +317,7 @@ test("status, close and revoke only read the configuration of the database and d
   const { spawnSync } = await import("node:child_process");
   const dir = await tempDir(t, "emergencia-cli-");
   // No session key and no database password file: a branch that loaded the whole configuration would fail on the key.
-  const env = { PATH: process.env.PATH, NEXO_PG_PASSWORD_FILE: join(dir, "missing-password") };
+  const env = { PATH: process.env.PATH, OIKSYS_PG_PASSWORD_FILE: join(dir, "missing-password") };
   for (const action of ["status", "close", "revoke"]) {
     const run = spawnSync(process.execPath, ["src/auth-oidc/emergencia.mjs", action, "emg_0123456789abcdef"], { env, encoding: "utf8" });
     assert.equal(run.status, 1, action);
@@ -330,7 +330,7 @@ test("status, close and revoke only read the configuration of the database and d
   const port = closed.address().port; await new Promise(resolve => closed.close(resolve));
   const password = join(dir, "password"); await writeFile(password, "synthetic-password\n", { mode: 0o600 });
   const reached = spawnSync(process.execPath, ["src/auth-oidc/emergencia.mjs", "status", "emg_0123456789abcdef"], { encoding: "utf8",
-    env: { PATH: process.env.PATH, NEXO_PG_HOST: "127.0.0.1", NEXO_PG_PORT: String(port), NEXO_PG_PASSWORD_FILE: password } });
+    env: { PATH: process.env.PATH, OIKSYS_PG_HOST: "127.0.0.1", OIKSYS_PG_PORT: String(port), OIKSYS_PG_PASSWORD_FILE: password } });
   assert.equal(reached.status, 1);
   assert.equal(reached.stdout, "");
   assert.equal(reached.stderr, "base no disponible o error interno\n", "past the configuration: no key file was needed");

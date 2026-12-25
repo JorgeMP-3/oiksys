@@ -117,7 +117,7 @@ test("flag: off (by default), no file is read; on, it requires an identity and i
   assert.equal(await loadEventosConfig({}, null), null);
   assert.equal(await loadEventosConfig({ OIKSYS_BFF_EVENTOS: "0", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: "/no/existe" }, null), null);
   await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "si" }, {}));
-  await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /identidad/);
+  await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /identity of the modules/);
   await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, {}));
 });
 
@@ -246,7 +246,7 @@ test("migration 17: keeps existing deliveries and admits the same event through 
   const insert = `INSERT INTO eventos_avisos (id, suscripcion, tipo, version_tipo, cliente, ref, entidad_id, secuencia,
     detalle, mostrar, ocurrido_en, recibido_en) VALUES ($1, $2, $3, 1, NULL, '{}', $4, NULL, '{}', false, $5, $5)`;
   await db.run(insert, [ev.id, "bff-inicio-anuncios", ev.tipo, ev.entidad.id, NOW]);
-  assert.deepEqual(await migrate(db), [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
+  assert.deepEqual(await migrate(db), [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]);
   await db.run(insert, [ev.id, "bff-inicio-crm", ev.tipo, ev.entidad.id, NOW]);
   await assert.rejects(db.run(insert, [ev.id, "bff-inicio-crm", ev.tipo, ev.entidad.id, NOW]));
   assert.deepEqual((await db.query("SELECT suscripcion FROM eventos_avisos WHERE id=$1 ORDER BY suscripcion", [ev.id]))
@@ -329,12 +329,12 @@ test("Inicio: each person sees only the clients they may read, checked on readin
 // From end to end over HTTP, with the whole server of the BFF: a synthetic Eventos delivers through the internal
 // listener and each person asks for their Inicio with their session. Off, neither the route nor Inicio nor the
 // capability exist.
-async function bff(t, eventos) {
+async function bff(t, settings) {
   const base = await people(t), keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: "synthetic" });
   const tokens = new Map();
   const server = createBffServer({ key: randomBytes(32), secret: "synthetic-" + "s".repeat(40), ownerIds: [OWNER], matrix, workspace: "demo",
-    dist: await tempDir(t, "eventos-bff-"), identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos }, {
+    dist: await tempDir(t, "eventos-bff-"), identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos: settings }, {
     db: base.db, now: () => NOW, fetchImpl: async (target, options) => {
       assert.equal(target, INTERNAL_ORIGIN + "/nexo/me?workspace=demo");
       const id = tokens.get(options.headers.authorization.slice(7));

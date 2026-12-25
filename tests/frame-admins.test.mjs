@@ -1,4 +1,4 @@
-// Who to ask for access (oiksys-frame.v1, «Who administers»): the model that reads the names of who administers
+// Who to ask for access: the model that reads the names of who administers
 // and writes the sentence, alone and as the build serves it; and its place in «sin acceso».
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

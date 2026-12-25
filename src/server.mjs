@@ -257,7 +257,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     issuer: config.oidc.client.issuer, now }) : null;
   const mfa = identities ? new MfaSync({ db, puerta: config.puertaAltas, roles, issuer: config.oidc.client.issuer, now }) : null;
   settings.mfa = roles.mfa = mfa;
-  // With the sign-in closed (NEXO_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
+  // With the sign-in closed (OIKSYS_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
   const entrada = Boolean(identities) && config.oidc.entrada === true;
   let revoking = null;
   // Tokens that the AS already gave but could not be stored or queued (database down): they are retried here, first by
@@ -1862,8 +1862,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("esquema"); }
     installLastResort();
-    server.listen(config.port, config.host, () => console.log("Nexo BFF listo"));
+    server.listen(config.port, config.host, () => console.log("OikSys portal ready"));
     const stop = () => server.close(() => process.exit(0));
     process.on("SIGTERM", stop); process.on("SIGINT", stop);
-  }).catch(() => { console.error("No se pudo iniciar Nexo: revisar configuración externa"); process.exitCode = 1; });
+  }).catch(() => { console.error("OikSys could not start: check its settings and private files"); process.exitCode = 1; });
 }

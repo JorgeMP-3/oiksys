@@ -47,16 +47,16 @@ test("only omission switches off an integration and a configured Plane still nee
 });
 
 async function configFor(t) {
-  const dir = await tempDir(t, "own-login-"), env = { NEXO_OIDC_ENTRADA: "1", NEXO_DIST_DIR: dir };
+  const dir = await tempDir(t, "own-login-"), env = { OIKSYS_OIDC_ENTRADA: "1", OIKSYS_DIST_DIR: dir };
   for (const [file, value] of Object.entries({
-    NEXO_TOKEN_KEY_FILE: randomBytes(32), NEXO_OWNER_IDS_FILE: JSON.stringify([owner]),
-    NEXO_PG_PASSWORD_FILE: randomBytes(32).toString("hex"), NEXO_OIDC_CLIENT_SECRET_FILE: randomBytes(32).toString("hex"),
+    OIKSYS_TOKEN_KEY_FILE: randomBytes(32), OIKSYS_OWNER_IDS_FILE: JSON.stringify([owner]),
+    OIKSYS_PG_PASSWORD_FILE: randomBytes(32).toString("hex"), OIKSYS_OIDC_CLIENT_SECRET_FILE: randomBytes(32).toString("hex"),
   })) {
     env[file] = join(dir, file);
     await writeFile(env[file], value, { mode: 0o600 });
   }
-  await assert.rejects(loadConfig({ ...env, NEXO_OIDC_ENTRADA: "0" }), /Enable OIDC/);
-  await assert.rejects(loadConfig({ ...env, NEXO_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
+  await assert.rejects(loadConfig({ ...env, OIKSYS_OIDC_ENTRADA: "0" }), /Enable OIDC/);
+  await assert.rejects(loadConfig({ ...env, OIKSYS_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
   const config = await loadConfig(env);
   assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel],
     [undefined, null, "1", "1"]);
@@ -180,8 +180,8 @@ test("own login checks the directory, owner MFA, current classification and per-
   const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
   assert.deepEqual((await search("First")).resultados, []);
   assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
-  const connector = async (persona, cliente) => {
-    const params = new URLSearchParams({ persona, app: "clientes", accion: "leer", cliente });
+  const connector = async (person, client) => {
+    const params = new URLSearchParams({ persona: person, app: "clientes", accion: "leer", cliente: client });
     const answer = await fetch(base + "/internal/permisos/v1/comprobar?" + params, { headers: { authorization: "Bearer " + credential } });
     assert.equal(answer.status, 200);
     return (await answer.json()).permitido;

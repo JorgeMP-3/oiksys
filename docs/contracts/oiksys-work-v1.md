@@ -10,7 +10,7 @@ the person is, what they may open and what they may do with each row, and the pa
 
 1. [the page the server writes](#1-the-page-the-server-writes): menu, name and what the scripts read;
 2. [the rows of Inicio](#2-the-rows-of-inicio) and [what their buttons ask for](#3-what-a-button-asks-for);
-3. [Clientes](#4-clientes).
+3. [Clientes](#4-clientes) and [the other screens](#5-the-other-screens).
 
 Four rules hold everywhere:
 
@@ -119,6 +119,35 @@ The [clinic](../../deploy/clinic/README.md) exercises both reads. Menu order nev
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
+
+### The frame around it
+
+A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
+`<body class="ok ok-work">`. On each request `src/server.mjs` gets what this person may open (`src/person-menu.mjs`) and
+`writeFrame` (`src/frame-person.mjs`) fills the marks.
+
+- **It is of one person.** The answer is always the whole document, `Cache-Control: private, no-store`, also to a
+  conditional or a range request. A guest never gets it.
+- **Nothing of it is asked again.** The menu, the name and Todo are on screen before any script. The scripts start what is
+  pressed (`work-frame.js`), and a page that has not changed yet goes on calling `startFrame()` of `shell.js`, which on a
+  written page draws neither the menu nor the person.
+- **The end of the session** is the rule of [`oiksys-frame.v1`](oiksys-frame-v1.md#the-end-of-the-session), the same in a page
+  of a module, and `session.js` is the only one that applies it. What was half written waits in the tab. After a 401 of a
+  module with the session open, only the part that failed says so.
+- **Signing out** empties what was half written in the tab, and a page the browser kept is asked again before it is seen.
+  When it cannot be done, the button says so and can be pressed again.
+- **Who is signed in in this browser** is in `localStorage`, in `ok:person`: each written page puts the identifier of its
+  person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
+  there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
+  without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
+  A page inside another one, the preview of «Tu empresa», writes nothing there: who is signed in is still who looks.
+- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
+  sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
+  ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
+  a guest does the same.
+- **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
+- **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
+  server. The person, the session and the permissions stay the same.
 
 ## 2. The rows of Inicio
 
@@ -279,15 +308,38 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
 changed it, so the page says «Alguien».
 
-## 5. What the example companies answer
+## 5. The other screens
+
+They read what exists today, each part with its own permission: a part that is refused leaves the page, and one that fails says
+so in its place. Their addresses are in [`oiksys-frame.v1`](oiksys-frame-v1.md#addresses). What is new is optional: without it,
+what depends on it is not offered.
+
+| Screen | Reads | New, and only the examples answer it |
+|---|---|---|
+| Piezas, `/next/estudio/` | `GET /api/sections/studio` for the steps, the people and the performance; `ready_to_publish` of `GET /api/sections/paid` for «Por publicar» | `version`, `news` and `undo_until`, [as in Inicio](#new-reads). Approving is [the same request](#3-what-a-button-asks-for), up to twenty at once |
+| Plan, `/next/planificador/` | `GET /api/sections/planner?month=YYYY-MM` and its cursors, up to 20 pages | In each campaign, `due_date` (the day it is to be published, or `null`) and `assignees: [{ id, display_name }]`. Without them no date and nobody is made up |
+| Resultados, `/next/resultados/` | `GET /api/sections/results` and `GET /api/sections/paid` | |
+| Webs, `/next/webs/` | [`nexo-webs.v1`](nexo-webs-v1.md) | The decision `cambios`, `actor_name` in each decision, and `vista` in `data`: where the preview is served |
+| Mi perfil, `/next/perfil/` | The session, the [views](oiksys-views-v1.md), the permissions and the keys of the person | The order of the menu where the installation has one application only. The keys of the examples live in memory |
+| Ayuda, `/next/guias/` | The module of issues, only with it installed | |
+| «Tu empresa», `/next/empresa/` | [`oiksys-company.v1`](oiksys-company-v1.md) | All of it |
+
+- **A count is true.** A list that is not read to its end says «al menos N», and what cannot be counted has no figure.
+- **An entry of the catalogue may have `reads`:** which of `studio` and `paid` this person may read, for the pages that join
+  the two. It opens nothing: the server checks each read.
+- **What this browser remembers** of Resultados is the last client and period, in `ok:results:<person>`, with no name and no figure.
+
+## 6. What the example companies answer
 
 `deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of the examples, the actions
 above with their errors, and `restart()`, that leaves everything as at the beginning. An example server only has to call it before its own routes.
+In the workshop and the clinic, the to-dos and «Más tarde» are those of the portal, saved in the database of the example:
+the adapter only answers what the portal does not have.
 
 | | Agency | Workshop |
 |---|---|---|
 | `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `notifications`, `agents` | `todos` |
-| `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later` and `done` for all | `todos`, `later`, `done`; `clients` for the manager |
+| `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later` and `done` for all | `todos`, `later`, `done`, `outcome`; `clients` for the manager |
 | `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it, `todos` and `reception` | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
 

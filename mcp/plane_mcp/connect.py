@@ -23,11 +23,9 @@ from plane_mcp.models import AgentConnection, ConnectAssertion, ConnectConsent, 
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient
 from plane_mcp.oauth import _with_params
+from plane_mcp.pages import BUILT, HEADERS
 
 router = APIRouter()
-HEADERS = {'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer',
-           'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
-           'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
 AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{43}$')
 
@@ -92,7 +90,7 @@ async def person_profile(person):
 async def receive_page():
     if not active():
         return error(404)
-    page = Path(__file__).parent / 'connect_web' / 'index.html'
+    page = BUILT / 'index.html'
     if not page.is_file():
         return error(503)
     return FileResponse(page, headers=HEADERS)

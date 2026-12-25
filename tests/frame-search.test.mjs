@@ -1,4 +1,4 @@
-// The search box of the top bar (oiksys-frame.v1, «Search»): what it decides (search-model.js) and what the built
+// The search box of the top bar: what it decides (search-model.js) and what the built
 // scripts do in a page: hidden until the session says search is on, nothing asked until it is used, the wait
 // after the last key, the request taken back, the states it names and the keyboard.
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { frameChrome } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { fakePage, settled } from "../test-support/frame-page.mjs";
+import { fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import WORK from "../public/_frame/v1/es-work.js";
 import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages } from "../public/_frame/v1/search-model.js";
@@ -17,12 +17,12 @@ import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
 const T = ES.search;
-const client = (id, titulo, extra = {}) => ({ tipo: "cliente", id, titulo, url: `/anuncios/?cliente=${id}`, ...extra });
-const tool = (id, titulo, extra = {}) => ({ tipo: "herramienta", id, titulo, url: `/m/${id}/`, ...extra });
-const answer = (clientes, herramientas, states = ["ok", "ok"]) => ({ schema_version: "oiksys-busqueda.v1", fuentes: [
-  { fuente: "clientes", estado: states[0], resultados: clientes }, { fuente: "herramientas", estado: states[1], resultados: herramientas }] });
+const client = (id, title, extra = {}) => ({ tipo: "cliente", id, titulo: title, url: `/anuncios/?cliente=${id}`, ...extra });
+const tool = (id, title, extra = {}) => ({ tipo: "herramienta", id, titulo: title, url: `/m/${id}/`, ...extra });
+const answer = (clients, tools, states = ["ok", "ok"]) => ({ schema_version: "oiksys-busqueda.v1", fuentes: [
+  { fuente: "clientes", estado: states[0], resultados: clients }, { fuente: "herramientas", estado: states[1], resultados: tools }] });
 
-test("páginas: el menú de la persona y las fichas y guías con nombre, por prefijo de palabra sin tildes ni mayúsculas, cinco como mucho", async () => {
+test("pages: the menu of the person and the sheets and guides with a name, by the start of a word without accents or capitals, five at most", async () => {
   const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
   const labels = { ...ES.frame.entries, ...ES.frame.help }, groups = ES.frame.groups;
   const menuOf = (user, tools = []) => menuFor({ matrix, user, tools, labels, pages: PAGES, plane: "https://plane.example/" });
@@ -36,7 +36,7 @@ test("páginas: el menú de la persona y las fichas y guías con nombre, por pre
   assert.deepEqual(paid.find((page) => page.url === PAGES.guias), { title: "Guías", url: "/next/guias/", context: "Ayuda" });
   assert.deepEqual(paid.find((page) => page.url === PAGES["app-crm"]), { title: "CRM", url: "/next/apps/crm/", context: T.sheet });
   assert.deepEqual(paid.find((page) => page.url === PAGES["guia-webs"]), { title: "Administrar Webs", url: "/next/guias/webs/", context: T.guide });
-  assert.ok(paid.findIndex((page) => page.url === PAGES.conexiones) < paid.findIndex((page) => page.context === T.sheet), "el menú va antes que las fichas");
+  assert.ok(paid.findIndex((page) => page.url === PAGES.conexiones) < paid.findIndex((page) => page.context === T.sheet), "the menu goes before the sheets");
   // Plane opens outside the portal: the box only leads to addresses of this origin. No address twice.
   assert.ok(paid.every((page) => page.url.startsWith("/") && !page.url.startsWith("//")));
   assert.equal(new Set(paid.map((page) => page.url)).size, paid.length);
@@ -81,13 +81,13 @@ test("páginas: el menú de la persona y las fichas y guías con nombre, por pre
   assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), []), T), { text: T.empty, quiet: false });
 });
 
-test("qué se pregunta: nunca con menos de dos letras, recortado, y a las dos fuentes del contrato", () => {
+test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {
   assert.deepEqual([MIN, WAIT], [2, 200]);
   assert.deepEqual(["", " ", "a", " a ", "ab", "  Sur  ", "x".repeat(140)].map(queryOf), ["", "", "", "", "ab", "Sur", "x".repeat(100)]);
   assert.equal(searchUrl("grupo sur & cía"), "/api/bff/v1/buscar?q=grupo%20sur%20%26%20c%C3%ADa&fuentes=clientes,herramientas");
 });
 
-test("la respuesta: grupos en su orden, la dirección del contrato, y lo que falla se nombra en vez de quedar vacío", () => {
+test("the answer: groups in their order, the address of the contract, and what fails is named instead of staying empty", () => {
   const found = resultsOf(answer([client("cl_1", " Grupo Sur ")], [tool("ejemplo", "Ejemplo", { contexto: "Herramienta" })]));
   assert.deepEqual(found, { groups: [{ id: "clientes", items: [{ title: "Grupo Sur", url: "/anuncios/?cliente=cl_1", context: "" }] },
     { id: "herramientas", items: [{ title: "Ejemplo", url: "/m/ejemplo/", context: "Herramienta" }] }], failed: [], more: [], total: 2, down: false });
@@ -107,7 +107,7 @@ test("la respuesta: grupos en su orden, la dirección del contrato, y lo que fal
   for (const body of [null, {}, { fuentes: "no" }]) assert.throws(() => resultsOf(body), /search_answer/);
 });
 
-test("en el marco, un cliente con ID de OikSys lleva a su página de Clientes; cualquier otro resultado conserva su dirección", () => {
+test("in the frame, a client with an OikSys ID leads to their page in Clientes; any other result keeps its address", () => {
   const urls = (body, o) => resultsOf(body, o).groups.flatMap((group) => group.items.map((item) => item.url));
   const body = answer([client("cl_sur", "Grupo Sur"), client("11111111-1111-4111-8111-111111111111", "Por proyecto"), client("CL_X", "Mayúsculas"), client("cl_<b>", "Raro"),
     client("cl_fuera", "Fuera", { url: "https://example.invalid/" }), client(undefined, "Sin ID")], [tool("cl_herr", "Herramienta con ID de cliente")]);
@@ -117,7 +117,7 @@ test("en el marco, un cliente con ID de OikSys lleva a su página de Clientes; c
   assert.deepEqual(urls(body).slice(0, 1), ["/anuncios/?cliente=cl_sur"]);
 });
 
-test("la línea de estado: sin resultados, no se pudo buscar y lo que falta son cosas distintas", () => {
+test("the line of state: no results, the search could not be made and what is missing are different things", () => {
   const line = (...args) => noteOf(resultsOf(answer(...args)), T);
   assert.deepEqual(line([], []), { text: "Sin resultados", quiet: false });
   assert.deepEqual(line([], [], ["error", "error"]), { text: "No se pudo buscar", quiet: false });
@@ -128,13 +128,13 @@ test("la línea de estado: sin resultados, no se pudo buscar y lo que falta son 
   assert.deepEqual(line([client("a", "A")], [], ["parcial", "error"]), { text: "1 resultado. No se pudo buscar en Herramientas. Afina la búsqueda: hay más en Clientes.", quiet: false });
 });
 
-test("↓ y ↑ recorren los resultados y dan la vuelta", () => {
+test("↓ and ↑ go through the results and come back round", () => {
   assert.deepEqual([step(-1, 3, 1), step(0, 3, 1), step(2, 3, 1), step(-1, 3, -1), step(0, 3, -1), step(1, 3, -1), step(-1, 0, 1), step(2, 0, -1)], [0, 1, 0, 2, 2, 0, -1, -1]);
 });
 
-test("el tope de peticiones: la espera tras la última tecla no pasa de 5 por segundo, y el reintento espera lo que dice Retry-After", () => {
+test("the limit of requests: the wait after the last key does not pass 5 a second, and the retry waits what Retry-After says", () => {
   // One request at most every WAIT ms: within the BFF's refill by itself, so only several tabs can meet a 429.
-  assert.ok(1000 / WAIT <= RATE_PER_SECOND, `${1000 / WAIT} peticiones por segundo`);
+  assert.ok(1000 / WAIT <= RATE_PER_SECOND, `${1000 / WAIT} requests a second`);
   assert.deepEqual([RETRY_DEFAULT, RETRY_MAX], [1000, 3000]);
   assert.deepEqual(["1", "2", " 3 ", "0.5", "4", "120"].map(retryDelay), [1000, 2000, 3000, 500, 3000, 3000]);
   // Without the header, or with one that is not a number of seconds: one second, never «now» and never unbounded.
@@ -152,7 +152,7 @@ test("the band carries the search combobox with no inline code", () => {
   assert.doesNotMatch(top, /\sstyle=|<style|\son[a-z]+=|<script/i);
 });
 
-test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo, espera, cancelación, estados y teclado", async (t) => {
+test("the search box in a page: hidden without the signal, nothing asked until it is used, wait, cancelling, states and keyboard", async (t) => {
   const dist = await tempDir(t, "frame-search-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -165,16 +165,15 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     const shell = await import(pathToFileURL(join(copy, "v1/shell.js")).href);
     assert.ok(await shell.startFrame({ session: { user: { id: "1", role: "paid", display_name: "Ana Paid", is_guest: false }, capabilities: {}, ...session } }));
     await settled();
-    page.ended = () => page.parts.get("[data-ok-menu]").children.length === 0 && page.parts.get("#ok-main").children.some((child) => child.textContent.includes(ES.frame.noSession));
     if (use) {
       page.key("/");
       for (let i = 0; i < 100 && !page.input.listeners.has("input"); i++) await settled();
-      assert.ok(page.input.listeners.has("input"), "search.js no llegó");
+      assert.ok(page.input.listeners.has("input"), "search.js did not arrive");
     }
     return page;
   }
 
-  await t.test("sin `search: true` en la sesión el buscador sigue oculto y el atajo no hace nada", async () => {
+  await t.test("without `search: true` in the session the search box stays hidden and the shortcut does nothing", async () => {
     for (const session of [{}, { search: false }, { search: "true" }, { search: 1 }, { capabilities: { search: true } }]) {
       const page = await started(session);
       assert.equal(page.box.hidden, true, JSON.stringify(session));
@@ -183,13 +182,13 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     }
   });
 
-  await t.test("con la señal se enseña, y ni pide nada ni carga su guion hasta el primer uso", async () => {
+  await t.test("with the signal it is shown, and it neither asks for anything nor loads its script until the first use", async () => {
     const page = await started({ search: true });
     assert.deepEqual([page.box.hidden, page.asked, [...page.input.listeners.keys()], page.panel.hidden], [false, [], ["focus"], true]);
     // The built shell asks for search.js only with import(), with its hash; search.js brings its model the same way.
     const shell = await readFile(join(dist, "_frame/v1/shell.js"), "utf8"), search = await readFile(join(dist, "_frame/v1/search.js"), "utf8");
     assert.match(shell, /import\("\.\/search\.js\?v=[0-9a-f]{16}"\)/);
-    assert.equal(shell.split("./search").length - 1, 1, "shell.js solo nombra search.js en ese import()");
+    assert.equal(shell.split("./search").length - 1, 1, "shell.js only names search.js in that import()");
     assert.match(search, /from "\.\/search-model\.js\?v=[0-9a-f]{16}"/);
     // The button of narrow screens opens the box over the bar and puts the focus in it; that asks for the script.
     page.open.fire("click");
@@ -198,7 +197,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual([page.input.listeners.has("input"), page.panel.hidden, page.note.textContent, page.input.getAttribute("aria-expanded"), page.asked], [true, false, T.short, "true", []]);
   });
 
-  await t.test("«/» y Ctrl o ⌘+K llevan al buscador, salvo escribiendo en otro campo, con el cajón abierto o sin barra a la vista", async () => {
+  await t.test("«/» and Ctrl or ⌘+K lead to the search box, except when typing in another field, with the drawer open or with no bar in sight", async () => {
     const page = await started({ search: true });
     const tried = (key, extra, setup = () => {}) => {
       page.active = null;
@@ -224,7 +223,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual(tried("/", {}, () => { page.box.shown = false; }), [false, false]);
   });
 
-  await t.test("pregunta 200 ms después de la última tecla, nunca con menos de dos letras, y retira la petición anterior", async () => {
+  await t.test("it asks 200 ms after the last key, never with fewer than two letters, and takes back the earlier request", async () => {
     const page = await started({ search: true }, { use: true });
     page.type("g");
     t.mock.timers.tick(1000);
@@ -260,7 +259,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     page.type("grupos");
     page.asked[2].answer(401, { error: { code: "invalid_token" } });
     await settled();
-    assert.deepEqual([page.ended(), page.panel.hidden, page.options().length], [false, false, 2]);
+    assert.deepEqual([page.ended(), page.panel.hidden, page.options().length], [null, false, 2]);
     // Nor is one whose answer had started to arrive when the next key came.
     t.mock.timers.tick(200);
     let arrive;
@@ -278,7 +277,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual([page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.asked.length], [0, T.short, false, 4]);
   });
 
-  await t.test("sin resultados, no se pudo buscar y sesión terminada son estados distintos; la lista nunca queda vacía sin motivo", async () => {
+  await t.test("no results, the search could not be made and the ended session are different states; the list is never empty with no reason", async () => {
     const page = await started({ search: true }, { use: true });
     const ask = async (text, respond) => { page.type(text); t.mock.timers.tick(200); respond(page.asked.at(-1)); await settled(); return [page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.panel.hidden]; };
     assert.deepEqual(await ask("zz", (request) => request.answer(200, answer([], []))), [0, T.empty, false, false]);
@@ -297,13 +296,13 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     t.mock.timers.tick(10_000);
     await settled();
     assert.deepEqual([page.asked.at(-1).signal.aborted, page.options().length, page.note.textContent], [true, 0, T.failed]);
-    // 401 is the end of the session, as the frame says it everywhere.
-    assert.equal(page.ended(), false);
-    assert.deepEqual((await ask("sur", (request) => request.answer(401, { error: { code: "invalid_token" } }))).slice(3), [true]);
-    assert.equal(page.ended(), true);
+    // 401 is the end of the session, as the frame says it everywhere, and what was typed leaves the document with the box.
+    assert.equal(page.ended(), null);
+    await ask("sur", (request) => request.answer(401, { error: { code: "invalid_token" } }));
+    assert.deepEqual([page.ended(), page.box.isConnected], [signIn(), false]);
   });
 
-  await t.test("teclado: ↓ y ↑ mueven, Enter va, Escape cierra y devuelve el foco; salir del buscador lo cierra", async () => {
+  await t.test("keyboard: ↓ and ↑ move, Enter goes, Escape closes and gives the focus back; leaving the search box closes it", async () => {
     const page = await started({ search: true });
     // The person comes from a link of the page with the shortcut: that is where Escape takes them back.
     page.outside.focus();
@@ -330,7 +329,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual(hand(), ["ok-search-o-0", "true,false,false"]);
     press("ArrowUp");
     assert.deepEqual(hand(), ["ok-search-o-2", "false,false,true"]);
-    assert.equal(page.active, page.input, "el foco no sale del campo");
+    assert.equal(page.active, page.input, "the focus does not leave the field");
     assert.deepEqual([press("Enter").prevented, page.went], [true, ["/m/motor/"]]);
     // A new text leaves no result in hand; with none in hand, Enter goes to the first one.
     page.type("mot");
@@ -423,7 +422,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual(seen(page), [[GUIDE], T.failed, false]);
   });
 
-  await t.test("429: no es un fallo a la vista; un reintento tras Retry-After con los resultados en su sitio, y solo si repite, una línea", async () => {
+  await t.test("429: it is not a failure in sight; one retry after Retry-After with the results in their place, and one line only if it happens again", async () => {
     const page = await started({ search: true }, { use: true });
     const limited = (request, after) => request.answer(429, { error: { code: "rate_limited" } }, after === undefined ? {} : { "retry-after": after });
     const seen = () => [page.options().map((option) => option.textContent), page.note.textContent, page.list.getAttribute("aria-busy"), page.asked.length];
@@ -451,7 +450,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual(page.went.splice(0), ["/anuncios/?cliente=a"]);
     assert.deepEqual(seen(), [["Sur", "Surtidor"], "2 resultados", null, 3]);
     t.mock.timers.tick(10_000);
-    assert.equal(page.asked.length, 3, "un reintento que responde no deja otro en cola");
+    assert.equal(page.asked.length, 3, "a retry that answers leaves no other in the queue");
 
     // Without the header the wait is one second; with a long one, three at most.
     page.type("surt");
@@ -468,7 +467,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual(seen(), [["Sur", "Surtidor"], T.busy, null, 5]);
     assert.equal(page.note.classList.contains("ok-sr"), false);
     t.mock.timers.tick(60_000);
-    assert.equal(page.asked.length, 5, "solo un reintento");
+    assert.equal(page.asked.length, 5, "only one retry");
     // That list is not the answer to «surt»: Enter has no «first one», only a result chosen with the arrows.
     page.input.fire("keydown", { key: "Enter" });
     assert.deepEqual(page.went, []);
@@ -486,7 +485,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual(page.went.at(-1), "/anuncios/?cliente=b");
   });
 
-  await t.test("429: una consulta tecleada durante la espera sustituye a la pendiente; nunca dos temporizadores, y cerrar la retira", async () => {
+  await t.test("429: a query typed during the wait replaces the pending one; never two timers, and closing takes it back", async () => {
     const page = await started({ search: true }, { use: true });
     const limited = (request, after = "3") => request.answer(429, { error: { code: "rate_limited" } }, { "retry-after": after });
     const urls = () => page.asked.map((request) => new URL(request.url, "http://x").searchParams.get("q"));
@@ -547,10 +546,10 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     t.mock.timers.tick(1000);
     page.asked[8].answer(401, { error: { code: "invalid_token" } });
     await settled();
-    assert.equal(page.ended(), true);
+    assert.deepEqual(page.ended(), signIn());
   });
 
-  await t.test("páginas: salen al teclear bajo «Ir a», sin esperar a la red; lo que el BFF responde va debajo y sus fallos no las quitan", async () => {
+  await t.test("pages: they come out on typing under «Ir a», without waiting for the network; what the BFF answers goes below and its failures do not remove them", async () => {
     const matrix = { sections: [{ id: "home", label: "Inicio", icon: "home" }, { id: "plan", label: "Plan", icon: "plan" }, { id: "administration", label: "Administración", status: "module", href: "/equipo/", icon: "team" }],
       roles: [{ id: "paid", label: "Paid Media", access: { home: "full", plan: "full", administration: "none" } }, { id: "admin", label: "Administración", access: { home: "full", plan: "full", administration: "full" } }] };
     const page = await started({ search: true }, { use: true, matrix });

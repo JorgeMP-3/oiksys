@@ -27,6 +27,6 @@ test('my permissions only exposes scopes and uses a single snapshot', async () =
   permissions.clients = async () => ({ todos: false, clientes: ['no-es-cliente'] });
   await assert.rejects(myPermissions(permissions, id), /permisos_invalidos/);
   permissions.clients = clients;
-  permissions.comprobarCatalogo = async () => { throw new Error('sin permisos'); };
-  await assert.rejects(myPermissions(permissions, id), /sin permisos/);
+  permissions.comprobarCatalogo = async () => { throw new Error('no permissions'); };
+  await assert.rejects(myPermissions(permissions, id), /no permissions/);
 });

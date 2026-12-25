@@ -241,7 +241,7 @@ test("directory: if it cannot resolve, 503 with no list; the address never goes 
   output += await captured(async () => {
     // The database fails with a message that carries an address: it does not come out in the body or in the console.
     const broken = Object.create(store);
-    broken.snapshot = async () => { throw new Error(`fallo de la base con ${leak}`); };
+    broken.snapshot = async () => { throw new Error(`the database fails with ${leak}`); };
     const get = await serve(t, broken);
     const failed = await get(ask(), tokens.anuncios);
     assert.equal(failed.status, 503);

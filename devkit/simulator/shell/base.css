@@ -1,3 +1,3 @@
-/* Pretend shell · /styles.css: the base of the pages. In OikSys it also brings the Rubik font; here, the system's. */
+/* Pretend shell · /styles.css: the base of the pages. OikSys also serves the fonts; here, the system's. */
 html, body { margin: 0; }
 body { font: 400 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }

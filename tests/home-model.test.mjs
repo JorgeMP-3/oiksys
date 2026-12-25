@@ -31,9 +31,9 @@ test("a piece is decided only by whoever approves, and never its own", () => {
 });
 
 test("a conversation and a to-do have only the buttons the server gives", () => {
-  const talk = (own) => receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [{ id: "r1", title: "Hola", ...own }] })[0].actions, todo = (own) => todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Lijar", ...own }] })[0].actions;
+  const talk = (own) => receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [{ id: "r1", title: "Hola", ...own }] })[0].actions, task = (own) => todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Lijar", ...own }] })[0].actions;
   assert.deepEqual([talk({}), talk({ can: ["classify"] }), talk({ client_name: "Uno" }), talk({ client_name: "Uno", can: ["seen"] })], [["later"], ["classify", "later"], ["later"], ["seen", "later"]]);
-  assert.deepEqual([todo({ can: ["done", "assign"] }), todo({ revision: 1, can: ["done", "assign"] })], [["later"], ["done", "later", "assign"]]);
+  assert.deepEqual([task({ can: ["done", "assign"] }), task({ revision: 1, can: ["done", "assign"] })], [["later"], ["done", "later", "assign"]]);
 });
 
 test("without Recepción, what waits to be classified comes from Plane, with its older pages; an outage is not covered", async () => {

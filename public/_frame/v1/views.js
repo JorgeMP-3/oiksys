@@ -5,6 +5,7 @@
 // The defaults per role and installation (PUT /defaults) belong to Administración, not here.
 import T from "./es.js";
 import { el } from "./dom.js";
+import { ask } from "./session.js";
 import { applyView } from "./shell.js";
 import { bodyOf, draftOf, editorRows, move, toggle, writeOutcome } from "./views-model.js";
 
@@ -23,7 +24,7 @@ export function mountViews({ section, session, active }) {
   const state = { active, list: null, entries: [], blocks: [] };
   // `said`: what the last action did (or why it failed); `asking`: the view whose deletion waits for a yes;
   // `editor`: the form open, with what the person typed, a problem to say and the current view after a 409.
-  let said = null, asking = null, editor = null, busy = false, over = false;
+  let said = null, asking = null, editor = null, busy = false;
   // Every action redraws the list, which drops the focus: `then` says where it goes when the list is drawn again,
   // so a person on the keyboard goes on from where they were instead of from the top of the page.
   let then = null;
@@ -31,26 +32,16 @@ export function mountViews({ section, session, active }) {
   // The button `name` (data-ok-view-act) of the view `id` in the list as drawn now.
   const act$ = (id, name) => [...host.querySelectorAll("[data-ok-view]")].find((li) => li.dataset.okView === id)?.querySelector(`[data-ok-view-act="${name}"]`);
 
-  const get = (path) => fetch(API + path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) })
+  const get = (path) => ask(API + path, { signal: AbortSignal.timeout(15_000) })
     .then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }), () => ({ status: 0, body: null }));
-  const send = (method, path, body) => fetch(API + path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000),
+  const send = (method, path, body) => ask(API + path, { method, signal: AbortSignal.timeout(15_000),
     headers: { "Content-Type": "application/json", "X-CSRF-Token": session.csrf_token }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
     .then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }), () => ({ status: 0, body: null }));
-
-  // Only a 401 ends the session: the frame's notice, and nothing left to use.
-  // `focus`: it ended on something the person did, so the way back in takes the focus.
-  function ended(focus = false) {
-    over = true;
-    host.replaceChildren(el("p", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again })));
-    then = null;
-    if (focus) host.querySelector("a")?.focus();
-  }
 
   async function load() {
     host.setAttribute("aria-busy", "true");
     const [list, catalogue, now] = await Promise.all([get(""), state.list ? null : get("/catalogue"), get("/active")]);
     host.setAttribute("aria-busy", "false");
-    if ([list, catalogue, now].some((answer) => answer?.status === 401)) return ended(then !== null);
     if (list.status !== 200 || (catalogue && catalogue.status !== 200)) {
       const retry = el("button", { class: "ok-btn is-sm", type: "button", text: T.frame.retry });
       retry.addEventListener("click", () => { then = () => host.querySelector('[data-ok-view-act="create"]'); load(); });
@@ -69,14 +60,12 @@ export function mountViews({ section, session, active }) {
   const lock = () => { for (const node of host.querySelectorAll("button, input, textarea, select")) node.disabled = true; };
   // Every write: one at a time; a click while one is on its way sends nothing.
   async function write(method, path, body) {
-    if (busy || over) return null;
+    if (busy) return null;
     busy = true;
     lock();
     const answer = await send(method, path, body);
     busy = false;
-    const outcome = writeOutcome(answer.status, answer.body?.error?.code);
-    if (outcome === "ended") { ended(true); return null; }
-    return { outcome, body: answer.body };
+    return { outcome: writeOutcome(answer.status, answer.body?.error?.code), body: answer.body };
   }
   // What a write of the list did: said above the list, which is read again (and the menu with it).
   async function act(method, path, body, done) {
@@ -112,7 +101,6 @@ export function mountViews({ section, session, active }) {
   }
 
   function draw() {
-    if (over) return;
     const { own = [], shared = [] } = state.list, source = state.active?.source ?? "builtin";
     const name = source === "builtin" ? v.builtinName : state.active?.view?.name || v.builtinName;
     const applies = el("p", {}, `${v.applies}: `, el("b", { text: name }), `. ${v.sources[source] ?? ""}`);
@@ -129,7 +117,7 @@ export function mountViews({ section, session, active }) {
 
   // ── The editor ─────────────────────────────────────────────────────────────────────────────────────────
   function open(view) {
-    if (busy || over) return;
+    if (busy) return;
     editor = { draft: draftOf(view, state), problem: null, conflict: null };
     said = null;
     draw();
@@ -196,7 +184,7 @@ export function mountViews({ section, session, active }) {
     return node;
   }
   async function save() {
-    if (busy || over || !editor) return;
+    if (busy || !editor) return;
     const mine = editor, d = mine.draft;
     if (!d.name.trim()) { editor.problem = v.errors.noName; draw(); return host.querySelector("#ok-view-name")?.focus(); }
     const result = await write(d.id ? "PUT" : "POST", d.id ? `/${d.id}` : "", bodyOf(d));
