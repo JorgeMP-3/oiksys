@@ -118,7 +118,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const lists = { tasks: world.tasks, todos: world.todos, pieces: world.pieces, notifications: world.notices,
       reception: world.conversations, agents: world.agents, offers: world.offers };
     const visibleToMe = one => !one.client || directory.has(one.client);
+    // What Plane keeps is of the projects the person is in: seeing the client in Anuncios is not enough.
+    const inPlane = one => !one.client || !context.projects || context.projects.has(projectOf(one.client));
     const mine = (source, one) => visibleToMe(one) && (source !== "tasks" || one.who === me)
+      && (!["pieces", "notifications", "offers"].includes(source) || inPlane(one))
       && (source !== "notifications" || one.who !== me)
       && (source !== "todos" || one.client || one.who === me || one.creator === me);
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
@@ -208,7 +211,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       }
       if (route === "signals") return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: readyPieces({ rows: rows("pieces"), query, me, at }) }, stats: { items: [] }, next_cursor: {},
         alerts: { items: world.alerts.filter(visibleToMe).map(one => ({ ad: { name: one.ad }, client: client(one.client), verdict: "vigilar", value: one.value })) },
-        offer_alerts: { items: world.offers.filter(visibleToMe).map(one => ({ work_item: { id: one.id, name: one.name },
+        offer_alerts: { items: rows("offers").map(one => ({ work_item: { id: one.id, name: one.name },
           client: client(one.client), state: one.state, active_ads: one.ads.length, ads: one.ads.map(name => ({ name })) })) } }];
       return null;
     }
