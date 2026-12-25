@@ -362,6 +362,7 @@ messages. The unfiltered summary drops a message once classified. All four roles
 contributions within their individual scopes. The directory grants, clinical notes and visit grants are independent.
 
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
+- **What comes from Plane is of the projects the person is in**: the pieces, the notifications and the expired offers. Seeing a client in Anuncios does not bring them.
 - **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.
 - **To see each failure:** `?guardar=403`, `409`, `503` or `perdido` (the answer never comes) makes the next writes of that browser fail so, until `?guardar=ok`.
   A simulated conflict on a current task or to-do moves its due date one day forward and returns that revised row.

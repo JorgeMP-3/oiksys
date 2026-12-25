@@ -2,7 +2,7 @@
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
 // and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
-import { atWork, workday } from "./calendar.mjs";
+import { onWorkday, workday } from "./calendar.mjs";
 import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
@@ -42,8 +42,8 @@ const START = {
       ...morePieces(client),
     ],
     conversations: [
-      { id: "rcp_1", channel: "whatsapp", title: "«Quiero la oferta del mes»", text: "Hola, buenos días. He visto el anuncio del Brisa y quiero la oferta del mes. ¿Sigue en pie si paso el sábado?", from: "Teléfono acabado en 123", client: null, ago: 2 },
-      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "cliente@ejemplo.invalid", client: client(1), ago: 26 },
+      { id: "rcp_1", channel: "whatsapp", title: "«Quiero la oferta del mes»", text: "Hola. He visto el anuncio del Brisa y quiero la oferta del mes. ¿Sigue en pie si paso el sábado?", from: "Teléfono acabado en 123", client: null, ago: 2 },
+      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "carmen.soler@correo.example", client: client(1), ago: 26 },
     ],
     notices: [
       { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
@@ -94,7 +94,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   const today = () => madrid.format(now());
   const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
   const due = (value) => (typeof value === "number" ? workday(firstDay, value, { saturdays: fixtures?.saturdays }) : value ?? null);
-  const ago = (hours) => new Date(atWork(start - hours * 3600_000)).toISOString();
+  const ago = (hours) => new Date(onWorkday(start - hours * 3600_000, start)).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
@@ -118,7 +118,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const lists = { tasks: world.tasks, todos: world.todos, pieces: world.pieces, notifications: world.notices,
       reception: world.conversations, agents: world.agents, offers: world.offers };
     const visibleToMe = one => !one.client || directory.has(one.client);
+    // What Plane keeps is of the projects the person is in: seeing the client in Anuncios is not enough.
+    const inPlane = one => !one.client || !context.projects || context.projects.has(projectOf(one.client));
     const mine = (source, one) => visibleToMe(one) && (source !== "tasks" || one.who === me)
+      && (!["pieces", "notifications", "offers"].includes(source) || inPlane(one))
       && (source !== "notifications" || one.who !== me)
       && (source !== "todos" || one.client || one.who === me || one.creator === me);
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
@@ -208,7 +211,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       }
       if (route === "signals") return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: readyPieces({ rows: rows("pieces"), query, me, at }) }, stats: { items: [] }, next_cursor: {},
         alerts: { items: world.alerts.filter(visibleToMe).map(one => ({ ad: { name: one.ad }, client: client(one.client), verdict: "vigilar", value: one.value })) },
-        offer_alerts: { items: world.offers.filter(visibleToMe).map(one => ({ work_item: { id: one.id, name: one.name },
+        offer_alerts: { items: rows("offers").map(one => ({ work_item: { id: one.id, name: one.name },
           client: client(one.client), state: one.state, active_ads: one.ads.length, ads: one.ads.map(name => ({ name })) })) } }];
       return null;
     }

@@ -90,10 +90,10 @@
     "id": "administracion",
     "group": "plane",
     "name": "Administración",
-    "tagline": "Personas, roles y permisos",
+    "tagline": "Personas, puestos y permisos",
     "url": "/equipo/",
     "action": "Abrir",
-    "what": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, roles y permisos, incluidos los del MCP.",
+    "what": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, puestos y permisos, incluidos los del MCP.",
     "uses": [
       "Gestionar personas y permisos según el acceso concedido."
     ],

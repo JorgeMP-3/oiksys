@@ -24,6 +24,18 @@ test("past events and deadlines stay fixed as time passes, while today follows M
   assert.deepEqual(past(), before);
 });
 
+test("what Plane keeps is of the projects a person is in, and seeing the client is not enough", () => {
+  const demo = workDemo({ company: "agency", clients: [{ id: "c1", plane_project_id: "p1" }, { id: "c2", plane_project_id: "p2" }, { id: "c3" }] });
+  const read = (path, projects) => demo.answer("GET", new URL(path, "http://localhost"), null, { projects })[1];
+  const from = (projects) => {
+    const paid = read("/api/sections/paid", projects);
+    return [read(studio, projects).to_review, read(notices, projects).items, paid.offer_alerts.items, paid.ready_to_publish.items].map(list => [...new Set(list.map(item => item.client.id))].sort());
+  };
+  assert.ok(from(undefined).some(clients => clients.length > 1));
+  assert.ok(from(new Set(["p1"])).every(clients => clients.every(id => id === "c1")));
+  assert.deepEqual(from(new Set()), [[], [], [], []]);
+});
+
 test("the agency can have a busy day without changing who can see or act on each client", { timeout: 120000 }, async t => {
   const demo = await startExample({ port: 0 });
   t.after(demo.close);
