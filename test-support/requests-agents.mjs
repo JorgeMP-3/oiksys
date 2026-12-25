@@ -11,11 +11,12 @@ import { tempDir } from "./tmp.mjs";
 const folder = new URL("../deploy/example/requests-agents/", import.meta.url), sleep = ms => new Promise(done => setTimeout(done, ms));
 export const script = name => fileURLToPath(new URL(name, folder));
 
-// `behaviour` is a file in the folder of its account: how long it takes after its last action, and whether it breaks.
+// `behaviour` is a file in the folder of its account: how long it takes after its last action, whether it breaks,
+// and whether it gives back every answer it receives.
 const PROGRAM = `#!${process.execPath}
 const { readFileSync } = require("node:fs");
 (async () => {
-  const { after = 0, breaks = false } = JSON.parse(readFileSync(process.env.CLAUDE_CONFIG_DIR + "/behaviour", "utf8"));
+  const { after = 0, breaks = false, returns = false } = JSON.parse(readFileSync(process.env.CLAUDE_CONFIG_DIR + "/behaviour", "utf8"));
   let prompt = "";
   for await (const chunk of process.stdin) prompt += chunk;
   const say = event => console.log(JSON.stringify(event));
@@ -41,7 +42,7 @@ const { readFileSync } = require("node:fs");
     text = "Hay un borrador.";
   } else {
     const { items: [item] } = await use("pending");
-    if (item) await use("close", { id: item.id });
+    if (item) await (returns ? use("answer", { id: item.id, feedback: "Falta algo." }) : use("close", { id: item.id }));
     text = "Dice: " + item?.answer.text;
   }
   await new Promise(done => setTimeout(done, after));
@@ -87,7 +88,7 @@ export function command(t, stub, name, args = [], { env = {}, unchecked = false 
   child.stdout.on("data", data => { one.text += data; });
   child.stderr.on("data", data => { one.text += data; });
   child.stdin.on("error", () => {});
-  one.until = async (ready, ms = 20_000) => {
+  one.until = async (ready, ms = 30_000) => {
     const test = ready instanceof RegExp ? () => ready.test(one.text) : ready;
     for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) if (await test()) return;
     throw new Error(`It did not happen: ${ready}. It said:\n${one.text}`);

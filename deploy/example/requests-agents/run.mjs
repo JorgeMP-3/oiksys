@@ -56,7 +56,9 @@ async function review(stage, id, adds) {
   for (let from = 0, row; ;) {
     const thread = async () => { row = await stage.thread(id); };
     await stage.expect(ANSWERS, "haya un borrador", async () => {
-      const left = stage.events.slice(from).some(event => event.area === ANSWERS && event.kind === "done" && event.id === id && !event.failed);
+      // The end that counts is the one of a turn that began in this round: the one before may still be finishing.
+      const its = stage.events.slice(from).filter(event => event.area === ANSWERS && event.id === id), woke = its.findIndex(event => event.kind === "wake");
+      const left = woke >= 0 && its.slice(woke).some(event => event.kind === "done" && !event.failed);
       await thread();
       return row.state !== "open" || row.needs_human || left;
     }, { from, id });
@@ -76,7 +78,8 @@ async function review(stage, id, adds) {
     await stage.ended(ASKS, `el agente de ${asker.name} lea la respuesta`, { from, id });
     await thread();
     if (row.state === "answered") return stage.show("Peticiones", `La petición queda contestada y sin cerrar: eso es cosa de ${asker.name}.`);
-    if (row.state !== "open") return;
+    if (row.state === "closed") return;
+    // Given back. While its agent was finishing, the other one may have prepared the next draft.
   }
 }
 

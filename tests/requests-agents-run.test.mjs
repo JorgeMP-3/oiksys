@@ -48,6 +48,16 @@ suite("the demonstration of the two agents", { concurrency: 4 }, () => {
     assert.deepEqual([starts(one), spent(one).length, spent(one).filter(line => /3 tokens/.test(line)).length], [3, 3, 3], one.text);
   });
 
+  test("an answer given back twice ends with the two people, and nobody is left halfway", async t => {
+    // Each turn goes on for a while after its last action, so the end of one round arrives when the next has begun.
+    const { one } = await play(t, ["--only", "back"], { behaviour: { returns: true, after: 2_500 } });
+    assert.deepEqual(await one.ended, [0, null], one.text);
+    assert.match(one.text, /Dos respuestas devueltas/);
+    assert.match(one.text, /cierra la petición en persona/);
+    assert.ok(!/sin contestar|parado a medias/.test(one.text), one.text);
+    assert.deepEqual([starts(one), spent(one).length], [5, 5], one.text);
+  });
+
   test("a program that breaks twice ends the scene, with an error", async t => {
     const { one } = await play(t, ["--only", "obey"], { behaviour: { breaks: true } });
     assert.deepEqual(await one.ended, [1, null], one.text);
