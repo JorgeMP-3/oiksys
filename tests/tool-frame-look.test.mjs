@@ -43,8 +43,8 @@ test("the box names the tool's frame with the mark, the theme and the mode of th
   // it `allow-scripts` alone, and the script sets no attribute but the name.
   const source = await readFile(join(root, "public/herramientas/caja.js"), "utf8"), code = source.replace(/^\s*\/\/.*$/gm, "");
   assert.equal(code.match(/\bname\b/g).length, 1);
-  assert.match(code, /const aspecto = okFrame === "next" && [^\n]* \? `ok:frame=next;theme=\$\{okTheme\};mode=\$\{okMode\}` : null;/);
-  assert.match(code, /Object\.assign\(puesto\.cloneNode\(false\), \{ name: aspecto \}\)/);
+  assert.match(code, /const look = okFrame === "next" && [^\n]* \? `ok:frame=next;theme=\$\{okTheme\};mode=\$\{okMode\}` : null;/);
+  assert.match(code, /Object\.assign\(placed\.cloneNode\(false\), \{ name: look \}\)/);
   assert.doesNotMatch(code, /sandbox|setAttribute|allow-same-origin|createElement/);
   const page = toolPage({ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, {});
   assert.match(page, /<iframe data-caja data-src="\/m\/ejemplo\/index\.html" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Ejemplo"><\/iframe>/);

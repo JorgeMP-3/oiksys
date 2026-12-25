@@ -29,7 +29,7 @@ export class RoleStore {
     // their exceptions could only come from the seeding, and if one day they became team they would revive without
     // anybody giving them. They are withdrawn through permisos (the same lock, audit and version as a PUT): either the
     // exception comes in first and is withdrawn here, or permisos.update sees the row and gives 400.
-    const fresh = (localGuest === undefined ? identity.is_guest : localGuest === true) && this.permisos
+    const fresh = (localGuest === undefined ? identity.is_guest : localGuest === true) && this.permissions
       && !(await this.db.query("SELECT 1 FROM identities WHERE user_id=$1", [identity.id])).length;
     const legacyGuest = localGuest === undefined && identity.is_guest === true;
     if (!fresh && !legacyGuest) await this.db.run(upsert, row);

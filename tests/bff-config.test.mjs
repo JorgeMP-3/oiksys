@@ -73,7 +73,7 @@ test("own login: off without its secret; with it, a configurable issuer and its 
   assert.equal(client.redirectUri,"https://oiksys.example/auth/oidc/callback");
   const other=(await loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"https://login.oiksys.example/application/o/oiksys-app/",OIKSYS_OIDC_INTERNAL_ORIGIN:"http://192.0.2.60"})).oidc.client;
   assert.equal(other.issuer,"https://login.oiksys.example/application/o/oiksys-app/");assert.equal(other.internalOrigin,"http://192.0.2.60");
-  await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"http://id.oiksys.example/application/o/oiksys-app/"}),/Issuer/);
+  await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"http://id.oiksys.example/application/o/oiksys-app/"}),/Invalid OIDC issuer/);
   await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:env.OIKSYS_OAUTH_CLIENT_SECRET_FILE}),/different file/);
   await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret}),/only its owner/);
 });
