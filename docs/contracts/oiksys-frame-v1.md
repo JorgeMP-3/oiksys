@@ -148,7 +148,7 @@ The pages of the portal live under `/next/`.
 | Address | Without a session | With a session |
 |---|---|---|
 | `/next/` | The entry page | Inicio |
-| `/next/<page>/` | 302 to the entry page, which comes back here after signing in | The page. Webs answers 403 to who does not have the section, and 404 where the installation has no Webs |
+| `/next/<page>/` | 302 to the entry page, which comes back here after signing in | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section |
 | Any other under `/next/` | 404 | 404 |
 
 The usual addresses, those people know and keep (`/`, `/noticias/`, `/apps/crm/`…), answer 302 to their page with the same query, and are the ones to link: **`/` for Inicio, not `/next/`.** `src/frame-pages.mjs` has the list. A guest gets their own page at any of them. `/api/`, `/auth/`, `/m/` and the addresses of the modules are never redirected.
