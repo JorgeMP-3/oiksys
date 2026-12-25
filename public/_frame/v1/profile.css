@@ -33,9 +33,12 @@
 .ok-more-of > summary::-webkit-details-marker { display: none; }
 .ok-more-of > summary span { color: var(--ok-fg-3); font-weight: 400; }
 .ok-more-of .ok-older.is-flush { margin-inline: 0; }
-.ok-todos .ok-more-of > summary { min-height: 1.75rem; }
 .is-places a { color: var(--ok-fg); text-decoration: none; }
 .is-places a:hover { color: var(--ok-link); }
+/* The whole line is the link: its word alone is too short for a finger. */
+.is-profile .ok-todos li { position: relative; }
+.is-profile .ok-todos li a::after { content: ""; position: absolute; inset: 0; }
+.is-profile .ok-todos li :is(details, button) { position: relative; z-index: 1; }
 .is-places small { display: block; overflow: hidden; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .is-profile .ok-about small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .is-profile .ok-panel-text a { color: var(--ok-link); }
@@ -51,6 +54,7 @@
   .ok-order li { min-height: 2.5rem; }
   .ok-order .ok-order-line { min-height: 1.75rem; }
   .ok-more-of > summary { min-height: 2rem; }
+  .ok-todos .ok-more-of > summary { min-height: 1.75rem; }
 }
 @container ok-list (min-width: 46rem) {
   .ok-row.is-set { display: grid; grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 19rem) 13.25rem; }
