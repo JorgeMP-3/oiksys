@@ -174,6 +174,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       await visit(mobile, who, async (page, open, user) => {
         const owner = who === "dueno", guest = who === "invitado";
         assert.equal(user.is_guest, guest);
+        assert.equal(await page.evaluate(() => localStorage.getItem("ok:frame")), guest ? null : "next");
         await pictures(page, owner ? "owner" : guest ? "guest" : "employee", mobile);
         if (!owner) {
           for (const path of ["/equipo/", "/api/admin/roles", "/api/admin/membership"])
