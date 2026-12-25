@@ -248,6 +248,14 @@ test("what was still on its way when somebody left does not bring back a client 
     await tick();
     assert.deepEqual(clients.state().list.clients.map((client) => client.name), ["Dos"], `${sure} ${order}`);
   }
+  // The very first read, that nobody had answered when they left.
+  const waits = [], page = setup({ read: () => new Promise((done) => { waits.push(done); }) }).clients, starting = page.start(), looking = page.fresh(true);
+  await tick();
+  waits[0](all);
+  await tick();
+  waits[1](left);
+  await Promise.all([starting, looking]);
+  assert.deepEqual(page.state().list.clients.map((client) => client.name), ["Dos"]);
   // The names of what was archived, asked for just before leaving.
   const asked = [], { clients } = setup({ registry: () => new Promise((done, fail) => { asked.push({ done, fail }); }) });
   await clients.start();
@@ -259,6 +267,27 @@ test("what was still on its way when somebody left does not bring back a client 
   asked[1].fail(new Error("down"));
   await reading;
   assert.deepEqual(clients.state().archived, { kind: "down", rows: [] });
+});
+
+test("what was just done leaves with its client, also on coming back at once", async () => {
+  const todo = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", people: [], revision: 1 }, ok = () => ({ status: 200, body: { id: ID(1), name: "Uno", version: 4, revision: 2 } });
+  const said = async (what, next) => {
+    const { clients, list } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: "ready", rows: [todo] }) }, answers: [ok(), ok()] });
+    await clients.start();
+    await tick();
+    await what(clients);
+    assert.ok(clients.state().done.title);
+    if (next) list(next);
+    await clients.fresh();
+    return clients.state().done;
+  };
+  const finish = (clients) => clients.finish(todo), move = (clients) => clients.edit(todo, { title: "Medir", person: null, at: { id: ID(2), name: "Dos" } });
+  const archive = async (clients) => { await clients.ask("archive"); await clients.save(); };
+  assert.equal((await said(finish)).title, "Medir", "it is still theirs");
+  for (const what of [finish, move, (clients) => clients.tell("link", "Uno")]) assert.equal(await said(what, [{ id: ID(3), name: "Tres", plane: null }]), null);
+  assert.equal(await said(move, [{ id: ID(1), name: "Uno", plane: "p1" }]), null, "the client it went to is not theirs any more");
+  const archived = await said(archive, [{ id: ID(2), name: "Dos", plane: null }]);
+  assert.deepEqual([archived.action, archived.title, archived.undo.id], ["archive", "", ID(1)]);
 });
 
 test("the draft that goes is the one of the client it was saved for", async () => {

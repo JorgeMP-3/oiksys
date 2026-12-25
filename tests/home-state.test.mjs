@@ -9,14 +9,15 @@ import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
 const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
 const turn = () => new Promise((done) => { setTimeout(done); });
-async function setup({ answers = [], sources = {}, search = "", send, ...more } = {}) {
+async function setup({ answers = [], sources = {}, search = "", send, waiting = false, ...more } = {}) {
   let query = search;
   const sent = [], kept = new Map();
   const home = createHome({ me: ME.id, writes: more.writes, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), outcome: more.outcome, now: () => new Date("2026-12-25T11:00:00Z"),
     send: send ?? (async (url, body) => { sent.push([url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) } });
-  await home.start();
-  return { home, sent, kept, rows: () => home.lists().mine.flatMap((group) => group.rows.map((row) => row.id)), query: () => query };
+  const starting = home.start();
+  if (!waiting) await starting;
+  return { home, starting, sent, kept, rows: () => home.lists().mine.flatMap((group) => group.rows.map((row) => row.id)), query: () => query };
 }
 
 test("a row leaves when the server says yes, and comes back with its new version", async () => {
@@ -180,6 +181,47 @@ test("after more than a minute away, what was still on its way does not bring ba
   answer(new TypeError("cut"));
   await reading;
   assert.deepEqual(rows(), [], "a button");
+});
+
+test("the first read counts for nothing when it was still on its way more than a minute ago", async () => {
+  const waits = [], { home, starting } = await setup({ waiting: true, sources: { todos: () => new Promise((done) => { waits.push(done); }) } });
+  const reading = home.fresh(true);
+  await turn();
+  waits[0](items("Uno"));
+  await turn();
+  waits[1]([]);
+  await Promise.all([starting, reading]);
+  assert.deepEqual([waits.length, home.state().sources.todos.rows, home.state().together], [2, [], true]);
+});
+
+test("on coming back at once, what was just done is named and taken back only by whoever may still see it", async () => {
+  const known = { action: "done", title: "Uno", by: "Lucía", by_id: ME.id, at: "2026-12-25T10:59:00Z" }, no = (status) => async () => { throw Object.assign(new Error(), { status }); };
+  const after = async (action, input, outcome) => {
+    let left = false;
+    const { home } = await setup({ sources: { todos: async () => (left ? items("Uno", "Dos").slice(1) : items("Uno", "Dos")) }, outcome, answers: [{ status: 200, body: { revision: 2 } }, { status: 403, body: {} }] });
+    await home.act(action, "todos:d1", input);
+    left = true;
+    await home.fresh();
+    return home;
+  };
+  for (const [outcome, title] of [[async () => known, "Uno"], [no(503), "Uno"], [no(404), undefined], [no(403), undefined], [undefined, undefined]]) {
+    const { done } = (await after("done", {}, outcome)).state();
+    assert.deepEqual([done?.title, Boolean(done?.undo)], [title, Boolean(title)]);
+  }
+  // What was given away or deleted is in no list, and nobody can tell: no name, and the server says whether it comes back.
+  for (const [action, input, says] of [["assign", { person: OTHER.id, name: OTHER.name, people: [OTHER] }, "left"], ["delete", {}, "delete"]]) {
+    const home = await after(action, input, no(404)), named = () => { const { undo, ...line } = home.state().done; return JSON.stringify(line); };
+    assert.deepEqual([home.state().done.action, Boolean(home.state().done.undo)], [says, true]);
+    assert.doesNotMatch(named(), /Uno|Mateo/);
+    await home.undo();
+    assert.equal(home.state().done.problem.kind, "denied");
+    assert.doesNotMatch(named(), /Uno|Mateo/);
+  }
+  // What is still in a list needs no question.
+  const { home } = await setup({ later: async () => new Map([["todos:d1", "2026-12-26"]]), outcome: no(404), answers: [{ status: 200, body: { revision: 2 } }] });
+  await home.act("later", "todos:d1", { until: "2026-12-26" });
+  await home.fresh();
+  assert.deepEqual([home.state().done.title, Boolean(home.state().done.undo)], ["Uno", true]);
 });
 
 test("after more than a minute away what was just done is not named any more, and what was not saved still is", async () => {
