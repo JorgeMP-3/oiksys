@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
 import { CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
 import { needsOf, problemText } from "./work-actions.js";
-import { shortDay } from "./work-dates.js";
+import { shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, doneLine, empty, focusRow, icon, label, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
 const t = T.clients, a = T.actions;
@@ -56,6 +56,11 @@ const BLOCKS = {
   ads, attention, crm,
   plan: (answer) => figures([[t.plan.pieces, count(answer.pieces)], [t.plan.published, count(answer.published)], [t.plan.alerts, count(answer.alerts)]]),
   studio: (answer) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review)}${pieces(t.studio.pending, answer.pending)}</div>`,
+  // What was said is read here too: each conversation opens in its place.
+  reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => {
+    const head = html`<b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span></small>`;
+    return html`<li>${row.body ? html`<details class="ok-read"><summary>${head}</summary><blockquote class="ok-said-text">${row.body}</blockquote></details>` : html`<span>${head}</span>`}</li>`;
+  })}</ul>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
 const formProblem = (problem) => (problem.kind === "changed" && problem.name ? t.form.changed(problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));

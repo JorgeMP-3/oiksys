@@ -164,7 +164,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           unread: { total: unread.length, mentions: unread.filter(item => item.kind === "mention").length }, items }];
       }
       if (route === "reception") {
-        const items = rows(route).filter(one => !one.done && !read(route, one)).map(one => ({
+        const asked = query.get("client");
+        if (asked !== null && !directory.has(asked)) return missing();
+        // Of a client, every conversation; of the person, the ones that still wait for somebody.
+        const items = rows(route).filter(one => asked !== null ? one.client === asked : !one.done && !read(route, one)).map(one => ({
           id: one.id, channel: one.channel, title: one.title, text: one.text, sender_display: one.from, client: client(one.client),
           client_name: client(one.client)?.name ?? null, unassigned: !one.client, last_message_at: ago(one.ago), href: null,
           can: [one.client ? "seen" : "classify"],

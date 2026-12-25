@@ -2,7 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf } from "./clients-model.js";
-import { todoRows } from "./home-model.js";
+import { receptionRows, todoRows } from "./home-model.js";
 import T from "./es-work.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
@@ -61,6 +61,7 @@ export function clientReads({ read, link, blocks = [], session = null }) {
     } },
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
     studio: { plane: true, bff: true, read: async (client) => studioBlockOf(await read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), link, T.clients.untitled) },
+    reception: { read: async (client) => { const rows = receptionRows(await read(`/api/reception/v1/summary?client=${id(client)}`)); return { kind: rows.length ? "ready" : "empty", rows }; } },
     plan: { plane: true, bff: true, read: plan },
     webs: { plane: true, bff: true, read: webs },
   };

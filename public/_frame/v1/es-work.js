@@ -68,7 +68,7 @@ export default catalogue({
       why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
     plan: { name: (month) => `Plan de ${month}`, pieces: "Piezas", published: "Publicadas", alerts: "Con alertas", empty: "Sin piezas este mes.", big: "Este mes tiene demasiadas piezas para contarlas aquí." },
     studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", more: (n) => `y ${n} más` },
-    webs: { empty: "Sin webs publicadas." }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú" },
+    webs: { empty: "Sin webs publicadas." }, reception: { empty: "Ninguna conversación." }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú" },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       archive: (name) => `¿Archivar ${name}?`, archiveAbout: "Deja de salir en las listas. No se borra nada y puedes deshacerlo." },
