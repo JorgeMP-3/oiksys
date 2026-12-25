@@ -2,7 +2,7 @@
 // draws it (home-view.js). Which sources there are, the server says it in the page.
 import { data, session, read, send, drafts, band, returned, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { agentRows, applicationRows, clientRows, countOf, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
+import { agentRows, applicationRows, clientRows, countOf, laterOf, notificationRows, pieceRows, planeLink, incomingReader, signalRows, taskRows, todoRows } from "./home-model.js";
 import { connectHref } from "./plane-link.js";
 import { readAgentNotices } from "../../agent-notices.js";
 import { mountHome } from "./home-view.js";
@@ -22,7 +22,7 @@ const READS = {
   tasks: async () => taskRows(await read("/api/sections/plan"), { link }),
   // What is known of a piece before approving it comes with the pieces: without that source, nothing of Piezas is loaded.
   pieces: async () => { const [value, own] = await Promise.all([read("/api/sections/studio"), import("./piece-sheet.js")]); sheet = own; return pieceRows(value, { link, approves: may("approve") }); },
-  reception: async (from) => receptionRows(await read("/api/reception/v1/summary" + (from ? "?cursor=" + encodeURIComponent(from) : ""))),
+  reception: incomingReader({ read, link }),
   signals: async () => signalRows(await read("/api/sections/paid"), { results: PAGES.results, pieces: PAGES.pieces ?? PAGES.studio }),
   notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
   agents: async () => agentRows(await readAgentNotices()),

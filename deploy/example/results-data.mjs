@@ -1,8 +1,10 @@
 // The invented results of the example company: what Plane answers to Resultados (nexo-resultados.v1 and nexo-paid.v1).
 // One client gets better, one gets worse and one has days that its CRM never gave. Every figure is counted from the same
 // days, so a period, its breakdown and its series always agree, and the same address gives the same figures all day.
+import { dayOf, expiredDays } from "./plan-data.mjs";
+
 const DAY = 86400_000, iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-const midnight = (now = new Date()) => Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+const midnight = (now = new Date()) => Date.parse(dayOf(now));
 const agoOf = (day) => Math.round((midnight() - Date.parse(day)) / DAY);
 const daysOf = (from, to) => Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1 }, (_, i) => iso(Date.parse(from) + i * DAY));
 /** The same text gives always the same number, from 0 to 1. */
@@ -94,7 +96,7 @@ const ALERTS = [
   { client: 0, ad: "Entrega inmediata, carrusel", verdict: "vigilar", value: "La misma persona lo ha visto 4 veces", since: 3 },
   { client: 1, ad: "Financiación al 0 %", verdict: "mal", value: "El contacto cuesta el doble que hace un mes", since: 14 },
 ];
-const OFFERS = [{ client: 0, id: "o1", name: "Oferta Nébula Nova", ended: 5, ads: ["Nova, imagen con precio", "Nova, vídeo corto", "Nova, carrusel"] }];
+const OFFERS = [{ client: 0, id: "o1", name: "Oferta Nébula Nova", ended: expiredDays, ads: ["Nova, imagen con precio", "Nova, vídeo corto", "Nova, carrusel"] }];
 /**
  * GET /api/sections/paid for the clients this person sees.
  * @param {{ id: string, name: string, plane_project_id: string | null, index: number }[]} clients
@@ -106,7 +108,7 @@ export function paidOf(clients, figures, query) {
   return { schema_version: "nexo-paid.v1", workspace_slug: "demo", platforms: ["meta"], generated_at: new Date().toISOString(), next_cursor: {}, ready_to_publish: { items: [] },
     stats: { items: own.filter((one) => one.plane_project_id && figures[one.index]).map((one) => {
       const { spend, leads } = adsOf(one.index, figures[one.index], from, to);
-      return { project: project(one), client: client(one), period: { from, to }, currency: "EUR", source: "meta", spend: spend.toFixed(2), leads, cpl: leads ? (spend / leads).toFixed(2) : null };
+      return { project: project(one), client: client(one), period: { from, to }, currency: "EUR", source: "meta", spend: spend.toFixed(2), leads, cpl: leads ? String(spend / leads) : null };
     }) },
     alerts: { items: ALERTS.filter((one) => of(one.client)).map((one, i) => ({ ad: { name: one.ad }, project: project(of(one.client)), client: client(of(one.client)), verdict: one.verdict, value: one.value, since: day(one.since), href: link(`ad-${i + 1}`) })) },
     offer_alerts: { items: OFFERS.filter((one) => of(one.client)).map((one) => ({ work_item: { id: one.id, name: one.name, href: link(one.id) }, project: project(of(one.client)), client: client(of(one.client)), state: "vencida", valid_until: day(one.ended),

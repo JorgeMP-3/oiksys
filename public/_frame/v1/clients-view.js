@@ -58,7 +58,11 @@ const BLOCKS = {
   ads, attention, crm,
   plan: (answer) => figures([[t.plan.pieces, count(answer.pieces)], [t.plan.published, count(answer.published)], [t.plan.alerts, count(answer.alerts)]]),
   studio: (answer, { opens }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, opens)}${pieces(t.studio.pending, answer.pending, opens)}</div>`,
-  reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => html`<li><span><b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span></small></span></li>`)}</ul>`,
+  // What was said is read here too: each conversation opens in its place.
+  reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => {
+    const head = html`<b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span></small>`;
+    return html`<li>${row.body ? html`<details class="ok-read"><summary>${head}</summary><blockquote class="ok-said-text">${row.body}</blockquote></details>` : html`<span>${head}</span>`}</li>`;
+  })}</ul>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
 const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.archived ? "repeatedArchived" : "repeated"](problem.name) : ["changed", "renamed"].includes(problem.kind) && problem.name ? t.form[problem.kind](problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
