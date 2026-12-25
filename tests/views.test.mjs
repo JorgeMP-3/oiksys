@@ -53,6 +53,15 @@ test('shared views filter every answer, preserve more, and fall back when privat
   assert.equal((await store.list(a,[])).body.own.length,0);
 });
 
+test('the author whose name is an address comes out without a name', async t => {
+  const {db,store} = await setup(t);
+  await store.create(a,payload,auth(a),[]);
+  const author = async () => (await store.list(b,[])).body.shared[0].author;
+  assert.deepEqual(await author(),{id:A,name:'Ana'});
+  await db.run("UPDATE identities SET name='ana@example.test' WHERE user_id=$1",[A]);
+  assert.deepEqual(await author(),{id:A,name:''});
+});
+
 test('defaults must be shared and cannot be removed or made private', async t => {
   const {store} = await setup(t); const admin={...a,can_manage_roles:true};
   const view=(await store.create(a,payload,auth(a),[])).body.view;
