@@ -8,6 +8,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { inspectTree } from "../test-support/previous-look.mjs";
+import { checkAppearance } from "../test-support/previous-look-browser.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -23,6 +25,9 @@ function start(t, script = "start") {
       if (address) { clearTimeout(late); resolve(address); }
     });
     child.on("exit", () => { clearTimeout(late); reject(new Error(`It ended before it was ready:\n${output}`)); });
+  }).then(async address => {
+    await t.test("the default look in a fresh browser", t => checkAppearance(t, address));
+    return address;
   });
 }
 
@@ -40,6 +45,11 @@ async function fromProxy(address, path, cookie = "") {
 
 test("pnpm start: the owner's home page and the example tool with its clients", async (t) => {
   const address = await start(t);
+  await t.test("the published example tool has no retired design", async () => {
+    const { files, problems } = await inspectTree(fileURLToPath(new URL("../example/dist/", import.meta.url)));
+    assert.ok(files.has("index.html"));
+    assert.deepEqual(problems, []);
+  });
   const browser = await chromium.launch();
   t.after(() => browser.close());
   // What the browser complains about counts: a file it does not let a page load only shows there.
