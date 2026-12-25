@@ -84,18 +84,6 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     assert.equal((await inTurn({ action: "pending" })).status, 401);
   });
 
-  test("after two answers given back, the agent that asks cannot go after the person either", async t => {
-    const { server, video, paid, call, ask } = await open(t), id = await ask(), returned = [];
-    for (const answers of ["paid", "paid", "Marta"]) {
-      if (answers === "paid") await call(paid, { action: "answer", id, text: "No consta.", source: "Ficha" });
-      server.person(answers === "paid" ? { action: "approve", id } : { action: "answer", id, text: "Hasta enero.", source: "Marta" });
-      const { credential } = (await call(video, { id }, "turns")).data.turn, { status, data } = await call(credential, { action: "answer", id, feedback: "Falta el plazo." });
-      returned.push([status, data.error?.code]);
-      if (answers === "Marta") assert.equal((await call(credential, { action: "close", id })).status, 200);
-    }
-    assert.deepEqual(returned, [[200, undefined], [200, undefined], [409, "human_required"]]);
-  });
-
   test("the door counts the starts of each area, whoever asks, until the day ends in Madrid", async t => {
     const { video, paid, call, ask, clock } = await open(t, { limit: 2 }), ids = [await ask(), await ask(), await ask()];
     for (const [i, id] of ids.slice(0, 2).entries()) assert.equal((await call(paid, { id }, "turns")).data.quota.remaining, 1 - i);
@@ -156,7 +144,8 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     const all = await open(t), id = await all.ask(), agent = await wake(t, all, ANSWER), state = async value => agent.until(() => all.server.threads().find(row => row.id === id).state === value);
     for (const feedback of ["Falta el plazo.", "Sigue faltando."]) {
       await state("waiting");
-      all.server.person({ action: "approve", id });
+      const { draft, reference } = all.server.threads().find(row => row.id === id);
+      all.server.person({ action: "approve", id, draft_id: draft.id, replaces: reference?.id });
       assert.equal((await all.call(all.video, { action: "answer", id, feedback })).status, 200);
     }
     await agent.quiet();

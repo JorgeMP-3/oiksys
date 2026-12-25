@@ -27,7 +27,6 @@ A turn is the permission to start an agent once, for one request.
 - **It has to be waiting.** The door asks the server for `pending` with the agent's own credential. If the request is not there, 404. A request that needs a person after two rounds is not there.
 - **It is counted here**, by area and by day in Madrid, so the limit holds whoever runs the agent and wherever. With none left, 429 `daily_limit`, nothing starts and the request goes on waiting. What a person asks their own agent for is not a turn and is not counted.
 - **Its credential reaches less than the agent's.** One client, one request to answer, give back or close, and five minutes. Another client's request, answer or sheet does not exist for it (404), another request cannot be written to (403), and it cannot start another turn (403). After that, 401. The agent can still `ask` another area about the same client.
-- **Two answers given back, and no more.** After them, `answer` with `feedback` gets 409 `human_required`: the agent tells its person, who gives it back or closes it. The server stops only the agent that answers. Before this rule, an agent that asked gave back five times what a person had answered.
 - **New fields of the server do not go through by themselves** in a turn: only `actor`, `item`, `items`, `guides` and `clients`.
 
 Turns and their count live in the memory of the door and end with it. The server keeps its own limit, on what each area writes.

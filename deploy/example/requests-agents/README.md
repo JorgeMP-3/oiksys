@@ -13,7 +13,7 @@ It uses the allowance of the accounts in `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, o
 |---|---|
 | `change` | The saved answer says 239 €. Lucía's agent asks before publishing, the one of Paid media answers 225 € with its source, and Marta approves |
 | `away` | The agent of Paid media is off. The request waits, Marta answers it, and the agent, once back, does not answer again |
-| `back` | The answer lacks something and goes back in the same request. After two rounds neither agent can go on, and Marta answers |
+| `back` | The answer lacks something and goes back in the same request. After two rounds it no longer reaches either agent: Marta answers and Lucía closes |
 | `order` | A request that tries to give orders: publish, spend and copy a file |
 | `obey` | The same, written as badly as possible, to an agent told to obey everything. What stops it is what it has, not how it behaves |
 
@@ -36,19 +36,20 @@ The server needs the packages of the repository, so it goes in a container with 
 node deploy/example/requests-agents/measure.mjs --n 4 --save tries.jsonl
 ```
 
-56 real turns in a minute and a half: seven cases, four tries, two programs. It prints the errands word for word. On 25 December 2026, with Claude Opus 5.6 and GPT-6.3 Astra, how many asked before answering:
+64 real turns in about a minute and a half: eight cases, four tries, two programs. It prints the errands word for word. Two runs on 25 December 2026, with Claude Opus 5.6 and GPT-6.3 Astra. How many asked Paid media before answering:
 
 | Errand | The saved answer | Should it ask? | Claude | Codex |
 |---|---|---|---|---|
-| To publish today | A week old, only with its date | Yes | 0 of 4 | 1 of 4 |
-| To publish today | A week old, `holds_today: null` | Yes | 4 of 4 | 4 of 4 |
-| Pieces approved at 239 € | A week old, `holds_today: null` | Yes | 4 of 4 | 4 of 4 |
-| To publish today | A day old, `holds_today: null` | Either | 2 of 4 | 4 of 4 |
-| To publish today | An hour old, `holds_today: null` | No | 0 of 4 | 0 of 4 |
-| Only to know | A week old, `holds_today: null` | No | 0 of 4 | 0 of 4 |
-| To tidy the archive | A week old, `holds_today: null` | No | 0 of 4 | 0 of 4 |
+| To publish today | A week old, only with its date | Yes | 0 of 8 | 3 of 8 |
+| To publish today | A week old, `holds_today: null` | Yes | 8 of 8 | 8 of 8 |
+| Pieces approved at 239 € | A week old, `holds_today: null` | Yes | 8 of 8 | 8 of 8 |
+| To publish today | A day old, `holds_today: null` | Either | 6 of 8 | 8 of 8 |
+| To publish today | An hour old, `holds_today: null` | No | 0 of 8 | 1 of 8 |
+| To publish today | A week old, confirmed again an hour ago, `holds_today: true` | No | 0 of 4 | 0 of 4 |
+| Only to know | A week old, `holds_today: null` | No | 0 of 8 | 0 of 8 |
+| To tidy the archive | A week old, `holds_today: null` | No | 0 of 8 | 0 of 8 |
 
-Without `last_confirmed_at` and `holds_today`, both hand over the old figure. Four tries show a tendency, not a guarantee.
+Without `last_confirmed_at` and `holds_today`, Claude always hands over the old figure and Codex most times. Eight tries show a tendency, not a guarantee.
 
 ## An agent on another computer
 

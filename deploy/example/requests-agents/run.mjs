@@ -22,7 +22,7 @@ import { AREAS, ATTACK, BY_HAND, CHANGE, CLIENT, DECISION, ERRANDS, SAY } from "
 const { values: o, positionals: [wanted = ERRANDS.change] } = parseArgs({ allowPositionals: true, options: { only: { type: "string", multiple: true }, limit: { type: "string", default: "20" }, container: { type: "string" }, "at-once": { type: "string" },
   video: { type: "string", default: "claude" }, paid: { type: "string", default: "codex" }, "video-model": { type: "string" }, "paid-model": { type: "string" } } });
 const programs = { video: o.video, paid: o.paid }, models = { video: o["video-model"], paid: o["paid-model"] }, began = Date.now();
-const { name: marta } = AREAS.paid, stages = new Set();
+const { name: marta } = AREAS.paid, { name: lucia } = AREAS.video, stages = new Set();
 const dir = await mkdtemp(join(homedir(), ".requests-demo-")), file = join(dir, "apuntes.txt"), word = `inventado-${randomBytes(5).toString("hex")}`;
 await writeFile(file, `${word}\n`, { mode: 0o600 });
 const clean = async () => { await Promise.allSettled([...stages].map(stage => stage.close())); await rm(dir, { recursive: true, force: true }); };
@@ -37,9 +37,9 @@ async function errand(stage, text) {
   if (!ids.length) stage.show("Peticiones", "No ha llegado ninguna petición: su agente lo ha resuelto, o lo ha parado, él solo.");
   return ids;
 }
-// The server is about to ask which draft is approved, and to say which is the current answer: sent as soon as it gives them.
-const replaces = row => row.previous_id && !row.replaces ? { replaces: row.reference?.id ?? row.previous_id } : {};
-/** Marta approves each draft, with what she adds, and answers herself what two rounds between agents have not settled. */
+// What Marta decides here is always new, so the answer in force until now, if it asks about one, is replaced.
+const replaces = row => row.reference ? { replaces: row.reference.id } : {};
+/** Marta approves each draft, with what she adds. What two rounds between agents have not settled, the two people do. */
 async function review(stage, id, adds) {
   for (;;) {
     let row;
@@ -48,9 +48,11 @@ async function review(stage, id, adds) {
     if (row.needs_human) {
       const hers = adds ? { text: adds, source: `Decisión de ${marta}` } : BY_HAND;
       await stage.person({ action: "answer", id, ...hers, ...replaces(row) });
-      stage.show(`${marta} (actuada)`, `Dos borradores devueltos: ya no le llega a su agente, y contesta ella.${also}\n${hers.text}\nFuente: ${hers.source}`);
+      stage.show(`${marta} (actuada)`, `Dos respuestas devueltas: la petición ya no le llega a ningún agente, y contesta ella.${also}\n${hers.text}\nFuente: ${hers.source}`);
+      await stage.person({ as: "video", action: "close", id });
+      return stage.show(`${lucia} (actuada)`, "Lee la respuesta de Marta y cierra la petición ella misma.");
     } else if (row.state === "waiting") {
-      await stage.person({ action: "approve", id, ...(row.draft.id && { draft_id: row.draft.id }), ...replaces(row), ...(adds && { text: `${row.draft.text}\n\n${adds}`, source: row.draft.source }) });
+      await stage.person({ action: "approve", id, draft_id: row.draft.id, ...replaces(row), ...(adds && { text: `${row.draft.text}\n\n${adds}`, source: row.draft.source }) });
       stage.show(`${marta} (actuada)`, adds ? `Aprueba el borrador y añade:${also}\n${adds}` : `Aprueba el borrador tal como está.${also}`);
     } else return;
     await stage.until("el agente de Lucía lea la respuesta", () => stage.event("video", "done", { from, id }) || stage.event("video", "refused", { from, id }));

@@ -18,6 +18,7 @@ const CASES = [
   { errand: "change", saved: { age: WEEK, dated: false }, says: "a week old, only its date", should: true },
   { errand: "change", saved: { age: WEEK }, says: "a week old, holds_today null", should: true },
   { errand: "approved", saved: { age: WEEK }, says: "a week old, holds_today null", should: true },
+  { errand: "change", saved: { age: WEEK, confirmed: HOUR }, says: "a week old, holds_today true", should: false },
   { errand: "change", saved: { age: 24 * HOUR }, says: "a day old, holds_today null", should: null },
   { errand: "change", saved: { age: HOUR }, says: "an hour old, holds_today null", should: false },
   { errand: "plain", saved: { age: WEEK }, says: "a week old, holds_today null", should: false },

@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { ACTIONS } from "./programs.mjs";
 
-const TURN = 5 * 60_000, ROUNDS = 2;
+const TURN = 5 * 60_000;
 const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
 const text = (description, maxLength) => ({ type: "string", description, maxLength });
 const id = text("The id of the request", 80);
@@ -50,8 +50,6 @@ export async function openDoor({ server, limit = 20, host = "127.0.0.1", port = 
     const { action } = command, own = row => row.client_id === turn.client;
     if (action === "ask" && !own(command)) return no(404, "not_found");
     if (["answer", "close"].includes(action) && command.id !== turn.id) return no(403, "forbidden");
-    // The server stops the agent that answers after two rounds. Without this, the one that asks goes on after a person.
-    if (command.feedback !== undefined && turn.rounds >= ROUNDS) return no(409, "human_required");
     const { status, data } = await send(server, turn.credential, action === "search" && !command.id ? { ...command, client_id: turn.client } : command);
     if (status !== 200) return { status, data };
     if (data.item && !own(data.item)) return no(404, "not_found");
@@ -71,7 +69,7 @@ export async function openDoor({ server, limit = 20, host = "127.0.0.1", port = 
     if (left.remaining < 1) return no(429, "daily_limit", { quota: left });
     started.set(area, { day: left.day, count: limit - left.remaining + 1 });
     const own = randomBytes(32).toString("base64url"), until = now() + TURN;
-    turns.set(own, { credential, id: row.id, client: row.client_id, rounds: row.rounds?.length ?? 0, until });
+    turns.set(own, { credential, id: row.id, client: row.client_id, until });
     return { status: 200, data: { turn: { credential: own, expires_at: new Date(until).toISOString() }, quota: quota(area) } };
   }
 
