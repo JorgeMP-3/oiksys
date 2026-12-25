@@ -6,6 +6,8 @@ export default {
     proposal: "Puedes proponer tu función y tu departamento. Los permisos los decide quien administra.",
     start: "Inicio",
     clientsHelp: "Clientes a los que tienes acceso.",
+    noClients: "Aparecen aquí cuando te dan acceso a un cliente. Si falta alguno, pídeselo a quien administra {marca}.",
+    noClientsNamed: "Aparecen aquí cuando te dan acceso a un cliente. Si falta alguno, pídeselo a {who}.",
     allClients: "Ver todos",
     activeClient: "Cliente activo", reference: "Referencia del cliente",
     directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
@@ -218,7 +220,7 @@ export default {
     first: "¿Primera vez? Pide tu alta a quien administra.",
     foot: "{marca} · instalación de",
     notices: {
-      "sin-vinculo": "Tu cuenta de {marca} existe, pero todavía no tiene acceso al equipo. Pide a un administrador que la enlace y vuelve a entrar.",
+      "sin-vinculo": "Esta cuenta no tiene acceso a {marca}. Si crees que debería tenerlo, habla con quien administra.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
       // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.
@@ -424,7 +426,7 @@ export default {
     groupNote: "La variación solo se calcula con una lectura actual y una base anterior mayor que cero.",
     source: "Fuente CRM",
     noSource: "No hay una fuente CRM conectada para este proyecto.",
-    noSalespeople: "El desglose por comercial no está disponible en este informe. Puedes comparar los totales y los concesionarios con datos.",
+    noSalespeople: "El desglose por comercial no está disponible en este informe. Puedes comparar los totales y los clientes con datos.",
     before: (value) => `Anterior: ${value}`,
     better: "mejor",
     worse: "peor",
@@ -480,7 +482,7 @@ export default {
     filters: "Filtros del plan",
     type: "VN o VO",
     types: { all: "VN y VO", vn: "VN", vo: "VO" },
-    dealer: "Concesionario",
+    dealer: "Cliente",
     allDealers: "Todos",
     shows: "Qué piezas",
     brands: "Marca",
@@ -523,7 +525,7 @@ export default {
       alerts: "Con alertas",
       alertsNote: "Oferta caducada o sin fecha con anuncios activos",
     },
-    noCycle: (names, month) => `${names.length === 1 ? "Un concesionario no tiene" : `${names.length} concesionarios no tienen`} ciclo de ${month} en Plane: ${names.join(", ")}.`,
+    noCycle: (names, month) => `${names.length === 1 ? "Un cliente no tiene" : `${names.length} clientes no tienen`} ciclo de ${month} en Plane: ${names.join(", ")}.`,
     empty: (month, previous) => `No hay campañas en ${month} ni en ${previous} con estos filtros.`,
     // The same, with every filter as it starts: nothing to blame on the filters.
     emptyAll: (month, previous) => `No hay campañas en ${month} ni en ${previous}.`,
@@ -533,7 +535,7 @@ export default {
     failed: {
       denied: ["Sin acceso al plan", "Plane no te deja leer estos proyectos. Pide acceso a su responsable."],
       missing: ["El plan aún no tiene datos", "Llega con la próxima versión de Plane, que trae su lectura."],
-      tooBig: ["Demasiadas piezas para cargarlas juntas", "Elige un concesionario y vuelve a intentarlo."],
+      tooBig: ["Demasiadas piezas para cargarlas juntas", "Elige un cliente y vuelve a intentarlo."],
       down: ["No hemos podido cargar el plan", "Puede ser un fallo momentáneo de Plane."],
     },
   },
@@ -753,7 +755,7 @@ export default {
     // The same once the names of who administers are known ({who}: `admins`).
     ledeNamed: "Los permisos los da {who}. Esto es lo que se te aplica ahora.",
     app: "Aplicación",
-    apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "MCP de {marca}" },
+    apps: { clientes: "Lista de clientes", plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "MCP de {marca}" },
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar" },
     scopes: { all: "Todos los clientes", none: "No", yes: "Sí", no: "No" },
     some: (n) => (n === 1 ? "1 cliente" : `${n} clientes`),

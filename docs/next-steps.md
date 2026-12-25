@@ -35,7 +35,7 @@ The command that publishes a tool comes with this step. Its two tests in the kit
 
 1. **Plane, mail and passwords stop being required.** Decided: Plane is optional. Today `src/installation.mjs` refuses to start without their addresses, and most of Inicio (the home page) is read from Plane.
 2. **Roles and sections go to the installation.** The eight roles are in `content/roles.json`, are those of an agency, and the kit repeats them.
-3. **The screens speak of clients, not of car dealers.** The connector gives real makes of cars as examples in one description (`_analysis_filters.py`) and reads the simulation of one lender (`offers.py`). «Concesionario» appears in nine files of `src/`, `public/` and `content/`, and the Plan screen is made of brands and models.
+3. **The screens speak of clients, not of car dealers.** The connector gives real makes of cars as examples in one description (`_analysis_filters.py`) and reads the simulation of one lender (`offers.py`). The screens no longer say «concesionario», but the Plan screen is still made of brands and models.
 4. **A second invented company,** a workshop without Plane, started in every version together with the agency. It is the check that this step does not go backwards.
 
 ## 5. Install it and sign in for real

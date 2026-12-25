@@ -40,7 +40,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "CRM reúne los contactos y resultados de los concesionarios. El módulo está en pruebas antes de abrirse al equipo."
+      "connection_text": "CRM reúne los contactos y resultados de los clientes. El módulo está en pruebas antes de abrirse al equipo."
     },
     {
       "id": "anuncios",
@@ -251,7 +251,7 @@
       "name": "CRM Walcu",
       "sub": "Vía lector CRM",
       "row": 4.8,
-      "what": "El navegador del CRM recoge los datos permitidos de los concesionarios."
+      "what": "El navegador del CRM recoge los datos permitidos de los clientes."
     },
     {
       "id": "github",
@@ -281,7 +281,7 @@
       "id": "crm",
       "layer": "entradas",
       "name": "CRM",
-      "sub": "Contactos y resultados de concesionarios",
+      "sub": "Contactos y resultados de los clientes",
       "row": 11.2,
       "app": "crm"
     },
