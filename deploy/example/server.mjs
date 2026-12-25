@@ -188,12 +188,24 @@ let newsMode = "vacio", viewsMode = "no", publishedMode = "ok", keysMode = "ok";
 const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
+// The two SDK fixtures have direct URLs for demonstrations. They are not work the agency does: no page names them.
+const FIXTURES = ["muestra", "ejemplo"];
+function withoutFixtures(path, body) {
+  if (path === "/api/bff/v1/buscar") {
+    for (const source of body.fuentes ?? []) if (source.fuente === "herramientas") source.resultados = source.resultados?.filter(({ url }) => !FIXTURES.some(name => url === `/m/${name}/`));
+    return body;
+  }
+  const hidden = new Set(body.herramientas?.filter(({ nombre }) => FIXTURES.includes(nombre)).map(({ id }) => id));
+  const kept = (grants) => Object.fromEntries(Object.entries(grants ?? {}).map(([who, tools]) => [who, Object.fromEntries(Object.entries(tools).filter(([id]) => !hidden.has(id)))]).filter(([, tools]) => Object.keys(tools).length));
+  return hidden.size ? { ...body, herramientas: body.herramientas.filter(({ id }) => !hidden.has(id)), herramientas_no_publicadas: body.herramientas_no_publicadas.filter((id) => !hidden.has(id)),
+    herramientas_roles: kept(body.herramientas_roles), herramientas_personas: kept(body.herramientas_personas) } : body;
+}
+
 let transport, work, admin, webs;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
-  // The two SDK fixtures have direct URLs for demonstrations. They are not work the agency does.
-  const offered = (item) => !["tool:muestra", "tool:ejemplo"].includes(item.id);
+  const offered = (item) => !FIXTURES.some(name => item.id === "tool:" + name);
   for (const group of data.catalogue) group.items = group.items.filter(offered);
   data.catalogue = data.catalogue.filter(group => group.items.length);
   page.menu = page.menu.filter(offered);
@@ -373,6 +385,8 @@ async function answer(req, res) {
     } else value.clients = value.clients.slice(0, myClientsMode === "uno" ? 1 : 0);
     return res.writeHead(200, headers).end(JSON.stringify(value));
   }
+  if (["/api/admin/permisos", "/api/bff/v1/buscar"].includes(url.pathname) && req.method === "GET" && upstream.ok)
+    return res.writeHead(200, headers).end(JSON.stringify(withoutFixtures(url.pathname, await upstream.json())));
   if (url.pathname === "/auth/session" && upstream.ok) {
     const session = await upstream.json();
     const projectsKnown = linkMode === "ok" && projectsMode !== "503";

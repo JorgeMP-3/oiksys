@@ -88,6 +88,7 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await paid.request("/next/?vistas=si&herramientas=ok");
   assert.doesNotMatch(await menu(), /Anuncios/);
   assert.deepEqual(await sampleLinks(), [], "the agency menu omits both SDK fixtures even when published");
+  assert.doesNotMatch(JSON.stringify([await admin.json("/api/admin/permisos"), await admin.json("/api/bff/v1/buscar?q=muestra")]), /"(?:muestra|ejemplo)"|\/m\//i, "nor do Administración and the search");
   for (const path of ["/m/ejemplo/", "/m/muestra/"]) assert.equal((await paid.request(path)).status, 200);
   const { json, request } = admin;
   const before = (await json(registry)).clients[0];
