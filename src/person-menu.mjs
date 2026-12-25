@@ -92,7 +92,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     blocks.push({ id, label, href, simulated: false });
   }
   const name = user.display_name ?? "";
-  return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
+  return { person: { name, role: role?.label ?? "", roleId: role?.id ?? null }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
       sources, can, notes, blocks, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }] } };
 }
