@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Rehearse file generation and the standalone build without a Docker daemon or an SMTP relay."""
+from contextlib import redirect_stderr
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -64,8 +66,9 @@ class Installation(unittest.TestCase):
         release(self.state / "release", "previous")
         self.setup.__globals__.update(stage=lambda path: release(path, "broken"),
                                       compose=record, rebuild=lambda: record("start"))
-        with self.assertRaises(subprocess.CalledProcessError):
+        with redirect_stderr(StringIO()) as errors, self.assertRaises(subprocess.CalledProcessError):
             self.ops["switch"](False)
+        self.assertIn("Returning to the previous version.", errors.getvalue())
         self.assertEqual(self.ops["revision"](), "previous")
         self.assertEqual(calls, [("down", "previous"), ("start", "broken"),
                                  ("down", "broken"), ("start", "previous")])

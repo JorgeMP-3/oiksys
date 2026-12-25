@@ -127,8 +127,8 @@ def build(destination=RELEASE):
             "-f", "deploy/server/Dockerfile", "-", stdin=source)
 
 
-def revision(destination=RELEASE):
-    return (destination / "revision").read_text().strip()
+def revision(destination=None):
+    return ((destination or RELEASE) / "revision").read_text().strip()
 
 
 def compose(*args):
