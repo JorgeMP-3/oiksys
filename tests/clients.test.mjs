@@ -186,7 +186,7 @@ test("permissions bridge: a cl_ that does not exist is denied before the wildcar
 test("migration 9 is applied on a database at the previous version, with data, and does not touch what there was", async t => {
   const db = await testDb(t, { empty: true });
   const all = await available();
-  assert.equal(all.find(m => m.version === 9).name, "9_client_registry.sql");
+  assert.equal(all.find(m => m.version === 9).name, "9_registro_clientes.sql");
   await db.tx(async tx => {
     await tx.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
     for (const { version, name } of all.filter(m => m.version <= 8)) {
