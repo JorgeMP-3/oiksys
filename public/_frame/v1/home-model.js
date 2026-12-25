@@ -2,9 +2,10 @@
 // (tests/home-model.test.mjs runs it in Node). A row says what it is (`kind`), when it is for, and which actions it
 // admits; what an action does is in work-actions.js, and how a row is drawn, in home-view.js.
 //
-// Four kinds of row, because they end in different ways (docs/interface-plan.md, section 3):
+// Five kinds of row, because they end in different ways (docs/interface-plan.md, section 3):
 //   work      a task with an owner; «Hecho» ends it for everybody
 //   decision  something that waits for this person; it has its own verb
+//   waiting   something of theirs that somebody else has now; it is said, and there is nothing to do with it here
 //   signal    something is going wrong; the row goes when its cause ends, so it only opens
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
@@ -23,6 +24,8 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const day = (value) => (typeof value === "string" && DAY.test(value) && displayDate(value) ? value : null);
 const instant = (value) => (typeof value === "string" && !DAY.test(value) && displayDate(value) ? value : null);
+// The moment of a notice, whole: without its time zone, each browser would understand another one.
+const moment = (value) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) ? instant(value) : null);
 const clientOf = (value) => (text(value?.name) ? { id: text(value.id) || null, name: text(value.name) } : null);
 const peopleOf = (value) => list(value).map((person) => ({ id: text(person?.id) || null, name: text(person?.display_name ?? person?.name) })).filter((person) => person.name);
 // What the server says this person may do with it now (oiksys-work.v1): nothing, if it does not say.
@@ -204,16 +207,21 @@ export function todoRows(value) {
   });
 }
 
-/** Only the installed home endpoint can receive its own optional, reversible completion. */
+/**
+ * What an installed application says: something to do, a notice or something that somebody else has. A kind that is not
+ * known here is something to do, so a newer application does not make work disappear; a notice without its moment is dropped.
+ * Only the installed home endpoint can receive its own optional, reversible completion.
+ */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  return value.items.filter(item => text(item?.id) && text(item.title)).map(item => {
+  return value.items.filter(item => text(item?.id) && text(item.title) && (item.kind !== "notice" || moment(item.at))).map(item => {
+    const kind = ["notice", "waiting"].includes(item.kind) ? item.kind : "decision", notice = kind === "notice";
     const action = item.completion, label = text(action?.label), past = text(action?.past);
-    const completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
+    const completion = kind !== "waiting" && app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
       ? { endpoint: app.home, label, past } : null;
-    return row(source, item.id, "decision", { title: text(item.title), label: app.label, icon: app.icon, body: text(item.text),
-      client: clientOf(item.client), context: text(item.context), due: day(item.due),
+    return row(source, item.id, kind, { title: text(item.title), label: app.label, icon: app.icon, body: text(item.text),
+      client: clientOf(item.client), context: text(item.context), ...(notice ? { at: moment(item.at), unread: true } : { due: day(item.due) }),
       ...(completion && { completion, revision: item.revision }),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
   });
@@ -233,7 +241,8 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * The three lists of Inicio. A row is in one of them: put off until a day that has not come, «Más tarde»; a notice,
  * «Ha llegado», with the ones already read apart (`seen`); and the rest, «Te toca», by how urgent its day is: what is
  * for after this week stays there, under «Más adelante». What waits for a person and has no day is for today, and what
- * this person has made and somebody else has to approve comes last: there is nothing to do with it here.
+ * somebody else has now comes last, also what this person has made and another one has to approve: there is nothing to do
+ * with it here.
  * @param {object[]} rows  the rows of every source that answered, in any order
  * @param {Map<string, string>} later  laterOf
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
@@ -243,7 +252,7 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
   const tasks = new Set(all.filter((one) => one.source === "tasks" && one.href).map((one) => one.href)), rows = all.filter((one) => !(one.plane && tasks.has(one.plane)));
   const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
-  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.blocked === "author" ? "others" : one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }));
+  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.kind === "waiting" || one.blocked === "author" ? "others" : one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }));
   return {
     mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
     arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),

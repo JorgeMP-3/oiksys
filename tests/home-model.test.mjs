@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { applicationRows, addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -112,4 +112,22 @@ test("what somebody decided is said only when it is known whole, and without a n
   assert.deepEqual(say({ action: "approve", title: "Cartel", by: { id: "u1", name: "Olga" }, at: "2026-12-25T10:30:00Z" }), { action: "approve", title: "Cartel", by: "Olga", by_id: "u1", at: "2026-12-25T10:30:00Z" });
   assert.deepEqual(say({ action: "done", title: "Cartel", by: null, at: null }), { action: "done", title: "Cartel", by: "", by_id: null, at: null });
   assert.deepEqual([say({ action: "exploded", title: "Cartel" }), say({ action: "done" }), outcomeOf(null)], [null, null, null]);
+});
+
+test("an application says whether a row is something to do, a notice or somebody else's turn, and nothing is guessed", () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, at = "2026-12-25T10:30:00Z", completion = { label: "Visto", past: "Lo has visto" };
+  const read = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items: items.map((item, i) => ({ id: "r" + i, title: "Fila " + i, ...item })) }, app);
+  const rows = read({ due: "2026-12-25" }, { kind: "task", due: "2026-12-25", completion, revision: 1 }, { kind: "notice", at, due: "2026-12-20" }, { kind: "notice", at: "2026-12-25T11:00:00+01:00", completion, revision: 0 }, { kind: "waiting", due: "2026-12-20", context: "Marta Gil", completion, revision: 1, at });
+  assert.deepEqual(rows.map((one) => [one.kind, one.at, one.due, one.unread, one.actions]), [
+    ["decision", null, "2026-12-25", false, ["open"]], ["decision", null, "2026-12-25", false, ["done", "open"]],
+    ["notice", at, null, true, ["open"]], ["notice", "2026-12-25T11:00:00+01:00", null, true, ["done", "open"]], ["waiting", null, "2026-12-20", false, ["open"]]]);
+  assert.deepEqual(rows.map((one) => one.completion?.endpoint), [undefined, app.home, undefined, app.home, undefined]);
+  const lists = listsOf(rows, new Map(), { now });
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((one) => one.id)]), [["today", ["r0", "r1"]], ["others", ["r4"]]]);
+  assert.deepEqual(lists.arrived.map((one) => one.id), ["r2", "r3"]);
+  assert.equal(countOf(lists), 2);
+  // Without its moment, or with only a part of it, it is not a notice, and it does not turn into something to do either.
+  assert.deepEqual(read({ kind: "notice" }, { kind: "notice", at: "2026-12-25" }, { kind: "notice", at: "ayer" }, { kind: "notice", at: "2026-12-25T10:30:00" }, { kind: "notice", at: "2026-13-25T10:30:00Z" }, { kind: "notice", at: 1766659800000 }), []);
+  // What this version does not know stays as something to do.
+  assert.deepEqual(read({ kind: "later" }, { kind: ["notice"] }, { kind: "constructor" }, { kind: null }).map((one) => one.kind), Array(4).fill("decision"));
 });

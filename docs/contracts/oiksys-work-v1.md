@@ -98,7 +98,19 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
   Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
-  An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
+  An optional `kind` says what the row is for this person, and so where it goes. There is only one,
+  because a row cannot be a notice and a wait at the same time:
+
+  | `kind` | Where it goes | What else it needs |
+  |---|---|---|
+  | `"task"`, or none | «Te toca», by its day, and it counts | Nothing |
+  | `"notice"` | «Avisos», the newest first. It does not count in «Te toca» | `at`, an instant with its time zone. Without it, or without a part of it, the row is dropped and not guessed. `due` is not read |
+  | `"waiting"` | «Espera a otra persona», the last group, and it does not count | Who has it, by name, in `context`. A `completion` is not read: there is nothing for this person to do |
+
+  Any other value is read as `"task"`, so a newer application does not make work disappear. The
+  application checks the permission on every read and every action, also for a notice about a client
+  that this person no longer sees: that row is not in the answer.
+  An item of the first two kinds can also supply `completion: {label, past}` and a non-negative integer `revision`.
   This offers a reversible action in the list and the detail. `label` names the button and `past`
   is the full, short confirmation shown next to Undo, without repeating the row title.
   It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
