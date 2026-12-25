@@ -10,7 +10,7 @@ import { frameLibraries } from "../src/frame-libraries.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
 import { brandLockup } from "../src/render-frame.mjs";
 import { homePage } from "../src/render-layout.mjs";
-import { PEOPLE, workDemo } from "../deploy/work-demo.mjs";
+import { IN_MEMORY, PEOPLE, SIMULATED, workDemo } from "../deploy/work-demo.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url)), at = (path) => join(root, path);
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
@@ -55,7 +55,7 @@ export async function workServer(name) {
     if (path === "/") return res.writeHead(302, { location: PAGES.home }).end();
     if (Object.hasOwn(pages, path)) {
       const html = pages[path]({ site: company.site, lockup });
-      const data = { schema_version: "oiksys-page.v1", person: { id: me, name: person }, plane: company.plane, workspace: "demo", catalogue: [], ...company.data };
+      const data = { schema_version: "oiksys-page.v1", person: { id: me, name: person }, plane: company.plane, workspace: "demo", catalogue: [], simulated: [...SIMULATED, ...IN_MEMORY], ...company.data };
       return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(writeFrame(html, { person: { name: person, role: company.role }, menu: company.menu, foot: FOOT, search: true, data }));
     }
     if (path === "/auth/session") return json(200, { user: { id: me }, csrf_token: "example" });

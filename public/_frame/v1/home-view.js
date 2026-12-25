@@ -4,7 +4,7 @@ import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
-import { flat, laterDays, addressOf } from "./home-model.js";
+import { countOf, flat, laterDays, addressOf } from "./home-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText, simulated, wayOut } from "./work-actions.js";
@@ -153,7 +153,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const own = [
       main ? button({ label: row.completion?.label ?? a[main], variant: row.sent ? undefined : "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing,
       has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing,
-      has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
+      has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && (row.source === "ready" || !row.ads?.some((ad) => ad.client)) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
       // What a notice of a to-do is about: the to-do itself, while it waits; when it is finished, the way to reopen it.
       row.about?.done && row.about.actions.includes("done") ? button({ label: t.finished.back, needs: needsOf("done", row.about), disabled: busy, click: () => { close(); home.reopen(row.about); } })
@@ -251,7 +251,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
       ${keyed(open, form ? newTodo() : row ? panel(front, view, newer) : nothing)}
-      ${doneLine({ done, name: done && doneName(done), undo: done?.undo && home.undo, dismiss: home.dismiss, left: t.left(flat(lists, view)?.length ?? 0) })}
+      ${doneLine({ done, name: done && doneName(done), undo: done?.undo && home.undo, dismiss: home.dismiss, left: t.left(view === "mine" ? countOf(lists) : flat(lists, view)?.length ?? 0) })}
     </div>`, place);
     const rows = flat(lists, view).length;
     // Another view is another list: nothing comes up under the finger there.

@@ -2,6 +2,7 @@
 // engine of Safari), on a computer and on a phone. The clients of the registry are the same to read and to write.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { noBrowser, sameWork } from "../test-support/same-work.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 import { OWNER } from "../test-support/herramientas.mjs";
@@ -9,6 +10,8 @@ import { OWNER } from "../test-support/herramientas.mjs";
 let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
 after(() => demo?.close());
+
+test("Inicio and the list of clients say the same to each person of the agency", { skip: noBrowser, timeout: 120_000 }, (t) => sameWork(t, demo.address, ["admin", "management", "studio", "paid", "accounts"]));
 
 const client = (page, name) => page.locator(".ok-client", { hasText: name });
 const back = async (page, wide) => { await (wide ? page.locator(".ok-panel-close").getByRole("button") : page.locator("[data-ok-back]")).click(); await page.waitForSelector(".ok-panel", { state: "detached" }); };

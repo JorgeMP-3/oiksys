@@ -275,7 +275,7 @@ test('every operation keeps its identity and declares a real authorization', asy
     if (cap.estabilidad === 'estable') assert.ok(cap.consumidores.length, `${cap.id}: stable with no consumer`);
   }
   // The shell consumers are the frame: each one really reads its route, in code (not in a comment).
-  const frame = await Promise.all(['clients-reads', 'profile', 'shell'].map(name => read(`public/_frame/v1/${name}.js`)));
+  const frame = await Promise.all(['clients-reads', 'profile-state', 'shell'].map(name => read(`public/_frame/v1/${name}.js`)));
   const shellRoutes = Object.entries(spec.paths).filter(([, item]) => Object.values(item)
     .some(op => op['x-oiksys-capacidad']?.consumidores.includes('shell'))).map(([path]) => path);
   assert.deepEqual(shellRoutes.sort(), ['/api/bff/v1/clientes', '/api/bff/v1/my-clients', '/api/bff/v1/my-permissions', '/api/bff/v1/my-tools']);

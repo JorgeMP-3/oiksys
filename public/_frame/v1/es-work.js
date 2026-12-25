@@ -62,7 +62,8 @@ export default catalogue({
   all: { filter: "Filtrar", none: "Nada con ese nombre", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta" },
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
-    filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", yours: "Te toca", nothingYours: "Nada para ti", backOn: (day) => `vuelve ${day}`,
+    filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", backOn: (day) => `vuelve ${day}`,
+    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.",
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,

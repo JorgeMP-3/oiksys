@@ -197,17 +197,20 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await title.inputValue(), await title.isEditable(), await box.getByRole("button", { name: "Guardar" }).count()], ["Hacer 5 patas", false, 0]);
     });
 
-    open("what is given to another person leaves the list, and can be taken back", "workshop", "/next/", async ({ page }) => {
+    open("what is given to another person stays in sight with who has it, and can be taken back", "workshop", "/next/", async ({ page }) => {
       const first = page.locator(".ok-row").first(), key = await first.getAttribute("data-key");
       await first.locator(".ok-row-main").click();
       await page.getByRole("button", { name: "Más acciones" }).click();
       await page.getByRole(wide ? "menuitem" : "button", { name: "Asignar a Mateo Lino" }).click();
-      await page.waitForSelector(row(key), { state: "detached" });
+      await page.locator(row(key), { hasText: "Lo lleva Mateo Lino" }).waitFor();
+      assert.equal(await page.locator(row(key)).getByRole("button", { name: "Hecho" }).count(), 0);
       assert.match(await page.locator(".ok-done").innerText(), /Se lo has pasado a Mateo Lino/);
       await page.getByRole("button", { name: "Deshacer" }).click();
-      await page.waitForSelector(row(key));
+      const back = page.locator(row(key)).getByRole("button", { name: "Hecho" });
+      await back.waitFor();
       await page.reload();
-      await page.waitForSelector(row(key));
+      await back.waitFor();
+      assert.equal(await page.getByText("Lo lleva Mateo Lino").count(), 0);
     });
 
     open("two rows at the same time do not get in each other's way", "agency", "/next/", async ({ page }) => {

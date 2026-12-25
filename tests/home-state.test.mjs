@@ -321,6 +321,12 @@ test("a to-do is corrected where it is, waits for whoever it is given to, and ei
   assert.deepEqual(sent.map(([url, body]) => [url.split("/").pop(), body]), [["edit", { revision: 1, title: "Uno, bien", due: "2026-12-30", client_id: "c1", assignee_id: ME.id }], ["edit", { revision: 2, title: "Uno", due: null, client_id: null, assignee_id: null }], ["edit", { revision: 3, assignee_id: OTHER.id }]], "only what changes is sent");
 });
 
+test("correcting the words of what somebody else has gives it to nobody again", async () => {
+  const { home } = await setup({ sources: { todos: async () => items("Uno").map((one) => ({ ...one, people: [OTHER], sent: true })) }, answers: [{ status: 200, body: { revision: 2 } }] });
+  await home.act("edit", "todos:d1", { title: "Uno, bien", due: null, client: null, at: null, person: OTHER.id, people: [OTHER], name: OTHER.name });
+  assert.deepEqual([home.state().done.action, home.find("todos:d1").sent, home.find("todos:d1").title], ["edit", true, "Uno, bien"]);
+});
+
 test("who gave a to-do and who finished one are notices of the same source: seen, unseen, and the way to reopen it", async () => {
   const item = (id, done) => ({ id, title: id, due: null, done, revision: 4, can: ["done", "assign"] }), told = todoNoticeRows({ notices: [
     { id: "n1", kind: "assigned", from: OTHER, item: item("d1", false), at: "2026-12-25T09:00:00Z", seen: false, can: ["seen"] },

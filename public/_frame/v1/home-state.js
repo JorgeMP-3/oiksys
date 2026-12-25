@@ -179,7 +179,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       return false;
     }
     // What is given to another person is no longer in this list.
-    const given = ["assign", "edit"].includes(action) && input.people?.length !== 0 && !input.people?.some((person) => person.id === me), leaves = LEAVES.has(action) || given;
+    const given = (action === "assign" || (action === "edit" && input.people?.[0]?.id !== row.people[0]?.id)) && input.people?.length !== 0 && !input.people?.some((person) => person.id === me), leaves = LEAVES.has(action) || given;
     const focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
     const back = undoable(action, row, result.body) ? { action, row: now_, until: state.later.get(key) ?? null, input } : null;
     if (action === "changes") draft(key, "");

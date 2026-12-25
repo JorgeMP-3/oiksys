@@ -79,8 +79,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
 
   // ── The list ──────────────────────────────────────────────────────────────
-  function clientRow(one, open, known, todos) {
-    const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, next = todos?.[0];
+  function clientRow(one, open, known) {
+    const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, [next, ...rest] = clients.workOf(one.id);
     return html`<li class="ok-client" data-key=${one.id} ?data-open=${open}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); clients.open(one.id); } }}>
         <b>${one.name}</b>
@@ -89,7 +89,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!todos ? nothing : html`<span class="ok-client-next">${next ? html`<i>${t.yours}: </i>${next.title}${next.until ? html`<span> · ${t.backOn(namedDay(next.until))}</span>` : next.due ? html`<span ?data-late=${next.due < today()}> · ${shortDay(next.due)}</span>` : nothing}` : t.nothingYours}</span>`}
+        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${next.title}</span>${next.until ? html`<small>${t.backOn(namedDay(next.until))}</small>` : next.due ? html`<small ?data-late=${next.due < today()}>${shortDay(next.due)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
       </a>
     </li>`;
   }
@@ -101,8 +101,9 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       ${all.clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
       ${all.missing ? html`<p class="ok-list-note">${t.missing[all.missing]}</p>` : nothing}
       ${known.kind === "down" ? html`<p class="ok-list-note">${t.figuresDown}</p>` : nothing}
+      ${clients.workDown() ? html`<p class="ok-problem is-list" role="alert"><span>${t.workDown}</span><button type="button" @click=${clients.readWork}>${T.retry}</button></p>` : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
-      <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null, state.todos.kind === "ready" ? clients.todosOf(one.id) : null))}</ul>
+      <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
       ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${own.simulated ? simulated(own.label) : nothing}</div>` : nothing}
       ${manages ? archived(state) : nothing}

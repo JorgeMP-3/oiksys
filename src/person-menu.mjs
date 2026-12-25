@@ -84,7 +84,6 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     if (!plane) {
       sources.push("todos");
       can.push("todos", "done", "outcome");
-      blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
     }
   }
   if (linked) {
@@ -116,6 +115,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     }
     if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente, simulated: false });
   }
+  // What each application knows of a client goes before what there is to do for them.
+  if (sources.includes("todos")) blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "", roleId: role?.id ?? null }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,

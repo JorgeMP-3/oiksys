@@ -6,6 +6,11 @@ import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
 
+// What an example only plays at doing, by the names of es-work.js → needs: its page says it, and what needs one of them
+// has dots. An installation writes no list. Only the to-dos of the agency are of the example: it has Plane.
+export const SIMULATED = ["agents", "company", "dates", "figures", "plane", "preview", "problemOwn", "problemReply", "problemSolve", "problems",
+  "reception", "toolClient", "undo", "until", "version", "websChanges"], IN_MEMORY = ["later", "todos"];
+
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const agent = (letter) => "ag_" + letter.repeat(20);

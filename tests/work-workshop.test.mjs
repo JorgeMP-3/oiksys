@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { account, checkGuest } = await import("../test-support/work-pages.mjs");
+const { noBrowser, sameWork } = await import("../test-support/same-work.mjs");
 const { startWorkshop } = await import("../deploy/workshop/server.mjs");
 
 test("workshop home, client scope, concurrent changes and a guest with no menu", { timeout: 120000 }, async t => {
@@ -35,9 +36,9 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   const clients = (await manager.json(list)).clients, privateClient = clients.find(c => c.id !== shared.id);
   const recipients = "/api/work/v1/people", workerId = worker.session.user.id;
   const { people } = await manager.json(recipients);
-  assert.equal(people.length, 2);
-  assert.deepEqual(people.find(p => p.id === workerId).client_ids, [shared.id]);
-  assert.deepEqual(people.find(p => p.id !== workerId).client_ids, clients.map(c => c.id));
+  // Irene Olmo comes from the example of Administración, with the role of Mateo.
+  assert.deepEqual(people.map(p => p.name), ["Irene Olmo", "Lucía Roble", "Mateo Lino"]);
+  for (const person of people) assert.deepEqual(person.client_ids, person.id === manager.session.user.id ? clients.map(c => c.id) : [shared.id]);
   for (const person of (await worker.json(recipients)).people) assert.deepEqual(person.client_ids, [shared.id]);
   for (const task of (await manager.json(tasks)).items) {
     const status = task.client ? 403 : 200;
@@ -112,13 +113,13 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   await manager.json("/api/sections/plan", undefined, 404);
   await manager.json("/api/reception/v1/summary", undefined, 404);
   await manager.json("/api/agentes/v2/notices", undefined, 404);
-  const fresh = await manager.json(todos, { title: "Colocar", due: "2027-02-28" }, 201);
-  const address = todos + "/" + fresh.item.id;
+  const fresh = await manager.json(tasks, { title: "Colocar", due: "2027-02-28" }, 201);
+  const address = tasks + "/" + fresh.item.id;
   await manager.request("/next/?guardar=409");
   const conflict = await manager.json(address + "/done", { revision: 1, done: true }, 409);
   assert.equal(conflict.item.due, "2027-03-01");
   assert.equal(conflict.item.done, false);
-  assert.equal((await manager.json(todos)).items.find(row => row.id === fresh.item.id).revision, 2);
+  assert.equal((await manager.json(tasks)).items.find(row => row.id === fresh.item.id).revision, 2);
 });
 
 test("each person has a cut list, and a stale or malformed edit cannot overwrite it", async t => {
@@ -140,4 +141,10 @@ test("each person has a cut list, and a stale or malformed edit cannot overwrite
   await (await account(demo.address, "client")).json(list, undefined, 403);
   await worker.json("/demo/restart", {});
   assert.deepEqual((await worker.json(list)).rows, []);
+});
+
+test("Inicio and the list of clients say the same to each person of the workshop", { skip: noBrowser, timeout: 120_000 }, async (t) => {
+  const demo = await startWorkshop({ port: 0 });
+  t.after(demo.close);
+  await sameWork(t, demo.address, ["admin", "carpentry"]);
 });

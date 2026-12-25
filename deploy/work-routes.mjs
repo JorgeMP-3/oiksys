@@ -7,14 +7,9 @@ import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { todoBlock } from "../src/person-menu.es.mjs";
 import { workDay } from "../src/work.mjs";
 import W from "../public/_frame/v1/es-work.js";
-import { workDemo } from "./work-demo.mjs";
+import { IN_MEMORY, SIMULATED, workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
 import { choicesFile, withChoices } from "./choices/choices.mjs";
-
-// What an example only plays at doing, by the names of es-work.js → needs: its page says it, and what needs one of them
-// has dots. An installation writes no list. Only the to-dos of the agency are of the example: it has Plane.
-const SIMULATED = ["agents", "company", "dates", "figures", "plane", "preview", "problemOwn", "problemReply", "problemSolve", "problems",
-  "reception", "toolClient", "undo", "until", "version", "websChanges"], IN_MEMORY = ["later", "todos"];
 
 export function workPage(company, page) {
   const { data } = page, items = data.catalogue.flatMap(group => group.items);
