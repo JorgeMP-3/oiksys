@@ -222,6 +222,31 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       });
     });
   }
+  await t.test("a directory grant opens only a client's name and reference without granting app data", async () => {
+    await visit(true, "empleado", async employee => {
+      const added = "Mercería del Paseo";
+      const names = async () => (await (await employee.request.get("/api/bff/v1/my-clients")).json()).clients.map(c => c.name);
+      await visit(true, "dueno", async (admin, go) => {
+        await go("/equipo/#permisos");
+        const panel = admin.locator("[data-permisos]");
+        assert.doesNotMatch(await panel.innerText(), /Anuncios|CRM|Tableros|Recepción|Agentes|MCP/);
+        await panel.getByText("Registro de clientes", { exact: true }).click();
+        await panel.getByLabel("Nombre del cliente").fill(added);
+        await panel.getByRole("button", { name: "Añadir cliente" }).click();
+        await panel.getByText(/Se ha añadido Mercería/).waitFor();
+        assert.deepEqual(await names(), [first]);
+        await panel.getByLabel("Rol", { exact: true }).selectOption("carpentry");
+        await panel.getByLabel(added).check();
+        await panel.getByRole("button", { name: "Guardar 1 cambio" }).click();
+        await panel.getByText(/Guardado y registrado/).waitFor();
+      });
+      assert.deepEqual(await names(), [first, added]);
+      const { apps } = await (await employee.request.get("/api/bff/v1/my-permissions")).json();
+      for (const app of apps.filter(app => app.id === "crm" || app.id === "anuncios"))
+        assert.deepEqual(app.actions.leer, { all: false, clients: [] });
+      assert.equal(apps.find(app => app.id === "clientes").actions.leer.clients.length, 2);
+    });
+  });
   await t.test("an administrator can invite a team member and close an existing member's access", async () => {
     await visit(false, "empleado", async employee => {
       await visit(false, "dueno", async (admin, go) => {

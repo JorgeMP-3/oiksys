@@ -18,6 +18,7 @@ for the list of «Clientes» and the page of one client in the new frame
   2. `crm · leer` for that client in the panel;
   3. membership of the Plane project the registry links to that client **now** (its current link, never
      `plane_history`): the project is in the caller's own `projects`, as `/auth/session` gives them.
+  4. In a standalone installation only, an explicit `clientes · leer` grant for that client. This requires a team account and adds no other application data.
   Nothing else lists a client: no role, no ownership, no «all clients» shortcut beyond what the panel itself answers.
 - **`plane_project_id`** is the linked project's ID only when rule 3 holds for the caller; otherwise `null`, also for a
   client listed by rule 1 or 2 whose project the caller is not a member of. The caller therefore never learns a
@@ -27,16 +28,16 @@ for the list of «Clientes» and the page of one client in the new frame
   credentials, or a connected session answered with the OikSys identity because Plane did not respond (its
   `projects` are then empty). With `false` the list is still exact for rules 1 and 2. Where Plane is installed,
   a client visible only through Plane may be missing and the page warns the caller. When the session explicitly
-  declares `installed.plane: false`, only rules 1 and 2 apply. The page shows the list without a missing-link
+  declares `installed.plane: false`, rules 1, 2 and 4 apply. The page shows the list without a missing-link
   warning and makes no project reads. The flag alone never indicates which services are installed.
 - **It carries no figures and grants nothing.** No totals, no permission levels, no people, no state other than being
   active, no history of the link. The page asks each owner (Anuncios, Plane) for its block, and each owner checks the
   permission again; this read is never used to decide access.
 - **Order:** deterministic: by `name` lowered with `toLocaleLowerCase("es")` and compared by code point, then by
   `id`. An empty list means no visible client.
-- **One reading.** The registry and the two panel lists (`anuncios · leer`, `crm · leer`) are read in one snapshot
+- **One reading.** The registry and all applicable panel lists are read in one snapshot
   of the permissions store, so the answer is never partial or mixed from two moments.
-- **A session without Plane credentials** (OIDC only, or emergency) is answered by rules 1 and 2 alone. This read
+- **A session without Plane credentials** (OIDC only, or emergency) uses panel permissions alone. This read
   adds no Plane request of its own: it uses the `projects` the session's identity already carries in that request
   (what resolving the identity of a session with Plane already does is unchanged), and it never answers
   `plane_link_required`.
@@ -50,7 +51,7 @@ for the list of «Clientes» and the page of one client in the new frame
 ## How it is checked
 
 - Two people with different grants get different lists; a client appears for a person through each rule alone
-  (only Ads, only CRM, only the Plane project) and for nobody without one.
+  (only Ads, only CRM, only the Plane project, or only the local directory) and for nobody without one.
 - An inactive client is never listed. A client whose project the caller is not a member of has `plane_project_id: null`
   even when the panel grants them Ads or CRM for it.
 - Guest 403; anonymous 401; `?x=1` 400; a failing registry or permission store 503.

@@ -14,6 +14,6 @@ The browser starts as the owner. Use these links to change accounts. The guest a
 
 To capture these views again, run `OIKSYS_WORKSHOP_SCREENSHOTS=/tmp/workshop-pictures node --test --test-name-pattern=workshop tools/start.test.mjs` at the repository root.
 
-In Lista de cortes, enter the length of one piece in centimetres and the number of pieces. Six pieces of 80 cm take 4.8 metres before waste. In Administración, try moving Bruno to the team or withdrawing Mateo’s access while he has a session in a second browser. Invitations use an in-memory provider. Nothing is mailed.
+In Lista de cortes, enter the length of one piece in centimetres and the number of pieces. Six pieces of 80 cm take 4.8 metres before waste. In Administración, try moving Bruno to the team or withdrawing Mateo’s access while he has a session in a second browser. Under **Permisos → Registro de clientes**, add a client and grant **Carpintería** access to it. Check the change as Mateo. Invitations use an in-memory provider. Nothing is mailed.
 
 For a phone on your own trusted development network, run `HOST=0.0.0.0 pnpm start:workshop` and open the development computer’s address on port 4394. Anyone who can reach the demo can become its owner. Keep it off public networks. See [the installation guide](../../docs/without-plane.md) for a real company.

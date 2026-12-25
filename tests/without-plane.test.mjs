@@ -68,6 +68,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   // The fake issuer supplies the claims. Flow state, cookies, callback and permissions use the production BFF.
   let claims;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }), exchange: async () => claims };
+  config.buscador = true;
   const credential = randomBytes(32).toString("hex");
   config.identity = { signer: {}, isInternalRequest: async (req, purpose) => purpose === "proxy" };
   config.permisos = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["crm"] } })) };
@@ -117,6 +118,9 @@ test("own login checks the directory, owner MFA, current classification and per-
   assert.equal((await session(employee)).user.is_guest, false);
   assert.deepEqual(await clients(admin), [one.id]);
   assert.deepEqual(await clients(employee), [two.id]);
+  const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
+  assert.deepEqual((await search("First")).resultados, []);
+  assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
   const connector = async (persona, cliente) => {
     const params = new URLSearchParams({ persona, app: "crm", accion: "leer", cliente });
     const answer = await fetch(base + "/internal/permisos/v1/comprobar?" + params, { headers: { authorization: "Bearer " + credential } });

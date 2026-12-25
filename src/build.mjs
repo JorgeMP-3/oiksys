@@ -251,7 +251,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
     await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;\n`);
     await writeFile(join(team, "marca.js"), marcar('export const MARCA = "{marca}";\n', marca));
-    pages["equipo/index.html"] = localAdminPage(common);
+    pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
   }
   if (complete) for (const app of apps) pages[`apps/${app.id}/index.html`] = appPage({ app, apps, site, logo });
   // The same sheets and written guides as pages of the new frame (src/render-frame-sheets.mjs), one for each of pages.js.

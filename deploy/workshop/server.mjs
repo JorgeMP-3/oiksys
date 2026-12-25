@@ -40,7 +40,7 @@ async function directory(db) {
   await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
   await clients.create(OWNER, { name: "Hostal Las Balconadas" }, async () => true);
   for (const [role, scope] of [["admin", "*"], ["carpentry", [first.id]]]) {
-    await db.run("INSERT INTO permisos_rol VALUES ($1,'crm','leer',$2,$3,0)", [role, JSON.stringify(scope), OWNER]);
+    await db.run("INSERT INTO permisos_rol VALUES ($1,'clientes','leer',$2,$3,0)", [role, JSON.stringify(scope), OWNER]);
     await db.run("INSERT INTO permisos_herramientas_rol SELECT $1,id,true,$2,0 FROM tool_registry WHERE name='cortes'", [role, OWNER]);
   }
 }

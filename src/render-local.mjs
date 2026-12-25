@@ -3,6 +3,7 @@ import { frameDocument } from "./render-frame.mjs";
 import { esc } from "./render.mjs";
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import { APP_OF } from "../public/_frame/v1/menu-model.js";
 
 export function localHomePage(options) {
   return frameDocument({ ...options, title: T.frame.title, current: "home", back: "", panel: true,
@@ -32,10 +33,12 @@ export function localGuestPage(options) {
 <p><button class="ok-btn" type="button" data-ok-logout>${esc(T.frame.logout)}</button></p></div>` });
 }
 
-export function localAdminPage(options) {
+export function localAdminPage({ matrix, ...options }) {
+  const apps = ["clientes", ...matrix.sections.filter(s => s.status === "module").map(s => APP_OF[s.id]).filter(Boolean)];
+  if (options.site.mcpUrl) apps.push("mcp");
   return frameDocument({ ...options, title: T.local.admin, current: "administration", back: "",
     styles: ["/equipo/panel.css", "/equipo/admin.css"], script: "/_frame/v1/local-admin.js", main: `
-<div class="adm" data-panel data-local>
+<div class="adm" data-panel data-local data-apps="${esc(apps.join(" "))}">
 <header class="ok-ph"><div class="ok-ph-main"><h1 class="ok-h1">${esc(T.local.admin)}</h1>
 <p class="ok-lede">${esc(T.local.adminHelp)}</p></div></header>
 <div class="ok-tabs adm-tabs" data-adm-tabs role="tablist" aria-label="${esc(T.local.adminTabs)}"></div>

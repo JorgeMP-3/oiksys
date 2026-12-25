@@ -14,6 +14,7 @@ A permission is **application × action → scope of clients**.
 
   | id | What it governs | By client |
   |---|---|---|
+  | `clientes` | Without Plane only, `leer` grants the active client’s name and reference in the directory. It grants no CRM, ad, task or tool data. It defaults to no access | yes |
   | `plane` | The design work in Plane (projects, orders, attachments) | yes |
   | `anuncios` | The module Anuncios | yes |
   | `crm` | The module CRM | yes |
@@ -238,7 +239,7 @@ The Plane-to-person bridge remains available for legacy Plane OAuth connections 
 
 The additive agent interface keeps `schema_version: "oiksys.permisos.v1"`. The `agente` app is not client-scoped;
 its actions are `usar`, `contexto`, `crear` and `administrar`, without implication between them. Admin GET includes
-`app_actions: {"agente": [...]}`; apps absent from that map use `actions`. Role templates and person exceptions apply
+`app_actions: {"agente": [...]}`. Without Plane the map also contains `"clientes": ["leer"]`. Apps absent from that map use `actions`. Role templates and person exceptions apply
 normally. An action from another app is invalid.
 
 Agent subjects are registered by the `agente` service with `PUT /internal/permisos/v1/agentes/<agent_id>` and body

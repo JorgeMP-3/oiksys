@@ -2,6 +2,14 @@
 export default {
   local: {
     team: "Personas",
+    permissions: "Elige qué clientes puede consultar cada persona y qué herramientas puede usar. Los permisos del rol se aplican salvo que definas una excepción.",
+    registry: "Registro de clientes",
+    clientName: "Nombre del cliente",
+    addClient: "Añadir cliente",
+    clientAdded: name => "Se ha añadido " + name + ". Revisa quién tiene acceso.",
+    clientInvalid: "Escribe un nombre de hasta 200 caracteres sin dirección de correo.",
+    clientFailed: "No se pudo confirmar el alta. Revisa el registro antes de volver a intentarlo.",
+    registryHelp: "Quien tiene acceso a todos los clientes verá también los nuevos. Guarda los cambios de permisos antes de añadir uno.",
     help: "Solo quien está en el equipo puede tener un rol. Las personas sin clasificar entran como invitadas.",
     clients: "Aquí decides si las personas invitadas pueden entrar.",
     fixed: "En Ajustes puedes elegir qué roles administran el portal.",

@@ -566,7 +566,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   const mine = ++permisosGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Permisos"),
-    el("p", "adm-help", "Qué puede hacer cada persona en cada aplicación y con qué clientes. El rol es la plantilla; a una persona se le puede dar o quitar algo aparte. Lo que no se da, no se puede."),
+    el("p", "adm-help", local ? ES.local.permissions : "Qué puede hacer cada persona en cada aplicación y con qué clientes. El rol es la plantilla; a una persona se le puede dar o quitar algo aparte. Lo que no se da, no se puede."),
     status);
   let check = null;
   if (pending) {
@@ -584,7 +584,13 @@ async function permisos(section, me, session, notice = "", pending = false) {
   let projects;
   try { if (registry.status !== 200) throw new Error(); projects = parseRegistryClients(registry.body); }
   catch { status.textContent = "El registro de clientes no está disponible ahora. Vuelve a cargar para editar permisos."; return; }
-  if (local) read.apps = read.apps.filter(app => app.id !== "plane");
+  if (local) {
+    const installed = new Set(main.dataset.apps.split(" "));
+    // Keep an existing exception or template editable, even when its module has since been removed.
+    const configured = id => [read.templates, read.exceptions, read.agent_grants].some(tree =>
+      Object.values(tree).some(row => Object.hasOwn(row, id)));
+    read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || configured(app.id)));
+  }
   const names = new Map(projects.map(p => [p.id, p.name]));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));
   const draft = structuredClone({ templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
@@ -597,8 +603,10 @@ async function permisos(section, me, session, notice = "", pending = false) {
   const save = el("button", "ok-btn is-primary is-sm", "Guardar"), discard = el("button", "ok-btn is-sm", "Descartar");
   save.type = discard.type = "button";
   const pendingNote = el("p", "adm-help adm-perm-pending"); pendingNote.setAttribute("aria-live", "polite");
+  const addClient = local ? el("button", "ok-btn is-sm", ES.local.addClient) : null;
   const changed = () => {
     const n = permisosChanges(read, draft).length;
+    if (addClient) addClient.disabled = !editable || n !== 0;
     save.disabled = discard.disabled = !editable || !n;
     save.textContent = n ? `Guardar ${n} ${n === 1 ? "cambio" : "cambios"}` : "Guardar";
     pendingNote.textContent = n ? "Hay cambios sin guardar. Se guardan todos juntos, también los de otros roles o personas." : "";
@@ -607,7 +615,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   // Bar: by role or by person, and whom.
   const bar = el("div", "adm-perm-bar"), modes = el("div", "ok-seg"), pick = el("select", "adm-perm-pick");
   modes.setAttribute("role", "group"); modes.setAttribute("aria-label", "Ver permisos");
-  const modeButtons = Object.entries({ rol: "Por rol", persona: "Por persona", agente: ES.agentPermissions.mode }).map(([id, label]) => {
+  const modeButtons = Object.entries({ rol: "Por rol", persona: "Por persona", ...(!local || read.agents.length ? { agente: ES.agentPermissions.mode } : {}) }).map(([id, label]) => {
     const b = el("button", undefined, label); b.type = "button"; b.dataset.mode = id; modes.append(b);
     b.addEventListener("click", () => { permisosView.mode = id; paint(); });
     return b;
@@ -734,6 +742,25 @@ async function permisos(section, me, session, notice = "", pending = false) {
     return permisos(section, me, session, outcome.message, !outcome.settled);
   });
   const foot = el("div", "adm-foot"); foot.append(discard, save); section.append(foot);
+  if (addClient) {
+    const t = ES.local, details = el("details", "ok-more"), form = el("form", "ok-app-actions");
+    const list = el("ul"), label = el("label", "adm-label", t.clientName), input = el("input", "adm-input");
+    for (const project of projects) list.append(el("li", undefined, project.name));
+    input.maxLength = 200; input.required = true; input.disabled = !editable;
+    label.append(input); form.append(label, addClient);
+    details.append(el("summary", undefined, t.registry), list, el("p", "adm-help", t.registryHelp), form);
+    section.append(details);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (addClient.disabled || !editable) return;
+      const name = input.value.trim();
+      if (!name || name.includes("@")) { status.textContent = t.clientInvalid; return; }
+      section.querySelectorAll("button, select, input").forEach(node => { node.disabled = true; });
+      const result = await call("/api/admin/client-registry", { method: "POST", csrf: me.csrf, body: { name } });
+      const message = result.status === 201 ? t.clientAdded(name) : result.status === 400 ? t.clientInvalid : t.clientFailed;
+      await permisos(section, me, session, message, result.status === 0 || result.status >= 500);
+    });
+  }
   paint(); changed();
 }
 
