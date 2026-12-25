@@ -13,5 +13,6 @@ export default catalogue({
   guias: "Cómo se hace cada cosa, lo que has contado y las novedades.",
   incidencias: "Cuando algo no funciona o no se entiende.",
   conexiones: "Cómo se comunican las aplicaciones.",
+  company: "Su nombre, su marca, sus palabras y lo que ve cada puesto.",
   perfil: "Tu cuenta, aspecto y preferencias.",
 });

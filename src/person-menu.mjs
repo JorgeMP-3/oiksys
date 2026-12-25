@@ -57,6 +57,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
   if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   if (full) for (const [id, , icon] of HELP.filter(([one]) => ["aplicaciones", "conexiones"].includes(one))) pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
+  if (user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
   for (const tool of tools) {
@@ -69,7 +70,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id);
   const menu = (order ?? role?.menu)?.map(lookup).filter(Boolean) ?? [...index.values()];
   // Todo lists first what this person uses, in their order, and last who administers and their own account.
-  const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "perfil"];
+  const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "company", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
   const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.guias)];
