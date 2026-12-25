@@ -73,14 +73,24 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.match(page.url(), /mias=1/);
       await page.goBack();
       await page.waitForFunction(() => document.querySelectorAll(".ok-row").length > 5);
-      await page.getByLabel("De quién").selectOption({ label: "Luis Pardo" });
+      await page.locator(".pz-choose select").first().selectOption({ label: "Luis Pardo" });
       await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => one.textContent.includes("Luis Pardo")));
-      await page.getByLabel("Cliente").selectOption({ label: "Concesionario Norte" });
+      await page.locator(".pz-choose select").nth(1).selectOption({ label: "Concesionario Norte" });
       await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => /Norte.*Luis/s.test(one.textContent)));
       const names = await page.locator(".ok-row b").allInnerTexts();
       await page.goto(page.url());
       await page.waitForSelector(".ok-row");
       assert.deepEqual(await page.locator(".ok-row b").allInnerTexts(), names, "a copied link opens the same");
+    });
+
+    open("without Plane every view says so, and none stays loading", PAGE, async ({ page }) => {
+      for (const view of ["", "?vista=equipo", "?vista=rendimiento"]) {
+        await page.goto(demo.address + PAGE + (view ? view + "&" : "?") + "vinculo=falta");
+        await page.getByText("Tu cuenta no está conectada con Plane").first().waitFor();
+        await page.waitForFunction(() => document.querySelector(".ok-list-area").getAttribute("aria-busy") !== "true");
+      }
+      await page.goto(demo.address + PAGE + "?vinculo=ok");
+      await page.waitForSelector(".ok-row");
     });
 
     open("the team says what each person has open, and leads to their pieces", PAGE + "?vista=equipo", async ({ page }) => {
@@ -100,6 +110,6 @@ test("who only prepares the adverts sees what is ready to publish, and nothing e
   assert.equal(await page.evaluate(async () => { const { csrf_token: token } = await (await fetch("/auth/session")).json(), { version } = await (await fetch("/api/admin/access")).json(); return (await fetch("/api/admin/access", { method: "PUT", headers: { "content-type": "application/json", "x-csrf-token": token }, body: JSON.stringify({ version, changes: [{ role: "paid", section: "studio", level: "none" }] }) })).status; }), 200);
   await page.goto(demo.address + PAGE + "?rol=paid");
   await page.waitForSelector(".ok-row");
-  assert.deepEqual([await page.locator(".ok-group").count(), await page.locator(".ok-row").count(), await page.locator(".pz-path").count(), await page.locator(".ok-views").count()], [1, 3, 0, 0]);
+  assert.deepEqual([await page.locator(".ok-group").count(), await page.locator(".ok-row").count(), await page.locator(".pz-path").count(), await page.locator(".ok-views").count()], [1, 2, 0, 0], "two of the three: the other one is of a client that this role does not see");
   assert.deepEqual(said, []);
 });
