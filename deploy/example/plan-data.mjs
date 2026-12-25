@@ -13,7 +13,8 @@ const lastDay = (month) => plus(shift(month, 1) + "-01", -1);
 // Each campaign: the month it is in, counted from this one, and its client in the order of the directory. `from` is the
 // one of the month before that it goes on from; `due` and `until`, days from today; without `until`, the end of its month.
 // `result`, what it takes of the spend and of the leads its client had that month, against the others with one.
-// Plan and the running ads in Resultados refer to this same expired offer.
+// Plan and the running ads in Resultados refer to this same expired offer. What is being made this month is also in Piezas
+// (pieces-data.mjs), with the same person and the same day.
 export const expiredDays = 4;
 const LIVE = { group: "completed", phase: null };
 const CAMPAIGNS = [
@@ -38,9 +39,9 @@ const CAMPAIGNS = [
   { n: 123, at: 0, client: 0, name: "Taller de cocina de invierno", until: 37, legal: "faltan_datos", doubts: 2, from: 113, order: "clone", phase: "producing", due: 5, who: ["luis"], ads: [0, 0] },
   { n: 124, at: 0, client: 0, name: "Menú de temporada", until: -expiredDays, from: 111, order: "clone", ...LIVE, ads: [3, 3], due: -20, result: [782.4, 45] },
   { n: 125, at: 0, client: 0, name: "Reservas de grupo", until: 21, from: 112, order: "modify_price", ...LIVE, ads: [2, 2], due: -21, result: [640.2, 53] },
-  { n: 126, at: 0, client: 1, name: "Curso intensivo de inglés", until: 37, from: 116, order: "modify_elements", phase: "production", due: 4, who: ["luis"], ads: [0, 0] },
-  { n: 127, at: 0, client: 1, name: "Becas para familias", missing: true, due: 11, group: "unstarted", phase: null, who: [], ads: [0, 0] },
-  { n: 128, at: 0, client: 1, name: "Conversación en línea", until: null, order: "new_campaign", phase: "ready_for_design", due: null, who: [], ads: [0, 0] },
+  { n: 126, at: 0, client: 1, name: "Becas para familias", until: 37, order: "new_campaign", phase: "production", due: 4, who: ["marta"], ads: [0, 0] },
+  { n: 127, at: 0, client: 1, name: "Cuidado de las lentillas", missing: true, due: 14, group: "unstarted", phase: null, who: [], ads: [0, 0] },
+  { n: 128, at: 0, client: 1, name: "Conversación en línea", until: null, order: "new_campaign", phase: "ready_for_design", due: null, who: ["luis"], ads: [0, 0] },
   { n: 129, at: 0, client: 1, name: "Clases de prueba", until: 21, from: 115, order: "clone", ...LIVE, ads: [2, 2], due: -22, result: [520, 29] },
   { n: 130, at: 0, client: 1, name: "Matrícula gratuita", until: 21, from: 117, order: "clone", ...LIVE, ads: [2, 0], due: -18, result: [146.6, 11] },
   // The next one

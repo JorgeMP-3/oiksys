@@ -25,11 +25,11 @@ const video = {
 const START = {
   agency: (client) => ({
     tasks: [
-      { id: "t1", title: "Revisar el presupuesto de diciembre con Cuentas", client: client(1), due: -2, who: "olga", text: "El gasto va por delante del mes. Hay que decidir con Cuentas si se amplía o se frena." },
-      { id: "t2", title: "Subir a Meta las piezas de Brisa Line", client: client(0), due: 0, who: "olga", text: "Estudio las aprobó ayer y la campaña empieza el lunes." },
+      { id: "t1", title: "Decidir con Cuentas si se para el vídeo de Cendal", client: client(1), due: -2, who: "olga", text: "Cada lead cuesta el doble que hace un mes. La otra opción es cambiarle el principio." },
+      { id: "t2", title: "Subir a Meta el banner que ya está aprobado", client: client(0), due: 0, who: "olga", text: "Es «Banner Nova, entrega en 48 h». Está en Piezas, por publicar." },
       { id: "t3", title: "Entregar el carrusel de renting de Lumen", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última lleva los legales." },
       { id: "t4", title: "Preparar el informe del mes", client: client(3), due: 2, who: "olga", text: "Lo pide el cliente antes de la reunión." },
-      { id: "t5", title: "Empezar el vídeo de entrega inmediata", client: client(0), due: 12, who: "olga", text: "El guion ya está aprobado." },
+      { id: "t5", title: "Presentar la campaña de primavera", client: client(2), due: 12, who: "olga", text: "La propuesta está en revisión en Piezas. Falta cerrar la hora con el cliente." },
       ...busyTasks(),
     ],
     pieces: [
@@ -38,7 +38,7 @@ const START = {
       { n: 3, name: "Banner de renting Lumen", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
       { n: 4, name: "Carrusel Nova de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
       { n: 5, name: "Vídeo de entrega inmediata", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
-      { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", due: 9, state: "todo" },
+      { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", phase: "ready_for_design", state: "todo" },
       ...morePieces(client),
     ],
     conversations: [
@@ -50,7 +50,7 @@ const START = {
       { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. Avisa a Marta antes de dar el visto bueno.", ago: 4 },
       { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
-    agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6, link: "/next/resultados/" }],
+    agents: [{ id: uuid(901), agent: ["Informe semanal", agent("a")], title: "El resumen de la semana está listo", body: "Ya puedes ver el coste por lead de cada cliente.", ago: 6, link: "/next/resultados/" }],
     // The same ones Resultados shows.
     offers: OFFERS.map(({ id, name, client: at, ads }) => ({ id, name, client: client(at), state: "vencida", ads })),
     alerts: ALERTS.map(({ ad, client: at, value }) => ({ ad, client: client(at), value })),
@@ -60,7 +60,7 @@ const START = {
     tasks: [], pieces: [], conversations: null, notices: [], offers: [], alerts: [],
     agents: null,
     todos: [
-      { id: "d1", title: "Llamar al proveedor de herrajes", client: null, due: -1, who: "lucia", creator: "lucia", text: "Faltan las bisagras de la puerta de la librería." },
+      { id: "d1", title: "Llamar al proveedor de herrajes", client: null, due: -1, who: "lucia", creator: "lucia", text: "Faltan las bisagras de las puertas del aparador." },
       { id: "d2", title: "Entregar la barra", client: client(1), due: 0, who: "lucia", creator: "lucia", text: "Llevar también los dos soportes y el aceite." },
       { id: "d3", title: "Pedir el listón de roble", client: client(0), due: 2, who: "mateo", creator: "lucia", text: "Doce metros, de 40 × 20." },
       { id: "d4", title: "Medir las balconeras", client: client(2), due: null, who: "lucia", creator: "lucia", text: "Son seis. La última hace esquina." },

@@ -102,7 +102,7 @@ const ADVERTS = [
   { client: 0, campaign: 124, name: "Nova, carrusel", verdict: "vigilar", share: [0.18, 0.09], ctr: "1.12", doubt: true, says: "La misma persona lo ha visto 4 veces", since: 3 },
   { client: 0, campaign: 125, name: "Mirador, carrusel", verdict: "bien", share: [0.25, 0.3], ctr: "2.31" },
   { client: 0, campaign: 125, name: "Mirador, imagen con precio", verdict: "bien", share: [0.2, 0.24], ctr: "2.18" },
-  { client: 1, campaign: 129, name: "Cendal, vídeo corto", verdict: "mal", share: [0.3, 0.1], ctr: "0.48", says: "El contacto cuesta el doble que hace un mes", since: 14 },
+  { client: 1, campaign: 129, name: "Cendal, vídeo corto", verdict: "mal", share: [0.3, 0.1], ctr: "0.48", says: "Cada lead cuesta el doble que hace un mes", since: 14 },
   { client: 1, campaign: 129, name: "Cendal, imagen con precio", verdict: "bien", share: [0.48, 0.62], ctr: "1.94" },
   { client: 1, campaign: 130, name: "Infantil, historia", verdict: "bien", share: [0.22, 0.28], ctr: "1.71", stopped: true },
   { client: 2, campaign: 118, name: "Desayunos, carrusel", verdict: "bien", share: [0.5, 0.55], ctr: "2.26" },
