@@ -1,11 +1,13 @@
 // OikSys frame v1 · the Spanish text of Resultados. What it shares with the other screens is in es-work.js.
+import { agree, catalogue } from "./client-words.js";
+
 const UNITS = { lead: ["Leads", "lead", "leads"], opportunity: ["Oportunidades", "oportunidad", "oportunidades"] };
 const some = (unit, n) => (UNITS[unit] ? UNITS[unit][n === 1 ? 1 : 2] : unit);
 const number = new Intl.NumberFormat("es-ES");
 const moved = (unit, diff) => (diff === 0 ? `los mismos ${some(unit, 2)}` : `${number.format(Math.abs(diff))} ${some(unit, Math.abs(diff))} ${diff > 0 ? "más" : "menos"}`);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export default {
+export default catalogue({
   title: "Resultados",
   periods: { last_7_days: "7 días", last_30_days: "30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "90 días", other: "Otras fechas" },
   all: "Todos los clientes", client: "Cliente", change: "Cambiar de cliente", filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
@@ -37,5 +39,5 @@ export default {
   report: { none: ["No hay informe de este cliente", "Quien lleva su proyecto puede revisar la conexión con su CRM."], denied: ["No tienes acceso a su informe", "Pídelo a quien lleva su proyecto en Plane."],
     "too-big": ["El informe es demasiado grande", "Elige un periodo más corto."], down: ["El informe no responde ahora", "Lo demás de esta página sigue al día."] },
   empty: { none: ["Todavía no ves ningún cliente", "Pide a quien lleva su proyecto en Plane que te añada."], connect: ["Falta conectar tu cuenta de Plane", "Los resultados se leen con tu cuenta."], ask: ["Falta conectar tu cuenta de Plane", "Los resultados se leen con tu cuenta. Pídeselo a quien administra."],
-    denied: ["Esta página no es de tu puesto", "Pide acceso a quien administra."], down: ["No se han podido cargar tus clientes", "Prueba otra vez."], unknown: ["No encontramos ese cliente", "Puede estar archivado, o no estar entre los que puedes ver."] }, connect: "Conectar",
-};
+    denied: ["Esta página no es de tu puesto", "Pide acceso a quien administra."], down: ["No se han podido cargar tus clientes", "Prueba otra vez."], unknown: ["No encontramos ese cliente", agree("Puede estar archivado, o no estar entre los que puedes ver.", "Puede estar archivada, o no estar entre las que puedes ver.")] }, connect: "Conectar",
+});

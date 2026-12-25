@@ -1,9 +1,9 @@
 // OikSys frame v1 · the Spanish text of Administración. The words of every screen (Cerrar, Cancelar, Reintentar…) are in
 // es-work.js. A role is a «puesto», what somebody may do is a «permiso», and nobody has to know any other word. The word
 // «cliente» is written whole wherever it is meant: a company that calls them something else changes it in one place.
-import { catalogue } from "./client-words.js";
+import { catalogue, clientText } from "./client-words.js";
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many) => `${n} ${clientText(n === 1 ? one : many)}`;
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 const first = (names, max) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max} más` : list(names));
 
