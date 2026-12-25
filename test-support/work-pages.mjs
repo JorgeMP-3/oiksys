@@ -1,9 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { tempDir } from "./tmp.mjs";
-import { homePage } from "../src/render-layout.mjs";
-import { SITE } from "../src/installation.mjs";
 
 export async function account(address, role) {
   const cookies = new Map();
@@ -25,7 +20,25 @@ export async function account(address, role) {
   assert.equal(login.headers.get("location"), "/next/");
   const session = await json("/auth/session");
   csrf = session.csrf_token;
-  return { request, json, session, page: async () => {
+  async function checkLinks({ html, data }) {
+    const addresses = new Set(data.catalogue.flatMap(group => group.items.map(item => item.href)));
+    for (const [nav] of html.matchAll(/<nav class="ok-menu[^"]*"[^>]*>.*?<\/nav>/gs)) {
+      for (const [, href] of nav.matchAll(/href="([^"]+)"/g)) addresses.add(href);
+    }
+    assert.ok(addresses.has("/next/todo/"));
+    for (const href of addresses) {
+      const target = new URL(href, address);
+      assert.equal(target.origin, address, "The examples stay local");
+      const response = await request(target.pathname + target.search);
+      assert.equal(response.status, 200, role + " " + href);
+      const body = await response.text();
+      if (!target.pathname.startsWith("/next/")) continue;
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.ok(body.includes('id="ok-data">') && body.includes(session.user.id), role + " " + href);
+      assert.doesNotMatch(body, /<!--ok:menu-->/);
+    }
+  }
+  return { request, json, session, checkLinks, page: async () => {
     const response = await request("/next/");
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     const html = await response.text();
@@ -33,12 +46,10 @@ export async function account(address, role) {
   } };
 }
 
-// Use the proposal's page even before it replaces the previous home page in the build.
-export async function examplePages(t) {
-  const dist = await tempDir(t, "work-");
-  await mkdir(join(dist, "next/invitado"), { recursive: true });
-  await mkdir(join(dist, "tu-proyecto"));
-  await writeFile(join(dist, "next/index.html"), homePage({ site: SITE, lockup: "" }));
-  for (const dir of ["next/invitado", "tu-proyecto"]) await writeFile(join(dist, dir, "index.html"), "guest");
-  return dist;
+export async function checkGuest(person) {
+  const response = await person.request("/next/");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /data-ok-guest|data-local-greeting/);
+  assert.doesNotMatch(html, /id="ok-data"|class="ok-menu/);
 }
