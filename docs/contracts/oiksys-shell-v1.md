@@ -68,7 +68,7 @@ A module **never writes the product's name by hand**. It writes a template with 
   the script does not arrive. It also works in an element added later.
 - **In JavaScript,** `globalThis.oiksysMarcar?.("{marca}") ?? "{marca}"`, before adding data to the text.
 
-`tests/marca-modulos.test.mjs` fails if a file of `modulos/*/web/` writes the name, leaves a template outside
+`tests/brand-modules.test.mjs` fails if a file of `modulos/*/web/` writes the name, leaves a template outside
 `data-oiksys-marca` or loads `marca.js` too late.
 
 ## Variables and components

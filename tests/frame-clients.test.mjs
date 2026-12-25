@@ -127,7 +127,7 @@ test("the filter: every word starts a word of the name, without accents or case"
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {
   assert.deepEqual([[{ status: 403 }], [{ status: 404 }], [{ status: 409, code: "plane_link_required" }], [{ status: 401 }], [{ status: 409, code: "read_limit" }], [{ status: 503 }], [new TypeError("network")]]
     .map(([error]) => blockFailure(error)), ["omit", "omit", "link", "down", "big", "down", "down"]);
-  // Anuncios
+  // «Anuncios»
   assert.deepEqual(adsBlockOf({ groups: [] }), { kind: "empty" });
   assert.deepEqual(adsBlockOf(null), { kind: "down" });
   for (const metric of ["spend", "leads"]) { const unread = totals(100, 10); unread.groups[0].current[metric] = null; assert.deepEqual(adsBlockOf(unread), { kind: "down" }); }
@@ -467,8 +467,8 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.deepEqual([shared.find((node) => node.tagName === "TR").length, shared.say(), written], [2, T.shown(1, 13), []]);
   });
 
-  // oiksys-app#1297, general review: the list was filtered by the whole text and the address kept eighty characters,
-  // so the shared address showed other clients than the page it was copied from.
+  // If the list were filtered by the whole text while the address kept eighty characters, the shared address would show
+  // other clients than the page it was copied from.
   await t.test("the list: a text past the limit filters by what the address carries, and the shared address shows the same", async () => {
     const many = mine(...Array.from({ length: 13 }, (_, i) => ({ id: `cl_c${i}`, name: `Cliente ${String.fromCharCode(65 + i)}`, plane_project_id: null })));
     const page = await opened();
@@ -485,8 +485,8 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.deepEqual([shared.find((node) => node.tagName === "TR").length, shared.say()], here);
   });
 
-  // oiksys-app#1297, general review: the answer of the period before arrived after the one of the period chosen and
-  // replaced it; the address and the selector said «Este mes» over the figures and the dates of last month.
+  // If the answer of the period before arrived after the one of the period chosen and replaced it, the address and the
+  // selector would say «Este mes» over the figures and the dates of last month.
   await t.test("a period chosen while another is being read: the late answer of the one before is dropped, in Anuncios and in the CRM", async () => {
     const page = await opened("?cliente=cl_sur&periodo=last_month");
     await page.answer(MINE, 200, MY);
@@ -561,10 +561,10 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.equal(page.h1(), "Grupo Sur");
     assert.equal(fill(document.title), "Grupo Sur · Clientes · OikSys");
     assert.equal(document.querySelector("[data-ok-clients-crumb]").hidden, false);
-    const norte = await opened("?cliente=cl_norte");
-    await norte.answer(MINE, 200, MY);
-    assert.deepEqual(norte.urls(), [MINE, `${API}/clients/cl_norte/totals?period=last_30_days`, looks("cl_norte", "period=last_30_days"), `${API}/clients/cl_norte/crm?period=last_30_days`]);
-    assert.ok(norte.body.textContent.includes(T.noPlane));
+    const north = await opened("?cliente=cl_norte");
+    await north.answer(MINE, 200, MY);
+    assert.deepEqual(north.urls(), [MINE, `${API}/clients/cl_norte/totals?period=last_30_days`, looks("cl_norte", "period=last_30_days"), `${API}/clients/cl_norte/crm?period=last_30_days`]);
+    assert.ok(north.body.textContent.includes(T.noPlane));
   });
 
   await t.test("the period is shared by the owner queries; changing it writes the address and reads only those three again; Back returns", async () => {

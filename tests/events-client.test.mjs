@@ -245,9 +245,9 @@ test('a failure in the sending or in the audit reverts version and audit', async
   assert.equal((await db.query('SELECT * FROM oiksys_client_audit')).length, 1);
   assert.equal((await db.query('SELECT * FROM eventos_salida')).length, 1);
   await db.query('ALTER TABLE eventos_salida DROP CONSTRAINT falla_salida');
-  const failingDb = { ...db, tx: fn => db.tx(async tx => { await fn(tx); throw new Error('fallo registro'); }) };
+  const failingDb = { ...db, tx: fn => db.tx(async tx => { await fn(tx); throw new Error('the register fails'); }) };
   const failingRegistry = new ClientRegistry(failingDb, () => 1761900000000, true);
-  await assert.rejects(failingRegistry.update(actor, client.id, {version:1, name:'B'}, yes), /fallo registro/);
+  await assert.rejects(failingRegistry.update(actor, client.id, {version:1, name:'B'}, yes), /the register fails/);
   assert.equal((await registry.list()).clients[0].version, 1);
   assert.equal((await db.query('SELECT * FROM eventos_salida')).length, 1);
   assert.equal((await db.query('SELECT * FROM oiksys_client_audit')).length, 1);

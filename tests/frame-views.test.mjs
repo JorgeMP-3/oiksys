@@ -217,7 +217,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     const notifications = page.control("inicio:plane.notifications:check");
     notifications.checked = false; await notifications.fire("change");
     page.form().fire("submit");
-    await page.until(() => page.writes().length === 1, "el POST");
+    await page.until(() => page.writes().length === 1, "the POST");
     page.form().fire("submit");
     await page.settle();
     assert.deepEqual(page.writes(), [{ method: "POST", path: "/api/views/v1", headers: { "content-type": "application/json", "x-csrf-token": CSRF },
@@ -301,7 +301,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     const name = page.host.querySelector("#ok-view-name");
     name.value = "A nueva"; await name.fire("input");
     page.form().fire("submit");
-    await page.until(() => page.writes().length === 1, "el PUT de A");
+    await page.until(() => page.writes().length === 1, "the PUT of A");
     const usable = () => page.host.querySelectorAll("button, input, textarea").filter((node) => !node.disabled);
     assert.deepEqual(usable(), [], "every control is locked while the write is on its way");
     const box = page.control("menu:results:check");
@@ -393,17 +393,17 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     assert.equal(ended.focused, ended.main.querySelector("a"));
   });
 
-  // ── Inicio ──────────────────────────────────────────────────────────────────────────────────────────────
-  const inicio = (t, views, who) => open(t, dist, { body: homeBody(), script: "frame.js", views, who });
+  // ── «Inicio» ──────────────────────────────────────────────────────────────────────────────────────────────
+  const openHome = (t, views, who) => open(t, dist, { body: homeBody(), script: "frame.js", views, who });
   const order = (page) => page.html.querySelector("main").children.filter((node) => node instanceof Node && (node.hasAttribute("data-ok-block") || node.hasAttribute("data-ok-row")))
     .map((node) => (node.hasAttribute("data-ok-row") ? node.children.map((kid) => kid.dataset.okBlock) : [node.dataset.okBlock]));
   const SECTIONS = { "work.today": "/api/sections/plan", "plane.notifications": "/api/sections/notifications", "work.notices": "/api/sections/notices", "org.work": "/api/sections/studio", "ads.clients": "/api/anuncios/v1/clients", "reception.inbox": "/api/sections/inbox" };
   const asked = (page) => Object.entries(SECTIONS).filter(([, path]) => page.asked(path) > 0).map(([id]) => id);
-  const chosen = (inicio) => viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía", { inicio })], chosen: "00000000-0000-4000-8000-0000000000aa" });
+  const chosen = (blocks) => viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía", { inicio: blocks })], chosen: "00000000-0000-4000-8000-0000000000aa" });
 
   await t.test("Inicio with no view (404) or with the default one: the usual panel, intact, and every block is asked for", async (t) => {
     for (const views of [null, viewsServer()]) {
-      const page = await inicio(t, views);
+      const page = await openHome(t, views);
       await page.until(() => asked(page).length === 6, "the six blocks");
       assert.deepEqual(order(page), [["work.notices"], ["quick.access"], ["work.today", "plane.notifications"], ["org.work"], ["ads.clients", "reception.inbox"]]);
     }
@@ -414,7 +414,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     const links = (page) => quick(page).querySelectorAll("[data-ok-quick] a");
     const menuLinks = (page) => page.html.querySelectorAll("[data-ok-menu] a").filter((a) => !a.closest?.("details"));
     // The person's view: its entries after Inicio, in its order.
-    const page = await inicio(t, chosen(["quick.access"]));
+    const page = await openHome(t, chosen(["quick.access"]));
     await page.until(() => links(page).length > 0, "the shortcuts of the view");
     assert.equal(quick(page).hidden, false);
     assert.deepEqual(links(page).map((a) => a.textContent), ["CRM"]);
@@ -422,21 +422,21 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     assert.equal(links(page)[0].querySelectorAll("svg").length, 1, "each shortcut has its icon");
     // Without a view that arranges: the first of the frame's own menu, never Inicio, at most six.
     for (const views of [null, viewsServer()]) {
-      const own = await inicio(t, views);
+      const own = await openHome(t, views);
       await own.until(() => links(own).length > 0, "the shortcuts of the frame");
       const names = links(own).map((a) => a.textContent.replace("↗", ""));
       assert.ok(names.length > 1 && names.length <= 6 && !names.includes("Inicio"), names.join(","));
       assert.deepEqual(names, menuLinks(own).map((a) => a.textContent).filter((name) => !["Inicio", "Bandeja", "Clientes"].includes(name)).slice(0, names.length));
     }
     // A view that does not name the block has no shortcuts: the section left the page.
-    const without = await inicio(t, chosen(["work.today"]));
+    const without = await openHome(t, chosen(["work.today"]));
     await without.until(() => asked(without).length === 1, "the block of the view");
     await without.settle();
     assert.equal(quick(without), null);
   });
 
   await t.test("Inicio with a view: only its blocks, in its order, wide and narrow together; what is not in it is not asked for", async (t) => {
-    const page = await inicio(t, chosen(["reception.inbox", "work.today", "plane.notifications", "nope"]));
+    const page = await openHome(t, chosen(["reception.inbox", "work.today", "plane.notifications", "nope"]));
     await page.until(() => asked(page).length === 3, "the blocks of the view");
     await page.settle();
     assert.deepEqual(order(page), [["reception.inbox"], ["work.today", "plane.notifications"]]);
@@ -449,7 +449,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
   await t.test("«Tus clientes» leads to Clientes with «Ver todos» when the menu has that entry, with or without a view; until then, hidden", async (t) => {
     const all = (page) => page.html.querySelector("[data-ok-clients-all]");
     for (const views of [null, chosen(["ads.clients"])]) {
-      const page = await inicio(t, views);
+      const page = await openHome(t, views);
       await page.until(() => !all(page).hidden, "«Ver todos»");
       assert.equal(all(page).getAttribute("href"), "/next/clientes/");
       assert.equal(page.html.querySelector("[data-ok-block=\"ads.clients\"] a").getAttribute("href"), "/anuncios/", "«Abrir Anuncios» stays first");
@@ -464,7 +464,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
   });
 
   await t.test("Inicio with a view that has no blocks: the header and a state that leads to Mi vista; nothing is asked for", async (t) => {
-    const page = await inicio(t, chosen([]));
+    const page = await openHome(t, chosen([]));
     await page.until(() => /Tu vista no tiene bloques/.test(page.html.querySelector("main").textContent), "the state");
     await page.settle();
     assert.deepEqual([order(page), asked(page)], [[], []]);

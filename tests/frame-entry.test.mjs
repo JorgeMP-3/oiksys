@@ -56,7 +56,7 @@ test("the menu follows the role matrix for each role, with no role and for a gue
     const menu = menuFor({ matrix, user, issues: true, pages: { home: "/next/", clients: PAGES.clients } });
     const shown = [...menu.top, ...menu.areas.flatMap((area) => area.items), ...menu.foot].filter((i) => i.id !== "clients");
     assert.deepEqual(menu.foot, [], `without the word of the BFF, ${user.role} does not see Administración`);
-    assert.deepEqual(menu.top.filter((i) => i.id === "clients").map((i) => i.href), user.is_guest ? [] : ["/next/clientes/"], `Clientes of ${user.role}`);
+    assert.deepEqual(menu.top.filter((i) => i.id === "clients").map((i) => i.href), user.is_guest ? [] : ["/next/clientes/"], `«Clientes» of ${user.role}`);
     assert.ok(!matrix.sections.some((s) => s.id === "clients"));
     assert.deepEqual(shown.map((i) => i.id).sort(), mine.sort(), `sections of ${user.role}`);
     assert.deepEqual(menu.help.map((i) => i.id), ["aplicaciones", "guias", "noticias", "incidencias", "conexiones"], `help of ${user.role}`);
@@ -148,7 +148,7 @@ test("Te toca hoy: down, up to date and sources that do not answer are different
   assert.deepEqual(workBlock(plan([]), { ...PLANE, seesPaid: true }), { kind: "ready", rows: [], groups: [], missing: [], partial: false, more: false });
   const sources = { hoy: { state: "available" }, ofertas: { state: "unavailable" }, recepcion: { state: "partial" } };
   assert.deepEqual(workBlock(plan([], sources, { more: true }), { ...PLANE, seesPaid: true }), { kind: "ready", rows: [], groups: [], missing: ["ofertas"], partial: true, more: true });
-  // #1396: Jev's source is off in Plane since r1063; it is not announced as «Jev no responde ahora».
+  // Jev's source is off in Plane: it is not announced as «Jev no responde ahora».
   assert.deepEqual(workBlock(plan([], { ...sources, jev: { state: "unavailable" } }), { ...PLANE, seesPaid: true }).missing, ["ofertas"]);
   // What this person does not see is not announced to them as down either.
   assert.deepEqual(workBlock(plan([], sources), { ...PLANE, seesPaid: false }).missing, []);
@@ -194,7 +194,7 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   assert.deepEqual([{ ok: true, status: 200 }, { ok: false, status: 401 }, { ok: false, status: 403 }, { ok: false, status: 503 }, null].map(signedOut), [true, true, false, false, false]);
   // The frame uses those two decisions and does not treat a failure of Anuncios or roles.json as the end of the
   // session.
-  const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8"), inicio = await readFile(join(root, "public/_frame/v1/inicio.js"), "utf8");
+  const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8"), homeScript = await readFile(join(root, "public/_frame/v1/inicio.js"), "utf8");
   assert.match(frame, /sessionProblem\(error\) === "ended" \? sessionEnded\(\) : unavailable\(\)/);
   assert.match(frame, /if \(!signedOut\(response\)\) return/);
   // Later it ends where every script asks (session.js, tests/frame-session.test.mjs), and nowhere else.
@@ -202,7 +202,7 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   assert.match(frame, /openSession\(sessionEnded\)/);
   // In the page of a module the notice goes above its content, not in its place.
   assert.match(frame, /sheet\.hasAttribute\("data-ok-frame"\) \? sheet\.prepend\(notice\) : sheet\.replaceChildren\(notice\)/);
-  assert.doesNotMatch(inicio, /sessionEnd|401/);
+  assert.doesNotMatch(homeScript, /sessionEnd|401/);
 });
 
 test("Avisos: a counter for what waits in a department the person sees; nothing at zero or estimated", () => {
@@ -296,7 +296,7 @@ test("Inicio is the panel: the notices above, the day and the notifications, the
   // known.
   assert.match(html, /<\/section>\n<section class="ok-section" aria-labelledby="ok-s-quick" data-ok-block="quick\.access" data-ok-quick-section hidden>\n<h2 class="ok-h2" id="ok-s-quick">Accesos rápidos <span class="ok-meta">[^<]+<\/span><\/h2>\n<nav class="ok-app-actions" data-ok-quick aria-labelledby="ok-s-quick"><\/nav>\n<\/section>/);
   assert.doesNotMatch(html, /ok-quick"/);
-  // «Mi organización» lleva a Piezas.
+  // «Mi organización» leads to «Piezas».
   assert.match(html, new RegExp(`id="ok-s-org">[^<]*<span class="ok-meta">[^<]*</span></h2><a class="ok-link" href="${PAGES.studio}">`));
   // The counter of Recepción still points to this block.
   assert.match(html, new RegExp(`<section class="ok-section" id="${INBOX_ANCHOR}"[^>]* data-ok-inbox-section>`));
@@ -313,16 +313,16 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   assert.doesNotMatch(entryHtml, /data-ok-menu|\sstyle=|<style/);
   assert.match(entryHtml, /data-ok-theme-default="oiksys"/);
   assert.equal((await f.pedir("/next")).headers.get("location"), "/next/");
-  const todo = "/next/bandeja/?ver=todo";
-  const entryWithTodo = "/next/?" + new URLSearchParams({ next: todo });
-  for (const path of [todo, "/next/bandeja/index.html?ver=todo", todo + "&unrelated=value"]) {
-    assert.equal((await f.pedir(path)).headers.get("location"), entryWithTodo, path);
+  const wholeTray = "/next/bandeja/?ver=todo";
+  const entryToWholeTray = "/next/?" + new URLSearchParams({ next: wholeTray });
+  for (const path of [wholeTray, "/next/bandeja/index.html?ver=todo", wholeTray + "&unrelated=value"]) {
+    assert.equal((await f.pedir(path)).headers.get("location"), entryToWholeTray, path);
   }
   const viewer = await f.sesion(ANA);
   for (const session of [undefined, viewer]) {
-    assert.equal((await f.pedir("/next/bandeja?ver=todo", session)).headers.get("location"), todo);
+    assert.equal((await f.pedir("/next/bandeja?ver=todo", session)).headers.get("location"), wholeTray);
   }
-  assert.equal((await f.pedir(todo, viewer)).status, 200);
+  assert.equal((await f.pedir(wholeTray, viewer)).status, 200);
   assert.equal((await f.pedir("/next/bandeja?ver=otro", viewer)).headers.get("location"), "/next/bandeja/");
   assert.equal((await f.pedir("/next/noticias?ver=todo", viewer)).headers.get("location"), "/next/noticias/");
   for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/otra/"]) assert.equal((await f.pedir(path)).status, 404, path);
@@ -353,7 +353,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   const manifest = await (await f.pedir("/_frame/v1/frame.json", await f.sesion(ANA))).json();
   assert.deepEqual(Object.keys(manifest).sort(), ["issues", "rail", "theme", "top", "version"]);
   assert.deepEqual([manifest.version, manifest.theme], [1, "oiksys"]);
-  assert.ok(frameHtml.includes(manifest.rail), "el raíl del manifiesto es el de la página");
+  assert.ok(frameHtml.includes(manifest.rail), "the rail of the manifest is that of the page");
   assert.match(manifest.top, /data-ok-rail-open/);
   assert.doesNotMatch(manifest.rail + manifest.top, /\sstyle=|<style|<script|\son[a-z]+=|\{marca\}/i);
   const mount = await (await f.pedir("/_frame/v1/mount.js")).text();
@@ -538,7 +538,7 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar", 
   assert.doesNotMatch(served.slice(served.indexOf('<aside class="ok-rail"'), served.indexOf("</aside>")), /data-ok-(theme|mode)-set/);
   // Its script is versioned, with each import fixed to what it loads, and brings the model of the WhatsApp agent.
   const src = served.match(/<script type="module" src="(\/_frame\/v1\/profile\.js\?v=[0-9a-f]{16})"/)?.[1];
-  assert.ok(src, "Mi perfil no carga profile.js versionado");
+  assert.ok(src, "«Mi perfil» does not load a versioned profile.js");
   const script = await (await f.pedir(src, await f.sesion(ANA))).text();
   for (const path of ["./page.js", "./es.js", "./dom.js", "./profile-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   assert.match(script, /"X-CSRF-Token": session\.csrf_token/);
@@ -730,7 +730,7 @@ test("the BFF serves Paid Media and Estudio", async (t) => {
 
 // --- «Cómo se conecta» and the connector guides --------------------------------------------------------------
 
-test("the BFF serves Cómo se conecta and the guides of the connectors", async (t) => {
+test("the BFF serves «Cómo se conecta» and the guides of the connectors", async (t) => {
   const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA), guest = await f.sesion(GUEST);
   const pages = { "/next/conexiones/": "conexiones", "/next/conectar/": "guias", "/next/conectar/plane/": "guias", "/next/conectar/correo/": "guias", "/next/conectar/clickup/": "guias" };
   for (const [next, current] of Object.entries(pages)) {
@@ -762,18 +762,18 @@ test("the BFF serves Cómo se conecta and the guides of the connectors", async (
   // Each guide leads to the others, and the address to copy has its button and its script.
   const hub = await (await f.pedir("/next/conectar/", cookie)).text();
   for (const href of ["/next/conectar/plane/", "/next/conectar/correo/", "/next/conectar/clickup/"]) assert.ok(hub.includes(`<a class="ok-btn is-sm" href="${href}">Ver la guía</a>`), href);
-  const [plane, correo, clickup] = await Promise.all(["plane", "correo", "clickup"].map(async (id) => (await f.pedir(`/next/conectar/${id}/`, cookie)).text()));
+  const [plane, mail, clickup] = await Promise.all(["plane", "correo", "clickup"].map(async (id) => (await f.pedir(`/next/conectar/${id}/`, cookie)).text()));
   assert.match(plane, /<ol class="ok-crumbs"><li><a href="\/next\/guias\/">Guías<\/a><\/li><li><a href="\/next\/conectar\/">Guías de IA<\/a><\/li><li aria-current="page">MCP de [A-Za-z]+<\/li><\/ol>/);
   assert.match(plane, /<code id="ok-mcp-url">https:\/\/[a-z.]+\/mcp<\/code><button class="ok-btn is-sm" type="button" data-ok-copy="ok-mcp-url">Copiar<\/button>/);
-  assert.match(correo, /<code>https:\/\/[a-z.]+\/mcp\/…<\/code> \(la tuya, la que copiaste\)/);
+  assert.match(mail, /<code>https:\/\/[a-z.]+\/mcp\/…<\/code> \(la tuya, la que copiaste\)/);
   // What each guide has to warn of, in both programs.
   assert.match(clickup, /Solo para consultar/, "the connector of ClickUp also writes");
   assert.match(clickup, /Team y Enterprise/, "in Team or Enterprise an administrator turns it on");
-  for (const page of [plane, correo, clickup]) {
+  for (const page of [plane, mail, clickup]) {
     for (const text of ["claude.ai", "chatgpt.com", "Add custom MCP server", "Connection → Server URL", "Aún no se han probado con una cuenta real"]) assert.ok(page.includes(text), text);
     assert.ok(!page.includes("Modo desarrollador"), "the way of OpenAI today does not ask for the developer mode");
   }
-  for (const page of [plane, correo]) for (const text of ["Customize → Connectors", "Add custom connector", "23 oct 2026"]) assert.ok(page.includes(text), text);
+  for (const page of [plane, mail]) for (const text of ["Customize → Connectors", "Add custom connector", "23 oct 2026"]) assert.ok(page.includes(text), text);
   const script = await (await f.pedir(plane.match(/src="(\/_frame\/v1\/connect\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const name of ["page", "es"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   assert.ok((await (await f.pedir("/next/aplicaciones/", cookie)).text()).includes('<a class="ok-link" href="/next/conexiones/">'));
@@ -794,7 +794,7 @@ test("Webs: its place, its sheet and the classes of the frame", async () => {
   // not know would arrive without style, so every one is listed, and what the map names exists in a stylesheet.
   const source = await readFile(join(root, "public/webs.js"), "utf8");
   const written = new Set([...source.matchAll(/(?<![a-z-])(?:ox|shell|webs)-[a-z0-9-]+/g)].map((m) => m[0]).concat(["chip", "is-secondary", "is-ghost"]));
-  assert.ok(written.size > 20, `solo ${written.size} clases`);
+  assert.ok(written.size > 20, `only ${written.size} classes`);
   assert.deepEqual([...written].filter((name) => !Object.hasOwn(WEBS_CLASSES, name)), []);
   const sheets = (await Promise.all(["frame.css", "webs.css"].map((name) => readFile(join(root, "public/_frame/v1", name), "utf8")))).join("\n");
   const named = new Set(Object.values(WEBS_CLASSES).flatMap((value) => value.split(" ").filter(Boolean)));

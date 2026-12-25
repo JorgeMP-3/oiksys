@@ -8,7 +8,7 @@ import { testDb } from "../test-support/pg.mjs";
 const seed = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 
 test("access: if the database does not answer the seed holds, never a more open one", async () => {
-  const down = new AccessStore({ query: async () => { throw new Error("sin base"); } }, seed, null);
+  const down = new AccessStore({ query: async () => { throw new Error("no database"); } }, seed, null);
   assert.deepEqual(await down.forRole("agile"), seed.roles.find(r => r.id === "agile").access);
   assert.equal(await down.forRole(null), null);
   const rows = [{ role: "agile", section: "studio", level: "full" }, { role: "client", section: "home", level: "full" },
