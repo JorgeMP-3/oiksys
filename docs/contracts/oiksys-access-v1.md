@@ -43,6 +43,9 @@ If the BFF cannot read `role_access`, `canSee` uses the seed of the installation
 already did. A row with a role or a level that no longer exists, or with a section that is not the BFF's, does not
 count. No row can change the access to a module or to Administración.
 
+The [personal menu](oiksys-work-v1.md#1-the-page-the-server-writes) reads the current levels directly.
+If that read fails, the server returns 503 for the marked page. It never writes a personal menu from the seed alone.
+
 ## Migration and going back
 
 Migration 7 only adds `role_access` and `role_access_audit`. The new binary needs schema 7; the previous one (minimum 6)
@@ -57,6 +60,7 @@ Old installations without this file keep the example matrix. An unreadable or ma
 
 - Keep `version: 1`. IDs start with a lowercase ASCII letter and contain up to 41 lowercase letters, digits, underscores or hyphens. Keep them stable, as assignments and grants refer to them. Never recycle an ID.
 - Each role has an `id`, a Spanish `label` and an `access` map from section IDs to `full`, `partial` or `none`. An omitted level gives no access. Keep `admin` for an owner without an assignment and `client` for guests. Only the other roles and `admin` can be assigned. `administrators` lists the initial roles that can administer, empty by default. An explicit setting takes precedence.
+- Each team role can have a `menu` listing distinct active section IDs, `clients` and `tool:<name>` in order. Include `home` and leave out `administration`, which has a fixed place. Only accessible entries are shown. A personal view can change their order.
 - `departments` lists IDs for profile proposals. `departmentLabels` can give Spanish names, otherwise the role label is used.
 - Keep the `home` section. Use existing page IDs for `ready`, local application paths for `module`, and `soon` for a closed section. Future sections stay out of the menu, views and editable levels, and the BFF denies their section reads. Removing a section removes its entry and excludes it from editing. Module permissions remain independent.
 - Optional `areas` groups menu sections by ID with a Spanish `label` and an ordered `entries` list. Use `[]` for a flat menu. Keep `home` and `plan` at the top and `administration` at the foot.

@@ -4,9 +4,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { startExample } from "../deploy/example/server.mjs";
 import { CLIENT_ID } from "../src/clientes.mjs";
+import { workDemo } from "../deploy/work-demo.mjs";
 
 const registry = "/api/admin/client-registry", list = "/api/bff/v1/my-clients", work = "/api/work/v1";
 const studio = "/api/sections/studio", tasks = "/api/sections/plan";
+const count = { admin: 5, management: 5, studio: 3, paid: 2, accounts: 3, agile: 1, administration: 5, sin: 1 };
 const order = {
   admin: ["Inicio", "Clientes", "Piezas", "Resultados", "Plan", "Webs"],
   management: ["Inicio", "Clientes", "Resultados", "Piezas", "Plan", "Webs"],
@@ -33,13 +35,24 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
     assert.equal(data.can.includes("clients"), ["management", "admin", "administration"].includes(role));
     assert.equal(data.can.includes("approve"), a.session.capabilities.format_approvals);
     assert.equal(data.catalogue.flatMap(group => group.items).some(item => item.id === "administration"), data.can.includes("clients"));
+    assert.equal((await a.json(list)).clients.length, count[role], role);
     users.add(data.person.id);
   }
   assert.equal(users.size, Object.keys(order).length);
-  const { admin, paid, sin, agile } = accounts;
-  assert.equal((await sin.json(list)).clients.length, 1);
-  assert.equal((await paid.json(list)).clients.length, 2);
-  assert.equal((await admin.json(list)).clients.length, 5);
+  const guest = await account(demo.address, "client");
+  assert.equal(await (await guest.request("/next/")).text(), "guest");
+  await guest.json(tasks, undefined, 403);
+  const { admin, paid, agile } = accounts;
+  const { view } = await paid.json("/api/views/v1", { name: "Mine", menu: ["home", "clients"] }, 201);
+  await paid.json("/api/views/v1/active", { view_id: view.id }, 200, "PUT");
+  const menu = async () => /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec((await paid.page()).html)[1];
+  assert.doesNotMatch(await menu(), /Anuncios/);
+  await paid.request("/next/?vistas=no&herramientas=ninguna");
+  assert.match(await menu(), /Anuncios/);
+  assert.equal((await paid.page()).data.catalogue[2].items.length, 0);
+  await paid.request("/next/?vistas=si&herramientas=ok");
+  assert.doesNotMatch(await menu(), /Anuncios/);
+  assert.equal((await paid.page()).data.catalogue[2].items.length, 2);
   const { json, request } = admin;
   const before = (await json(registry)).clients[0];
   assert.match(before.id, CLIENT_ID);
@@ -72,7 +85,9 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   const done = () => request(work + "/tasks/t1/done", { revision: 1, done: true }).then(r => r.status);
   assert.deepEqual((await Promise.all([done(), done()])).sort(), [200, 409]);
   await json(work + "/tasks/t1/done", { done: false, revision: 2 });
-  await json(work + "/tasks/t1/assign", { person_id: paid.session.user.id, revision: 3 });
+  const assign = () => request(work + "/tasks/t1/assign", { person_id: paid.session.user.id, revision: 3 }).then(r => r.status);
+  assert.deepEqual((await Promise.all([assign(), assign()])).sort(), [200, 409]);
+  await json(work + "/tasks/t1/assign", { person_id: admin.session.user.id, revision: 4 }, 404);
   assert.ok((await paid.json(tasks)).items.some(item => item.id === "t1"));
   assert.ok(!(await json(tasks)).items.some(item => item.id === "t1"));
   await json(work + "/notifications/n1/seen", { seen: true });
@@ -101,4 +116,16 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   assert.equal((await paid.request(old.preview.src)).status, 404);
   await paid.json(studio + "/format-approvals", approve(), 403);
   assert.ok(!(await paid.page()).data.sources.includes("pieces"));
+});
+
+test("deferred work returns at midnight in the installation time zone", () => {
+  let time = "2026-07-07T21:59:59Z";
+  const demo = workDemo({ company: "agency", clients: [{ id: "c1" }, { id: "c2" }], now: () => new Date(time) });
+  const url = path => new URL(work + path, "http://localhost");
+  const later = () => demo.answer("GET", url("/later"))[1].items;
+  assert.equal(demo.answer("POST", url("/tasks/t1/later"), { until: "2026-07-08" })[0], 200);
+  assert.equal(later().length, 1);
+  time = "2026-07-07T22:00:00Z";
+  assert.deepEqual(later(), []);
+  assert.ok(demo.answer("GET", new URL(tasks, "http://localhost"))[1].items.some(item => item.id === "t1"));
 });

@@ -180,7 +180,9 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
 - **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.
 - **To see each failure:** `?guardar=403`, `409`, `503` or `perdido` (the answer never comes) makes the next writes of that browser fail so, until `?guardar=ok`.
-- **«Volver a empezar»:** `POST /demo/restart`, only in the examples.
+- **«Volver a empezar»:** `POST /demo/restart`, only in the examples, with the session CSRF header. It resets the shared
+  work and all personal marks. It restores the original active clients and archives any additions through the registry,
+  retaining registry history, IDs and version checks. It leaves access settings and browser switches alone.
 
 ## How it is checked
 

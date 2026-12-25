@@ -1,4 +1,6 @@
 // Short descriptions in Todo. The description of a module or tool comes from its installation.
+export const todoBlock = "Pendientes";
+
 export default {
   home: "Lo que te toca hacer y lo que ha llegado.",
   clients: "Tus clientes y el trabajo de cada uno.",

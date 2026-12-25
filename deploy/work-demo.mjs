@@ -90,6 +90,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     const client = id => directory.has(id) ? { id, name: directory.get(id).name } : null;
     const projectOf = id => directory.get(id)?.plane_project_id ?? directory.get(id)?.plane ?? null;
     const may = source => allowed.includes(source);
+    const canReceive = id => !id || !context.recipientClients || context.recipientClients.has(id);
     if (!personal.has(me)) personal.set(me, { later: new Map(), seen: new Map() });
     const { later, seen } = personal.get(me);
     const read = (source, one) => seen.get(source + ":" + one.id) ?? Boolean(one.read);
@@ -118,8 +119,10 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     if (route && !sources.includes(route)) return missing();
     if (route && !may(route)) return forbidden();
     if (method === "GET") {
-      if (path === "/api/work/v1/people") return [200, work({ people: Array.from(people, ([id, name]) => ({ id, name })) })];
-      if (path === "/api/work/v1/later") return [200, work({ items: [...later.values()].filter(item => may(item.source) && find(item.source, item.id)) })];
+      if (path === "/api/work/v1/people") return [200, work({ people: Array.from(people, ([id, name]) => ({ id, name }))
+        .filter(person => !context.team || context.team.has(person.id)) })];
+      if (path === "/api/work/v1/later") return [200, work({ items: [...later.values()].filter(item =>
+        item.until > today() && may(item.source) && find(item.source, item.id)) })];
       if (route === "todos") {
         const id = query.get("client");
         if (id !== null && !directory.has(id)) return missing();
@@ -192,6 +195,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (!title || title.length > 200 || (body.due != null && !validDay(body.due))
         || (body.assignee_id != null && !people.has(body.assignee_id))) return invalid();
       if (body.client_id != null && !directory.has(body.client_id)) return missing();
+      if (!canReceive(body.client_id)) return forbidden();
       const one = { id: randomUUID(), title, creator: me, client: body.client_id ?? null,
         due: body.due ?? null, who: body.assignee_id ?? null, revision: 1 };
       world.todos.push(one);
@@ -203,7 +207,11 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     const [, source, id, action] = agent ? ["", "agents", agent[1], "read"] : match;
     if (!sources.includes(source) || !Object.hasOwn(lists, source)) return missing();
     if (!may(source)) return forbidden();
-    const one = find(source, id);
+    // Giving a task away removes it from my list. A second tab submitting my very same revision still gets
+    // the conflict, but only while I can see the client and the last change was mine.
+    const moved = () => lists[source].find(item => item.id === id && item.changedBy === me
+      && item.revision === body?.revision + 1 && visibleToMe(item));
+    const one = find(source, id) ?? (action === "assign" && ["tasks", "todos"].includes(source) && moved());
     if (!one) return missing();
     const key = source + ":" + id;
     if (action === "later") {
@@ -224,7 +232,10 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         if (!Number.isInteger(body?.revision)) return invalid();
         if (body.revision !== one.revision) return conflict();
         if (action === "done" && typeof body.done === "boolean") one.done = body.done;
-        else if (action === "assign" && people.has(body.person_id)) one.who = body.person_id;
+        else if (action === "assign" && people.has(body.person_id)) {
+          if (!canReceive(one.client)) return forbidden();
+          one.who = body.person_id;
+        }
         else return invalid();
       } else if (source === "reception" && action === "classify") {
         if (!directory.has(body?.client_id)) return missing();

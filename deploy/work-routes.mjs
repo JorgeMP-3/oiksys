@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { myClients } from "../src/my-clients.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
+import { todoBlock } from "../src/person-menu.es.mjs";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
 import { choicesFile, withChoices } from "./choices/choices.mjs";
@@ -21,7 +22,7 @@ export function workPage(company, page) {
   } else {
     if (home) { data.sources.push("todos"); data.can.push("todos"); }
     const tool = items.find(item => item.id === "tool:cortes");
-    if (home) data.blocks.push({ id: "todos", label: "Pendientes", href: null, simulated: false });
+    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
     if (tool) data.blocks.push({ id: tool.id, label: tool.label, href: tool.href, simulated: false });
   }
   return page;
@@ -50,8 +51,10 @@ async function restoreClients(server, original, owner) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, configure = page => page, mode = () => null }) {
+export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, projects, configure = page => page, mode = () => null }) {
   const demo = workDemo({ company, clients, ids });
+  const people = Object.values(ids);
+  const member = async id => (await server.permisosStore.person(id))?.member_type === "team";
   return async (req, res, url) => {
     const strip = req.method === "GET" && await choicesFile(url.pathname);
     if (strip) return res.writeHead(200, { "content-type": strip.type, "cache-control": "no-cache" }).end(strip.body);
@@ -101,6 +104,18 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
     const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results") };
+    if (path === "/api/work/v1/people" && !write) {
+      context.team = new Set();
+      for (const id of people) if (await member(id)) context.team.add(id);
+    }
+    // Never move a task to someone who would have no way to see it, including after a grant was withdrawn.
+    const recipient = path.endsWith("/assign") ? body?.person_id : path === "/api/work/v1/todos" ? body?.assignee_id : null;
+    if (write && recipient != null) {
+      if (!people.includes(recipient) || !await member(recipient)) return error(422, "invalid_request");
+      const target = { id: recipient, projects: projects?.(recipient) };
+      const scope = await myClients(server.permisosStore, target, Boolean(projects));
+      context.recipientClients = new Set(scope.clients.map(client => client.id));
+    }
     const state = mode(path);
     if (state === "403") return error(403, "forbidden");
     if (state === "503") return error(503, "unavailable");
