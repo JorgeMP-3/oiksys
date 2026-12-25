@@ -72,14 +72,15 @@ const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
  * Every page the box can lead to: the entries of this person's menu (so only what they may see), then the
- * person's own page (Mi perfil) and the application sheets and written guides of pages.js that have a name in
- * es.js (`search.pages`).
+ * person's own page (Mi perfil), the application sheets and written guides of pages.js that have a name in
+ * es.js (`search.pages`), and the guides of Guías, recorded or not.
  * @param {object | null} menu  what menuFor returned, or null while it is not known
  * @param {Record<string, string>} pages  pages.js
  * @param {object} t  the `search` words of es.js; @param {object} [groups]  the menu's group titles
+ * @param {Record<string, { title: string, video: boolean }> | null} [guides]  /guias/titles.json, or null while it is not known
  * @returns {{ title: string, url: string, context: string }[]}  one per address, inside the portal only
  */
-export function pagesOf(menu, pages, t, groups = {}) {
+export function pagesOf(menu, pages, t, groups = {}, guides = null) {
   const all = [], seen = new Set();
   const add = (title, url, context = "") => {
     if (typeof title !== "string" || !title.trim() || !inside(url) || seen.has(url)) return;
@@ -94,9 +95,11 @@ export function pagesOf(menu, pages, t, groups = {}) {
   add(t.profile, pages?.perfil);
   for (const item of menu?.help ?? []) add(item.label, item.href, groups.help ?? "");
   for (const [key, url] of Object.entries(pages ?? {})) {
-    const kind = /^(app|guia)-/.exec(key)?.[1];
+    const kind = /^(app|guia|conectar)-/.exec(key)?.[1];
     if (kind) add(t.pages?.[key], url, kind === "app" ? t.sheet : t.guide);
   }
+  // Each one is a place of Guías (render-frame.mjs gives its card this anchor): a video, or its steps in writing.
+  if (pages?.guias) for (const [id, guide] of Object.entries(guides ?? {})) add(guide?.title, `${pages.guias}#v-${id}`, guide?.video === true ? t.video : t.guide);
   return all;
 }
 

@@ -13,6 +13,9 @@ const $ = (selector) => document.querySelector(selector);
 const moved = pageOfFragment(location.hash, PAGES);
 if (moved) location.replace(moved);
 const session = moved ? null : await startFrame();
+// The application installed on a phone opens here: its service worker keeps the styles, scripts and icons that carry a
+// fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
+if (session && (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true)) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 if (session) {
   if ($("[data-agent-notices]")) mountAgentNotices({ section: $("[data-agent-notices]"), list: $("[data-agent-notices-list]"), csrf: () => session.csrf_token, text: ES.agentNotices }).load();
   const date = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
@@ -26,6 +29,8 @@ if (session) {
   // «Tus aplicaciones» (#1441): from the session alone, outside the person's view, like the notices above it.
   const apps = $("[data-ok-apps-section]");
   if (apps) import("./apps.js").then((module) => module.mountApps({ section: apps, host: $("[data-ok-apps]"), session })).catch(() => { /* Inicio works without it */ });
+  // What the applications said about the person's clients, only where the installation shows it.
+  if (session.capabilities?.eventos_avisos === true) import("./client-notices.js").then((module) => module.mountClientNotices({ section: $("[data-ok-client-notices]"), list: $("[data-ok-client-notices-list]") })).catch(() => { /* Inicio works without it */ });
   // Who has no confirmed role yet is told so, with the way to propose one; the owner always has one.
   if (!session.user.role && !session.user.is_owner) import("./role-notice.js").then((module) => module.mountRoleNotice({ host: $("[data-ok-role-notice]"), session }), () => { /* Inicio works without it */ });
   // The person's view decides which blocks there are and in what order; without one, today's panel. A block that is

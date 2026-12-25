@@ -236,6 +236,16 @@ function crmOfClient(id) {
 const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
   .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Concesionario ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
 const adsClients = () => (mode === "muchos" ? [...CLIENTS, ...MANY] : CLIENTS);
+// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each. Motor
+// Ejemplo has none that asks for a look, and Talleres de Prueba has none being shown.
+const ADVERTS = { cl_sur: [["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
+  cl_norte: [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]] };
+function advertsOf(id) {
+  const rows = ADVERTS[id] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, none = id === "cl_centro";
+  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
+  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [], count, next_cursor: null, kpis: { ads: count, by_verdict },
+    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
+}
 function anuncios(path) {
   if (mode === "403") return [403, { error: "forbidden" }];
   if (mode === "503") return [503, { error: "unavailable" }];
@@ -250,11 +260,15 @@ function anuncios(path) {
   }
   const crm = path.match(/^\/clients\/([^/]+)\/crm$/);
   if (crm) return crmOfClient(crm[1]);
+  const adverts = path.match(/^\/clients\/([^/]+)\/ads$/);
+  if (adverts) return adsClients().some(([id]) => id === adverts[1]) ? [200, advertsOf(adverts[1])] : [404, { error: "not_found" }];
   const row = adsClients().find(([id]) => path === `/clients/${id}/totals`);
   if (!row) return [404, { error: "not_found" }];
   if (mode === "parcial" && row[0] === "cl_norte") return [503, { error: "unavailable" }];
   const [, , spend, leads, prevSpend, prevLeads] = row;
-  return [200, { groups: [{ currency: mode === "moneda" && row[0] === "cl_centro" ? "USD" : "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads }, change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } }] }];
+  return [200, { groups: [{ currency: mode === "moneda" && row[0] === "cl_centro" ? "USD" : "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads }, change: { leads_percent: (leads - prevLeads) / prevLeads * 100 },
+    // One client's figures lack two days, and its page says so.
+    ...(row[0] === "cl_sur" ? { coverage: { requested_days: 30, days_with_rows: 28, failed_days: 0 } } : {}) }] }];
 }
 
 // The search of the top bar (oiksys-busqueda.v1), over the synthetic clients and two tools.

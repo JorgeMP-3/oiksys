@@ -15,6 +15,7 @@ const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("..
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
 const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permisos.mjs");
 const { ClientRegistry } = await import("../src/clientes.mjs");
+const { guestView } = await import("../public/_frame/v1/guest-model.js");
 const { createBffServer } = await import("../src/server.mjs");
 const { testDb } = await import("../test-support/pg.mjs");
 const owner = randomUUID(), issuer = INSTALLATION.loginIssuer;
@@ -113,7 +114,16 @@ test("own login checks the directory, owner MFA, current classification and per-
   assert.equal((await get("/api/admin/invitations", admin)).status, 404);
   assert.equal(who.capabilities.invitations, false);
   assert.equal(who.user.is_owner, true);
-  assert.equal((await session(employee)).user.is_guest, true);
+  const guest = await session(employee);
+  assert.equal(guest.user.is_guest, true);
+  // Somebody not yet of the team gets the one page of a guest, at any address, and it speaks of no Plane.
+  for (const path of ["/next/", "/next/clientes/", "/equipo/"]) {
+    const page = await get(path, employee), html = await page.text();
+    if (path === "/equipo/" && page.status !== 200) { assert.equal(page.status, 403); continue; }
+    assert.match(html, /<div class="ok-guest" data-ok-guest data-ok-plane="">/, path);
+    assert.doesNotMatch(html, /data-ok-menu|data-local|Plane/, path);
+  }
+  assert.equal(guestView(guest).kind, "alone");
   for (const path of ["/auth/login", "/api/webs", "/auth/plane/connect", "/auth/callback", "/api/sections/plan", "/api/bff/v1/my-pieces"])
     assert.equal((await get(path, admin)).status, 404, path);
   assert.equal((await get("/api/bff/v1/my-clients", employee)).status, 403);
