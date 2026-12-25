@@ -155,7 +155,7 @@ export function mountCompany(place, { company, needs }) {
     return html`<div class="ok-trouble">${problemLine(text, problem.kind === "unknown" ? html`<button type="button" @click=${company.check}>${T.problems.check}</button>` : nothing)}</div>`;
   }
   const looks = () => {
-    const { as, device, server, preview, previewDown } = company.state(), person = server.people.find((one) => one.role === as) ?? server.people[0], role = draft().roles[person.role].label;
+    const { as, device, server, preview, previewDown } = company.state(), person = server.people.find((one) => one.role === as) ?? server.people[0];
     if (preview && !(narrow.matches && !company.state().looking)) look.show({ preview, as: person.role, device: narrow.matches ? "phone" : device, title: T.look.frame(person.name) });
     return html`<aside class="ok-panel is-look" aria-label=${T.look.title}>
       <header class="ok-look-top">
@@ -165,7 +165,6 @@ export function mountCompany(place, { company, needs }) {
       ${previewDown ? problemLine(T.look.down) : nothing}
       ${look.place}
       <div class="ok-panel-do">${button({ label: T.save, variant: "primary", needs: "company", disabled: !company.parts().length || company.state().saving, click: () => company.save() })}${button({ label: T.discard, disabled: !company.parts().length, click: () => { clear(); company.discard(); company.looking(false); } })}</div>
-      <span class="ok-sr">${role}</span>
     </aside>`;
   };
   const clear = () => Object.assign(ui, { byHand: false, other: false, logo: null, hex: null, colours: [] });
