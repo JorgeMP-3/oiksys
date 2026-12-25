@@ -12,8 +12,7 @@ The portal, the connector and the kit are here. These other pieces stayed in the
 | Incidencias (the module) | The page is here; the example company answers for the module |
 | Eventos (the module) | The server's side is here, with the files of the module that its tests use |
 | Equipo (the module's service) | The portal serves Administración directly without Plane. The example agency simulates the additional Plane directory and removals |
-| Login (IAM), mail, WhatsApp, gateway | Both local demos sign you in automatically. A real installation uses its own identity provider |
-| Proxy, containers, release kits, runbooks | `pnpm start:production` runs the server alone; its settings are read in `src/config.mjs` |
+| Personal mail connector, WhatsApp, gateway | [The standalone server](install.md) uses Authentik for accounts and an SMTP relay for invitations. Both local demos sign you in automatically |
 
 ## Of each installation, not of the product
 
@@ -26,7 +25,7 @@ Whoever brings a piece brings its tests, and also these, which cross it with wha
 | Piece | Not checked today |
 |---|---|
 | Incidencias | The page of the module: that text sent by a person cannot run, and what it does when the session or the permission ends |
-| Any module with a page | Its own link to Inicio, which only shows if the bar of the portal does not load |
+| A module of another repository with a page | Its own link to Inicio, which only shows if the bar of the portal does not load |
 | Anuncios | The names of people it receives, without their email; that a search result opens its client there; its wall of ads at 360 px |
 | CRM | The page of the frame that reads from it, with invented answers in the shape of its API |
 | Proxy | That it lets in only who may deliver an event (`POST`, 16 KiB, without a cookie) and who may read the settings of Jev and write its state |

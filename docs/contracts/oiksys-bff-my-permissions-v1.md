@@ -1,10 +1,9 @@
-# My permissions: `oiksys.bff-my-permissions.v1`
+# What I may do: `oiksys.bff-my-permissions.v1`
 
-`GET /api/bff/v1/my-permissions` is capability `bff.my-permissions@1`. It is a **self-read** (`acceso: propio` in
-`oiksys-capacidades.v1` §3, decided on #749). It needs no app permission.
-It returns the caller's effective grants under
-[`oiksys.permisos.v1`](oiksys-permisos-v1.md), so a tool can show or hide things. Each API still checks its own permission
-on every request: this read grants nothing.
+`GET /api/bff/v1/my-permissions` is the capability `bff.my-permissions@1`: the permissions that the person has now under
+[`oiksys.permisos.v1`](oiksys-permisos-v1.md), so that a tool can show or hide things. It needs no permission of an
+application (`acceso: propio` in [`oiksys-capacidades.v1`](oiksys-capacidades-v1.md)). **It grants nothing:** each API
+checks its own permission on every request.
 
 ```json
 {"schema_version": "oiksys.bff-my-permissions.v1",
@@ -18,17 +17,14 @@ on every request: this read grants nothing.
  ]}
 ```
 
-- One entry per built-in app of `permisos.v1` except the private `agente` service. An installed application
-  appears only for eligible roles. Its `label` names it and its `action_labels` names each action in Spanish.
-  `actions` contains the exact action IDs for that application. New entries are additive within v1.
-- `clientes` reports direct directory access with and without Plane. Only `leer` can be granted. For compatibility the
-  `editar` and `borrar` scopes stay empty.
-- For a per-client app, `all` is a global grant and `clients` holds the **active** OikSys client ids (`cl_…`) the grant
-  opens. The scope is computed as in `GET /internal/permisos/v1/clientes`, including the Plane UUID bridge for legacy applications. With no
-  grant, it is `{"all": false, "clients": []}`. For an app without client scope, `all` says whether the action is
-  granted and `clients` is always `[]`. Client names come from `bff.my-clients@1`. `bff.clientes@1` remains specific to Anuncios.
-- Everything is read in one snapshot. If the person, their role template, an exception or the client registry cannot
-  be read, the response is 503, never a partial answer or an assumed grant.
-- **Only the caller's own data:** no names, emails or person identifiers (the caller's own included), no role and no
-  grant source (`persona`/`rol`).
-- Team only: no session gives 401, a guest gets 403, and a query parameter gives 400. `Cache-Control: private, no-store`.
+- There is one entry for each built-in application of `oiksys.permisos.v1`, also without any permission, except the
+  private service `agente`. An application of the installation appears only for the roles it admits, with its own actions,
+  its name in `label` and the name of each action in `action_labels`.
+- **By client** (`per_client: true`): `all` says that the permission is for every client, and `clients` lists the active
+  clients it opens, also with `all: true`. The names are in [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md).
+- **Not by client:** `all` says whether they may, and `clients` is always empty.
+- `clientes` only has `leer`. Its `editar` and `borrar` are always empty.
+- It carries no name, address, identifier or role of the person, nor where each permission comes from.
+
+401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if the person, their role,
+an exception or the registry cannot be read: never a part. The answer is private and is not stored.

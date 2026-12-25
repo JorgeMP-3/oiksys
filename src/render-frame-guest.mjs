@@ -4,6 +4,7 @@
 // through /_frame/v1/guest.js. No inline styles or scripts (CSP), and no text outside public/_frame/v1/es.js.
 import T from "../public/_frame/v1/es.js";
 import { documentHead, installation } from "./render-frame.mjs";
+import { sourceLink } from "./source-link.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -32,6 +33,7 @@ ${shown.length ? `<section class="ok-section" id="guias" aria-labelledby="ok-gue
 <h2 class="ok-h2" id="ok-guest-guides">${esc(t.guides)}</h2>
 <div class="ok-grid">${shown.map(card).join("\n")}</div>
 </section>` : ""}
+${sourceLink()}
 </main>
 </div>
 </body>

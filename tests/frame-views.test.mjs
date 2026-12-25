@@ -84,7 +84,7 @@ const homeBody = () => frame("home", make("header", {}, make("h1", { "data-ok-da
   make("div", { class: "ok-cols", "data-ok-row": "" }, block("ads.clients", make("a", { class: "ok-link", href: "/anuncios/", "data-ok-clients-ads": "" }), make("a", { "data-ok-clients-all": "", href: "/next/clientes/", hidden: "" }), make("div", { "data-ok-clients": "" })),
     block("reception.inbox", make("span", { "data-ok-inbox-count": "" }), make("div", { "data-ok-inbox": "" }))));
 
-// ── A fake BFF of views (oiksys-views.v1 §5), enough for the editor ─────────────────────────────────────────
+// ── A fake BFF of views (oiksys-views.v1, «The API»), enough for the editor ─────────────────────────────────────────
 const CATALOGUE = { entries: [{ id: "home", title: "Inicio", kind: "section" }, { id: "plan", title: "Planificador", kind: "section" }, { id: "studio", title: "Estudio", kind: "section" },
   { id: "results", title: "Resultados", kind: "section" }, { id: "crm", title: "CRM", kind: "module" }],
 blocks: [{ id: "work.today", title: "Te toca hoy" }, { id: "plane.notifications", title: "Notificaciones" }, { id: "ads.clients", title: "Tus clientes" }] };
