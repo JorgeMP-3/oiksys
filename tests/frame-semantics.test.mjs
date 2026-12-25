@@ -68,13 +68,12 @@ test("los puntos de referencia del marco: la barra lateral, su navegación y la 
   assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
   // The foot is named by the script, only when it has links (below): the markup brings no empty landmark.
   assert.match(chrome, /<div data-ok-menu-foot><\/div>/);
-  // Resultados: the report is not a live region around other live regions; what happens says itself, once.
-  const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), report = await readFile(join(dist, "_frame/v1/report.js"), "utf8");
-  assert.match(results, /<div class="ok-report" data-ok-report>/);
-  assert.doesNotMatch(results, /data-ok-report[^>]*aria-live/);
-  assert.equal(report.split('role: "status", text: t.ready').length - 1, 1);
-  assert.ok(report.indexOf('role: "status", text: t.ready') < report.indexOf('el("h2", { class: "ok-h2" }, report.project_name'));
-  assert.match(await readFile(join(dist, "_frame/v1/es.js"), "utf8"), /ready: "Informe cargado\."/);
+  // Resultados: the figures are not a live region; one hidden sentence says the client and how it goes, once.
+  const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), view = await readFile(join(dist, "_frame/v1/results-view.js"), "utf8");
+  assert.match(results, /data-ok-results/);
+  assert.doesNotMatch(results, /data-ok-results[^>]*aria-live/);
+  assert.equal(view.split('<p class="ok-sr" role="status">').length - 1, 1);
+  assert.doesNotMatch(view, /aria-live/);
   // Cómo se conecta: the map has its own heading, for who cannot see it, before the headings of its layers.
   const connections = await readFile(join(dist, "next/conexiones/index.html"), "utf8");
   // Its ownership table is named by the heading above it, «Quién es dueño de qué».

@@ -11,7 +11,7 @@ import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept
 import { COLUMNS } from "../public/_frame/v1/pieces-model.js";
 import ES from "../public/_frame/v1/es.js";
 import { reportFailure, reportRows } from "../public/_frame/v1/report-model.js";
-import { periodPreset } from "../public/results-model.js";
+import { DEFAULT, beforeOf, datesOf } from "../public/_frame/v1/results-facts.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import WEBS_CLASSES from "../public/_frame/v1/webs-classes.js";
 import { menuFor, pageOfFragment, sectionVisible } from "../public/_frame/v1/menu-model.js";
@@ -589,9 +589,9 @@ test("the report: why it could not be read and how its rows are named", () => {
   for (const segment of [undefined, {}, { table: {} }, { table: { rows: "x" }, models: { rows: null } }]) assert.deepEqual(reportRows(segment, labels), { brands: [], channels: [], models: [] });
 });
 
-test("Results serves the seven-day default and reads that comparison through the BFF", async (t) => {
+test("Results opens with thirty days and reads that comparison through the BFF", async (t) => {
   const data = { schema_version: "nexo-resultados.v1", report: { project_name: "Test group", sources: [] } };
-  const expected = { workspace: "demo", project_id: ANA, from: "2026-11-13", to: "2026-11-19", compare_from: "2026-11-06", compare_to: "2026-11-12" };
+  const expected = { workspace: "demo", project_id: ANA, from: "2026-10-21", to: "2026-11-19", compare_from: "2026-09-21", compare_to: "2026-10-20" };
   const f = await bff(t, { construir: true, planeFetch: (url) => {
     const params = new URL(url).searchParams;
     if (params.has("granularity") || Object.entries(expected).some(([key, value]) => params.get(key) !== value))
@@ -602,14 +602,14 @@ test("Results serves the seven-day default and reads that comparison through the
   const cookie = await f.sesion(ANA);
   const html = await (await f.pedir("/next/resultados/", cookie)).text();
   assert.match(html, /data-ok-current="results"/);
-  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/report\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./report-model.js", "../../results-model.js", "../../display-dates.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
+  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/results\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  for (const path of ["./work-frame.js", "./results-state.js", "./results-facts.js", "./results-view.js", "./es-results.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   // The report is still for whoever has a session, and without its four dates the API rejects it.
   assert.equal((await f.pedir("/api/sections/results")).status, 401);
   const bad = await f.pedir("/api/sections/results?project_id=x", cookie);
   assert.equal(bad.status, 400);
-  const preset = Number(html.match(/data-ok-preset="(\d+)" aria-pressed="true"/)?.[1]);
-  const query = new URLSearchParams({ project_id: ANA, ...periodPreset(preset, expected.to) });
+  const dates = datesOf(DEFAULT, "2026-11-20"), before = beforeOf(dates);
+  const query = new URLSearchParams({ project_id: ANA, ...dates, compare_from: before.from, compare_to: before.to });
   const result = await f.pedir("/api/sections/results?" + query, cookie);
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), data);
