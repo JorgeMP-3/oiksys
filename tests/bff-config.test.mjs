@@ -137,6 +137,9 @@ test("after the last application is removed each independent service can still s
     const secrets = await file("events", JSON.stringify({ schema: "oiksys.eventos.secretos.v1",
       suscripciones: { "bff-inicio-crm": ["whsec_" + randomBytes(32).toString("base64")] } }));
     assert.ok((await loadConfig({ ...settings, OIKSYS_BFF_EVENTOS: "1", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: secrets })).events);
+    const outbox = await loadConfig({ ...settings, OIKSYS_BFF_EVENTOS_SALIDA: "1" });
+    assert.ok(outbox.eventsOutbox);
+    assert.deepEqual(outbox.identity.signer.modules, []);
   });
   await t.test("WhatsApp binding", async () => {
     assert.ok((await loadConfig({ ...settings, OIKSYS_BFF_WHATSAPP_BINDING: "1",
@@ -151,6 +154,14 @@ test("after the last application is removed each independent service can still s
       assert.throws(() => identity.signer.issue({ audience, startedAt: Date.now(), authorization_version: "a".repeat(64),
         user: { id: OWNER, member_type: "team", email: null, email_verified: false, language: "es" } }), /invalid_identity/);
     }
+  });
+  await t.test("a full tool keeps only its configured audience", async () => {
+    const tool = "00000000-0000-4000-8000-000000000022";
+    const { identity } = await loadConfig({ ...settings,
+      OIKSYS_BFF_HERRAMIENTAS: "1", OIKSYS_BFF_HERRAMIENTAS_DIR: dir, OIKSYS_BFF_HERRAMIENTAS_B2: "1",
+      OIKSYS_IDENTITY_B2_PEERS: JSON.stringify({ [tool]: ["127.0.0.4"] }) });
+    assert.deepEqual(identity.signer.modules, ["herramienta:" + tool]);
+    assert.equal(identity.signer.allowsMember("cita", "team"), false);
   });
 });
 
