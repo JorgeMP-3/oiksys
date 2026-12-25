@@ -91,7 +91,9 @@ test("five people, four jobs, one directory and separate appointment and clinica
     assert.equal(tobi.completion?.label, ["admin", "reception"].includes(role) ? "Ha llegado" : undefined);
     const visit = await person.request(tobi.href);
     assert.equal(visit.headers.get("cache-control"), "private, no-store");
-    assert.match(await visit.text(), /class="visit" aria-current="true"/);
+    const agenda = await visit.text();
+    assert.match(agenda, /class="visit" aria-current="true"/);
+    assert.equal(agenda.includes('data-arrival="' + tobi.id + '"'), ["admin", "reception"].includes(role));
     const week = await (await person.request("/citas/?vista=semana")).text();
     assert.equal((week.match(/class="schedule"/g) ?? []).length, 7);
     assert.equal(week.includes("Nota clínica"), ["admin", "vet"].includes(role));
@@ -115,6 +117,8 @@ test("five people, four jobs, one directory and separate appointment and clinica
   assert.equal(home.find(luna.key), null);
   assert.equal((await admin.json(app.home)).items.some(item => item.id === luna.id), false);
   assert.ok((await admin.json(visits)).items.find(item => item.id === luna.id).arrived);
+  assert.match(await (await reception.request("/citas/")).text(), /aria-label="Deshacer: Luna"/);
+  assert.doesNotMatch(await (await admin.request("/citas/")).text(), /aria-label="Deshacer: Luna"/);
   await admin.json(app.home, action, 409);
   await admin.json(app.home, { ...action, done: false, revision: 1 }, 403);
   await home.undo();

@@ -7,6 +7,6 @@ export default {
   absent: "Sin cita registrada", note: "Nota clínica",
   arrived: "Ha llegado", undo: "Deshacer", registered: "Llegada registrada",
   saveFailed: "No se pudo confirmar la llegada. Actualiza la agenda para comprobarla.",
-  changed: "La cita ha cambiado. Actualiza la agenda para verla.",
+  changed: "La cita ha cambiado. Actualiza la agenda para verla.", refresh: "Actualizar agenda",
   arrival: (name, time, preparation) => `${name} llega a las ${time}${preparation ? ": " + preparation : ""}`,
 };
