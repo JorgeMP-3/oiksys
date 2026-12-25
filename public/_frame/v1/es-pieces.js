@@ -1,8 +1,10 @@
 // OikSys frame v1 · the Spanish text of Piezas (/next/estudio/). What it shares with Inicio and Clientes (the buttons, the
 // facts of a piece, what went wrong) is in es-work.js.
+import { catalogue } from "./client-words.js";
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-export default {
+export default catalogue({
   title: "Piezas", many: "Aprobar varias",
   views: { flow: "Piezas", team: "Equipo" },
   // The steps of a piece, in the order it goes through them.
@@ -43,4 +45,4 @@ export default {
     partial: "Hay más piezas de las que se han leído: las cifras son un mínimo.", missing: { open: "No se han podido leer las piezas abiertas.", review: "No se han podido leer las que esperan revisión." }, down: ["No se ha podido leer el trabajo del equipo", ""] },
   performance: { name: "Rendimiento creativo", about: "Cómo han ido las piezas que ya están en anuncios", cols: { name: "Pieza", spend: "Inversión", leads: "Leads", cpl: "Coste por lead", ctr: "CTR", verdict: "Lectura" },
     verdicts: { bien: "Bien", vigilar: "Vigilar", mal: "Mal", sin_datos: "Sin datos" }, unknown: "Sin lectura", period: (from, to) => `${/^\d/.test(from) ? "Del" : "De"} ${from} ${/^\d/.test(to) ? "al" : "a"} ${to}` },
-};
+});

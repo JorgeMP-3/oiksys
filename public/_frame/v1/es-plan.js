@@ -1,8 +1,10 @@
 // OikSys frame v1 · the Spanish text of Plan. What it shares with Inicio and Clientes is in es-work.js.
+import { catalogue, clientText } from "./client-words.js";
+
 const missing = "Plane aún no indica cuándo sale cada campaña ni quién la lleva. Hoy el retraso solo se puede estimar por el fin de la oferta.";
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-export default {
+export default catalogue({
   title: "Plan", views: { month: "Mes", accounts: "Cuentas", studio: "Estudio", paid: "Paid Media" },
   to: (month) => `Ir a ${month}`, now: "Este mes",
   shows: { all: "Todas", late: "Con retraso", tight: "Van justas", pending: "Sin publicar", live: "En marcha", alerts: "Con alertas", undecided: "Sin decidir" },
@@ -35,8 +37,8 @@ export default {
   total: (month, spend, leads, cpl) => `En ${month}: ${spend} de gasto y ${plural(leads, "lead", "leads")}${cpl ? `, a ${cpl} por lead` : ""}.`, refresh: "Actualizar", read: (time) => `Leído de Plane a las ${time}.`,
   dates: "Fechas de salida y personas", missing, needs: `Aún no existe. ${missing}`,
   partial: "Hay más campañas de las que se han podido leer: los números son al menos estos.", least: (n) => `al menos ${n}`,
-  incomplete: ["Sin coincidencias en las páginas leídas", ""], empty: (month) => [`No hay campañas en ${month}`, "Salen de los ciclos del mes de cada cliente en Plane."], emptyArea: (area) => [`Nada pendiente para ${area}`, "Lo que haya que preparar este mes aparecerá aquí."], noMatch: ["Ninguna campaña con esos filtros", ""],
+  incomplete: ["Sin coincidencias en las páginas leídas", ""], empty: (month) => [`No hay campañas en ${month}`, clientText("Salen de los ciclos del mes de cada cliente en Plane.")], emptyArea: (area) => [`Nada pendiente para ${area}`, "Lo que haya que preparar este mes aparecerá aquí."], noMatch: ["Ninguna campaña con esos filtros", ""],
   gone: ["Esa campaña no está en este mes", "Puede ser de otro mes, o de un cliente que no ves."],
   failed: { denied: ["No tienes acceso al Plan", "Pídeselo a quien administra."], missing: ["El Plan aún no está disponible aquí", "Falta la parte de Plane que lo lee."], big: ["Este mes tiene demasiadas campañas para leerlo de una vez", "Elige otro mes, o míralo en Plane."],
     down: ["No se ha podido leer el plan", "Plane no responde ahora."], link: ["Conecta tu cuenta de Plane", "El plan sale de los ciclos de Plane que tú puedes ver."] }, connect: "Conectar", askLink: "Tu cuenta no está conectada con Plane. Pídeselo a quien administra.",
-};
+});

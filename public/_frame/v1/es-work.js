@@ -88,7 +88,7 @@ export default catalogue({
     missing: "Escribe qué hay que hacer.", unable: (name) => phrase`${name} no puede ver este cliente. Elige a otra persona o quita el cliente.`,
     chosen: { who: "Quien elegiste", client: "El cliente que elegiste" },
     unread: { who: "No se ha podido leer a quién se lo puedes dar. No se ha guardado: prueba otra vez.", client: "No se han podido leer tus clientes. No se ha guardado: prueba otra vez." },
-    away: { who: "A quien elegiste ya no se le puede dar. Elige a otra persona.", client: "Ese cliente ya no está entre los tuyos. Elige otro." },
+    away: { who: "A quien elegiste ya no se le puede dar. Elige a otra persona.", client: agree("Ese cliente ya no está entre los tuyos. Elige otro.", "Ese cliente ya no está entre las tuyas. Elige otra.") },
   },
   actions: {
     done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", edit: "Editar", delete: "Borrar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",

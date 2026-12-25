@@ -1,8 +1,10 @@
 // OikSys frame v1 · the Spanish text of Webs (webs-view.js, webs-forms.js, webs-admin.js). What it shares with the other
 // screens (Cancelar, Reintentar, Más acciones) is in es-work.js.
+import { agree, catalogue } from "./client-words.js";
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-export default {
+export default catalogue({
   title: "Webs", new: "Nueva web", list: "Todas las webs", filter: "Filtrar webs", noMatch: "Ninguna web se llama así.",
   // The state of a version, and the group of the webs whose last version is in it.
   states: { propuesta: "Espera decisión", cambios: "Cambios pedidos", aprobada: "Aprobada", descartada: "Descartada" }, unknownState: "Estado no disponible",
@@ -10,7 +12,7 @@ export default {
   mine: "Esperan tu decisión", noVersions: "Aún no hay ninguna versión", unread: "No se ha podido leer.",
   empty: ["Todavía no ves ninguna web", "Aparecen aquí cuando alguien del equipo sube una."], emptyNew: ["Todavía no hay webs", "Crea la primera con «Nueva web» y sube una versión."],
   denied: ["No tienes acceso a Webs", "Pídeselo a quien administra."], down: ["No se han podido cargar las webs", "Webs no responde. El resto de OikSys sigue funcionando."],
-  unknown: ["No encontramos esa web", "Puede ser de un cliente en el que no estás."], unknownVersion: "Esa versión no existe. Esta es la última.",
+  unknown: ["No encontramos esa web", agree("Puede ser de un cliente en el que no estás.", "Puede ser de un cliente en la que no estás.")], unknownVersion: "Esa versión no existe. Esta es la última.",
   guide: "Guía de Webs", admin: "Permisos y espacio",
   acts: { review: "Revisar", upload: "Subir versión", aprobada: "Aprobar", cambios: "Pedir cambios", descartada: "Descartar" },
   newer: (label) => `Hay una más nueva: ${label}.`, seeNewer: "Verla", waits: "Otra persona del equipo decide esta versión.",
@@ -32,11 +34,11 @@ export default {
     base: (slug, label) => `Si la web usa direcciones que empiezan por «/», constrúyela para «/${slug}/${label}/».`, public: "Cualquiera que tenga el enlace podrá verla.", save: "Subir", saving: "Subiendo…",
     missing: { file: "Elige la carpeta o el archivo de la web.", label: "Escribe el nombre de la versión: minúsculas, números y guiones.", exists: "Ya hay una versión con ese nombre. Las versiones no se sobrescriben: elige otro.", ref: { commit: "Escribe el identificador entero: 40 o 64 cifras y letras de la «a» a la «f».", branch: "Escribe el nombre de la rama." } },
     problems: { index: "Falta index.html en la carpeta que has elegido.", names: (name) => `«${name}» no se puede subir: su nombre no puede llevar espacios ni signos raros, ni ser tan largo.`, zip: "Un ZIP no sirve: descomprímelo y elige la carpeta.", big: "Supera el límite de la subida. Quita lo que no haga falta o reduce las imágenes.", kind: "Ese archivo no es una web. Elige su carpeta o un .tar.gz.", invalid_archive: "El archivo no vale: tiene que ser una web construida, con index.html en la raíz.", busy: "Se está subiendo otra versión ahora mismo. Espera un momento y prueba otra vez.", pack: "Este navegador no puede preparar la carpeta. Sube un .tar.gz." } },
-  create: { name: "Nombre de la web", slug: "Dirección", slugHint: "Minúsculas, números y guiones. No se puede cambiar después.", project: "Cliente", none: "Ninguno", from: "Cómo llegan las versiones", upload: "Se suben aquí", github: "De un repositorio de GitHub", repository: "Dirección del repositorio", save: "Crear web",
+  create: { name: "Nombre de la web", slug: "Dirección", slugHint: "Minúsculas, números y guiones. No se puede cambiar después.", project: "Cliente", none: agree("Ninguno", "Ninguna"), from: "Cómo llegan las versiones", upload: "Se suben aquí", github: "De un repositorio de GitHub", repository: "Dirección del repositorio", save: "Crear web",
     missing: { name: "Escribe el nombre.", slug: "Escribe la dirección: minúsculas, números y guiones.", repository: "Escribe la dirección entera: https://github.com/empresa/repositorio" }, exists: "Ya hay una web con esa dirección. Elige otra.", invalid: "La dirección no vale. Prueba con otra.", public: "Sus versiones las podrá ver cualquiera que tenga el enlace. El cliente solo limita quién ve la web en esta lista." },
   key: { title: "Clave de publicación", about: (name) => `Con ella un programa sube versiones de ${name} sin que entre nadie.`, make: "Generar clave", makeAbout: "La anterior deja de valer.", revoke: "Anular la clave", revokeAbout: "La clave deja de servir para subir versiones. Se conservan las que ya hay.", once: "Cópiala ahora: solo se enseña una vez. No la pongas en el repositorio.", value: "Clave", show: "Mostrar", hide: "Ocultar", copy: "Copiar", done: "Ya la he guardado" },
   did: { aprobada: "Aprobada", cambios: "Cambios pedidos", descartada: "Descartada", create: "Web creada", upload: "Versión subida", revoke: "Clave anulada", copy: "Copiado", link: "Enlace copiado", notCopied: "No se ha podido copiar. El enlace es", saved: "Permisos guardados" },
-  problems: { gone: "Ya no está, o no es de un cliente en el que estés.", big: "Pasa del tamaño permitido.", invalid: "Hay un dato que no vale. No se ha guardado nada." },
+  problems: { gone: agree("Ya no está, o no es de un cliente en el que estés.", "Ya no está, o no es de un cliente en la que estés."), big: "Pasa del tamaño permitido.", invalid: "Hay un dato que no vale. No se ha guardado nada." },
   rules: { title: "Permisos y espacio", about: "Solo la persona propietaria puede modificar estos permisos.", who: "Quién", acts: { read: "Ver", create: "Añadir", publish: "Subir", decide: "Decidir" }, long: { read: "ver las webs", create: "añadir webs", publish: "subir versiones", decide: "decidir" }, everybody: "Todo el equipo", plane: "Quien administra Plane", add: "Añadir a una persona", choose: "Elige", person: (id) => `Persona ${id.slice(0, 8)}`,
     used: (used, warning) => `${used} ocupados. Avisa al pasar de ${warning}. No se borra ninguna versión.`, over: (used, warning) => `Ocupa ${used} y el aviso está en ${warning}. No se borra ninguna versión.`, warning: "Avisar al superar (GB)", comment: "Por qué lo cambias", save: "Guardar permisos",
     missing: { comment: "Escribe por qué lo cambias.", warning: "Escribe una cantidad mayor que cero." }, changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora: vuelve a marcar lo tuyo.", keys: "Al cambiar quién sube versiones se anulan todas las claves de publicación.",
@@ -50,4 +52,4 @@ export default {
   keyCopy: "No se ha podido copiar. Muestra la clave y cópiala del campo.", notice: "No subas datos privados ni claves.",
   noSync: "El repositorio identifica el origen. Las versiones se suben a mano o desde un programa.",
   titleOf: (name) => [name, "Webs", "OikSys"].filter(Boolean).join(" · "),
-};
+});
