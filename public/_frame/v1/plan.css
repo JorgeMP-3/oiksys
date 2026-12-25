@@ -43,8 +43,10 @@
   .ok-plan-name .ok-plan-hint { display: none; }
   .ok-plan-name small:has(.ok-plan-hint:only-child) { display: none; }
   .ok-plan-row .ok-plan-name b { -webkit-line-clamp: 2; }
-  .ok-row.ok-plan-row { min-height: 3rem; scroll-margin-top: 3rem; }
+  .ok-row.ok-plan-row { min-height: 3rem; }
 }
+/* The names of the columns stay on top of the rows: what has the focus stops under them. */
+.ok-work :is(.ok-stage, .ok-list-area):has(.ok-plan-columns) { scroll-padding-top: 3.25rem; }
 
 /* The four steps of the open campaign. The text is still there without the marks. */
 .is-plan .ok-panel > * { min-width: 0; }
@@ -78,7 +80,6 @@
 }
 @media (max-width: 59.99rem) {
   .is-plan .ok-plan-link { min-height: 2.75rem; margin-block: -0.5rem; }
-  .ok-plan-row { scroll-margin-block: calc(var(--ok-band) + var(--ok-views-h)) var(--ok-bar-h); }
 }
 @media print {
   .ok-plan-tools .ok-btn, .ok-plan-risks, .is-plan .ok-list-foot .ok-btn { display: none; }

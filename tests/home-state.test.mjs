@@ -11,7 +11,7 @@ const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
 async function setup({ answers = [], sources = {}, search = "", send, ...more } = {}) {
   let query = search;
   const sent = [], kept = new Map();
-  const home = createHome({ me: ME.id, writes: more.writes, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: () => new Date("2026-12-25T11:00:00Z"),
+  const home = createHome({ me: ME.id, writes: more.writes, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), outcome: more.outcome, now: () => new Date("2026-12-25T11:00:00Z"),
     send: send ?? (async (url, body) => { sent.push([url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) } });
   await home.start();
@@ -110,6 +110,21 @@ test("what is open and nobody has any more closes, and one line says it; if some
   assert.deepEqual([home.state().open, home.state().gone, query(), home.state().view], [null, { who: "" }, "?ver=tarde", "later"]);
   const down = await setup({ search: "?abre=pieces:e1", sources: { pieces: async () => { throw Object.assign(new Error(), { status: 503 }); } } });
   assert.deepEqual([down.home.state().open, down.home.state().gone], [null, null]);
+});
+
+test("a link to something already resolved says who decided it, and what the server does not know is not made up", async () => {
+  const known = { action: "done", title: "Lijar", by: "Mateo", by_id: "other", at: "2026-12-24T10:00:00Z" }, asked = [];
+  const { home } = await setup({ search: "?abre=todos:d7", outcome: async (key) => { asked.push(key); return known; } });
+  assert.deepEqual([asked, home.state().open, home.state().gone], [["todos:d7"], null, { who: "", outcome: { ...known, mine: false } }]);
+  const own = await setup({ search: "?abre=todos:d7", outcome: async () => ({ ...known, by_id: ME.id }) });
+  assert.equal(own.home.state().gone.outcome.mine, true);
+  for (const outcome of [async () => null, async () => { throw Object.assign(new Error(), { status: 404 }); }]) assert.deepEqual((await setup({ search: "?abre=todos:d7", outcome })).home.state().gone, { who: "" });
+  let answer;
+  const late = await setup({ search: "?abre=todos:d7", outcome: () => new Promise((done) => { answer = done; }) });
+  late.home.dismiss();
+  answer(known);
+  await Promise.resolve();
+  assert.equal(late.home.state().gone, null, "what was closed does not come back");
 });
 
 test("a piece that another person has resolved leaves, and one that may not be approved any more has no button", async () => {

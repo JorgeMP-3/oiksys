@@ -42,6 +42,10 @@ export default catalogue({
     held: { mine: (n) => `Hay ${plural(n, "pendiente", "pendientes")} más`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más`, later: (n) => `Hay ${n} más` },
     finished: { show: "Ver lo hecho", name: "Hecho", none: "Nada en las dos últimas semanas.", down: "No se ha podido leer lo que has hecho.", back: "Reabrir" },
     gone: (who) => `Esto ya no está pendiente. ${who ? `El último cambio es de ${who}.` : "Puede que alguien lo haya resuelto."}`,
+    resolved: ({ action, title, by, mine }, when) => {
+      const [they, you] = { approve: ["aprobó", "Aprobaste"], changes: ["pidió cambios en", "Pediste cambios en"], done: ["terminó", "Terminaste"], classify: ["clasificó", "Clasificaste"] }[action];
+      return `${mine ? you : `${by || "Alguien"} ${they}`} «${title}»${when ? `, ${when}` : ""}.`;
+    },
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },

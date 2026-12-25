@@ -89,7 +89,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
     // What this person can put right about their own account: one line above the list, with where it is done.
-    const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
+    const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : state.gone.outcome ? t.resolved(state.gone.outcome, longMoment(state.gone.outcome.at)) : t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
     const own = mine ? notes.map(({ id, href, what }) => { const [said, way] = what ? t.notes[id](what) : t.notes[id]; return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`; }) : nothing;
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
@@ -141,16 +141,22 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", needs: needsOf("edit", row), run: () => editTodo(row, { people: ui.people, clients: ui.clients, save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", needs: needsOf("delete", row), run: () => home.act("delete", row.key) }] : []),
     ];
+    const own = [
+      main ? button({ label: row.completion?.label ?? a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing,
+      has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing,
+      has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
+      has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
+      !later && has("later") ? menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, needs: needsOf("later", row), disabled: busy } }) : nothing,
+    ];
+    // «…» alone does not say what can be done: with no other button, the first of what it had is the button.
+    const alone = own.every((one) => one === nothing) ? rest.shift() : null;
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}${piece ? sheet().kindOf(row) : row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${piece ? html`${sheet().newerOf(newer, () => { seen.front = null; draw(); })}${sheet().newsOf(row)}` : nothing}
       <div class="ok-panel-do">
-        ${main ? button({ label: row.completion?.label ?? a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing}
-        ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing}
-        ${has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing}
-        ${has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing}
-        ${!later && has("later") ? menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, needs: needsOf("later", row), disabled: busy } }) : nothing}
+        ${own}
+        ${!alone ? nothing : alone.href ? linkButton(alone) : button({ label: alone.label, needs: alone.needs, disabled: busy, click: alone.run })}
         ${rest.length ? menu({ title: T.more, items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}
       </div>
       ${problem ? problemOfRow(row, problem) : nothing}

@@ -2,11 +2,13 @@
    name on a phone. The frame, the rows, the panel, the figures and the tables are those of work.css. */
 
 .ok-work[data-ok-current="results"] .ok-views { overscroll-behavior-x: contain; }
-/* Six choices, including custom dates, remain visible without discovering a second scroll axis. */
-@media (max-width: 34.99rem) {
-  .ok-work[data-ok-current="results"] .ok-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; height: auto; }
-  .ok-work[data-ok-current="results"] .ok-views a { min-height: 2.75rem; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+/* On a phone the six periods took two lines, and what is wrong was left under the bar: the band has the chosen one. */
+@media (max-width: 45rem) {
+  .ok-work[data-ok-current="results"] { --ok-views-h: 0px; }
+  .ok-work[data-ok-current="results"] .ok-views { display: none; }
 }
+.ok-work .ok-rs-period .ok-rs-switch { font-size: var(--ok-t-body); font-weight: 500; white-space: nowrap; }
+.ok-choices-list [aria-current] { color: var(--ok-link); font-weight: var(--ok-strong); }
 
 /* With no client to look at there are no dates to choose: the band keeps its height. */
 .ok-work:has(.is-results > .ok-list-area > .ok-none) .ok-views > * { visibility: hidden; }
@@ -58,7 +60,7 @@
 .ok-work .ok-rs-wrong small a { color: var(--ok-link); }
 .ok-work .ok-rs-wrong li { align-items: start; padding-block: 0.625rem; }
 .ok-work .ok-rs-wrong small { display: block; }
-.ok-work .ok-rs-wrong small > span + span::before { margin: 0 0.375rem; }
+.ok-work .ok-rs-wrong small > span + span::before { position: static; margin: 0 0.375rem; }
 .ok-work .ok-rs-wrong > li:last-child { border-bottom: 0; padding-bottom: 0; }
 .ok-rs-wrong [data-late] { font-weight: 500; }
 .ok-rs-wrong summary { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); list-style: none; cursor: pointer; }

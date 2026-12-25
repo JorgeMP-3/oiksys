@@ -16,7 +16,11 @@ const memory = { get: () => { try { return JSON.parse(localStorage.getItem(MINE)
 const results = createResults({ read, session, memory, today: todayIs, may: { report: has("results"), ads: has("paid") }, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }),
   address: { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) } });
 
-const view = mountResults(document.querySelector("[data-ok-results]"), { results, ads: (data.blocks ?? []).find((block) => block.id === "ads") ?? null });
+// On a phone the six tabs would take two lines: the band has the chosen one, and it opens the others.
+const spot = document.createElement("div");
+spot.className = "ok-rs-period";
+document.querySelector(".ok-band-end").prepend(spot);
+const view = mountResults(document.querySelector("[data-ok-results]"), { results, spot, ads: (data.blocks ?? []).find((block) => block.id === "ads") ?? null });
 const top = band({ onView: (key) => (results.state().kind !== "ready" ? null : key === "other" ? view.askDates() : results.choosePeriod(key)) });
 let shown = null;
 results.subscribe(() => {

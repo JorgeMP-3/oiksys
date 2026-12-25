@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -105,4 +105,11 @@ test("my pieces that cannot wait are in Inicio: late, for today or sent back, an
   assert.deepEqual(listsOf(rows, new Map(), { now }).mine.map((group) => [group.id, group.rows.map((one) => one.id)]), [["late", ["late"]], ["today", ["today", "back"]]]);
   assert.deepEqual(listsOf([...rows, ...taskRows(task({ id: "t1", href: "/late" }), { link: (href) => href })], new Map(), { now }).mine.flatMap((group) => group.rows.map((one) => one.source + one.id)).sort(), ["piecesback", "piecestoday", "taskst1"]);
   assert.throws(() => ownPieceRows({}, { page: "/p/" }), { status: 502 });
+});
+
+test("what somebody decided is said only when it is known whole, and without a name nobody is made up", () => {
+  const say = (outcome) => outcomeOf({ schema_version: "oiksys-work.v1", outcome });
+  assert.deepEqual(say({ action: "approve", title: "Cartel", by: { id: "u1", name: "Olga" }, at: "2026-12-25T10:30:00Z" }), { action: "approve", title: "Cartel", by: "Olga", by_id: "u1", at: "2026-12-25T10:30:00Z" });
+  assert.deepEqual(say({ action: "done", title: "Cartel", by: null, at: null }), { action: "done", title: "Cartel", by: "", by_id: null, at: null });
+  assert.deepEqual([say({ action: "exploded", title: "Cartel" }), say({ action: "done" }), outcomeOf(null)], [null, null, null]);
 });

@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { reportOf } from "../deploy/example/results-data.mjs";
+import R from "../public/_frame/v1/es-results.js";
 import { adsVerdictOf, beforeOf, causesOf, datesOf, partedOf, periodOf, placeOf, queryOf, segmentsOf, todayIs, totalOf, verdictOf, whyOf } from "../public/_frame/v1/results-facts.js";
 
 const today = todayIs(), dates = datesOf("last_30_days", today), before = beforeOf(dates), LABELS = { noBrand: "Sin marca", noVehicle: "Sin clasificar", noModel: "Sin modelo", meta: "Meta" };
@@ -33,6 +34,15 @@ test("the rows of the change add up to it, and Meta, counted in its channel, goe
     assert.equal(sum(channels.filter((row) => !row.inside)), current - previous);
     assert.deepEqual(channels.map((row) => row.inside), [false, false, true]);
   }
+});
+
+test("the same leads are not better nor worse: what moved is said, and no more than that", () => {
+  const segment = (unit, current, previous) => ({ unit, status: "complete", table: { total: { total: { current, previous } }, rows: [] } });
+  const said = (...segments) => { const { kind, parts } = verdictOf(segments); return [R.goes[kind] ?? null, R.says[kind](parts)]; };
+  assert.deepEqual(said(segment("lead", 104, 104), segment("opportunity", 20, 16)), [null, "Los mismos leads, 4 oportunidades más"]);
+  assert.deepEqual(said(segment("lead", 104, 104), segment("opportunity", 15, 16)), [null, "Los mismos leads, 1 oportunidad menos"]);
+  assert.deepEqual(said(segment("lead", 110, 104), segment("opportunity", 16, 16)), ["Va mejor", "6 leads más"]);
+  assert.deepEqual(said(segment("lead", 104, 104), segment("opportunity", 16, 16)), [null, "Va igual que antes"]);
 });
 
 test("what is not known is never a zero nor a verdict", () => {

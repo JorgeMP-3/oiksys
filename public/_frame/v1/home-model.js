@@ -107,6 +107,12 @@ export function doneRows(value) {
   return value.items.filter((item) => ["tasks", "todos"].includes(item?.source) && text(item.id) && text(item.title)).map((item) => ({ key: item.source + ":" + item.id, source: item.source, id: item.id, title: text(item.title), context: clientOf(item.client)?.name ?? "", at: instant(item.done_at), revision: item.revision ?? null, reopens: item.revision != null && canOf(item).has("done") }));
 }
 
+/** What somebody decided about something that no longer waits: GET /api/work/v1/outcome. Null when it does not say it whole. */
+export function outcomeOf(value) {
+  const one = value?.schema_version === "oiksys-work.v1" ? value.outcome : null;
+  return ["approve", "changes", "done", "classify"].includes(one?.action) && text(one.title) ? { action: one.action, title: text(one.title), by: text(one.by?.name) ?? "", by_id: one.by?.id ?? null, at: instant(one.at) } : null;
+}
+
 /** Conversations of GET /api/reception/v1/summary: without a client, somebody has to say whose they are; with one, they have arrived. */
 export function receptionRows(value) {
   if (value?.schema_version !== "oiksys.reception.summary.v1" || !Array.isArray(value.items)) invalid("reception");

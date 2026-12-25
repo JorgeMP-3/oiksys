@@ -96,6 +96,9 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
   const forbidden = () => error(403, "forbidden");
   const sources = fixtures?.sources ?? (company === "workshop" ? ["todos"] : ["tasks", "pieces", "signals", "notifications", "reception", "agents", "todos"]);
+  const outcomeOf = (source, one) => (source === "pieces"
+    ? one.state === "approved" ? { action: "approve", by: one.approvedBy, at: one.approvedAt } : one.state === "doing" && one.changes ? { action: "changes", by: one.changes.by, at: one.changes.at } : null
+    : !one.done ? null : source === "reception" ? { action: "classify", by: one.changedBy, at: one.doneAt } : ["tasks", "todos"].includes(source) ? { action: "done", by: one.doneBy, at: one.doneAt } : null);
   function answer(method, url, body, context = {}) {
     const { me = first, visible = clients, allowed = sources, approve = true, results = true } = context;
     const directory = new Map(visible.map(c => [c.id, c]));
@@ -153,6 +156,12 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           .filter(one => one.done && one.doneBy === me && one.doneAt >= since)
           .map(one => ({ source, id: one.id, title: one.title, client: client(one.client), done_at: one.doneAt, revision: one.revision, can: ["done"] })))
           .sort((a, b) => b.done_at.localeCompare(a.done_at)) })];
+      }
+      // A link to something already resolved: who decided it, what and when, for whoever may see it.
+      if (path === "/api/work/v1/outcome") {
+        const source = query.get("source"), one = Object.hasOwn(lists, source) && sources.includes(of(source)) && may(source) ? find(source, query.get("id")) : null;
+        const said = one && outcomeOf(source, one);
+        return said ? [200, work({ outcome: { source, id: query.get("id"), title: one.title ?? one.piece ?? one.name, client: client(one.client), ...said, by: people.has(said.by) ? { id: said.by, name: people.get(said.by) } : null, at: said.at ?? null } })] : missing();
       }
       if (route === "todos") {
         const id = query.get("client");
@@ -307,6 +316,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           if (one.client || one.done) return conflict(one);
           one.client = body.client_id;
           one.done = true;
+          one.doneAt = now().toISOString();
         }
       } else if (source === "pieces" && action === "changes") {
         if (!approve || one.author === me) return forbidden();

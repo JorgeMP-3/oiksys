@@ -10,7 +10,7 @@ import { FILTER_MAX, matching, periodOf as rangeOf } from "./clients-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { reportRows } from "./report-model.js";
-import { ALL, adsVerdictOf, beforeOf, causesOf, doubtful, gapOf, isOf, partedOf, segmentsOf, sourceKey, totalOf, verdictOf, whyOf } from "./results-facts.js";
+import { ALL, adsVerdictOf, beforeOf, causesOf, doubtful, gapOf, isOf, partedOf, PERIODS, segmentsOf, sourceKey, totalOf, verdictOf, whyOf } from "./results-facts.js";
 import { bar, chart, nameOf } from "./results-chart.js";
 import { ask, askEnd, button, doneLine, empty, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
@@ -39,9 +39,9 @@ const compared = (comparison, sure) => [known(hasReading(comparison.previous) ? 
 
 /**
  * @param {Element} place
- * @param {{ results: ReturnType<typeof import("./results-state.js").createResults>, ads: { href: string } | null }} o  `ads`: the application of the ads, for whoever has it
+ * @param {{ results: ReturnType<typeof import("./results-state.js").createResults>, spot: Element, ads: { href: string } | null }} o  `spot`: where the band keeps the period on a phone.  `ads`: the application of the ads, for whoever has it
  */
-export function mountResults(place, { results, ads: application }) {
+export function mountResults(place, { results, spot, ads: application }) {
   const ui = { filter: "", all: false, done: null, touched: false };
   let sheet = null, question = null;
   const many = () => results.state().clients.length > 1;
@@ -177,6 +177,13 @@ export function mountResults(place, { results, ads: application }) {
     try { await navigator.clipboard.writeText(url); ui.done = { title: results.client()?.name ?? R.all }; draw(); }
     catch { ask({ title: R.share.title, text: R.share.text, body: () => html`<div class="ok-fill"><input type="text" readonly .value=${url} aria-label=${R.share.title} @focus=${(event) => event.target.select()}></div>` }); }
   }
+  function choosePeriod() {
+    const then = (close, run) => (event) => { if (!plain(event)) return; event.preventDefault(); close(); run(); };
+    ask({ title: R.period, body: (close) => html`<ul class="ok-choices-list">${PERIODS.map((key) => { const { from, to } = results.datesOf(key);
+      return html`<li><a href=${results.hrefOf(key)} aria-current=${key === results.period() ? "true" : nothing} @click=${then(close, () => results.choosePeriod(key))}>${R.periods[key]}<small>${rangeOf(from, to)}</small></a></li>`; })}
+      <li><button type="button" aria-current=${results.period() === "other" ? "true" : nothing} @click=${then(close, askDates)}>${R.periods.other}</button></li></ul>` });
+  }
+  const periodButton = () => html`<button type="button" class="ok-rs-switch" aria-haspopup="dialog" @click=${choosePeriod}><span class="ok-sr">${R.period}: </span>${R.periods[results.period()]}${icon("down")}</button>`;
   function askDates() {
     const { dates, before } = results.state().place, form = { dates: { ...dates }, own: Boolean(before), before: { ...results.before() }, wrong: false };
     const pair = (name, range, shown = true) => html`<fieldset><legend class=${shown ? nothing : "ok-sr"}>${name}</legend><div class="ok-fill-pair">${["from", "to"].map((key) => html`<label><span>${R.other[key]}</span><input type="date" required .value=${range[key]} aria-invalid=${form.wrong ? "true" : nothing} @input=${(event) => { range[key] = event.target.value; form.wrong = false; question.draw(); }}></label>`)}</div></fieldset>`;
@@ -198,12 +205,14 @@ export function mountResults(place, { results, ads: application }) {
     const way = { connect: () => linkButton({ label: R.connect, href: `/auth/plane/connect?next=${location.pathname}`, variant: "primary" }), down: () => button({ label: T.retry, click: results.start }), unknown: () => button({ label: R.change, click: () => results.go({ client: state.clients[0].id }) }) }[state.kind];
     render(html`<div class="ok-split is-results" ?data-side=${side}>${state.kind === "loading" ? html`<section class="ok-list-area" aria-busy="true">${loading()}</section>` : !ready ? html`<section class="ok-list-area">${empty(R.empty[state.kind], way?.() ?? nothing)}</section>` : html`${side ? list() : nothing}${page()}`}
       ${doneLine({ done: ui.done, name: R.share.copied, dismiss: () => { ui.done = null; draw(); } })}</div>`, place);
+    render(ready && phone.matches ? periodButton() : nothing, spot);
     const body = place.querySelector(".ok-rs-body");
     if (body && !body.querySelector(".ok-block-wait")) body.style.minHeight = "";
     sheet?.draw();
   }
   results.subscribe(draw);
   onNarrow(draw);
+  phone.addEventListener("change", draw);
   draw();
   return { askDates };
 }

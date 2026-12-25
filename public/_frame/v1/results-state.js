@@ -113,7 +113,7 @@ export function createResults({ read, session, link, may, address, memory, today
     state: () => state, client: () => clientOf(state.clients, state.place?.client),
     report: () => answers.get("report " + JSON.stringify(asked(state.place))) ?? { kind: "loading" },
     period: () => periodOf(state.place, today()), before: () => state.place.before ?? beforeOf(state.place.dates),
-    choosePeriod: (key) => go({ dates: datesOf(key, today()), before: null }),
+    datesOf: (key) => datesOf(key, today()), choosePeriod: (key) => go({ dates: datesOf(key, today()), before: null }),
     href: (change) => queryOf({ ...state.place, ...change }), hrefOf: (key) => queryOf({ ...state.place, dates: datesOf(key, today()), before: null }),
     hover: (slot) => slot !== state.hover && set({ hover: slot }),
     retry: () => { readOpen(); if (state.wrong.kind === "down") readWrong(); },

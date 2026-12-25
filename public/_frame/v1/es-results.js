@@ -10,7 +10,7 @@ const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export default catalogue({
   title: "Resultados",
   periods: { last_7_days: "7 días", last_30_days: "30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "90 días", other: "Otras fechas" },
-  all: "Todos los clientes", client: "Cliente", change: "Cambiar de cliente", filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
+  period: "Periodo", all: "Todos los clientes", client: "Cliente", change: "Cambiar de cliente", filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
   unit: (id) => UNITS[id]?.[0] ?? id ?? "Unidad", units: "Qué se mira",
   dates: (now, before) => `${now}, frente a ${before}`,
   toLook: (n) => (n === 1 ? "1 alerta" : `${n} alertas`), foot: "Leads de los anuncios, frente a antes.", better: "mejor", worse: "peor", before: (value) => `antes ${value}`, noBefore: "sin periodo anterior", unknown: "Sin lectura",
