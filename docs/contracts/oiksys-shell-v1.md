@@ -12,7 +12,6 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 ```html
 <head>
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/nexo-ui.css">
   <link rel="stylesheet" href="/_shell/v1/shell.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <script src="/_shell/v1/pre.js"></script>
@@ -28,8 +27,9 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 </body>
 ```
 
-- `/styles.css` and `/nexo-ui.css` are kept for the pages that already link them. What they still give is the reset of the
-  page and the classes `.nx` those pages use; their colours and type are those of `shell.css`.
+- `/styles.css` gives the reset of the page and the classes `.nx`; its colours and type are those of `shell.css`.
+- `/nexo-ui.css`, between those two sheets, is in the pages of modules made before 2026-12-26, and only for them the
+  address is kept: a page made now does not link it, and nothing it needs may depend on that file.
 - `pre.js` goes in `<head>`, before anything is painted: the theme and the mode this browser remembers.
 - `marca.js` goes after it and before the module's own scripts: the visible name (below).
 - `shell.js` puts the menu as the first child of `[data-oiksys-shell]`, with the session, the sections of the person's
@@ -37,8 +37,8 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 - Everything comes from the same origin, without inline styles or scripts.
 - If the menu cannot be loaded, the module goes on: `shell.js` marks the host with `data-shell-error` and leaves a link
   to Inicio. If `shell.js` itself does not load, nothing of this runs, and the way back has to be the module's.
-- A module with CSS layers of its own may load the three sheets with `@import … layer()`, **the three in the same layer
-  and in this order**, and keeps its own CSS inside its container.
+- A module with CSS layers of its own may load these sheets with `@import … layer()`, **all in the same layer and in this
+  order**, and keeps its own CSS inside its container.
 
 `pre.js` writes `data-ok-frame` and `data-ok-look` on `<html>` while the frame's menu is coming. They are of the portal: a
 module does not set, remove or rely on them.
