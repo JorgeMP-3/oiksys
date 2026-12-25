@@ -8,7 +8,7 @@
 .sim-brand { font-size: 15px; }
 .sim-person { margin: 0; color: var(--ox-fg-2); }
 .sim-rail a { color: var(--ox-fg); }
-.sim-theme { align-self: start; padding: 4px 10px; border: 1px solid var(--ox-line); border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.sim-theme { align-self: start; padding: 4px 10px; border: 1px solid var(--ox-line); border-radius: var(--ox-r-m); background: none; color: inherit; cursor: pointer; }
 .sim-notice { margin-top: auto; color: var(--ox-fg-3); font-size: 12px; }
 @media (max-width: 720px) {
   .ox-app.ox-app { grid-template-columns: minmax(0, 1fr); }
