@@ -296,8 +296,7 @@ on beside the previous one, are not read any more: an installation that still ha
   person was on. Resultados does not read until a project is chosen, and a session without Plane has none: there
   the state comes from the session (`plane_connected: false`, with the link only when `plane_connectable` is true)
   instead of «No tienes proyectos a la vista». Mi perfil reads no section, so it takes the state from the session too
-  and shows it whole above «Tu rol»: a person on their first day reads there what is missing and who to ask. A 409 with another code, and every other status, keep their meaning. The v1 pages (`/shell.js`, `/movil.js`) do not know this answer and show
-  their generic failure.
+  and shows it whole above «Tu rol»: a person on their first day reads there what is missing and who to ask. A 409 with another code, and every other status, keep their meaning.
 - **«Avisos de tus clientes».** Where the session says `capabilities.eventos_avisos`, Inicio asks once for
   `GET /api/inicio/avisos` (`oiksys.bff.avisos.v1`) and shows, under the agents' notices and outside the person's view,
   one line per notice: the client, what happened, how many times, in which application and when, with the link the BFF

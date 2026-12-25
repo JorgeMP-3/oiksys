@@ -674,7 +674,7 @@
      after the search button, or alone at the end when search is off. */
   .ok .ok-top-me { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill); text-decoration: none; }
   .ok .ok-search-box:not([hidden]) ~ .ok-top-me { margin-left: 0; }
-  /* The preview line, while it shows, has a row of its own under the others. Nothing here is reordered: the bar is
+  /* What fills the bar has a row of its own under the others. Nothing here is reordered: the bar is
      drawn in the order of the document, which is the order Tab walks it in (WCAG 2.4.3). */
   .ok .ok-top > .ok-top-grow { flex-basis: 100%; align-items: center; margin: 0; }
   .ok .ok-top-me[aria-current="page"] > .ok-avatar { box-shadow: 0 0 0 2px var(--ok-bg), 0 0 0 4px var(--ok-action); }
@@ -755,7 +755,7 @@
   .ok a.ok-item-title:not([hidden]) { display: flex; align-items: center; min-height: var(--ok-h); }
   .ok .ok-h2 > .ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
   /* A link that is the whole of its line, not part of a sentence: the name in a table's row heading, the action of
-     a row, a crumb and the way back of the preview line. 44 px both ways, however short its text. */
+     a row, a crumb and a link of the bar. 44 px both ways, however short its text. */
   .ok th > a.ok-link:not([hidden]), .ok [data-ok-row-action] > a.ok-link:not([hidden]), .ok [data-ok-client-open] > a.ok-link:not([hidden]), .ok .ok-crumbs a:not([hidden]), .ok .ok-top-grow > .ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
   /* The way back from the page of a client to the list («Todos los clientes»), a line of small text. */
   .ok [data-ok-clients-crumb] > a.ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
