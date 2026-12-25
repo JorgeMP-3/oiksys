@@ -316,6 +316,22 @@ test('las rutas de Views están en la tabla de autorización (oiksys-views-v1 §
   assert.notDeepEqual(viewsDispatched(server.replace('route === "/active" ? ["GET", "PUT"]', 'route === "/active" ? ["GET", "PUT", "DELETE"]')), dispatched);
 });
 
+// The operations with a row under «Operations of the catalogue» of docs/capability-authorization.md.
+function documentedOperations(doc) {
+  const start = doc.indexOf('\n## Operations of the catalogue\n');
+  assert.ok(start >= 0, 'the section «Operations of the catalogue» is missing');
+  const section = doc.slice(start, doc.indexOf('\n## ', start + 4));
+  return section.split('\n').filter(line => line.startsWith('| `'))
+    .flatMap(line => [...line.split(' | ')[0].matchAll(/`([A-Z]+ \/[^`]*)`/g)].map(([, operation]) => operation)).sort();
+}
+
+test('every operation of the catalogue has exactly one row that says which check protects it', async () => {
+  const doc = await read('docs/capability-authorization.md');
+  const expected = [...operations(JSON.parse(await read('openapi/bff.v1.json')))].sort();
+  assert.deepEqual(documentedOperations(doc), expected);
+  assert.notDeepEqual(documentedOperations(doc.replace('`PUT /api/admin/mfa`', '')), expected, 'removing one is noticed');
+});
+
 test('los enums de apps del BFF son las apps de permisos.v1', async () => {
   const { APPS } = await import('../src/permisos.mjs');
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
