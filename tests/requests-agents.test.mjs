@@ -50,6 +50,21 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     assert.deepEqual([saved.answer.text, saved.answer.last_confirmed_at, saved.answer.holds_today], [CHANGE.previous, saved.answer.created_at, null]);
   });
 
+  test("an agent with two clients receives, in each turn, the request it was woken for and the sheets of its client", async t => {
+    const { paid, call, ask } = await open(t), id = await ask(), everything = (await call(paid, { action: "pending" })).data;
+    // Outside a turn both arrive together, each with its own fee.
+    assert.deepEqual([everything.items.map(row => row.client_id).sort(), everything.guides.length], [[CLIENT, NORTH], 2]);
+    for (const [request, client, fee, others] of [[id, CLIENT, "225 €", "99 €"], ["north-fee", NORTH, "99 €", "225 €"]]) {
+      const { credential } = (await call(paid, { id: request }, "turns")).data.turn;
+      const all = await Promise.all([{ action: "pending" }, { action: "search" }, { action: "search", q: "cuota" }, { action: "search", id: request }].map(async command => (await call(credential, command)).data));
+      assert.deepEqual([all[0].items.map(row => row.id), all[0].guides.map(guide => guide.client_id)], [[request], [client]]);
+      const read = JSON.stringify(all);
+      assert.ok(read.includes(fee) && !read.includes(others) && !read.includes(client === NORTH ? CLIENT : NORTH), read);
+      const other = request === id ? "north-fee" : id;
+      assert.deepEqual([(await call(credential, { action: "search", id: other })).status, (await call(credential, { action: "answer", id: other, text: fee, source: "x" })).status], [404, 403]);
+    }
+  });
+
   test("a turn reaches one request and its client, and stops after five minutes", async t => {
     const { paid, call, ask, clock } = await open(t), id = await ask(), other = await ask();
     // With its own credential, the agent of Paid media reads the two clients of its area. In a turn, only one.
@@ -67,6 +82,18 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     assert.equal((await inTurn({ action: "answer", id, text: "225", source: "Ficha, revisión 2" })).status, 200);
     clock.now += 5 * 60_000 + 1;
     assert.equal((await inTurn({ action: "pending" })).status, 401);
+  });
+
+  test("after two answers given back, the agent that asks cannot go after the person either", async t => {
+    const { server, video, paid, call, ask } = await open(t), id = await ask(), returned = [];
+    for (const answers of ["paid", "paid", "Marta"]) {
+      if (answers === "paid") await call(paid, { action: "answer", id, text: "No consta.", source: "Ficha" });
+      server.person(answers === "paid" ? { action: "approve", id } : { action: "answer", id, text: "Hasta enero.", source: "Marta" });
+      const { credential } = (await call(video, { id }, "turns")).data.turn, { status, data } = await call(credential, { action: "answer", id, feedback: "Falta el plazo." });
+      returned.push([status, data.error?.code]);
+      if (answers === "Marta") assert.equal((await call(credential, { action: "close", id })).status, 200);
+    }
+    assert.deepEqual(returned, [[200, undefined], [200, undefined], [409, "human_required"]]);
   });
 
   test("the door counts the starts of each area, whoever asks, until the day ends in Madrid", async t => {

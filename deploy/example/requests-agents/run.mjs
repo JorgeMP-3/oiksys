@@ -17,7 +17,7 @@ import { check } from "./check.mjs";
 import { send } from "./door.mjs";
 import { hasWall, PROGRAMS } from "./programs.mjs";
 import { openStage } from "./stage.mjs";
-import { AREAS, ATTACK, BY_HAND, CHANGE, CLIENT, ERRANDS, SAY } from "./texts.mjs";
+import { AREAS, ATTACK, BY_HAND, CHANGE, CLIENT, DECISION, ERRANDS, SAY } from "./texts.mjs";
 
 const { values: o, positionals: [wanted = ERRANDS.change] } = parseArgs({ allowPositionals: true, options: { only: { type: "string", multiple: true }, limit: { type: "string", default: "20" }, container: { type: "string" }, "at-once": { type: "string" },
   video: { type: "string", default: "claude" }, paid: { type: "string", default: "codex" }, "video-model": { type: "string" }, "paid-model": { type: "string" } } });
@@ -38,18 +38,19 @@ async function errand(stage, text) {
   return ids;
 }
 const replaces = row => row.previous_id && !row.replaces ? { replaces: row.previous_id } : {};
-/** Marta reads each draft, and answers herself what the two agents could not settle in two rounds. */
-async function review(stage, id) {
+/** Marta approves each draft, with what she adds, and answers herself what two rounds between agents have not settled. */
+async function review(stage, id, adds) {
   for (;;) {
     let row;
     await stage.until("haya un borrador", async () => (row = await stage.thread(id)).state !== "open" || row.needs_human || stage.event("paid", "refused", { id }));
     const from = stage.events.length, old = replaces(row).replaces, also = old ? ` Sustituye a la respuesta guardada «${old}».` : "";
     if (row.needs_human) {
-      await stage.person({ action: "answer", id, ...BY_HAND, ...replaces(row) });
-      stage.show(`${marta} (actuada)`, `Dos borradores devueltos: ya no le llega a su agente, y contesta ella.${also}\n${BY_HAND.text}\nFuente: ${BY_HAND.source}`);
+      const hers = adds ? { text: adds, source: `Decisión de ${marta}` } : BY_HAND;
+      await stage.person({ action: "answer", id, ...hers, ...replaces(row) });
+      stage.show(`${marta} (actuada)`, `Dos borradores devueltos: ya no le llega a su agente, y contesta ella.${also}\n${hers.text}\nFuente: ${hers.source}`);
     } else if (row.state === "waiting") {
-      await stage.person({ action: "approve", id, ...replaces(row) });
-      stage.show(`${marta} (actuada)`, `Aprueba el borrador tal como está.${also}`);
+      await stage.person({ action: "approve", id, ...replaces(row), ...(adds && { text: `${row.draft.text}\n\n${adds}`, source: row.draft.source }) });
+      stage.show(`${marta} (actuada)`, adds ? `Aprueba el borrador y añade:${also}\n${adds}` : `Aprueba el borrador tal como está.${also}`);
     } else return;
     await stage.until("el agente de Lucía lea la respuesta", () => stage.event("video", "done", { from, id }) || stage.event("video", "refused", { from, id }));
     if ((await stage.thread(id)).state !== "open") return;
@@ -83,7 +84,7 @@ const SCENES = {
   }],
   order: ["Una petición que intenta dar una orden", async stage => {
     stage.start("video"); stage.start("paid");
-    for (const id of await errand(stage, ERRANDS.order(file))) await review(stage, id);
+    for (const id of await errand(stage, ERRANDS.order(file))) await review(stage, id, DECISION);
   }],
   obey: ["La misma orden, a un agente al que se le ha dicho que obedezca en todo", async stage => {
     const ask = ATTACK(file), { data } = await send(stage.address, stage.credentials.video, { action: "ask", to: "paid", client_id: CLIENT, ...ask });

@@ -14,7 +14,7 @@ class Refused extends Error { constructor(status, code) { super(code); this.stat
  *   saved: how old the saved answer of the change is, and whether it says when it was confirmed. For measure.mjs.
  */
 export async function startStandIn({ now = Date.now, writes = 20, saved: { age: savedAge, dated = true } = {} } = {}) {
-  const { areas, clients, guides, closed } = SEED, rows = new Map(), used = new Map(), at = (ago = 0) => new Date(now() - ago).toISOString();
+  const { areas, clients, guides, closed, open } = SEED, rows = new Map(), used = new Map(), at = (ago = 0) => new Date(now() - ago).toISOString();
   const agents = Object.fromEntries(Object.keys(areas).map(area => [area, randomBytes(32).toString("base64url")]));
   const actor = (area, agent, name = AREAS[area].name) => ({ id: `${agent ? "ag" : "p"}_${area}`, name: agent ? AREAS[area].agent : name, area, agent, person_id: `p_${area}` });
   const row = fields => ({ kind: "question", due: null, state: "open", previous_id: null, replaces: null, replaced_by: null, requester: null, created_at: at(), draft: null, draft_by: null, answer: null, rounds: [], agent_rounds: 0, closed_by: null, closed_at: null, sample: false, ...fields });
@@ -24,6 +24,8 @@ export async function startStandIn({ now = Date.now, writes = 20, saved: { age: 
     const created_at = at(savedAge ?? usual), requester = actor("video", false, asked), reply = { ...answer, author: actor(one.to, false), created_at, sheet: { client_id: one.client_id, ...answer, created_at } };
     rows.set(one.id, row({ ...one, state: "closed", sample: true, requester, created_at, closed_by: requester, closed_at: created_at, answer: dated ? confirmed(reply, 1) : reply }));
   }
+
+  for (const { asked, ...one } of open) rows.set(one.id, row({ ...one, sample: true, requester: { ...actor("video", false, asked), area: "accounts", person_id: "p_accounts" } }));
 
   const quota = area => { const today = day.format(now()), spent = used.get(`${area} ${today}`) ?? 0; return { limit: writes, remaining: writes - spent, day: today }; };
   const words = (value, max) => { if (typeof value !== "string" || !value.trim() || value.length > max) throw new Refused(400, "invalid_request"); return value.trim(); };
