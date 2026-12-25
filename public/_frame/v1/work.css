@@ -633,7 +633,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-done button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 @media (hover: hover) { .ok-done button:hover { background: rgb(255 255 255 / 0.12); } }
 .ok-work .ok-done button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
-.ok-done-needs, .ok-done-problem { grid-column: 1 / -1; padding: 0.5rem 0 0.375rem; border-top: 1px solid rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.86); }
+.ok-done-needs, .ok-done-problem { grid-column: 1 / -1; margin-right: 0.5rem; padding: 0.5rem 0 0.375rem; border-top: 1px solid rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.86); }
 .ok-done-needs b { text-decoration: underline dotted #ff7ad1; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
 @media (max-width: 44.99rem) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 60rem) {
@@ -641,7 +641,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-done { padding-left: var(--ok-gutter); grid-template-columns: auto minmax(0, 1fr) auto; }
   .ok-done > div { grid-column: 3; grid-row: 1; }
   .ok-done button { min-height: 2.25rem; }
-  .ok-done-needs, .ok-done-problem { grid-column: 2; grid-row: 1; justify-self: end; padding: 0; border: 0; }
+  .ok-done-needs, .ok-done-problem { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; padding: 0; border: 0; }
 }
 
 /* After a while out of sight, what was read is not seen until it has been read again. The frame stays. */
