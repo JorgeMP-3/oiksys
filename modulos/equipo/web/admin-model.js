@@ -81,9 +81,9 @@ export function accountRows(users, accounts, me) {
     // Own login (#416): link whoever has no link; withdraw that of the login's issuer, with the same guard as
     // deactivating. Withdraw only if the list gives the generation of the link: the order carries it and the BFF does
     // not delete if it has changed. A BFF that does not give it would not check it either, and the order could remove
-    // the login of another person (#471).
+    // the login of another person (#471). Only an owner links the login of an owner: anybody else gets a 403.
     const link = account?.links?.find(l => l.issuer === LOGIN_ISSUER) ?? null;
-    const loginAction = !me || status === "unknown" ? null : !login ? "enlazar"
+    const loginAction = !me || status === "unknown" ? null : !login ? (u.owner && !me.owner ? null : "enlazar")
       : link?.generation && !u.owner && u.id !== me.id ? "retirar" : null;
     return { ...u, status, login, action, loginAction, link, canRole: Boolean(me) && (!u.owner || me.owner) };
   }).sort((a, b) => (a.status === "disabled") - (b.status === "disabled") || a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));

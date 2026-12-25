@@ -295,10 +295,10 @@ const namesLookup = html => /dns-prefetch|preconnect|prerender/i.test(html.repla
   const code = hex ? parseInt(hex, 16) : parseInt(decimal, 10);
   return code < 128 ? String.fromCharCode(code) : all;
 }));
-// What the policy above does not reach: name lookups and connections opened in advance. Browsers with
-// Connection-Allowlist (Chromium 152 and later) refuse every one that is not to this house, whatever script asks for
-// it; `X-DNS-Prefetch-Control` stops those a browser makes by itself for the links of a page. In the others there is
-// the guard.
+// What the policy above does not reach: name lookups and connections opened in advance. With Connection-Allowlist the
+// browser refuses every one that is not to this house, whatever asks for it: measured in Chrome 158, while Chromium 151
+// ignores it. `X-DNS-Prefetch-Control` stops those a browser makes by itself for the links of a page. Where the first is
+// ignored there is the guard, which only closes the links.
 export const NO_LOOKUPS = { "Connection-Allowlist": "(response-origin)", "X-DNS-Prefetch-Control": "off" };
 export function withGuard(html) {
   const tag = `<script src="${GUARD}"></script>`;
