@@ -75,7 +75,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <a class="ok-row-main" href=${pieces.href({ open: row.key })} aria-current=${chosen ? "true" : nothing} @click=${open(chosen ? null : row.key)}>
         <b>${row.title}</b>
         <span class="ok-row-context"><span>${row.client.name}</span>${who ? html`<span>${who}</span>` : nothing}</span>
-        <span class="pz-when">${row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
+        <span class="pz-when">${row.news.length ? html`<span data-warn>${P.news.row[row.news.at(-1).kind]}</span>` : row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
       </a>
       <span class="ok-row-do">${row.actions.includes("approve") ? button({ label: a.review, click: () => pieces.go({ open: row.key }) }) : row.step === "approved" && row.href ? linkButton({ label: a.open, href: row.href, out: true }) : nothing}</span>
       ${problem && !chosen ? problemOf(row, problem) : nothing}
@@ -119,7 +119,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
 
   // ── Approving several, seeing each one ────────────────────────────────────
   function sheet(state) {
-    const s = P.sheet, rows = pieces.approvable(), { marked, busy } = state, working = rows.some((row) => busy.has(row.key)), skipped = pieces.waiting().length - rows.length, all = marked.size >= Math.min(rows.length, pieces.most);
+    const s = P.sheet, rows = pieces.approvable(), { marked, busy } = state, working = rows.some((row) => busy.has(row.key)), skipped = pieces.waiting().length - rows.length, all = marked.size > 0 && marked.size >= Math.min(pieces.calm().length, pieces.most);
     const back = () => pieces.go({ sheet: false });
     return html`<section class="ok-list-area pz-sheet" aria-labelledby="pz-sheet-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !state.open) back(); }}>
       <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-sheet-title" tabindex="-1">${P.many}</h2><p>${s.text}${rows.length > pieces.most ? ` ${s.limit}` : nothing}</p>
@@ -129,7 +129,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
           <label><span class="pz-shot">${row.preview ? html`<img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
             <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
           <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${row.title}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${row.format}</span>` : nothing}</span></a></div>
-          ${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
+          ${news(row)}${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
       ${skipped > 0 && rows.length ? html`<p class="ok-list-note">${s.skipped(skipped)}</p>` : nothing}
       ${rows.length ? html`<div class="pz-bar">${button({ label: T.cancel, click: back })}${button({ label: marked.size ? s.approve(marked.size) : s.nothing, variant: "primary", disabled: working || !marked.size, click: pieces.approveMarked })}</div>` : nothing}
     </section>`;
@@ -174,44 +174,51 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <div class="ok-fill-end">${button({ label: T.cancel, click: () => { pieces.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row), disabled: pieces.state().busy.has(row.key) })}</div>
     </form>`;
   }
-  function panel(row) {
-    const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = ["denied", "author"].includes(problem?.kind);
+  // What has arrived after the version that is seen, before the buttons: approving without having read it is the mistake.
+  const news = (row) => (row.news.length ? html`<section class="pz-news"><h3>${row.step === "approved" ? P.news.approved : P.news.title(row.version?.n)}</h3>
+    <ul>${row.news.map((one) => html`<li><p><b>${P.news.kinds[one.kind](one.by || P.news.somebody)}</b><span>${shortMoment(one.at)}</span></p>${one.text ? html`<p>${one.text}</p>` : nothing}</li>`)}</ul></section>` : nothing);
+  function panel(row, newer) {
+    const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = Boolean(newer) || ["denied", "author"].includes(problem?.kind);
     const all = row.step === "review" ? pieces.waiting() : [], at = all.findIndex((one) => one.key === row.key), beside = (step) => all[at + step] && (() => pieces.go({ open: all[at + step].key }, { replace: true }));
-    const approve = () => ask({ title: t.confirm.title(row.title), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); pieces.act("approve", row.key); } })) });
+    const approve = () => ask({ title: t.confirm.title(row.title), text: [row.version && P.confirm.version(row.version.n, moment(row.version.at)), row.news.length && P.confirm.news, t.confirm.text].filter(Boolean).join(" "), body: (shut) => askEnd(shut, button({ label: row.version ? P.confirm.action(row.version.n) : t.confirm.action, variant: "primary", click: () => { shut(); pieces.act("approve", row.key); } })) });
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: false }); };
     const plane = has("openPlane") && row.href, alone = !has("approve");
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${t.sources.pieces}</p>
+      <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${t.sources.pieces}${row.version ? html`, ${label("version", P.version(row.version.n))}` : nothing}</p>
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
         <span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span></header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
-      ${has("approve") || plane ? html`<div class="ok-panel-do">
+      ${newer ? html`<p class="ok-problem" role="alert"><span>${P.newer(newer.n)}</span><button type="button" @click=${() => pieces.newest(newer.key)}>${P.seeNewer(newer.n)}</button></p>` : nothing}
+      ${news(row)}
+      ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
         ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy || refused, click: write }) : nothing}
         ${plane && alone ? linkButton({ label: a.openPlane, href: row.href, out: true, variant: row.step === "approved" ? "primary" : undefined }) : plane ? menu({ title: T.more, items: [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }], trigger: { label: T.more, icon: "dots", only: true } }) : nothing}
+        ${row.undo ? button({ label: P.undo, needs: "undo", disabled: state.busy.has(row.undo.id), click: () => pieces.undo([row.undo.id], row.title) }) : nothing}
       </div>` : nothing}
       ${problem ? problemOf(row, problem) : nothing}
       ${row.blocked ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
+      ${row.undo ? html`<p class="ok-fill-note">${P.until(moment(row.undo.until))}</p>` : nothing}
       ${ui.writing && has("changes") ? changes(row) : nothing}
       ${row.asked ? html`<blockquote class="ok-said-text">${row.asked.text}<footer>${[row.asked.by, row.asked.at && longMoment(row.asked.at)].filter(Boolean).join(", ")}</footer></blockquote>` : nothing}
       ${row.preview ? html`<figure class="ok-shot"><img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${row.format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
       ${row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([[t.facts.client, row.client.name], [P.facts.step, [P.steps[row.step], row.said].filter(Boolean).join(". ")], [t.facts.due, row.due ? (row.late ? t.late(longDay(row.due)) : longDay(row.due)) : row.dated && row.step !== "review" ? P.undated : "", row.late],
         [row.step === "review" && row.author ? t.facts.author : t.facts.who, row.step === "review" && row.author ? row.author : names(row.people) || (row.assigned ? P.unassigned : "")], [P.facts.reviewers, names(row.reviewers)],
-        [t.facts.since, row.step === "review" && row.since && longMoment(row.since)], [P.facts.approved, row.approvedAt && longMoment(row.approvedAt)], [P.facts.kind, row.kind && P.kinds[row.kind]], [t.facts.format, !row.preview && row.format]])}
+        [t.facts.since, row.step === "review" && row.since && longMoment(row.since)], [P.facts.approved, row.approvedAt && [longMoment(row.approvedAt), row.approvedBy].filter(Boolean).join(", ")], [P.facts.kind, row.kind && P.kinds[row.kind]], [t.facts.format, !row.preview && row.format]])}
     </article>`;
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
-    const state = pieces.state(), { view, focus, done } = state, row = state.open && view === "flow" ? pieces.find(state.open) : null, waiting = state.flow.kind === "loading" || state.flow.waiting;
+    const state = pieces.state(), { view, focus, done } = state, { row, newer } = view === "flow" ? pieces.shown() : { row: null }, waiting = state.flow.kind === "loading" || state.flow.waiting;
     const gone = view === "flow" && state.open && !row && !waiting && state.flow.kind === "ready", key = row?.key ?? null, opened = key !== seen.open, turned = state.sheet !== seen.sheet;
     if (opened) ui.writing = Boolean(row && pieces.draftOf(row.key));
     const asked = done && done.many;
     render(html`<div class="ok-split is-pieces" ?data-side=${Boolean(key)}>
       ${view === "team" ? team(state) : view === "performance" ? performance(state) : state.sheet && state.flow.kind === "ready" ? sheet(state) : flow({ ...state, gone })}
-      ${keyed(key, row ? panel(row) : nothing)}
-      ${doneLine({ done: asked ? { ...done, title: [P.sheet.did(done.many), done.left ? P.sheet.failed(done.left) : ""].filter(Boolean).join(". ") } : done, name: done && (asked && done.many > 1 ? "Aprobadas" : a.did[done.action]), dismiss: pieces.dismiss, left: t.left(pieces.approvable().length) })}
+      ${keyed(key, row ? panel(row, newer) : nothing)}
+      ${doneLine({ done: asked ? { ...done, title: [P.sheet.did(done.many), done.left ? P.sheet.failed(done.left) : ""].filter(Boolean).join(". ") } : done, name: done && (asked && done.many > 1 ? P.manyDone : done.action === "undo" ? P.undone : a.did[done.action]), undo: done?.undo?.length && !done.undo.some((id) => state.busy.has(id)) ? () => pieces.undo() : undefined, dismiss: pieces.dismiss, left: t.left(pieces.approvable().length) })}
     </div>`, place);
     others?.draw();
     // The focus: to what has just opened; when it closes, or something is done, to a row, or to the title when none is left.

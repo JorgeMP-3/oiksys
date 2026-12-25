@@ -85,11 +85,13 @@ export default {
     denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no está. Quizá lo ha borrado alguien.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado antes. Esto es lo que hay ahora.`,
     down: "No se ha guardado.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
-    author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
+    taken: "Ya no se puede deshacer: ha pasado el rato o la pieza ya ha salido.", author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.
   needs: {
     title: "Aún no existe",
+    version: "Necesita que el servidor guarde qué versión es y junte con cada pieza lo que llega después. Hoy solo conoce la última.",
+    undo: "Necesita que el servidor deje retirar una aprobación mientras nadie haya recogido la pieza. Hoy no se puede.",
     plane: "Necesita que OikSys pueda escribir en Plane. Hoy solo lo lee.",
     preview: "Ver la pieza aquí necesita que Plane se la deje a OikSys. Hoy se aprueba por el nombre.",
     later: "Necesita que OikSys guarde lo que aplazas. Hoy no tiene dónde.",

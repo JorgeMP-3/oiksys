@@ -44,6 +44,7 @@ const show = () => {
 pieces.subscribe(show);
 const draw = mountPieces(document.querySelector("[data-ok-pieces]"), { pieces, sees, projects: () => projects, link, connect: () => connect });
 addEventListener("popstate", pieces.moved);
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && pieces.refresh());
 pieces.start();
 show();
 // The names of the clients to choose from, and whether the account can be connected here, are in the session.

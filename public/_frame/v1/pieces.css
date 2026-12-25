@@ -66,6 +66,16 @@
 .is-pieces .ok-shot img[data-wide] { width: 100%; height: auto; }
 @media (max-width: 44.99rem) { .is-pieces .ok-shot img { width: 100%; height: auto; max-height: 36rem; } }
 
+/* What arrived after the version in front. */
+.pz-news { display: grid; gap: 0.5rem; padding: 0.75rem; border-left: 3px solid var(--ok-warn); background: var(--ok-surface-2); font-size: var(--ok-t-small); }
+.ok-panel .pz-news { margin-block: 0.25rem 0.75rem; }
+@media (min-width: 60rem) { .ok-panel .pz-news { background: var(--ok-surface); } }
+.pz-news h3 { color: var(--ok-warn); font: var(--ok-strong) var(--ok-t-small) / 1.3 var(--ok-font); }
+.pz-news ul { display: grid; gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+.pz-news li p:first-child { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
+.pz-news li b { font-weight: 500; overflow-wrap: anywhere; }
+.pz-news li span { color: var(--ok-fg-3); }
+
 /* ── Approving several: each piece as big as it fits ────────────────────── */
 .pz-sheet-top { display: grid; gap: 0.25rem; padding: 1rem var(--ok-gutter) 0.75rem; }
 .pz-sheet-top p { max-width: 42rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
@@ -130,7 +140,7 @@
 @container ok-list (min-width: 56.25rem) {
   .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 2rem minmax(0, 1fr) 6rem; min-height: 2.75rem; padding-block: 0.25rem; }
   .pz-thumb { width: 2rem; height: 2rem; }
-  .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 11rem) minmax(0, 8rem) minmax(15.5rem, 1fr); align-items: baseline; gap: 1.25rem; }
+  .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 11rem) minmax(0, 8rem) minmax(17rem, 1fr); align-items: baseline; gap: 1.25rem; }
   .is-pieces .ok-row .ok-row-context { display: contents; }
   .is-pieces .ok-row .ok-row-context > span { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
   .is-pieces .ok-row .ok-row-context > span::after { content: none; }
