@@ -1,6 +1,6 @@
 // OikSys frame v1 · Clientes: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, read, send, drafts, band, startFrame, T } from "./work-frame.js";
+import { data, read, send, drafts, band, returned, startFrame, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { planeLink } from "./work-model.js";
@@ -24,5 +24,6 @@ clients.subscribe(show);
 show();
 top.offer(may("clients"));
 addEventListener("popstate", clients.moved);
+returned(clients.fresh);
 clients.start();
 mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients") });

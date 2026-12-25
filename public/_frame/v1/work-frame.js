@@ -108,6 +108,22 @@ export function guard() {
   for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => { if (!document.hidden) ended(); });
 }
 
+/**
+ * Somebody looks at the tab again: when it is still theirs, the page reads what they may see now. What was taken from them
+ * meanwhile leaves without waiting for them to do anything.
+ * @param {() => void} tell
+ */
+export function returned(tell) {
+  let told = false;
+  for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, async () => {
+    // Coming back to a tab says both: it is one return.
+    if (document.hidden || await ended() || told) return;
+    told = true;
+    setTimeout(() => { told = false; });
+    tell();
+  });
+}
+
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
   const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);

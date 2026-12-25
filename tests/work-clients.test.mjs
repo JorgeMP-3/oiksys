@@ -112,6 +112,15 @@ for (const { name, wide, launch, context } of browsers()) {
       }
     });
 
+    open("a client taken from somebody who does nothing leaves when they come back to the tab", "/next/clientes/", async ({ page }) => {
+      await page.locator(".ok-row-main").first().click();
+      const name = await page.locator("#ok-client-title").innerText();
+      await page.route("**/api/bff/v1/my-clients", async (route) => { const answer = await route.fetch(), body = await answer.json(); await route.fulfill({ response: answer, json: { ...body, clients: body.clients.filter((one) => one.name !== name) } }); });
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.getByText("No encontramos ese cliente").waitFor();
+      assert.equal(await page.getByText(name).count(), 0);
+    });
+
     open("a block that fails says it beside the others, and can be asked again", "/next/clientes/", async ({ page }) => {
       let down = true;
       await page.route("**/api/anuncios/v1/clients/*/crm?*", (route) => (down ? route.fulfill({ status: 503, body: "{}" }) : route.continue()));

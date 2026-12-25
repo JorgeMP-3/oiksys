@@ -38,16 +38,38 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
       return false;
     }
   }
+  // Only the last one that was asked for counts: what was read before something was saved does not cover it.
+  let asked = 0;
+  async function readTodos(failed = {}) {
+    const run = ++asked, change = await reads.todos().then((rows) => ({ todos: { kind: "ready", rows } }), () => failed);
+    if (run === asked) set(change);
+  }
   async function readBeside() {
     await Promise.all([
       beside.figures && reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
-      beside.todos && reads.todos().then((rows) => set({ todos: { kind: "ready", rows } }), () => set({ todos: { kind: "absent", rows: [] } })),
+      beside.todos && readTodos({ todos: { kind: "absent", rows: [] } }),
       beside.later && reads.later().then((later) => set({ later }), () => {}),
     ]);
   }
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
     if (await readList()) { readBlocks(); await readBeside(); }
+  }
+  // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
+  let looking = null, more = false;
+  /** Reads again what this person may see, when they come back to the tab: a client that was taken from them leaves. */
+  function fresh() {
+    if (state.list.kind === "loading") return Promise.resolve();
+    more = true;
+    return looking ??= (async () => { while (more) { more = false; await look(); } })().finally(() => { looking = null; });
+  }
+  async function look() {
+    if (state.list.kind !== "ready") return start();
+    if (!await readList()) return;
+    for (const key of answers.keys()) if (!state.list.clients.some((one) => key.startsWith(one.id + " "))) answers.delete(key);
+    if (state.form && state.form.kind !== "create" && !client()) set({ form: null });
+    readBlocks();
+    await Promise.all([readBeside(), state.archived && readArchived()]);
   }
 
   // ── The open client ──
@@ -179,7 +201,7 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   }
 
   // ── The to-dos of the open client, where they are of OikSys ──
-  const again = (one) => Promise.all([readBlock(one, "todos"), beside.todos && reads.todos().then((rows) => set({ todos: { kind: "ready", rows } }), () => {})]);
+  const again = (one) => Promise.all([readBlock(one, "todos"), beside.todos && readTodos()]);
   /** A no because of who asks: they may no longer see this client, and then nothing of it stays here, going back included. */
   const refused = async ({ kind }) => { if (["denied", "gone"].includes(kind)) await readList(true); };
   async function finish(row) {
@@ -232,7 +254,7 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   const back = (row) => { const until = state.later.get(row.key); return until > today() ? { ...row, until } : row; };
 
   return {
-    start, open, choosePeriod, filter, ask, again: seeNow, save, finish, add, client, recover,
+    start, fresh, open, choosePeriod, filter, ask, again: seeNow, save, finish, add, client, recover,
     draft: (text) => drafts?.set(`todo:${client()?.id}`, text || null), /** What was half written for the client of the address, also when it is not of this person any more. */
     draftOf: () => draftOf(state.chosen.id),
     archived: (on) => (on ? readArchived() : set({ archived: null })),
