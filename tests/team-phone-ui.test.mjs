@@ -107,7 +107,7 @@ test("Administración on the phone: the 9 tabs on one line that scrolls, in Pers
     await page.waitForTimeout(300);
     assert.equal(await page.getByRole("tab", { selected: true }).textContent(), vista, `${at}: chosen tab`);
     const m = await page.evaluate(measureOverflow);
-    assert.ok(m.scrollWidth <= width, `${at}: the page measures ${m.scrollWidth}px of width`);
+    assert.ok(m.pageWidth <= width, `${at}: the page measures ${m.pageWidth}px of width`);
     assert.deepEqual(m.outside, [], `${at}: it goes out on the right`);
     assert.deepEqual(m.wrapped, [], `${at}: tabs on several lines`);
     const s = await tabState(page);

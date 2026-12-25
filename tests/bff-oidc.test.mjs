@@ -806,7 +806,7 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
   assert.equal(response.statusCode, 403, "the actor is checked again on writing");
   await write.nothing(f);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_client_audit"))[0].n, 0);
-  assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n, auditBefore + (name === "the person is deactivated" || name === "their link is withdrawn" ? 1 : 0),
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n, auditBefore + (name.startsWith("the person is deactivated") || name.startsWith("their link is withdrawn") ? 1 : 0),
     "only the audit of the cut itself");
 });
 

@@ -17,7 +17,7 @@ export function measureOverflow() {
   const tabs = [...document.querySelectorAll(".ox-tabs, [role=tablist]")].filter((t) => t.offsetParent)
     .map((t) => ({ t: label(t), lines: new Set([...t.children].filter(inFlow).map((c) => c.offsetTop)).size }));
   return {
-    scrollWidth: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight, title: document.title,
+    pageWidth: document.documentElement.scrollWidth, pageHeight: document.documentElement.scrollHeight, pageTitle: document.title,
     outside: outside.slice(0, 6).map((f) => f.txt), wrapped: tabs.filter((p) => p.lines > 1).map((p) => `${p.t}×${p.lines}`),
   };
 }
