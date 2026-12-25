@@ -68,7 +68,7 @@ export function fotoCatalogo() {
 
 // The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `raiz`: another folder of tools already published
 // (for example, by the kit); `catalogo`: another snapshot of the catalogue.
-export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, views = false, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame, clientesPanel } = {}) {
+export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, views = false, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame, clientesPanel, services = {} } = {}) {
   const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = built ?? join(directorio, "dist");
   if (!otraRaiz) await mkdir(raiz);
   if (construir) await build(dist); else if (!built) await mkdir(dist);
@@ -81,7 +81,7 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(raiz, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", buscador, clientesPanel,
+    ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", buscador, clientesPanel, ...services,
     get views() { return typeof views === "function" ? views() : views; },
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
     db, now, renderFrame, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
@@ -102,11 +102,11 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
   for (const [id, is_guest] of [[OWNER, false], [ANA, false], [BEA, false], [GUEST, true]]) await server.roleStore.seen({ id, display_name: names[id] ?? "Persona", is_guest });
   for (const id of [ANA, BEA]) await server.db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [id, OWNER]);
   const base = `http://127.0.0.1:${server.address().port}`;
-  async function sesion(id, { ttl } = {}) {
+  async function sesion(id, { ttl, anchor } = {}) {
     const token = randomUUID(); tokens.set(token, id);
     // The sample provider has no refresh endpoint. Keep its credentials valid through the last refresh window.
     const expires_at = now() + (ttl ? ttl + 60_000 : 3600_000);
-    return (await server.sessionStore.create({ access_token: token, ...(approvals ? { scope: APPROVAL_SCOPE } : {}), refresh_token: "r", expires_at, user: { id } }, ttl)).cookie;
+    return (await server.sessionStore.create({ access_token: token, ...(approvals ? { scope: APPROVAL_SCOPE } : {}), refresh_token: "r", expires_at, user: { id }, ...anchor }, ttl)).cookie;
   }
   const pedir = (ruta, cookie, opciones = {}) => fetch(base + ruta, { redirect: "manual", ...opciones, headers: { ...(cookie ? { cookie: `__Host-nexo=${cookie}` } : {}), ...opciones.headers } });
   return { server, raiz, base, sesion, pedir, dist };
