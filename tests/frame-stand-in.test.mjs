@@ -1,6 +1,6 @@
-// The two stand-in pages of the shell for a person who uses the new frame (oiksys-frame.v1, «The stand-in pages»):
+// The two stand-in pages of the shell for a person who uses the frame (oiksys-frame.v1, «The stand-in pages»):
 // «no disponible» is a module-shaped page the bridge reaches, with the frame's sheet beside the v1 notice;
-// «sin acceso» is today's document plus one script that does nothing without the mark.
+// «sin acceso» is the v1 document plus one script that does nothing without the mark.
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -16,10 +16,10 @@ import T from "../public/_frame/v1/es.js";
 const TAG = '<script type="module" src="/_frame/v1/denied.js"></script>\n';
 const scripts = (html) => [...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]);
 
-test("«no disponible»: página con forma de módulo, con la hoja del marco oculta junto al aviso v1", async (t) => {
+test("«no disponible»: a page shaped like a module page, with the frame's sheet hidden beside the v1 notice", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true }), cookie = await f.sesion(ANA);
   const answer = await f.pedir("/_shell/no-disponible/ads/", cookie), html = await answer.text();
-  assert.equal(answer.status, 200, "el código lo pone el proxy; el BFF sigue sirviendo la página");
+  assert.equal(answer.status, 200, "the proxy sets the code; the BFF goes on serving the page");
   // The host of the rail with no rail in the markup: /_shell/v1/shell.js paints the v1 rail or calls the bridge.
   assert.match(html, /<body class="nx ox" data-oiksys-module="ads">\n<div class="ox-app" data-oiksys-shell>\n<div class="ox-main">\n<main class="ok ok-standin">/);
   assert.deepEqual(scripts(html), ["/_shell/v1/pre.js", "/_shell/v1/shell.js"]);
@@ -31,7 +31,7 @@ test("«no disponible»: página con forma de módulo, con la hoja del marco ocu
   assert.match(sheet, /<a class="ok-btn is-primary" href="\/anuncios\/">Reintentar<\/a><a class="ok-btn" href="\/next\/">Volver a Inicio<\/a>/);
   assert.match(sheet, /<a class="ok-link" href="\/next\/incidencias\/">avísalo en Incidencias<\/a>/);
   assert.doesNotMatch(sheet, /ox-|class="btn|href="\/#home"|href="\/incidencias\//);
-  // The v1 notice is the one of always, after the sheet, with its own addresses.
+  // The v1 notice comes after the sheet, with its own addresses.
   const section = { id: "ads", label: "Anuncios", href: "/anuncios/" };
   const page = unavailablePage({ section, site: { issuesEnabled: true } });
   assert.ok(page.includes(`</section>\n${unavailableBody(section, { issuesEnabled: true })}\n</main>`));
@@ -50,27 +50,27 @@ test("«no disponible»: página con forma de módulo, con la hoja del marco ocu
   assert.match(css, /\.ok\.ok-standin > \.ox-down \{ display: none; \}/);
 });
 
-test("«sin acceso»: el documento de hoy más una etiqueta de script, también para el invitado", async (t) => {
+test("«sin acceso»: the v1 document plus one script tag, for the guest too", async (t) => {
   const section = { id: "crm", label: "CRM", href: "/crm/" }, logo = "<svg></svg>", site = { title: "x" };
   const today = layout({ title: "CRM · Sin acceso · {company} {MARCA}", body: forbiddenBody(section), logo, site, team: false });
   const page = forbiddenPage({ section, logo, site });
-  assert.equal(page.split(TAG).length, 2, "la etiqueta, una vez");
-  assert.equal(page.replace(TAG, ""), today, "nada más cambia en el documento");
+  assert.equal(page.split(TAG).length, 2, "the tag, once");
+  assert.equal(page.replace(TAG, ""), today, "nothing else changes in the document");
   assert.ok(page.indexOf(TAG) < page.indexOf("</head>"));
 
   const f = await bff(t, { construir: true, newFrame: true });
   const html = await (await f.pedir("/_shell/sin-acceso/crm/", await f.sesion(ANA))).text();
-  assert.match(html, /<title>CRM · Sin acceso · /, "de donde denied.js lee el nombre del módulo");
+  assert.match(html, /<title>CRM · Sin acceso · /, "where denied.js reads the name of the module from");
   assert.ok(scripts(html).includes("/_frame/v1/denied.js"));
   assert.doesNotMatch(html, /ok-standin|ok-sheet|data-oiksys-shell|_shell\/v1\/shell/);
   // The script is public (a guest and a person without a session get it) and is one file until the mark is found.
   const script = await f.pedir("/_frame/v1/denied.js");
   assert.equal(script.status, 200);
   const source = await script.text();
-  assert.doesNotMatch(source, /^import\s/m, "sin importaciones estáticas: sin la marca no se pide nada más");
+  assert.doesNotMatch(source, /^import\s/m, "no static imports: without the mark nothing else is asked for");
 });
 
-test("denied.js: sin la marca no pide ni toca nada; con ella, solo una persona del equipo llega al puente", async (t) => {
+test("denied.js: without the mark it neither asks for nor touches anything; with it, only a person of the team reaches the bridge", async (t) => {
   const f = await bff(t, { construir: true, newFrame: true });
   // denied.js has no import or export of its own: outside a package Node would take it for CommonJS and run it once.
   await writeFile(join(f.dist, "package.json"), '{ "type": "module" }');
@@ -99,7 +99,7 @@ test("denied.js: sin la marca no pide ni toca nada; con ella, solo una persona d
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => { if (mark === "blocked") throw new Error("blocked"); return key === "ok:frame" ? mark : null; }, setItem() {}, removeItem() {} } });
     try { await import(script + "?run=" + ++run); await page.settle(); await page.settle(); }
     finally { if (storage) Object.defineProperty(globalThis, "localStorage", storage); else delete globalThis.localStorage; }
-    assert.deepEqual(dump(page.document.documentElement), before, "la página queda como estaba");
+    assert.deepEqual(dump(page.document.documentElement), before, "the page stays as it was");
     return { asked: page.requests.map((r) => r.method + " " + r.path.replace(/^.*\/_frame\/v1\//, "")), during };
   }
   // No mark (a guest, or a person of the team on the v1 frame): not one request, not one change.
@@ -116,16 +116,16 @@ test("denied.js: sin la marca no pide ni toca nada; con ella, solo una persona d
   // the bridge cannot put the rail, so everything is taken back (checked inside open()).
   const team = await open({ mark: "next" });
   assert.deepEqual(team.asked.slice(0, 2), ["HEAD /next/", "GET /auth/session"]);
-  assert.deepEqual(team.asked.slice(2).sort(), ["GET /auth/session", "GET frame.json"], "lo que pregunta el puente");
+  assert.deepEqual(team.asked.slice(2).sort(), ["GET /auth/session", "GET frame.json"], "what the bridge asks");
   const [, , [head, body]] = team.during;
   assert.deepEqual(head, ["head", {}, [["link", { rel: "stylesheet", href: "/_shell/v1/shell.css" }, []]]]);
   assert.equal(body[1].class, "nx ox");
   const [host, toasts] = body[2];
-  assert.equal(body[2].length, 2, "la cabecera pública se quita");
+  assert.equal(body[2].length, 2, "the public header is removed");
   assert.deepEqual([host[0], host[1], toasts[1]], ["div", { class: "ox-app", "data-oiksys-shell": "" }, { class: "nx-toasts" }]);
   const [column] = host[2], [main] = column[2], [sheet, notice] = main[2];
   assert.deepEqual([column[1], main[0], main[1]], [{ class: "ox-main" }, "main", { class: "ok ok-standin" }]);
-  assert.equal(notice[1].class, "ox-down", "el aviso v1 sigue en el documento: frame.css lo oculta");
+  assert.equal(notice[1].class, "ox-down", "the v1 notice is still in the document: frame.css hides it");
   assert.deepEqual(sheet.slice(0, 2), ["section", { class: "ok-sheet", "aria-labelledby": "ok-standin-title", hidden: "" }]);
   const [state] = sheet[2], [title, text, actions] = state[2];
   assert.deepEqual(title, ["h1", { class: "ok-outside-title", id: "ok-standin-title" }, ["No tienes permiso para entrar en CRM"]]);

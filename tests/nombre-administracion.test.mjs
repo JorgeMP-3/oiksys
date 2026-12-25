@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-test("#420: /equipo/ se llama «Administración» en la barra, su página y «no disponible», sin ninguna «Equipo» visible", async t => {
+test("/equipo/ is called «Administración» in the bar, its page and «no disponible», with no visible «Equipo»", async t => {
   const out = await tempDir(t, "nombre-admin-"); await build(out, { marca: "OikSys" });
   const read = (p) => readFile(join(out, p), "utf8");
   const nav = JSON.parse(await read("_shell/v1/nav.json")).rail;
@@ -17,5 +17,5 @@ test("#420: /equipo/ se llama «Administración» en la barra, su página y «no
   assert.match(modulo, /<h1 class="ok-h1">Administración<\/h1>/);
   assert.match(await read("_shell/no-disponible/administration/index.html"), /<h1 id="ox-down-title">Administración no está disponible ahora<\/h1>/);
   for (const page of ["_shell/v1/nav.json", "shell/index.html", "aplicaciones/index.html", "guias/index.html", "_shell/no-disponible/administration/index.html"])
-    assert.doesNotMatch(await read(page), />\s*Equipo\s*</, `${page}: ninguna «Equipo» como nombre visible`);
+    assert.doesNotMatch(await read(page), />\s*Equipo\s*</, `${page}: no «Equipo» as a visible name`);
 });

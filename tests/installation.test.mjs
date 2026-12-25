@@ -1,4 +1,4 @@
-// oiksys#612 row 39: the core does not hard-code any company. Every public address the BFF uses comes from the
+// The core does not hard-code any company. Every public address the BFF uses comes from the
 // installation's site.json. (a) The example installation's settings give exactly its addresses; (b) another
 // installation's settings reach every place, and the example's addresses stop being accepted.
 import { test } from "node:test";
@@ -147,10 +147,10 @@ test("the example installation's settings give exactly its addresses", async t =
   assert.equal(out.vistaFramedBy, "https://oiksys.example");
   assert.equal(out.shellFrames, "https://vista.oiksys.example");
   assert.equal(out.preview, "https://vista.oiksys.example/demo/v1/");
-  // The guide pages also carry the footer's Plane link of slice 1.
+  // The guide pages also carry the footer's Plane link.
   assert.deepEqual(out.texts, [["correo.oiksys.example", "plane.oiksys.example"], ["correo.oiksys.example", "plane.oiksys.example"], ["oiksys.example", "plane.oiksys.example"], ["oiksys.example", "plane.oiksys.example"],
     ["correo.oiksys.example", "mcp.oiksys.example", "plane.oiksys.example"], ["vista.oiksys.example"]]);
-  // The build writes today's values over the scripts' own: their source is already today's.
+  // The build writes the example installation's values over the scripts' own: their source already has them.
   for (const name of ["shell.js", "movil.js", "client.js", "webs.js"]) {
     const source = await readFile(join(root, "public", name), "utf8");
     assert.equal(installationScript(source), source, name);
@@ -215,8 +215,8 @@ test("an installation address that is not an exact https origin stops the start,
     "https://agents.example:443/mcp", "https://*.example/mcp", "https://agents.example/a/../mcp"])
     assert.throws(() => installationAddresses({ ...base, mcpUrl }), /Invalid installation mcpUrl/, String(mcpUrl));
   assert.equal(installationAddresses(base).mcp, "https://agents.example");
-  for (const correoUrl of [undefined, "https://mail.example/", "http://mail.example", "https://*.example"])
-    assert.throws(() => installationAddresses({ ...base, correoUrl }), /Invalid installation correoUrl/, String(correoUrl));
+  for (const mailUrl of [undefined, "https://mail.example/", "http://mail.example", "https://*.example"])
+    assert.throws(() => installationAddresses({ ...base, correoUrl: mailUrl }), /Invalid installation correoUrl/, String(mailUrl));
   assert.throws(() => installationAddresses({}), /origin/);
 });
 
@@ -230,7 +230,7 @@ test("a script address is only ever one of the installation's, and every public 
   }
 });
 
-// Slice 3: the prose of content/ names the installation's hosts through {installation.<key>[.host]}, which the build
+// The prose of content/ names the installation's hosts through {installation.<key>[.host]}, which the build
 // fills from the same settings. Where each address was written, and what it read before.
 const PROSE = {
   "content/apps.json": ["Abre plane.oiksys.example y entra", '"activation_url": "https://oiksys.example/auth/login"', '"host": "mcp.oiksys.example"',

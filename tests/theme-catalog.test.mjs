@@ -9,7 +9,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const apps = JSON.parse(await readFile(new URL("../content/apps.json", import.meta.url)));
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url)));
-test("catálogo: recomendaciones vigentes, roles/intereses cerrados y destinos ausentes anotados", () => {
+test("catalogue: recommendations in force, closed roles and interests, and missing destinations noted", () => {
   const entries = apps.flatMap(app => app.recommendations ?? []);
   assert.deepEqual(entries.map(item => item.id).sort(), ["nexo", "reception-mail", "reception-whatsapp", "crm-report", "mcp-claude", "mcp-chatgpt"].sort());
   for (const item of entries) {
@@ -29,7 +29,7 @@ test("catálogo: recomendaciones vigentes, roles/intereses cerrados y destinos a
   assert.ok(!recommendations({ proposed_role: "studio", dismissed: ["app:mcp"] }, apps, [], { limit: 100 }).some(item => item.app === "mcp"));
 });
 
-test("build: Rubik y CSS propios en raíz y /nexo/, sin CDN; null sigue siendo null", async t => {
+test("build: its own Rubik and CSS at the root and at /nexo/, with no CDN; null stays null", async t => {
   for (const basePath of ["/", "/nexo/"]) {
     const directory = await tempDir(t, "n5-theme-");    await build(directory, { basePath });
     const css = await readFile(join(directory, "nexo-theme.css"), "utf8");

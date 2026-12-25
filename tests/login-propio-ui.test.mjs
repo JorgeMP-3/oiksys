@@ -1,4 +1,5 @@
-// Interface of the own login (#153): the notice «sin vínculo» in the sign-in and the card «Conectar Plane» in the shell
+// Interface of the installation's own login: the notice «sin vínculo» in the sign-in and the card «Conectar Plane» in
+// the shell
 // and in Tu proyecto. Synthetic session served by route(); the BFF is already tested in bff-oidc.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +13,7 @@ const ID = "00000000-0000-4000-8000-000000000001";
 const session = (extra, user = {}) => ({ authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "synthetic-csrf",
   user: { id: ID, display_name: "Persona", role: null, projects: [], ...user }, ...extra });
 
-test("Login propio: aviso sin vínculo y «Conectar Plane» solo a quien puede conectarlo", { skip: !browserModule }, async t => {
+test("Own login: the notice of the missing link, and «Conectar Plane» only for whoever can connect it", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule), dir = await tempDir(t, "login-propio-ui-");
   await build(dir);
   const server = createPortalServer({ dist: dir }), browser = await chromium.launch({ headless: true });
@@ -30,34 +31,34 @@ test("Login propio: aviso sin vínculo y «Conectar Plane» solo a quien puede c
     return { page, errors };
   }
 
-  // Sign-in: each notice only appears with its own (?aviso=sin-vinculo, or ?aviso=cuenta-lista of the sign-up, #506).
+  // Sign-in: each notice only appears with its own (?aviso=sin-vinculo, or ?aviso=cuenta-lista of the sign-up).
   for (const [query, shown] of [["", null], ["?aviso=sin-vinculo", "sin-vinculo"], ["?aviso=cuenta-lista", "cuenta-lista"],
                                 ["?aviso=otro", null]]) {
     const page = await browser.newPage(); await page.goto(origin + "/" + query);
     await page.locator("[data-login]").waitFor();
-    for (const aviso of ["sin-vinculo", "cuenta-lista"])
-      assert.equal(await page.locator(`[data-aviso="${aviso}"]`).isVisible(), shown === aviso, `${query || "sin aviso"}: ${aviso}`);
+    for (const notice of ["sin-vinculo", "cuenta-lista"])
+      assert.equal(await page.locator(`[data-aviso="${notice}"]`).isVisible(), shown === notice, `${query || "no notice"}: ${notice}`);
     if (shown === "sin-vinculo") assert.match(await page.locator('[data-aviso="sin-vinculo"]').textContent(), /enlace/);
     if (shown === "cuenta-lista") assert.match(await page.locator('[data-aviso="cuenta-lista"]').textContent(), /ya está lista: entra con tu correo/);
     await page.close();
   }
 
-  // A single button (#506): with `unico`, only «Entrar» towards OikSys, with the focus of the entrance; «Entrar con
+  // A single button: with `unico`, only «Entrar» towards OikSys, with the focus of the entrance; «Entrar con
   // Plane» leaves the front page. With `propio` and no `unico`, both; with no `propio`, only that of Plane.
-  for (const [metodos, visibles] of [[{ plane: true, propio: true, unico: true }, ["Entrar"]],
+  for (const [methods, visible] of [[{ plane: true, propio: true, unico: true }, ["Entrar"]],
                                      [{ plane: true, propio: true, unico: false }, ["Entrar con Plane", "Entrar con OikSys"]],
                                      [{ plane: true, propio: false, unico: false }, ["Entrar con Plane"]]]) {
     const page = await browser.newPage();
-    await page.route("**/auth/metodos", route => route.fulfill({ json: metodos }));
+    await page.route("**/auth/metodos", route => route.fulfill({ json: methods }));
     await page.goto(origin + "/?next=/anuncios/");
     await page.locator("[data-login]").waitFor({ state: "attached" });
-    await page.waitForFunction(unico => !unico || document.querySelector("[data-login]").hidden, metodos.unico);
+    await page.waitForFunction(unico => !unico || document.querySelector("[data-login]").hidden, methods.unico);
     await page.waitForTimeout(150);
     const shown = await page.locator(".actions a:visible").allTextContents();
     // The visible name comes from {marca} (OikSys or Nexo, depending on the output served): it is not fixed here.
     assert.deepEqual(shown.map(s => s.trim().replace(/^Entrar con (OikSys|Nexo)$/, "Entrar con {marca}")),
-      visibles.map(s => s.replace("Entrar con OikSys", "Entrar con {marca}")), JSON.stringify(metodos));
-    if (metodos.unico) {
+      visible.map(s => s.replace("Entrar con OikSys", "Entrar con {marca}")), JSON.stringify(methods));
+    if (methods.unico) {
       assert.equal(await page.locator("[data-entrada-foco]").getAttribute("href"), "/auth/oidc/login?next=%2Fanuncios%2F");
       assert.equal(await page.locator("[data-entrada-foco]").count(), 1);
     }
@@ -96,7 +97,7 @@ test("Login propio: aviso sin vínculo y «Conectar Plane» solo a quien puede c
       { status: 401, json: { error: "authentication_required" } });
     await page.locator("[data-session-error]").first().waitFor();
     await page.waitForTimeout(300);
-    assert.equal(await page.locator("[data-plane-connect]").first().isVisible(), false, "tras el 401 no se ofrece conectar");
+    assert.equal(await page.locator("[data-plane-connect]").first().isVisible(), false, "after the 401 connecting is not offered");
     assert.deepEqual(errors, []);
   }
 

@@ -175,8 +175,8 @@ test("Vista Host serves only registered static versions, ignores NEXO cookies an
   assert.equal((await f.request("/demo/v1/sub",{host:"vista.oiksys.example"})).bytes.toString(),"subpage");
   assert.equal(f.calls,before,"Vista must never request native identity");
   for(const path of ["/demo/v1/","/webs/demo/v1/"]){
-    assert.equal((await f.request(path,{host:"oiksys.example"})).status,302,`${path}: sin sesión, a la entrada`);
-    assert.equal((await f.request(path,{host:"oiksys.example",session:owner})).status,404,`${path}: el portal nunca sirve Vista`);
+    assert.equal((await f.request(path,{host:"oiksys.example"})).status,302,`${path}: with no session, to the sign-in`);
+    assert.equal((await f.request(path,{host:"oiksys.example",session:owner})).status,404,`${path}: the portal never serves Vista`);
   }
   assert.equal((await f.request("/auth/session",{session:owner,headers:{"x-forwarded-host":"vista.oiksys.example"}})).status,200);
   for(const host of ["vista.oiksys.example.evil.test","evil.test","vista.oiksys.example:9999"]) assert.equal((await f.request("/auth/login",{host})).status,404);
@@ -231,10 +231,10 @@ test("Webs audit failure rolls back writes; disk failure leaves no version or pa
   await rm(join(f.dir,"webs"));assert.equal((await f.ingest(created.publish_token)).status,201);
   await db.query("CREATE TRIGGER synthetic_version_failure BEFORE INSERT ON webs_versions FOR EACH ROW EXECUTE FUNCTION synthetic_failure()");
   assert.equal((await f.ingest(created.publish_token,"v2")).status,503);
-  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),["v1"],"ni v2 ni restos de staging");
+  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),["v1"],"neither v2 nor leftovers of staging");
 });
 
-test("P2: dos instancias publicando la misma versión en el volumen compartido: una gana, la otra 409, y ambas la sirven",async t=>{
+test("two instances publishing the same version on the shared volume: one wins, the other gets 409, and both serve it",async t=>{
   const f=await fixture(t),owner=await f.login(),{body:created}=await f.create(owner),other=await f.instance();
   const via=(server,label)=>new Promise((resolve,reject)=>{
     const bytes=artifact();
@@ -309,7 +309,7 @@ test("revoking a token during an upload cancels materialization; simultaneous in
   assert.equal((await f.request("/api/webs/demo/publish-token",{session:owner,method:"DELETE"})).status,200);
   finish();assert.equal(await completed,401);
   assert.equal((await f.server.websStore.versions(await f.server.websStore.get("demo"))).length,0);
-  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),[],"sin versión ni staging");
+  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),[],"no version and no staging");
 });
 
 test("deployment healthcheck bypasses Host routing only for exact GET /healthz",async t=>{

@@ -52,7 +52,7 @@ async function fixture(t) {
   return { server, login, request, identities, calls, advance: ms => { clock += ms; } };
 }
 
-test("HTTP perfil: autenticación obligatoria, CSRF obtenido de la sesión y respuestas privadas", async t => {
+test("HTTP profile: signing in is required, the CSRF comes from the session and the answers are private", async t => {
   const f = await fixture(t);
   for (const method of ["GET", "PUT", "PATCH", "DELETE"]) assert.equal((await f.request(null, method, { body: ["PUT", "PATCH"].includes(method) ? {} : undefined })).status, 401);
   const session = await f.login(alice);
@@ -68,7 +68,7 @@ test("HTTP perfil: autenticación obligatoria, CSRF obtenido de la sesión y res
   assert.match(result.headers.get("content-security-policy"), /default-src 'self'/);
 });
 
-test("HTTP perfil: aislamiento por UUID verificado y preferencias compartidas entre sesiones propias", async t => {
+test("HTTP profile: isolation by verified UUID, and preferences shared between a person's own sessions", async t => {
   const f = await fixture(t), a = await f.login(alice), b = await f.login(bob), anotherA = await f.login(alice);
   const profile = { status: "complete", proposed_role: "admin", proposed_department: "studio", theme: "dark", background: "cool", dismissed: ["app:mcp"] };
   assert.equal((await f.request(a, "PUT", { body: profile })).status, 200);
@@ -134,7 +134,7 @@ test("HTTP profile: concurrent DELETE and PATCH serialize across PostgreSQL conn
   }
 });
 
-test("HTTP perfil: PUT y DELETE rechazan Origin ajeno y CSRF ausente, incorrecto o de otra sesión", async t => {
+test("HTTP profile: PUT and DELETE refuse another Origin and a CSRF that is missing, wrong or of another session", async t => {
   const f = await fixture(t), a = await f.login(alice), b = await f.login(bob);
   assert.equal((await f.request(a, "PUT", { body: { theme: "dark" } })).status, 200);
   const attacks = [
@@ -148,7 +148,7 @@ test("HTTP perfil: PUT y DELETE rechazan Origin ajeno y CSRF ausente, incorrecto
   }
 });
 
-test("HTTP perfil: JSON acotado, opciones cerradas y métodos ajenos sin mutación", async t => {
+test("HTTP profile: bounded JSON, closed options and other methods without a change", async t => {
   const f = await fixture(t), a = await f.login(alice);
   assert.equal((await f.request(a, "PUT", { body: { status: "complete", interests: ["automatizacion"] } })).status, 200);
   for (const [options, expected] of [
@@ -162,7 +162,7 @@ test("HTTP perfil: JSON acotado, opciones cerradas y métodos ajenos sin mutaci�
   assert.deepEqual((await f.request(a)).body.profile.interests, ["automatizacion"]);
 });
 
-test("HTTP perfil: invitado nativo queda Cliente, propone ningún rol y conserva preferencias personales", async t => {
+test("HTTP profile: a native guest stays Cliente, proposes no role and keeps personal preferences", async t => {
   const f = await fixture(t), guest = await f.login(alice, 5);
   const auth = await f.request(guest, "GET", { path: "/auth/session" });
   assert.equal(auth.body.user.is_guest, true);
@@ -175,7 +175,7 @@ test("HTTP perfil: invitado nativo queda Cliente, propone ningún rol y conserva
   assert.equal((await f.request(guest)).body.profile.theme, "dark");
 });
 
-test("HTTP perfil: token revocado, identidad cambiada o sesión caducada no acceden a preferencias", async t => {
+test("HTTP profile: a revoked token, a changed identity or an expired session do not reach the preferences", async t => {
   const f = await fixture(t), a = await f.login(alice);
   assert.equal((await f.request(a, "PUT", { body: { theme: "dark" } })).status, 200);
   f.identities.set(a.tokens.access_token, { id: bob, plane_role: 15 });

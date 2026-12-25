@@ -1,5 +1,5 @@
-// The bridge (oiksys-frame.v1, «The bridge»): a page that still links the v1 shell shows the new rail when this
-// browser is using the new frame, and the v1 rail in every other case. It asks before it touches the page.
+// The bridge (oiksys-frame.v1, «The bridge»): a page that still links the v1 shell shows the frame's rail when this
+// browser is using the frame, and the v1 rail in every other case. It asks before it touches the page.
 import assert from "node:assert/strict";
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,16 +13,16 @@ import { tempDir } from "../test-support/tmp.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const text = (path) => readFile(join(root, path), "utf8");
 
-test("the v1 shell only calls the bridge with the mark of the new frame, and if it fails it paints the usual bar", async () => {
+test("the v1 shell only calls the bridge with the mark of the frame, and if it fails it paints the usual bar", async () => {
   const v1 = await text("public/_shell/v1/shell.js"), frame = await text("public/_frame/v1/shell.js");
   const [, mark] = frame.match(/export const FRAME_MARK = "([a-z:]+)";/) ?? [];
   assert.equal(mark, "ok:frame");
-  assert.ok(v1.includes(`const MARK = "${mark}";`) && v1.includes(`localStorage.getItem(MARK) === "next"`), "el shell v1 lee la misma marca que escribe el marco");
+  assert.ok(v1.includes(`const MARK = "${mark}";`) && v1.includes(`localStorage.getItem(MARK) === "next"`), "the v1 shell reads the same mark that the frame writes");
   // Every way to the v1 rail goes through v1Rail, the one place that takes back what pre.js announced.
   assert.match(v1, /\(usesNewFrame\(\) \? mountNewFrame\(\)\.catch\(v1Rail\) : v1Rail\(\)\)\.catch\(/);
   assert.match(v1, /const v1Rail = \(\) => \{ delete document\.documentElement\.dataset\.okFrame; return mount\(\); \};/);
-  assert.equal(v1.match(/\bmount\(\)/g).length, 2, "mount() solo se llama desde v1Rail");
-  assert.doesNotMatch(await text("public/_frame/v1/bridge.js"), /okFrame/, "el puente no toca data-ok-frame de <html>");
+  assert.equal(v1.match(/\bmount\(\)/g).length, 2, "mount() is only called from v1Rail");
+  assert.doesNotMatch(await text("public/_frame/v1/bridge.js"), /okFrame/, "the bridge does not touch data-ok-frame of <html>");
   assert.match(v1, /import\(new URL\("\.\.\/\.\.\/_frame\/v1\/bridge\.js", here\)\.href\)/);
   // The mark is kept only for the team, on a page of the frame; «Volver al de siempre» forgets it.
   assert.match(frame, /if \(Boolean\(user\.is_guest\) !== guestPage\) \{ location\.replace\("\/"\); return null; \}\n  remember\(!guestPage\);/);
@@ -37,11 +37,11 @@ test("pre.js of the v1 shell announces the new rail only with the mark, and shel
     return { ...document.documentElement.dataset };
   };
   const stored = (values) => ({ getItem: (key) => values[key] ?? null });
-  assert.deepEqual(run(stored({})), { nexoJs: "" }, "sin marca, <html> como siempre");
+  assert.deepEqual(run(stored({})), { nexoJs: "" }, "without the mark, <html> does not change");
   assert.deepEqual(run(stored({ "ok:frame": "v1" })), { nexoJs: "" });
   assert.deepEqual(run(stored({ "ok:frame": "next" })), { nexoJs: "", okFrame: "next" });
   assert.deepEqual(run(stored({ "ok:frame": "next", theme: "dark", "oiksys:rail": "mini" })), { nexoJs: "", theme: "dark", rail: "mini", okFrame: "next" });
-  assert.deepEqual(run({ getItem() { throw new Error("blocked"); } }), { nexoJs: "" }, "sin almacenamiento no hay marca");
+  assert.deepEqual(run({ getItem() { throw new Error("blocked"); } }), { nexoJs: "" }, "without storage there is no mark");
 
   // The place shell.css keeps is the frame's: its rail width, the height of its bar and the width where the rail
   // becomes a drawer, written as literals there (the v1 sheet does not load the frame's tokens).
@@ -51,11 +51,11 @@ test("pre.js of the v1 shell announces the new rail only with the mark, and shel
   const [, barHeight] = frame.match(/\.ok \.ok-top \{[^}]*min-height: ([\d.]+rem);/);
   const [, drawerAt] = frame.match(/@media \(max-width: ([\d.]+rem)\) \{\s*[^}]*\}[\s\S]*?\.ok \.ok-rail \{ position: fixed;/);
   const reserved = sheet.slice(sheet.indexOf(':root[data-ok-frame="next"]'));
-  assert.ok(reserved.startsWith(`:root[data-ok-frame="next"] .ox-app.ox-app:not(:has(> .ox-rail)) { --ox-rail: ${railWidth}; }`), "el ancho del raíl es --ok-rail-w");
+  assert.ok(reserved.startsWith(`:root[data-ok-frame="next"] .ox-app.ox-app:not(:has(> .ox-rail)) { --ox-rail: ${railWidth}; }`), "the width of the rail is --ok-rail-w");
   const [, narrowAt, narrow] = reserved.match(/@media \(max-width: ([\d.]+rem)\) \{([\s\S]*?\n)\}/);
-  assert.equal(narrowAt, drawerAt, "el corte es el del cajón del marco");
+  assert.equal(narrowAt, drawerAt, "the cut is that of the frame's drawer");
   assert.match(narrow, /:not\(:has\(> \.ox-rail\)\) \{ display: block; \}/);
-  assert.ok(narrow.includes(`::before { content: ""; display: block; height: ${barHeight};`), "el hueco es el alto de la barra del marco");
+  assert.ok(narrow.includes(`::before { content: ""; display: block; height: ${barHeight};`), "the gap is the height of the frame's bar");
   // Every rule of it needs the attribute and a page that has no v1 rail yet.
   const selectors = [...sheet.matchAll(/(?:^|[{}])\s*([^{}@]+?)\s*\{/g)].map((m) => m[1].trim()).filter((selector) => selector.includes("ok-frame"));
   assert.equal(selectors.length, 4);
@@ -68,9 +68,9 @@ test("bridge.css only touches the page with the bridge in place and the new rail
   assert.ok(selectors.length >= 6);
   for (const selector of selectors) assert.match(selector, /^(\.ox-app\.ox-app\[data-ok-bridge\]|\.ok\.ok-bridge(-notice)?)(?![\w-])/, selector);
   // The mapping of the v1 properties is not here any more: one mapping, in the v1 sheet, from the first paint.
-  assert.doesNotMatch(sheet, /--ox-(?!rail\b)[a-z0-9-]+\s*:|:root:has\(/, "bridge.css no define propiedades v1");
+  assert.doesNotMatch(sheet, /--ox-(?!rail\b)[a-z0-9-]+\s*:|:root:has\(/, "bridge.css defines no v1 properties");
   assert.doesNotMatch(sheet, /#[0-9a-f]{3,8}\b|@import|url\(|!important/i);
-  for (const [, token] of sheet.matchAll(/var\((--o[kx]-[a-z0-9-]+)/g)) if (token.startsWith("--ok-")) assert.ok(tokens.includes(`${token}:`), `token sin definir ${token}`);
+  for (const [, token] of sheet.matchAll(/var\((--o[kx]-[a-z0-9-]+)/g)) if (token.startsWith("--ok-")) assert.ok(tokens.includes(`${token}:`), `token not defined ${token}`);
   // Under the drawer's width the bar stays at the top while the module scrolls.
   const [, narrow] = sheet.match(/@media \(max-width: 60rem\) \{([\s\S]*?\n)\}/);
   assert.match(narrow, /\.ok\.ok-bridge \{ position: sticky; top: 0; z-index: 40; \}/);
@@ -96,15 +96,15 @@ test("with the mark the content of the module paints with the tokens of the fram
   // the v1 pre.js puts on <html>. It outweighs the v1 rules for dark, here and in a tool's own copy of them.
   assert.equal(sheet.trim().match(/^[^{]+/)[0].trim(), ':root:root:root[data-ok-look="next"] body');
   assert.equal(sheet.match(/\bbody \{/g).length, 1);
-  for (const file of ["public/_shell/v1/shell.css"]) assert.match(await text(file), /^:root\[data-theme="dark"\] body\.ox \{/m, `${file}: la regla v1 que hay que ganar`);
+  for (const file of ["public/_shell/v1/shell.css"]) assert.match(await text(file), /^:root\[data-theme="dark"\] body\.ox \{/m, `${file}: the v1 rule that has to be outweighed`);
   const [, block] = sheet.match(/:root:root:root\[data-ok-look="next"\] body \{([^}]*)\}/);
   const map = new Map(block.split(";").map((pair) => pair.trim()).filter(Boolean).map((pair) => pair.split(/:\s*/)));
-  assert.equal(map.size, block.split(";").filter((pair) => pair.trim()).length, "ninguna propiedad dos veces");
+  assert.equal(map.size, block.split(";").filter((pair) => pair.trim()).length, "no property twice");
   for (const [property, value] of map) {
     assert.match(property, /^--(?!ok-)[a-z0-9-]+$/, property);
     assert.match(value, /^(var\(--ok-[a-z0-9-]+\)|none)$/, `${property}: solo tokens del marco`);
-    assert.match(v1, new RegExp(`(^|[\\s;{])${property}:`, "m"), `${property} no existe en las hojas v1`);
-    if (value !== "none") assert.ok(tokens.includes(`${value.slice(4, -1)}:`), `token sin definir en ${property}`);
+    assert.match(v1, new RegExp(`(^|[\\s;{])${property}:`, "m"), `${property} does not exist in the v1 sheets`);
+    if (value !== "none") assert.ok(tokens.includes(`${value.slice(4, -1)}:`), `token not defined in ${property}`);
   }
   const token = (property) => map.get(property)?.replace(/^var\(--ok-|\)$/g, "");
   // Grounds, surfaces and lines.
@@ -156,24 +156,24 @@ function firstPaint(pre, stored, { dark = false } = {}) {
 test("without the mark, the served v1 shell is the usual one: shell.css plus a block that does not match and a pre.js that writes nothing", async (t) => {
   const { css, pre } = await served(t);
   const { START, selectors } = await import("../src/frame-first-paint.mjs");
-  // shell.css: today's file, byte for byte, and then the block; the block cannot touch a page without the mark.
+  // shell.css: its source, byte for byte, and then the block; the block cannot touch a page without the mark.
   const source = await text("public/_shell/v1/shell.css"), at = css.indexOf(START);
-  assert.equal(css.slice(0, at), source + "\n", "lo servido menos el bloque es el shell.css de hoy");
+  assert.equal(css.slice(0, at), source + "\n", "what is served minus the block is the shell.css of the source");
   const block = css.slice(at);
-  assert.equal(css.split(START).length, 2, "un solo bloque");
+  assert.equal(css.split(START).length, 2, "a single block");
   const all = selectors(block);
   assert.ok(all.length > 8);
-  for (const selector of all) assert.match(selector, /^(:root)+\[data-ok-look="next"\]/, `casaría sin la marca: ${selector}`);
+  for (const selector of all) assert.match(selector, /^(:root)+\[data-ok-look="next"\]/, `it would match without the mark: ${selector}`);
   // Besides rules there are only the frame's fonts (a name nothing uses without the mark) and its two media queries.
   assert.deepEqual([...new Set(block.match(/@[a-z-]+/g))].sort(), ["@font-face", "@media"]);
   assert.doesNotMatch(block, /@import|!important|\/\*(?! oiksys-frame\.v1 · first paint \*\/)/);
   for (const [, url] of block.matchAll(/url\("([^"]+)"\)/g)) assert.match(url, /^(\.\.\/\.\.\/_frame\/v1\/fonts\/[a-z0-9.-]+\.woff2\?v=[a-f0-9]{16}|\/brand\/[a-z0-9.-]+\.woff2)$/, url);
 
-  // pre.js: today's file, byte for byte, and then code that only runs with the mark. Without it: no attribute, no
+  // pre.js: its source, byte for byte, and then code that only runs with the mark. Without it: no attribute, no
   // listener, no observer, no object, and the system's light or dark is not even asked.
   const sourcePre = await text("public/_shell/v1/pre.js");
-  assert.ok(pre.startsWith(sourcePre), "lo servido empieza por el pre.js de hoy");
-  assert.match(pre.slice(sourcePre.length), /^\n(\/\/[^\n]*\n)+let boxed = null;\ntry \{ localStorage\.getItem\("ok:frame"\); \} catch \{ if \(globalThis\.parent !== globalThis\) boxed = [^\n]*\n(\/\/[^\n]*\n)*if \(root\.dataset\.okFrame === "next" \|\| boxed\) \{\n[\s\S]*\n\}\n$/, "todo lo añadido va dentro de la condición de la marca (o del nombre de la caja, que solo se lee sin almacenamiento)");
+  assert.ok(pre.startsWith(sourcePre), "what is served starts with the pre.js of the source");
+  assert.match(pre.slice(sourcePre.length), /^\n(\/\/[^\n]*\n)+let boxed = null;\ntry \{ localStorage\.getItem\("ok:frame"\); \} catch \{ if \(globalThis\.parent !== globalThis\) boxed = [^\n]*\n(\/\/[^\n]*\n)*if \(root\.dataset\.okFrame === "next" \|\| boxed\) \{\n[\s\S]*\n\}\n$/, "everything added goes inside the condition of the mark (or of the name of the box, which is only read without storage)");
   const before = (stored) => { const document = { documentElement: { dataset: {} } }; vm.runInNewContext(sourcePre, { document, localStorage: { getItem: (key) => stored[key] ?? null } }); return { ...document.documentElement.dataset }; };
   for (const stored of [{}, { theme: "dark", "oiksys:rail": "mini" }, { "ok:frame": "v1", "ok:theme": "oiksys", "ok:mode": "dark" }, { theme: "light", "ok:mode": "dark" }]) {
     const page = firstPaint(pre, { ...stored });
@@ -183,7 +183,7 @@ test("without the mark, the served v1 shell is the usual one: shell.css plus a b
   }
   const blocked = { document: { documentElement: { dataset: {} } }, localStorage: { getItem() { throw new Error("blocked"); } } };
   vm.runInNewContext(pre, blocked);
-  assert.deepEqual({ ...blocked.document.documentElement.dataset }, { nexoJs: "" }, "sin almacenamiento, ni marca ni nada del marco");
+  assert.deepEqual({ ...blocked.document.documentElement.dataset }, { nexoJs: "" }, "without storage, neither the mark nor anything of the frame");
 });
 
 test("with the mark, the v1 page is born with the look of the frame: the tokens of tokens.css and the theme and mode of its pre.js", async (t) => {
@@ -191,7 +191,7 @@ test("with the mark, the v1 page is born with the look of the frame: the tokens 
   const { START, markedTokens } = await import("../src/frame-first-paint.mjs");
   const tokens = await get("/_frame/v1/tokens.css"), block = css.slice(css.indexOf(START));
   // The tokens of the block are tokens.css itself, rule by rule, with the mark in front: no second copy.
-  assert.ok(block.includes(markedTokens(tokens)), "los tokens del bloque salen de tokens.css");
+  assert.ok(block.includes(markedTokens(tokens)), "the tokens of the block come from tokens.css");
   const declarations = (sheet, selector) => { const at = sheet.indexOf(`${selector} {`); assert.notEqual(at, -1, selector); return sheet.slice(sheet.indexOf("{", at) + 1, sheet.indexOf("}", at)).split(";").map((d) => d.trim()).filter(Boolean); };
   const strip = (sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, "");
   for (const [theme, mode] of [["oiksys", ""], ["oiksys", '[data-ok-mode="dark"]'], ["company", ""], ["company", '[data-ok-mode="dark"]']]) {
@@ -201,16 +201,16 @@ test("with the mark, the v1 page is born with the look of the frame: the tokens 
   }
   // …and after them, the mapping of the v1 properties, the last thing of the sheet.
   assert.match(block, /\n:root:root:root\[data-ok-look="next"\] body \{\n[^{}]*--ox-bg: var\(--ok-bg\);[^{}]*\}\n/);
-  assert.ok(block.indexOf(":root:root:root") > block.lastIndexOf("--ok-shadow:"), "el mapeo va detrás de los tokens");
+  assert.ok(block.indexOf(":root:root:root") > block.lastIndexOf("--ok-shadow:"), "the mapping goes after the tokens");
   // Theme and mode are read by the frame's own pre.js, as the build serves it (with the installation's default).
   const framePre = await get("/_frame/v1/pre.js");
-  assert.ok(pre.includes(`\n${framePre}\n`), "pre.js del shell v1 lleva dentro el del marco, entero");
-  assert.equal(pre.match(/localStorage\.getItem\(/g).length, 6, "ningún otro lector del almacenamiento: los tres de v1, el del marco, el de la barra del buscador y la prueba de que lo hay (la caja)");
+  assert.ok(pre.includes(`\n${framePre}\n`), "pre.js of the v1 shell carries the frame's inside, whole");
+  assert.equal(pre.match(/localStorage\.getItem\(/g).length, 6, "no other reader of the storage: the three of v1, the frame's, the one of the search bar and the check that there is storage (the box)");
   const [, fallback] = framePre.match(/okThemeDefault \|\|= "([a-z]+)";/);
   const chosen = firstPaint(pre, { "ok:frame": "next", "ok:theme": "oiksys", "ok:mode": "dark", theme: "light" });
-  assert.deepEqual({ ...chosen.dataset }, { nexoJs: "", okFrame: "next", okLook: "next", okThemeDefault: fallback, okTheme: "oiksys", okMode: "dark", theme: "dark" }, "lo elegido; el claro u oscuro del módulo lo sigue");
+  assert.deepEqual({ ...chosen.dataset }, { nexoJs: "", okFrame: "next", okLook: "next", okThemeDefault: fallback, okTheme: "oiksys", okMode: "dark", theme: "dark" }, "what was chosen; the module's light or dark follows it");
   const system = firstPaint(pre, { "ok:frame": "next", theme: "light" }, { dark: true });
-  assert.deepEqual({ ...system.dataset }, { nexoJs: "", okFrame: "next", okLook: "next", okThemeDefault: fallback, okTheme: fallback, okMode: "dark", theme: "dark" }, "sin elección: el tema de la instalación y el modo del sistema");
+  assert.deepEqual({ ...system.dataset }, { nexoJs: "", okFrame: "next", okLook: "next", okThemeDefault: fallback, okTheme: fallback, okMode: "dark", theme: "dark" }, "with no choice: the theme of the installation and the mode of the system");
   // While the bridge is on its way, a change of the frame's mode is followed too.
   chosen.sandbox.oiksysTheme.set({ mode: "light" });
   assert.deepEqual([chosen.dataset.okMode, chosen.dataset.theme], ["light", "light"]);
@@ -229,7 +229,7 @@ test("the v1 pairs of background and ink that the mapping would leave unreadable
   // What a rule of the sheet declares, by its selector (the mark in front and :where, so it weighs only the mark).
   const rule = (target, inside = sheet) => {
     const [, body] = inside.match(new RegExp(`(?:^|[{}\\n])\\s*:root\\[data-ok-look="next"\\] :where\\(${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\) \\{([^}]*)\\}`)) ?? [];
-    assert.ok(body, `falta la regla de ${target}`);
+    assert.ok(body, `the rule is missing for ${target}`);
     return Object.fromEntries(body.split(";").map((d) => d.trim()).filter(Boolean).map((d) => d.split(/:\s*/)).map(([property, value]) => [property, value.replace(/^var\(--ok-|\)$/g, "")]));
   };
   const media = (query) => sheet.match(new RegExp(`@media \\(${query}\\) \\{([\\s\\S]*?\\n)\\}`))[1];
@@ -237,18 +237,18 @@ test("the v1 pairs of background and ink that the mapping would leave unreadable
   const [, mapping] = sheet.match(/:root:root:root\[data-ok-look="next"\] body \{([^}]*)\}/);
   assert.match(mapping, /--nexo: var\(--ok-fg\);/);
   assert.match(mapping, /--yellow: var\(--ok-action\);/);
-  assert.ok(palettes.some(([, p]) => contrast(p.action, p.fg) < 1.5), "la pareja del mapeo a secas no se lee: por eso hay regla");
+  assert.ok(palettes.some(([, p]) => contrast(p.action, p.fg) < 1.5), "the pair of the bare mapping cannot be read: that is why there is a rule");
   const chip = rule(".chip:not(.chip-yellow), .tag:not(.tag-casa)"), label = [rule(".vg-nexo").fill, rule(".vg-tag").fill];
   const band = rule(".band:not(.band-hero), .foot"), narrow = rule(".band-hero", media("max-width: 720px")), wide = rule(".band-hero", media("min-width: 721px"));
-  assert.deepEqual(narrow, band, "la cabecera es banda bajo 721 px, como en paginas.css");
+  assert.deepEqual(narrow, band, "the header is a band under 721 px, as in paginas.css");
   assert.match(await text("public/paginas.css"), /^@media \(min-width: 721px\) \{[\s\S]*body\.ox \.ox-main > main \.band-hero \{[^}]*background: none;/m);
   for (const [name, p] of palettes) {
-    const pair = (ink, ground, what) => assert.ok(contrast(p[ink], p[ground]) >= 4.5, `${name}: ${what} ${ink} sobre ${ground} = ${contrast(p[ink], p[ground]).toFixed(2)}`);
-    pair(chip.color, chip.background, "chip y etiqueta");
-    pair(label[1], label[0], "rótulo de viñeta");
-    pair(band["--yellow"], "hero", "amarillo como tinta en la banda");
-    pair(band["--on-yellow"], band["--yellow"], "amarillo como fondo en la banda");
-    for (const ground of ["bg", "surface"]) { pair("action", ground, "amarillo como tinta fuera de la banda"); pair(wide["--on-band"], ground, "tinta de banda en cabecera lisa"); pair(wide["--on-band-muted"], ground, "tinta de banda en cabecera lisa"); }
+    const pair = (ink, ground, what) => assert.ok(contrast(p[ink], p[ground]) >= 4.5, `${name}: ${what} ${ink} on ${ground} = ${contrast(p[ink], p[ground]).toFixed(2)}`);
+    pair(chip.color, chip.background, "chip and label");
+    pair(label[1], label[0], "caption of a panel");
+    pair(band["--yellow"], "hero", "yellow as ink on the band");
+    pair(band["--on-yellow"], band["--yellow"], "yellow as ground on the band");
+    for (const ground of ["bg", "surface"]) { pair("action", ground, "yellow as ink outside the band"); pair(wide["--on-band"], ground, "band ink on a plain header"); pair(wide["--on-band-muted"], ground, "band ink on a plain header"); }
   }
   // Every v1 use of --nexo as a ground is one of the pieces the rules cover, and the yellow-ink selectors on the
   // band live inside .band or .foot: a new use in the v1 sheets has to come here.
@@ -260,10 +260,10 @@ test("the v1 pairs of background and ink that the mapping would leave unreadable
 test("pre.default.js is the served pre.js with the mark put before it: whoever reaches a module first is marked", async (t) => {
   const { pre, get } = await served(t);
   const first = 'try { localStorage.setItem("ok:frame", "next"); } catch {}\n', byDefault = await get("/_shell/v1/pre.default.js");
-  assert.ok(byDefault.startsWith(first), "empieza por la línea que pone la marca");
-  assert.equal(byDefault.slice(first.length), pre, "el resto es el pre.js servido, idéntico");
-  assert.doesNotMatch(pre, /setItem\("ok:frame"/, "pre.js no pone la marca");
-  assert.doesNotMatch(await text("public/_shell/v1/pre.js"), /setItem/, "ni su fuente");
+  assert.ok(byDefault.startsWith(first), "it starts with the line that sets the mark");
+  assert.equal(byDefault.slice(first.length), pre, "the rest is the pre.js that is served, identical");
+  assert.doesNotMatch(pre, /setItem\("ok:frame"/, "pre.js does not set the mark");
+  assert.doesNotMatch(await text("public/_shell/v1/pre.js"), /setItem/, "nor does its source");
   // A browser that never saw the frame: marked, and born with the frame's look.
   const stored = {}, page = firstPaint(byDefault, stored);
   assert.equal(stored["ok:frame"], "next");
@@ -291,8 +291,8 @@ test("if in the end the v1 bar is due (frame off, bridge down, guest), the page 
     const document = { documentElement: { dataset: {} } };
     vm.runInNewContext(sourcePre, { document, localStorage: { getItem: (key) => stored[key] ?? null } });
     assert.deepEqual({ ...page.dataset }, { ...document.documentElement.dataset }, JSON.stringify(stored));
-    assert.equal(page.sandbox.oiksysTheme, undefined, "sin el objeto del tema del marco");
-    assert.equal(page.listeners.size + page.media.length, 0, "sin oyentes");
+    assert.equal(page.sandbox.oiksysTheme, undefined, "without the object of the frame's theme");
+    assert.equal(page.listeners.size + page.media.length, 0, "no listeners");
     assert.equal(page.observers[0].on, false);
   }
   // The bridge took its own pre.js back and left another object there: that one is not this file's to release.
@@ -310,18 +310,18 @@ test("the BFF serves the bridge with a single sheet and pre.js inside a module; 
   const script = await (await f.pedir("/_frame/v1/bridge.js")).text();
   assert.match(script, /^import \{ startFrame \} from "\.\/shell\.js\?v=[0-9a-f]+";$/m);
   assert.match(script, /^import \{ pre \} from "\.\/pre-run\.js\?v=[0-9a-f]+";$/m);
-  assert.doesNotMatch(script, /pre\.js"|tokens\.css|frame\.css|"bridge\.css/, "ni pre.js como script ni tres hojas");
+  assert.doesNotMatch(script, /pre\.js"|tokens\.css|frame\.css|"bridge\.css/, "neither pre.js as a script nor three sheets");
   const run = await (await f.pedir("/_frame/v1/pre-run.js")).text();
   assert.equal(run, `export function pre() {\n${await (await f.pedir("/_frame/v1/pre.js")).text()}\n}\n`);
   const sheets = await Promise.all(["tokens.css", "frame.css", "bridge.css"].map(async (name) => (await f.pedir(`/_frame/v1/${name}`)).text()));
   assert.equal(await (await f.pedir("/_frame/v1/bridge.all.css")).text(), sheets.join("\n"));
   // The module graph of the v1 entry, as the browser gets it: no static import at all (so a page without the mark
-  // requests no script of the new frame), and the only two dynamic ones are /chrome.js and the bridge.
+  // requests no script of the frame), and the only two dynamic ones are /chrome.js and the bridge.
   const entryScript = await (await f.pedir("/_shell/v1/shell.js")).text();
-  assert.doesNotMatch(entryScript, /^\s*(?:import|export)\b(?!\()/m, "el shell v1 no tiene imports estáticos");
+  assert.doesNotMatch(entryScript, /^\s*(?:import|export)\b(?!\()/m, "the v1 shell has no static imports");
   assert.deepEqual([...entryScript.matchAll(/\bimport\((new URL\("[^"]+", here\)\.href)\)/g)].map((m) => m[1].replace(/\?v=[0-9a-f]{16}/, "")),
     ['new URL("../../chrome.js", here).href', 'new URL("../../_frame/v1/bridge.js", here).href']);
-  assert.equal(entryScript.match(/_frame\//g).length, 1, "el marco nuevo solo aparece en el import del puente");
+  assert.equal(entryScript.match(/_frame\//g).length, 1, "the frame only appears in the import of the bridge");
   // What the bridge asks: the frame is on (HEAD /next/), and its markup needs the person's session.
   assert.equal((await f.pedir("/next/", await f.sesion(ANA), { method: "HEAD" })).status, 200);
   assert.notEqual((await f.pedir("/_frame/v1/frame.json")).status, 200);
@@ -329,9 +329,9 @@ test("the BFF serves the bridge with a single sheet and pre.js inside a module; 
   assert.equal((await flagOff.pedir("/next/", await flagOff.sesion(ANA), { method: "HEAD" })).status, 404);
 
   // The v1 page without the mark is the v1 page: one request (nav.json), the rail exactly as published, /chrome.js,
-  // and nothing of the new frame. With the mark and the frame off, the page asks one thing (HEAD /next/), forgets
+  // and nothing of the frame. With the mark and the frame off, the page asks one thing (HEAD /next/), forgets
   // the stale mark, and the same v1 rail is painted with nothing of the frame requested: one request more than
-  // the v1 page, once. Run from the built scripts, with /chrome.js replaced by a marker so that loading it is seen.
+  // the v1 page, once. Run from the built scripts, with /chrome.js replaced by a marker.
   const realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; delete globalThis.document; delete globalThis.localStorage; delete globalThis.chromeLoads; });
   await writeFile(join(f.dist, "chrome.js"), "globalThis.chromeLoads = (globalThis.chromeLoads ?? 0) + 1;\n");
@@ -361,12 +361,12 @@ test("the BFF serves the bridge with a single sheet and pre.js inside a module; 
   assert.deepEqual(before.asked, ["GET /_shell/v1/nav.json"]);
   assert.deepEqual(before.inserted, [["afterbegin", nav.rail]]);
   assert.deepEqual([before.head, before.attrs, before.forgotten, globalThis.chromeLoads], [[], [], [], 1]);
-  assert.deepEqual(before.html, {}, "sin marca, <html> no lleva data-ok-frame");
+  assert.deepEqual(before.html, {}, "without the mark, <html> does not carry data-ok-frame");
   const off = await v1Page("next", "marco-apagado");
   assert.deepEqual(off.asked, ["HEAD /next/", "GET /_shell/v1/nav.json"]);
   assert.deepEqual(off.inserted, [["afterbegin", nav.rail]]);
   assert.deepEqual([off.head, off.attrs, off.forgotten], [[], [], ["ok:frame"]]);
-  assert.deepEqual(off.html, {}, "el sitio del raíl nuevo se devuelve antes de pintar la barra v1");
+  assert.deepEqual(off.html, {}, "the place of the frame's rail is given back before painting the v1 bar");
   // The frame not answering is not the frame being off: the v1 rail is painted and the mark is kept.
   const down = await v1Page("next", "marco-caido", 503);
   assert.deepEqual([down.asked, down.inserted, down.forgotten, down.html], [["HEAD /next/", "GET /_shell/v1/nav.json"], [["afterbegin", nav.rail]], [], {}]);
@@ -384,7 +384,7 @@ test("the BFF serves the bridge with a single sheet and pre.js inside a module; 
   const answers = (over) => async (url, options = {}) => {
     const path = new URL(url, "http://x").pathname, a = { "/auth/session": [200, { user: { id: "1", is_guest: false } }], "frame.json": [200, { version: 1, theme: "oiksys", rail: "<aside></aside>", top: "" }], ...over };
     const [status, body] = a[path] ?? a[path.split("/").pop()];
-    assert.notEqual(path, "/next/", "si el marco está encendido lo pregunta el shell v1, una sola vez");
+    assert.notEqual(path, "/next/", "whether the frame is on is asked by the v1 shell, only once");
     assert.equal(options.credentials, "same-origin");
     return { ok: status >= 200 && status < 300, status, json: async () => body };
   };
@@ -396,7 +396,7 @@ test("the BFF serves the bridge with a single sheet and pre.js inside a module; 
   }
 });
 
-// A page that links the v1 shell, as far as the two scripts need it, with the mark of the new frame and the frame
+// A page that links the v1 shell, as far as the two scripts need it, with the mark of the frame and the frame
 // on. Each page runs its own copy of the built scripts (modules are cached by address), /chrome.js is a marker,
 // and pre.js really runs, from inside the bridge's file. `live` holds the page-wide listeners still registered and
 // `asked` every request the page made.
@@ -476,13 +476,13 @@ async function bridgedPage(t, dist, { failing = null, missing = [], noRoom = fal
 // The page is exactly the v1 page again: one v1 rail with /chrome.js, and nothing the bridge, pre.js or the frame
 // put (elements, attributes, theme, the theme object, page-wide listeners) is left.
 function assertPutBack(page, why) {
-  assert.deepEqual(page.host.inserted, [["afterbegin", page.nav.rail]], why + ": una sola barra v1");
-  assert.equal(page.chromeLoads, 1, why + ": /chrome.js da vida a la barra v1");
-  assert.deepEqual([page.host.children, [...page.host.attrs], [...page.host.classes], page.head], [[], [], [], []], why + ": nada del puente en la página");
-  assert.deepEqual([page.documentElement.dataset, page.body.dataset], [{ theme: "dark" }, { oiksysModule: "ads" }], why + ": <html> y <body> como estaban");
+  assert.deepEqual(page.host.inserted, [["afterbegin", page.nav.rail]], why + ": a single v1 bar");
+  assert.equal(page.chromeLoads, 1, why + ": /chrome.js brings the v1 bar to life");
+  assert.deepEqual([page.host.children, [...page.host.attrs], [...page.host.classes], page.head], [[], [], [], []], why + ": nothing of the bridge in the page");
+  assert.deepEqual([page.documentElement.dataset, page.body.dataset], [{ theme: "dark" }, { oiksysModule: "ads" }], why + ": <html> and <body> as they were");
   assert.deepEqual([page.store.get("theme"), page.store.get("ok:frame")], ["dark", "next"], why);
-  assert.equal(globalThis.oiksysTheme, undefined, why + ": pre.js retirado");
-  assert.deepEqual([...page.live], [], why + ": ningún listener de página");
+  assert.equal(globalThis.oiksysTheme, undefined, why + ": pre.js withdrawn");
+  assert.deepEqual([...page.live], [], why + ": no page listener");
 }
 
 test("the bridge puts the new rail whole or leaves the v1 page as it was, also if it fails after touching it", async (t) => {
@@ -490,7 +490,7 @@ test("the bridge puts the new rail whole or leaves the v1 page as it was, also i
   const realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; for (const name of ["document", "localStorage", "chromeLoads", "matchMedia", "addEventListener", "oiksysTheme"]) delete globalThis[name]; });
 
-  // The rail goes in whole: the new rail where the v1 rail would go, no v1 rail and no /chrome.js beside it.
+  // The rail goes in whole: the frame's rail where the v1 rail would go, no v1 rail and no /chrome.js beside it.
   const ok = await bridgedPage(t, f.dist);
   assert.deepEqual([ok.host.inserted, ok.chromeLoads], [[], 0]);
   assert.ok(ok.host.attrs.has("data-ok-bridge") && ok.host.classes.has("ok-main"));
@@ -519,7 +519,7 @@ test("the bridge puts the new rail whole or leaves the v1 page as it was, also i
   // The frame does not start after the rail was put (its markup lacks the drawer's button): everything is taken
   // back, also the listener startFrame had already registered, and the caller paints the v1 rail alone.
   const noStart = await bridgedPage(t, f.dist, { missing: ["[data-ok-rail-open]"] });
-  assert.ok(noStart.seen.marked && noStart.seen.listeners >= 2, "falló después de poner el raíl y de registrar listeners");
+  assert.ok(noStart.seen.marked && noStart.seen.listeners >= 2, "it failed after putting the rail and registering listeners");
   assertPutBack(noStart, "arranque");
 
   // The rail cannot be inserted, after pre.js ran: the same.
@@ -531,7 +531,7 @@ test("the bridge puts the new rail whole or leaves the v1 page as it was, also i
   // and the v1 rail is painted alone.
   const noSheet = await bridgedPage(t, f.dist, { failing: "bridge.all.css" });
   assert.deepEqual([noSheet.seen.themeAtFailure, noSheet.seen.marked], ["undefined", false]);
-  assertPutBack(noSheet, "hoja de estilos");
+  assertPutBack(noSheet, "stylesheet");
 });
 
 // With search on, the bridge shows the top bar above the module's content on a wide screen and the content moves
@@ -563,9 +563,9 @@ test("with the search box on the last time, the v1 page is born with the place o
   const block = css.slice(css.indexOf(START));
   const kept = rule(block, ':root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app:not(:has(> .ox-rail)) > .ox-main');
   const held = rule(strip(await text("public/_frame/v1/bridge.css")), ".ox-app.ox-app[data-ok-bridge]:has(.ok-search-box:not([hidden])) > .ox-main");
-  assert.deepEqual(kept, held, "el sitio guardado es el que ocupa la barra");
+  assert.deepEqual(kept, held, "the place kept is the one the bar takes");
   assert.match(kept[1], /padding-top: 3\.5rem;/);
-  assert.equal(block.split("data-ok-search-bar").length, 2, "una sola regla lo lee");
+  assert.equal(block.split("data-ok-search-bar").length, 2, "only one rule reads it");
 
   // The bridge keeps the key: written when the session says search is on, removed when it does not, and then the
   // place this page had kept is given back.
@@ -623,7 +623,7 @@ test("with the mark, the buttons of a card or a guide are the button of the fram
   const rivals = [...pages.matchAll(/(?:^|[{}])\s*([^{}@]+?)\s*\{/g)].flatMap((m) => m[1].split(",")).map((s) => s.trim()).filter((s) => /\.btn\b/.test(s));
   assert.ok(rivals.length >= 4);
   const mine = weight(AT);
-  for (const rival of rivals) { const theirs = weight(rival.replace(/:is\(([^)]*)\)/, (all, list) => list.split(",")[0])); assert.ok(mine[0] > theirs[0], `${rival} pesa ${theirs}`); }
+  for (const rival of rivals) { const theirs = weight(rival.replace(/:is\(([^)]*)\)/, (all, list) => list.split(",")[0])); assert.ok(mine[0] > theirs[0], `${rival} weighs ${theirs}`); }
   // Every token the rules name exists.
   const tokens = await text("public/_frame/v1/tokens.css"), block = mapping.slice(mapping.indexOf(AT), mapping.indexOf("data-ok-search-bar"));
   for (const [, token] of block.matchAll(/var\((--ok-[\w-]+)\)/g)) assert.ok(tokens.includes(`${token}:`), token);

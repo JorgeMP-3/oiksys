@@ -12,8 +12,8 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { marcar } from "../src/marca.mjs";
 import { installationText } from "../src/installation.mjs";
 
-// The content carries the visible name with markers; the default build puts «Nexo» (oiksys#10). The addresses of the
-// installation too (oiksys#612): they are read as the build reads them.
+// The content carries the visible name with markers; the default build puts «Nexo». The addresses of the
+// installation too: they are read as the build reads them.
 const readJson = async name => JSON.parse(installationText(marcar(await readFile(new URL(`../content/${name}`,import.meta.url),"utf8"),"Nexo")));
 const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = JSON.parse(await readFile(new URL("../deploy/example/site.json",import.meta.url),"utf8"));
 const catalog = [...apps, await readJson("incidencias.json"), await readJson("webs.json")];
@@ -27,8 +27,8 @@ test("Architecture: each app has a compact card and a node in both versions; men
     // Compact card: what only this page tells and the link to its complete card in Aplicaciones.
     const card = html.slice(html.indexOf(`id="app-${app.id}"`), html.indexOf("</article>", html.indexOf(`id="app-${app.id}"`)));
     assert.match(card, /^id="app-[a-z-]+" aria-labelledby/, app.id);
-    assert.ok(card.includes(`href="/nexo/aplicaciones/#app-${app.id}"`), `${app.id}: lleva a su ficha`);
-    assert.ok(!card.includes(app.what.replaceAll("&","&amp;")), `${app.id}: la descripción larga vive en Aplicaciones`);
+    assert.ok(card.includes(`href="/nexo/aplicaciones/#app-${app.id}"`), `${app.id}: leads to its sheet`);
+    assert.ok(!card.includes(app.what.replaceAll("&","&amp;")), `${app.id}: the long description lives in Aplicaciones`);
     for (const source of app.data_sources) assert.ok(html.includes(source),`${app.id}: ${source}`);
     for (const method of app.connections) assert.ok(html.includes(method),`${app.id}: ${method}`);
   }

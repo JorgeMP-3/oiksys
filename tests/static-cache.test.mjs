@@ -13,14 +13,14 @@ import { tempDir } from "../test-support/tmp.mjs";
 const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url)));
 const PUBLIC = 'public, max-age=3600, must-revalidate';
 const PRIVATE = 'private, no-store';
-// In the BFF, what is under guias/ belongs to the team (#96): it asks for a session and does not go into shared caches.
+// In the BFF, what is under guias/ belongs to the team: it asks for a session and does not go into shared caches.
 const TEAM = 'private, max-age=3600, must-revalidate';
 const content = '0123456789abcdef';
 const digest = value => createHash('sha256').update(value).digest('hex');
 async function fixture(t, kind, body = content, { branded = false } = {}) {
   const root = await tempDir(t, 'nexo-cache-');
   const dist = join(root, 'dist');
-  // branded: the two outputs of buildAll (oiksys#10); with no plane-mcp, the BFF serves dist/oiksys.
+  // branded: the two outputs of buildAll; with no plane-mcp, the BFF serves dist/oiksys.
   const outputs = branded ? ['oiksys', 'nexo'].map(name => join(dist, name)) : [dist];
   for (const out of outputs) { await mkdir(join(out, 'guias/video'), { recursive: true }); await mkdir(join(out, '_shell/v1'), { recursive: true }); await mkdir(join(out, '_frame/v1/fonts'), { recursive: true }); }
   const files = { 'index.html': 'public page', 'styles.css': body, 'app.js': body,
@@ -45,7 +45,7 @@ async function fixture(t, kind, body = content, { branded = false } = {}) {
 
 // The modules load the scripts of the shell with a fixed URL (oiksys-shell.v1): they are revalidated on each load, so
 // that a new module does not live with the old script. The same for the CSS of the shell.
-for (const kind of ['preview', 'BFF']) test(`${kind}: los scripts del shell se revalidan siempre`, async t => {
+for (const kind of ['preview', 'BFF']) test(`${kind}: the scripts of the shell are always revalidated`, async t => {
   const request = await fixture(t, kind);
   const script = await request('/_shell/v1/marca.js'), etag = script.headers.get('etag');
   assert.equal(script.status, 200); assert.equal(script.headers.get('cache-control'), 'public, no-cache');
@@ -171,7 +171,7 @@ for (const kind of ['preview', 'BFF']) {
     await response.text();
   });
 
-  if (kind === 'BFF') test('BFF: sin sesión, lo de guias/ responde 401 y no se guarda en ninguna caché (#96)', async t => {
+  if (kind === 'BFF') test('BFF: with no session, what is under guias/ answers 401 and is kept in no cache', async t => {
     const request = await fixture(t, kind);
     for (const path of ['/guias/video/x.mp4', '/guias/video/x.vtt', '/guias/videos.json']) {
       const response = await request(path, { anonymous: true });
@@ -179,7 +179,7 @@ for (const kind of ['preview', 'BFF']) {
     }
   });
 
-  if (kind === 'BFF') test('BFF with both visible-name outputs: guides JSON keeps its cache (oiksys#10)', async t => {
+  if (kind === 'BFF') test('BFF with both visible-name outputs: guides JSON keeps its cache', async t => {
     const request = await fixture(t, kind, content, { branded: true });
     for (const path of ['/guias/videos.json', '/guias/video/x.mp4', '/styles.css']) {
       const response = await request(path);

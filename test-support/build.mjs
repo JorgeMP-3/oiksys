@@ -26,7 +26,7 @@ export async function installationWithRecordings(directory) {
     await cp(join(recording, "recording.mp4"), join(videos, `${video}.mp4`));
     await writeFile(join(videos, `${video}.vtt`), TRACK);
     for (const name of [video, `${video}-mini`]) {
-      const files = video === "nexo" ? NOMBRES.map((marca) => `${name}.${carpeta(marca)}.webp`) : [`${name}.webp`];
+      const files = video === "nexo" ? NOMBRES.map((brand) => `${name}.${carpeta(brand)}.webp`) : [`${name}.webp`];
       for (const file of files) await writeFile(join(videos, file), posterOf(file));
     }
   }

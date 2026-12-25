@@ -20,7 +20,7 @@ function page({ until = "2026-11-23", stored = {}, broken = false } = {}) {
 }
 const ANA = { id: "7f3c" }, LUIS = { id: "a901" };
 
-test("la línea se enseña hasta su día, y a quien la cierra no le vuelve", () => {
+test("the line is shown until its day, and to whoever closes it it does not come back", () => {
   // Through the last day, in the browser's own time; the day after, never again.
   assert.equal(stillNew("2026-11-23", at("2026-11-16T09:00:00")), true);
   assert.equal(stillNew("2026-11-23", at("2026-11-23T23:59:59")), true);
@@ -56,7 +56,7 @@ test("la línea se enseña hasta su día, y a quien la cierra no le vuelve", () 
   assert.deepEqual([bare.line.hidden, bare.main.focused], [true, 1]);
 });
 
-test("Inicio lleva la línea solo donde la instalación dice hasta qué día, oculta y antes del aviso del rol", async () => {
+test("Inicio carries the line only where the installation says until which day, hidden and before the notice of the role", async () => {
   const example = JSON.parse(await read("deploy/example/site.json"));
   // The example installation has always had this interface: no day, so no line.
   assert.equal(installation(example).newInterfaceUntil, "");

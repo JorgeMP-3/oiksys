@@ -1,8 +1,7 @@
-// Administración on the phone (#487): the tabs of the panel are the frame's (.ok-tabs), on one line that scrolls with
-// its thin bar, at 390 and 768, in light and dark; in Personas, the table scrolls in its box with the name fixed. Since
-// oiksys-app#1287 the page is «A page of a module» of the frame: the built shell serves /_frame/v1/, and the edge mark
-// that chrome.js of the v1 shell put on the tab list is gone with it. The module comes from modulos/equipo/web, as
-// behind the proxy. An administrator's session and synthetic APIs.
+// Administración on the phone: the tabs of the panel are the frame's (.ok-tabs), on one line that scrolls with
+// its thin bar, at 390 and 768, in light and dark; in Personas, the table scrolls in its box with the name fixed.
+// The page is «A page of a module» of the frame: the built shell serves /_frame/v1/. The module comes from
+// modulos/equipo/web, as behind the proxy. An administrator's session and synthetic APIs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -20,11 +19,11 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; cha
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, ME = id(1);
 const user = { id: ME, display_name: "Marta Gil", role: "admin", is_owner: true, is_guest: false, can_manage_roles: true, projects: [] };
 // Long names and mismatches: at 390 the table of Personas does not fit and «Desajuste» is out of view.
-const nombres = ["Marta Gil", "Sergio Navarro Fernández", "Paula Ferrer de la Torre", "Inmaculada Concepción Ruiz", "Bea Martín"];
-const oiksys = nombres.slice(0, 4).map((name, i) => ({ id: id(i + 1), display_name: name }));
+const names = ["Marta Gil", "Sergio Navarro Fernández", "Paula Ferrer de la Torre", "Inmaculada Concepción Ruiz", "Bea Martín"];
+const oiksys = names.slice(0, 4).map((name, i) => ({ id: id(i + 1), display_name: name }));
 const plane = [
-  ...nombres.slice(0, 2).map((name, i) => ({ id: id(i + 1), display_name: name, role: i ? "member" : "admin", active: true })),
-  { id: id(3), display_name: nombres[2], role: "member", active: false }, { id: id(5), display_name: nombres[4], role: "member", active: true }];
+  ...names.slice(0, 2).map((name, i) => ({ id: id(i + 1), display_name: name, role: i ? "member" : "admin", active: true })),
+  { id: id(3), display_name: names[2], role: "member", active: false }, { id: id(5), display_name: names[4], role: "member", active: true }];
 const API = {
   "/api/admin/people": { schema_version: "oiksys.people.v1", users: oiksys },
   "/api/equipo/v1/personas": { schema_version: "oiksys-team.personas.v1", include_clients: false, plane: { people: plane } },
@@ -94,29 +93,29 @@ test("Invitations: inviting saves name, address and role and shows the pending s
 
 // The list of tabs: if it does not fit, it scrolls; the chosen one is seen whole.
 const tabState = page => page.locator("[data-adm-tabs]").evaluate(list => {
-  const box = list.getBoundingClientRect(), sel = list.querySelector('[aria-selected="true"]').getBoundingClientRect();
+  const box = list.getBoundingClientRect(), chosen = list.querySelector('[aria-selected="true"]').getBoundingClientRect();
   return { ox: list.matches(".ok-tabs") && [...list.children].every(c => c.matches("button.ok-tab[role=tab]")), count: list.children.length,
     overflows: list.scrollWidth > list.clientWidth + 1,
-    selectedInView: sel.left >= box.left - 0.5 && sel.right <= box.right + 0.5, overflowX: getComputedStyle(list).overflowX };
+    selectedInView: chosen.left >= box.left - 0.5 && chosen.right <= box.right + 0.5, overflowX: getComputedStyle(list).overflowX };
 });
 
-test("Administración on the phone (#487): the 9 tabs on one line that scrolls, in Personas and Permisos, at 390 and 768, light and dark", { skip: !browserModule, timeout: 300_000 }, async t => {
+test("Administración on the phone: the 9 tabs on one line that scrolls, in Personas and Permisos, at 390 and 768, light and dark", { skip: !browserModule, timeout: 300_000 }, async t => {
   const open = await setup(t);
   for (const [width, height] of [[390, 844], [768, 1024]]) for (const theme of ["light", "dark"]) for (const [vista, path, ready] of [
     ["Personas", "/equipo/", "[data-people-table]:not([hidden])"], ["Permisos", "/equipo/#permisos", ".adm-perm-grid"]]) {
     const at = `${vista} ${width} ${theme}`, { page, errors } = await open(path, { width, height, theme });
     await page.locator(ready).waitFor();
     await page.waitForTimeout(300);
-    assert.equal(await page.getByRole("tab", { selected: true }).textContent(), vista, `${at}: pestaña elegida`);
+    assert.equal(await page.getByRole("tab", { selected: true }).textContent(), vista, `${at}: chosen tab`);
     const m = await page.evaluate(medirDesborde);
-    assert.ok(m.scrollW <= width, `${at}: la página mide ${m.scrollW}px de ancho`);
-    assert.deepEqual(m.fuera, [], `${at}: se sale por la derecha`);
-    assert.deepEqual(m.partidas, [], `${at}: pestañas en varias líneas`);
+    assert.ok(m.scrollW <= width, `${at}: the page measures ${m.scrollW}px of width`);
+    assert.deepEqual(m.fuera, [], `${at}: it goes out on the right`);
+    assert.deepEqual(m.partidas, [], `${at}: tabs on several lines`);
     const s = await tabState(page);
-    assert.ok(s.ox, `${at}: .ok-tabs con botones .ok-tab de role=tab`); assert.equal(s.count, 9, at);
-    assert.equal(s.overflowX, "auto", `${at}: la lista se desplaza`);
-    if (width === 390) assert.ok(s.overflows, `${at}: a 390 no caben y se desplazan`);
-    assert.ok(s.selectedInView, `${at}: la pestaña elegida, entera a la vista`);
+    assert.ok(s.ox, `${at}: .ok-tabs with .ok-tab buttons of role=tab`); assert.equal(s.count, 9, at);
+    assert.equal(s.overflowX, "auto", `${at}: the list scrolls`);
+    if (width === 390) assert.ok(s.overflows, `${at}: at 390 they do not fit and scroll`);
+    assert.ok(s.selectedInView, `${at}: the chosen tab, whole in view`);
     if (vista === "Personas" && width === 390) {
       // The table scrolls inside its box; on taking it to the end, «Desajuste» is seen and the name stays fixed.
       const wrap = page.locator("[data-people-table]");
@@ -127,17 +126,17 @@ test("Administración on the phone (#487): the 9 tabs on one line that scrolls, 
         const cs = getComputedStyle(w), ring = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ok-focus-w"));
         return { before, scrolled: w.scrollLeft > 0, lastIn: last.right <= box.right + 0.5, nameLeft: name.left - box.left,
           gutter: parseFloat(cs.paddingLeft), ring }; });
-      assert.ok(t1.before && t1.scrolled, `${at}: la tabla se desplaza en su caja`);
-      assert.ok(t1.lastIn, `${at}: «Desajuste» a la vista al final`);
-      assert.ok(t1.ring > 0 && Math.abs(t1.gutter - (t1.ring + 2)) <= 0.5, `${at}: el margen de la caja es el del anillo de foco (${t1.gutter} px, anillo ${t1.ring} px)`);
-      assert.ok(Math.abs(t1.nameLeft - t1.gutter) <= 2, `${at}: el nombre se queda fijo a la izquierda, tras el margen del anillo (${t1.nameLeft} de ${t1.gutter})`);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${at}: la página no se desplaza`);
+      assert.ok(t1.before && t1.scrolled, `${at}: the table scrolls in its box`);
+      assert.ok(t1.lastIn, `${at}: «Desajuste» in view at the end`);
+      assert.ok(t1.ring > 0 && Math.abs(t1.gutter - (t1.ring + 2)) <= 0.5, `${at}: the margin of the box is that of the focus ring (${t1.gutter} px, ring ${t1.ring} px)`);
+      assert.ok(Math.abs(t1.nameLeft - t1.gutter) <= 2, `${at}: the name stays fixed on the left, after the margin of the ring (${t1.nameLeft} de ${t1.gutter})`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${at}: the page does not scroll`);
     }
     assert.deepEqual(errors, [], at); await page.close();
   }
 });
 
-test("Administración 390 (#487): with the keyboard, arrows, Home and End change tab, with visible focus and the tab in view", { skip: !browserModule, timeout: 120_000 }, async t => {
+test("Administración 390: with the keyboard, arrows, Home and End change tab, with visible focus and the tab in view", { skip: !browserModule, timeout: 120_000 }, async t => {
   const open = await setup(t);
   const { page, errors } = await open("/equipo/", { width: 390, height: 844 });
   await page.locator("[data-people-table]:not([hidden])").waitFor();
@@ -145,15 +144,15 @@ test("Administración 390 (#487): with the keyboard, arrows, Home and End change
     return { label: a.textContent, selected: a.getAttribute("aria-selected"), visible: a.matches(":focus-visible"), outline: `${cs.outlineStyle} ${cs.outlineWidth}`, hash: location.hash }; });
   // The ring is the frame's: its width is the token's (--ok-focus-w), read from the page instead of written here.
   const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ok-focus-w").trim());
-  assert.match(ring, /^[2-9]px$/, `el marco da el ancho del foco, de 2 px o más (${ring})`);
+  assert.match(ring, /^[2-9]px$/, `the frame gives the width of the focus, 2 px or more (${ring})`);
   await page.keyboard.press("Tab");
   for (let i = 0; i < 20 && (await focus()).label !== "Personas"; i++) await page.keyboard.press("Tab");
-  assert.deepEqual(await focus(), { label: "Personas", selected: "true", visible: true, outline: `solid ${ring}`, hash: "" }, "se llega a la pestaña con Tab");
+  assert.deepEqual(await focus(), { label: "Personas", selected: "true", visible: true, outline: `solid ${ring}`, hash: "" }, "the tab is reached with Tab");
   for (const [key, label, hash] of [["End", "Registro", "#registro"], ["Home", "Personas", "#personas"], ["ArrowLeft", "Registro", "#registro"], ["ArrowLeft", "Permisos", "#permisos"], ["ArrowRight", "Registro", "#registro"]]) {
     await page.keyboard.press(key);
     assert.deepEqual(await focus(), { label, selected: "true", visible: true, outline: `solid ${ring}`, hash }, key);
-    assert.ok((await tabState(page)).selectedInView, `${key}: «${label}» entera a la vista`);
-    assert.equal(await page.locator(`#panel-${hash.slice(1)}, [aria-labelledby="tab-${hash.slice(1)}"]`).first().isVisible(), true, `${key}: su panel`);
+    assert.ok((await tabState(page)).selectedInView, `${key}: «${label}» whole in view`);
+    assert.equal(await page.locator(`#panel-${hash.slice(1)}, [aria-labelledby="tab-${hash.slice(1)}"]`).first().isVisible(), true, `${key}: its panel`);
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []); await page.close();
@@ -161,7 +160,7 @@ test("Administración 390 (#487): with the keyboard, arrows, Home and End change
   // On opening the last one by the URL, the list is already scrolled to it (what comes before stays on the left).
   const deep = await open("/equipo/#registro", { width: 390, height: 844 });
   await deep.page.locator(".adm-audit").waitFor(); await deep.page.waitForTimeout(300);
-  assert.ok((await tabState(deep.page)).selectedInView, "#registro: a la vista al cargar");
-  assert.ok(await deep.page.locator("[data-adm-tabs]").evaluate(l => l.scrollLeft > 0), "#registro: la lista, desplazada hasta ella");
+  assert.ok((await tabState(deep.page)).selectedInView, "#registro: in view on loading");
+  assert.ok(await deep.page.locator("[data-adm-tabs]").evaluate(l => l.scrollLeft > 0), "#registro: the list, scrolled to it");
   assert.deepEqual(deep.errors, []); await deep.page.close();
 });

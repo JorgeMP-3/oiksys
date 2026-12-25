@@ -1,5 +1,5 @@
 // The frame as the default one (oiksys-frame.v1, «When the frame is the default»): once the usual addresses lead
-// to the new frame the session says `frame_default: true`, and nothing in the frame points at «el de siempre».
+// to the frame the session says `frame_default: true`, and nothing in the frame points at «el de siempre».
 import assert from "node:assert/strict";
 import { cp } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -15,7 +15,7 @@ test("what speaks of the usual one comes out hidden in the markup: no flash in t
   const site = { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup = "<svg></svg>";
   const { top } = frameChrome({ site, lockup, back: "/noticias/" });
   assert.match(top, /<p class="ok-meta ok-top-grow" data-ok-old hidden>[^<]*<a class="ok-link" data-ok-back href="\/noticias\/">Volver al de siempre<\/a><\/p>/);
-  // The person is in the bar too (#850): a link to Mi perfil that says so to a screen reader, at the end of its row, on
+  // The person is in the bar too: a link to Mi perfil that says so to a screen reader, at the end of its row, on
   // the frame's pages and on a module's (frame.json has the same bar). Only the preview line, a row of its own, follows.
   for (const bar of [top, frameChrome({ site, lockup }).top]) {
     assert.match(bar, /<a class="ok-top-me" href="\/next\/perfil\/" title="Mi perfil" data-ok-top-me><span class="ok-avatar" aria-hidden="true" data-ok-top-initials><\/span><span class="ok-sr">Mi perfil<\/span><\/a>\n(?:<p class="ok-meta ok-top-grow" data-ok-old hidden>.*<\/p>)?\n<\/div>$/);
@@ -57,7 +57,7 @@ test("with frame_default in the session nothing that leads to the usual one is s
     assert.deepEqual(person(page), ["AM", "AM", "page", "page"]);
   }
   const hidden = (page) => page.old.map((node) => node.hidden);
-  // Only `true` is the signal: absent, false or anything else leaves the preview as it is today.
+  // Only `true` is the signal: absent, false or anything else leaves the preview.
   for (const session of [{}, { frame_default: false }, { frame_default: "true" }, { frame_default: 1 }, { capabilities: { frame_default: true } }]) {
     assert.deepEqual(hidden(await started(session)), [false, false], JSON.stringify(session));
   }
@@ -70,7 +70,7 @@ test("with frame_default in the session nothing that leads to the usual one is s
   assert.deepEqual(await rows({ views: true }), [true, false]);
   assert.deepEqual(await rows({ search: true, views: true, frame_default: true }), [false, false]);
   assert.deepEqual(await rows({ search: "true", views: 1 }), [true, true]);
-  // The menu that cannot be read: the retry always, and the way to today's Inicio only while that page is there.
+  // The menu that cannot be read: the retry always, and the way to the v1 Inicio only while that page is there.
   const menuDown = async (session) => {
     const [state] = (await started(session, { rolesDown: true })).parts.get("[data-ok-menu]").children;
     return state.children.map((child) => [child.tagName, child.textContent, child.getAttribute("href")]);

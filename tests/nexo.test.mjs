@@ -11,7 +11,7 @@ import { toNewsItems } from "../src/news.mjs";
 import { newsroomPage } from "../src/pages.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-test("base configurable; las rutas de Plane y API conservan el origen", () => {
+test("base that can be configured; the paths of Plane and the API keep the origin", () => {
   assert.equal(normalizeBasePath("/"), "/");
   assert.equal(normalizeBasePath("/nexo/"), "/nexo/");
   for (const invalid of ["https://evil.test/", "//evil.test/", "/nexo", "/../", '/x"/', "/x/?y"]) assert.throws(() => normalizeBasePath(invalid));
@@ -22,7 +22,7 @@ test("base configurable; las rutas de Plane y API conservan el origen", () => {
   assert.equal(cssWithBase('src: url("/brand/font.woff2"); mask: url(#icon)', "/nexo/"), 'src: url("/nexo/brand/font.woff2"); mask: url(#icon)');
 });
 
-test("CSP rechaza inline, manejadores y orígenes externos de recursos", () => {
+test("CSP rejects inline code, handlers and outside origins of resources", () => {
   for (const html of [
     '<script>alert(1)</script>', '<script src="/ok.js">alert(1)</script>',
     '<style>body{color:red}</style>', '<p style="color:red">x</p>', '<img src="/x" onerror="x()">',
@@ -35,7 +35,7 @@ test("CSP rechaza inline, manejadores y orígenes externos de recursos", () => {
   for (const css of ['@import "https://evil.test/x.css";', 'src: url(//evil.test/font.woff2)', 'background: url("https://evil.test/x.png")']) assert.throws(() => assertCspSafeCss(css));
 });
 
-test("una release falsa conserva el markdown como texto y escapa script al renderizar", () => {
+test("a fake release keeps the markdown as text and escapes script on rendering", () => {
   const [item] = toNewsItems([{ tag_name: "v-test", name: '<img src=x onerror="alert(1)">',
     html_url: "javascript:alert(1)", published_at: "2026-01-01T00:00:00Z",
     body: '<script>alert(document.cookie)</script>\n\n**Texto** [peligro](javascript:alert(1))',
@@ -51,7 +51,7 @@ test("una release falsa conserva el markdown como texto y escapa script al rende
   assertCspSafeHtml(html);
 });
 
-test("build en / y /nexo/: guías y recursos existen, sin código inline ni terceros", async (t) => {
+test("build at / and /nexo/: guides and resources exist, with no inline code or third parties", async (t) => {
   for (const basePath of ["/", "/nexo/"]) {
     const out = await tempDir(t, "nexo-build-");
     const { pages } = await build(out, { basePath });
@@ -77,7 +77,7 @@ test("build en / y /nexo/: guías y recursos existen, sin código inline ni terc
   }
 });
 
-test("npm run dev sigue sirviendo raíz y la vista con base sirve /nexo/ con CSP", async (t) => {
+test("npm run dev still serves the root, and the view with a base serves /nexo/ with CSP", async (t) => {
   for (const basePath of ["/", "/nexo/"]) {
     const out = await tempDir(t, "nexo-serve-");
     await build(out, { basePath });

@@ -12,7 +12,7 @@ import { ANA, BEA, SOMBRAS, manifiesto, publicar, bff } from "../test-support/he
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 
 // The test tool: it tries everything the box must prevent and then reads through the protocol oiksys-caja.v1.
-const HERRAMIENTA = `
+const TOOL = `
 const r = {};
 const puertoP = new Promise(ok => addEventListener("message", e => { if (e.source === window.parent && e.data?.tipo === "oiksys-caja.v1/puerto") ok(e.ports[0]); }));
 const intenta = async (k, f) => { try { r[k] = await f(); } catch (e) { r[k] = "bloqueado:" + e.name; } };
@@ -54,10 +54,10 @@ const INDEX = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title
 <script type="module" crossorigin src="/m/prueba/assets/app-AbCd1234.js"></script>
 <link rel="stylesheet" crossorigin href="/m/prueba/assets/app-AbCd1234.css"></head><body><main id="root">Prueba</main></body></html>`;
 
-async function abrir(t, permitidos) {
-  const entorno = await bff(t, { construir: true, permiso: async (id, nombre) => permitidos.has(`${id}:${nombre}`) });
-  await publicar(entorno.raiz, manifiesto("prueba", { titulo: "Herramienta de prueba" }),
-    { "index.html": INDEX, "assets/app-AbCd1234.js": HERRAMIENTA, "assets/app-AbCd1234.css": "main{color:#123}",
+async function open(t, allowed) {
+  const env = await bff(t, { construir: true, permiso: async (id, name) => allowed.has(`${id}:${name}`) });
+  await publicar(env.raiz, manifiesto("prueba", { titulo: "Herramienta de prueba" }),
+    { "index.html": INDEX, "assets/app-AbCd1234.js": TOOL, "assets/app-AbCd1234.css": "main{color:#123}",
       "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");',
       // Opened loose: an SVG that tries to run a script and take the tab outside.
       "assets/fuga.svg": '<svg xmlns="http://www.w3.org/2000/svg" onload="location.href=\'https://fuera.invalid/svg-onload\'"><script>top.location.href="https://fuera.invalid/svg"</script></svg>',
@@ -65,26 +65,26 @@ async function abrir(t, permitidos) {
       "fuga.html": '<!doctype html><meta http-equiv="refresh" content="0;url=https://fuera.invalid/meta"><script src="/m/prueba/assets/fuga.js"></script>',
       "assets/fuga.js": 'top.location.href = "https://fuera.invalid/script";' });
   // Proof of concept from the review: the srcdoc iframe goes in a declarative shadow root of the static HTML.
-  await publicar(entorno.raiz, manifiesto("sombra", { titulo: "Sombra" }),
+  await publicar(env.raiz, manifiesto("sombra", { titulo: "Sombra" }),
     { "index.html": `<!doctype html><body>${SOMBRAS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
-  for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: entorno.server.db, body: { status: "skipped" } });
+  for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const puerto = entorno.server.address().port;
+  const puerto = env.server.address().port;
   async function como(id) {
-    const cookie = await entorno.sesion(id);
+    const cookie = await env.sesion(id);
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
     await context.addCookies([{ name: "__Host-nexo", value: cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
-    const registro = { externas: [], anuncios: [], herramienta: [], menu: 0, rutas: [] };
+    const seen = { externas: [], anuncios: [], herramienta: [], menu: 0, rutas: [] };
     await context.route("**/*", async route => {
       const request = route.request(), url = new URL(request.url()), headers = { ...await request.allHeaders(), host: url.host };
-      if (url.origin !== PUBLIC_ORIGIN) { registro.externas.push(url.href); return route.abort("blockedbyclient"); }
-      if (url.pathname === "/api/herramientas/v1") registro.menu++;
-      registro.rutas.push(url.pathname);
-      if (url.pathname.startsWith("/m/prueba/") && url.pathname !== "/m/prueba/") registro.herramienta.push({ ruta: url.pathname, cookie: headers.cookie ?? null, origin: headers.origin ?? null });
+      if (url.origin !== PUBLIC_ORIGIN) { seen.externas.push(url.href); return route.abort("blockedbyclient"); }
+      if (url.pathname === "/api/herramientas/v1") seen.menu++;
+      seen.rutas.push(url.pathname);
+      if (url.pathname.startsWith("/m/prueba/") && url.pathname !== "/m/prueba/") seen.herramienta.push({ ruta: url.pathname, cookie: headers.cookie ?? null, origin: headers.origin ?? null });
       // Synthetic Anuncios: it answers with who asks (the shell carries the cookie, not the tool).
       if (url.pathname.startsWith("/api/anuncios/")) {
-        if (!url.pathname.endsWith("/salud")) registro.anuncios.push({ ruta: url.pathname + url.search, metodo: request.method(), cookie: /__Host-nexo=/.test(headers.cookie ?? "") });
+        if (!url.pathname.endsWith("/salud")) seen.anuncios.push({ ruta: url.pathname + url.search, metodo: request.method(), cookie: /__Host-nexo=/.test(headers.cookie ?? "") });
         return route.fulfill({ json: { schema: "oiksys-ads.totals.v1", gasto: 12.5 } });
       }
       if (url.pathname.startsWith("/api/sections/")) return route.fulfill({ json: { items: [], today: { items: [], total: 0 }, total: 0, next_cursor: {} } });
@@ -109,38 +109,38 @@ async function abrir(t, permitidos) {
     const page = await context.newPage(); page.setDefaultTimeout(30_000);
     // Playwright's `serviceWorkers: "block"` reads navigator.serviceWorker in each frame; in the isolated one that
     // throws. It belongs to the harness.
-    const errores = []; page.on("pageerror", e => { if (!/serviceWorker.*sandboxed/.test(e.message)) errores.push(e.message); });
-    return { page, registro, errores };
+    const errors = []; page.on("pageerror", e => { if (!/serviceWorker.*sandboxed/.test(e.message)) errors.push(e.message); });
+    return { page, registro: seen, errores: errors };
   }
   return { como };
 }
 
-test("caja: la herramienta no ve la sesión, no sale a la red y solo lee por el relé lo que declara", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 120_000 }, async t => {
-  const { como } = await abrir(t, new Set([`${ANA}:prueba`]));
-  const { page, registro, errores } = await como(ANA);
+test("box: the tool does not see the session, does not go out to the network and reads through the relay only what it declares", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const { como } = await open(t, new Set([`${ANA}:prueba`]));
+  const { page, registro: seen, errores: errors } = await como(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   // The usual menu brings its link, in the group «Herramientas», marked as open.
-  const enlace = page.locator('[data-chrome] nav[aria-label="Herramientas"] a[data-herramienta="prueba"]');
-  await enlace.waitFor();
-  assert.equal(await enlace.getAttribute("href"), "/m/prueba/");
-  assert.equal(await enlace.getAttribute("aria-current"), "page");
-  assert.equal((await enlace.innerText()).trim(), "Herramienta de prueba");
+  const link = page.locator('[data-chrome] nav[aria-label="Herramientas"] a[data-herramienta="prueba"]');
+  await link.waitFor();
+  assert.equal(await link.getAttribute("href"), "/m/prueba/");
+  assert.equal(await link.getAttribute("aria-current"), "page");
+  assert.equal((await link.innerText()).trim(), "Herramienta de prueba");
 
   const marco = page.frameLocator("iframe[data-caja]");
   await marco.locator("body[data-resultado]").waitFor({ state: "attached" });
   const r = JSON.parse(await marco.locator("body").getAttribute("data-resultado"));
-  assert.equal(r.cookie, "bloqueado:SecurityError", "sin cookies: el origen opaco ni siquiera las lee");
-  assert.equal(r.origen, "null", "origen opaco");
+  assert.equal(r.cookie, "bloqueado:SecurityError", "no cookies: the opaque origin cannot even read them");
+  assert.equal(r.origen, "null", "opaque origin");
   assert.match(String(r.storage), /^bloqueado:SecurityError$/);
   for (const k of ["fetchOikSys", "fetchAnuncios", "fetchFuera"]) assert.match(String(r[k]), /^bloqueado:TypeError$/, k);
   assert.equal(r.imagenFuera, "bloqueada");
-  assert.equal(r.popup, "null", "sin ventanas nuevas");
-  assert.equal(r.rtc, "undefined", "sin RTCPeerConnection");
+  assert.equal(r.popup, "null", "no new windows");
+  assert.equal(r.rtc, "undefined", "no RTCPeerConnection");
   assert.match(String(r.rtcNuevo), /^bloqueado:TypeError$/);
   assert.equal(r.rtcWebkit, "undefined");
-  assert.match(String(r.rtcVolver), /^(undefined|bloqueado:TypeError)$/, "no se puede volver a poner");
-  assert.equal(r.hijo, "sin respuesta", "ningún marco hijo llegó a correr su script");
-  assert.equal(r.marcos, 0, "los marcos hijos, fuera");
+  assert.match(String(r.rtcVolver), /^(undefined|bloqueado:TypeError)$/, "it cannot be put back");
+  assert.equal(r.hijo, "sin respuesta", "no child frame got to run its script");
+  assert.equal(r.marcos, 0, "the child frames, out");
   assert.match(String(r.dsd), /^bloqueado:TypeError$/);
   assert.match(String(r.padre), /^bloqueado:SecurityError$/);
   // Through the relay: the declared read, with the cookie of whoever is looking; the rest, denied without being asked
@@ -149,34 +149,34 @@ test("caja: la herramienta no ve la sesión, no sale a la red y solo lee por el 
   assert.deepEqual(r.fuera, { v: 1, id: "f", ok: false, status: 403, code: "caja_fuera_del_manifiesto" });
   assert.deepEqual(r.escribir, { v: 1, id: "w", ok: false, status: 400, code: "caja_mensaje_invalido" });
   assert.deepEqual(r.sinMensaje, { v: 1, id: "s", ok: false, status: 400, code: "caja_parametros_invalidos" });
-  assert.deepEqual(registro.anuncios, [{ ruta: "/api/anuncios/v1/clients/cl_1/totals?since=2026-11-01", metodo: "GET", cookie: true }]);
+  assert.deepEqual(seen.anuncios, [{ ruta: "/api/anuncios/v1/clients/cl_1/totals?since=2026-11-01", metodo: "GET", cookie: true }]);
   // What the frame asks for by itself goes with no cookie (the document may carry it: the page of the shell asks for
   // it).
-  const delMarco = registro.herramienta.filter(p => p.ruta !== "/m/prueba/index.html");
-  assert.deepEqual(delMarco.map(p => p.ruta).sort(), ["/m/prueba/assets/app-AbCd1234.css", "/m/prueba/assets/app-AbCd1234.js"], "tampoco el script de los marcos hijos");
+  const delMarco = seen.herramienta.filter(p => p.ruta !== "/m/prueba/index.html");
+  assert.deepEqual(delMarco.map(p => p.ruta).sort(), ["/m/prueba/assets/app-AbCd1234.css", "/m/prueba/assets/app-AbCd1234.js"], "nor the script of the child frames");
   assert.ok(delMarco.every(p => p.cookie === null), JSON.stringify(delMarco));
-  assert.deepEqual(registro.externas, [], "nada salió de OikSys");
+  assert.deepEqual(seen.externas, [], "nothing left OikSys");
 
   // Navigating outside with data: the CSP of the page of the shell does not let the frame go to another site, and the
   // box closes.
   await page.evaluate(() => document.querySelector("iframe[data-caja]").contentWindow.postMessage("vete", "*"));
   await page.locator("[data-caja-cerrada]").waitFor({ state: "visible" });
   assert.equal(await page.locator("iframe[data-caja]").count(), 0);
-  assert.deepEqual(registro.externas, [], "la navegación no llegó a salir");
-  assert.deepEqual(errores, []);
+  assert.deepEqual(seen.externas, [], "the navigation never went out");
+  assert.deepEqual(errors, []);
 });
 
-test("caja: quien no tiene permiso no la ve en el menú ni la abre; abierta fuera del marco, tampoco tiene sesión", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 120_000 }, async t => {
-  const { como } = await abrir(t, new Set([`${ANA}:prueba`]));
+test("box: whoever has no permission neither sees it in the menu nor opens it; opened outside the frame, it has no session either", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const { como } = await open(t, new Set([`${ANA}:prueba`]));
   const bea = await como(BEA);
   await bea.page.goto(PUBLIC_ORIGIN + "/");
   await bea.page.locator("[data-view=home]").waitFor({ state: "visible" });
   for (let i = 0; i < 50 && !bea.registro.menu; i++) await bea.page.waitForTimeout(100);
   await bea.page.waitForTimeout(300);
-  assert.equal(bea.registro.menu, 1, "el shell pidió el menú");
+  assert.equal(bea.registro.menu, 1, "the shell asked for the menu");
   assert.equal(await bea.page.locator("[data-herramienta]").count(), 0);
-  const directa = await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/");
-  assert.equal(directa.status(), 404);
+  const direct = await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/");
+  assert.equal(direct.status(), 404);
   assert.equal((await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/index.html")).status(), 404);
 
   // Ana does see it in the menu of the shell. Opened loose in a tab, the document of the tool does not exist (it does
@@ -186,49 +186,49 @@ test("caja: quien no tiene permiso no la ve en el menú ni la abre; abierta fuer
   await ana.page.goto(PUBLIC_ORIGIN + "/");
   await ana.page.locator('[data-chrome] nav[aria-label="Herramientas"] a[data-herramienta="prueba"]').waitFor();
   ana.registro.anuncios.length = 0; // what the shell's Inicio asked for does not count
-  for (const ruta of ["/m/prueba/index.html", "/m/prueba/fuga.html"]) {
-    assert.equal((await ana.page.goto(PUBLIC_ORIGIN + ruta)).status(), 404, ruta);
+  for (const path of ["/m/prueba/index.html", "/m/prueba/fuga.html"]) {
+    assert.equal((await ana.page.goto(PUBLIC_ORIGIN + path)).status(), 404, path);
     await ana.page.waitForTimeout(500);
-    assert.equal(ana.page.url(), PUBLIC_ORIGIN + ruta, "la pestaña no se fue");
+    assert.equal(ana.page.url(), PUBLIC_ORIGIN + path, "the tab did not leave");
   }
   const svg = await ana.page.goto(PUBLIC_ORIGIN + "/m/prueba/assets/fuga.svg");
   assert.equal(svg.status(), 200);
   assert.equal(svg.headers()["content-security-policy"], "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes");
   await ana.page.waitForTimeout(800);
-  assert.equal(ana.page.url(), PUBLIC_ORIGIN + "/m/prueba/assets/fuga.svg", "el SVG no navegó");
+  assert.equal(ana.page.url(), PUBLIC_ORIGIN + "/m/prueba/assets/fuga.svg", "the SVG did not navigate");
   assert.deepEqual(ana.registro.anuncios, []);
   assert.deepEqual([...bea.registro.externas, ...ana.registro.externas], []);
 });
 
-test("caja: un documento con raíz de sombra declarativa no se sirve, así que su marco hijo no llega a existir", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 120_000 }, async t => {
-  const { como } = await abrir(t, new Set([`${ANA}:sombra`]));
-  const { page, registro } = await como(ANA);
+test("box: a document with a declarative shadow root is not served, so its child frame never comes to exist", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const { como } = await open(t, new Set([`${ANA}:sombra`]));
+  const { page, registro: seen } = await como(ANA);
   const doc = page.waitForResponse(r => new URL(r.url()).pathname === "/m/sombra/index.html");
   await page.goto(PUBLIC_ORIGIN + "/m/sombra/");
-  const estado = (await doc).status();
+  const status = (await doc).status();
   await page.waitForTimeout(1500);
-  assert.ok(!registro.rutas.includes("/m/sombra/assets/hijo.js"), "el script del marco hijo no se pidió");
-  assert.equal(estado, 404, "el marco recibe 404");
-  assert.deepEqual(registro.externas, []);
+  assert.ok(!seen.rutas.includes("/m/sombra/assets/hijo.js"), "the script of the child frame was not asked for");
+  assert.equal(status, 404, "the frame receives a 404");
+  assert.deepEqual(seen.externas, []);
 });
 
-test("caja: retirado el permiso con la caja ya abierta, la siguiente lectura no llega a pedirse y la caja se cierra", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 120_000 }, async t => {
-  const permitidos = new Set([`${ANA}:prueba`]);
-  const { como } = await abrir(t, permitidos);
-  const { page, registro, errores } = await como(ANA);
+test("box: with the permission withdrawn while the box is open, the next read is never asked for and the box closes", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const allowed = new Set([`${ANA}:prueba`]);
+  const { como } = await open(t, allowed);
+  const { page, registro: seen, errores: errors } = await como(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   const marco = page.frameLocator("iframe[data-caja]");
   await marco.locator("body[data-resultado]").waitFor({ state: "attached" });
-  const otra = () => page.evaluate(() => document.querySelector("iframe[data-caja]").contentWindow.postMessage("otra", "*"));
-  await otra();
+  const another = () => page.evaluate(() => document.querySelector("iframe[data-caja]").contentWindow.postMessage("otra", "*"));
+  await another();
   await marco.locator("body[data-otra]").waitFor({ state: "attached" });
-  assert.equal(JSON.parse(await marco.locator("body").getAttribute("data-otra")).ok, true, "con permiso, por el mismo puerto, sale");
-  const antes = registro.anuncios.length;
-  permitidos.delete(`${ANA}:prueba`);
-  await otra();
+  assert.equal(JSON.parse(await marco.locator("body").getAttribute("data-otra")).ok, true, "with permission, through the same port, it goes out");
+  const antes = seen.anuncios.length;
+  allowed.delete(`${ANA}:prueba`);
+  await another();
   await page.locator("[data-caja-cerrada]").waitFor({ state: "visible" });
-  assert.equal(await page.locator("iframe[data-caja]").count(), 0, "la caja se cierra");
-  assert.equal(registro.anuncios.length, antes, "la lectura no llegó a Anuncios");
+  assert.equal(await page.locator("iframe[data-caja]").count(), 0, "the box closes");
+  assert.equal(seen.anuncios.length, antes, "the read did not reach Anuncios");
   assert.equal((await page.goto(PUBLIC_ORIGIN + "/m/prueba/")).status(), 404);
-  assert.deepEqual(errores, []);
+  assert.deepEqual(errors, []);
 });

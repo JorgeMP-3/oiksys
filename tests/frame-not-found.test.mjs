@@ -1,5 +1,5 @@
 // «No encontrado»: what the BFF answers to a navigation that leads nowhere is a page in the frame's look, with the
-// way back to Inicio; a script, a stylesheet or a fetch that is not there gets the plain text as always.
+// way back to Inicio; a script, a stylesheet or a fetch that is not there gets the plain text.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -12,7 +12,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const navigate = { headers: { accept: "text/html,application/xhtml+xml", "sec-fetch-mode": "navigate" } };
 
-test("una navegación a lo que no existe recibe la página «no encontrado»; lo demás, el texto de siempre", async (t) => {
+test("a navigation to what does not exist gets the page «no encontrado»; everything else, the plain text", async (t) => {
   const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   const pages = [[on, "/next/no-portada/", cookie], [on, "/no-existe/", cookie], [on, "/next/noticias/x", undefined], [off, "/next/", await off.sesion(ANA)], [off, "/next/incidencias/", undefined]];
@@ -40,7 +40,7 @@ test("una navegación a lo que no existe recibe la página «no encontrado»; lo
   }
 });
 
-test("outside.js: «Ir a Inicio» lleva al Inicio del marco solo con la marca y con el marco encendido", async (t) => {
+test("outside.js: «Ir a Inicio» leads to the Inicio of the frame only with the mark and with the frame on", async (t) => {
   assert.equal(PAGES.home, "/next/");
   assert.match(await readFile(join(root, "public/_frame/v1/shell.js"), "utf8"), /export const FRAME_MARK = "ok:frame";/);
   const script = pathToFileURL(join(root, "public/_frame/v1/outside.js")).href;
@@ -55,9 +55,9 @@ test("outside.js: «Ir a Inicio» lleva al Inicio del marco solo con la marca y 
     finally { if (before) Object.defineProperty(globalThis, "localStorage", before); else delete globalThis.localStorage; }
     return [link.getAttribute("href"), page.requests.map((r) => r.method + " " + r.path)];
   }
-  assert.deepEqual(await open({ mark: null, frame: 200 }), ["/", []], "sin marca no pregunta nada");
+  assert.deepEqual(await open({ mark: null, frame: 200 }), ["/", []], "without the mark it asks nothing");
   assert.deepEqual(await open({ mark: "blocked", frame: 200 }), ["/", []]);
   assert.deepEqual(await open({ mark: "next", frame: 200 }), ["/next/", ["HEAD /next/"]]);
-  assert.deepEqual(await open({ mark: "next", frame: 404 }), ["/", ["HEAD /next/"]], "marca vieja con el marco apagado");
+  assert.deepEqual(await open({ mark: "next", frame: 404 }), ["/", ["HEAD /next/"]], "an old mark with the frame off");
   assert.deepEqual(await open({ mark: "next", frame: "red" }), ["/", ["HEAD /next/"]]);
 });
