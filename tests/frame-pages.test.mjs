@@ -114,11 +114,13 @@ test("BFF: the usual addresses answer 302 to the /next/ page, query kept, with o
   assert.equal((await raw("/noticias/?a=1")).headers.location, "/next/noticias/?a=1");
   for (const who of [undefined, session]) {
     for (const path of ["/noticias//", "//noticias/", "/x/../noticias/", "/./noticias/", "/internal%2f..%2fnoticias/", "/next/%2e%2e/noticias/", "/next/../noticias/",
-      "/noticias%2f", "/noticias%2F", "/%6eoticias/", "/\\evil.invalid/noticias/", "/noticias/index.html/", "/noticias/./", "/NOTICIAS/", "/noticias/%2e", "/.", "/%2e"]) {
+      "/noticias%2f", "/noticias%2F", "/%6eoticias/", "/\\evil.invalid/noticias/", "/noticias/index.html/", "/noticias/./", "/NOTICIAS/", "/noticias/%2e"]) {
       const response = await raw(path, who);
       assert.ok(!String(response.headers.location ?? "").startsWith("/next"), `${path} → ${response.statusCode} ${response.headers.location}`);
     }
   }
+  // Any spelling of the root is the root.
+  for (const path of ["/.", "/%2e"]) assert.equal((await raw(path, session)).headers.location, "/next/", path);
   // Other methods and other paths are untouched.
   assert.equal((await f.pedir("/", undefined, { method: "POST" })).status, 405);
   assert.equal((await f.pedir("/_shell/v1/shell.css", session)).status, 200);
