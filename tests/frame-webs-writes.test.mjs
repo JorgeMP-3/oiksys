@@ -64,7 +64,7 @@ async function websPage(t, capabilities, search = "") {
   const dist = await (built ??= buildOnce());
   const copy = await tempDir(t, "frame-webs-");
   await cp(join(dist, "_frame"), join(copy, "_frame"), { recursive: true });
-  for (const file of ["webs.js", "display-dates.js"]) await cp(join(dist, file), join(copy, file));
+  for (const file of ["webs.js", "display-dates.js", "es.js"]) await cp(join(dist, file), join(copy, file));
   await rename(join(copy, "webs.js"), join(copy, "webs-screen.js"));
   await writeFile(join(copy, "webs.js"), 'import { mountWebs as mount } from "./webs-screen.js";\nexport function mountWebs(options) { const screen = mount(options); globalThis.websMounted({ ...options, screen }); return screen; }\n');
 

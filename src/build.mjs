@@ -20,7 +20,7 @@ import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
 import { currentSettings } from "./settings.mjs";
 import { architectureModel } from "./architecture.mjs";
 import { architectureText } from "./render-architecture.mjs";
-import { connectClickupFramePage, connectCorreoFramePage, connectHubPage, connectPlaneFramePage, connectionsPage } from "./render-frame-connect.mjs";
+import { connectClickupFramePage, connectMailFramePage, connectHubPage, connectPlaneFramePage, connectionsPage } from "./render-frame-connect.mjs";
 import { withNames } from "./product-name.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
@@ -156,7 +156,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
       "next/resultados/index.html": resultsPage(common),
       "next/conectar/plane/index.html": connectPlaneFramePage(common),
     } : {}),
-    ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectCorreoFramePage(common) } : {}),
+    ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectMailFramePage(common) } : {}),
     ...(complete ? {
       "next/guias/index.html": guidesPage({ ...common, guides }),
       "next/guias/interfaz/index.html": interfaceGuidePage({ ...common, matrix }),
@@ -247,5 +247,5 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
 if (import.meta.url === `file://${process.argv[1]}`) {
   await rm(join(root, "dist"), { recursive: true, force: true }); // Also the second output that versions before wrote.
   const { outDir, pages, example } = await build();
-  console.log(`${pages.length} páginas en ${outDir}${example ? " (noticias de ejemplo)" : ""}`);
+  console.log(`${pages.length} pages in ${outDir}${example ? " (example news)" : ""}`);
 }

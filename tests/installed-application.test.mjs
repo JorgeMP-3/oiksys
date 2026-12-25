@@ -92,10 +92,10 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const { installedModules } = await import("../devkit/installation.mjs");
   const { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { loadInstallation } = await import("../src/installation-roles.mjs");
-  const { paginaDeInforme } = await import("../src/csp-informes.mjs");
+  const { reportPage } = await import("../src/csp-reports.mjs");
   const { parsePermisos } = await import("../modulos/equipo/web/admin-model.js");
   const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
-  assert.equal(paginaDeInforme("/citas/una-persona"), "/citas/");
+  assert.equal(reportPage("/citas/una-persona"), "/citas/");
   assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }]);
   for (const name of ["cita", "citas"]) {
     assert.ok(RESERVED_NAMES.has(name));

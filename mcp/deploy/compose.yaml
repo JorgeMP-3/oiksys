@@ -22,6 +22,9 @@ services:
       PLANE_MCP_OIKSYS_BFF_URL: ${PLANE_MCP_OIKSYS_BFF_URL:-}
       OIKSYS_MCP_PRINCIPAL: ${OIKSYS_MCP_PRINCIPAL:-plane}
       PLANE_MCP_OIKSYS_BFF_TOKEN_FILE: ${PLANE_MCP_OIKSYS_BFF_TOKEN_FILE:-}
+      # The CRM tools need both: the credential file and the providers with their rules (README.md, "CRM providers").
+      PLANE_MCP_OIKSYS_CRM_TOKEN_FILE: ${PLANE_MCP_OIKSYS_CRM_TOKEN_FILE:-}
+      PLANE_MCP_OIKSYS_CRM_PROVIDERS: ${PLANE_MCP_OIKSYS_CRM_PROVIDERS:-}
       PLANE_MCP_CLICKUP_TOKEN_FILE: /run/secrets/plane-mcp/clickup-token
       # The portal's own client: the secret is read from the mounted directory, never from the environment.
       PLANE_MCP_NEXO_CLIENT_SECRET_FILE: ${PLANE_MCP_NEXO_CLIENT_SECRET_FILE:-}
