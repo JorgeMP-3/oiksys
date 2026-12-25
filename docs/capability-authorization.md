@@ -110,10 +110,11 @@ Only the personal marks exist with Plane. Tested in `work-storage` and `work-lat
 |---|---|
 | `GET /api/work/v1/later`, `POST /api/work/v1/{source}/{id}/later` | Own keys only. A local to-do must still be in the caller's open work |
 | `GET /api/work/v1/people` | Active recipients and only shared, active clients |
-| `GET /api/work/v1/todos` | Personal queue and notices, sent work, or a requested client visible to the caller |
+| `GET /api/work/v1/todos` | Personal queue and notices, work created or sent by the caller, or a requested client visible to the caller. Private work of others never, except for an owner once everybody in it has been deactivated |
 | `POST /api/work/v1/todos` | Caller and recipient can both open the client, if any |
 | `POST /api/work/v1/todos/{id}/done`, `POST /api/work/v1/todos/{id}/assign` | Current access and revision of the row. Assignment also checks the recipient |
-| `POST /api/work/v1/todos/{id}/edit`, `POST /api/work/v1/todos/{id}/delete` | Current manager of the item, with access and the right revision. Changes of client check both scopes |
+| `POST /api/work/v1/todos/{id}/edit` | Current manager of the item, with access and the right revision. Changes of client check the scopes of the editor, the recipient and the creator |
+| `POST /api/work/v1/todos/{id}/delete` | The creator, with access and the right revision. The latest sender only once the creator's account has been deactivated |
 | `POST /api/work/v1/todo-notices/{id}/seen` | Only the intended recipient with continuing access to the item |
 
 ## Outside the catalogue

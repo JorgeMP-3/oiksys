@@ -10,7 +10,7 @@ const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item
 // routes and perimeter guards.
 const ROUTER_LINES = {
   "server": {
-    'const work = path.startsWith("/api/work/v1/");': "Work routes are for team sessions in the portal. The dispatch table is checked against the Work API section.",
+    'const work = url.pathname.startsWith("/api/work/v1/");': "Work routes are for team sessions in the portal. The dispatch table is checked against the Work API section.",
     'if (!VISTA_HOST && (path === "/api/webs" || path.startsWith("/api/webs/"))) throw new OAuthError(404, "not_found");': "Webs installation guard before service ingestion.",
     'if ((path === "/api/webs" || path.startsWith("/api/webs/")) && !see("webs")) throw new OAuthError(403, "forbidden");': "Webs role guard before authenticated reads and writes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
