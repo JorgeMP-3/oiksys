@@ -271,6 +271,8 @@ export async function startFrame({ session: known, signal } = {}) {
     if (!signedOut(response)) return void (logout.textContent = t.logoutFailed);
     location.assign(HOME);
   });
+  // The profile can be painted before the session and its CSRF token arrive.
+  if (logout) logout.disabled = false;
 
   // Asked beside the role matrix, so the menu does not wait for one after the other.
   viewsOn = session.views === true;

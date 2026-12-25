@@ -46,7 +46,8 @@ async function leave(button) {
   button.disabled = true;
   const token = await csrf().catch(() => null);
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
-  if (!signedOut(response)) { button.disabled = false; return; }
+  // The session may still be open: it says so, and the button is there to try again.
+  if (!signedOut(response)) { button.disabled = false; button.textContent = T.frame.logoutFailed; return; }
   forget();
   try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch { /* the other tabs find out on their next request */ }
   location.assign(PAGES.home);
@@ -54,6 +55,8 @@ async function leave(button) {
 
 function person() {
   const menus = $$("[data-ok-who]");
+  // The one of Mi perfil comes off from the server: here it already works.
+  for (const button of $$("[data-ok-logout]")) button.disabled = false;
   const mark = () => { for (const button of $$("[data-ok-mode-set]")) button.setAttribute("aria-pressed", String(button.dataset.okModeSet === document.documentElement.dataset.okMode)); };
   document.addEventListener("click", (event) => {
     const mode = event.target.closest("[data-ok-mode-set]"), out = event.target.closest("[data-ok-logout]");

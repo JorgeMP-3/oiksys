@@ -71,6 +71,22 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
     });
 
+    open("signing out in Mi perfil is asked once, and when it fails it says so and can be tried again", "/next/perfil/", async ({ page, writes }) => {
+      await page.route("**/auth/logout", (route) => route.fulfill({ status: 503, json: { error: "iam_unavailable" } }));
+      const out = page.locator("main [data-ok-logout]");
+      await out.click();
+      await page.getByText("No se pudo salir. Reintenta").waitFor();
+      assert.deepEqual([writes.filter((path) => path === "/auth/logout").length, await out.isEnabled()], [1, true]);
+    });
+
+    open("an older page of the frame keeps nothing when the session has ended", "/next/planificador/", async ({ page }) => {
+      await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      await page.route("**/next/planificador/", (route) => (route.request().isNavigationRequest() && page.url().includes("planificador") ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
+      await page.reload();
+      await page.getByRole("heading", { name: "Entrar" }).waitFor();
+      assert.equal(await page.locator(".ok-who-name").count(), 0);
+    });
+
     open("nothing of a person is seen by the next one, going back included", "/next/", async ({ page, origin }) => {
       await page.waitForSelector(".ok-row");
       for (const path of ["/next/perfil/", "/next/"]) await page.goto(origin + path);

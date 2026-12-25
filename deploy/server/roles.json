@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "administrators": ["admin"],
+  "departments": ["member"],
+  "departmentLabels": {"member": "Equipo"},
+  "areas": [],
+  "sections": [
+    {"id": "home", "label": "Inicio", "group": "general", "status": "ready", "icon": "home"},
+    {"id": "administration", "label": "Administración", "group": "departments", "status": "module",
+     "icon": "administration", "href": "/equipo/", "description": "Personas, permisos y ajustes del portal."}
+  ],
+  "roles": [
+    {"id": "admin", "label": "Administrador", "access": {"home": "full", "administration": "full"}},
+    {"id": "member", "label": "Equipo", "access": {"home": "full", "administration": "none"}},
+    {"id": "client", "label": "Invitado", "access": {"home": "none", "administration": "none"}}
+  ]
+}

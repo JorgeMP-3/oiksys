@@ -526,7 +526,7 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of
   assert.match(agent, /nada más\./);
   assert.doesNotMatch(html, /agente de WhatsApp siguen/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/profile\.js/);
-  assert.match(html, /<button class="ok-btn" type="button" data-ok-logout>Salir<\/button>/);
+  assert.match(html, /<button class="ok-btn" type="button" data-ok-logout disabled>Salir<\/button>/);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   // The BFF serves it only with a session, like the other pages.
   const f = await bff(t, { construir: true });
