@@ -71,12 +71,13 @@ export async function checkAppearance(t, address) {
       assert.equal(response.status(), 200);
       const dark = mode === "dark";
       if (!module && !dark) await t.test("the signed-in server retired the artwork", async () => {
-        const wrong = [];
-        for (const path of [...retired, "/_shell/v1/nav.json"]) {
+        const wrong = previousLook("home.html", await response.body());
+        // The signed-in server can rewrite the page, the frame and the module scripts at request time.
+        for (const path of [...retired, "/_shell/v1/nav.json", "/_frame/v1/frame.json", "/_shell/v1/pre.js", "/manifest.webmanifest"]) {
           const answer = await page.request.get(address + path, { maxRedirects: 0 });
-          if (answer.status() === 404 || answer.status() === 410) continue;
+          if ((retired.includes(path) || path.endsWith("/nav.json")) && [404, 410].includes(answer.status())) continue;
           if (retired.includes(path) || !answer.ok()) wrong.push(`${path} returned ${answer.status()}`);
-          else wrong.push(...previousLook(path, await answer.body()));
+          else wrong.push(...previousLook(path, await answer.body()).map(problem => `${path}: ${problem}`));
         }
         assert.deepEqual(wrong, []);
       });

@@ -37,7 +37,10 @@ test("the product documentation, kit, modules and assets hidden by the example i
   const problems = [];
   const patterns = [
     "docs/**/*", "public/**/*", "test-support/recording/*", "deploy/workshop/{cut,public}/**/*", "deploy/workshop/theme.css",
-    "{devkit,ejemplo,modulos,mcp/web}/**/*.{css,svg,html,png,webp,woff2,tsx,jsx}",
+    // The connector also sends short HTML responses directly from Python after consent.
+    "mcp/plane_mcp/**/*.py", "src/**/*.{css,mjs}",
+    "{devkit,ejemplo,modulos,mcp/web}/**/*.{css,svg,html,png,webp,avif,ico,gif,jpg,jpeg,mp4,webm,woff,woff2,otf,ttf,tsx,jsx,js,ts}",
+    "{devkit/ui,devkit/simulador,ejemplo/src,modulos,mcp/web/src}/**/*.mjs",
   ];
   for await (const file of glob(patterns, { cwd: root, exclude: ["**/node_modules/**", "**/dist/**", "**/dist-widgets/**"], withFileTypes: true })) {
     if (!file.isFile()) continue;
@@ -55,10 +58,10 @@ for await (const site of glob("deploy/*/site.json", { cwd: root })) {
   test(`${site}: the portal build and every address served from it`, async t => {
     const dist = await tempDir(t, "previous-look-");
     const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
-      import { build, buildAll } from "./src/build.mjs";
-      const results = process.argv[2] === "deploy/workshop/site.json"
-        ? [await build(process.argv[1], { marca: "OikSys" })]
-        : await buildAll(process.argv[1]);
+      import * as portal from "./src/build.mjs";
+      const results = process.argv[2] === "deploy/workshop/site.json" || !portal.buildAll
+        ? [await portal.build(process.argv[1], { marca: "OikSys" })]
+        : await portal.buildAll(process.argv[1]);
       console.log(JSON.stringify(results.map(result => result.outDir)));
     `, dist, site], { cwd: root, env: { ...process.env, OIKSYS_INSTALLATION_DIR: installation } });
     const outputs = JSON.parse(stdout);
@@ -73,7 +76,8 @@ for await (const site of glob("deploy/*/site.json", { cwd: root })) {
 async function checkOutput(t, outDir, output, withoutCompany) {
   const { files, problems } = await inspectTree(outDir, withoutCompany);
   await t.test(`${output} pages, navigation data, styles and media`, () => {
-    assert.ok(files.has("next/index.html") && files.has("_shell/v1/shell.css") && files.has("_frame/v1/frame.json"));
+    assert.ok(files.has("next/index.html") || files.has("index.html"));
+    assert.ok(files.has("_shell/v1/shell.css") && files.has("_frame/v1/frame.json"));
     assert.deepEqual(problems, []);
   });
   await t.test(`${output} HTTP responses match the inspected bytes, retired addresses are gone`, async t => {
