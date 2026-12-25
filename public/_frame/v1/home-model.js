@@ -82,7 +82,7 @@ export function receptionRows(value) {
     const channel = t.channels[item.channel] ?? t.sources.reception, client = text(item.client_name) && !item.unassigned ? { id: null, name: text(item.client_name) } : null;
     const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: text(item.sender_display), href: null };
     return client ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: ["seen", "later"] })
-      : row("reception", item.id, "decision", { ...own, context: [own.sender, t.noClient].filter(Boolean).join(" · "), waits: true, actions: ["classify", "later"] });
+      : row("reception", item.id, "decision", { ...own, context: [t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: ["classify", "later"] });
   }), { next: text(value.next_cursor) || null });
 }
 

@@ -276,6 +276,8 @@ function configure(page) {
   }
   return page;
 }
+
+const writePage = renderWork("agency", MATRIX, configure);
 const sourceMode = path => ({
   "/api/sections/plan": planMode, "/api/sections/studio": deptMode, "/api/sections/paid": deptMode,
   "/api/sections/notifications": feedMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
@@ -404,7 +406,12 @@ async function answer(req, res) {
   }
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
-  if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app));
+  if (app) {
+    const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }), page = session.ok ? await f.server.pageFor(await session.json()) : null;
+    // Whoever is not of the team has no menu to write: their own page, or the sign-in.
+    if (!page) return res.writeHead(302, { location: "/next/", "cache-control": "no-store" }).end();
+    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(withOwnPlane(writePage(appPage(app), page), demoOrigin(req)));
+  }
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
@@ -455,7 +462,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
     projects: personProjects,
-    renderFrame: renderWork("agency", MATRIX, configure),
+    renderFrame: writePage,
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];

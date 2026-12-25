@@ -1,8 +1,10 @@
 // The applications the menu opens that are programs of their own and are not in this repository. In a company their
 // entry opens them; here it opens a page that says so, inside the frame, instead of an error or an address that does
-// not exist. A module's page (Anuncios, CRM, Tableros) and Plane's look the same: the frame is put by mount.js, as in
-// any page the shell does not render.
-import { INSTALLATION } from "../../src/installation.mjs";
+// not exist. A module's page (Anuncios, CRM, Tableros) and Plane's look the same.
+import { readFileSync } from "node:fs";
+import { INSTALLATION, SITE } from "../../src/installation.mjs";
+import { brandLockup } from "../../src/render-frame.mjs";
+import { workDocument } from "../../src/render-layout.mjs";
 
 const TEXT = {
   lede: { anuncios: "Los anuncios de cada cliente: lo que gastan, lo que consiguen y cómo evolucionan.", crm: "Los contactos, las citas y las ventas, y de qué campaña vienen.",
@@ -23,18 +25,14 @@ export function appOf(pathname) {
   return WORKSPACES.includes(first) ? "plane" : first !== "plane" && Object.hasOwn(APPS, first ?? "") ? first : null;
 }
 
+const brand = (file) => readFileSync(new URL("../../public/_frame/v1/brand/" + file, import.meta.url), "utf8").trim();
+const lockup = brandLockup({ site: SITE, mark: brand("oiksys-mark-small.svg"), wordmark: brand("oiksys-wordmark.svg") });
+
+/** The document of the application, with the marks that the server fills for the person (writeFrame). */
 export function appPage(id) {
-  const [name, entry] = APPS[id];
-  return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${name} · OikSys</title>
-<link rel="icon" href="/_frame/v1/brand/favicon.svg" type="image/svg+xml">
-<script src="/_frame/v1/pre.js"></script><link rel="stylesheet" href="/_frame/v1/tokens.css"><link rel="stylesheet" href="/_frame/v1/frame.css">
-<script type="module" src="/_frame/v1/mount.js"></script></head>
-<body class="ok"><main data-ok-frame data-ok-current="${entry}">
-<header class="ok-ph"><div class="ok-ph-main"><h1 class="ok-h1">${name}</h1><p class="ok-lede">${TEXT.lede[id]}</p></div></header>
-<div class="ok-state"><b>${TEXT.title(name)}</b><p>${TEXT.body(name)}</p>
-<div class="ok-app-actions"><a class="ok-btn is-primary" href="/next/apps/${id}/">${TEXT.sheet(name)}</a><a class="ok-btn" href="/next/">${TEXT.home}</a></div></div>
-</main></body></html>`;
+  const [name, current] = APPS[id];
+  return workDocument({ site: SITE, lockup, current, title: name, script: "/_frame/v1/page.js", main: `<div class="ok-none"><b>${TEXT.title(name)}</b><p>${TEXT.lede[id]}</p><p>${TEXT.body(name)}</p>
+<div class="ok-none-do"><a class="ok-btn is-primary" href="/next/apps/${id}/">${TEXT.sheet(name)}</a><a class="ok-btn" href="/next/">${TEXT.home}</a></div></div>` });
 }
 
 /**
