@@ -201,19 +201,19 @@ for (const { name, launch, context } of browsers(["computer"])) {
     });
 
     open("going to another page before this one has read everything raises no alarm", "/next/todo/", async ({ page, origin }) => {
-      let cut; const pressed = new Promise((done) => { cut = done; });
-      await page.route((url) => url.pathname.startsWith("/api/"), async (route) => { await pressed; await route.abort(); });
-      await page.goto(origin + "/next/", { waitUntil: "domcontentloaded" });
-      await page.locator(".ok-side .ok-menu a").first().waitFor();
-      let arrive; const held = new Promise((done) => { arrive = done; });
-      await page.route((url) => url.pathname === "/next/clientes/", async (route) => { await held; await route.continue(); });
-      await page.locator('.ok-side .ok-menu a[href="/next/clientes/"]').click({ noWaitAfter: true });
+      let cut, arrive, there = false;
+      const pressed = new Promise((done) => { cut = done; }), held = new Promise((done) => { arrive = done; });
+      await page.route((url) => url.pathname.startsWith("/api/"), async (route) => { if (!there) { await pressed; return route.abort(); } return route.continue(); });
+      await page.route((url) => url.pathname === "/next/clientes/", async (route) => { await held; there = true; return route.continue(); });
+      await page.goto(origin + "/next/", { waitUntil: "commit" });
+      const link = page.locator('.ok-side .ok-menu a[href="/next/clientes/"]');
+      await link.waitFor();
+      await page.evaluate(() => { new MutationObserver(() => { if (/No se han? podido leer/.test(document.body.innerText)) sessionStorage.setItem("alarm", "1"); }).observe(document.body, { childList: true, subtree: true }); });
+      await link.click({ noWaitAfter: true });
       cut();
-      await page.waitForTimeout(600);
-      assert.equal(await page.getByText("No se han podido leer").count(), 0);
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      arrive();
+      setTimeout(arrive, 700);
       await page.waitForURL(/\/next\/clientes\/$/);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("alarm")), null);
     });
 
     open("the page does not move while it loads", "/next/todo/", async ({ page, origin }) => {
