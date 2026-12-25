@@ -22,6 +22,14 @@ const reviewed = new Map([
   ["3bea6d9e3fd6f730267e59f595489d6e64f0177f0f3218df132239407bebf5df", "Example company, green tab icon"],
   ["3fcb46435498fd8bc9af9207487cf9a255c734c6d788d5d27f92dedd4b5eea15", "Example tool on desktop"],
   ["9876af9dc48a9d1cd02395bdd165a50d9aff1f71b2efd5df7bc2fba0eba45601", "Example tool on mobile"],
+  // The blue designs and the reference screens in the interface study.
+  ["44853790f413d549d878f5d5c315dd8800eeedd143a3d789bf9ed4ffe7d4c2b6", "interface-plan/clients-computer.png"],
+  ["aaba2fccacfcd65ca807d932775865448e8554c83455ab9f96106b30986b5ba5", "interface-plan/map.png"],
+  ["5cc65a724b4026fbdf76a8fd9cb0435da3546b1a5d5d00672fa49831d7ffb512", "interface-plan/phone-two-companies.png"],
+  ["0520c119ca2ea074369c3f902cc787255927e5b40784e45f6594559917f574ea", "interface-research/orca-loading.png"],
+  ["0c9b9ab4bcb55aedb6b02cb3a04a48ea78180fac626ab54cb56a1e8914ea85bc", "interface-research/orca-page-frame.png"],
+  ["248e84d94b74204a931d78c8af049aa68f1e9357dcddaea9b1ee57989de750e7", "interface-research/orca-palette.png"],
+  ["19e598fe339b8a69c6d0fdb9eda830d82ea0a2e5a8c9cb7ab110ada7530f83cf", "interface-research/sketch-computer.png"],
   ["72c367e9add14be0f6c5adfc59b4f1152539f47e4533820d67aa6e657f5390fb", "Synthetic guide poster"],
   ["96f10c01bc2bec467c3631f2f9906aacfffa657c014df6167ac4c832dc4a736b", "Synthetic guide recording"],
   ["e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e", "Archivo"],
@@ -72,13 +80,15 @@ export function previousLook(file, bytes, withoutCompany = text => text) {
     if (/rubik/i.test(text)) found.add("Rubik");
     if (/data:(?:image|video|font)\//i.test(text)) found.add("unreviewed inline media");
     // Technical paths, schema names, identifiers and CSS properties containing nexo remain valid.
-    if (/(?:>|(?:aria-label|alt|title)=["']|"(?:short_name|name)"\s*:\s*")\s*Nexo(?=[\s,<"']|$)/i.test(text.replaceAll('\\"', '"'))) found.add("visible Nexo");
+    const markup = text.replaceAll('\\"', '"');
+    const visible = /(?:>|(?:aria-label|alt|title)=["']|"(?:short_name|name)"\s*:\s*")[^<>"'\n]{0,160}(?<![\w/.-])Nexo(?![\w/.-])/i;
+    if (/\.(?:html|svg|json|webmanifest)$/i.test(file) && visible.test(markup)) found.add("visible Nexo");
     let style = text.replace(/\/\*[\s\S]*?\*\//g, "");
     if (file.endsWith(".css")) style = withoutCompany(style);
     // Warning ink and its matching background, in the frame and the module's equivalent tokens.
     // The same colours on a button must fail.
-    style = style.replace(/--o[kx]-warn\s*:\s*#(?:a04000|ffb070)\s*(?=[;}])/gi, "");
-    style = style.replace(/--o[kx]-warn-soft\s*:\s*#(?:fff0e5|3a2410)\s*(?=[;}])/gi, "");
+    style = style.replace(/(^|[;{])\s*--o[kx]-warn\s*:\s*#(?:a04000|ffb070)\s*(?=[;}])/gi, "$1");
+    style = style.replace(/(^|[;{])\s*--o[kx]-warn-soft\s*:\s*#(?:fff0e5|3a2410)\s*(?=[;}])/gi, "$1");
     if (/(?:[:=]\s*["']?)(?:yellow|gold|orange|darkorange|goldenrod)\s*(?=[;}"'])/i.test(style)) found.add("named orange or yellow");
     for (const { 0: value, index } of style.matchAll(colours)) {
       // Short issue numbers in prose and comments are not CSS colours.

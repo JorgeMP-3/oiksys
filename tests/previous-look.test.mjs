@@ -19,7 +19,7 @@ test("the retired look is recognised independently of the file name, case and op
     "#f7f4ed", "#382519", "#98431f", "#fff0e5"])
     assert.ok(check(`.button { background: ${colour}; }`).length, colour);
   for (const text of ['<path d="M213.2 0 227.3 -0.1"/>', "M789.5,0,842,-.5", "font: 16px RUBIK", "data:image/webp;base64,AAAA",
-    "<title>Nexo</title>", company.replace("company", "oiksys"), company.replace("action", "bg"), ":root, " + company])
+    "--other--ok-warn:#ffb070;", company.replace("company", "oiksys"), company.replace("action", "bg"), ":root, " + company])
     assert.ok(check(text).length, text);
   for (const text of [company, "--ok-warn: #a04000;", "--ok-warn:#ffb070;", "--ok-warn-soft:#fff0e5;",
     "/nexo/me", "nexo-avisos.v1", "--nexo: #0047ff;"])
@@ -27,6 +27,10 @@ test("the retired look is recognised independently of the file name, case and op
   for (const file of ["brand/new.png", "video/cover.webp", "brand/new.woff2"])
     assert.ok(previousLook(file, Buffer.from("changed")).length, file);
   assert.deepEqual(previousLook("doc.md", Buffer.from("Example (#982), also #850.")), []);
+  assert.deepEqual(previousLook("screen.html", Buffer.from('<a href="/nexo/me">nexo-avisos.v1</a>')), []);
+  assert.deepEqual(previousLook("screen.html", Buffer.from("<title>Entrar en Nexo</title>")), ["visible Nexo"]);
+  const nav = JSON.stringify({ rail: '<aside aria-label="Navegación de Nexo"></aside>' });
+  assert.deepEqual(previousLook("nav.json", Buffer.from(nav)), ["visible Nexo"]);
 });
 
 test("the product documentation, kit, modules and assets hidden by the example installation", async () => {
