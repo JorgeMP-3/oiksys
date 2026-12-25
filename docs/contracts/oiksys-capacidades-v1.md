@@ -7,7 +7,7 @@ written contract. A tool of the connector, a page of the portal or a tool of the
 API that answers checks the permission on each request.
 
 - The connector carries a copy in `mcp/plane_mcp/catalogo/`, to list the reads that each person may use.
-- The kit carries the team's part in `devkit/catalogo/capacidades.openapi.json`.
+- The kit carries the team's part in `devkit/catalogue/capabilities.openapi.json`.
 - The portal takes its copy from the installation (`deploy/example/capabilities.json`).
 
 The same word names two other things: the marks of a person in `oiksys.identity.v1` (`capabilities`) and the abilities

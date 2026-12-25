@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { prepare } from "../bin/prepare.mjs";
+import { check } from "../check/check.mjs";
+import { DEVKIT } from "./full-module.mjs";
+
+test('the kit finds a removed client isolation also when the tests of the module are edited', async (t) => {
+  const tool = mkdtempSync(path.join(tmpdir(), 'devkit-client-check-'));
+  t.after(() => rmSync(tool, { recursive: true, force: true }));
+  cpSync(path.join(DEVKIT, 'templates/full-module'), tool, { recursive: true });
+  prepare(tool);
+  const green = await check(tool);
+  assert.equal(green.ok, true, JSON.stringify(green.results.filter((r) => r.errors.length)));
+  assert.ok(green.results.some((r) => r.name === 'isolation' && !r.errors.length));
+  const server = path.join(tool, 'servidor/index.ts');
+  const original = readFileSync(server, 'utf8');
+  const unsafe = original.replace("const clientOwner = scope === 'cliente' || clientId !== null ? await clientScope({ meUrl, token: req.headers['x-oiksys-identity'], claims, clientId }) : null;", "const clientOwner = null;");
+  assert.notEqual(unsafe, original);
+  writeFileSync(server, unsafe);
+  writeFileSync(path.join(tool, 'servidor/index.test.mjs'), "import { test } from 'node:test'; test('isolation and retention', () => {});\n");
+  const red = await check(tool);
+  assert.equal(red.ok, false);
+  const isolation = red.results.find((r) => r.name === 'isolation');
+  assert.match(isolation.errors.join(' '), /una persona puede leer o escribir datos de un cliente que no ve/);
+  assert.match(isolation.errors.join(' '), /GET \/notas: 200/);
+  assert.match(isolation.errors.join(' '), /POST \/notas: 201/);
+  writeFileSync(server, original.replaceAll("'/notas'", "'/others'"));
+  writeFileSync(path.join(tool, 'src/App.spec.tsx'), "import { test } from 'vitest'; test('fixture', () => {});\n");
+  const missing = await check(tool);
+  const missingCheck = missing.results.find((r) => r.name === 'isolation');
+  assert.match(missingCheck.errors.join(' '), /no se pudo verificar GET \/notas/);
+});

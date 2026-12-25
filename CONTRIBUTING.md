@@ -23,7 +23,7 @@ The tests do not run by themselves when a change is pushed: that line is the evi
 | A database | A new numbered file in `src/migraciones/`, and `REQUIRED_SCHEMA` in `src/db.mjs`. One that has already been applied is never edited. It only adds, so that the previous version of the program keeps working |
 | What a piece answers or asks for | Its [contract](docs/contracts/README.md), in the same pull request |
 | A page | Screenshots on a computer and on a phone, light and dark |
-| `devkit/ui/`, `devkit/cliente/`, `devkit/servidor/` or `devkit/base/` | `../devkit/devkit preparar .` inside `ejemplo/`, which keeps a copy |
+| `devkit/ui/`, `devkit/client/`, `devkit/server/`, `devkit/catalogue/` or `devkit/base/` | `../devkit/devkit preparar .` inside `example/`, which keeps a copy |
 | The colours in `public/_shell/v1/shell.css` | `node devkit/scripts/tokens.mjs` |
 | A dependency | Its exact version, published at least 14 days ago, with a licence compatible with the AGPL. Say why it is needed |
 
@@ -63,7 +63,7 @@ One test at a time:
 
 ```sh
 node --test --test-global-setup=test-support/tmp.mjs tests/<name>.test.mjs    # portal
-node --test devkit/pruebas/<name>.test.mjs                                    # kit
+node --test devkit/tests/<name>.test.mjs                                      # kit
 ```
 
 ## Licence of what you contribute
