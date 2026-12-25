@@ -1,0 +1,208 @@
+// OikSys frame v1 · Resultados, drawn with lit-html: the clients on one side, on the phone behind the name of the open one,
+// and what happened with it, from what is understood at once to every figure. No requests and no rules are here.
+import { html, nothing, render } from "./lib/lit-html.js";
+import { repeat } from "./lib/directives/repeat.js";
+import T from "./es-work.js";
+import R from "./es-results.js";
+import { hasReading, metricDelta, reading } from "../../results-model.js";
+import { count, money } from "../../inicio-anuncios.js";
+import { FILTER_MAX, matching, periodOf as rangeOf } from "./clients-model.js";
+import { clientPageOf } from "./client-id.js";
+import PAGES from "./pages.js";
+import { reportRows } from "./report-model.js";
+import { ALL, adsVerdictOf, beforeOf, causesOf, doubtful, gapOf, isOf, segmentsOf, seriesOf, sourceKey, totalOf, verdictOf, whyOf } from "./results-facts.js";
+import { bar, chart, nameOf } from "./results-chart.js";
+import { ask, askEnd, button, doneLine, empty, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+
+const phone = matchMedia("(max-width: 45rem)"), FEW = 6;
+const day = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" });
+const dayOf = (iso) => day.format(new Date(`${iso}T12:00:00Z`)).replace(".", "");
+const minus = (text) => text.replace(/^-/, "−"), signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + reading(Math.abs(n));
+const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
+const known = (value) => (value == null ? html`<span aria-hidden="true">—</span><span class="ok-sr">${R.unknown}</span>` : value);
+
+/** How much something has changed. The word says it as well as the colour, and what is not sure has no colour. */
+function changeOf(comparison, sentiment, sure = true) {
+  const { text, tone } = metricDelta(comparison, sentiment), good = !sure || tone === "neutral" ? null : tone === "good";
+  if (tone === "missing") return hasReading(comparison?.current) ? html`<span class="ok-rs-was">${R.noBefore}</span>` : nothing;
+  return html`<span class="ok-change" data-good=${good ?? nothing}>${minus(text)}${good === null ? nothing : html`<span class="ok-sr"> ${good ? R.better : R.worse}</span>`}</span>`;
+}
+/** Figures that stand alone: what it is, how much, how much it has changed and how much it was. */
+const figures = (list) => html`<dl class="ok-figures" data-many=${list.length}>${list.map(({ name, comparison, write, sentiment, sure }) => html`<div><dt>${name}</dt>
+  <dd>${known(hasReading(comparison.current) ? write(comparison.current) : null)}<span class="ok-rs-moved">${changeOf(comparison, sentiment, sure)}${hasReading(comparison.previous) ? html` <span class="ok-rs-was">${R.before(write(comparison.previous))}</span>` : nothing}</span></dd></div>`)}</dl>`;
+const waiting = html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;
+const choices = ({ name, list, chosen, choose }) => html`<div class="ok-rs-seg" role="group" aria-label=${name}>${list.map(([id, text]) => html`<button type="button" aria-pressed=${String(id === chosen)} @click=${() => choose(id)}>${text}</button>`)}</div>`;
+const block = (id, name, body, beside = nothing) => html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}"><header><h3 id="ok-b-${id}">${name}</h3>${beside}</header>${body}</section>`;
+const table = (names, rows) => html`<div class="ok-scroll" tabindex="0" role="group" aria-label=${names[0]}><table class="ok-sources"><thead><tr>${names.map((name) => html`<th scope="col">${name}</th>`)}</tr></thead>
+  <tbody>${rows.map(([name, ...cells]) => html`<tr><th scope="row">${name}</th>${cells.map((cell) => html`<td>${cell}</td>`)}</tr>`)}</tbody></table></div>`;
+const compared = (comparison, sure) => [known(hasReading(comparison.previous) ? reading(comparison.previous) : null), known(hasReading(comparison.current) ? reading(comparison.current) : null), changeOf(comparison, "higher-good", sure)];
+
+/**
+ * @param {Element} place
+ * @param {{ results: ReturnType<typeof import("./results-state.js").createResults>, ads: { href: string } | null }} o  `ads`: the application of the ads, for whoever has it
+ */
+export function mountResults(place, { results, ads: application }) {
+  const ui = { filter: "", all: false, done: null, form: null };
+  let sheet = null, question = null;
+  const many = () => results.state().clients.length > 1;
+
+  // ── The clients ───────────────────────────────────────────────────────────
+  /** What changes under the hand stays where it was: the page keeps its height until the new figures come. */
+  function open(id) {
+    const body = place.querySelector(".ok-rs-body");
+    if (body) body.style.minHeight = `${body.offsetHeight}px`;
+    ui.all = false;
+    results.go({ client: id, source: null });
+  }
+  const wrongOfClient = (client) => (results.state().wrong.rows ?? []).filter((row) => !client || isOf(row.item, client));
+  /** What a row says of a client beside its name: its leads of the ads, how they have changed and what asks for a look. */
+  function said(client) {
+    const { groups: [first] } = client ? results.ads(client) : { groups: [] }, wrong = wrongOfClient(client).length;
+    return html`${first && hasReading(first.leads.current) ? html`<span class="ok-client-n">${count(first.leads.current)} leads</span>` : nothing}${wrong ? html`<span class="ok-client-n ok-rs-look">${R.toLook(wrong)}</span>` : nothing}
+      ${first ? html`<span class="ok-client-n is-change">${changeOf(first.leads)}</span>` : nothing}`;
+  }
+  const options = () => [...(results.state().wrong.kind === "absent" ? [] : [null]), ...matching(results.state().clients, ui.filter)];
+  const filter = (again) => (results.state().clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${R.filter}</span><input type="search" .value=${ui.filter} maxlength=${FILTER_MAX} placeholder=${R.filter} autocomplete="off" spellcheck="false" @input=${(event) => { ui.filter = event.target.value; again(); }}></label></p>` : nothing);
+  const rows = (rest) => html`<ul class="ok-rows">${repeat(options(), (client) => client?.id ?? ALL, (client) => {
+    const id = client?.id ?? ALL, current = id === results.state().place.client;
+    return html`<li class="ok-client" data-key=${id} ?data-open=${current}><a class="ok-row-main" href=${results.href({ client: id, source: null })} aria-current=${current ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); rest(id); } }}><b>${client?.name ?? R.all}</b>${said(client)}</a></li>`;
+  })}</ul>${matching(results.state().clients, ui.filter).length ? nothing : html`<p class="ok-list-note" role="status">${R.noMatch}</p>`}`;
+  const list = () => html`<section class="ok-list-area" aria-label=${R.client} @keydown=${walk}>${filter(draw)}${rows(open)}</section>`;
+  // On the phone the same rows come from below, when the name is pressed.
+  function change() {
+    ui.filter = "";
+    sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
+  }
+
+  // ── What is wrong now ─────────────────────────────────────────────────────
+  function wrongRow(row, whose) {
+    const what = row.offer ? [{ ended: R.now.ended(row.until && dayOf(row.until)), undated: R.now.undated, unknown: R.now.validity }[row.offer]] : [row.value ?? R.unknown, ...(row.since ? [R.now.since(dayOf(row.since))] : [])];
+    const running = row.offer && R.now.running(row.running);
+    return html`<li><span><b>${row.name ?? (row.offer ? R.now.offer : R.now.ad)}</b><small>${whose ? html`<span>${whose}</span>` : nothing}${row.offer ? nothing : html`<span ?data-late=${row.verdict === "mal"}>${R.now.verdicts[row.verdict] ?? R.now.verdicts.sin_datos}</span>`}${what.map((text) => html`<span>${text}</span>`)}</small>
+      ${!row.offer ? nothing : row.ads.length ? html`<details><summary>${running}${icon("down")}</summary><ul>${row.ads.map((ad) => html`<li>${ad.href ? html`<a href=${ad.href} target="_blank" rel="noopener">${ad.name ?? R.now.ad}</a>` : ad.name ?? R.now.ad}</li>`)}</ul></details>` : html`<small>${running}</small>`}</span>
+      ${row.href ? linkButton({ label: T.actions.openPlane, href: row.href, out: true }) : nothing}</li>`;
+  }
+  function wrongBlock(client) {
+    const { wrong, clients } = results.state(), own = wrongOfClient(client);
+    if (wrong.kind === "absent") return nothing;
+    if (wrong.kind !== "ready") return block("now", R.now.name, wrong.kind === "loading" ? waiting : problemLine(R.now.down, html`<button type="button" @click=${results.retry}>${T.retry}</button>`));
+    return block("now", R.now.name, html`${own.length ? html`<ul class="ok-todos ok-rs-wrong">${own.map((row) => wrongRow(row, client ? null : clients.find((one) => isOf(row.item, one))?.name ?? row.item.project?.name))}</ul>` : wrong.lost.length < 2 ? quiet(R.now.none) : nothing}
+      ${wrong.lost.map((part) => quiet(R.now.part[part]))}${wrong.more ? quiet(R.now.more) : nothing}`, own.length ? html`<span>${own.length}</span>` : nothing);
+  }
+
+  // ── The ads ───────────────────────────────────────────────────────────────
+  function adsBlock(client) {
+    if (results.state().wrong.kind === "absent" && results.ads(client).kind !== "ready") return nothing;
+    const { kind, groups } = results.ads(client), href = application && `${application.href}${client.page ? `?cliente=${encodeURIComponent(client.page)}` : ""}`;
+    const body = kind === "loading" ? waiting : kind === "empty" ? quiet(R.ads.none) : kind !== "ready" ? problemLine(R.ads.down, html`<button type="button" @click=${results.retry}>${T.retry}</button>`)
+      : groups.map((group) => html`${groups.length > 1 ? html`<h4>${R.ads.of(group.currency)}</h4>` : nothing}${figures([{ name: R.ads.leads, comparison: group.leads, write: count },
+        { name: R.ads.spend, comparison: group.spend, write: (n) => money(n, group.currency), sentiment: "neutral" }, { name: R.ads.cpl, comparison: group.cpl, write: (n) => money(n, group.currency), sentiment: "lower-good" }])}`);
+    return block("ads", R.ads.name, body, href ? html`<a href=${href} aria-label="${T.actions.open} ${R.ads.name}">${T.actions.open}</a>` : nothing);
+  }
+
+  // ── The report ────────────────────────────────────────────────────────────
+  function causeBlock(segment, by) {
+    const all = causesOf(segment, by, R.rows), shown = ui.all ? all : all.slice(0, FEW), most = Math.max(1, ...all.map((row) => Math.abs(row.diff ?? 0))), sure = !doubtful(segment);
+    return block("cause", R.cause.name, html`${all.length ? html`<ul class="ok-rs-causes">${shown.map(({ label, comparison, diff }) => html`<li><b>${label}</b><small>${hasReading(comparison.current) ? R.cause.from(reading(comparison.current), hasReading(comparison.previous) ? reading(comparison.previous) : R.unknown.toLowerCase()) : R.unknown}</small>${bar(diff, most, sure ? diff > 0 : null)}
+        <span class="ok-change" data-good=${diff && sure ? diff > 0 : nothing}>${diff === null ? "—" : signed(diff)}</span></li>`)}</ul>` : quiet(R.cause.none)}
+      ${all.length > shown.length ? html`<button class="ok-older" type="button" @click=${() => { ui.all = true; draw(); }}>${R.cause.rest(all.length - shown.length)}</button>` : nothing}`,
+      choices({ name: R.cause.name, list: Object.entries(R.cause.by), chosen: by, choose: (id) => { ui.all = false; results.go({ by: id }, { quiet: true }); } }));
+  }
+  function whenBlock(segment, weekly) {
+    const { place: seen, hover } = results.state(), { series } = segment;
+    return block("when", R.when.name, html`${series ? chart({ series, unit: segment.unit, hover, onHover: results.hover }) : quiet(R.when.none)}${weekly ? quiet(R.when.weekly) : nothing}`,
+      choices({ name: R.when.name, list: Object.entries(R.when.by), chosen: series?.granularity ?? seriesOf(seen), choose: (id) => results.go({ series: id }, { quiet: true }) }));
+  }
+  /** Every figure the report brings, for whoever needs one of them: folded, because it is not what people come for. */
+  function restOf(report, segments, segment, unavailable) {
+    const { series } = segment, sources = report.sources ?? [], sure = !doubtful(segment), detail = reportRows(segment, R.rows).channels;
+    const only = (source) => (sources.length > 1 ? html`<button type="button" @click=${() => results.go({ source: sourceKey(source) }, { quiet: true })}>${source.name ?? source.provider ?? R.rest.unnamed}</button>` : source.name ?? source.provider ?? R.rest.unnamed);
+    const points = (list) => (list ?? []).map((point) => [nameOf(point), known(hasReading(point.metrics?.total) ? reading(point.metrics.total) : null)]);
+    const { then, now, change: moved } = R.rest;
+    return html`<details class="ok-block-of ok-rs-rest" data-block="rest"><summary><h3>${R.rest.name}</h3>${icon("down")}</summary>
+      ${sources.length ? html`<h4>${R.rest.sources}</h4>${table([R.rest.source, then, now, moved], sources.flatMap((source) => (source.tables ?? []).filter((one) => one.unit === segment.unit).map((one) => [only(source), ...compared(totalOf(one), !doubtful(one))])))}` : quiet(R.rest.noSource)}
+      ${detail.length ? html`<h4>${R.rest.detail}</h4>${table([R.rest.detail, then, now, moved], detail.map((row) => [row.label, ...compared(row.comparison ?? {}, sure)]))}` : nothing}
+      ${series ? html`<h4>${R.rest.values}</h4><div class="ok-rs-values">${table([then, R.unit(segment.unit)], points(series.previous))}${table([now, R.unit(segment.unit)], points(series.current))}</div>` : nothing}
+      ${unavailable ? quiet(R.rest.noSalespeople) : nothing}</details>`;
+  }
+
+  // ── The open client ───────────────────────────────────────────────────────
+  const says = ({ kind, parts }) => html`<p class="ok-rs-verdict">${R.goes[kind] ? html`<b data-good=${kind === "good"}>${R.goes[kind]}</b>: ` : nothing}${R.says[kind](parts)}</p>`;
+  function missing(segments) {
+    const [now, before] = ["current", "previous"].map((key) => gapOf(segments[0].series?.[key])), gap = now ?? before;
+    if (gap?.from) return R.missing[now ? "some" : "before"](gap.from === gap.to ? dayOf(gap.from) : `${dayOf(gap.from)} al ${dayOf(gap.to)}`);
+    return gap ? R.missing.loose(gap.count, gap.of) : segments.some((segment) => segment.status && segment.status !== "complete") ? R.missing.partial : null;
+  }
+  function clientBody(client) {
+    const { place: seen, wrong } = results.state(), may = results.may, answer = may.report ? results.report() : null, report = answer?.report;
+    const segments = answer?.kind === "ready" ? segmentsOf(report, seen.source).filter((segment) => segment?.table) : [], segment = segments.find((one) => one.unit === seen.unit) ?? segments[0];
+    const source = seen.source === null ? null : report?.sources?.find((one) => sourceKey(one) === seen.source), own = results.ads(client), wide = wrong.kind === "absent";
+    const said = segments.length ? verdictOf(segments) : answer?.kind === "loading" ? null : own.kind === "ready" ? adsVerdictOf(own.groups[0]) : null;
+    const why = segments.length && ["good", "bad", "mixed"].includes(said.kind) ? whyOf(segments[0], R.rows) : null, lost = segments.length ? missing(segments) : null;
+    const none = !answer || answer.kind === "loading" ? null : answer.kind !== "ready" ? answer.kind : segments.length ? null : "none";
+    return html`<div class="ok-rs-says">${said ? says(said) : !answer || answer.kind === "loading" || own.kind === "loading" ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}
+        ${none ? html`<p class="ok-note"><b>${R.report[none][0]}.</b> ${R.report[none][1]}${none === "down" ? html` <button type="button" @click=${results.retry}>${T.retry}</button>` : nothing}</p>` : nothing}</div>
+      <div class="ok-blocks" ?data-wide=${wide}>
+        ${answer?.kind === "loading" ? block("crm", R.crm, waiting) : segments.length ? block("crm", R.crm, figures(segments.map((one) => ({ name: R.unit(one.unit), comparison: totalOf(one), write: reading, sure: !doubtful(one) }))),
+          source ? html`<span>${R.rest.only(source.name ?? source.provider ?? R.rest.unnamed)}</span><button class="ok-rs-link" type="button" @click=${() => results.go({ source: null }, { quiet: true })}>${R.rest.everything}</button>` : nothing) : nothing}
+        ${adsBlock(client)}${wrongBlock(client)}
+        ${segment ? html`${segments.length > 1 ? html`<div class="ok-rs-units">${choices({ name: R.units, list: segments.map((one) => [one.unit, R.unit(one.unit)]), chosen: segment.unit, choose: (unit) => results.go({ unit: unit === segments[0].unit ? null : unit }, { quiet: true }) })}</div>` : nothing}
+          ${causeBlock(segment, seen.by)}${whenBlock(segment, answer.weekly)}${restOf(report, segments, segment, answer.unavailable)}` : nothing}
+      </div><p class="ok-sr" role="status">${said ? `${client.name}. ${R.goes[said.kind] ?? ""} ${R.says[said.kind](said.parts)}` : ""}</p>`;
+  }
+  /** Every client together: what is wrong first, and then the same table as Clientes. */
+  function allBody() {
+    const { clients } = results.state(), cols = T.clients.cols;
+    const cells = ({ spend, leads, cpl, currency }) => html`<span class="ok-client-n"><i>${cols.spend} </i>${known(hasReading(spend.current) ? money(spend.current, currency) : null)}</span><span class="ok-client-n is-leads"><i>${cols.leads} </i>${known(hasReading(leads.current) ? count(leads.current) : null)}<em aria-hidden="true"> leads</em></span>
+      <span class="ok-client-n is-cpl"><i>${cols.cpl} </i>${known(hasReading(cpl.current) ? money(cpl.current, currency) : null)}</span><span class="ok-client-n is-change"><i>${cols.change} </i>${changeOf(leads)}</span>`;
+    return html`<div class="ok-blocks">${wrongBlock(null)}${block("ads", R.ads.name, html`<div class="ok-list-area" @keydown=${walk}><div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${cols[id]}</span>`)}</div>
+      <ul class="ok-rows">${clients.map((client) => { const { kind, groups: [first] } = results.ads(client);
+        return html`<li class="ok-client"><a class="ok-row-main" href=${results.href({ client: client.id })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(client.id); } }}><b>${client.name}</b>${first ? cells(first) : html`<span class="ok-client-next">${kind === "loading" ? "\u00a0" : kind === "empty" ? T.clients.noFigures : R.ads.down}</span>`}</a></li>`; })}</ul></div>`)}</div>`;
+  }
+  function page() {
+    const client = results.client(), { place: { dates } } = results.state(), before = results.before(), name = client?.name ?? R.all, fiche = client?.page ? clientPageOf(client.page, PAGES.clients) : null;
+    const items = [...(fiche ? [{ id: "page", label: R.page, href: fiche }] : []), { id: "print", label: R.print, run: () => print() }], sends = phone.matches && Boolean(navigator.share);
+    return html`<article class="ok-panel is-client is-results" aria-labelledby="ok-client-title">
+      <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${phone.matches && many() ? html`<button type="button" class="ok-rs-switch" aria-haspopup="dialog" @click=${change}>${name}${icon("down")}<span class="ok-sr">. ${R.change}</span></button>` : name}</h2>
+        ${button({ label: sends ? R.share.send : R.share.copy, click: share })}${menu({ title: T.more, items, trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}</header>
+      <p class="ok-rs-dates">${R.dates(rangeOf(dates.from, dates.to), rangeOf(before.from, before.to))}</p>
+      <div class="ok-rs-body">${client ? clientBody(client) : allBody()}</div></article>`;
+  }
+
+  // ── Sending it to somebody, and other dates ───────────────────────────────
+  async function share() {
+    const url = location.href;
+    if (phone.matches && navigator.share) return navigator.share({ title: document.title, url }).catch(() => {});
+    try { await navigator.clipboard.writeText(url); ui.done = { title: results.client()?.name ?? R.all }; draw(); }
+    catch { ask({ title: R.share.title, text: R.share.text, body: () => html`<div class="ok-fill"><input type="text" readonly .value=${url} aria-label=${R.share.title} @focus=${(event) => event.target.select()}></div>` }); }
+  }
+  function askDates() {
+    const { dates, before } = results.state().place, form = { dates: { ...dates }, own: Boolean(before), before: { ...results.before() }, wrong: false };
+    const pair = (name, range) => html`<fieldset><legend>${name}</legend><div class="ok-fill-pair">${["from", "to"].map((key) => html`<label><span>${R.other[key]}</span><input type="date" required .value=${range[key]} aria-invalid=${form.wrong ? "true" : nothing} @input=${(event) => { range[key] = event.target.value; form.wrong = false; question.draw(); }}></label>`)}</div></fieldset>`;
+    const see = (event, close) => {
+      event.preventDefault();
+      if (!beforeOf(form.dates) || (form.own && !beforeOf(form.before))) { form.wrong = true; return question.draw(); }
+      const usual = beforeOf(form.dates), own = form.own && (usual.from !== form.before.from || usual.to !== form.before.to);
+      close();
+      results.go({ dates: form.dates, before: own ? form.before : null });
+    };
+    question = ask({ title: R.other.title, body: (close) => html`<form class="ok-fill" novalidate @submit=${(event) => see(event, close)}>${pair(R.other.now, form.dates)}
+      <fieldset><legend>${R.other.then}</legend>${[[false, R.other.same], [true, R.other.own]].map(([own, text]) => html`<label class="ok-pick"><input type="radio" name="ok-then" .checked=${form.own === own} @change=${() => { form.own = own; question.draw(); }}><span>${text}</span></label>`)}</fieldset>
+      ${form.own ? pair(R.other.then, form.before) : nothing}${form.wrong ? problemLine(R.other.invalid) : nothing}${askEnd(close, button({ label: R.other.see, type: "submit", variant: "primary" }))}</form>` });
+  }
+
+  // ── The page ──────────────────────────────────────────────────────────────
+  function draw() {
+    const state = results.state(), ready = state.kind === "ready", side = ready && many() && !phone.matches;
+    const way = { connect: () => linkButton({ label: R.connect, href: `/auth/plane/connect?next=${location.pathname}`, variant: "primary" }), down: () => button({ label: T.retry, click: results.start }), unknown: () => button({ label: R.change, click: () => results.go({ client: state.clients[0].id }) }) }[state.kind];
+    render(html`<div class="ok-split is-results" ?data-side=${side}>${state.kind === "loading" ? html`<section class="ok-list-area" aria-busy="true">${loading()}</section>` : !ready ? html`<section class="ok-list-area">${empty(R.empty[state.kind], way?.() ?? nothing)}</section>` : html`${side ? list() : nothing}${page()}`}
+      ${doneLine({ done: ui.done, name: R.share.copied, dismiss: () => { ui.done = null; draw(); } })}</div>`, place);
+    const body = place.querySelector(".ok-rs-body");
+    if (body && !body.querySelector(".ok-block-wait")) body.style.minHeight = "";
+    sheet?.draw();
+  }
+  results.subscribe(draw);
+  onNarrow(draw);
+  draw();
+  return { askDates };
+}

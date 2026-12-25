@@ -1,0 +1,124 @@
+/* OikSys frame v1 · what only Resultados has: what is understood first, the two drawings and the client chosen from its
+   name on a phone. The frame, the rows, the panel, the figures and the tables are those of work.css. */
+
+.ok-work[data-ok-current="results"] .ok-views { overscroll-behavior-x: contain; }
+@media (max-width: 44.99rem) { .ok-work[data-ok-current="results"] .ok-views { gap: 1.25rem; } }
+
+/* The clients. */
+@media (min-width: 45rem) { .ok-split.is-results[data-side] { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); } }
+.ok-split.is-results .ok-client:has(.ok-client-n) { min-height: 3.5rem; }
+.ok-split.is-results .ok-client .ok-row-main { column-gap: 0.5rem; }
+.ok-client-n.ok-rs-look { color: var(--ok-fg); }
+.ok-client-n + .ok-rs-look::before { content: "· "; color: var(--ok-fg-3); }
+.ok-rs-pick { margin-inline: calc(-1 * var(--ok-gutter)); }
+.ok-rs-pick .ok-rows { border-top: 1px solid var(--ok-line); }
+.ok-rs-pick .ok-client[data-open] { background: var(--ok-surface-2); }
+
+/* The name, on a phone, is also how the client is changed. */
+.ok-work .ok-rs-switch { display: flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.ok-rs-switch .ok-ic { flex: none; width: 1.25rem; height: 1.25rem; color: var(--ok-fg-3); stroke-width: 2; }
+.ok-work .is-results .ok-client-top { gap: 0.5rem; }
+.ok-work .is-results .ok-client-top > :last-child { margin-right: -0.5rem; }
+.ok-rs-dates { margin-top: -0.75rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
+
+/* What is understood in five seconds. */
+.ok-rs-says { display: grid; gap: 0.375rem; min-height: 4.75rem; align-content: start; padding-block: 0.25rem 1.25rem; }
+.ok-rs-says > p { max-width: 44rem; }
+.ok-work .ok-rs-verdict { font: var(--ok-strong) 1.5rem / 1.2 var(--ok-font); letter-spacing: -0.018em; text-wrap: balance; }
+.ok-rs-verdict b { font-weight: inherit; }
+.ok-rs-verdict b[data-good="true"] { color: var(--ok-good); }
+.ok-rs-verdict b[data-good="false"] { color: var(--ok-bad); }
+.ok-rs-says .ok-note { margin-top: 0.375rem; }
+.ok-rs-says .ok-note button, .ok-rs-link { min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.is-results .ok-panel .ok-note { background: var(--ok-surface); }
+
+/* The figures. */
+.ok-rs-moved { display: flex; flex-wrap: wrap; gap: 0 0.375rem; font: 400 var(--ok-t-small) / 1.45 var(--ok-font); letter-spacing: 0; }
+.ok-work .is-results .ok-figures .ok-change { display: inline; }
+.ok-rs-was { color: var(--ok-fg-3); font-weight: 400; }
+.ok-work .is-results .ok-figures { max-width: none; }
+.ok-figures[data-many="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ok-rs-rest .ok-sources .ok-change, .ok-rs-rest .ok-rs-was { font-size: var(--ok-t-small); }
+
+/* What is wrong now. */
+.ok-work .ok-rs-wrong li { align-items: start; padding-block: 0.625rem; }
+.ok-work .ok-rs-wrong small { display: block; }
+.ok-rs-wrong [data-late] { font-weight: 500; }
+.ok-rs-wrong summary { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.75rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); list-style: none; cursor: pointer; }
+.ok-work .is-results summary::-webkit-details-marker { display: none; }
+.ok-work .is-results summary .ok-ic { width: 0.875rem; height: 0.875rem; transition: transform var(--ok-dur) var(--ok-ease); }
+.ok-work .is-results details[open] > summary .ok-ic { transform: rotate(180deg); }
+.ok-work .ok-rs-wrong details li { display: block; min-height: 0; padding: 0.25rem 0; border: 0; font-size: var(--ok-t-small); }
+.ok-rs-wrong details a { color: var(--ok-link); }
+
+/* Choosing between two or three things in the same place. */
+.ok-rs-seg { display: inline-flex; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: transparent; }
+.ok-block-of > header > .ok-rs-seg { margin-left: auto; }
+.ok-work .ok-rs-seg button { min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-fg-3); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.ok-work .ok-rs-seg button:hover { color: var(--ok-fg); }
+.ok-work .ok-rs-seg button[aria-pressed="true"] { background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 -2px 0 var(--ok-accent); }
+.ok-work .ok-rs-seg button:focus-visible { outline-offset: -3px; }
+.is-results .ok-block-of > header { align-items: center; min-height: 1.75rem; }
+.ok-rs-units { padding: 1rem 0; border-top: 1px solid var(--ok-line); }
+
+/* Where the change comes from. */
+.ok-rs-causes li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 38%) 3rem; align-items: center; gap: 0 0.75rem; min-height: 3rem; padding: 0.375rem 0; border-top: 1px solid var(--ok-line); }
+.ok-rs-causes b { font-weight: 500; line-height: 1.3; }
+.ok-rs-causes small { grid-row: 2; color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
+.ok-rs-bar { grid-row: 1 / 3; grid-column: 2; width: 100%; height: 0.625rem; overflow: visible; }
+.ok-rs-bar rect { fill: var(--ok-fg-3); }
+.ok-rs-bar rect[data-good="true"] { fill: var(--ok-good); }
+.ok-rs-bar rect[data-good="false"] { fill: var(--ok-bad); }
+.ok-rs-bar path { stroke: var(--ok-line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ok-rs-causes .ok-change { grid-row: 1 / 3; grid-column: 3; text-align: right; }
+
+/* When it changed. */
+.ok-rs-chart { display: grid; gap: 0.5rem; min-width: 0; }
+.ok-rs-chart figcaption { display: flex; flex-wrap: wrap; gap: 0 1.25rem; min-height: 1.25rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
+.ok-rs-chart figcaption span::before { content: ""; display: inline-block; width: 1rem; margin-right: 0.375rem; border-top: 2px solid var(--ok-accent); vertical-align: 0.25rem; }
+.ok-rs-chart figcaption .is-before::before { border-top: 2px dashed var(--ok-line-strong); }
+.ok-rs-chart figcaption b { color: var(--ok-fg); font-weight: var(--ok-strong); }
+.ok-rs-chart figcaption i { color: var(--ok-fg-3); font-style: normal; }
+.ok-rs-plot { position: relative; touch-action: pan-y; }
+.ok-rs-plot > span { position: absolute; inset: 0.125rem auto auto 0; color: var(--ok-fg-3); font-size: var(--ok-t-caption); line-height: 1; font-variant-numeric: tabular-nums; }
+.ok-rs-plot svg { display: block; width: 100%; height: 11rem; overflow: visible; }
+.ok-rs-plot path { fill: none; stroke: var(--ok-line); stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ok-rs-plot .is-base { stroke: var(--ok-line-strong); }
+.ok-rs-plot .is-here { stroke: var(--ok-fg-3); }
+.ok-rs-plot .is-now { stroke: var(--ok-accent); stroke-width: 2; }
+.ok-rs-plot .is-before { stroke: var(--ok-line-strong); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.ok-rs-plot [data-dot] { stroke-width: 9; stroke-dasharray: none; }
+.ok-rs-plot .is-gap { fill: var(--ok-line); opacity: 0.6; }
+.ok-rs-days { display: flex; justify-content: space-between; color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
+.ok-rs-days .is-gap::before { content: ""; display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.25rem; background: var(--ok-line); vertical-align: -0.0625rem; }
+
+/* Every figure. */
+.ok-rs-rest > summary { display: flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; margin-block: -0.625rem; list-style: none; cursor: pointer; }
+.ok-work .ok-rs-rest h4 { margin-top: 1.25rem; color: var(--ok-fg); font-weight: 500; }
+.ok-work .ok-rs-rest .ok-sources { max-width: 46rem; }
+.ok-work .ok-sources th button { min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--ok-link); font: inherit; text-align: left; cursor: pointer; }
+.ok-rs-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; max-width: 34rem; }
+
+/* Every client together: the table of Clientes, inside the panel. */
+.is-results .ok-panel .ok-list-area { --ok-gutter: 0rem; padding-bottom: 0; }
+
+/* Grey shapes only when it takes long: an answer that comes at once does not blink. */
+.is-results .ok-block-wait { animation: ok-rs-late 0s 0.4s both; }
+@keyframes ok-rs-late { from { visibility: hidden; } to { visibility: visible; } }
+
+.ok-work .is-results .ok-block-of { padding-bottom: 1.25rem; }
+@container ok-client (min-width: 44rem) {
+  .ok-work .is-results .ok-block-of { grid-column: auto; }
+  .ok-work .is-results :is([data-block="now"], [data-block="rest"], .ok-rs-units), .ok-work .is-results .ok-blocks[data-wide] [data-block="crm"], .ok-work .is-results .ok-block-of[data-block="ads"]:first-child, .ok-work .is-results [data-block="now"] + [data-block="ads"] { grid-column: 1 / -1; }
+}
+@media (min-width: 60rem) and (pointer: fine) {
+  .ok-work .ok-rs-seg button { min-height: 1.75rem; padding: 0 0.625rem; }
+  .ok-rs-causes li { min-height: 2.75rem; }
+}
+
+@media print {
+  .ok-work :is(.ok-side, .ok-band, .ok-views, .ok-bar, .ok-crown, .ok-done-place), .is-results > .ok-list-area, .is-results .ok-client-top .ok-btn, .ok-rs-seg { display: none; }
+  .ok-work :is(.ok-frame, .ok-page, .ok-stage, .ok-split, .ok-panel) { display: block; height: auto; min-height: 0; overflow: visible; box-shadow: none; background: none; padding: 0; }
+  .ok-work .ok-panel > * + * { margin-top: 0.75rem; }
+  .is-results .ok-block-of { break-inside: avoid; }
+}
