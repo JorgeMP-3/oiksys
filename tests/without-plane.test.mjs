@@ -137,7 +137,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     assert.match(html, /<div class="ok-guest" data-ok-guest data-ok-plane="">/, path);
     assert.doesNotMatch(html, /data-ok-menu|data-ok-admin|Plane/, path);
   }
-  assert.equal(guestView(guest).kind, "alone");
+  assert.equal(guestView(guest).kind, "pending", "nobody has confirmed them yet");
   // A standalone owner has no legacy team flag. The command and the redemption route must agree.
   assert.equal((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [owner]))[0].is_guest, true);
   const { code } = await issueForInstallation(db, config, owner);

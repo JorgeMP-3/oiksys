@@ -41,7 +41,8 @@ export default catalogue({
     closed: { title: "Acceso no activo",
       text: "Tu acceso a {marca} no está activo ahora. Si lo necesitas, pídeselo a tu contacto en {company}. Tu cuenta de Plane sigue igual." },
     // In a company without Plane there are no projects to show: the account, and whom to ask.
-    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta." },
+    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de cliente. Aquí todavía no hay nada tuyo que abrir: para lo que necesites, escribe a tu contacto en {company}." },
+    pending: { title: "Tu alta está pendiente", text: "Tu cuenta funciona, y falta que alguien de {company} confirme que eres del equipo. Cuando lo haga, entra otra vez con la misma cuenta: no tienes que pedirla de nuevo." },
     aloneClosed: { title: "Tu acceso no está activo", text: "Pide a quien administra que revise tu acceso." },
   },
   agentNotices: {
