@@ -1,0 +1,21 @@
+import test from "node:test";
+import { bff, ANA, BEA, OWNER, manifiesto, publicar } from "../test-support/herramientas.mjs";
+import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+test("a role the company removed, and the tools given to that role", async t => {
+  const f = await bff(t);
+  await publicar(f.raiz, manifiesto("resumen", { capacidades: [], permisos: [], publicacion: { nivel: "grupo", roles: ["agile"] } }));
+  const [tool] = await f.server.db.query("SELECT id FROM tool_registry WHERE name='resumen'");
+  await f.server.db.run("UPDATE role_assignments SET role='agile' WHERE user_id=$1", [ANA]);
+  const cols = await f.server.db.query("SELECT column_name, is_nullable, data_type FROM information_schema.columns WHERE table_name='permisos_herramientas_rol' ORDER BY ordinal_position"); 
+  const values = { role: "agile", herramienta: tool.id, permitido: true, updated_by: OWNER, updated_at: 1 };
+  const names = cols.map(c => c.column_name).filter(c => c in values);
+  await f.server.db.run(`INSERT INTO permisos_herramientas_rol (${names}) VALUES (${names.map((_, i) => "$" + (i + 1))})`, names.map(n => values[n]));
+  await f.server.db.run("INSERT INTO permisos_rol VALUES ('agile','crm','leer','\"*\"',$1,1)", [OWNER]).catch(e => console.log("permisos_rol", e.message));
+  const cookie = await f.sesion(ANA);
+  const r = await f.pedir("/api/herramientas/v1", cookie); console.log("tools", r.status, (await r.text()).slice(0, 260));
+  const p = await f.pedir("/api/bff/v1/my-permissions", cookie); console.log("my-permissions", p.status, JSON.stringify((await p.json()).apps?.find(a => a.id === "crm")));
+  const o = await f.sesion(OWNER), s = await (await f.pedir("/auth/session", o)).json(), panel = await (await f.pedir("/api/admin/permisos", o)).json();
+  console.log("panel roles", panel.roles?.map(r => r.id).join(), "tools by role", JSON.stringify(panel.herramientas_roles));
+  const put = await f.pedir("/api/admin/permisos", o, { method: "PUT", headers: { origin: PUBLIC_ORIGIN, "x-csrf-token": s.csrf_token, "content-type": "application/json" }, body: JSON.stringify({ version: panel.version, changes: [{ kind: "rol", role: "agile", herramienta: tool.id, action: "usar", permitido: false }] }) });
+  console.log("withdraw it from the panel", put.status, await put.text());
+});

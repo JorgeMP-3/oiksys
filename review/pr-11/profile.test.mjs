@@ -1,0 +1,20 @@
+import test from "node:test"; import assert from "node:assert/strict";
+import { bff, ANA, BEA, OWNER, GUEST } from "../test-support/herramientas.mjs";
+import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import { emptyProfile } from "../public/profile-model.js";
+test("somebody whose saved proposal was a role the company no longer has", async t => {
+  const f = await bff(t);
+  const old = { ...emptyProfile(), status: "complete", theme: "dark", proposed_role: "agile", proposed_department: "agile" };
+  await f.server.db.run("INSERT INTO profiles VALUES ($1,$2,$3)", [ANA, JSON.stringify(old), 1]);
+  await f.server.db.run("UPDATE role_assignments SET role='agile' WHERE user_id=$1", [ANA]);
+  const cookie = await f.sesion(ANA), s = await (await f.pedir("/auth/session", cookie)).json();
+  const mine = { origin: PUBLIC_ORIGIN, "x-csrf-token": s.csrf_token, "content-type": "application/json" };
+  const say = async (what, r) => console.log(what, r.status, (await r.text()).slice(0, 200));
+  console.log("session role", s.user.role, "manages", s.user.can_manage_roles);
+  await say("GET /api/profile", await f.pedir("/api/profile", cookie));
+  await say("PATCH only the role", await f.pedir("/api/profile", cookie, { method: "PATCH", headers: mine, body: JSON.stringify({ proposed_role: "studio" }) }));
+  await say("PATCH both", await f.pedir("/api/profile", cookie, { method: "PATCH", headers: mine, body: JSON.stringify({ proposed_role: "studio", proposed_department: "studio" }) }));
+  await say("GET /api/profile", await f.pedir("/api/profile", cookie));
+  for (const x of ["results", "studio", "paid", "today"]) await say(`GET /api/sections/${x}`, await f.pedir(`/api/sections/${x}`, cookie));
+  await say("GET /api/webs", await f.pedir("/api/webs", cookie));
+});
