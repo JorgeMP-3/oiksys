@@ -43,13 +43,15 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   /** `?tipo=` comes from an address of before: it is kept, and it says so with the way back to everything. */
   const only = (name) => (!name ? nothing : html`<p class="ok-list-note is-only">${T.only(name)} <button type="button" @click=${() => go({ tipo: null })}>${T.all}</button></p>`);
 
+  // Nobody is sent to ask themselves.
+  const administers = data.catalogue?.some((own) => own.items.some((item) => item.id === "administration"));
   function guidesList({ filter, kind }) {
     const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), able = help.state().me?.createRepos.length > 0;
     return html`<p class="ok-filter"><label><span class="ok-sr">${T.filter}</span><input type="search" .value=${filter} maxlength="80" placeholder=${T.filter} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => go({ buscar: event.target.value }, { replace: true })}></label></p>
       ${only(name)}
       ${left.map((one) => group(one.id, one.name, 0, repeat(one.items, (guide) => guide.id, (guide) => row({ key: guide.id, sign: "guides", title: guide.title, context: [guide.about], when: guide.video ? clock(guide.video.seconds) : "" }))))}
       ${left.length ? nothing : empty([T.noMatch, able ? T.noMatchAbout : T.noMatchAsk], able ? button({ label: T.tell, needs: about.issues ? null : "problems", click: () => tell(filter) }) : nothing)}
-      <div class="ok-help-end"><p><b>${T.ask}</b> ${who() === p.anyone ? T.askAnyone : T.askWho.replace("{who}", who())}</p>
+      <div class="ok-help-end">${who() === p.anyone && administers ? nothing : html`<p><b>${T.ask}</b> ${who() === p.anyone ? T.askAnyone : T.askWho.replace("{who}", who())}</p>`}
       ${about.connections && !filter ? html`<a href=${pages.conexiones}>${icon("connections")}<span><b>${T.connections[0]}</b><small>${T.connections[1]}</small></span></a>` : nothing}</div>`;
   }
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

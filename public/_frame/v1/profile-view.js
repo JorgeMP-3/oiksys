@@ -47,6 +47,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   }
   // Each company calls them its own way (clientes, pacientes, socios): the word is the one of its menu.
   const clientsName = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "clients")?.label ?? "";
+  // Who administers does not ask for it: they are told where it is changed.
+  const desk = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "administration") ?? null;
   const places = ({ can, clients }) => placesOf({ catalogue: data.catalogue, sections: about.sections, view: can, of: clients.items?.length ?? 0 });
   function canNow(state) {
     const { clients } = state;
@@ -155,7 +157,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const line = (one) => html`<li><span><b>${one.href ? html`<a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}>${one.label}</a>` : one.label}</b>${one.text ?? one.about ? html`<small>${one.text ?? one.about}</small>` : nothing}
       ${one.clients ? html`<details class="ok-more-of"><summary>${c.which}</summary><p>${T.list([...one.clients.names, ...(one.clients.unnamed ? [c.unnamed(one.clients.unnamed)] : [])])}.</p></details>` : nothing}</span></li>`;
     return panel({ sign: "task", title: c.title }, html`
-      <p class="ok-panel-text"><b>${c.ask}</b> ${asked(c.askWho)}</p>
+      <p class="ok-panel-text"><b>${c.ask}</b> ${desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>
       ${block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
       ${!open.length && can.kind !== "down" ? nothing : block(c.open, html`${can.kind === "down" ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
       ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : nothing}
