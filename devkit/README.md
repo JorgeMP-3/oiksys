@@ -83,12 +83,12 @@ From the folder of the tool:
 | [`check/`](check/README.md) | What `comprobar` looks at |
 | [`ui/`](ui/README.md) | `@oiksys/ui`, the components and tokens the portal and the tools share |
 | `client/`, `server/`, `base/` | What `preparar` copies into a tool: its client (`@oiksys/cliente`), the library of a full module's server, and the configuration of Vite and the tests |
-| `bin/` | The commands, and their texts in `es.mjs` |
+| `bin/` | The commands, and their texts in `es.mjs` and `no-node.es.txt` |
 | `simulador/`, `publicar.md` | Old addresses that tools made before 2026-12-25 still use |
 
 ## For whoever maintains the kit
 
-- **Language.** Code, comments, tests and documents are in English. What a person reads on a screen is in Spanish, in files called `es.mjs` or `es.ts`. The commands, the fields of `oiksys-modulo.json` and what `@oiksys/cliente` and `oiksys/servidor` export have Spanish names that tools depend on: they are contracts ([`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md)).
+- **Language.** Code, comments, tests and documents are in English. What a person reads on a screen is in Spanish, in files with `es` in their name (`es.mjs`, `es.ts`). The commands, the fields of `oiksys-modulo.json` and what `@oiksys/cliente` and `oiksys/servidor` export have Spanish names that tools depend on: they are contracts ([`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md)).
 - **Which OikSys it works for** is in `installation.json`: its address and the repository that receives the proposals. With `null`, `proponer` only prints the text to send. The one here belongs to an invented company; `OIKSYS_KIT_INSTALLATION` points at another file.
 - **The colours** of the simulator are a copy of the portal's: `node scripts/tokens.mjs` renews it.
 - **After changing** `ui/`, `client/`, `server/`, `base/` or the catalogue, the tools that already exist need `./devkit preparar <folder>` before `comprobar` accepts them.

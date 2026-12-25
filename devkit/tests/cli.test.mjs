@@ -21,6 +21,15 @@ const terminal = "data:text/javascript,process.stdin.isTTY = process.stdout.isTT
 const inTerminal = (options) => spawnSync(process.execPath, ["--import", terminal, cli, "proponer", tool], options);
 const call = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
 
+test("without Node, the command says how to install it", () => {
+  const empty = mkdtempSync(path.join(os.tmpdir(), "devkit-no-node-"));
+  try {
+    for (const name of ["dirname", "cat"]) symlinkSync(spawnSync("which", [name], { encoding: "utf8" }).stdout.trim(), path.join(empty, name));
+    const r = spawnSync("/bin/sh", [path.join(kit, "devkit"), "entorno"], { encoding: "utf8", env: { PATH: empty } });
+    assert.equal(r.status, 1); assert.match(r.stderr, /nodejs\.org/);
+  } finally { rmSync(empty, { recursive: true, force: true }); }
+});
+
 test("entorno checks versions, and gh is optional", (t) => {
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   fake("node", 'echo v24.1.0');
