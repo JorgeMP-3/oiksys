@@ -7,7 +7,7 @@ export default {
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
   groups: { look: "Cómo lo ves", can: "Lo que puedes hacer", connected: "Conexiones", more: "Tu cuenta" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
-  look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", themes: { oiksys: "{marca}", company: "{company}" } },
+  look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", opens: (name) => `Se abre en ${name}`, themes: { oiksys: "{marca}", company: "{company}" } },
   menu: {
     title: "Tu menú", more: (names, n) => (n ? `${names} y ${n} más` : names), save: "Guardar", saved: "Tu menú, guardado", reset: "Volver al de tu puesto", did: { reset: "Vuelves al menú de tu puesto", use: "Ahora usas este menú", copy: "Copiado a los tuyos", rename: "Nombre guardado", share: "Compartido con el equipo", unshare: "Ya no está compartido", remove: "Menú borrado" },
     order: "En tu menú", rest: "Solo en Todo", bar: "Hasta aquí, en la barra del teléfono", rail: "Desde aquí, solo en Todo", up: (name) => `Subir ${name}`, lower: (name) => `Bajar ${name}`, put: "Poner", putOne: (name) => `Poner ${name} en el menú`, drop: (name) => `Quitar ${name} del menú`, fixed: "Siempre el primero",

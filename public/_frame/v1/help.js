@@ -15,7 +15,7 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const meant = meantBy(location.hash);
 if (meant) address.replace(addressOf(location.search, { ver: meant.ver, abrir: meant.abrir }));
 
-const help = createHelp({ read, send, address, drafts, offered, projects: about.projects });
+const help = createHelp({ read, send, address, drafts, offered, projects: about.projects, installed: about.issues });
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
 const clients = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? "";
 let guides = guidesFor(about, hasOf(data, about), T.problems.anyone, clients), who = T.problems.anyone;

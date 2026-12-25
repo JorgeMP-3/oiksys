@@ -25,7 +25,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
   // ── Where the page is ──
   function show(open, before = state.open) {
     set({ open, problem: null, ...(open === before ? {} : { secret: null }), ...(before && !open ? { focus: { key: before, at: Date.now() } } : {}) });
-    if (open === "menu" && state.menu.kind !== "ready") readMenu();
+    if (open === "menu" && state.menu.kind === "down") readMenu();
   }
   function go(open, { replace = false } = {}) {
     const query = addressOf(address.search(), open);
@@ -57,13 +57,12 @@ export function createProfile({ read, send, session, address, about, ownName = "
   }
   async function start() {
     const known = session().then((value) => set({ session: value }), () => set({ session: { down: true } }));
-    const rest = [readCan(), readMenuFirst()];
+    const rest = [readCan(), readMenu()];
     // The rows of the list are drawn once it is known which ones there are: one that is slow does not hold the others.
     await Promise.race([Promise.allSettled([known, readProfile(), readKeys(), readWhatsapp()]), new Promise((done) => setTimeout(done, 900))]);
     set({ ready: true });
     await Promise.allSettled(rest);
   }
-  const readMenuFirst = async () => { if (state.open === "menu") await readMenu(); };
 
   // ── What is written ──
   /** One at a time. `text` names what went wrong, beside what it went wrong with. */

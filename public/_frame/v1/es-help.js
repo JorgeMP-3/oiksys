@@ -62,7 +62,7 @@ export default {
   news: { house: "Aviso", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
   // What does not exist yet, said where it is pressed.
   needs: {
-    problems: "Necesita que OikSys guarde los problemas y avise a quien administra. Hoy solo se puede con Incidencias, que los lleva a GitHub.",
+    problems: "Necesita que OikSys guarde los problemas y avise a quien administra. Hoy no tiene dónde.",
     problemOwn: "Necesita que Incidencias deje leer lo que uno mismo cuenta. Hoy solo se ve cuando alguien lo comparte contigo.",
     problemReply: "Necesita que Incidencias traiga la respuesta. Hoy solo dice si está abierto o cerrado.",
     problemSolve: "Necesita que OikSys pueda cerrar un problema y contestar. Hoy se hace en GitHub.",

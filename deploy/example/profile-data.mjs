@@ -1,7 +1,5 @@
-// What Mi perfil needs and the example companies do not switch on: the access keys, with the store of the portal
-// (src/personal-tokens.mjs), and the menu of each person in a company without Plane, which OikSys does not keep yet.
-import { randomUUID } from "node:crypto";
-import { createPersonalTokens } from "../../src/personal-tokens.mjs";
+// What Mi perfil needs and the example companies do not switch on: the access keys, and the menu of each person in a company without Plane, which OikSys does not keep yet.
+import { randomBytes, randomUUID } from "node:crypto";
 
 const KEYS = "/api/bff/v1/personal-tokens", VIEWS = "/api/views/v1";
 const answer = (res, status, body) => (res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body)), true);
@@ -9,22 +7,35 @@ const refuse = (res, status, code) => answer(res, status, { error: { code } });
 async function bodyOf(req) { let text = ""; for await (const chunk of req) if ((text += chunk).length > 65536) return null; try { return text ? JSON.parse(text) : {}; } catch { return null; } }
 const allowed = (req, session) => ["GET", "HEAD"].includes(req.method) || (session.csrf_token && req.headers["x-csrf-token"] === session.csrf_token);
 
-/** The keys of one person. `mode`: «caducada» asks to sign in again, as fifteen minutes after signing in; a number, that failure. */
-export async function answerKeys(db, req, res, url, session, mode = "ok") {
-  if (url.pathname !== KEYS && !url.pathname.startsWith(KEYS + "/")) return false;
-  if (!session) return refuse(res, 401, "authentication_required");
-  if (session.user.is_guest !== false || !allowed(req, session)) return refuse(res, 403, "forbidden");
-  if (/^\d{3}$/.test(mode)) return refuse(res, Number(mode), "unavailable");
-  const keys = createPersonalTokens(db), me = session.user.id, part = url.searchParams.get("part") ?? "both", after = url.searchParams.get("cursor");
-  try {
-    if (req.method === "GET") {
-      const [tokens, audit] = await Promise.all([part !== "audit" ? keys.list(me, { after }) : null, part !== "tokens" ? keys.audit(me, { after }) : null]);
-      return answer(res, 200, { ...(tokens ? { tokens: tokens.items, tokens_next: tokens.next } : {}), ...(audit ? { audit: audit.items, audit_next: audit.next } : {}) });
+/**
+ * The keys people make, in memory, with the rules of src/personal-tokens.mjs: eight hours, three at most, shown once.
+ * `mode`: «caducada» asks to sign in again, as fifteen minutes after signing in; a number, that failure.
+ */
+export function keyDesk(now = Date.now) {
+  const people = new Map(), HOUR = 3600_000;
+  const of = (id) => { if (!people.has(id)) { const at = now() - 50 * HOUR, prefix = "oks_pat_Yq3k"; people.set(id, { tokens: [{ id: randomUUID(), prefix, created_at: at, expires_at: at + 8 * HOUR, revoked_at: null, scope: null }], audit: [{ at: at + HOUR, prefix, action: "use", capability: "bff.my-clients", status: 200 }, { at, prefix, action: "create", capability: null, status: 201 }] }); } return people.get(id); };
+  return async (req, res, url, session, mode = "ok") => {
+    if (url.pathname !== KEYS && !url.pathname.startsWith(KEYS + "/")) return false;
+    if (!session) return refuse(res, 401, "authentication_required");
+    if (session.user.is_guest !== false || !allowed(req, session)) return refuse(res, 403, "forbidden");
+    if (/^\d{3}$/.test(mode)) return refuse(res, Number(mode), "unavailable");
+    const own = of(session.user.id), at = now(), note = (one, action, status) => own.audit.unshift({ at, prefix: one.prefix, action, capability: null, status });
+    if (req.method === "GET") return answer(res, 200, { tokens: own.tokens, tokens_next: null, audit: own.audit, audit_next: null });
+    if (req.method === "POST") {
+      if (mode === "caducada") return refuse(res, 403, "reauthentication_required");
+      if (own.tokens.filter((one) => !one.revoked_at && one.expires_at > at).length >= 3) return refuse(res, 409, "token_limit");
+      // Nothing opens with it: the example only keeps its beginning, as the portal does.
+      const secret = "oks_pat_" + randomBytes(32).toString("base64url"), one = { id: randomUUID(), prefix: secret.slice(0, 12), created_at: at, expires_at: at + 8 * HOUR, revoked_at: null, scope: null };
+      own.tokens.unshift(one);
+      note(one, "create", 201);
+      return answer(res, 201, { ...one, token: secret });
     }
-    if (req.method === "POST") return mode === "caducada" ? refuse(res, 403, "reauthentication_required") : answer(res, 201, await keys.create(me, await bodyOf(req) ?? {}));
-    if (req.method === "DELETE") return await keys.revoke(url.pathname.slice(KEYS.length + 1), me, me) ? answer(res, 200, { revoked: true }) : refuse(res, 404, "not_found");
-    return refuse(res, 405, "method_not_allowed");
-  } catch (error) { return refuse(res, error.status ?? 503, error.code ?? "unavailable"); }
+    const one = req.method === "DELETE" && own.tokens.find((token) => !token.revoked_at && url.pathname === `${KEYS}/${token.id}`);
+    if (!one) return refuse(res, 404, "not_found");
+    one.revoked_at = at;
+    note(one, "revoke", 200);
+    return answer(res, 200, { revoked: true });
+  };
 }
 
 /** The menus people put in order, in memory: the same answers as /api/views/v1, with one menu for each person. */

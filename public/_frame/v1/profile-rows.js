@@ -26,8 +26,8 @@ export function grantText(row, of = 0) {
 /** The clients behind «3 clientes», once for each application: those of its widest action. */
 export const namesOf = (row) => { const some = row.cells.filter((cell) => cell.scope === "some" && cell.names).sort((a, b) => b.count - a.count)[0]; return some ? { names: some.names, unnamed: some.unnamed } : null; };
 
-// Pages that everybody has and that open nothing of the work.
-const OWN = ["home", "all", "guias", "incidencias", "perfil", "conexiones", "aplicaciones", "tools", "tray"];
+// Pages that everybody has and that open nothing of the work, and the clients, who are said apart, by name.
+const OWN = ["home", "clients", "all", "guias", "incidencias", "perfil", "conexiones", "aplicaciones", "tools", "tray"];
 /**
  * What this person may open, with what they may do in it, and what they do not have.
  * @param {{ catalogue: object[], sections: [string, string][], view: object | null }} o  view: permissionsView, or null in a company whose applications do not say it; of: how many of its clients this person sees

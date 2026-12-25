@@ -1,8 +1,11 @@
 /* OikSys frame v1 · Mi perfil: what the lists and the open item of work.css do not have. */
 /* A choice of two that is made in the row itself. */
 .ok-row.is-set .ok-set-name { font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.005em; }
-.ok-row.is-set .ok-modes { width: 12.5rem; margin: 0; }
+.ok-row.is-set .ok-modes { min-width: 12.5rem; margin: 0; }
+.ok-row.is-set .ok-modes button { min-width: 0; padding: 0 0.625rem; white-space: nowrap; }
 .ok-row.is-set:hover { background: none; }
+/* With nothing to say of it, the name is in the middle of its row. */
+.is-profile .ok-row-context:empty { display: none; }
 .is-profile .ok-row-context > span[data-late] { color: var(--ok-bad); }
 .ok-profile-out { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1.5rem var(--ok-gutter) 0; font-size: var(--ok-t-small); }
 .ok-profile-out > a { color: var(--ok-fg-3); }
@@ -12,6 +15,7 @@
 .ok-order li { display: flex; align-items: center; gap: 0.5rem; min-height: 2.875rem; border-bottom: 1px solid var(--ok-line); }
 .ok-order li > b { margin-right: auto; font-weight: 500; }
 .ok-order li > span { display: flex; }
+.ok-work .ok-order .ok-btn:disabled { border-color: transparent; background: none; opacity: 0.35; }
 .ok-order .is-up .ok-ic { transform: rotate(180deg); }
 .ok-order .ok-order-line { min-height: 2rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-block-of > .ok-order { border-top: 0; margin-top: -0.5rem; }
@@ -24,7 +28,7 @@
 .ok-todos .ok-more-of > summary { min-height: 1.75rem; }
 .is-places a { color: var(--ok-fg); text-decoration: none; }
 .is-places a:hover { color: var(--ok-link); }
-.is-places small { line-height: 1.35; }
+.is-places small { display: block; overflow: hidden; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .is-profile .ok-about small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .is-profile .ok-fill { max-width: 26rem; }
 
@@ -40,6 +44,6 @@
   .ok-more-of > summary { min-height: 2rem; }
 }
 @container ok-list (min-width: 46rem) {
-  .ok-row.is-set { grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 19rem) 14.5rem; }
+  .ok-row.is-set { grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 19rem) 13.25rem; }
   .ok-row.is-set .ok-modes { justify-self: start; }
 }
