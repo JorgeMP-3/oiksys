@@ -10,7 +10,7 @@ How each point is known: **measured**, it was run; **read**, it is in the code.
 |---|---|---|
 | **An event can be lost.** The portal delivers its events in the order of a number, but sorts it as text: 10 comes before 9. Whoever reads page by page receives 10, continues from there and never sees 9. Measured. Delivery is off by default (`OIKSYS_BFF_EVENTOS_SALIDA`), so it has to be corrected before turning it on | `src/eventos-salida.mjs`, lines 34 and 55: `ORDER BY txid` takes the text column of the `SELECT` and not the one of the table | `ORDER BY eventos_salida.txid`, and a test with events 9 and 10 read one by one |
 | **The portal says «back in a few minutes» about what is not installed.** Measured | The page «no está disponible», `src/render-stand-in.mjs` | Tell a piece that is down from one that does not exist |
-| **A permission can be asked with the identifier of a Plane project** instead of the client's. The audit found that it gives nobody more access, but it is a second way of asking that no contract needs. Read; finding 4 of [the audit](capability-authorization.md) | `src/permisos.mjs`, `src/clientes.mjs` | Accept only `cl_…` once no piece sends the other |
+| **A permission can be asked with the identifier of a Plane project** instead of the client's. It opens no client to anybody who did not have it, but it is a second way of asking that no contract needs. Measured: `tests/capability-scope.test.mjs` keeps it as a finding | `src/permisos.mjs`, `src/clientes.mjs` | Accept only `cl_…` once no piece sends the other |
 
 ## 2. One interface and one name
 
