@@ -8,6 +8,8 @@ The first host ran Ubuntu 26.04.1 LTS on x86-64, Docker Engine 29.1.3 and Compos
 
 Immediately after install, the seven services including the lab inbox used **1,315 MiB** in total according to `docker stats --no-stream`. The peak for the complete Linux container including Docker and cache was **1.92 GiB** at that point. The state directory occupied **133 MiB** according to `du -sh /var/lib/oiksys`, excluding Docker images, build cache and backups.
 
+On the second host, `docker system df` reported **3.68 GB** of Docker images and **1.06 GB** of build cache after restoring the filled installation. These totals include cached layers from the build. The restored state occupied **137 MiB**. Allow additional room for the Git checkout, previous releases, new data, overnight copies and the next image build.
+
 ## Without a session
 
 The [boundary check](../deploy/server/test/boundary.py) verified the TLS chain and host names with Caddy's public lab CA certificate, the published Docker ports, private permissions on secret files and the notices inside the portal image. It also tried arbitrary identity headers on requests without a session.
@@ -37,3 +39,11 @@ The [Chromium test](../deploy/server/test/accounts.mjs) used three separate brow
 | [Luz, guest](images/install/guest.png) | Luz saw her guest page and the same three routes returned 403. |
 | [Source from Sol's profile](images/install/source.png) | Both Sol and Luz downloaded the archive through the link. Its SHA-256 matched the source used to build the running release. |
 | [Sol after removal](images/install/removed.png) | The owner confirmed the removal. Sol's next session check returned 401. Trying to sign in again using her existing Authentik session did not restore access. Luz retained her session. |
+
+## Recovery
+
+The [recovery test](../deploy/server/test/recovery.mjs) kept the browser open while stopping and starting services, taking a cold backup, moving the installation away and restoring it. The owner and guest retained their sessions. The removed account stayed disabled. With outgoing events enabled for the test process, a reader consumed one event before the backup, saved its cursor and received exactly one new event after the restore.
+
+For an independent check, the first host was stopped and its **32,871,977-byte** private archive was restored on another Ubuntu server with an empty state directory. With upstream images already downloaded, the restore took **99 seconds**. The second PostgreSQL cluster retained the two active portal accounts, the disabled account, the guest classification and all three previous Authentik sign-ins. The original reader's cursor worked on this server too. The new event arrived once. Both names passed the certificate and public route checks again.
+
+A separate pre-enrolment snapshot allows the test to replay sign-in on the replacement server without retaining any test password, factor seed or browser cookie outside the running session.
