@@ -57,8 +57,9 @@ node --input-type=module -e '
   m.version = "0.1.1"
   m.titulo = "Citas nuevas"
   fs.writeFileSync(file, JSON.stringify(m, null, 2))
-  const page = dir + "/src/App.tsx"
-  fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace("Citas de prueba", m.titulo))
+  for (const file of [dir + "/src/es.ts", dir + "/index.html"]) {
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("Citas de prueba", m.titulo))
+  }
 ' "$dir"
 ./devkit/devkit comprobar "$dir"
 node deploy/herramientas/tool.mjs update "$id" "$dir" --example

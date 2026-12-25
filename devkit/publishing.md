@@ -1,6 +1,8 @@
 # Proposing and publishing a tool
 
-**Today a tool gets as far as its proposal.** To publish one, three things are missing: the command that does it, the server for full modules, and an OikSys in service. The first section works now. The others say how it is planned, so that a tool made today fits later.
+The kit prepares a proposal. An administrator publishes the reviewed build with the portal's command.
+The example agency supports the full publication cycle locally. For a full module, the installation
+also supplies the API server, database and proxy configuration.
 
 ## 1. Check it and propose it
 
@@ -44,17 +46,19 @@ Then open a pull request against `main`. `oiksys/` and `pnpm-lock.yaml` go in it
 
 In another folder, or on another computer, the tool looks for the kit where `OIKSYS_DEVKIT` says: `OIKSYS_DEVKIT=<path of devkit/> pnpm dev`.
 
-## 3. Review and publication (not available yet)
+## 3. Review and publication
 
 1. Somebody who did not write the tool reviews it and runs `devkit comprobar` again. They look above all at whether it shows nothing without permission, and whether it says so when OikSys does not answer.
 2. **Merging neither approves nor publishes.** Whoever maintains OikSys approves a `grupo` tool. Whoever administers it approves a `general` one, any full module and any tool with personal data.
-3. The reviewed version appears at `/m/<name>/`, and an administrator gives the permission `herramientas:<name>:usar` to whoever should open it. In a `grupo` tool they also need one of its roles, and in all of them, the permissions of the data it reads.
+3. The administrator runs the [publication command](../deploy/herramientas/README.md) from the portal checkout and keeps the UUID it returns. A standalone kit does not contain this command.
+4. The administrator grants access in Administración. To open `/m/<name>/`, a person needs that grant and, for a `grupo` tool, one of the eligible roles. Each API checks the data it returns separately.
 
 The portal gives each tool an identity when it is first published. It is not written in the manifest: `id`, `uuid` and `identidad` are refused.
 
 ## After the first version
 
-Raise `version` in the manifest, try it and open another pull request.
+Raise `version` in the manifest, try it and open another pull request. The administrator runs `update`
+with the same UUID to keep grants, or `withdraw` to retire it.
 
 - **If the kit has changed,** `devkit preparar .` renews `oiksys/`, and `devkit comprobar .` says whether the tool still passes.
 - **Changing `nombre` or `ruta`, or using the name of a retired tool, does not keep the tool:** its permissions and its data stay with the old one. `comprobar` refuses the change against `origin/main`; `--renombrar` lets you see the rest of the checks, and warns. Ask whoever maintains OikSys.

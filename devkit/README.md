@@ -6,7 +6,7 @@ What OikSys is, in plain words: [`OIKSYS.md`](OIKSYS.md).
 
 **The quickest way:** open your agent in this folder and tell it, in your language, «Explain this to me and help me make a tool to see…». It checks your computer, explains what it is about and builds the tool with you.
 
-> **How far it goes today:** you can create, try, check and propose a tool. Nothing can be published yet: the command that publishes and the server for full modules are not in this repository, and no OikSys is in service. [`publishing.md`](publishing.md) says what is missing.
+> You can create, try, check and propose a tool. An installation administrator can [publish, update or withdraw a reviewed build](publishing.md) in the portal. The example runs locally. A full module also needs a server and database supplied by the installation.
 
 ## What a tool is
 
