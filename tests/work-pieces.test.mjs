@@ -115,7 +115,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route(/\/next\/estudio\//, (route) => route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }));
       await page.getByRole("button", { name: "Aprobar 2 piezas" }).click();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
-      assert.doesNotMatch(await page.content(), /Brisa|Marta Gil|ok-data/);
+      assert.doesNotMatch(await page.content(), /Salina|Marta Gil|ok-data/);
       assert.ok(writes.filter((path) => path.includes("approvals")).length <= 1);
     });
 
