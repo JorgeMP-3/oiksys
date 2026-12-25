@@ -7,7 +7,7 @@
 | Which pieces and tests have not come from the previous repository | [What is not here](not-included.md) |
 | Which changes come next, in what order and why | [Next steps](next-steps.md) |
 | How good work applications are made, and what serves OikSys | [Interface research](interface-research.md), before the design |
-| How a module would be added with one file | [Proposal, not built](one-file-per-module.md) |
+| How to add an application | [One file per module](one-file-per-module.md) |
 | Which check protects each operation | [Capability authorization](capability-authorization.md), an audit made in the previous repository |
 
 Each piece keeps its own guide: [the connector](../mcp/README.md), [the kit](../devkit/README.md) (in Spanish, for the people who build tools), [the example tool](../ejemplo/README.md) and [the example company](../deploy/example/README.md).

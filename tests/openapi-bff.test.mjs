@@ -314,13 +314,13 @@ test('las rutas de Views están en la tabla de autorización (oiksys-views-v1 §
   assert.notDeepEqual(viewsDispatched(server.replace('route === "/active" ? ["GET", "PUT"]', 'route === "/active" ? ["GET", "PUT", "DELETE"]')), dispatched);
 });
 
-test('los enums de apps del BFF son las apps de permisos.v1', async () => {
+test('OpenAPI shows the example catalogue without restricting installations to it', async () => {
   const { APPS } = await import('../src/permisos.mjs');
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const ids = APPS.filter(app => app.id !== 'agente').map(app => app.id), perClient = APPS.filter(app => app.por_cliente).map(app => app.id);
-  const param = (path, name) => spec.paths[path].get.parameters.find(p => p.name === name).schema.enum;
+  const param = (path, name) => spec.paths[path].get.parameters.find(p => p.name === name).schema.examples;
   assert.deepEqual(spec.paths['/api/bff/v1/my-permissions'].get.responses['200'].content['application/json']
-    .schema.properties.apps.items.properties.id.enum, ids);
+    .schema.properties.apps.items.properties.id.examples, ids);
   assert.deepEqual(param('/internal/permisos/v1/comprobar', 'app'), APPS.map(a => a.id));
   // «clientes» only answers for per-client apps (src/permisos.mjs).
   assert.deepEqual(param('/internal/permisos/v1/clientes', 'app'), perClient);

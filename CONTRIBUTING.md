@@ -57,7 +57,7 @@ file and put changes in a new migration. `node src/db.mjs version` still reports
 | An action for agents | [«Add a tool»](mcp/README.md#add-a-tool), in the connector |
 | A text of the interface | `public/_frame/v1/es.js`, or `content/` if it is of the catalogue |
 | Something the portal answers | `src/`, in a file of its own that `src/server.mjs` calls; its contract, and `openapi/bff.v1.json` |
-| A module | Not yet with one file. [The proposal](docs/one-file-per-module.md) says what has to be touched today |
+| A module | [One file per module](docs/one-file-per-module.md) and the installation policy |
 
 One test at a time:
 

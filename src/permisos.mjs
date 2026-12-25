@@ -5,11 +5,12 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
 
-import { APPS, ACTIONS, APP_ACTIONS, AGENT_APPS } from "./modules.mjs";
+import { CONFIGURED } from "./installation-roles.mjs";
+import { APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
 
 export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
 export { APPS, ACTIONS, APP_ACTIONS };
-const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
+export const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
 const app = id => APPS.find(a => a.id === id);
@@ -95,6 +96,7 @@ export class PermisosStore {
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const body = { schema_version: PERMISOS_SCHEMA, version: await this.version(tx), apps: APPS, actions: ACTIONS, app_actions: APP_ACTIONS,
+        agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
         roles: this.editable, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");
       body.agent_grants = await this.agentGrants(tx);
@@ -391,6 +393,7 @@ export class PermisosStore {
     const template = role ? (await this.templates(handle, role))[role] ?? {} : {}, own = (await this.exceptions(handle, id))[id] ?? {};
     const permisos = {}, sources = {};
     for (const { id: appId } of APPS) for (const action of actionsFor(appId)) {
+      if (INSTALLED.has(appId) && !INSTALLED.get(appId).roles.includes(role)) continue;
       const fromPerson = own[appId]?.[action], value = fromPerson !== undefined ? fromPerson : template[appId]?.[action];
       if (value === undefined) continue;
       ((sources[appId] ??= {})[action] = fromPerson !== undefined ? "persona" : "rol");
@@ -488,9 +491,9 @@ export function parseServices(text) {
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
       || ![undefined, "read"].includes(directorio) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length
-      || !(apps.length === 1 && apps[0] === "*") && apps.some(a => !app(a))) throw new Error("invalid_permisos_services");
+      || !(apps.length === 1 && apps[0] === "*") && apps.some(a => !app(a) && !CONFIGURED.includes(a))) throw new Error("invalid_permisos_services");
     hashes.add(value.token_sha256);
-    out.set(name, { name, hash: Buffer.from(value.token_sha256, "hex"), apps: apps[0] === "*" ? APPS.filter(a => a.id !== "agente").map(a => a.id) : apps, scopes,
+    out.set(name, { name, hash: Buffer.from(value.token_sha256, "hex"), apps: apps[0] === "*" ? APPS.filter(a => a.id !== "agente").map(a => a.id) : apps.filter(app), scopes,
       directorio: directorio === "read", jev: jev === "productor", agentSubjects: agentSubjects === "write" });
   }
   return out;

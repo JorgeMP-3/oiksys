@@ -1,5 +1,6 @@
 // Reads the catalogue of capabilities (capacidades.openapi.json) and leaves it as an easy list. The simulator, `devkit
 // comprobar` and `devkit preparar` (which writes each tool's types) use it.
+import { installedModules } from "../installation.mjs";
 import { BUILT_INS, ACTIONS, ACTION_OWNERS } from "../modules/catalogue.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -9,7 +10,7 @@ export const RUTA_CATALOGO = path.join(path.dirname(fileURLToPath(import.meta.ur
 
 const CAMPOS = ["id", "version", "dueno", "contrato", "permisos", "por_cliente", "estabilidad", "datos_personales"];
 const ID = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
-const permissions = new Set(BUILT_INS.filter(m => m.label).flatMap(m => (m.actions ?? ACTIONS).map(action => `${m.id}:${action}`)));
+
 
 /** @returns {{documento: object, capacidades: Array<object>}} */
 export function cargarCatalogo(ruta = RUTA_CATALOGO) {
@@ -37,6 +38,9 @@ function resolver(documento, nodo) {
 
 /** Errors in the shape of the catalogue. Empty if it is right. */
 export function validarCatalogo({ documento, capacidades }) {
+  const { apps } = installedModules();
+  const owners = [...ACTION_OWNERS, ...apps.map(m => m.id)];
+  const permissions = new Set([...BUILT_INS, ...apps].filter(m => m.label).flatMap(m => (m.actions ?? ACTIONS).map(action => `${m.id}:${action}`)));
   const errores = [];
   if (documento.info?.["x-oiksys-catalogo"] !== "oiksys-capacidades.v1") errores.push("info.x-oiksys-catalogo no es oiksys-capacidades.v1");
   const vistos = new Set();
@@ -48,7 +52,7 @@ export function validarCatalogo({ documento, capacidades }) {
     if (vistos.has(pair)) errores.push(`${donde}: id y versión repetidos ${pair}`);
     vistos.add(pair);
     const action = c.tipo === 'accion', a = c.accion;
-    if (action ? c.metodo !== 'POST' || !ACTION_OWNERS.includes(c.dueno) || c.acceso !== 'persona' || c.visibilidad !== 'equipo' || c.estabilidad !== 'estable'
+    if (action ? c.metodo !== 'POST' || !owners.includes(c.dueno) || c.acceso !== 'persona' || c.visibilidad !== 'equipo' || c.estabilidad !== 'estable'
       || c.datos_personales !== false || typeof c.documento !== 'string' || !/^https:\/\//.test(c.documento)
       || !Array.isArray(c.consumidores) || !a || a.vista_previa !== true || a.confirmacion !== 'confirm_token'
       || a.idempotencia !== 'Idempotency-Key' || !Object.hasOwn(a, 'deshacer') || typeof a.auditoria !== 'string' || !a.auditoria.trim()

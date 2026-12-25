@@ -8,7 +8,7 @@ test('migration 10 is applied over existing access, permissions and register wit
   const pg = await PGlite.create(), db = fromPglite(pg);
   t.after(() => db.close());
   const migrations = await available();
-  assert.deepEqual(migrations.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
+  assert.deepEqual(migrations.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]);
   await db.query('CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
   for (const { version, name } of migrations.filter(m => m.version <= 9)) {
     for (const sql of splitStatements(await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), 'utf8'))) await db.query(sql);
@@ -19,7 +19,7 @@ test('migration 10 is applied over existing access, permissions and register wit
   await db.run("INSERT INTO oiksys_clients VALUES ('cl_00000000000000000000000000','Cliente','active',1,123,123)");
   assert.equal(await schemaVersion(db), 9);
   assert.equal(await ready(db), false);
-  assert.deepEqual(await migrate(db), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
+  assert.deepEqual(await migrate(db), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]);
   assert.equal(await ready(db), true);
   assert.deepEqual(await migrate(db), []);
   assert.equal((await db.query("SELECT level FROM role_access WHERE role='paid' AND section='results'"))[0].level, 'none');

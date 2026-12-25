@@ -19,7 +19,7 @@ import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
-import { IDENTITY_MODULES } from "./identity/jwt.mjs";
+import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { applicationsPage, guidesPage, newsroomPage, publicHomePage, searchIndex, videosManifest } from "./pages.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
@@ -228,7 +228,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   for (const section of matrix.sections.filter(s => s.status === "module"))
     pages[`_shell/no-disponible/${section.id}/index.html`] = unavailablePage({ section, site });
   for (const id of Object.keys(IDENTITY_MODULES)) {
-    const section = matrix.sections.find(s => s.status === "module" && s.href === `/${id}/`) ?? { id, label: id === "issues" ? "Incidencias" : id };
+    if (INSTALLED.get(id)?.page === false) continue;
+    const section = matrix.sections.find(s => s.status === "module" && s.href === `/${MODULE_PATHS[id] ?? id}/`) ?? { id, label: id === "issues" ? "Incidencias" : id };
     pages[`_shell/sin-acceso/${id}/index.html`] = forbiddenPage({ section, logo, site });
   }
 

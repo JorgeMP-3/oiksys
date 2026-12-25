@@ -1,38 +1,70 @@
-# Adding a module with one file (a proposal, not built)
+# Add an application to an installation
 
-**Today.** Four files are edited by hand: the installation’s `roles.json` (menu, health, access of each role), `src/permisos.mjs`
-(`APPS`), the proxy's `Caddyfile` and `MODULES` in `cambiar-upstream.py`. The code has more lists that go with them:
-`IDENTITY_MODULES` in `src/identity/jwt.mjs` and the `OIKSYS_IDENTITY_MODULES` setting (the modules the portal signs
-for), the reserved names in `src/herramientas.mjs`, `src/tool-registry.mjs` and the kit, `src/csp-informes.mjs`, and the
-order in `src/views.mjs` and `src/nexus.mjs`. In the `Caddyfile`, Tableros is in nine places: the log, compression,
-cache, its route, the error page and four of the internal service. Forgetting one does not fail when starting: it fails
-when someone uses it.
+An application owns a server. An administrator reviews it as code, runs it behind the installation's proxy
+and chooses its audience. The portal only reads a data file at startup. It never imports code from that folder.
+For a tool built with the kit see [the tool contract](contracts/oiksys-modulo-v1.md).
 
-**The file.** `modulos/<id>/module.json`, next to the module's code:
+## Try a new application
 
-```json
-{"id": "tableros", "path": "tableros", "page": true, "timeout_s": 5,
- "health": "/api/tableros/salud", "protected": "/api/tableros/v1/boards",
- "menu": {"label": "Tableros", "group": "general", "icon": "boards", "description": "…", "order": 80},
- "permissions": {"per_client": true, "actions": ["leer", "editar", "borrar"]},
- "roles": {"admin": "full", "studio": "full"}}
+1. In a copy of the example installation, add this property alongside `sections` in `roles.json`.
+   Every key is an enabled application. The array lists team roles eligible to see it.
+   An absent key leaves it off. An empty array lets no person in. Optional `agents: true` admits explicit
+   read grants to agents for a per-client application with a `leer` action.
+
+   ```json
+   "applications": { "cita": { "roles": ["admin", "paid"], "agents": true } }
+   ```
+
+2. Put this single file in `modules/cita/oiksys-modulo.json` beside the installation's `site.json`.
+   The directory and `nombre` match. The public path can differ from both.
+
+   ```json
+   {
+     "schema": "oiksys-modulo.v1", "nombre": "cita", "tipo": "aplicacion", "version": "1.0.0",
+     "titulo": "Citas", "descripcion": "Las citas del día.", "ruta": "/citas/",
+     "dueno": { "nombre": "Persona", "correo": "persona@example.invalid" },
+     "capacidades": [], "permisos": [], "datos_propios": null,
+     "publicacion": { "nivel": "general" },
+     "servidor": { "salud": "/api/citas/salud", "protegida": "/api/citas/v1/lista", "timeout_s": 5 },
+     "acceso": { "por_cliente": true, "acciones": { "leer": "Leer", "confirmar": "Confirmar" } },
+     "interfaz": { "menu": true, "inicio": "/api/citas/v1/inicio",
+       "cliente": "/api/citas/v1/cliente", "busqueda": ["confirmar"] }
+   }
+   ```
+
+3. Use the same `OIKSYS_INSTALLATION_DIR` for the build, portal and kit. Run `pnpm migrate` before
+   upgrading a database to schema 33. Build with `pnpm build` and start the portal. After any change, restart
+   the portal to read a new snapshot. Rebuild to refresh the static guides and error pages.
+4. In Administración, grant actions to a role or person. A menu entry only announces the application.
+   The portal checks role eligibility and a live grant before delivering an identity. Each API must also
+   check the particular action and client through [permissions](contracts/oiksys-permisos-v1.md).
+5. Remove the folder and restart. Missing or invalid files produce a diagnostic with the path and field.
+   No menu, signing or effective grant survives for that application. The database retains its rows for
+   reinstatement. Keep an ID permanently associated with the same application. Revoke its grants before
+   retirement. Removing its key from `roles.json` disables the application too.
+
+Run `node --test --test-global-setup=test-support/tmp.mjs tests/installed-application.test.mjs` to try
+the portal in Chromium with three users, two clients, a signed assertion and an immediate revocation.
+
+## What the installer reads
+
+```sh
+node --input-type=module -e 'import { ROUTES } from "./src/modules.mjs"; console.log(JSON.stringify(ROUTES))'
 ```
 
-`path` is apart because `agente` lives in `/agentes/`; `page: false` is for those with only an API, like `eventos`.
+Each entry has `id` (identity audience), `path` (one segment), `page`, `health`, `protected` and `timeout`
+(seconds). The operator supplies upstream addresses, service credentials and the proxy peer. The identity
+service uses the application ID as its default DNS peer. The installer can override it with an explicit
+`OIKSYS_IDENTITY_PEERS` entry. Forward `/api/<path>/` and, for a page, `/<path>/`. The proxy strips identity
+headers, lets only the exact health GET through unauthenticated, and asks the portal's
+[verify endpoint](contracts/oiksys-identity-v1.md) for all other requests. Probe the protected URL without
+a session and expect 401. The route table is the handoff for a future proxy generator. This repository's
+example supplies no upstream server for Citas.
 
-**Who reads it.**
+## Compatibility
 
-1. The portal: one `src/modules.mjs` reads the folder when it starts, checks it and gives the lists that today are
-   written by hand. It stops if two share an `id` or `path`, use a reserved name or lack a field.
-2. The proxy: a short script writes `modules.caddy` from the same files, and the `Caddyfile` imports it. A test
-   compares both, so that a stale one does not get through. What only one module has (the ingestion of Anuncios and CRM,
-   the panel of Agentes) goes in its own `modulos/<id>/proxy.caddy`, and is not forced into the JSON.
-3. `cambiar-upstream.py`: reads `health` and `protected` instead of `MODULES`.
-
-**What does not change.** The file grants nothing: a role without a permission still gets a denial, and each API checks
-again. Adding one lets the portal sign identities for it, so it is reviewed like code.
-
-**In what order.** First the portal, with a test that the lists come out identical to today's; then the proxy, comparing
-the configuration Caddy loads before and after; last, deleting the lists. It is done when an invented module, in a
-temporary folder, shows in the menu, can be granted, answers 401 without a session and disappears when its folder is
-deleted, without touching another file.
+The built-in catalogue preserves earlier permission IDs, aliases, audience order and menu configuration,
+including installations without `applications`. The example's existing module sections can stay as they are.
+Built-in names are reserved for the corresponding product components. Newly installed applications use the
+[application variant](contracts/oiksys-modulo-v1.md#installation-applications) of the kit manifest.
+The installation controls activation, roles and agent eligibility. Publication requests cannot grant access.

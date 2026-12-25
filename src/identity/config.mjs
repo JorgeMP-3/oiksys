@@ -1,6 +1,7 @@
 import { open, constants } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
+import { APPLICATIONS, CONFIGURED } from "../installation-roles.mjs";
 import { createIdentitySigner } from './jwt.mjs';
 
 export async function loadIdentitySigner({ privateKeyFile, kid, modules }) {
@@ -67,11 +68,21 @@ export function createPeerCheck(peers, { resolve = name => lookup(name, { all: t
 }
 
 export async function loadIdentityConfig(env = process.env) {
-  if (!env.OIKSYS_IDENTITY_MODULES?.trim()) return undefined;
-  const modules = JSON.parse(env.OIKSYS_IDENTITY_MODULES);
+  const modules = JSON.parse(env.OIKSYS_IDENTITY_MODULES?.trim() || "{}");
   if (!modules || typeof modules !== 'object' || Array.isArray(modules)) throw new Error('invalid_identity_modules');
-  if (!Object.keys(modules).length) return undefined;
+  // Never let an old environment entry resurrect a withdrawn application.
+  for (const id of CONFIGURED) delete modules[id];
+  if (!Object.keys(modules).length && !(APPLICATIONS.length && env.OIKSYS_IDENTITY_KEY_FILE)) return undefined;
   const peers = JSON.parse(env.OIKSYS_IDENTITY_PEERS ?? '{}');
+  if (!peers || typeof peers !== "object" || Array.isArray(peers)) throw new Error("invalid_identity_peers");
+  for (const id of CONFIGURED) {
+    if (!APPLICATIONS.some(app => app.id === id)) delete peers[id];
+  }
+  for (const { id } of APPLICATIONS) {
+    modules[id] = ["team"];
+    // The operator owns DNS and may override this service name for a rolling release.
+    if (!Object.hasOwn(peers, id)) peers[id] = [id];
+  }
   if (env.OIKSYS_BFF_HERRAMIENTAS_B2 === '1') {
     const tools = JSON.parse(env.OIKSYS_IDENTITY_B2_PEERS || '{}');
     if (!tools || typeof tools !== 'object' || Array.isArray(tools)) throw new Error('invalid_identity_peers');

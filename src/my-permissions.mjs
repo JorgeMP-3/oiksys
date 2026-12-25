@@ -1,4 +1,4 @@
-import { APPS, ACTIONS } from './permisos.mjs';
+import { APPS, actionsFor } from './permisos.mjs';
 
 export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
 
@@ -12,7 +12,7 @@ export async function myPermissions(permisos, userId) {
     const apps = [];
     for (const app of APPS.filter(app => app.id !== 'agente')) {
       const actions = {};
-      for (const action of ACTIONS) {
+      for (const action of actionsFor(app.id)) {
         if (app.por_cliente) {
           const { todos, clientes } = await permisos.clients(userId, app.id, action, tx);
           if (typeof todos !== 'boolean' || !Array.isArray(clientes)

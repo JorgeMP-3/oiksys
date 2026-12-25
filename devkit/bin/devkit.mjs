@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
-import { RESERVED as RESERVADOS } from "../modules/catalogue.mjs";
+import { installedModules } from "../installation.mjs";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cargarCatalogo } from "../catalogo/catalogo.mjs";
@@ -47,7 +47,7 @@ function crear(args) {
   if (full) args.splice(args.indexOf("--completo"), 1);
   if ((scope && (!full || !["persona", "herramienta", "cliente"].includes(scope))) || args.length !== 1) { console.error("Uso: ./devkit crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo título]"); return 2; }
   const [nombre] = args;
-  if (!nombre || !NOMBRE.test(nombre) || RESERVADOS.has(nombre)) {
+  if (!nombre || !NOMBRE.test(nombre) || installedModules().reserved.has(nombre)) {
     console.error("El nombre va en minúsculas, con guiones, de 3 a 32 caracteres, y no puede ser uno reservado (anuncios, crm…).");
     return 2;
   }

@@ -12,8 +12,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RESERVED as RESERVADOS, CLIENT_MODULES } from "../modules/catalogue.mjs";
-import { teamRoles } from "../installation.mjs";
+import { teamRoles, installedModules } from "../installation.mjs";
 import { cargarCatalogo } from "../catalogo/catalogo.mjs";
 import { diferenciasOiksys } from "../bin/preparar.mjs";
 
@@ -91,7 +90,7 @@ export function comprobarManifiesto(dir, catalogo = cargarCatalogo()) {
     }
   }
   if (m.schema !== "oiksys-modulo.v1") errores.push("schema tiene que ser oiksys-modulo.v1");
-  if (typeof m.nombre !== "string" || !NOMBRE.test(m.nombre) || RESERVADOS.has(m.nombre)) errores.push(`nombre «${m.nombre}»: minúsculas y guiones, de 3 a 32, y no reservado`);
+  if (typeof m.nombre !== "string" || !NOMBRE.test(m.nombre) || installedModules().reserved.has(m.nombre)) errores.push(`nombre «${m.nombre}»: minúsculas y guiones, de 3 a 32, y no reservado`);
   if (!es(m.titulo, "string") || !m.titulo.trim() || m.titulo.length > 60) errores.push("titulo: de 1 a 60 caracteres");
   if (/oiksys|nexo/i.test(m.titulo ?? "")) errores.push("titulo: sin el nombre del producto escrito a mano");
   if (!es(m.descripcion, "string") || !m.descripcion.trim() || m.descripcion.length > 280) errores.push("descripcion: de 1 a 280 caracteres");
@@ -100,7 +99,7 @@ export function comprobarManifiesto(dir, catalogo = cargarCatalogo()) {
   if (m.tipo === "modulo-completo") {
     const d = m.datos_propios;
     const fields = ["base", "que", "datos_personales", "retencion_dias", "alcance", ...(d?.alcance === "cliente" ? ["clientes_de"] : [])];
-    if (!exactas(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !CLIENT_MODULES.includes(d.clientes_de))) errores.push("datos_propios: campos, alcance o retención inválidos");
+    if (!exactas(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !installedModules().clients.includes(d.clientes_de))) errores.push("datos_propios: campos, alcance o retención inválidos");
     if (!exactas(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb) || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) errores.push("servidor.memoria_mb: entero entre 64 y 512");
   }
   if (m.ruta !== `/m/${m.nombre}/`) errores.push(`ruta tiene que ser /m/${m.nombre}/`);

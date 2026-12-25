@@ -10,6 +10,12 @@ The GET subrequest to `/internal/auth/v1/verify` keeps the original cookie, Orig
 from the path, and `X-Forwarded-Method` and `X-Forwarded-Uri` to the real method and path.
 The BFF authenticates with its session and asks `/nexo/me`; it does not authenticate with the header it receives.
 
+[Installation applications](../one-file-per-module.md) add team-only audiences when signing is configured.
+Each uses its own ID and the path in its manifest, including for its API. An API-only application has no page route.
+Verify and `/me` check a current grant and an eligible role, including on assertion reuse. An installed application
+receives no legacy Plane projects. Its `clientes` lists active registry clients in its `leer` scope and is empty
+without a per-client read action. The service checks its specific action and client independently.
+
 The first allowed list is **`anuncios`, `tableros`, `equipo`, `crm`, `issues`** (#205, #263, #280). The proxy assigns
 `anuncios` to `/anuncios/*` and `/api/anuncios/*`, `tableros` to `/tableros/*` and `/api/tableros/*`, `equipo` to
 `/equipo/*` and `/api/equipo/*`, `crm` to `/crm/*` and `/api/crm/*`, and `issues` (Incidencias) to `/issues/*` and
