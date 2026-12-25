@@ -60,7 +60,7 @@ const MODULES = {
   },
   "bff.my-permissions": ({ person, search }) => {
     if ([...search].length) throw new ApiError(400, "invalid_request");
-    const apps = APPS.filter(app => !app.roles || app.roles.includes(person.role))
+    const apps = permissionApps().filter(app => !app.roles || app.roles.includes(person.role))
       .map(({ id, perClient: per_client = false, actions = ACTIONS, label, labels }) => ({
         id, per_client, ...(labels ? { label, action_labels: labels } : {}),
         actions: Object.fromEntries(actions.map((action) => {
@@ -75,7 +75,7 @@ const MODULES = {
 // The OikSys client id the simulator gives each synthetic client (bff.clientes and bff.my-permissions agree).
 const idOf = (c) => c.oiksys_id ?? `cl_${"0".repeat(25)}3`;
 // The apps and actions of oiksys.permisos.v1, as the BFF lists them in bff.my-permissions.
-const APPS = [...BUILT_INS, ...installedModules().apps].filter(m => m.label && m.id !== "agente");
+const permissionApps = () => [...BUILT_INS, ...installedModules().apps].filter(m => m.label && m.id !== "agente");
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
