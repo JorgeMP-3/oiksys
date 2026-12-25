@@ -1,0 +1,10 @@
+{
+  "name": "tray-control-comparison",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.4.0",
+  "dependencies": {
+    "basecoat-css": "1.4.5",
+    "prettier": "3.6.2"
+  }
+}

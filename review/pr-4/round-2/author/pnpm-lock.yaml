@@ -1,0 +1,32 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      basecoat-css:
+        specifier: 1.4.5
+        version: 1.4.5
+      prettier:
+        specifier: 3.6.2
+        version: 3.6.2
+
+packages:
+
+  basecoat-css@1.4.5:
+    resolution: {integrity: sha512-rbW0yzbU1Um0vxqrCgJo6feazqbh6NIWZDXo+sjIMBzYkZVLVHcBeaaa8WwKFx+nqEH9dlBw3hcPsCFz58uRHw==}
+
+  prettier@3.6.2:
+    resolution: {integrity: sha512-I7AIg5boAr5R0FFtJ6rCfD+LFsWHp81dolrFD8S79U9tb8Az2nGrJncnMSnys+bpQJfRUzqs9hnA81OAA3hCuQ==}
+    engines: {node: '>=14'}
+    hasBin: true
+
+snapshots:
+
+  basecoat-css@1.4.5: {}
+
+  prettier@3.6.2: {}

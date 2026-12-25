@@ -1,0 +1,10 @@
+.tray-menu {
+  --popover: var(--ok-raised, var(--ox-raised));
+  --popover-foreground: var(--ok-fg, var(--ox-fg));
+  --accent: var(--ok-accent-soft, var(--ox-accent-soft));
+  --accent-foreground: var(--popover-foreground);
+  --border: var(--ok-line-strong, var(--ox-line-strong));
+  --radius: 0px;
+}
+.tray-menu [role="menuitem"] { min-height: var(--ok-h, var(--ox-h)); }
+@media (max-width: 40rem) { .tray-menu [role="menuitem"] { min-height: 44px; } }

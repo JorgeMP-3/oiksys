@@ -1,0 +1,6 @@
+.tray-menu { position: relative; display: inline-flex; }
+.tray-menu [data-popover] { position: absolute; z-index: 20; top: 100%; right: 0; width: max-content; padding: 4px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); }
+.tray-menu [aria-hidden=true] { visibility: hidden; }
+.tray-menu [role=menuitem] { display: flex; padding: 0 .75rem; align-items: center; }
+.tray-menu [role=menuitem].active { background: var(--accent); outline: 2px solid var(--ok-focus, var(--ox-focus)); }
+.tray-menu [role=menuitem][aria-disabled] { opacity: .5; }

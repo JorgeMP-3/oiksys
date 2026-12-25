@@ -1,0 +1,3 @@
+.tray-menu [data-popover][data-align=start] { right: auto; left: 0; }
+.tray-menu [data-popover][data-side=top] { top: auto; bottom: 100%; }
+@media (max-width: 40rem) { .tray-menu > button { min-height: 44px; } }
