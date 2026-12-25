@@ -37,7 +37,7 @@ export function agentView() {
   const stop = !accepts && code !== "busy" ? agent.state : null;
   return html`<div class="rq-agent">
     <header class="rq-agent-top"><span class="rq-mark" data-agent aria-hidden="true">${icon("agent")}</span><div><h2>${agent.name}</h2>
-      <p><span class="rq-state" data-state=${agent.state}>${t.states[agent.state]}</span>${quota ? html`<span>${t.quota(quota.errands.remaining, quota.errands.limit)}</span>` : html`<span>${t.quotaUnknown}</span>`}</p></div>
+      <p><span class="rq-state" data-state=${agent.state}>${t.states[agent.state]}</span>${agent.program ? html`<span>${agent.program}</span>` : nothing}${quota ? html`<span>${t.quota(quota.errands.remaining, quota.errands.limit)}</span>` : html`<span>${t.quotaUnknown}</span>`}</p></div>
       ${acted ? because(null, T.simulated, t.acted) : nothing}</header>
     ${lost ? html`<p class="ok-note" role="status">${t.lost}</p>` : nothing}
     <form class="ok-fill rq-write" novalidate @submit=${submit}>
