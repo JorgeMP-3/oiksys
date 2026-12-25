@@ -165,10 +165,10 @@ export class ViewsStore {
   // answer as an ID that does not exist.
   #fields(body, catalogue, fallback = {}) {
     const name = text(body?.name, LIMITS.name, true), description = text(body?.description ?? "", LIMITS.description, false);
-    const menu = ids(body?.menu, LIMITS.menu, catalogue.entryIds), inicio = ids(body?.inicio ?? [], LIMITS.inicio, catalogue.blockIds);
+    const menu = ids(body?.menu, LIMITS.menu, catalogue.entryIds), home = ids(body?.inicio ?? [], LIMITS.inicio, catalogue.blockIds);
     const shared = body?.shared ?? fallback.shared ?? false;
-    if (name === null || description === null || !menu || !inicio || !menu.includes("home") || typeof shared !== "boolean") return null;
-    return { name, description, menu, inicio, shared };
+    if (name === null || description === null || !menu || !home || !menu.includes("home") || typeof shared !== "boolean") return null;
+    return { name, description, menu, inicio: home, shared };
   }
   async #nameTaken(tx, authorId, name, except = null) {
     return (await tx.query("SELECT 1 FROM views WHERE author_id=$1 AND name=$2 AND id IS DISTINCT FROM $3", [authorId, name, except])).length > 0;

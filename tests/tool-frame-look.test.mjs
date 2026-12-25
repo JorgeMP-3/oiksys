@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { paginaHerramienta } from "../src/herramientas.mjs";
+import { toolPage } from "../src/tools.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let run = 0;
@@ -46,7 +46,7 @@ test("the box names the tool's frame with the mark, the theme and the mode of th
   assert.match(code, /const aspecto = okFrame === "next" && [^\n]* \? `ok:frame=next;theme=\$\{okTheme\};mode=\$\{okMode\}` : null;/);
   assert.match(code, /Object\.assign\(puesto\.cloneNode\(false\), \{ name: aspecto \}\)/);
   assert.doesNotMatch(code, /sandbox|setAttribute|allow-same-origin|createElement/);
-  const page = paginaHerramienta({ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, {});
+  const page = toolPage({ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, {});
   assert.match(page, /<iframe data-caja data-src="\/m\/ejemplo\/index\.html" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Ejemplo"><\/iframe>/);
   assert.doesNotMatch(page, /<iframe[^>]* name=/);
 });
@@ -133,15 +133,15 @@ test("the first-paint block matches with the look and not with the mark: the gap
 });
 
 test("the tool's policy admits the fonts of the frame and nothing else of /_frame/; the rule only opens to another origin the .woff2 of its two folders", async (t) => {
-  const { cspHerramienta } = await import("../src/herramientas.mjs");
-  const origin = "https://oiksys.example", policy = cspHerramienta(origin, "ejemplo");
+  const { toolCsp } = await import("../src/tools.mjs");
+  const origin = "https://oiksys.example", policy = toolCsp(origin, "ejemplo");
   const directives = Object.fromEntries(policy.split(";").map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
   assert.deepEqual(directives["font-src"], [`${origin}/m/ejemplo/`, `${origin}/brand/`, `${origin}/_frame/v1/fonts/`, "data:"]);
   for (const [name, values] of Object.entries(directives)) if (name !== "font-src") assert.ok(!values.some((value) => value.includes("/_frame")), name);
   assert.equal(policy.split("/_frame").length, 2, "a single mention of /_frame/, the folder of fonts");
   assert.deepEqual([directives["connect-src"], directives["frame-src"], directives.sandbox], [["'none'"], ["'none'"], ["allow-scripts"]]);
   // The fonts the block names are in that folder (the block is built from tokens.css: no build needed to know them).
-  const { markedTokens } = await import("../src/frame-first-paint.mjs"), { OPEN_FONT } = await import("../src/herramientas.mjs");
+  const { markedTokens } = await import("../src/frame-first-paint.mjs"), { OPEN_FONT } = await import("../src/tools.mjs");
   const named = [...markedTokens(await readFile(join(root, "public/_frame/v1/tokens.css"), "utf8")).matchAll(/url\("([^"]+)"\)/g)].map((m) => new URL(m[1], "https://x.invalid/_shell/v1/shell.css").pathname);
   assert.ok(named.length >= 2 && named.some((path) => path.startsWith("/_frame/v1/fonts/")));
   for (const path of named) assert.match(path, OPEN_FONT, path);
@@ -172,7 +172,7 @@ test("the BFF, without building anything: only the fonts carry the permission of
   const fail = () => { throw new Error("unexpected database access"); };
   const db = { query: fail, run: fail, tx: async fn => fn({ query: async () => [{ mode: "0" }] }) };
   const server = createBffServer({ dist, key: Buffer.alloc(32), secret: "s".repeat(48), matrix, ownerIds: ["00000000-0000-4000-8000-000000000001"],
-    workspace: "demo", herramientas: { dir: join(dist, "tools") } }, { db });
+    workspace: "demo", tools: { dir: join(dist, "tools") } }, { db });
   const cookie = "synthetic-session";
   server.sessionStore.get = async value => value === cookie ? { expires: Date.now() + 60_000, tokens: {} } : null;
   server.listen(0, "127.0.0.1"); await once(server, "listening");

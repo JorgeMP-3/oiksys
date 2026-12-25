@@ -42,7 +42,7 @@ test("translated files match, but changed SQL blocks pending migrations and leav
   assert.deepEqual(await migrate(db, directory), []);
   await appendFile(translated, "SELECT 'changed';\n");
   await writeFile(new URL(`${REQUIRED_SCHEMA + 1}_pending.sql`, directory), "CREATE TABLE pending (id integer);\n");
-  await assert.rejects(migrate(db, directory), /1_translated\.sql.*Restaura.*migración nueva/);
+  await assert.rejects(migrate(db, directory), /1_translated\.sql.*Restore.*new migration/);
   assert.equal(await schemaVersion(db), REQUIRED_SCHEMA);
   assert.deepEqual(await history(db), original);
   assert.equal((await db.query("SELECT to_regclass('pending') AS pending"))[0].pending, null);

@@ -64,10 +64,10 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
   await publishTool(dir);
   await directory(db);
   const server = createBffServer({
-    key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
+    key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
+    tools: { dir }, oidc: { signIn: true, client: { issuer } },
   }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");

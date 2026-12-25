@@ -1,4 +1,4 @@
-// Planificador (nexo-planificador.v1): it groups and labels what Plane gives. It computes no new figures: the spending
+// «Planificador» (nexo-planificador.v1): it groups and labels what Plane gives. It computes no new figures: the spending
 // and the leads of a group are sums of what each piece brings in the same currency, and what is missing is said, it is
 // never zero. No DOM, to test it with node --test.
 import { dinero } from "./dinero.js";
@@ -17,7 +17,7 @@ export const currentMonth = (now = new Date()) => {
 };
 
 const integer = new Intl.NumberFormat("es-ES");
-// Money, with the shell's single formatter (#421): the Planificador only adds up euros.
+// Money, with the shell's single formatter: the «Planificador» only adds up euros.
 export const money = (value) => dinero(value, "EUR");
 export const count = (value) => Number.isFinite(value) ? integer.format(value) : "—";
 export const shortDate = (iso) => iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z")) : "";
@@ -40,7 +40,7 @@ export function validity(offer) {
 }
 export const legal = (offer) => offer?.state === "available" && offer.legal_status ? { text: LEGALS[offer.legal_status] ?? offer.legal_status, tone: LEGAL_TONE[offer.legal_status] ?? "muted" } : null;
 
-// An alert only if there are active ads: the same as Paid Media warns of (#1079).
+// An alert only if there are active ads: the same as Paid Media warns of.
 export function alerts(row) {
   const out = [], active = row.ads?.active ?? 0;
   if (active && row.offer?.state === "available" && row.offer.expired === true) out.push("Oferta caducada con anuncios activos");
