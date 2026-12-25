@@ -53,7 +53,7 @@ const LINEAS_ROUTER = {
     "? /^\\/api\\/m\\/([a-z][a-z0-9-]{1,30}[a-z0-9])\\//.exec(rawPath)?.[1] : null;": "B2 module identity is an internal guard, not a capability.",
     "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Identidad firmada y guarda de navegación: pendiente de representación.",
     "const PERSON = '/internal/identity/v1/people/';": "Lectura interna de identidad firmada: pendiente de representación.",
-    "const next = ['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/') ? safeNext(target.pathname) : null;": "Identidad firmada y guarda de navegación: pendiente de representación.",
+    "if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);": "Selects a safe return path for a module page. The API prefix only excludes API requests from the redirect.",
     "&& !target.pathname.startsWith('/api/')": "Identidad firmada y guarda de navegación: pendiente de representación."
   },
   "eventosSalida": {
@@ -219,9 +219,13 @@ test('OpenAPI BFF corresponde a los routers representados', async () => {
 });
 
 test('mutaciones de rutas, métodos y enrutados desconocidos se detectan', async () => {
-  const [spec, original] = await Promise.all([read('openapi/bff.v1.json').then(JSON.parse), readRouters()]);
-  const expected = [...operations(spec)].sort().join('\n');
+  // Read the unchanged routers first. A stale exception would otherwise make every mutation look detected.
+  const original = await readRouters();
+  const expected = [...rutasBff(original)].sort().join('\n');
   const mutations = [
+    ['undocumented identity route', r => r.identityRoutes += "\nconst EXTRA = '/internal/identity/v1/extra';"],
+    ['new API path on the sign-in line', r => r.identityRoutes = r.identityRoutes.replace(
+      'signInNext = safeNext(target.pathname);', "signInNext = safeNext(target.pathname); if (path === '/api/extra') return true;")],
     ['action flag guard', r => r.server = r.server.replace('acciones\\//.test(path) && !actionsEnabled', 'acciones\\//.test(path) && !otherFlag')],
     ['action broker route', r => r.server = r.server.replace('(vista-previa|confirmar)$/.exec(path)', '(vista-previa|confirmar|otra)$/.exec(path)')],
     ['regex de registro', r => r.server = r.server.replace('client-registry(?:', 'registro-renombrado(?:')],
