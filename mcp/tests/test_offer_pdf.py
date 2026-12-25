@@ -26,8 +26,8 @@ def extracting(offer_plane, monkeypatch):
         if payload.get('expected_attachment_hash', HASH) != offer_plane['pdf_hash']:
             return httpx.Response(409, json={'error': {'code': 'attachment_conflict'}})
         sheet = offer_plane['sheet']
-        data = {'lender': 'Aldora Bank GmbH S.E.'} if offer_plane['recognized'] else {}
-        source = {'source': 'attachment', 'attachment_id': A, 'page': 2, 'quote': 'Aldora Bank GmbH S.E.', 'status': 'doubt'}
+        data = {'lender': 'Banco Ejemplo'} if offer_plane['recognized'] else {}
+        source = {'source': 'attachment', 'attachment_id': A, 'page': 2, 'quote': 'Banco Ejemplo', 'status': 'doubt'}
         if payload['apply'] and data:
             if payload['expected_revision'] != sheet['revision']:
                 return httpx.Response(409, json={'error': {'code': 'revision_conflict'}})

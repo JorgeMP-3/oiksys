@@ -9,7 +9,7 @@ pytestmark = pytest.mark.skipif(os.environ.get('PLANE_MCP_REAL_PLANE') != '1', r
 def test_order_type_is_persisted_and_new_duplicates_are_clones(real_plane):
     fixture, call = real_plane.fixture, real_plane.call
     args = {key: fixture[key] for key in ('workspace_slug', 'project_id')}
-    source = call('create_work_item_with_subitems', **args, fields={'name': 'VO Order type HTTP'},
+    source = call('create_work_item_with_subitems', **args, fields={'name': 'Order type HTTP'},
                   subitems=['Meta', 'Web'])['result']['id']
     target = {**args, 'work_item_id': source}
     assert call('get_work_item_order_type', **target) == {'order_type': ''}

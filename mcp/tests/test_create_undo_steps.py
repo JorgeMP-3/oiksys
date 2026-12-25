@@ -12,7 +12,7 @@ CREATED = '2026-10-16T10:00:00.000000Z'
 
 @pytest.fixture
 def created_piece(client, simulated_plane, monkeypatch, request):
-    fields = {'name': 'VN protected creation', **getattr(request, 'param', {})}
+    fields = {'name': 'Protected creation', **getattr(request, 'param', {})}
     original = plane.transport.handler
     steps = [{'id': '33333333-3333-4333-8333-333333333333', 'title': 'Diseño gráfico',
               'state': 'pending', 'is_completed': False, 'assignee_id': None,
