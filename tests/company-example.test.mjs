@@ -55,7 +55,8 @@ test("what who administers saves changes for everybody, and goes back", { timeou
   assert.equal((await PUT(next, 1, 409, { request_id: "two" })).error.code, "version_conflict");
   const home = await page(studio, "/next/"), nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(home)[1];
   assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Inicio", "Plan"]);
-  assert.match(home, /Zafiro &amp; Hijos/);
+  assert.match(home, /<span class="ok-brand-company">Zafiro &amp; Hijos<\/span>/);
+  assert.doesNotMatch(home, /tool:(?:muestra|ejemplo)/);
   assert.match(await page(admin, "/next/clientes/"), /<title>Obras · OikSys<\/title>/);
   assert.equal((await studio.json("/auth/session")).capabilities.format_approvals, studio.session.capabilities.format_approvals, "a name and a menu are not a permission");
   const logo = await fetch(demo.address + saved.company.logo.src);

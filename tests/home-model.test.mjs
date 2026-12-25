@@ -21,6 +21,10 @@ test("a piece is decided only by whoever approves, and never its own", () => {
   const [one, own] = pieceRows(value, { link, approves: true });
   assert.deepEqual(one.actions, ["review", "approve", "changes", "later", "openPlane"]);
   assert.deepEqual([own.blocked, own.actions.includes("approve")], ["author", false]);
+  assert.deepEqual([one.version, one.news], [null, []], "what the server does not say is not made up");
+  const at = "2026-12-24T10:00:00Z", message = (more) => ({ kind: "message", from: "x", text: "Otra música", at, ...more });
+  const [told] = pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ ...value.to_review[0], version: { n: 2, at: "2026-12-25T08:00:00Z" }, news: [message({ answered: false }), message(), message({ answered: true }), { kind: "change", by: { display_name: "Luis" }, text: "", at }, { kind: "other", at }] }] }, { link, approves: true });
+  assert.deepEqual([told.version.n, told.news.map((each) => each.open)], [2, [true, true, false, false]], "a message that is not said to be answered is not, also when it came before the version");
   const [none] = pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ ...value.to_review[0], can: [] }] }, { link, approves: true });
   assert.deepEqual(none.actions, ["later", "openPlane"], "the server says that nothing may be done with it now");
   for (const can of [undefined, null, "approve", { approve: true }]) assert.deepEqual(pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ ...value.to_review[0], can }] }, { link, approves: true })[0].actions, ["later", "openPlane"], "and when it does not say, neither");

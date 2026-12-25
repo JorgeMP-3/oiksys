@@ -63,6 +63,25 @@ test("a conversation that is given to a client says to which one, and can be tak
   assert.deepEqual([home.find("reception:r1").title, sent.map(([, body]) => body)], ["Hola", [{ client_id: "cl_1" }, { client_id: null }]]);
 });
 
+const piece = (n, more = {}) => ({ id: "e" + n, key: "pieces:e" + n, source: "pieces", kind: "decision", title: "Pieza " + n, people: [], waits: true, approval: { execution_id: "e" + n, expected_review_version: 1 }, actions: ["review", "approve"], ...more });
+const approval = (more) => async (url, body) => ({ status: 200, body: url.endsWith("/undo") ? {} : { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: [{ execution_id: "e1", status: "approved", ...more }] } });
+test("an approval is taken back only when the server says until when, and the piece is read again", async () => {
+  let reads = 0; const sent = [], sources = { pieces: async () => { reads++; return [piece(1, { approval: { execution_id: "e1", expected_review_version: reads } }), piece(2)]; } };
+  const answer = approval({ undo_until: "2026-12-25T11:30:00Z" }), { home } = await setup({ sources, send: (url, body) => { sent.push([url, body]); return answer(url, body); } });
+  const seen = { execution_id: "e1", expected_review_version: 0 };
+  await home.act("approve", "pieces:e1", { approval: seen });
+  assert.deepEqual([sent[0][1].items, home.find("pieces:e1"), home.state().done.needs], [[seen], null, "undo"], "what is approved is what was in front");
+  await home.undo();
+  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, null]);
+  const never = await setup({ sources, send: approval({}) });
+  await never.home.act("approve", "pieces:e1");
+  assert.deepEqual([never.home.state().done.undo, never.home.state().done.needs], [null, null], "it is not promised");
+  const late = await setup({ sources, send: async (url, body) => (url.endsWith("/undo") ? { status: 409, body: { error: { code: "taken" } } } : answer(url, body)) });
+  await late.home.act("approve", "pieces:e1");
+  await late.home.undo();
+  assert.deepEqual([late.home.state().done.problem.kind, late.home.state().done.undo], ["taken", null]);
+});
+
 test("the same to-do is saved once: trying again is the same request, and the second of two presses is none", async () => {
   const saved = { status: 201, body: { item: { id: "d9", title: "Barnizar", due: null, revision: 1, can: ["done"] } } }, one = { title: "Barnizar", client_id: null, due: null, assignee_id: ME.id };
   const { home, sent, rows, kept } = await setup({ answers: [undefined, saved, saved, saved] });
@@ -162,6 +181,28 @@ test("coming back reads as many pages as were on screen", async () => {
   await home.load("todos", true);
   await home.fresh();
   assert.deepEqual(rows(), ["d1", "d2"]);
+});
+
+test("a to-do is corrected where it is, goes when it is given to somebody else, and either can be taken back", async () => {
+  const ok = (revision) => ({ status: 200, body: { revision } }), { home, sent, rows } = await setup({ answers: [ok(2), ok(3), ok(4)] });
+  await home.act("edit", "todos:d1", { title: "Uno, bien", due: "2026-12-30", client: "c1", at: { id: "c1", name: "Café" }, person: ME.id, people: [ME], name: ME.name });
+  assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due, home.find("todos:d1").context, home.state().done.action, home.state().done.title], ["Uno, bien", "2026-12-30", "Café", "edit", "Uno, bien"]);
+  await home.undo();
+  assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due], ["Uno", null]);
+  await home.act("edit", "todos:d1", { title: "Uno", due: null, client: null, at: null, person: OTHER.id, people: [OTHER], name: OTHER.name });
+  assert.deepEqual([rows(), home.state().done.action, home.state().done.to], [["d2"], "given", "Mateo"]);
+  assert.deepEqual(sent.map(([url, body]) => [url.split("/").pop(), body]), [["edit", { revision: 1, title: "Uno, bien", due: "2026-12-30", client_id: "c1", assignee_id: ME.id }], ["edit", { revision: 2, title: "Uno", due: null, client_id: null, assignee_id: null }], ["edit", { revision: 3, title: "Uno", due: null, client_id: null, assignee_id: OTHER.id }]]);
+});
+
+test("a deleted to-do leaves, and taking it back writes another one like it, once", async () => {
+  const { home, sent, rows } = await setup({ answers: [{ status: 200, body: { id: "d1", revision: 2 } }, undefined, { status: 201, body: { item: { id: "d8", title: "Uno", due: null, revision: 1, can: ["done", "delete"] } } }] });
+  await home.act("delete", "todos:d1");
+  assert.deepEqual([rows(), home.state().done.action], [["d2"], "delete"]);
+  await home.undo();
+  assert.deepEqual([rows(), home.state().done.problem.kind], [["d2"], "unknown"]);
+  await home.undo();
+  assert.deepEqual([rows(), home.state().done], [["d2", "d8"], null]);
+  assert.deepEqual([sent[0], sent[1][1].title, sent[1][1].request_id === sent[2][1].request_id], [["/api/work/v1/todos/d1/delete", { revision: 1 }], "Uno", true]);
 });
 
 test("while nobody knows whether it was saved, pressing again looks and does not send", async () => {

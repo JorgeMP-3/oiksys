@@ -168,6 +168,20 @@ test("a no that cannot be checked leaves nothing of the client on screen, and wh
   }
 });
 
+test("a to-do of a client is corrected or given from its page, with the version of now", async () => {
+  let row = { id: "d1", key: "todos:d1", source: "todos", title: "Hacer 5 patas", due: null, client: { id: ID(1), name: "Uno" }, revision: 1, people: [{ id: "me", name: "Lucía" }], actions: ["edit"] };
+  const old = row, { clients, sent } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: "ready", rows: [row] }) }, answers: [{ status: 409, body: {} }, { status: 200, body: { revision: 3 } }, { status: 200, body: { revision: 4 } }] });
+  await clients.start();
+  await tick();
+  const change = { title: "Hacer 4 patas", due: null, client: ID(1), person: "other", name: "Mateo" };
+  row = { ...row, revision: 2 };
+  assert.equal((await clients.edit(old, change)).kind, "changed");
+  assert.equal(await clients.edit(old, change), null);
+  assert.deepEqual([clients.state().done.action, clients.state().done.to], ["given", "Mateo"]);
+  await clients.undo();
+  assert.deepEqual(sent.map(([, , body]) => body), [{ revision: 1, title: "Hacer 4 patas", due: null, client_id: ID(1), assignee_id: "other" }, { revision: 2, title: "Hacer 4 patas", due: null, client_id: ID(1), assignee_id: "other" }, { revision: 3, title: "Hacer 5 patas", due: null, client_id: ID(1), assignee_id: "me" }]);
+});
+
 test("a to-do that nobody knows whether it was saved is looked at before it is sent again", async () => {
   const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", revision: 1, people: [] };
   let rows = [row];

@@ -40,12 +40,17 @@ const SETTLE = 500;
  * When a row leaves, the next one comes up under the finger: for half a second, a press there does nothing, so the second
  * of two quick ones does not reach a row that nobody chose.
  * @param {Element} place
- * @returns {() => void}  to be called when a row leaves
+ * @returns {(on?: boolean) => void}  to be called when a row leaves; with false, when the list is another one
  */
 export function settling(place) {
   let until = 0;
   place.addEventListener("click", (event) => { if (event.timeStamp < until && event.detail && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } }, { capture: true });
-  return () => { until = performance.now() + SETTLE; };
+  return (on = true) => { until = on ? performance.now() + SETTLE : 0; };
+}
+/** To a field that has just appeared: the focus and the sight, because its button may be far from it, as in the bar of a phone. */
+export function reach(field) {
+  field?.focus({ preventScroll: true });
+  field?.scrollIntoView({ block: "center" });
 }
 /** To a row by its key, or to the title of the page when it is no longer there. */
 export function focusRow(key) {

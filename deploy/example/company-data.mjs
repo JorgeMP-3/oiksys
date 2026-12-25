@@ -7,7 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { clientText, originalCopy } from "../../public/_frame/v1/client-words.js";
-import { changedParts, coloursOf, isLong, LOGO, problemOf, tidy } from "../../public/_frame/v1/company-model.js";
+import { changedParts, coloursOf, LOGO, problemOf, tidy } from "../../public/_frame/v1/company-model.js";
 import PAGES from "../../public/_frame/v1/pages.js";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { installationFile } from "../../src/installation.mjs";
@@ -75,13 +75,9 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   /** The words of a document of the build: what is between its tags, and what its labels say. Nothing of a person is there yet. */
   const words = (html) => html.replace(/<(script|style|svg)\b[\s\S]*?<\/\1>|<[^>]+>|[^<]+/g, (part, block) => (block ? part : part[0] !== "<" ? word(part)
     : part.replace(/\b(aria-label|placeholder|title|alt|content)="([^"]*)"/g, (_, name, value) => `${name}="${word(value)}"`)));
-  /** Under OikSys: a long logo, which already says the name, or the name with the logo beside it. */
-  const brand = ({ name, logo }) => (!logo || logo.id === "first" ? `<span class="ok-brand-company">${esc(name)}</span>`
-    : `<span class="ok-brand-company has-logo${isLong(logo) ? " is-long" : ""}" data-on="${logo.on}"><img src="${esc(logo.src)}" width="${logo.width}" height="${logo.height}" alt="${isLong(logo) ? esc(name) : ""}">${isLong(logo) ? "" : `<span>${esc(name)}</span>`}</span>`);
   function dress(html) {
     const company = now(), { name, logo } = company, chosen = company.colour !== FIRST.colour;
     let out = (company.noun !== FIRST.noun ? words(html) : html).replaceAll(esc(own.name), () => esc(name));
-    out = out.replace(/<span class="ok-brand-company">[^<]*<\/span>/g, () => brand(company));
     if (logo?.id !== "first") out = out.replace(/<svg class="ok-company-logo"[\s\S]*?<\/svg>/, () => (logo ? `<img class="ok-company-logo" data-on="${logo.on}" src="${esc(logo.src)}" alt="${esc(name)}">` : `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>`));
     // The theme an installation brings is whole, grounds included: with another colour, what is under it is the look of OikSys.
     if (chosen) out = out.replace('data-ok-theme-default="company"', 'data-ok-theme-default="oiksys"');

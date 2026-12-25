@@ -31,10 +31,10 @@ const PERFORMANCE = [
 ];
 
 // What there is to know of a piece before deciding (what the client asked for and nobody has answered, and what changed after
-// the version that waits), how many versions it has had and since when the last one waits: what no server joins today.
+// the version that waits), and how many versions it has had: what no server joins today.
 const NEWS = { 1: [{ kind: "change", by: "luis", text: "La cuota de la oferta pasa de 239 a 249 € al mes.", ago: 3 }], 2: [{ kind: "message", from: "cliente@ejemplo.invalid", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", ago: 26, answered: false }] };
-const SENT = { 2: 4 }, VERSION = { 2: 2, 7: 2, 8: 3, 12: 2, 17: 2 }, UNDO_MS = 30 * 60_000;
-const extras = (one, at) => ({ version: { n: one.version ?? VERSION[one.n] ?? 1, at: at.ago(SENT[one.n] ?? one.ago ?? 0), by: at.person(one.author) },
+const VERSION = { 7: 2, 8: 3, 12: 2, 17: 2 }, UNDO_MS = 30 * 60_000;
+const extras = (one, at) => ({ version: { n: one.version ?? VERSION[one.n] ?? 1, at: at.ago(one.ago ?? 0), by: at.person(one.author) },
   news: (NEWS[one.n] ?? []).map(({ by, ago, ...what }) => ({ ...what, ...(by ? { by: at.person(at.id(by)) } : {}), at: at.ago(ago) })) });
 /** Until when an approval can be taken back: half an hour, by who gave it. */
 export const undoUntil = (one, me, now = Date.now()) => (one.approvedBy === me && now - Date.parse(one.approvedAt) < UNDO_MS ? new Date(Date.parse(one.approvedAt) + UNDO_MS).toISOString() : null);

@@ -9,10 +9,10 @@ import P from "./es-pieces.js";
 import { count, money } from "../../inicio-anuncios.js";
 import { metricValue } from "../../display-numbers.js";
 import { COLUMNS, performanceRows } from "./pieces-model.js";
-import { askApprove, kindOf, markOf, moment, newsOf } from "./piece-sheet.js";
+import { askApprove, kindOf, markOf, moment, newerOf, newsOf } from "./piece-sheet.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, reach, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, FIRST = 6, EVERY = { who: "0", project_id: "", kind: "all", from: "", to: "" };
 const FUNNEL = html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>`;
@@ -178,14 +178,14 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = Boolean(newer) || ["denied", "author"].includes(problem?.kind);
     const all = row.step === "review" ? pieces.waiting() : [], at = all.findIndex((one) => one.key === row.key), beside = (step) => all[at + step] && (() => pieces.go({ open: all[at + step].key }, { replace: true }));
     const approve = () => askApprove(row, () => pieces.act("approve", row.key));
-    const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: false }); };
+    const write = () => { set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
     const plane = has("openPlane") && row.href, alone = !has("approve");
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${kindOf(row)}</p>
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
         ${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
-      ${newer ? html`<p class="ok-problem" role="alert"><span>${P.newer(newer.n)}</span><button type="button" @click=${() => pieces.newest(newer.key)}>${P.seeNewer(newer.n)}</button></p>` : nothing}
+      ${newerOf(newer?.n, () => pieces.newest(newer.key))}
       ${newsOf(row)}
       ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
         ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}

@@ -8,6 +8,7 @@ export default catalogue({
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (company) => (company ? `OikSys, ${company}. Ir a Inicio` : "OikSys. Ir a Inicio"),
     all: "Menú completo", allShort: "Menú", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
+    offline: "Necesitas conexión para abrir esta página.",
     sessionEnded: "Tu sesión ha terminado.", menuDown: "El menú no ha cargado.",
     notice: "Aviso", unchanged: "Esta pantalla aún no ha cambiado.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
@@ -82,16 +83,16 @@ export default catalogue({
     did: { create: "Cliente creado", rename: "Nombre cambiado", archive: agree("Archivado", "Archivada"), recover: agree("Recuperado", "Recuperada"), notRecovered: agree("Sigue archivado", "Sigue archivada"), todo: "Pendiente guardado", link: "Enlace copiado", notCopied: "No se ha podido copiar. El enlace es", unsure: "Sin confirmar" },
   },
   todo: {
-    new: "Nuevo pendiente", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente",
+    new: "Nuevo pendiente", edit: "Editar pendiente", keep: "Guardar", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente",
     missing: "Escribe qué hay que hacer.", unable: (name) => phrase`${name} no puede ver este cliente. Elige a otra persona o quita el cliente.`,
     chosen: { who: "Quien elegiste", client: "El cliente que elegiste" },
     unread: { who: "No se ha podido leer a quién se lo puedes dar. No se ha guardado: prueba otra vez.", client: "No se han podido leer tus clientes. No se ha guardado: prueba otra vez." },
     away: { who: "A quien elegiste ya no se le puede dar. Elige a otra persona.", client: "Ese cliente ya no está entre los tuyos. Elige otro." },
   },
   actions: {
-    done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",
+    done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", edit: "Editar", delete: "Borrar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",
     back: "Traer ahora", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", back: "De vuelta en tu lista", saved: "Guardado", unsaved: "Pendiente sin guardar", checked: "Sí se guardó", left: "Ya no está en tu lista",
+    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", saved: "Guardado", unsaved: "Pendiente sin guardar", checked: "Sí se guardó", left: "Ya no está en tu lista",
       given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, until: (day) => `Aplazado hasta ${day}` },
   },
   problems: {

@@ -27,6 +27,16 @@ export function grantText(row, of = 0) {
 export const namesOf = (row) => { const some = row.cells.filter((cell) => cell.scope === "some" && cell.names).sort((a, b) => b.count - a.count)[0]; return some ? { names: some.names, unnamed: some.unnamed } : null; };
 
 // Pages that everybody has and that open nothing of the work, and the clients, who are said apart, by name.
+// The menu of a role comes from the build. The current company and its published
+// tools supply the labels whose names can change without a new build.
+export function roleMenu(menu, catalogue = [], clientsTitle) {
+  const entries = new Map(catalogue.flatMap(group => group.items).map(item => [item.id, item.label]));
+  return menu.map(name => {
+    if (name === "clients") return entries.get(name) ?? clientsTitle;
+    return name.startsWith("tool:") ? entries.get(name) : name;
+  }).filter(Boolean);
+}
+
 const OWN = ["home", "clients", "all", "guias", "incidencias", "perfil", "conexiones", "aplicaciones", "tools", "tray"];
 /**
  * What this person may open, with what they may do in it, and what they do not have.
@@ -36,7 +46,8 @@ export function placesOf({ catalogue = [], sections = [], view = null, of = 0 })
   const rows = view?.kind === "ready" ? view.rows : [], items = catalogue.filter((group) => group.id !== "tools").flatMap((group) => group.items).filter((item) => !OWN.includes(item.id));
   const rowOf = (item) => rows.find((row) => row.id === item.id || (item.href.startsWith("/") && !item.href.startsWith("/next/") && item.href.split("/")[1] === row.id));
   const open = items.map((item) => { const row = rowOf(item); return { ...item, text: (row && grantText(row, of)) || (row ? "" : item.about ?? ""), clients: row ? namesOf(row) : null }; });
-  const used = new Set(items.map(rowOf).filter(Boolean)), rest = rows.filter((row) => !used.has(row)).map((row) => ({ id: row.id, label: row.label ?? T.can.apps[row.id] ?? row.id, href: null, text: grantText(row, of), clients: namesOf(row) }));
+  const clientsTitle = catalogue.flatMap(group => group.items).find(item => item.id === "clients")?.label;
+  const used = new Set(items.map(rowOf).filter(Boolean)), rest = rows.filter((row) => !used.has(row)).map((row) => ({ id: row.id, label: row.id === "clientes" && clientsTitle ? clientsTitle : row.label ?? T.can.apps[row.id] ?? row.id, href: null, text: grantText(row, of), clients: namesOf(row) }));
   const has = new Set(items.map((item) => item.id)), missing = sections.filter(([id]) => !has.has(id)).map(([, name]) => name);
   return { open: [...open, ...rest.filter((one) => one.text)], missing: [...new Set([...missing, ...rest.filter((one) => !one.text).map((one) => one.label)])],
     tools: catalogue.find((group) => group.id === "tools")?.items ?? [] };

@@ -2,7 +2,7 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { perform, problemOf, todoMaker } from "./work-actions.js";
+import { copyOf, perform, problemOf, todoMaker, undoOf } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -225,10 +225,30 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     set({ busy, done: { action: "done", title: row.title, needs: "todos", todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
     await again(one);
   }
+  /** `edit` with what changes, or `delete`. @returns the problem, or null when it was saved */
+  async function change_(action, { key }, change = {}) {
+    const one = client(), row = answers.get(keyOf(one, "todos"))?.rows?.find((other) => other.key === key);
+    if (!row) return { kind: "gone" };
+    if (state.busy.has(key)) return { kind: "busy" };
+    set({ busy: new Set([...state.busy, key]), done: null });
+    const result = await perform(send, action, row, change), busy = new Set(state.busy);
+    busy.delete(key);
+    set({ busy });
+    if (!result.ok) {
+      await refused(result.problem);
+      // Somebody was first, or nobody knows: what there is now is behind the question.
+      if (["changed", "unknown"].includes(result.problem.kind) && client()?.id === one.id) await again(one);
+      return result.problem;
+    }
+    const given = change.person && change.person !== row.people[0]?.id;
+    set({ done: { action: given ? "given" : action, title: change.title ?? row.title, to: change.name, needs: "todos", did: action, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
+    await again(one);
+    return null;
+  }
   async function unfinish() {
-    const { todo, client: one } = state.done;
+    const { todo, client: one, did = "done" } = state.done, [action, input] = undoOf(did, todo);
     set({ done: { ...state.done, todo: null } });
-    const result = await perform(send, "done", todo, { undo: true });
+    const made = did === "delete" ? await make(copyOf(todo)) ?? { ok: false, problem: { kind: "busy" } } : null, result = made ?? await perform(send, action, todo, input);
     if (!result.ok) { set({ done: { ...state.done, todo, problem: result.problem } }); return refused(result.problem); }
     set({ done: null });
     await again(one);
@@ -254,7 +274,7 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   const back = (row) => { const until = state.later.get(row.key); return until > today() ? { ...row, until } : row; };
 
   return {
-    start, fresh, open, choosePeriod, filter, ask, again: seeNow, save, finish, add, client, recover,
+    start, fresh, open, choosePeriod, filter, ask, again: seeNow, save, finish, edit: (row, change) => change_("edit", row, change), remove: (row) => change_("delete", row), add, client, recover, people: reads.people,
     draft: (text) => drafts?.set(`todo:${client()?.id}`, text || null), /** What was half written for the client of the address, also when it is not of this person any more. */
     draftOf: () => draftOf(state.chosen.id),
     archived: (on) => (on ? readArchived() : set({ archived: null })),

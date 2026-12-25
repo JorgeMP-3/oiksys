@@ -192,6 +192,11 @@ let transport, work, admin, webs;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
+  // The two SDK fixtures have direct URLs for demonstrations. They are not work the agency does.
+  const offered = (item) => !["tool:muestra", "tool:ejemplo"].includes(item.id);
+  for (const group of data.catalogue) group.items = group.items.filter(offered);
+  data.catalogue = data.catalogue.filter(group => group.items.length);
+  page.menu = page.menu.filter(offered);
   if (linkMode !== "ok") {
     data.notes.push("connect_plane");
     for (const group of data.catalogue) group.items = group.items.filter(item => item.id !== "plane");

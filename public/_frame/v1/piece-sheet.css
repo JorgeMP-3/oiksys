@@ -1,7 +1,7 @@
 /* OikSys frame v1 · what there is to know before a piece is approved, in Piezas and in Inicio (piece-sheet.js). */
 .ok-work [data-warn] { color: var(--ok-warn); font-weight: 500; }
 /* In the list of Inicio it is said whole: when both do not fit in the line, whose the piece is goes to the next one. */
-.ok-row-context:has(> [data-warn]) { flex-wrap: wrap; column-gap: 0.625rem; }
+.ok-row-context:has(> [data-warn]) { flex-wrap: wrap; gap: 0 0.625rem; }
 .ok-row-context > [data-warn] { flex: none; }
 @media (max-width: 59.99rem) {
   .ok-row-context:has(> [data-warn]) { row-gap: 0.125rem; }

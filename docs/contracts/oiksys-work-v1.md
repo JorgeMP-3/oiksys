@@ -139,11 +139,14 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
 
-**What Piezas adds to a piece** (new, answered only by the example; without each field the page does not mention it):
+**What Piezas, and Inicio when a piece is approved there, add to it** (new, answered only by the example; without each field the page does not mention it):
 
 - `version: { n, at, by }`: which version is the one read. `approval` still carries what the server compares.
-- `news: [{ kind: "message" | "change", by | from, text, at }]`: what has arrived after that version, or after the approval in
-  `ready_to_publish`: a message of the client, a change that somebody made in what was asked for.
+- `news: [{ kind: "message" | "change", by | from, text, at, answered }]`: what there is to know before deciding. **Every message
+  of the client about that piece that nobody has answered, whenever it arrived**, also before that version, and what has
+  arrived after it (after the approval, in `ready_to_publish`): a message, or a `change` that somebody made in what was asked
+  for. `answered` is only of a message: with anything but `true`, the page says «Sin contestar». A server that cannot know
+  whether it was answered, because it was done by phone or in another mailbox, sends `null`.
 - `changes: { text, by, at }` in `pending`: what was asked to change. `preview` in the three lists.
 - `undo_until`, in each result of an approval and in `ready_to_publish` (with `execution_id` and `approved_by`): until when this
   person can take it back. A server that cannot know whether the piece has already gone out does not send it.
@@ -188,6 +191,8 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody. Whoever gave it may take it back with the new version | New |
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
+| «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision, title, due, client_id, assignee_id }`. The last three may be `null`, and what is not sent stays. Whoever wrote it, has it or gave it last may do it | New |
+| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |

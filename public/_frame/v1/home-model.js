@@ -170,7 +170,7 @@ export function todoRows(value) {
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("todos");
   return value.items.filter((item) => text(item?.id) && text(item.title) && !item.done).map((item) => {
     const client = clientOf(item.client), can = item.revision == null ? new Set() : canOf(item);
-    return row("todos", item.id, "work", { title: text(item.title), client, context: client?.name ?? "", due: day(item.due), body: text(item.note), people: peopleOf(item.assignee ? [item.assignee] : []), revision: item.revision ?? null, actions: [...(can.has("done") ? ["done"] : []), "later", ...(can.has("assign") ? ["assign"] : [])] });
+    return row("todos", item.id, "work", { title: text(item.title), client, context: client?.name ?? "", due: day(item.due), body: text(item.note), people: peopleOf(item.assignee ? [item.assignee] : []), revision: item.revision ?? null, actions: [...(can.has("done") ? ["done"] : []), "later", ...(can.has("assign") ? ["assign"] : []), ...["edit", "delete"].filter((one) => can.has(one))] });
   });
 }
 

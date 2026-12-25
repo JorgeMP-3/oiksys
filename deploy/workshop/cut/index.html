@@ -6,8 +6,13 @@
 <script src="/_shell/v1/pre.js"></script>
 <script type="module" src="assets/app.js"></script></head>
 <body class="ox"><main>
-<p>Escribe el largo en centímetros y cuántas piezas necesitas de cada medida.</p>
 <form novalidate autocomplete="off">
+  <div class="save">
+    <small id="state" role="status" data-saved="Lista guardada en el taller." data-ready="Escribe el largo en centímetros y cuántas piezas necesitas de cada medida." data-saving="Guardando…"
+      data-conflict="La lista ha cambiado en otra pantalla. Copia tus medidas antes de volver a abrirla."
+      data-unsaved="No se ha podido guardar. Si sales, perderás los cambios." data-load="No se ha podido abrir tu lista." data-failed="Los últimos cambios no se han guardado.">Abriendo tu lista…</small>
+    <button class="ox-btn is-secondary" type="button" id="retry" hidden>Reintentar</button>
+  </div>
   <fieldset disabled>
     <legend>Medidas</legend>
     <div class="columns" aria-hidden="true"><span>Largo (cm)</span><span>Piezas</span><span>Subtotal</span></div>
@@ -32,11 +37,5 @@
   </fieldset>
   <div class="total"><label for="total">Longitud total</label><output id="total">—</output></div>
   <small>Añade el margen de la sierra al preparar el pedido.</small>
-  <div class="save">
-    <small id="state" role="status" data-saved="Lista guardada en el taller." data-ready="Tus medidas se guardan un día o hasta reiniciar el ejemplo." data-saving="Guardando…"
-      data-conflict="La lista ha cambiado en otra pantalla. Copia tus medidas antes de volver a abrirla."
-      data-load="No se ha podido abrir tu lista." data-failed="Los últimos cambios no se han guardado.">Abriendo tu lista…</small>
-    <button class="ox-btn is-secondary" type="button" id="retry" hidden>Reintentar</button>
-  </div>
 </form>
 </main></body></html>

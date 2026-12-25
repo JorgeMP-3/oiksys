@@ -29,6 +29,13 @@ export function peticion(config, mensaje, origen) {
     const checked = peticion({ ...config, capacidades: config.acciones }, { v: VERSION, id, capacidad: action.capacidad, params: action.params }, origen);
     return checked.respuesta ? checked : { id, accion: action, titulo: config.acciones[action.capacidad].titulo };
   }
+  if (claves === "borrador,id,v") {
+    if (!config.propia) return { respuesta: fallo(id, 403, "caja_fuera_del_manifiesto") };
+    const { borrador } = mensaje;
+    if (borrador !== null && (typeof borrador !== "string" || new TextEncoder().encode(borrador).length > 16384))
+      return { respuesta: fallo(id, 400, "caja_mensaje_invalido") };
+    return { id, borrador };
+  }
   if (claves === "id,propia,v") {
     if (!config.propia) return { respuesta: fallo(id, 403, "caja_fuera_del_manifiesto") };
     const own = mensaje.propia;
@@ -94,10 +101,19 @@ const GET = { method: "GET", credentials: "same-origin", redirect: "error", cach
 // looking. Before each read it asks the BFF again whether whoever is looking may use this tool and in this version (GET
 // /api/herramientas/v1/<name>): opening the box does not give permission for ever. If not, it denies that one and all
 // that follow (`caja_revocada` or `caja_desactualizada`) and calls `alRevocar` so that the page closes the box.
-export function crearRele(config, { origen, fetchImpl = fetch, maxEnVuelo = 8, alRevocar = () => {}, confirmar = async () => false } = {}) {
+export function crearRele(config, { origen, fetchImpl = fetch, maxEnVuelo = 8, draft = null, alRevocar = () => {}, confirmar = async () => false } = {}) {
   const enVuelo = new Map(), acceso = new URL(`/api/herramientas/v1/${encodeURIComponent(config.nombre)}`, origen).href;
   let revocada = null;
   const revocar = (id, status, code) => { if (!revocada) { revocada = { status, code }; queueMicrotask(alRevocar); } return fallo(id, status, code); };
+  // A full module may leave one unfinished edit with its own tab. The box owns the
+  // key. A local write sends nothing over the network and returns no saved data.
+  function local({ id, borrador }) {
+    try {
+      if (!draft) return fallo(id, 403, "caja_fuera_del_manifiesto");
+      const datos = draft.save(borrador);
+      return { v: VERSION, id, ok: true, status: 200, datos };
+    } catch { return fallo(id, 0, "borrador_no_disponible"); }
+  }
   async function atender(mensaje) {
     const p = peticion(config, mensaje, origen);
     if (p.respuesta) return p.respuesta;
@@ -105,6 +121,7 @@ export function crearRele(config, { origen, fetchImpl = fetch, maxEnVuelo = 8, a
     if (revocada) return fallo(p.id, revocada.status, revocada.code);
     if (enVuelo.has(p.id)) return fallo(p.id, 400, "caja_mensaje_invalido");
     if (enVuelo.size >= maxEnVuelo) return fallo(p.id, 429, "caja_demasiadas");
+    if (typeof p.borrador === "string") return local(p);
     const corte = new AbortController();
     enVuelo.set(p.id, corte);
     try {
@@ -116,11 +133,17 @@ export function crearRele(config, { origen, fetchImpl = fetch, maxEnVuelo = 8, a
         const yo = await a.json().catch(() => null);
         if (!config.id || yo?.id !== config.id || yo?.nombre !== config.nombre || yo?.version !== config.version) return revocar(p.id, 409, "caja_desactualizada");
         if (revocada) return fallo(p.id, revocada.status, revocada.code);
+        const getSession = async () => {
+          const response = await fetchImpl(new URL('/auth/session', origen).href, { ...GET, signal: corte.signal });
+          return response.ok ? response.json() : null;
+        };
+        if (p.borrador === null) {
+          if (!draft?.person) return fallo(p.id, 403, "caja_fuera_del_manifiesto");
+          const session = await getSession();
+          if (revocada || corte.signal.aborted || session?.user?.id !== draft.person) return revocar(p.id, 403, "caja_revocada");
+          return local(p);
+        }
         if (p.accion) {
-          const getSession = async () => {
-            const response = await fetchImpl(new URL('/auth/session', origen).href, { ...GET, signal: corte.signal });
-            return response.ok ? response.json() : null;
-          };
           const session = await getSession();
           if (!session?.csrf_token || !session?.user?.id) return fallo(p.id, 403, 'caja_revocada');
           const post = (path, body) => fetchImpl(new URL(`${acceso}/acciones/${path}`, origen).href, {

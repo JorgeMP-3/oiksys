@@ -101,7 +101,7 @@ function search(root, source, signal, own) {
 export function guard(signal) {
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
   addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } }, { signal });
-  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } }, { signal });
+  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { forget(); document.body.hidden = true; location.reload(); } }, { signal });
   const others = "BroadcastChannel" in globalThis && data.person?.id ? new BroadcastChannel("ok:person") : null;
   others?.addEventListener("message", (event) => { if (event.data !== data.person.id) ended(); }, { signal });
   others?.postMessage(data.person.id);
@@ -125,6 +125,16 @@ export function returned(tell) {
   });
 }
 
+// The menu, the catalogue and what the page may ask for are written by the server. When it would write them otherwise now,
+// because somebody has changed what this person may open, the page is loaded again: where it was is in its address, and
+// what was half written, in the tab.
+const written = (from) => from.querySelector("#ok-data")?.textContent;
+async function renew() {
+  const now = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok && !response.redirected ? response.text() : ""), () => "");
+  const next = now && written(new DOMParser().parseFromString(now, "text/html"));
+  if (next && next !== written(document)) location.reload();
+}
+
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
   const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
@@ -140,6 +150,25 @@ export function band({ onAction, onView, onBack } = {}) {
   };
 }
 
+// On a phone an offline navigation can leave the page in place without any feedback.
+// Keep the current work visible and explain what the menu needs, including in a module.
+function menuConnection(root, signal) {
+  let notice, timer;
+  const clear = () => { clearTimeout(timer); notice?.remove(); };
+  root.addEventListener("click", event => {
+    if (navigator.onLine !== false || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!event.target.closest(".ok-menu a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
+    event.preventDefault();
+    clear();
+    notice = Object.assign(document.createElement("div"), { className: "ok-done-place", role: "alert" });
+    notice.append(Object.assign(document.createElement("p"), { className: "ok-done", textContent: T.frame.offline }));
+    (root === document ? document.body : root).append(notice);
+    timer = setTimeout(clear, 6000);
+  }, { signal });
+  addEventListener("online", clear, { signal });
+  signal?.addEventListener("abort", clear, { once: true });
+}
+
 // A module is another application behind the same proxy: when it does not answer (a 5xx, no network or more than five
 // seconds) its entry says so. A 401 or a 403 is not being down. Each one is asked once on each page.
 function health(root) {
@@ -153,7 +182,8 @@ function health(root) {
 export function startFrame({ root = document, source = data, signal, own } = {}) {
   person(root, signal);
   search(root, source, signal, own);
-  if (root === document) guard(signal);
+  if (root === document) { guard(signal); returned(renew); }
+  menuConnection(root, signal);
   health(root);
 }
 export { PAGES, T };

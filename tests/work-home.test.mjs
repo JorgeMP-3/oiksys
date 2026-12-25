@@ -57,12 +57,37 @@ for (const { name, wide, launch, context } of browsers()) {
       const ask = page.getByRole("dialog");
       await ask.waitFor();
       assert.deepEqual(writes, [], "nothing is sent before the yes");
-      await ask.getByRole("button", { name: "Aprobar" }).click();
+      await ask.getByRole("button", { name: "Aprobar la versión 1" }).click();
       await page.waitForSelector(row(PIECE), { state: "detached" });
       assert.deepEqual(writes, ["/api/sections/studio/format-approvals"]);
       assert.match(await page.locator(".ok-done").innerText(), /Aprobada/);
-      assert.equal(await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).count(), 0, "an approval is not taken back");
       assert.equal(await focused(), "pieces:00000000-0000-4000-8000-000000000002");
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      await page.waitForSelector(row(PIECE));
+      assert.equal(await focused(), PIECE);
+    });
+
+    open("what nobody has answered is above the buttons, also when it came before the version, and a newer version is offered", "agency", "/next/", async ({ page }) => {
+      const panel = page.locator(".ok-panel"), other = "pieces:00000000-0000-4000-8000-000000000002", back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      const answers = (version) => page.route("**/api/sections/studio", async (route) => { const answer = await route.fetch(), body = await answer.json(); for (const one of body.to_review) if (other.endsWith(one.approval?.execution_id)) one.version = version; await route.fulfill({ response: answer, json: body }); });
+      await answers({ n: 2, at: new Date().toISOString() });
+      await page.reload();
+      await page.locator(row(other), { hasText: "Mensaje sin contestar" }).locator(".ok-row-main").click();
+      assert.match(await panel.innerText(), /versión 2[\s\S]*Sin contestar[\s\S]*antes de la versión 2[\s\S]*música del cierre/);
+      assert.ok(await page.evaluate(() => document.querySelector(".pz-news").compareDocumentPosition(document.querySelector(".ok-panel-do")) & Node.DOCUMENT_POSITION_FOLLOWING));
+      await answers({ n: 3, at: new Date().toISOString() });
+      await back();
+      await panel.getByText("Ha llegado la versión 3").waitFor();
+      assert.match(await panel.locator(".ok-panel-kind").innerText(), /versión 2/);
+      assert.equal(await panel.getByRole("button", { name: "Aprobar" }).isDisabled(), true);
+      await panel.getByRole("button", { name: "Ver la versión 3" }).click();
+      assert.match(await panel.locator(".ok-panel-kind").innerText(), /versión 3/);
+      assert.equal(await panel.getByRole("button", { name: "Aprobar" }).isDisabled(), false);
+    });
+
+    open("a company without pieces asks for nothing of them", "workshop", "/next/", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      assert.deepEqual(await page.evaluate(() => performance.getEntriesByType("resource").map((one) => one.name).filter((name) => /piece|studio/.test(name))), []);
     });
 
     open("«Hecho» waits for the server, moves the focus to the next row and can be undone", "agency", "/next/", async ({ page, focused }) => {
@@ -127,6 +152,24 @@ for (const { name, wide, launch, context } of browsers()) {
       await line.waitFor({ state: "detached" });
     });
 
+    open("a to-do that was written wrong is put right, and one that was not needed goes and comes back", "workshop", "/next/", async ({ page }) => {
+      const first = page.locator(".ok-row").first(), choose = async (name) => { await page.getByRole("button", { name: "Más acciones" }).click(); await page.getByRole(wide ? "menuitem" : "button", { name }).click(); };
+      await first.locator(".ok-row-main").click();
+      await choose("Editar");
+      const box = page.getByRole("dialog"), title = box.getByLabel("Qué hay que hacer");
+      await title.fill("Hacer 4 patas");
+      await box.getByLabel("Cliente").selectOption({ label: "Librería Papel de Río" });
+      await box.getByLabel("Quién lo hace").selectOption({ label: "Lucía Roble" });
+      await box.getByRole("button", { name: "Guardar" }).click();
+      await box.waitFor({ state: "detached" });
+      const row = page.locator(".ok-row", { hasText: "Hacer 4 patas" });
+      assert.match(await row.innerText(), /Librería Papel de Río/);
+      await choose("Borrar");
+      await row.waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await row.waitFor();
+    });
+
     open("what is given to another person leaves the list, and can be taken back", "workshop", "/next/", async ({ page }) => {
       const first = page.locator(".ok-row").first(), key = await first.getAttribute("data-key");
       await first.locator(".ok-row-main").click();
@@ -163,6 +206,15 @@ for (const { name, wide, launch, context } of browsers()) {
       });
     }
 
+    open("what is to be changed is written where the person is looking, also from the end of the piece", "agency", `/next/?abre=${PIECE}`, async ({ page }) => {
+      await page.locator(".ok-shot img").evaluate((image) => image.decode());
+      await page.evaluate(() => { for (const one of [document.scrollingElement, document.querySelector(".ok-panel")]) one.scrollTop = 9999; });
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).evaluate((button) => button.click());
+      const field = page.getByLabel("Qué hay que cambiar"), box = await field.boundingBox(), bar = await page.locator(".ok-panel-do").boundingBox();
+      assert.ok(await field.evaluate((node) => node === document.activeElement));
+      assert.ok(box.y >= 0 && box.y + box.height <= (wide ? viewport.height : bar.y), `the field is at ${box.y}`);
+    });
+
     open("what is half written survives an answer, a change of row and a refresh", "agency", `/next/?abre=${PIECE}`, async ({ page, origin }) => {
       await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
       const field = page.getByLabel("Qué hay que cambiar");
@@ -173,7 +225,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
       await page.getByRole("alert").waitFor();
       assert.equal(await field.inputValue(), "Falta el logotipo", "and a no");
+      assert.equal(await field.evaluate((node) => node.readOnly), true, "which leaves it there to be copied");
       await page.evaluate((url) => fetch(url), `${origin}/next/?guardar=ok`);
+      await page.reload();
       await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
       await page.waitForSelector(row(PIECE), { state: "detached" });
     });
