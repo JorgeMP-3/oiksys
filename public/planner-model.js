@@ -94,7 +94,7 @@ export function visibleRow(row, { type = "all", dealer = "all", show = "all" } =
   return true;
 }
 
-// Brand → model → dealer, with the previous month and the current one in the same row. Order: most spending first; what
+// Brand → product → client, with the previous month and the current one in the same row. Order: most spending first; what
 // has no card goes at the end.
 export function board(value, filters = {}) {
   const projects = new Map((value.projects ?? []).map((p) => [p.project.id, p]));

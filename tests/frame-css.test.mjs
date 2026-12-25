@@ -391,7 +391,7 @@ function printProblems(sheet, tokenSheet) {
   for (const part of ["tr", ".ok-metric", ".ok-piece"]) if (!avoid.split(",").map((s) => s.trim()).includes(part)) problems.push(`can be split: ${part}`);
   if (!/\.ok :is\(h1, h2, h3, h4[^)]*\) \{ break-after: avoid; \}/.test(print)) problems.push("a heading can be left alone at the foot");
   // Plan del mes paginates: no grid inside a grid on paper (a real PDF painted one row over another). The boards,
-  // a board and a cell are blocks, a row is a flex row with the dealer's column fixed, and a board is not a card.
+  // a board and a cell are blocks, a row is a flex row with the client's column fixed, and a board is not a card.
   if (!print.includes(".ok .ok-boards, .ok .ok-board, .ok .ok-board-cell { display: block; }")) problems.push("the board is still a grid in print");
   if (!print.includes(".ok .ok-board-row, .ok .ok-board-cols { display: flex; align-items: flex-start; }")) problems.push("the row of the board is not a flex row in print");
   if (!print.includes(".ok .ok-board-row > :first-child { flex: 0 0 8rem; }") || !print.includes(".ok .ok-board-row > :not(:first-child) { flex: 1 1 0; min-width: 0; }")) problems.push("the columns of the board do not share the width in print");

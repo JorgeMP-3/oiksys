@@ -14,7 +14,7 @@ it("shows the clients Ana can see", async () => {
   configureTransport(sim.as("ana"));
   const clients = await loadClients();
   expect(clients).toHaveLength(4);
-  expect(clients.map((c) => c.name)).toContain("Motor Ficticio Sur (sintético)");
+  expect(clients.map((c) => c.name)).toContain("Hotel Cala Surna (sintético)");
   const html = renderToString(<View state={{ status: "ready", clients }} />);
   expect(html).toContain(clients[0].name);
   expect(html.split(es.loading)).toHaveLength(9); // two figures for each of the four clients

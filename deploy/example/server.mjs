@@ -82,14 +82,14 @@ let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode
 // The lists of a department (GET /api/sections/paid and /studio). ?departamento=ok|vacio|parcial|403|503;
 // ?aprobar=ok|503|401|sin changes what approving formats answers (sin: the person cannot approve).
 // Rows repeated up to `n`, each with its own id and name (one of them long), for ?…=muchos.
-const LONG = "Automóviles y Vehículos Industriales del Mediterráneo Oriental";
+const LONG = "Hoteles y Apartamentos con Encanto del Mediterráneo Oriental";
 function swell(rows, n) {
   if (!Array.isArray(rows) || !rows.length) return rows;
   return Array.from({ length: n }, (_, i) => {
     const row = structuredClone(rows[i % rows.length]);
     if (i >= rows.length && row.work_item) { row.work_item.id = `${row.work_item.id}-${i}`; row.work_item.name = `${row.work_item.name} · ${i + 1}`; delete row.approval; }
-    if (i === 3 && row.work_item) row.work_item.name = `Carrusel de la campaña de invierno con las cuatro ofertas de financiación, renting y entrega inmediata de ${LONG}`;
-    if (i === 3 && row.ad) row.ad.name = `Entrega inmediata · carrusel de las cuatro ofertas de ${LONG}`;
+    if (i === 3 && row.work_item) row.work_item.name = `Carrusel de la campaña de invierno con las cuatro ofertas de escapadas, desayunos y salida tardía de ${LONG}`;
+    if (i === 3 && row.ad) row.ad.name = `Salida tardía · carrusel de las cuatro ofertas de ${LONG}`;
     if (i === 5 && row.project) row.project.name = LONG;
     if (i === 5 && row.client) row.client.name = LONG;
     return row;
@@ -106,16 +106,16 @@ function departmentOnce(section, query) {
   if (deptMode === "403") return [403, { error: { code: "forbidden" } }];
   if (deptMode === "503") return [503, { error: { code: "request_failed" } }];
   const empty = deptMode === "vacio" || projectsMode === "ninguno", person = (display_name) => ({ id: `00000000-0000-4000-8000-${String([...display_name].reduce((sum, c) => sum + c.charCodeAt(0), 0)).padStart(12, "0")}`, display_name });
-  const piece = (n, name, extra = {}) => ({ work_item: { id: String(n), name, href: `/demo/browse/SUR-${n}/` }, project: { identifier: "SUR", name: "Grupo Ejemplo Sur" }, ...extra });
+  const piece = (n, name, extra = {}) => ({ work_item: { id: String(n), name, href: `/demo/browse/SUR-${n}/` }, project: { identifier: "SUR", name: "Hotel Cala Surna" }, ...extra });
   const page2 = query.has("cursor_ready_to_publish");
   if (section === "paid") return [200, { schema_version: "nexo-paid.v1",
-    ready_to_publish: { items: empty ? [] : page2 ? [piece(31, "VN Cumbre 329 € noviembre", { due_date: "2026-11-20", kind: "design", approved_at: "2026-11-15T16:20:00+00:00", formats: ["1080x1080"], linked_ads: 0 })]
-      : [piece(12, "VN Brisa Line 239 € noviembre", { due_date: "2026-11-14", kind: "design", assignees: [person("Marta Gil")], delivery: { href: "/demo/browse/SUR-12/" }, approved_at: "2026-11-12T10:05:00+00:00", formats: ["1080x1080", "1080x1920"], linked_ads: 0 }),
-        piece(15, "Vídeo Brisa entrega inmediata", { due_date: "2026-11-16", kind: "video", assignees: [person("Luis Pardo"), person("Marta Gil")], approved_at: "2026-11-14T09:30:00+00:00", formats: ["1080x1920"], linked_ads: 0 })] },
-    stats: deptMode === "parcial" ? { state: "unavailable" } : { items: empty ? [] : [{ project: { identifier: "SUR", name: "Grupo Ejemplo Sur" }, period: { from: "2026-10-12", to: "2026-11-10" }, currency: "EUR", spend: "4212.40", impressions: 318402, ctr: "2.11", leads: 318, cpl: "13.25" },
-      { project: { identifier: "NOR", name: "Concesionario Norte" }, period: { from: "2026-10-12", to: "2026-11-10" }, currency: "EUR", spend: "3640.00", impressions: 251007, ctr: null, leads: 241, cpl: "15.10" }] },
-    alerts: { items: empty ? [] : [{ ad: { name: "Entrega inmediata · carrusel" }, client: { name: "Grupo Ejemplo Sur" }, verdict: { state: "mal" }, value: "Fatiga: frecuencia 4,2", href: "/demo/browse/SUR-9/" }, { ad: { name: "Financiación 0 %" }, client: { name: "Concesionario Norte" }, verdict: "vigilar", value: null }] },
-    offer_alerts: { items: empty ? [] : [piece(7, "Oferta Nébula Nova octubre", { state: "vencida", valid_until: "2026-10-27", active_ads: 3, ads: [{ name: "Nova · imagen 1", href: "/demo/browse/SUR-7/" }, { name: "Nova · vídeo" }] }), piece(8, "Oferta Brisa sin fecha", { state: "sin_fecha", active_ads: 1 })] },
+    ready_to_publish: { items: empty ? [] : page2 ? [piece(31, "Estancia familiar 329 € noviembre", { due_date: "2026-11-20", kind: "design", approved_at: "2026-11-15T16:20:00+00:00", formats: ["1080x1080"], linked_ads: 0 })]
+      : [piece(12, "Escapada Salina 239 € noviembre", { due_date: "2026-11-14", kind: "design", assignees: [person("Marta Gil")], delivery: { href: "/demo/browse/SUR-12/" }, approved_at: "2026-11-12T10:05:00+00:00", formats: ["1080x1080", "1080x1920"], linked_ads: 0 }),
+        piece(15, "Vídeo Salina con salida tardía", { due_date: "2026-11-16", kind: "video", assignees: [person("Luis Pardo"), person("Marta Gil")], approved_at: "2026-11-14T09:30:00+00:00", formats: ["1080x1920"], linked_ads: 0 })] },
+    stats: deptMode === "parcial" ? { state: "unavailable" } : { items: empty ? [] : [{ project: { identifier: "SUR", name: "Hotel Cala Surna" }, period: { from: "2026-10-12", to: "2026-11-10" }, currency: "EUR", spend: "4212.40", impressions: 318402, ctr: "2.11", leads: 318, cpl: "13.25" },
+      { project: { identifier: "NOR", name: "Óptica Nortelia" }, period: { from: "2026-10-12", to: "2026-11-10" }, currency: "EUR", spend: "3640.00", impressions: 251007, ctr: null, leads: 241, cpl: "15.10" }] },
+    alerts: { items: empty ? [] : [{ ad: { name: "Salida tardía · carrusel" }, client: { name: "Hotel Cala Surna" }, verdict: { state: "mal" }, value: "Fatiga: frecuencia 4,2", href: "/demo/browse/SUR-9/" }, { ad: { name: "Segunda montura gratis" }, client: { name: "Óptica Nortelia" }, verdict: "vigilar", value: null }] },
+    offer_alerts: { items: empty ? [] : [piece(7, "Oferta de la habitación Albor octubre", { state: "vencida", valid_until: "2026-10-27", active_ads: 3, ads: [{ name: "Albor · imagen 1", href: "/demo/browse/SUR-7/" }, { name: "Albor · vídeo" }] }), piece(8, "Oferta Salina sin fecha", { state: "sin_fecha", active_ads: 1 })] },
     next_cursor: empty || page2 ? {} : { ready_to_publish: "c2" } }];
   // Estudio: three formats that can be approved (the second fails in Plane), a proposal and a format without approval data.
   const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -123,15 +123,15 @@ function departmentOnce(section, query) {
   // Limited to one project (the page of a client): the second synthetic project has nothing open.
   if (query.get("project_id") === "22222222-2222-4222-8222-222222222222") return [200, { schema_version: "nexo-estudio.v1", pending: [], to_review: [], performance: [], next_cursor: {} }];
   return [200, { schema_version: "nexo-estudio.v1",
-    pending: empty ? [] : [piece(21, "Carrusel Nova noviembre", { due_date: "2026-11-13", phase: "producing", kind: "design", assignees: [person("Marta Gil")] }), piece(22, "Vídeo entrega inmediata", { due_date: "2026-11-18", phase: "needs_information", kind: "video", assignees: [] }),
+    pending: empty ? [] : [piece(21, "Carrusel Albor noviembre", { due_date: "2026-11-13", phase: "producing", kind: "design", assignees: [person("Marta Gil")] }), piece(22, "Vídeo salida tardía", { due_date: "2026-11-18", phase: "needs_information", kind: "video", assignees: [] }),
       // The flow of a piece: every phase `pending` gives, a late piece, one with no date and nobody, and the
       // piece of the proposal in review (50), which Plane also gives here as «producing».
-      ...(query.has("project_id") ? [] : [piece(23, "Story Black Friday seminuevos", { due_date: null, phase: "briefing", kind: "design", assignees: [] }), piece(24, "Carrusel renting Lumen diciembre", { due_date: "2099-12-04", phase: "ready_for_design", kind: "design", assignees: [person("Luis Pardo")] }),
-        piece(25, "Vídeo testimonio taller", { due_date: "2026-11-09", phase: "needs_attention", kind: "video", assignees: [person("Marta Gil"), person("Luis Pardo")] }), piece(50, "Propuesta campaña diciembre", { due_date: "2099-12-01", phase: "producing", kind: "design", assignees: [person("Marta Gil")] })]),
-      ...(query.has("project_id") ? ["Banner taller invierno", "Story Volt prueba", "Carrusel Lumen renting", "Post neumáticos 4x3", "Vídeo Mini financiación"].map((name, i) => piece(60 + i, name, { kind: "design" })) : [])],
+      ...(query.has("project_id") ? [] : [piece(23, "Story Black Friday escapadas", { due_date: null, phase: "briefing", kind: "design", assignees: [] }), piece(24, "Carrusel Dunas diciembre", { due_date: "2099-12-04", phase: "ready_for_design", kind: "design", assignees: [person("Luis Pardo")] }),
+        piece(25, "Vídeo testimonio de una huésped", { due_date: "2026-11-09", phase: "needs_attention", kind: "video", assignees: [person("Marta Gil"), person("Luis Pardo")] }), piece(50, "Propuesta campaña diciembre", { due_date: "2099-12-01", phase: "producing", kind: "design", assignees: [person("Marta Gil")] })]),
+      ...(query.has("project_id") ? ["Banner terraza invierno", "Story suite Mirador", "Carrusel Dunas invierno", "Post desayuno 4x3", "Vídeo corto del spa"].map((name, i) => piece(60 + i, name, { kind: "design" })) : [])],
     to_review: empty ? [] : [...[1, 2, 3].map((n) => piece(40 + n, `Formato ${n} · 1080×1350`, { what: "format", approval: approval(n), reviewers: [person("Luis Pardo")] })),
       piece(50, "Propuesta campaña diciembre", { what: "proposal", approval: approval(50), since: "2026-11-11T08:00:00+00:00", reviewers: [person("Luis Pardo")] }), piece(51, "Formato sin datos de aprobación", { what: "format" })],
-    performance: deptMode === "parcial" ? { state: "unavailable" } : empty ? [] : [{ creative: { name: "Carrusel Brisa Line" }, client: { name: "Grupo Ejemplo Sur" }, verdict: "bien", metrics: { spend: "812.30", leads: 41, cpl: "19.81" }, currency: "EUR", period: { from: "2026-10-01", to: "2026-10-31" } }],
+    performance: deptMode === "parcial" ? { state: "unavailable" } : empty ? [] : [{ creative: { name: "Carrusel Escapada Salina" }, client: { name: "Hotel Cala Surna" }, verdict: "bien", metrics: { spend: "812.30", leads: 41, cpl: "19.81" }, currency: "EUR", period: { from: "2026-10-01", to: "2026-10-31" } }],
     next_cursor: {} }];
 }
 // What Plane answers to an approval: the first format is approved, the rest fail. ?aprobar=ok|503|401.
@@ -142,13 +142,13 @@ function approve(body) {
   return [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item, i) => (i ? { execution_id: item.execution_id, status: "failed", error: { code: "author_cannot_approve", status: 403 } } : { execution_id: item.execution_id, status: "approved", review_version: 1 })) }];
 }
 // The projects of the synthetic person: those of their clients, in Plan and in Resultados.
-const PROJECTS = [{ id: "11111111-1111-4111-8111-111111111111", name: "Grupo Ejemplo Sur", identifier: "SUR" }, { id: "22222222-2222-4222-8222-222222222222", name: "Concesionario Norte", identifier: "NOR" }];
+const PROJECTS = [{ id: "11111111-1111-4111-8111-111111111111", name: "Hotel Cala Surna", identifier: "SUR" }, { id: "22222222-2222-4222-8222-222222222222", name: "Óptica Nortelia", identifier: "NOR" }];
 // The board of the Planificador (GET /api/sections/planner): the fixture of its tests, in the workspace of the
 // synthetic person and with their projects. ?planificador=ok|vacio|403|404|grande|503.
 // The fixture is one day of November 2026. Here its two lists are always the month in course and the one before
 // (plannerMonth), and any address of a month is answered from those two, so that every view tells the same story.
-const PLANNER = JSON.parse([["/ejemplo/", "/demo/"], ["00000000-0000-4000-8000-0000000000a1", PROJECTS[0].id], ["Prueba Hermanos", PROJECTS[0].name], ["PRUEBAH", PROJECTS[0].identifier],
-  ["00000000-0000-4000-8000-0000000000a2", PROJECTS[1].id], ["Motordemo", PROJECTS[1].name], ["CARH", PROJECTS[1].identifier]]
+const PLANNER = JSON.parse([["/ejemplo/", "/demo/"], ["00000000-0000-4000-8000-0000000000a1", PROJECTS[0].id], ["PRUEBAH", PROJECTS[0].identifier],
+  ["00000000-0000-4000-8000-0000000000a2", PROJECTS[1].id], ["CARH", PROJECTS[1].identifier]]
   .reduce((text, [from, to]) => text.replaceAll(from, to), await readFile(new URL("../../tests/fixtures/planificador/noviembre.json", import.meta.url), "utf8")));
 const monthsBetween = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
 const lastDay = (month) => new Date(Date.parse(shiftMonth(month, 1) + "-01T00:00:00Z") - 86400_000).toISOString().slice(0, 10);
@@ -189,12 +189,12 @@ function results(query) {
   const cmp = (current, previous) => ({ current, previous });
   const segment = (unit, k) => ({ unit, status: unit === "lead" ? "complete" : "partial", series: { granularity: weekly ? "week" : "day", current: points("from", 9), previous: points("compare_from", -1) },
     table: { total: { total: cmp(318 * k, 287 * k) }, rows: [
-      { brand: "Nébula", vehicle: "Nuevo", channels: { total: cmp(180 * k, 150 * k), web: cmp(100 * k, 90 * k), teléfono: cmp(80 * k, 60 * k) }, meta: cmp(64 * k, 71 * k) },
-      { brand: "Nébula", vehicle: "Ocasión", channels: { total: cmp(98 * k, 104 * k) } },
+      { brand: "Surna", vehicle: "Habitaciones", channels: { total: cmp(180 * k, 150 * k), web: cmp(100 * k, 90 * k), teléfono: cmp(80 * k, 60 * k) }, meta: cmp(64 * k, 71 * k) },
+      { brand: "Surna", vehicle: "Escapadas", channels: { total: cmp(98 * k, 104 * k) } },
       { brand: null, vehicle: null, channels: { total: cmp(40 * k, 0) } }] },
-    models: { rows: [{ brand: "Nébula", model: "Nova", vehicle: "Nuevo", channels: { total: cmp(74 * k, 61 * k) } }, { brand: "Nébula", model: null, vehicle: "Nuevo", channels: { total: cmp(null, 12) } }] } });
+    models: { rows: [{ brand: "Surna", model: "Albor", vehicle: "Habitaciones", channels: { total: cmp(74 * k, 61 * k) } }, { brand: "Surna", model: null, vehicle: "Habitaciones", channels: { total: cmp(null, 12) } }] } });
   const tables = [segment("lead", 1), segment("opportunity", 0.25)];
-  return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del concesionario", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
+  return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del cliente", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
 }
 // A day as the plan's zone sees it, `offset` days from today: the plan declares Europe/Madrid, so «today» must not
 // come from toISOString(), which is UTC (between 00:00 and 02:00 in Madrid it would still be yesterday).
@@ -209,28 +209,28 @@ function plan() {
   let number = 0;
   const item = (section, title, reason, extra = {}) => ({ title, reason, href: `/demo/projects/pln/issues/${++number}`, urgent: false, scope: "own", date: planDay(), source: { section }, ...extra });
   const items = planMode === "vacio" ? [] : [
-    item("hoy", "Subir a Meta las piezas aprobadas de Grupo Ejemplo Sur", "Estudio las aprobó ayer; la campaña empieza el lunes.", { urgent: true }),
-    item("paid", "Cambiar la oferta de octubre de Nébula Nova", "Venció el 27-10 y 3 anuncios activos la siguen enseñando.", { urgent: true, scope: "shared" }),
+    item("hoy", "Subir a Meta las piezas aprobadas de Hotel Cala Surna", "Estudio las aprobó ayer; la campaña empieza el lunes.", { urgent: true }),
+    item("paid", "Cambiar la oferta de octubre de la habitación Albor", "Venció el 27-10 y 3 anuncios activos la siguen enseñando.", { urgent: true, scope: "shared" }),
     // Late and urgent: «Con retraso» already says it, so no «Urgente» badge there; the first two, due today, keep it.
-    item("paid", "Renovar la oferta de renting de Lumen", "El cliente la pidió para el puente y no está publicada.", { urgent: true, date: planDay(-5) }),
+    item("paid", "Renovar la oferta de la escapada Salina", "El cliente la pidió para el puente y no está publicada.", { urgent: true, date: planDay(-5) }),
     // The sources write dates inside the reason as instants (the plan's zone is Europe/Madrid).
-    item("recepcion", "Clasificar la consulta de Talleres de Prueba", "Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", { urgent: true }),
-    item("paid", "Cerrar la oferta de Motor Ejemplo", "La pieza asignada a ti vence el 2026-12-30.", { date: "2026-12-30" }),
-    item("hoy-jev", "Revisar el anuncio «Entrega inmediata»", "Anuncios lo marca como fatigado desde hace 4 días."),
-    item("hoy", "Revisar el presupuesto de diciembre con Cuentas", "Concesionario Norte lleva el 65 % de noviembre en 11 días.", { date: "2026-11-12" }),
+    item("recepcion", "Clasificar la consulta de Academia Trazal", "Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", { urgent: true }),
+    item("paid", "Cerrar la oferta de Panadería Calamiga", "La pieza asignada a ti vence el 2026-12-30.", { date: "2026-12-30" }),
+    item("hoy-jev", "Revisar el anuncio «Salida tardía»", "Anuncios lo marca como fatigado desde hace 4 días."),
+    item("hoy", "Revisar el presupuesto de diciembre con Cuentas", "Óptica Nortelia lleva el 65 % de noviembre en 11 días.", { date: "2026-11-12" }),
     // One for each group of «Te toca hoy»: this week and later.
-    item("hoy", "Entregar el carrusel de Lumen renting", "Vence esta semana.", { date: planDay(2) }),
-    item("hoy", "Empezar el vídeo de entrega inmediata", "Vence dentro de un mes.", { date: planDay(30) }),
+    item("hoy", "Entregar el carrusel de Dunas", "Vence esta semana.", { date: planDay(2) }),
+    item("hoy", "Empezar el vídeo de la salida tardía", "Vence dentro de un mes.", { date: planDay(30) }),
   ];
   if (planMode === "muchos") for (let i = 0; i < 20; i++) items.push(item(["hoy", "paid", "hoy-jev"][i % 3],
-    i === 2 ? `Preparar el informe mensual de resultados, con el detalle por marca, modelo y canal, para la reunión con ${LONG}` : `Revisar la pieza ${i + 1} de la campaña de noviembre`,
+    i === 2 ? `Preparar el informe mensual de resultados, con el detalle por marca, producto y canal, para la reunión con ${LONG}` : `Revisar la pieza ${i + 1} de la campaña de noviembre`,
     i === 4 ? "Lleva nueve días sin cambios, el cliente ha escrito dos veces por WhatsApp y la oferta que anuncia vence este viernes; hay que decidir hoy si se cambia o se pausa." : "Espera tu visto bueno.",
     { urgent: i % 7 === 0, ...(i % 5 === 0 ? { scope: "shared" } : {}) }));
   const sources = { hoy: { state: "available" }, jev: { state: planMode === "parcial" ? "unavailable" : "available" }, ofertas: { state: "available" }, recepcion: { state: "available" } };
   return [200, { schema_version: "nexo-plan.v1", timezone: PLAN_ZONE, state: planMode === "parcial" ? "partial" : "available", more: planMode === "ok", sources, items }];
 }
 
-const CLIENTS = [["cl_sur", "Grupo Ejemplo Sur", 4212.4, 318, 3890, 287], ["cl_norte", "Concesionario Norte", 3640, 241, 3410, 252], ["cl_levante", "Motor Ejemplo", 2318.5, 187, 2400, 179], ["cl_centro", "Talleres de Prueba", 1402.2, 76, 1310, 93]];
+const CLIENTS = [["cl_sur", "Hotel Cala Surna", 4212.4, 318, 3890, 287], ["cl_norte", "Óptica Nortelia", 3640, 241, 3410, 252], ["cl_levante", "Panadería Calamiga", 2318.5, 187, 2400, 179], ["cl_centro", "Academia Trazal", 1402.2, 76, 1310, 93]];
 // The module reads of Administración (/equipo/), shaped as its API answers them. The rest of
 // what /equipo/ reads (/api/admin/*: roles, permissions, settings, access, audit) is the real BFF of this process.
 // ?equipo=ok|vacio|plane|503: Plane's side of Personas (oiksys-team.personas.v1) crossed with the people of the BFF:
@@ -250,7 +250,7 @@ async function teamResponse(path, cookie) {
 }
 let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
-// ok has two sources, one without sales yet; «Talleres de Prueba» is never in the CRM.
+// ok has two sources, one without sales yet; «Academia Trazal» is never in the CRM.
 let crmClientMode = "ok";
 function crmOfClient(id) {
   if (!adsClients().some(([own]) => own === id)) return [404, { error: "not_found" }];
@@ -262,12 +262,12 @@ function crmOfClient(id) {
     sources: status === "ok" ? [source("CRM Ejemplo", null, 214, 61, 9), source("CRM Web", "Formulario web", 88, 20, null, false)] : [] }];
 }
 const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
-  .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Concesionario ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
+  .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Comercio ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
 const adsClients = () => (mode === "muchos" ? [...CLIENTS, ...MANY] : CLIENTS);
 // The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each.
-// «Motor Ejemplo» has no adverts needing attention. «Talleres de Prueba» has none on display.
-const ADVERTS = { cl_sur: [["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
-  cl_norte: [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]] };
+// «Panadería Calamiga» has no adverts needing attention. «Academia Trazal» has none on display.
+const ADVERTS = { cl_sur: [["Albor · Dos noches con desayuno", "bad", "210.00", "70.00", false], ["Escapada de invierno · Desayuno en la terraza frente al mar", "warn", "96.50", "48.25", true], ["Dunas · Salida tardía el domingo", "warn", "154.20", "38.55", false]],
+  cl_norte: [["Cendal · Gafas de sol graduadas", "warn", "318.00", "35.33", false]] };
 function advertsOf(id) {
   const rows = ADVERTS[id] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, none = id === "cl_centro";
   const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
@@ -358,8 +358,8 @@ function issues(path, query, data, person) {
 // here lists the three, each at the fragment its link has.
 const RECEPTION = [
   { id: "rcp_00000000000000000000000001", channel: "whatsapp", title: "Conversación de WhatsApp", from: "Perfil · •••123", forwarded: true, hours: 2, client_name: null },
-  { id: "rcp_00000000000000000000000002", channel: "email", title: "Cambio en el vídeo de taller", from: "cliente@ejemplo.invalid", hours: 30, client_name: "Talleres de Prueba" },
-  { id: "rcp_00000000000000000000000003", channel: "email", title: "Presupuesto de diciembre", from: "compras@ejemplo.invalid", hours: 80, client_name: "Motor Ejemplo" }];
+  { id: "rcp_00000000000000000000000002", channel: "email", title: "Cambio en el vídeo de la matrícula", from: "cliente@ejemplo.invalid", hours: 30, client_name: "Academia Trazal" },
+  { id: "rcp_00000000000000000000000003", channel: "email", title: "Presupuesto de diciembre", from: "compras@ejemplo.invalid", hours: 80, client_name: "Panadería Calamiga" }];
 function reception(query) {
   const failed = Number(inboxMode) || 0;
   if (failed) return [failed, { error: { code: failed === 403 ? "forbidden" : "unavailable" } }];
@@ -371,7 +371,7 @@ function reception(query) {
 // The notices of the person's agents (oiksys.agents.v2); the ones each person marks as read stay so
 // until the server stops.
 const AGENT_NOTICES = [
-  { id: "00000000-0000-4000-8000-0000000000e1", title: "El informe de Grupo Ejemplo Sur está listo", body: "He comparado noviembre con octubre.", link: "/next/resultados/", hours: 3 },
+  { id: "00000000-0000-4000-8000-0000000000e1", title: "El informe de Hotel Cala Surna está listo", body: "He comparado noviembre con octubre.", link: "/next/resultados/", hours: 3 },
   { id: "00000000-0000-4000-8000-0000000000e2", title: "Hay tres formatos por aprobar", body: "Son de la campaña de noviembre.", link: "/next/estudio/", hours: 20 }];
 const noticesRead = new Set();
 function agentNotices(req, path, user) {
@@ -467,7 +467,7 @@ async function answer(req, res) {
     if (["503", "404", "403"].includes(myClientsMode)) return send(Number(myClientsMode), { error: { code: { 503: "unavailable", 404: "not_found", 403: "forbidden" }[myClientsMode] } });
     const project = { cl_sur: PROJECTS[0].id, cl_norte: PROJECTS[1].id };
     const ads = CLIENTS.map(([id, name]) => ({ id, name, plane_project_id: project[id] ?? null }));
-    const extra = [{ id: "cl_prueba", name: "Prueba Hermanos", plane_project_id: null }];
+    const extra = [{ id: "cl_prueba", name: "Gimnasio Ritmara", plane_project_id: null }];
     const many = MANY.map(([id, name]) => ({ id, name, plane_project_id: null }));
     const clients = { vacio: [], uno: ads.slice(0, 1), muchos: [...ads, ...extra, ...many], "sin-plane": ads.map((client) => ({ ...client, plane_project_id: null })) }[myClientsMode] ?? [...ads, ...extra];
     return send(200, { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: myClientsMode !== "sin-plane", clients: clients.sort((a, b) => a.name.localeCompare(b.name, "es")) });
@@ -530,14 +530,14 @@ async function answer(req, res) {
     const ago = (hours) => new Date(Date.now() - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
     const body = failed ? { error: "request_failed" } : feed
       ? { schema_version: "nexo-notificaciones.v1", workspace_slug: "demo", href: "/demo/notifications/", unread: { total: empty ? 0 : 2, mentions: empty ? 0 : 1 }, items: empty ? [] : [
-        { created_at: ago(1), read: false, kind: "mention", actor: { display_name: "Ana" }, work_item: { key: "DEMO-12", name: "Carrusel de invierno", href: "/demo/projects/p/issues/12/" }, project: { name: "Concesionario Ejemplo" } },
-        { created_at: ago(3), read: false, kind: "state", value: "En revisión", actor: { display_name: "Luis" }, work_item: { key: "DEMO-9", name: "Vídeo de taller", href: "/demo/projects/p/issues/9/" }, project: { name: "Concesionario Ejemplo" } },
+        { created_at: ago(1), read: false, kind: "mention", actor: { display_name: "Ana" }, work_item: { key: "DEMO-12", name: "Carrusel de invierno", href: "/demo/projects/p/issues/12/" }, project: { name: "Óptica Nortelia" } },
+        { created_at: ago(3), read: false, kind: "state", value: "En revisión", actor: { display_name: "Luis" }, work_item: { key: "DEMO-9", name: "Vídeo de Elena", href: "/demo/projects/p/issues/9/" }, project: { name: "Óptica Nortelia" } },
         { created_at: ago(26), read: true, kind: "comment", actor: { display_name: "Marta" }, work_item: { key: "CLI-3", name: "Banner de la clínica" }, project: { name: "Clínica de Prueba" } },
-        { created_at: ago(27), read: true, kind: "priority", value: "urgent", actor: {}, work_item: { key: "CLI-4", name: "Oferta de renting", href: "/otro/projects/p/issues/4/" }, project: { identifier: "CLI" } }] }
+        { created_at: ago(27), read: true, kind: "priority", value: "urgent", actor: {}, work_item: { key: "CLI-4", name: "Oferta de revisión", href: "/otro/projects/p/issues/4/" }, project: { identifier: "CLI" } }] }
       : { schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: empty ? 0 : 3, next_cursor: { items: empty || second ? null : "c2" }, items: empty ? [] : second
         ? [{ id: "i3", channel: "email", received_at: ago(80), title: "", sender: "compras@ejemplo.invalid", project: { identifier: "CLI" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i3" }]
-        : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "Quiero la oferta del mes [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
-          { id: "i2", channel: "email", received_at: ago(30), title: "Cambio en el vídeo de taller", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: "Concesionario Ejemplo" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
+        : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "¿Quedan plazas para la escapada Salina? [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
+          { id: "i2", channel: "email", received_at: ago(30), title: "Cambio en el vídeo de Elena", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: "Óptica Nortelia" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
     if ((feed ? feedMode : inboxMode) === "muchos" && body.items?.length) {
       body.items = Array.from({ length: feed ? 10 : 50 }, (_, i) =>   // what Plane returns at most: ten notifications, fifty conversations a page
         ({ ...body.items[i % body.items.length], ...(feed ? {} : { id: `m${i}` }) }));

@@ -48,7 +48,7 @@ export function receptionRows(block, labels) {
     place: item.place, when: item.when, href: item.href, action: item.local ? labels.decide : labels.take, out: !item.local }));
 }
 
-/** The rows of «En mis piezas»: the person's notifications in Plane, as Inicio words them. The unread ones wait. */
+/** The rows of «En mis tareas»: the person's notifications in Plane, as Inicio words them. The unread ones wait. */
 export function piecesRows(block, labels) {
   return block.groups.flatMap((group) => group.items).map((item) => ({ ...base, source: "pieces", mark: labels.marks.piece,
     title: `${item.who} ${item.verb} ${item.piece}${item.to}`.replace(/\s+/g, " ").trim(), meta: item.type, place: item.where,

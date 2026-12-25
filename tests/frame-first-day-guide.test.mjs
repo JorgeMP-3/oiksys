@@ -66,7 +66,7 @@ test("the parts of the first day, in their order, with the names of the menu and
   assert.deepEqual([...html.matchAll(/<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), ["Mi vista"]);
   assert.ok(text.includes("En Mi perfil › Mi vista ordenas tu menú"));
   // Clientes says what the page of Clientes has.
-  assert.ok(text.includes("Todos los clientes que puedes ver, con sus anuncios de los últimos 30 días."));
+  assert.ok(text.includes("Aquí verás la lista de clientes a la que tienes acceso."));
   // Without access: who to ask and where to see what one has, by the names of Mi perfil.
   assert.ok(text.includes(`Mi perfil › «${T.permissions.title}»`) && text.includes(`Mi perfil › «${T.role.title}»`));
   // A problem goes to Incidencias; the agent, to the written guide of the MCP by its title in Guías.

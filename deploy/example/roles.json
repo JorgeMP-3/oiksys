@@ -8,8 +8,8 @@
   ],
   "sections": [
     {"id":"home","label":"Inicio","group":"general","status":"ready","description":"Estado de los departamentos y quién ve qué.","icon":"home"},
-    {"id":"plan","label":"Planificador","group":"general","status":"ready","icon":"plan","description":"Campañas por modelo, mes y cliente: el mes anterior junto al actual, con su oferta, los legales, los anuncios y el resultado del mes."},
-    {"id":"results","label":"Resultados","group":"general","status":"ready","description":"Resultados por grupo, marca, modelo, VN/VO y comercial, según tus proyectos de Plane.","icon":"results"},
+    {"id":"plan","label":"Planificador","group":"general","status":"ready","icon":"plan","description":"Campañas por producto, mes y cliente: el mes anterior junto al actual, con su oferta, los legales, los anuncios y el resultado del mes."},
+    {"id":"results","label":"Resultados","group":"general","status":"ready","description":"Resultados por grupo, marca, producto y comercial, según tus proyectos de Plane.","icon":"results"},
     {"id":"ads","label":"Anuncios","group":"general","status":"module","icon":"ads","href":"/anuncios/","health":"/api/anuncios/salud","preferences":{"label":"Correo de Anuncios","href":"/anuncios/correo/"},"description":"Los anuncios de Meta de cada cliente: gasto, leads, evolución y su análisis."},
     {"id":"boards","label":"Tableros","group":"general","status":"module","icon":"boards","href":"/tableros/","health":"/api/tableros/salud","description":"Las pizarras de campañas del equipo: una tarjeta por anuncio y mes, para valorar y anotar juntos."},
     {"id":"crm","label":"CRM","group":"general","status":"module","icon":"results","href":"/crm/","health":"/api/crm/salud","description":"Contactos, citas y ventas de los clientes y sus resultados por campaña."},

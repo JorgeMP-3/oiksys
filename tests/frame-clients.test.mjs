@@ -120,8 +120,8 @@ test("the figure columns and the dates of a period: only from what the answers b
 });
 
 test("the filter: every word starts a word of the name, without accents or case", () => {
-  const clients = [{ name: "Concesionario Ébano" }, { name: "Motor Ejemplo" }, { name: "Talleres de Prueba" }];
-  assert.deepEqual([["eba"], ["mot eje"], ["PRUEBA"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
+  const clients = [{ name: "Óptica Ébano" }, { name: "Panadería Calamiga" }, { name: "Academia Trazal" }];
+  assert.deepEqual([["eba"], ["pan cal"], ["TRAZAL"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
 });
 
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {
@@ -172,8 +172,8 @@ test("the days without data are said, and what asks for a look: the verdicts of 
 
   const shown = attentionOf(PHONE.ads);
   assert.deepEqual(shown.verdicts, [{ id: "bad", count: 1 }, { id: "warn", count: 2 }, { id: "insufficient", count: 2 }, { id: "good", count: 6 }, { id: "unknown", count: 1 }]);
-  assert.deepEqual(shown.ads, [{ name: "VN · Modelo compacto · Oferta octubre", verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 210, cpl: 70 }] },
-    { name: "Taller · Revisión de invierno con un nombre bastante largo", verdict: "warn", doubt: true, figures: [{ currency: "EUR", spend: 96.5, cpl: 48.25 }] }], "only the expensive ones and the ones to watch");
+  assert.deepEqual(shown.ads, [{ name: "Albor · Dos noches con desayuno", verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 210, cpl: 70 }] },
+    { name: "Escapada de invierno · Desayuno en la terraza frente al mar", verdict: "warn", doubt: true, figures: [{ currency: "EUR", spend: 96.5, cpl: 48.25 }] }], "only the expensive ones and the ones to watch");
   assert.deepEqual([shown.kind, shown.extra], ["ready", 1], "three ask for a look and two are named");
   const advert = (verdict, extra = {}) => ({ name: "A", verdict: { class: verdict }, metrics: [], ...extra }), answer = (by_verdict, results) => attentionOf({ schema: "oiksys-ads.ads.v1", kpis: { by_verdict }, results });
   assert.deepEqual(answer({ good: 3, bad: 0 }, [advert("good")]), { kind: "ready", verdicts: [{ id: "good", count: 3 }], ads: [], extra: 0 });
@@ -730,8 +730,8 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.equal(page.find((node) => node.attrs?.has("data-ok-coverage"), ads)[0].textContent, "Cifras incompletas: con datos 6 de 7 días.");
     assert.ok(look.textContent.includes("Cara1Vigilar2Pocos datos2En rumbo6Sin analizar1"));
     const rows = page.find((node) => node.tagName === "LI", look).map((row) => row.textContent.replaceAll("\u00a0", " "));
-    assert.deepEqual(rows, ["VN · Modelo compacto · Oferta octubreCara 210,00 € de gasto · 70,00 € por lead",
-      "Taller · Revisión de invierno con un nombre bastante largoVigilar · Con dudas 96,50 € de gasto · 48,25 € por lead"]);
+    assert.deepEqual(rows, ["Albor · Dos noches con desayunoCara 210,00 € de gasto · 70,00 € por lead",
+      "Escapada de invierno · Desayuno en la terraza frente al marVigilar · Con dudas 96,50 € de gasto · 48,25 € por lead"]);
     assert.ok(look.textContent.includes("Y 1 más en Anuncios."));
     assert.deepEqual(page.links(look), [["/anuncios/?cliente=cl_sur", T.attention.open]]);
     // It fails alone, with its own «Reintentar»; no advert to look at is said, not left empty.
