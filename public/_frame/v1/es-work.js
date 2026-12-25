@@ -5,13 +5,13 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export default {
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (company) => (company ? `OikSys, ${company}. Ir a Inicio` : "OikSys. Ir a Inicio"),
-    all: "Todo", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
+    all: "Menú completo", allShort: "Menú", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
     notice: "Aviso", unchanged: "Esta pantalla aún no ha cambiado.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
-  titles: { home: "Inicio", clients: "Clientes", all: "Todo", help: "Ayuda" },
+  titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda" },
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", loading: "Cargando…", more: "Más acciones",
   home: {
-    views: { mine: "Te toca", arrived: "Ha llegado", later: "Más tarde" },
+    views: { mine: "Te toca", arrived: "Avisos", later: "Más tarde" },
     groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha" },
     sources: { tasks: "Tarea", todos: "Pendiente", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", received: "Llegó", spent: "Gastado", ads: "Anuncios" },

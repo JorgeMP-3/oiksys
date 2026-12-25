@@ -99,7 +99,7 @@ document.addEventListener("basecoat:popover", ({ detail: { source } }) => {
   queueMicrotask(() => {
     const from = opener.getBoundingClientRect(), { height, width } = list.getBoundingClientRect();
     list.style.top = `${from.bottom + height + 8 > innerHeight ? Math.max(8, from.top - height - 4) : from.bottom + 4}px`;
-    list.style.left = `${Math.min(innerWidth - width - 8, Math.max(8, from.right - width))}px`;
+    list.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, from.left))}px`;
   });
 });
 document.addEventListener("scroll", (event) => { for (const root of document.querySelectorAll(".dropdown-menu:has(> [aria-expanded='true'])")) if (!root.contains(event.target)) root.close(false); }, { capture: true, passive: true });

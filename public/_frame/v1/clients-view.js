@@ -171,7 +171,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
         ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "reference", label: t.reference, run: copy }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
         ${closeButton(close)}
       </header>
-      ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></label></p>` : nothing}
+      ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>` : nothing}
       <div class="ok-blocks">${repeat(blocks, (block) => block.id, (block) => blockOf(block, one))}</div>
       ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? quiet(data.notes?.includes("connect_plane") ? t.link : t.noPlane) : nothing}
     </article>`;

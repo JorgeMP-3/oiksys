@@ -264,7 +264,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByText("Barnizar la mesa").first().waitFor();
       await page.waitForSelector(".ok-panel", { state: "detached" });
       assert.match(await focused(), /^todos:/);
-      await page.getByRole("link", { name: /Ha llegado/ }).click();
+      await page.getByRole("link", { name: /Avisos/ }).click();
       assert.match(await page.locator(".ok-none").innerText(), /No ha llegado nada nuevo/);
       await none();
     });

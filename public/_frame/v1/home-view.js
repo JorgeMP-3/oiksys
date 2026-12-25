@@ -151,7 +151,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     // and it is not saved, because nobody would find out that it has reached no one.
     const who = ui.people ? able(form.client_id) : [me], chosen = form.assignee_id && (ui.people ?? [me]).find((person) => person.id === form.assignee_id), unable = Boolean(chosen) && !who.includes(chosen);
     const people = unable ? [...who, chosen] : who, wrong = unable ? w.unable(chosen.name) : ui.problem;
-    const choose = (name, nobody, all, bad = false) => html`<select @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-new-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select>`;
+    const choose = (name, nobody, all, bad = false) => html`<span class="ok-select"><select @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-new-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
     const save = async (event) => {
       event.preventDefault();
       if (!form.title.trim()) { set({ problem: w.missing }); return place.querySelector(".ok-fill input").focus(); }

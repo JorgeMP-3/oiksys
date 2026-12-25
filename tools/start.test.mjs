@@ -106,7 +106,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     // An application that is not here says so inside the frame, with the menu still at hand.
     await page.goto(address + "/crm/");
     await page.getByText("Aquí se abre CRM").waitFor();
-    await page.locator(".ok-side nav a", { hasText: "Todo" }).waitFor();
+    await page.locator(".ok-side nav a", { hasText: "Menú completo" }).waitFor();
     await close();
   });
 
