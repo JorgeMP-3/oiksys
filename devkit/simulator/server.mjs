@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadCatalogue, routePattern } from "../catalogue/catalogue.mjs";
 import { ACTIONS, BUILT_INS } from "../modules/catalogue.mjs";
 import { CLIENTS } from "./data.mjs";
+import { installedModules } from "../installation.mjs";
 import { ApiError, can, HANDLERS as ADS } from "./ads.mjs";
 import { ISS, createSigner } from "./identity.mjs";
 import { commentOwner } from "./comment-action.mjs";
@@ -63,19 +64,24 @@ const MODULES = {
   },
   "bff.my-permissions": ({ person, search }) => {
     if ([...search].length) throw new ApiError(400, "invalid_request");
-    const apps = APPS.map(({ id, perClient: per_client = false, actions = ACTIONS }) => ({ id, per_client, actions: Object.fromEntries(ACTIONS.map((action) => {
-      if (!actions.includes(action)) return [action, { all: false, clients: [] }];
-      const scope = person.permissions?.[id]?.[action];
-      if (!per_client) return [action, { all: scope === "*", clients: [] }];
-      return [action, { all: scope === "*", clients: CLIENTS.filter((c) => can(person, id, action, c)).map(idOf).sort() }];
-    })) }));
+    const apps = permissionApps().filter(app => !app.roles || app.roles.includes(person.role))
+      .map(({ id, perClient: per_client = false, actions = ACTIONS, label, labels }) => ({
+        id, per_client, ...(labels ? { label, action_labels: labels } : {}),
+        // Installed applications have their own actions. Built-ins keep the three historical scope fields.
+        actions: Object.fromEntries((labels ? actions : ACTIONS).map((action) => {
+          if (!actions.includes(action)) return [action, { all: false, clients: [] }];
+          const scope = person.permissions?.[id]?.[action];
+          if (!per_client) return [action, { all: scope === "*", clients: [] }];
+          return [action, { all: scope === "*", clients: CLIENTS.filter((c) => can(person, id, action, c)).map(idOf).sort() }];
+        })),
+      }));
     return { schema_version: "oiksys.bff-my-permissions.v1", apps };
   } } },
 };
 // The OikSys client id the simulator gives each synthetic client (bff.clientes and bff.my-permissions agree).
 const idOf = (c) => c.oiksys_id ?? `cl_${"0".repeat(25)}3`;
 // The apps and actions of oiksys.permisos.v1, as the BFF lists them in bff.my-permissions.
-const APPS = BUILT_INS.filter(app => app.label && app.id !== "agente");
+const permissionApps = () => [...BUILT_INS, ...installedModules().apps].filter(m => m.label && m.id !== "agente");
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",

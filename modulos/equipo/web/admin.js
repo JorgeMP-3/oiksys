@@ -594,7 +594,8 @@ async function permisos(section, me, session, notice = "", pending = false) {
   try { if (registry.status !== 200) throw new Error(); projects = parseRegistryClients(registry.body); }
   catch { status.textContent = "El registro de clientes no está disponible ahora. Vuelve a cargar para editar permisos."; return; }
   if (local) {
-    const installed = new Set(main.dataset.apps.split(" "));
+    // Built-in entries come from the page. The live catalogue also includes applications without a menu or grants.
+    const installed = new Set([...main.dataset.apps.split(" "), ...Object.keys(result.body.action_labels ?? {})]);
     // Keep an existing exception or template editable, even when its module has since been removed.
     const configured = id => [read.templates, read.exceptions, read.agent_grants].some(tree =>
       Object.values(tree).some(row => Object.hasOwn(row, id)));
@@ -638,7 +639,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   // A cell: selector of scope and, with «Algunos clientes», the list to tick.
   function cell(kind, key, app, action, locked) {
     const box = el("div", "adm-perm-cell"), id = `perm-${kind}-${app.id}-${action}`;
-    const label = el("label", "adm-perm-action", ACTION_LABEL[action]); label.htmlFor = id;
+    const label = el("label", "adm-perm-action", app.labels?.[action] ?? ACTION_LABEL[action]); label.htmlFor = id;
     const select = el("select"); select.id = id;
     const tree = kind === "rol" ? draft.templates : kind === "agente" ? draft.agent_grants : draft.exceptions, current = tree[key]?.[app.id]?.[action];
     const effective = kind === "persona" ? effectiveScope(draft, people.find(u => u.id === key)?.role, key, app.id, action) : null;
@@ -658,7 +659,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
     if (kind === "persona" && read.invalid.has(cellKey(key, app.id, action)) && !draft.touched?.has(cellKey(key, app.id, action)))
       box.append(el("p", "adm-perm-warn", "Esta excepción no se entiende y ahora deniega. Elige un valor y guarda para repararla."));
     if (select.value === "some") {
-      const list = el("fieldset", "adm-perm-clients"), legend = el("legend", "adm-visually-hidden", `Clientes para ${app.label}, ${ACTION_LABEL[action]}`);
+      const list = el("fieldset", "adm-perm-clients"), legend = el("legend", "adm-visually-hidden", `Clientes para ${app.label}, ${app.labels?.[action] ?? ACTION_LABEL[action]}`);
       list.append(legend);
       const chosen = new Set(Array.isArray(current) ? current : []);
       const options = [...projects, ...[...chosen].filter(id => !names.has(id)).map(id => ({ id, name: "cliente " + id.slice(0, 8) }))];
@@ -699,7 +700,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
       ? `Plantilla de ${roleName.get(key)}: lo que tiene cada persona con este rol, salvo sus excepciones.`
       : mode === "agente" ? ES.agentPermissions.summary : `${person.name} · ${person.role ? "rol " + (roleName.get(person.role) ?? person.role) : "sin rol confirmado"}. «Como su rol» quita la excepción.`;
     if (locked && me) summary.append(el("span", "adm-perm-lock", mode === "rol" ? " Es tu propio rol: solo lo cambia un propietario o un administrador." : " Son tus propios permisos: solo los cambia un propietario."));
-    for (const app of read.apps.filter(app => mode !== "agente" || ["plane", "anuncios", "crm", "tableros"].includes(app.id))) {
+    for (const app of read.apps.filter(app => mode !== "agente" || app.agent)) {
       const row = el("div", "adm-perm-app"), head = el("div", "adm-perm-name"); row.dataset.app = app.id;
       head.append(el("h3", "adm-perm-t", app.label));
       if (APP_NOTE[app.id]) head.append(el("p", "adm-help", APP_NOTE[app.id]));

@@ -370,7 +370,14 @@ export function parsePermisos(body) {
     || !Array.isArray(body.actions) || !Array.isArray(body.roles)) throw new Error("schema");
   const apps = body.apps.filter(a => typeof a?.id === "string" && typeof a.label === "string").map(a => ({ id: a.id, label: a.label, por_cliente: a.por_cliente === true }));
   const actions = body.actions.filter(a => Object.hasOwn(ACTION_LABEL, a));
-  for (const app of apps) app.actions = (body.app_actions?.[app.id] ?? actions).filter(a => Object.hasOwn(ACTION_LABEL, a));
+  for (const app of apps) {
+    app.labels = body.action_labels?.[app.id] ?? {};
+    app.actions = (body.app_actions?.[app.id] ?? actions).filter(a =>
+      Object.hasOwn(ACTION_LABEL, a) || (/^[a-z][a-z0-9-]{0,31}$/.test(a) && Object.hasOwn(app.labels, a) && typeof app.labels[a] === "string"));
+    // On an older server only the four per-client apps had agent grants.
+    app.agent = body.agent_apps === undefined ? app.por_cliente && app.actions.includes("leer")
+      : Array.isArray(body.agent_apps) && body.agent_apps.includes(app.id);
+  }
   const roles = body.roles.filter(r => typeof r?.id === "string" && typeof r.label === "string" && r.id !== "client").map(r => ({ id: r.id, label: r.label }));
   const people = Object.keys(body.exceptions ?? {}).filter(uuid);
   const agents = (body.agents ?? []).filter(a => /^ag_[a-z2-7]{20}$/.test(a?.agent_id ?? "") && typeof a.name === "string" && ["active", "paused"].includes(a.state));
@@ -386,7 +393,7 @@ export function parsePermisos(body) {
     return entries.length ? [[key, Object.fromEntries(entries)]] : [];
   }));
   const toolPeople = Object.keys(body.herramientas_personas ?? {}).filter(uuid);
-  return { version: body.version, apps, actions, roles, agents, agent_grants: scopes(body.agent_grants, agents.map(a => a.agent_id), apps.filter(a => ["plane", "anuncios", "crm", "tableros"].includes(a.id)), ["leer"]), herramientas,
+  return { version: body.version, apps, actions, roles, agents, agent_grants: scopes(body.agent_grants, agents.map(a => a.agent_id), apps.filter(a => a.agent).map(a => ({ ...a, actions: ["leer"] })), ["leer"]), herramientas,
     herramientas_roles: toolScopes(body.herramientas_roles, roles.map(r => r.id)),
     herramientas_personas: toolScopes(body.herramientas_personas, toolPeople),
     templates: scopes(body.templates, roles.map(r => r.id), apps, actions), exceptions: scopes(body.exceptions, people, apps, actions),
@@ -438,7 +445,7 @@ export function permisosChanges(read, draft) {
   const out = [];
   const walk = (kind, before, after, keyName) => {
     const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-    for (const key of [...keys].sort()) for (const app of read.apps) for (const action of kind === "agente" ? (["plane", "anuncios", "crm", "tableros"].includes(app.id) ? ["leer"] : []) : (app.actions ?? read.actions)) {
+    for (const key of [...keys].sort()) for (const app of read.apps) for (const action of kind === "agente" ? (app.agent ? ["leer"] : []) : (app.actions ?? read.actions)) {
       const was = before[key]?.[app.id]?.[action], now = after[key]?.[app.id]?.[action];
       const repair = kind === "persona" && read.invalid?.has(cellKey(key, app.id, action)) && draft.touched?.has(cellKey(key, app.id, action));
       if (!same(was, now) || repair) out.push({ kind, [keyName]: key, app: app.id, action, clients: now ?? null });

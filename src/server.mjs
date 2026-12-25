@@ -33,6 +33,7 @@ import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.
 import { NOMBRES, POR_DEFECTO, carpeta, nombreVisible } from "./marca.mjs";
 import { existsSync } from "node:fs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
+import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
 import { OidcError } from "./auth-oidc/client.mjs";
@@ -386,6 +387,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (tokens.provider === "emergency") return Boolean(await emergencyPerson(map?.db ?? db, roles, tokens.user?.id));
     return (tokens.provider !== OIDC && !tokens.oidc) || Boolean(await anchorPerson(tokens, map));
   }
+  // Whoever sends an enrolment mail proves the second factor in an OikSys sign-in, also with Plane connected. A session
+  // that only comes from Plane, or an emergency one, carries no proof.
+  const provedSecondFactor = ({ tokens }) => (tokens.oidc ?? (tokens.provider === OIDC ? tokens : null))?.mfa === true;
   // Agentes (/agentes/, Hermes's panel and /api/agentes, #1530): whoever holds agente · administrar enters only from a
   // session that proved the second factor, whatever its provider. A Plane-only session and an emergency one carry no
   // proof, so they still administer and recover everything else but not Agentes. Asked by identity.v1 on every verify of
@@ -629,6 +633,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const [probe] = await db.query('SELECT expires FROM sonda_principales WHERE id=$1', [id]);
       return probe && probe.expires > now() ? false : membership.resolve(id, null, db, false, mode);
     },
+    applicationAllowed: (app, userId) => permisos.snapshot(async tx => {
+      const person = await permisos.person(userId, tx);
+      return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
+    }),
     clientesPanel: config.clientesPanel ?? '0', panelClients: (...args) => permisos.identityClients(...args),
     personalTokenActive: activeToken,
     capabilities: async userId => {
@@ -715,13 +723,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // with CORS). Only the .woff2 of those two folders: nothing else of /_frame/ is opened to another origin.
       if (herramientas && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
-      const data = asset?.data ?? await readFile(file);
+      // A restart can change the set of installed modules since the static build.
+      const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
+      const data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
       if (path === "/roles.json" && req.method === "GET") {
         res.setHeader("Content-Type", MIME[".json"]);
         res.setHeader("Accept-Ranges", "bytes");
         if (conditionalEtag(req, res, data)) return;
       }
-      return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", asset);
+      return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", dynamicRoles ? undefined : asset);
     } catch { await errorPage(req, res, 404); }
   }
   // Use the public error pages for navigations. Keep the status and the private, uncached response.
@@ -1388,6 +1398,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (adoptedResendPath) {
           if (!adoptedResends) throw new OAuthError(404, "not_found");
           if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (!provedSecondFactor(session)) throw new OAuthError(403, "mfa_required");
           if (url.search) throw new OAuthError(400, "invalid_request");
           const [, personId] = adoptedResendPath;
           if ((!personId && req.method !== "GET") || (personId && req.method !== "POST"))
@@ -1410,8 +1421,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (invitationPath) {
           if (!invitations) throw new OAuthError(404, "not_found");
           if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
-          const oidcSession = session.tokens.oidc ?? (session.tokens.provider === OIDC ? session.tokens : null);
-          if (oidcSession?.mfa !== true) throw new OAuthError(403, "mfa_required");
+          if (!provedSecondFactor(session)) throw new OAuthError(403, "mfa_required");
           if (url.search) throw new OAuthError(400, "invalid_request");
           const [, invitationId, action] = invitationPath;
           if ((!invitationId && !["GET", "POST"].includes(req.method)) || (invitationId && req.method !== "POST"))

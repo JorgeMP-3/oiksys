@@ -8,9 +8,10 @@ OikSys is not one program but several that talk to each other. This page says wh
 flowchart LR
   person([Person]) --> proxy
   agent([AI agent]) --> connector
-  proxy[Proxy<br><i>not here</i>] --> bff[Portal<br>src/]
+  proxy[Proxy<br><i>not here</i>] -- pages and data --> bff[Portal<br>src/]
+  proxy -- who is it --> bff
   proxy --> modules[Modules<br><i>not here</i>]
-  modules -- who is it, what may they do --> bff
+  modules -- what may they do --> bff
   connector[Connector<br>mcp/] -- what may they do --> bff
   connector -.-> plane[Plane<br><i>optional</i>]
   connector --> modules
@@ -40,7 +41,7 @@ The contracts of these steps are [identity](contracts/oiksys-identity-v1.md), [p
 
 ## Permissions
 
-A permission joins an **application**, an **action** (`leer`, read; `editar`, edit; `borrar`, delete) and the **clients** it reaches. The role gives a template and each person can have exceptions. Nothing is granted until someone writes it, and no action implies another: being able to edit does not mean being able to delete.
+A permission joins an **application**, an **action** (`leer`, read; `editar`, edit; `borrar`, delete; the module of agents has others of its own) and the **clients** it reaches. The role gives a template and each person can have exceptions. Nothing is granted until someone writes it, and no action implies another: being able to edit does not mean being able to delete.
 
 Administering is apart: it lets a person change the permissions of others, not see the data of an application.
 
@@ -57,11 +58,13 @@ What makes a copy belong to a company lives in one folder: name, logo, colours, 
 
 The installation’s `roles.json` defines roles, the sections of the menu and default section access. Older installations without it keep the [example matrix](../deploy/example/roles.json). [Installations without Plane](without-plane.md) use the portal’s own account links, the local team directory and the permissions of each person on each client. The portal serves Administración itself. Omitting the mail or password manager address also removes the corresponding links. An outage never changes which services are installed.
 
-## The two interfaces
+## The interface
 
-There are two generations of pages. The new one is **the frame** (`public/_frame/v1`, addresses under `/next/`); the previous one is **the shell** (`public/_shell/v1`). The example company opens the new one by default. The previous one is still needed: tools and modules load its bar while running, and some pages have not been compared yet.
+The interface is **the frame** (`public/_frame/v1`), at the addresses under `/next/`. An installation without Plane always opens it. One with Plane needs `OIKSYS_BFF_NEW_FRAME=1`, and `OIKSYS_BFF_FRAME_DEFAULT=1` so that the other addresses lead to it. Without them it still opens the pages that came before, which are being removed.
 
-The build also writes everything twice, `dist/oiksys` and `dist/nexo`. Nexo was the first name of the product.
+What stays from those pages is **the shell** (`public/_shell/v1`): the colours and the bar that tools and modules load while they run. Its [contract](contracts/oiksys-shell-v1.md) says what they can rely on.
+
+The build writes the portal twice, `dist/oiksys` and `dist/nexo`, one for each name it has had. The server serves the one of the name in its settings. Nexo was the first.
 
 ## Names you will meet
 
@@ -71,7 +74,7 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 |---|---|
 | `BFF` | The server of the portal, `src/server.mjs` |
 | `nexo`, `NEXO_…`, `__Host-nexo` | The first name of OikSys, kept in settings, cookies and contracts |
-| `frame`, `shell`, `rail` | The new interface, the previous one and its side bar |
+| `frame`, `shell`, `rail` | The interface, what tools and modules load around their page, and the side bar |
 | `cl_…` | The identifier of a client in OikSys. `ag_…` is that of an agent |
 | `caja` | The box: the isolated frame where a tool runs, without session or network |
 | `capacidad` | One operation of the catalogue that a tool or an agent can use |
@@ -84,4 +87,4 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 | `Jev` | The automatic reading of ads. Whoever produces it is not here |
 | `analysis` | Consent area and tool names used by the connector for Anuncios |
 | `sombra` (setting) | The new way runs beside the old one, only to compare |
-| `#946`, `oiksys-app#255` | Issues of the previous repository, which is private. They are kept as a trace, not as reading |
+| `#` and a number, in a comment of the code | An issue of the previous repository, which is private. A comment that says nothing without it has to be rewritten with its reason |

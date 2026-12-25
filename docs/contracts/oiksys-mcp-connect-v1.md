@@ -95,8 +95,9 @@ adds `consent_version` and `consent_hash`; the completed one, `completed_at`. Th
   `{"schema":"oiksys-plane-mcp-credential.v1","status":"revoked"}`.
 - An outage or an unknown record is 503. It never means «it did not exist».
 
-Errors: 400 `invalid_request`, 401 `invalid_service`, 403 `scope_forbidden`, 404 `not_found` (off, or not internal),
-409 and 503 `unavailable`. None repeats what was sent.
+Errors, `{"error": {"code": "…"}}`: 400 `invalid_request`, 401 `invalid_service`, 403 `scope_forbidden`, 404 `not_found`
+(off, or not internal), 409 `receipt_conflict` and 503 `unavailable`. The other two 409 have another form, on which the
+connector relies: `{"error": "binding_present"}` and `{"error": "request_finalized"}`. None repeats what was sent.
 
 ## 3. Connector and Plane: the person's token
 

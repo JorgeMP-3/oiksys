@@ -2,7 +2,7 @@
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { RESERVED } from "../modules/catalogue.mjs";
+import { installedModules } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
@@ -36,7 +36,7 @@ function create(args) {
   if (full) args.splice(args.indexOf("--completo"), 1);
   if ((scope && (!full || !["persona", "herramienta", "cliente"].includes(scope))) || args.length !== 1) { console.error(es.usageCreate); return 2; }
   const [name] = args;
-  if (!name || !NAME.test(name) || RESERVED.has(name)) {
+  if (!name || !NAME.test(name) || installedModules().reserved.has(name)) {
     console.error(es.nameRules);
     return 2;
   }

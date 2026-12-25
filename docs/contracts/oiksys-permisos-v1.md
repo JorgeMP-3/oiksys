@@ -10,7 +10,7 @@ administers does not come from here either: it is still `can_manage_roles` (Ajus
 
 A permission is **application × action → scope of clients**.
 
-- **Application**: a fixed catalogue in the BFF (`src/permisos.mjs`). Adding one is additive within v1.
+- **Application**: the built-in catalogue and the active [installation applications](../one-file-per-module.md) in `src/modules.mjs`. Adding one is additive within v1.
 
   | id | What it governs | By client |
   |---|---|---|
@@ -25,7 +25,7 @@ A permission is **application × action → scope of clients**.
   person may in `P` **and** in `mcp`. So removing `mcp · editar` leaves the agent reading only, without touching what the
   person does on the web. The consent the person gives to each agent still belongs to the MCP, and it can only narrow
   this, never widen it.
-- **Action**: `leer`, `editar` or `borrar`. Only `leer` applies to `clientes`. They are given separately and **none implies another**.
+- **Action**: by default `leer`, `editar` or `borrar`. A catalogue entry can define its own set. Only `leer` applies to `clientes`. They are given separately and **none implies another**.
 - **Scope**: `"*"` (every client) or a list of client IDs, sorted and with no repeats (500 at most). `[]` is «nothing» and
   is valid in any application. An application that is not by client (`mcp`) only admits `"*"` (yes) or `[]` (no). A
   legacy per-client list accepts OikSys registry IDs (`cl_` in canonical lowercase) and legacy Plane project UUIDs, including
@@ -45,7 +45,8 @@ in their allowed applications, including the connector with `apps: ["*"]`, use t
 `app=clientes&accion=leer` on `comprobar` and `clientes`. The connector also checks its own MCP permission.
 No directory grant gives an agent permission to read a project or a business application.
 [My clients](oiksys-bff-my-clients-v1.md) combines the direct grant with the pre-existing routes to a client.
-Removing the direct grant leaves those routes intact.
+Removing the direct grant leaves those routes intact. Listing a client never adds it to an installed application's
+identity. The application needs its own grant for that action and client, and the person's role must be eligible.
 
 ### The role as a template, exceptions by person
 
@@ -105,6 +106,12 @@ Only with `can_manage_roles` (otherwise 403). The same pattern as `oiksys.access
  "invalid": [{"user_id": "<id>", "app": "crm", "action": "leer"}]}
 ```
 
+The panel's `app_actions` overrides `actions` by application ID. `action_labels` maps each installed application's
+action IDs to Spanish labels. `agent_apps` is the list eligible for explicit agent grants (only `leer`).
+The local panel lists installed applications from this live map, including those with no menu or grants yet.
+An application missing from the active catalogue has no effective grants. For installation applications a person
+must also hold a role included by the installation. Grant rows are kept across restarts and deactivation.
+
 `PUT /api/admin/permisos` with Origin and CSRF: `{"version": 4, "changes": [...]}`, 1 to 200 changes with no repeated
 destination. Each change is one of:
 
@@ -146,6 +153,12 @@ BFF); on the public one it is 404, like all of `/internal/*`. With no browser se
   the tests generate theirs. The same file carries, for each entry, the scopes of other contracts:
   `client_registry: "read"` (`oiksys.client-registry.v1`), `scopes: ["identidad:resolve"]` (the resolver Plane→person) and
   `directorio: "read"` ([`oiksys.directorio.v1`](oiksys-directorio-v1.md)). None is deduced from `apps`.
+
+On restart, the portal reports and ignores references to disabled installation applications in `apps`.
+A service whose explicit list is now empty, or whose own listed application is disabled, loses its
+credential for both the permission and registry APIs. Retire the corresponding configuration when removing
+an application. Other services retain their active scopes. With a wildcard, the connector ignores applications
+it does not support in both person and agent snapshots. Malformed grants for supported applications still deny.
 
 `GET /internal/permisos/v1/personas/<user_id>`: the effective permissions of X, only what is granted and only for the apps
 of the service. `<user_id>` is the `sub` of `oiksys.identity.v1`.
