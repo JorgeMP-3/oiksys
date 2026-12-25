@@ -139,7 +139,7 @@ test('Plane autolink defaults off and accepts only explicit flag values', async 
 
 test('search and views are on unless 0 turns them off, and only accept 0 or 1', async t => {
   const {env}=await external(t);
-  for (const [name, field] of [['OIKSYS_BFF_BUSCADOR','buscador'],['OIKSYS_BFF_VIEWS','views']]) {
+  for (const [name, field] of [['OIKSYS_BFF_BUSCADOR','search'],['OIKSYS_BFF_VIEWS','views']]) {
     assert.equal((await loadConfig(env))[field],true,name);
     assert.equal((await loadConfig({...env,[name]:'1'}))[field],true,name);
     assert.equal((await loadConfig({...env,[name]:'0'}))[field],false,name);
