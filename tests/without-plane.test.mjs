@@ -21,6 +21,12 @@ const { testDb } = await import("../test-support/pg.mjs");
 const owner = randomUUID(), issuer = INSTALLATION.loginIssuer;
 const installed = { plane: false, correo: false, vault: false };
 
+test("the workshop session lasts through the next day", async t => {
+  const { checkDemoSession } = await import("../test-support/demo-session.mjs");
+  const { startWorkshop } = await import("../deploy/workshop/server.mjs");
+  await checkDemoSession(t, startWorkshop);
+});
+
 test("a standalone installation keeps its separate per-client directory read permission", () => {
   assert.deepEqual(APPS[0], { id: "clientes", label: "Clientes", por_cliente: true });
   assert.deepEqual(APP_ACTIONS.clientes, ["leer"]);
