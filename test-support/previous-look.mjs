@@ -47,6 +47,7 @@ const reviewed = new Map([
   ["0c9b9ab4bcb55aedb6b02cb3a04a48ea78180fac626ab54cb56a1e8914ea85bc", "interface-research/orca-page-frame.png"],
   ["248e84d94b74204a931d78c8af049aa68f1e9357dcddaea9b1ee57989de750e7", "interface-research/orca-palette.png"],
   ["19e598fe339b8a69c6d0fdb9eda830d82ea0a2e5a8c9cb7ab110ada7530f83cf", "interface-research/sketch-computer.png"],
+  ["1326b085e231ecc11caf7894bacee582b9c4f1cf5f5a7682519e5e768b201cd5", "interface-research/today-and-sketch-phone.png"],
   ["72c367e9add14be0f6c5adfc59b4f1152539f47e4533820d67aa6e657f5390fb", "Synthetic guide poster"],
   ["96f10c01bc2bec467c3631f2f9906aacfffa657c014df6167ac4c832dc4a736b", "Synthetic guide recording"],
   ["e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e", "Archivo"],
