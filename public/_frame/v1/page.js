@@ -4,7 +4,7 @@
 import { tableBoxes } from "./dom.js";
 import { startFrame } from "./shell.js";
 
-// A link kept from today's shell: there «Cómo se conecta» was a part of Aplicaciones (/aplicaciones/#conexiones) and
+// A link kept from the previous interface: there «Cómo se conecta» was a part of Aplicaciones (/aplicaciones/#conexiones) and
 // here it is a page. The two addresses are PAGES.aplicaciones and PAGES.conexiones, written here so that this
 // script, which several pages share, imports nothing more (tests/frame-pages.test.mjs keeps them equal to pages.js).
 const moved = location.pathname === "/next/aplicaciones/" && location.hash === "#conexiones" ? "/next/conexiones/" : null;
@@ -14,7 +14,7 @@ if (moved) location.replace(moved);
 export const session = moved ? null : await startFrame();
 
 // A sentence that says «ask who administers» (data-ok-admins-named: the same sentence with {who}) names them once the
-// BFF says who they are; until then, and if it cannot, today's sentence stays. Only a page that has one loads the model.
+// BFF says who they are; until then, and if it cannot, the general sentence stays. Only a page that has one loads the model.
 // The page does not wait for it: its filters work at once.
 const named = session && document.querySelector("[data-ok-admins-named]");
 if (named?.dataset.okAdminsNamed) {

@@ -276,7 +276,7 @@ With at most nine entries the menu does not need to scroll, so there is no posit
 
 **The title and the actions, declared.** Each page says its title, main action, other actions, views and filters. The frame draws the band, and the page only answers to its actions. It is one list of actions for the button, the row, `⌘K` and the list of keys, each with its permission. A tool will declare the same in stage 5.
 
-**One look.** The kit, which the tools go on using, needs the colours, type, corners and sizes of the frame. Today they are of the previous look (Rubik and yellow). `src/frame-first-paint.css` already translates 43 values; sizes, touch heights and corners are missing. It is done once, with the tools ([piece 4](#6-the-construction)).
+**One look.** The kit, which the tools go on using, needs the colours, type, corners and sizes of the frame. Those of `public/_shell/v1/shell.css`, where the kit takes them, already are, and `src/frame-first-paint.css` gives them the theme the person chose. Sizes and touch heights are missing. It is done once, with the tools ([piece 4](#6-the-construction)).
 
 ### Why the kit was tried first
 
@@ -500,11 +500,11 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 
 | Stage | What | Why |
 |---|---|---|
-| **1. One product** | The previous interface goes before the frame is touched. The tools take their `--ox-*` values from `/_shell/v1/shell.css`: that source has to stay until piece 4 | The same files |
+| **1. One product** | The previous interface goes before the frame is touched: **done**. The tools take their `--ox-*` values from `/_shell/v1/shell.css`: that source has to stay until piece 4 | The same files |
 | **2. Any company** | Roles, sections, areas and names from the installation: **done**, in `integration` ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)). What is new is an ordered `menu` in each role, where `clients` and the tools can be, and refusing at the start a list that names what does not exist | Section 2 |
 | | The list of what a person may open, made by the server with the levels of that moment | [Section 2](#what-may-go-in-a-persons-menu) |
 | | What is installed, said by the server. [#14](https://github.com/JorgeMP-3/oiksys/pull/14) says it of Plane, mail and passwords | Not guessing it from an error |
-| | A permission to see a client that does not belong to an application: **in #14**, `clientes · leer`, only for a company without Plane | Clientes is for every company |
+| | [Directory read access](contracts/oiksys-permisos-v1.md#client-directory) (`clientes · leer`) for companies with or without Plane | Clientes is for every company |
 | | Views without Plane. #14 does not offer them | So that there too each person can arrange their menu. Until then it is that of the role |
 | **3. Installed** | A real Plane, to approve for real. HTTPS, to put it on the screen of an iPhone | The proposal does not need it |
 | **5. One file per application** | That the file can say its three places: which address gives its rows of Inicio, which one its block of a client, and its entry. And its actions | Otherwise each application is written into the frame |

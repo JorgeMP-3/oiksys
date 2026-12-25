@@ -2,7 +2,7 @@
 // without them the build makes the empty page; this puts the <main> that newsPage() renders for these ones into the
 // page the BFF served. The rest of the document stays the build's.
 import { readFile } from "node:fs/promises";
-import { marcar } from "../../src/marca.mjs";
+import { withNames } from "../../src/product-name.mjs";
 import { newsPage } from "../../src/render-frame.mjs";
 
 const read = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
@@ -31,12 +31,12 @@ const MANY = Array.from({ length: 40 }, (_, i) => {
 export const NEWS_MODES = { ok: SOME, muchas: MANY };
 
 /** The served /next/noticias/ with the news of `mode` in its <main>; an unknown mode (vacio) leaves the build's page. */
-export async function withNews(html, mode, brand) {
+export async function withNews(html, mode) {
   const items = NEWS_MODES[mode];
-  // Who is not given the frame's page (the guest gets «Tu proyecto» at every address) keeps what the BFF answered.
+  // A guest gets the guest's page at every address: it stays as the BFF answered.
   if (!items || !html.includes('<main class="ok-sheet"')) return html;
   const [site, apps] = await Promise.all([read("./site.json"), read("../../content/apps.json")]);
   const main = (page) => { const start = page.indexOf('<main class="ok-sheet"'), end = page.indexOf("</main>", start); if (start < 0 || end < 0) throw new Error("news-preview: no <main> of the frame"); return [start, end]; };
-  const rendered = marcar(newsPage({ site, lockup: "", news: { items }, apps }), brand), [from, to] = main(rendered), [start, end] = main(html);
+  const rendered = withNames(newsPage({ site, lockup: "", news: { items }, apps })), [from, to] = main(rendered), [start, end] = main(html);
   return html.slice(0, start) + rendered.slice(from, to) + html.slice(end);
 }

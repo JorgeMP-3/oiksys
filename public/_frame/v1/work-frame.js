@@ -59,7 +59,7 @@ function search() {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended: () => location.reload(), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended: () => location.reload(), sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -92,5 +92,13 @@ export function band({ onAction, onView, onBack } = {}) {
   };
 }
 
-export function startFrame() { person(); search(); guard(); }
+// A module is another application behind the same proxy: when it does not answer (a 5xx, no network or more than five
+// seconds) its entry says so. A 401 or a 403 is not being down. Each one is asked once on each page.
+function health() {
+  for (const path of new Set($$("[data-ok-health]").map((link) => link.dataset.okHealth))) fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true).then((down) => {
+    if (down) for (const link of $$("[data-ok-health]")) if (link.dataset.okHealth === path) link.append(Object.assign(document.createElement("small"), { textContent: T.frame.entryDown }));
+  });
+}
+
+export function startFrame() { person(); search(); guard(); health(); }
 export { PAGES, T };

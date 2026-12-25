@@ -22,9 +22,9 @@ test("the synthetic news have the shape of content/news.json", async () => {
 });
 
 test("withNews changes only the <main> of the served page; a mode with no news leaves it as it is", async () => {
-  assert.equal(await withNews(PAGE, "vacio", "OikSys"), PAGE);
-  assert.equal(await withNews(PAGE, "otra-cosa", "OikSys"), PAGE);
-  const page = await withNews(PAGE, "ok", "OikSys");
+  assert.equal(await withNews(PAGE, "vacio"), PAGE);
+  assert.equal(await withNews(PAGE, "otra-cosa"), PAGE);
+  const page = await withNews(PAGE, "ok");
   const [before, rest] = page.split('<main class="ok-sheet"'), [main, after] = rest.split("</main>");
   assert.deepEqual([before, after], [PAGE.split('<main class="ok-sheet"')[0], PAGE.split("</main>")[1]]);
   assert.equal(main.split('<li class="ok-item"').length - 1, 7);
@@ -32,8 +32,8 @@ test("withNews changes only the <main> of the served page; a mode with no news l
   assert.match(main, /data-ok-filter-value="all"/);
   assert.match(main, /<a href="https:\/\/oiksys\.example\/next\/incidencias\/" rel="noopener">Incidencias<\/a>/);
   assert.doesNotMatch(main, /\{marca\}|\{MARCA\}|ok-state/);
-  assert.equal((await withNews(PAGE, "muchas", "OikSys")).split('<li class="ok-item"').length - 1, 40);
+  assert.equal((await withNews(PAGE, "muchas")).split('<li class="ok-item"').length - 1, 40);
   // A page that is not the frame's (the guest gets «Tu proyecto» at every address) is served as the BFF answered it.
   const other = "<html><body><main>no frame</main></body></html>";
-  assert.equal(await withNews(other, "ok", "OikSys"), other);
+  assert.equal(await withNews(other, "ok"), other);
 });

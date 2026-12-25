@@ -13,7 +13,7 @@ An **installation** is one folder like this one.
 | File | What it says |
 |---|---|
 | `site.json` | The company's name, logo, theme and addresses |
-| `theme.css` | Its colours and type, light and dark. The tests check that the text can be read |
+| `theme.css` | Its colours and type, light and dark. The tests check that the text can be read. Without this file the portal has only the look of OikSys |
 | `public/` | Its own files: logo and icons in `brand/`, and the recordings of the guides in `guias/video/`, if it has them |
 | `news.json` | The news of the portal |
 | `roles.json` | Roles, departments, menu sections and initial access. [Format and compatibility](../../docs/contracts/oiksys-access-v1.md#installation-matrix) |
@@ -33,6 +33,10 @@ The people, the clients and the figures come from [`server.mjs`](server.mjs), wh
 ![The example tool inside the portal, with its three clients](../../docs/images/example-tool-desktop.png)
 
 On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png). The rest of the table is reached by scrolling it sideways.
+
+## Try the publication command
+
+[Publish, update and withdraw a new kit tool](../herramientas/README.md#try-it-with-the-example-company) in this example with an optional, private Unix socket.
 
 ## Look at other situations
 

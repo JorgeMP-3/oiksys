@@ -31,7 +31,7 @@ if (session) {
     } catch (error) {
       const retry = el("button", { class: "ok-btn is-sm", type: "button", text: T.clients.retry });
       retry.addEventListener("click", load);
-      host.replaceChildren(el("p", { role: "status", text: error.status === 403 ? T.local.closed : T.frame.down[0] }), retry);
+      host.replaceChildren(el("p", { role: "status", text: error.status === 403 ? T.guestPage.aloneClosed.title : T.frame.down[0] }), retry);
     } finally { host.setAttribute("aria-busy", "false"); }
   }
   load();

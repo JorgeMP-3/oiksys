@@ -77,7 +77,7 @@ function checkTools(body, menu) {
 
 function checkPermissions(body) {
   keys(body, ['schema_version', 'apps']); assert.equal(body.schema_version, 'oiksys.bff-my-permissions.v1');
-  assert.deepEqual(body.apps.map(app => app.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception']);
+  assert.deepEqual(body.apps.map(app => app.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception', 'clientes']);
   for (const app of body.apps) {
     keys(app, ['id', 'per_client', 'actions']); types(app, { id: 'string', per_client: 'boolean' });
     keys(app.actions, ['leer', 'editar', 'borrar']);

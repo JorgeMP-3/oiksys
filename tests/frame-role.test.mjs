@@ -66,7 +66,7 @@ test("the markup: «Tu rol» opens Mi perfil and the notice of Inicio comes out 
 
 test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to GET+PUT with 405, an error, a session expired and a double send", async (t) => {
   const dist = await tempDir(t, "frame-role-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const person = (user = {}) => ({ user: { id: "1", role: null, display_name: "Ana Nueva", is_guest: false, ...user }, capabilities: {}, csrf_token: "csrf-de-la-sesion" });
   // Mi perfil with its script started for this person; `profile` is what the first read answers.

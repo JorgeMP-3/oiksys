@@ -1,4 +1,4 @@
-# `oiksys-modulo.v1`: the manifest of a tool made by the team
+# `oiksys-modulo.v1` for tools and installation applications
 
 Each tool has an `oiksys-modulo.json` in its root that says what it is, who answers for it and what it asks for. The
 kit's `devkit comprobar`, whoever reviews it and the portal read it. **Asking for something grants nothing:**
@@ -7,14 +7,43 @@ permissions are given to each person in Administración and checked by the API t
 What a tool may read is in [`oiksys-capacidades.v1`](oiksys-capacidades-v1.md). The kit that makes and checks one is
 [`devkit/`](../../devkit/README.md).
 
-## Fields
+## Installation applications
+
+An installation application uses the same root file, with `tipo: "aplicacion"`.
+See the [complete example and installation policy](../one-file-per-module.md).
+The common required fields in the table below still apply with these specific rules.
+
+- `nombre` must match the directory name. `ruta` is exactly `/<path>/`, where the path is a single
+  identifier following the name syntax. Neither can claim another active application's ID or path, a portal
+  route, a built-in ID or a menu alias such as `ads` or `boards`. The first valid entry in the order of
+  `roles.json` keeps its ID and path. The portal and kit reject a later collision and identify the conflicting
+  field and the existing owner. A rejected file reserves nothing.
+- `titulo` cannot be a built-in application title or an existing module section label, even with a change
+  in capitalization or surrounding whitespace.
+- `publicacion`, `capacidades` and `permisos` document requests. They confer no access or service credential,
+  and never register a capability. A native server enforces each capability contract separately.
+- `datos_propios` is null or an object with `base` (1–60 characters), `que` (1–280), `datos_personales`
+  (boolean) and `retencion_dias` (positive integer). A native application's storage belongs to its server.
+- `servidor` is required. `salud` and `protegida` are distinct paths under `/api/<path>/` with
+  nonempty lower-case alphanumeric, hyphen or underscore segments, at most 200 characters overall.
+  `timeout_s` is an integer from 1 through 60.
+- `acceso` is required. `por_cliente` is boolean and `acciones` maps 1–32 action IDs
+  (`^[a-z][a-z0-9-]{0,31}$`) to Spanish labels of 1–60 characters. Object prototype names are reserved.
+- `interfaz` is required. `menu` (boolean) declares a page. False means API only. Optional `inicio`
+  and `cliente` are endpoints under the same API prefix for rows in Inicio and a client block.
+  The latter requires client scope. Optional `busqueda` lists distinct action IDs for search. These
+  declarations reserve the integration points. Only the menu entry is rendered today.
+- No other fields are accepted. Use a regular UTF-8 file of at most 64 KiB. The installation reads a
+  snapshot at startup and excludes a malformed application with a file and field diagnostic.
+
+## Tool fields
 
 A field that is not here is an error. Within v1 only optional fields are added.
 
 | Field | Required | Rule |
 |---|---|---|
 | `schema` | yes | `"oiksys-modulo.v1"` |
-| `nombre` | yes | `^[a-z][a-z0-9-]{1,30}[a-z0-9]$`, unique among published tools. Reserved: `anuncios`, `crm`, `equipo`, `tableros`, `issues`, `api`, `internal`, `m`, `admin`, `auth`, `nexo`, `_shell` |
+| `nombre` | yes | `^[a-z][a-z0-9-]{1,30}[a-z0-9]$`, unique among published tools. Reserved: `anuncios`, `crm`, `equipo`, `tableros`, `issues`, `api`, `internal`, `m`, `admin`, `auth`, `nexo`, `_shell`, and the IDs and paths of applications active in the installation |
 | `titulo` | yes | Name in the menu, 1 to 60 characters, without the product's name |
 | `descripcion` | yes | What it is for, 1 to 280 characters |
 | `tipo` | yes | `herramienta-ligera` (B1, only a page) or `modulo-completo` (B2, with its own API and database) |
@@ -93,7 +122,7 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 
 - `persona`: of whoever is asking. Nobody else reads or changes it.
 - `herramienta`: of everyone who may use the tool.
-- `cliente`: each row has a `cl_…`, and only who sees that client in `clientes_de` (`anuncios`, `crm` or `tableros`)
+- `cliente`: each row has a `cl_…`, and only who sees that client in `clientes_de` (`anuncios`, `crm`, `tableros` or an installed per-client application with `leer`)
   reads it. The server asks `GET /internal/identity/v1/me` on each request. A client the person does not see is 404.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the
@@ -124,6 +153,16 @@ anywhere else in OikSys is an action of the catalogue, with its preview and its 
   one starts beside the old one and gets the traffic when its health check passes.
 
 ## Identity of a publication
+
+The [administrator command](../../deploy/herramientas/README.md) publishes a reviewed build, switches versions by
+UUID and retires a publication. The command accepts no personal builds. It never grants access.
+
+The reviewer runs `check DIR` on a fresh build. The result includes `name`, `version` and `digest`, the registry's
+SHA-256 over the paths and bytes of the published files including the manifest. Record the 64 lowercase hexadecimal
+characters with the review. Both `publish DIR DIGEST` and `update UUID DIR DIGEST` compare this value with a private
+copy before registration. The publisher rejects missing resources referenced directly by HTML pages and blocks.
+The installed version stays in service until registration commits and the active link switches atomically.
+The operator may retry the same reviewed build after an interruption. An unreadable bundle is unavailable on its own.
 
 The portal gives each tool a UUID when it is first registered. Permissions, data and bundles belong to that UUID. A
 rename keeps it. A name used again after a retirement gets a new UUID, without permissions or data. If the bundle, the

@@ -222,9 +222,9 @@ The [timing script](https://github.com/JorgeMP-3/oiksys/blob/2e4a46d6a9fcd718398
 
 ## Delivery in usable pieces
 
-The [22-row inventory](#the-22-destinations), addresses, sizes, flags, theme and dual build describe `605966f`. Use the resulting `integration` routes and installation capabilities for implementation. Two changes are already assigned elsewhere.
+The [22-row inventory](#the-22-destinations), addresses, sizes, flags, theme and dual build describe `605966f`. Use the resulting `integration` routes and installation capabilities for implementation. Two changes were made elsewhere.
 
-- **`one-interface`** retires the previous generation and `dist/nexo`. Follow its resulting route table, redirects and entry tests. Do not build rollback around the two old flags or assume `/next/` survives. Require a runtime source for the `--ox-*` properties used by existing bundles via `/_shell/v1/shell.css` and keep the [simulator copy generator](../devkit/scripts/tokens.mjs) in sync. Removing old pages does not retire published assets.
+- **`one-interface`** retired the previous generation, `dist/nexo` and the two flags. Follow its [route table](../src/frame-pages.mjs), redirects and entry tests, and do not assume `/next/` survives. Require a runtime source for the `--ox-*` properties used by existing bundles via `/_shell/v1/shell.css` and keep the [simulator copy generator](../devkit/scripts/tokens.mjs) in sync. Removing old pages did not retire published assets.
 - **[`without-plane`](https://github.com/JorgeMP-3/oiksys/blob/09d6d1f6b7d0e1dd9ead3b75a57101adacb02836/docs/without-plane.md)** supplies installation roles, optional services and a [second invented company](https://github.com/JorgeMP-3/oiksys/blob/09d6d1f6b7d0e1dd9ead3b75a57101adacb02836/deploy/workshop/roles.json). Use both installations from the proposal onward. Distinguish an absent provider, an unlinked account, denied access and a temporary outage. A failed read never determines installation. Hide absent links and suppress their reads. Plan, Piezas, Resumen and Resultados depend on Plane in the measured product.
 
 Follow the [construction order in the plan](interface-plan.md#6-the-construction), including its installation-specific priorities. Keep a working route while changing its implementation. Use a reversible build choice or a revert per slice.

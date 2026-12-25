@@ -92,30 +92,26 @@ export class RegistroHerramientas {
   async activa(nombre, handle = undefined) {
     if (typeof nombre !== "string" || !NOMBRE.test(nombre) || RESERVADOS.has(nombre)) return null;
     const raiz = await realpath(this.dir);
-    let dir, destino;
+    let version, destino, manifiesto, digest;
     try {
-      dir = join(raiz, nombre);
+      const dir = join(raiz, nombre);
       if (!(await lstat(dir)).isDirectory() || await realpath(dir) !== dir) return null;
       if (!(await lstat(join(dir, "actual"))).isSymbolicLink()) return null;
       destino = await readlink(join(dir, "actual"));
-      if (!VERSION.test(destino) || !(await lstat(join(dir, destino))).isDirectory() || await realpath(join(dir, destino)) !== join(dir, destino)) return null;
-    } catch (error) {
-      if (["ENOENT", "ENOTDIR", "ELOOP"].includes(error?.code)) return null;
-      throw error;
-    }
-    const version = join(dir, destino);
-    let manifiesto;
-    try {
+      version = join(dir, destino);
+      if (!VERSION.test(destino) || !(await lstat(version)).isDirectory() || await realpath(version) !== version) return null;
       const fichero = join(version, "oiksys-modulo.json");
       if (!(await lstat(fichero)).isFile()) return null;
       manifiesto = validarManifiesto(JSON.parse(await readFile(fichero, "utf8")), { b2: this.b2 });
+      if (!manifiesto || manifiesto.nombre !== nombre || manifiesto.version !== destino || !this.registry) return null;
+      digest = await bundleDigest(version);
     } catch (error) {
-      if (error instanceof SyntaxError || ["ENOENT", "ENOTDIR", "ELOOP"].includes(error?.code)) return null;
+      // Isolate damage to one publication. Root and database failures still propagate.
+      if (error instanceof SyntaxError || error.message === "invalid_bundle_entry"
+        || ["ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM", "EISDIR"].includes(error?.code)) return null;
       throw error;
     }
-    if (!manifiesto || manifiesto.nombre !== nombre || manifiesto.version !== destino) return null;
-    if (!this.registry) return null;
-    const id = await this.registry.resolve(nombre, destino, await bundleDigest(version), handle);
+    const id = await this.registry.resolve(nombre, destino, digest, handle);
     if (!id) return null;
     return { manifiesto: { ...manifiesto, id }, dir: version };
   }

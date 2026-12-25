@@ -8,6 +8,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { inspectTree } from "../test-support/previous-look.mjs";
+import { checkAppearance } from "../test-support/previous-look-browser.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -23,6 +25,9 @@ function start(t, script = "start") {
       if (address) { clearTimeout(late); resolve(address); }
     });
     child.on("exit", () => { clearTimeout(late); reject(new Error(`It ended before it was ready:\n${output}`)); });
+  }).then(async address => {
+    await t.test("the default look in a fresh browser", t => checkAppearance(t, address));
+    return address;
   });
 }
 
@@ -40,6 +45,11 @@ async function fromProxy(address, path, cookie = "") {
 
 test("pnpm start: the owner's home page and the example tool with its clients", async (t) => {
   const address = await start(t);
+  await t.test("the published example tool has no retired design", async () => {
+    const { files, problems } = await inspectTree(fileURLToPath(new URL("../example/dist/", import.meta.url)));
+    assert.ok(files.has("index.html"));
+    assert.deepEqual(problems, []);
+  });
   const browser = await chromium.launch();
   t.after(() => browser.close());
   // What the browser complains about counts: a file it does not let a page load only shows there.
@@ -174,7 +184,6 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       await visit(mobile, who, async (page, open, user) => {
         const owner = who === "dueno", guest = who === "invitado";
         assert.equal(user.is_guest, guest);
-        assert.equal(await page.evaluate(() => localStorage.getItem("ok:frame")), guest ? null : "next");
         await pictures(page, owner ? "owner" : guest ? "guest" : "employee", mobile);
         if (!owner) {
           for (const path of ["/equipo/", "/api/admin/roles", "/api/admin/membership"])
@@ -248,7 +257,22 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       assert.equal(apps.find(app => app.id === "clientes").actions.leer.clients.length, 2);
     });
   });
-  await t.test("an administrator can invite a team member and close an existing member's access", async () => {
+  await t.test("saved links show a way back when access is denied or the service is absent", async () => {
+    const context = await browser.newContext({ baseURL, locale: "es-ES", isMobile: true, hasTouch: true,
+      viewport: { width: 390, height: 844 } });
+    try {
+      const page = await context.newPage();
+      await page.goto("/__entrar?quien=empleado", { waitUntil: "networkidle" });
+      for (const [url, status, heading] of [["/equipo/", 403, "No tienes permiso para entrar aquí"], ["/webs/", 404, "Esta página no existe"]]) {
+        assert.equal((await page.goto(url)).status(), status);
+        assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), heading);
+        assert.equal(await page.locator(".ok-outside a.ok-btn").isVisible(), true);
+        assert.doesNotMatch(await page.locator("body").innerText(), absent);
+      }
+    } finally { await context.close(); }
+  });
+
+  await t.test("an administrator can invite a team member or guest and close an existing member's access", async () => {
     await visit(false, "empleado", async employee => {
       await visit(false, "dueno", async (admin, go) => {
         await go("/equipo/#altas");
@@ -259,6 +283,13 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await form.getByRole("button", { name: "Invitar" }).click();
         await admin.getByLabel("Clasificación de Sara Jara").waitFor();
         assert.equal(await admin.getByLabel("Clasificación de Sara Jara").inputValue(), "team");
+        await form.locator('[name="nombre"]').fill("Inés Oliva");
+        await form.locator('[name="correo"]').fill("ines@veta.example");
+        assert.equal(await form.locator('option[value="client"]').innerText(), "Invitado");
+        await form.locator("select").selectOption("client");
+        await form.getByRole("button", { name: "Invitar" }).click();
+        await admin.getByLabel("Clasificación de Inés Oliva").waitFor();
+        assert.equal(await admin.getByLabel("Clasificación de Inés Oliva").inputValue(), "client");
         const row = admin.getByRole("row").filter({ hasText: "Mateo Lino" });
         const button = row.getByRole("button", { name: "Dar de baja" });
         await button.click();

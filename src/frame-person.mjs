@@ -11,8 +11,8 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&
 export const glyph = (name) => `<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ICONS.apps}</svg>`;
 
 /** One entry. A link that leaves the portal opens beside it, so nobody loses their place. */
-const entry = (current) => ({ id, label, href, icon, out = false }) =>
-  `<li><a href="${esc(href)}"${id === current ? ' aria-current="page"' : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span>${esc(label)}</span></a></li>`;
+const entry = (current) => ({ id, label, href, icon, out = false, health = "" }) =>
+  `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${id === current ? ' aria-current="page"' : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span>${esc(label)}</span></a></li>`;
 const entries = (items, current) => (items.length ? `<ul>${items.map(entry(current)).join("")}</ul>` : "");
 export const initialsOf = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => [...part][0].toUpperCase()).join("");
 
@@ -21,7 +21,7 @@ const groupOf = (make) => ({ id, items }) => `<section class="ok-all-group" aria
 <ul>${items.map(({ label, href, icon, about = "", out = false }) => `<li><a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon === "out" ? "apps" : icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(about)}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 /**
- * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean }} Entry
+ * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry
  * @param {string} html  a document of the build, with its marks
  * @param {{ person: { name: string, role: string }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
  *   menu: the entries of this person in their order (the first six are the menu and the first four, the bar of the

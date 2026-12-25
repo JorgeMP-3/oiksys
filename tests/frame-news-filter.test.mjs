@@ -21,7 +21,7 @@ test("newsPage: with a filter, an empty status line with its words; with no filt
 
 test("page.js: on pressing a filter, the status line says how many news items stay in view", async (t) => {
   const dist = await tempDir(t, "frame-news-dist-"), copy = await tempDir(t, "frame-news-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   await copyScripts(dist, copy);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const page = fakePage({ session: { user: { id: "1", role: "paid", display_name: "Ana", is_guest: false }, capabilities: {}, csrf_token: "c" } });

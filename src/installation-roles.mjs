@@ -1,6 +1,7 @@
 // Read once, in the same installation as site.json. Older installations shipped without a matrix.
-import { RESERVED_NAMES } from "./modules.mjs";
 import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { availableName, discover } from "../devkit/modules/application.mjs";
 import { installationFile, INSTALLATION, SERVICES } from "./installation.mjs";
 
 const identifier = value => typeof value === "string" && /^[a-z][a-z0-9_-]{0,40}$/.test(value)
@@ -33,7 +34,7 @@ export function validateMatrix(matrix) {
   const destinations = new Set(["clients", ...matrix.sections.filter(s => s.status !== "soon" && s.id !== "administration").map(s => s.id)]);
   // Published tools change without a rebuild. Validate their names here and resolve them against the live registry.
   const destination = id => typeof id === "string" && (destinations.has(id)
-    || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && !RESERVED_NAMES.has(id.slice(5))));
+    || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && availableName(id.slice(5))));
   for (const role of matrix.roles) {
     if (role.menu !== undefined && (!Array.isArray(role.menu) || !role.menu.every(destination)
         || new Set(role.menu).size !== role.menu.length || !role.menu.includes("home") || role.id === "client"))
@@ -49,15 +50,30 @@ export function validateMatrix(matrix) {
   return matrix;
 }
 
-export function loadMatrix(file = installationFile("roles.json")) {
+export function loadInstallation(file = installationFile("roles.json"), report) {
   let source;
   try { source = readFileSync(file, "utf8"); }
   catch (error) {
     if (error.code !== "ENOENT") throw error;
     source = readFileSync(new URL("../deploy/example/roles.json", import.meta.url), "utf8");
   }
-  return validateMatrix(JSON.parse(source));
+  const matrix = validateMatrix(JSON.parse(source));
+  const applications = discover(dirname(file), matrix, report);
+  const configured = Object.keys(matrix.applications ?? {}).filter(availableName);
+  delete matrix.applications;
+  // A static build can outlive every application and even the policy itself.
+  const base = applications.length ? structuredClone(matrix) : matrix;
+  for (const app of applications) {
+    if (!app.page) continue;
+    matrix.sections.push({ id: app.id, label: app.label, group: "applications", status: "module", icon: "apps",
+      description: app.manifest.descripcion, href: app.manifest.ruta, health: app.health });
+    for (const role of matrix.roles) role.access[app.id] = app.roles.includes(role.id) ? "full" : "none";
+  }
+  return { matrix, base, applications, configured };
 }
+
+export const loadMatrix = file => loadInstallation(file).matrix;
+export const publicRoles = matrix => JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) });
 
 // Plane-backed sections cannot be re-enabled by a stale assignment or a saved override.
 export function installedMatrix(matrix, services) {
@@ -71,7 +87,10 @@ export function installedMatrix(matrix, services) {
   const areas = matrix.areas?.map(area => ({ ...area, entries: area.entries.filter(id => !absent.has(id)) }));
   return { ...matrix, sections, roles, areas, ...(!services.plane ? { note: "" } : {}) };
 }
-export const MATRIX = installedMatrix(loadMatrix(), SERVICES);
+const installation = loadInstallation();
+export const MATRIX = installedMatrix(installation.matrix, SERVICES);
+export const BASE_MATRIX = installedMatrix(installation.base, SERVICES);
+export const { applications: APPLICATIONS, configured: CONFIGURED } = installation;
 export const PROFILE_OPTIONS = {
   roles: Object.fromEntries(MATRIX.roles.filter(r => r.id !== "client").map(r => [r.id, r.label])),
   departments: Object.fromEntries(MATRIX.departments.map(id => [id, MATRIX.departmentLabels?.[id] ?? MATRIX.roles.find(r => r.id === id).label])),

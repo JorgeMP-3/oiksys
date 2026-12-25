@@ -6,7 +6,6 @@
 // which stay until they are changed; each one also accepts what the code beside it says:
 //   ?datos=ok|vacio|muchos            every source at once: normal, nothing, or a lot
 //   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
-//   ?marco=defecto|previa             the new interface as the default one, or beside the old one
 //   ?rol=<id>|sin|si                  the sign in as that role, an unassigned member, or the default person
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
 //   ?proyectos= ?perfil= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=
@@ -28,6 +27,7 @@ import { accounts, directory, ids, members, names as directoryNames, projects, P
 import { renderWork, workRoutes } from "../work-routes.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
+import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
@@ -110,6 +110,16 @@ function results(query) {
   return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del concesionario", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
 }
 const FIGURES = [[4212.4, 318, 3890, 287], [3640, 241, 3410, 252], [2318.5, 187, 2400, 179], [1402.2, 76, 1310, 93]];
+// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each, in the
+// order of FIGURES: the third client has none that asks for a look, and the fourth has none being shown.
+const ADVERTS = [[["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
+  [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]]];
+function advertsOf(id, index, query) {
+  const none = mode === "vacio" || !FIGURES[index] || index === 3, rows = none ? [] : ADVERTS[index] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, { from, to } = windowOf(query);
+  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
+  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [{ from, to }], count, next_cursor: null, kpis: { ads: count, by_verdict },
+    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
+}
 // The module reads of Administración (/equipo/), shaped as its API answers them. The rest of
 // what /equipo/ reads (/api/admin/*: roles, permissions, settings, access, audit) is the real BFF of this process.
 // ?equipo=ok|vacio|plane|503: Plane's side of Personas (oiksys-team.personas.v1) crossed with the people of the BFF:
@@ -118,6 +128,7 @@ const FIGURES = [[4212.4, 318, 3890, 287], [3640, 241, 3410, 252], [2318.5, 187,
 let equipoMode = "ok";
 async function equipo(path, cookie) {
   if (equipoMode === "503") return [503, { error: { code: "module_unavailable" } }];
+  if (path === "/salud") return [200, { ok: true }];
   if (path === "/bajas") return [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }];
   if (path !== "/personas") return [404, { error: { code: "not_found" } }];
   if (equipoMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
@@ -162,9 +173,13 @@ function clientBlocks(clients) {
     const totals = i => {
       if (mode === "vacio" || !FIGURES[i]) return { groups: [] };
       const { from, to, share } = windowOf(url.searchParams), [spend, leads, prevSpend, prevLeads] = FIGURES[i].map((n, at) => at % 2 ? Math.round(n * share) : Math.round(n * share * 100) / 100);
-      return { groups: [{ currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
+      const of = Math.round(share * 30), short = (missing) => ({ coverage: { requested_days: of, days_with_rows: Math.max(0, of - missing), failed_days: 0 } });
+      const group = { currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
         data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
-        change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } }] };
+        change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } };
+      if (i !== 0) return { groups: [group] };
+      // The figures of the first client lack a day, and its page says so. With ?anuncios=moneda it also has an account in dollars that lacks five.
+      return { groups: [{ ...group, ...short(1) }, ...(mode === "moneda" ? [{ ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] : [])] };
     };
     if (route === "/clients") return json(200, { clients: mode === "vacio" ? [] : own.map(({ id, name }) => ({ id, name, wall_enabled: true })) });
     if (route === "/clients/totals") {
@@ -172,11 +187,12 @@ function clientBlocks(clients) {
       return json(200, { schema: "oiksys-ads.clients-totals.v1", clients: own.map(({ id }) => ({
         client_id: id, ...(mode === "parcial" && indexOf(id) === 1 ? { error: { code: "unavailable" } } : { totals: totals(indexOf(id)) }) })) });
     }
-    const id = /^\/clients\/([^/]+)\/(?:totals|crm)$/.exec(route)?.[1];
+    const id = /^\/clients\/([^/]+)\/(?:totals|crm|ads)$/.exec(route)?.[1];
     if (!own.some(client => client.id === id)) return error(404, "not_found");
     const index = indexOf(id);
     if (crm) return json(...crmOfClient(id, index, url.searchParams));
     if (mode === "parcial" && index === 1) return error(503, "unavailable");
+    if (route.endsWith("/ads")) return json(200, advertsOf(id, index, url.searchParams));
     return json(200, totals(index));
   }
   return {
@@ -211,7 +227,7 @@ function projectPlan(value, visible) {
     }) };
 }
 
-let myClientsMode = "ok", linkMode = "ok", searchMode = "ok", frameMode = "previa", profileMode = "ok", adminsMode = "ok";
+let myClientsMode = "ok", linkMode = "ok", searchMode = "ok", profileMode = "ok", adminsMode = "ok";
 let projectsMode = "si", slowMs = 0;
 const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ejemplo"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
 
@@ -277,7 +293,6 @@ async function answer(req, res) {
   if (url.searchParams.has("buscador")) searchMode = url.searchParams.get("buscador");
   if (url.searchParams.has("vistas")) viewsMode = url.searchParams.get("vistas");
   if (viewsMode !== "si" && /^\/api\/views\/v1(\/|$)/.test(url.pathname)) return res.writeHead(404, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: { code: "not_found" } }));
-  if (url.searchParams.has("marco")) frameMode = url.searchParams.get("marco");
   if (url.searchParams.has("noticias")) newsMode = url.searchParams.get("noticias");
 
   if (url.searchParams.has("lento")) { const wait = url.searchParams.get("lento"); slowMs = wait === "si" ? 4000 : Math.min(Number(wait) || 0, 30_000); }
@@ -356,7 +371,7 @@ async function answer(req, res) {
   if (url.searchParams.has("planificador")) plannerMode = url.searchParams.get("planificador");
   if (url.searchParams.has("resultados")) resultsMode = url.searchParams.get("resultados");
   // The entry offers what production offers today (GET /auth/metodos there: own login open, Plane's still shown);
-  // ?entrada=plane is an installation without own login and ?entrada=unico one with the single button (#506).
+  // ?entrada=plane is an installation without own login and ?entrada=unico one with the single button.
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
@@ -371,15 +386,15 @@ async function answer(req, res) {
 <header class="ok-ph"><div class="ok-ph-main"><h1 class="ok-h1">Anuncios</h1><p class="ok-lede">Contenido del módulo: el marco lo pone mount.js.</p></div></header>
 <section class="ok-section"><div class="ok-card"><p>Esta página la sirve el módulo. No empaqueta el marco ni conoce el menú.</p><button class="ok-btn is-primary" type="button">Acción del módulo</button></div></section>
 </main></body></html>`);
-  // A page as today's modules serve it: it links the v1 shell and knows nothing of the new frame. With the mark
-  // of the new frame in this browser (any page under /next/ sets it), bridge.js puts the new rail beside it.
+  // A page as the modules serve it: it links the shell and knows nothing of the frame. bridge.js puts the frame's menu
+  // beside it.
   if (url.pathname === "/__modulo-v1/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo v1 de ejemplo</title>
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/nexo-ui.css"><link rel="stylesheet" href="/_shell/v1/shell.css">
 <script src="/_shell/v1/pre.js"></script><script src="/_shell/v1/marca.js"></script><script type="module" src="/_shell/v1/shell.js"></script></head>
 <body class="nx ox" data-oiksys-module="ads"><div class="ox-app" data-oiksys-shell><div class="ox-main"><main><div class="wrap">
-<h1>Anuncios</h1><p>Contenido de un módulo que enlaza el shell v1. La barra la decide el navegador: la de siempre o la del marco nuevo.</p>
-<p><button class="ox-btn" type="button">Acción del módulo</button></p>
+<h1>Anuncios</h1><p>Contenido de un módulo que no dice nada de su aspecto: el menú y los colores son los de OikSys.</p>
+<p><button class="ox-btn is-primary" type="button">Acción del módulo</button> <button class="ox-btn is-secondary" type="button">Otra acción</button></p>
 </div></main></div></div></body></html>`);
   // Administración is the page of the module Equipo, as its container serves it: the static files of its web folder.
   if (url.pathname.startsWith("/equipo/") && !url.pathname.includes("..")) {
@@ -405,7 +420,7 @@ async function answer(req, res) {
   const { upstream, headers } = await transport.forward(req, f.base);
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnPlane(text, demoOrigin(req));
-  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode, "OikSys")));
+  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && ["uno", "vacio", "sin-plane"].includes(myClientsMode)) {
     const value = await upstream.json();
     if (myClientsMode === "sin-plane") {
@@ -420,28 +435,32 @@ async function answer(req, res) {
     const user = { ...session.user,
       plane_role: projectsKnown ? session.user.plane_role : null,
       projects: projectsKnown && projectsMode !== "ninguno" ? session.user.projects : [] };
-    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(frameMode === "defecto" ? { frame_default: true } : {}), ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: session.capabilities.format_approvals && approveMode !== "sin" && projectsKnown }, user }));
+    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: session.capabilities.format_approvals && approveMode !== "sin" && projectsKnown }, user }));
   }
   return respond(req, res, url, upstream, headers, mine);
 }
 
 /**
  * Starts the example company and answers with its address and how to stop it.
- * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, frame?: "defecto"|"previa", person?: string, news?: string, views?: string, key?: Buffer }} [o]
+ * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "si", names } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir } = {}) {
+  const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
-  f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: () => viewsMode === "si", marca: "OikSys",
+  f = await bff(t, { construir: !dist, dist, buscador: true, views: () => viewsMode === "si",
     members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientesPanel: "1",
-    permiso: (_id, _name, allowed) => publishedMode === "ok" && allowed(),
+    permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
+      || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
     projects: personProjects,
     renderFrame: renderWork("agency", MATRIX, configure),
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
-  [frameMode, newsMode, viewsMode, publishedMode] = [frame, news, views, "ok"];
+  [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
   await publishExamples();
+  for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
+  if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
   const clients = await directory(f.server);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
@@ -451,7 +470,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const dist = fileURLToPath(new URL("../../dist/oiksys/", import.meta.url));
-  if (!existsSync(join(dist, "index.html"))) { console.error("The portal is not built yet. Run: pnpm build"); process.exit(1); }
+  if (!existsSync(join(dist, "next/index.html"))) { console.error("The portal is not built yet. Run: pnpm build"); process.exit(1); }
   // The example tool has packages of its own and its build is not in git. Without it (no network, for instance) the rest
   // starts the same, with the stand-in in its place.
   const tool = new URL("../../example/", import.meta.url);
@@ -461,7 +480,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in example/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, signIn: true, frame: "defecto", person: OWNER, views: "si",
+  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, person: OWNER, views: "si",
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

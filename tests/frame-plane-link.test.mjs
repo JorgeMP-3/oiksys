@@ -42,7 +42,7 @@ test("planeProjectCount only counts the projects confirmed by a connected Plane 
 
 test("Inicio with no Plane link: each block says what is missing and how it is fixed, with no «Reintentar»", async (t) => {
   const dist = await tempDir(t, "frame-plane-link-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const session = { workspace: { slug: "demo" } };
   // Each block on a page of its own: each page has its own copy of the script, as each page load has.

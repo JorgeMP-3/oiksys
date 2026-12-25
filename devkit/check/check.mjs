@@ -18,8 +18,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RESERVED, CLIENT_MODULES } from "../modules/catalogue.mjs";
-import { teamRoles } from "../installation.mjs";
+import { installedModules, teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
 import es from "./es.mjs";
@@ -61,6 +60,9 @@ export function checkManifest(dir, catalogue = loadCatalogue()) {
     return { errors: [`oiksys-modulo.json: ${existsSync(path.join(dir, "oiksys-modulo.json")) ? es.notJson : es.missing}`], manifest: null };
   }
   if (!m || typeof m !== "object" || Array.isArray(m)) return { errors: [es.notAnObject], manifest: null };
+  let modules;
+  try { modules = installedModules(); }
+  catch { return { errors: [es.rolesUnreadable], manifest: null }; }
   const is = (v, t) => typeof v === t;
   const exact = (v, keys) => v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
   for (const k of Object.keys(m)) {
@@ -80,7 +82,7 @@ export function checkManifest(dir, catalogue = loadCatalogue()) {
     }
   }
   if (m.schema !== "oiksys-modulo.v1") errors.push(es.schema);
-  if (typeof m.nombre !== "string" || !NAME.test(m.nombre) || RESERVED.has(m.nombre)) errors.push(es.name(m.nombre));
+  if (typeof m.nombre !== "string" || !NAME.test(m.nombre) || modules.reserved.has(m.nombre)) errors.push(es.name(m.nombre));
   if (!is(m.titulo, "string") || !m.titulo.trim() || m.titulo.length > 60) errors.push(es.title);
   if (/oiksys|nexo/i.test(m.titulo ?? "")) errors.push(es.titleProduct);
   if (!is(m.descripcion, "string") || !m.descripcion.trim() || m.descripcion.length > 280) errors.push(es.description);
@@ -89,7 +91,7 @@ export function checkManifest(dir, catalogue = loadCatalogue()) {
   if (m.tipo === "modulo-completo") {
     const d = m.datos_propios;
     const fields = ["base", "que", "datos_personales", "retencion_dias", "alcance", ...(d?.alcance === "cliente" ? ["clientes_de"] : [])];
-    if (!exact(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !CLIENT_MODULES.includes(d.clientes_de))) errors.push(es.ownData);
+    if (!exact(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !modules.clients.includes(d.clientes_de))) errors.push(es.ownData);
     if (!exact(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb) || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) errors.push(es.serverMemory);
   }
   if (m.ruta !== `/m/${m.nombre}/`) errors.push(es.route(m.nombre));
@@ -292,20 +294,21 @@ export function checkBuild(dir, manifest = {}) {
   const errors = [];
   const dist = path.join(dir, "dist");
   if (!existsSync(path.join(dist, "index.html"))) return { errors: [es.noBuild] };
-  for (const rel of listFiles(dist, () => true, dist)) {
+  // Source exclusions do not apply to the bytes a browser will receive.
+  const files = listFiles(dist, f => /\.(html|m?js|css)$/i.test(f), dist, new Set());
+  for (const rel of files) {
     const t = readFileSync(path.join(dist, rel), "utf8");
-    if (rel.endsWith(".html")) errors.push(...csp(t, `dist/${rel}`));
-    if (rel.endsWith(".css")) {
+    if (/\.html$/i.test(rel)) errors.push(...csp(t, `dist/${rel}`));
+    if (/\.css$/i.test(rel)) {
       const m = t.match(/(@import\s+(url\()?["']?|url\(\s*["']?)(https?:)?\/\/[^)"'\s]+/i);
       if (m) errors.push(es.buildAsksOther(rel, m[0].slice(0, 60)));
     }
-    if (/\.m?js$/.test(rel)) {
-      const m = t.match(/\b(import\s*\(\s*|from\s*)["'](https?:)?\/\/[^"']+["']/);
+    if (/\.m?js$/i.test(rel)) {
+      const m = t.match(/\b(import\s*(?:\(\s*)?|from\s*)["'](https?:)?\/\/[^"']+["']/i);
       if (m) errors.push(es.buildImportsOther(rel, m[0].slice(0, 60)));
     }
   }
   const blocks = Array.isArray(manifest.bloques) ? manifest.bloques : [];
-  const files = listFiles(dist, f => /\.(html|js|css)$/i.test(f), dist);
   for (const b of blocks) {
     if (typeof b?.documento !== "string" || b.documento.split("/").some(x => !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(x) || x === "." || x === "..")) continue;
     const document = path.join(dist, b.documento);

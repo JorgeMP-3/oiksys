@@ -25,7 +25,8 @@ function draw() {
   // Someone of the team who gets here (their role in Plane has just changed) goes to their own Inicio.
   if (view.kind === "team") return location.replace("/");
   const words = view.kind === "ready" ? t : t[view.kind];
-  title.textContent = words.title;
+  // Without Plane there is no project to name: the page says whose account it is.
+  title.textContent = view.kind === "alone" && session.user.display_name ? T.local.greeting(session.user.display_name) : words.title;
   lede.textContent = words.lede ?? words.text;
   status.textContent = view.kind === "ready" && !view.projects.length ? t.none : "";
   for (const part of root.querySelectorAll("[data-ok-guest-part]")) part.hidden = view.kind !== "ready" || (part.dataset.okGuestPart === "projects" && !view.projects.length);

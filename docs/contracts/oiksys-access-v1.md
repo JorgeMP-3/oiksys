@@ -1,62 +1,53 @@
 # `oiksys.access.v1`: the access of each role to each section
 
-From the BFF, for the Administration panel (oiksys#140). The **sections** are still in the build
-(the installation’s `roles.json`: rail, shell and `nav.json`). Only the **level** of each role changes here, in the sections that
-the BFF itself serves and checks with `canSee` (`/api/sections/*`): `home`, `plan`, `results`, `studio` and `paid`.
-That level is kept in the `bff` database (`role_access`), over the seed.
+What each role sees comes from the installation's `roles.json` (below). From the Administration panel, whoever
+administers can change the **level** of a role in the sections whose data the portal's server checks itself
+(`/api/sections/*`): `home`, `plan`, `results`, `studio` and `paid`. What was changed is kept in the database and wins
+over the file.
 
-External modules check access through `identity.v1` in the proxy. Administración uses `can_manage_roles`. Webs has
-a fixed section level in the installation. Its page and session API require that level as well as Webs' own permissions.
-The panel displays these fixed levels read-only.
+The other sections are shown and cannot be changed here. A module checks its own permission
+([`oiksys.identity.v1`](oiksys-identity-v1.md)), Administración asks for `can_manage_roles`, and Webs asks for the level
+of the file and for its own permissions.
 
 ## Reading and writing
 
-`GET /api/admin/access`, only with `can_manage_roles` (otherwise 403; with parameters, 400):
+`GET /api/admin/access`, only with `can_manage_roles` (otherwise 403) and without parameters (400):
 
 ```json
 {"schema_version": "oiksys.access.v1", "version": 3,
- "sections": [{"id": "home", "label": "Inicio", "editable": true}, {"id": "ads", "label": "Anuncios", "editable": false}, …], "roles": [{"id": "admin", "label": "Administrador"}, …],
- "access": {"admin": {"home": "full", …}, …}, "seed": {"admin": {"home": "full", …}, …}}
+ "sections": [{"id": "home", "label": "Inicio", "editable": true}, {"id": "ads", "label": "Anuncios", "editable": false}],
+ "roles": [{"id": "admin", "label": "Administrador"}],
+ "access": {"admin": {"home": "full"}}, "seed": {"admin": {"home": "full"}}}
 ```
 
-The levels are `full`, `partial` and `none`; `full` and `partial` let people in. The `client` role is not shown or
-edited here: guests are governed by «Los clientes pueden entrar».
+`access` is what is in force and `seed`, what the file says. The levels are `full`, `partial` and `none`; the first two
+let people in. The role `client` is not here: the setting `clientes.pueden_entrar` governs the guests
+([`oiksys.config.v1`](oiksys-config-v1.md)).
 
-`PUT /api/admin/access` with CSRF: `{"version": 3, "changes": [{"role", "section", "level"}]}` (1 to 200 changes, with
-no role and section repeated). Answers:
+`PUT /api/admin/access`, with `Origin` and `X-CSRF-Token`: `{"version": 3, "changes": [{"role", "section", "level"}]}`,
+from 1 to 200 changes. All are saved or none.
 
 | Answer | When |
 |---|---|
 | 200 `{"version"}` | Saved. It counts from each person's next request |
-| 400 `invalid_access` | Unknown role or level, a section that is not the BFF's, an empty list or a repeated one |
-| 403 `forbidden` | Whoever writes no longer may: their role, that their session goes on and their OIDC anchor are checked again inside the transaction (as in `/api/admin/identities`). Signing out, being removed or losing the link halfway through the body does not let them write |
-| 403 `own_role` | A role other than `admin` tries to change its own access (an owner may) |
-| 409 `version_conflict` | Another change came first; it brings the current `version` |
+| 400 `invalid_access` | A role, section or level that is unknown or not editable, an empty list, or a role and section repeated |
+| 403 `forbidden` | Whoever writes does not administer, or stopped doing so, signed out or lost their link before it was saved |
+| 403 `own_role` | Somebody who is not an owner and whose role is not `admin` changes the access of their own role |
+| 409 `version_conflict`, with `version` | Another change came first. Read it again |
 
-Everything happens in one transaction under the `bff.ajustes` lock, the same as the settings and the roles. Every change
-that takes effect leaves a row in `role_access_audit`, which cannot be changed or deleted. Those rows appear in the log
-(`oiksys.audit.v1`, `kind: "acceso"`, with `role`, `section`, `before` and `after`). The `version` counts those rows.
+Errors are `{"error": "<code>"}`. Each change is written in the log of the panel (`oiksys.audit.v1`, `kind: "acceso"`)
+and raises `version`.
 
-## Without the database
+If the database cannot be read, the file decides. A saved row with a role, a section or a level that no longer exists
+does not count.
 
-If the BFF cannot read `role_access`, `canSee` uses the seed of the installation’s `roles.json`. The seed never opens more than it
-already did. A row with a role or a level that no longer exists, or with a section that is not the BFF's, does not
-count. No row can change the access to a module or to Administración.
-
-The [personal menu](oiksys-work-v1.md#1-the-page-the-server-writes) reads the current levels directly.
-If that read fails, the server returns 503 for the marked page. It never writes a personal menu from the seed alone.
-
-## Migration and going back
-
-Migration 7 only adds `role_access` and `role_access_audit`. The new binary needs schema 7; the previous one (minimum 6)
-still accepts the database. Going back to a previous binary keeps the data but **ignores** what was edited: every role
-returns to the seed. If a section was closed from the panel, going back opens it again as the seed says, and that has to
-be weighed first.
+The [personal menu](oiksys-work-v1.md#1-the-page-the-server-writes) reads the current levels directly. If that read fails, the
+page gives 503: a menu is never written from the file alone.
 
 ## Installation matrix
 
 The build, server and profile proposals use the same `roles.json` beside `site.json`. See [the example](../../deploy/example/roles.json).
-Old installations without this file keep the example matrix. An unreadable or malformed matrix stops startup and build.
+Without this file, the example's is used. An unreadable or malformed one stops the start and the build.
 
 - Keep `version: 1`. IDs start with a lowercase ASCII letter and contain up to 41 lowercase letters, digits, underscores or hyphens. Keep them stable, as assignments and grants refer to them. Never recycle an ID.
 - Each role has an `id`, a Spanish `label` and an `access` map from section IDs to `full`, `partial` or `none`. An omitted level gives no access. Keep `admin` for an owner without an assignment and `client` for guests. Only the other roles and `admin` can be assigned. `administrators` lists the initial roles that can administer, empty by default. An explicit setting takes precedence.

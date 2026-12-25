@@ -126,6 +126,7 @@
   .ok-menu ul { display: grid; gap: 1px; }
   .ok-menu a { position: relative; display: flex; align-items: center; gap: 0.6875rem; min-height: var(--ok-h); padding: 0 0.75rem 0 1.25rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; transition: color var(--ok-dur) var(--ok-ease), background var(--ok-dur) var(--ok-ease); }
   .ok-menu a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ok-menu a > small { flex: none; margin-left: auto; color: var(--ok-fg-3); font-size: var(--ok-t-caption); font-weight: 400; }
   .ok-menu a:hover { background: color-mix(in srgb, var(--ok-fg) 5%, transparent); color: var(--ok-fg); }
   /* The entry where you are is part of the page. */
   .ok-menu a[aria-current] { background: var(--ok-surface); color: var(--ok-fg); box-shadow: 0 -1px 0 var(--ok-line), 0 1px 0 var(--ok-line); }
@@ -303,7 +304,7 @@
 .ok-work .ok-sources :is(th, td):first-child { padding-left: 0; text-align: left; }
 .ok-sources small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-pieces { display: grid; gap: 1rem; }
-.ok-pieces h4 { margin: 0 0 0.25rem; color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1.4 var(--ok-font); }
+.ok-block-of h4 { margin: 0 0 0.25rem; color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1.4 var(--ok-font); }
 .ok-block-of :is(.ok-pieces, .ok-links) li { padding: 0.375rem 0; overflow-wrap: anywhere; }
 .ok-block-of li a { color: var(--ok-fg); text-decoration: none; }
 .ok-block-of li a:hover { color: var(--ok-link); }

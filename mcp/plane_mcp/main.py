@@ -155,5 +155,5 @@ def health():
 
 @app.get('/marca')
 async def visible_brand():
-    # The portal BFF only talks to plane-mcp:8000, so it reads Plane's visible name here.
-    return JSONResponse({'nombre': await branding.product_name()}, headers={'Cache-Control': f'public, max-age={branding.TTL}'})
+    # A portal of the version before asks for the name here; this one no longer does.
+    return JSONResponse({'nombre': branding.NAME}, headers={'Cache-Control': 'public, max-age=30'})

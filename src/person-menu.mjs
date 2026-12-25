@@ -1,6 +1,6 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
 import { INSTALLATION, SERVICES, SITE } from "./installation.mjs";
-import { CLIENT_MODULES, MODULE_PAGES } from "./modules.mjs";
+import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
 import { HELP, sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
@@ -19,7 +19,7 @@ export async function preferences(tools, order, ms = 1000) {
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, connected, workspace, search, approve, events, gallery, tools, order }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map();
@@ -36,11 +36,13 @@ export function personMenu({ matrix, user, see, readable, connected, workspace, 
     if (id === "administration") {
       if (user.can_manage_roles !== true) continue;
     } else if (module) {
-      const app = href.split("/")[1];
+      // The address of an application may be another than the name of its permission.
+      const app = href.split("/")[1], own = [...INSTALLED.values()].find(one => (one.path ?? one.id) === app);
       if (!MODULE_PAGES.includes(app)) continue;
-      if (CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
+      if (own ? !granted.has(own.id) : CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
     } else if (!see(id)) continue;
     const item = entry(id, sectionName(matrix, section), href, icon, description);
+    if (module && section.health) item.health = section.health;
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);
   }

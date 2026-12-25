@@ -174,7 +174,7 @@ async function ready(page) { await page.until(() => /Tus vistas/.test(page.text(
 
 test("Mi vista and the Inicio of the view, running the built scripts", async (t) => {
   const dist = await tempDir(t, "frame-views-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   // The fake pages have the hooks of the real ones.
   const [built, home] = await Promise.all(["next/perfil/index.html", "next/index.html"].map((file) => readFile(join(dist, file), "utf8")));
   for (const hook of ['id="mi-vista"', "data-ok-views-section hidden", "data-ok-views "]) assert.ok(built.includes(hook), `Mi perfil no longer brings ${hook}`);

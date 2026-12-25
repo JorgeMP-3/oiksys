@@ -17,17 +17,15 @@ const PRIVATE = 'private, no-store';
 const TEAM = 'private, max-age=3600, must-revalidate';
 const content = '0123456789abcdef';
 const digest = value => createHash('sha256').update(value).digest('hex');
-async function fixture(t, kind, body = content, { branded = false } = {}) {
+async function fixture(t, kind, body = content) {
   const root = await tempDir(t, 'nexo-cache-');
   const dist = join(root, 'dist');
-  // branded: the two outputs of buildAll (oiksys#10); with no plane-mcp, the BFF serves dist/oiksys.
-  const outputs = branded ? ['oiksys', 'nexo'].map(name => join(dist, name)) : [dist];
-  for (const out of outputs) { await mkdir(join(out, 'guias/video'), { recursive: true }); await mkdir(join(out, '_shell/v1'), { recursive: true }); await mkdir(join(out, '_frame/v1/fonts'), { recursive: true }); }
-  const files = { 'index.html': 'public page', 'styles.css': body, 'app.js': body,
+  for (const folder of ['guias/video', '_shell/v1', '_frame/v1/fonts', 'next/entrada']) await mkdir(join(dist, folder), { recursive: true });
+  const files = { 'next/entrada/index.html': 'public page', 'next/index.html': 'private page', 'styles.css': body, 'app.js': body,
     'logo.svg': body, 'image.webp': body, 'image.png': body, 'font.woff2': body,
     'guias/video/x.mp4': body, 'guias/video/x.vtt': body, 'guias/videos.json': '[]',
     'profile-catalog.json': '{}', '_shell/v1/marca.js': body, '_shell/v1/shell.css': body, '_frame/v1/pre.js': body, '_frame/v1/bridge.js': body, '_frame/v1/frame.css': body, '_frame/v1/bridge.all.css': body, '_frame/v1/fonts/a-latin-1.0.0.woff2': body, [`styles.${digest(body)}.css`]: body, 'styles.0123456789.css': body };
-  for (const out of outputs) for (const [path, value] of Object.entries(files)) await writeFile(join(out, path), value);
+  for (const [path, value] of Object.entries(files)) await writeFile(join(dist, path), value);
   const server = kind === 'BFF' ? createBffServer({ dist,
     key: randomBytes(32), secret: 'synthetic-cache-client-secret-at-least-32-chars', ownerIds: ['00000000-0000-4000-8000-000000000001'], matrix, workspace: 'demo' }, { db: await testDb(t) })
     : createPortalServer({ dist });
@@ -179,16 +177,6 @@ for (const kind of ['preview', 'BFF']) {
     }
   });
 
-  if (kind === 'BFF') test('BFF with both visible-name outputs: guides JSON keeps its cache (oiksys#10)', async t => {
-    const request = await fixture(t, kind, content, { branded: true });
-    for (const path of ['/guias/videos.json', '/guias/video/x.mp4', '/styles.css']) {
-      const response = await request(path);
-      assert.equal(response.status, 200, path); assert.equal(response.headers.get('cache-control'), request.cache(path), path);
-      assert.equal(response.headers.get('etag'), `"${digest(await response.text())}"`, path);
-    }
-    const page = await request('/'); assert.equal(page.headers.get('cache-control'), PRIVATE); await page.text();
-  });
-
   test(`${kind}: If-Range needs the current strong ETag; 304 precedes Range`, async t => {
     const request = await fixture(t, kind), etag = `"${digest(content)}"`;
     const partial = await request('/guias/video/x.mp4', { headers: { range: 'bytes=4-7', 'if-range': etag } });
@@ -215,7 +203,7 @@ for (const kind of ['preview', 'BFF']) {
 
   test(`${kind}: HTML, other JSON and API responses remain private and never return 304`, async t => {
     const request = await fixture(t, kind);
-    for (const path of ['/', '/profile-catalog.json', '/api/session']) {
+    for (const path of ['/next/', '/profile-catalog.json', '/api/session']) {
       const response = await request(path, { headers: { 'if-none-match': '*' } });
       assert.notEqual(response.status, 304); assert.equal(response.headers.get('cache-control'), PRIVATE);
       assert.equal(response.headers.get('etag'), null); await response.text();

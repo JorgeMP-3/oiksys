@@ -1,0 +1,57 @@
+// The workshop starts with no application grants. An owner can issue the first one from its local panel.
+import assert from "node:assert/strict";
+import { cp, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import test from "node:test";
+import { chromium } from "playwright-core";
+import { manifest, put } from "../test-support/appointment-application.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+
+test("a standalone owner can grant an application without a menu its first client and action", { timeout: 90000 }, async t => {
+  const dir = await tempDir(t, "workshop-application-");
+  await cp("deploy/workshop", dir, { recursive: true });
+  const file = join(dir, "roles.json");
+  const matrix = JSON.parse(await readFile(file, "utf8"));
+  matrix.applications = { cita: { roles: ["carpentry"] } };
+  await writeFile(file, JSON.stringify(matrix));
+  await put(dir, "cita", { ...manifest, interfaz: { menu: false } });
+  process.env.OIKSYS_INSTALLATION_DIR = dir;
+  t.after(() => { delete process.env.OIKSYS_INSTALLATION_DIR; });
+  const { startWorkshop } = await import("../deploy/workshop/server.mjs");
+  const workshop = await startWorkshop({ port: 0 });
+  t.after(() => workshop.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+
+  const employee = await browser.newPage({ baseURL: workshop.address });
+  await employee.goto("/__entrar?quien=empleado");
+  const clients = async () => (await (await employee.request.get("/api/bff/v1/my-clients")).json()).clients;
+  const permissions = async () => {
+    const { apps } = await (await employee.request.get("/api/bff/v1/my-permissions")).json();
+    return apps.find(app => app.id === "cita").actions;
+  };
+  const initial = await clients();
+  assert.equal(initial.length, 1);
+  assert.equal(initial[0].directory_only, true);
+  const none = { all: false, clients: [] };
+  assert.deepEqual(await permissions(), { leer: none, confirmar: none });
+
+  const owner = await browser.newPage({ baseURL: workshop.address });
+  owner.setDefaultTimeout(10000);
+  await owner.goto("/");
+  await owner.goto("/equipo/#permisos");
+  const panel = owner.locator("[data-permisos]");
+  await panel.getByLabel("Rol", { exact: true }).selectOption("carpentry");
+  assert.doesNotMatch(await panel.innerText(), /Plane|Anuncios|CRM|Tableros/);
+  const read = panel.locator("#perm-rol-cita-leer");
+  assert.equal(await read.count(), 1);
+  assert.equal(await read.inputValue(), "none");
+  assert.equal(await panel.locator("#perm-rol-cita-confirmar").inputValue(), "none");
+  assert.equal(await panel.locator("#perm-rol-cita-editar").count(), 0);
+  await read.selectOption("some");
+  await panel.getByRole("group", { name: "Clientes para Citas, Leer" }).getByLabel(initial[0].name).check();
+  await panel.getByRole("button", { name: "Guardar 1 cambio" }).click();
+  await panel.getByText(/Guardado y registrado/).waitFor();
+  assert.deepEqual(await permissions(), { leer: { all: false, clients: [initial[0].id] }, confirmar: none });
+  assert.deepEqual(await clients(), initial);
+});

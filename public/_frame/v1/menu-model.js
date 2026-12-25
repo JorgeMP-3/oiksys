@@ -1,4 +1,4 @@
-// OikSys frame v1 · the menu of the new frame, decided as the v1 rail decides it (#946).
+// OikSys frame v1 · the menu of the new frame, decided as the v1 rail decides it.
 // Same sources (/roles.json, /auth/session, /api/herramientas/v1) and the same rule as sectionVisible in
 // /chrome.js: tests/frame-entry.test.mjs compares the two for every role. Only the grouping and the names are new:
 // the menu is ordered by work area (oiksys → planes/2026-11-interfaz-nueva/direccion.md, «Frame and navigation»).
@@ -50,19 +50,20 @@ export function menuAreas(matrix) {
   return (matrix?.areas ?? AREAS).filter(area => area.entries.some(id => available.has(id)));
 }
 export const planeArea = areas => areas.find(area => area.entries.includes("studio")) ?? areas[0];
-// The links of Help: entry, today's address and icon. Incidencias only where the installation has it.
+// The links of Help: entry, address without /next/ and icon. Incidencias only where the installation has it.
 export const HELP = [["aplicaciones", "/aplicaciones/", "apps"], ["guias", "/guias/", "guides"], ["noticias", "/noticias/", "news"], ["incidencias", "/incidencias/", "issues"], ["conexiones", "/conexiones/", "connections"]];
 
-// The v1 home kept its sections behind a fragment (/#plan, /#results, /#perfil…). Once the canonical addresses lead
-// to the new frame (the switch, oiksys → planes/2026-11-interfaz-nueva/direccion.md), such a link lands on Inicio
+// The previous home kept its sections behind a fragment (/#plan, /#results, /#perfil…). A link of then lands on Inicio
 // with its fragment: this says which page it meant, or null when the fragment is Inicio's own or unknown.
-const MOVED = { "tus-incidencias": "incidencias" }; // A card of that home whose page is another now.
+// Parts of the previous interface whose page is another now: a card of that home, and the client's half of the
+// application installed on a phone (/movil/#cliente).
+const MOVED = { "tus-incidencias": "incidencias", cliente: "clients" };
 export const pageOfFragment = (hash, pages) => {
   const fragment = String(hash).replace(/^#/, ""), id = Object.hasOwn(MOVED, fragment) ? MOVED[fragment] : fragment;
   return id && id !== "home" && Object.hasOwn(pages, id) ? pages[id] : null;
 };
 
-// A module has its own address; a page of the shell goes to the new frame once it is ported (pages.js), else to today's.
+// A module has its own address; a section of the portal has its page (pages.js).
 const hrefOf = (section, pages) => (section.status === "module" ? section.href : pages[section.id] ?? (section.id === "home" ? "/" : `/#${section.id}`));
 const inOrder = (items, order) => order.map((id) => items.find((item) => item.id === id)).filter(Boolean);
 
@@ -73,11 +74,12 @@ const inOrder = (items, order) => order.map((id) => items.find((item) => item.id
  * @param {Set<string>} [o.readable]  the apps a person without a role may read (readableApps); ignored with a role
  * @param {boolean} [o.gallery]  the installation serves team tools: the gallery leads their group
  * @returns {{ top: Item[], areas: { id: string, items: Item[] }[], tools: Item[], foot: Item[], help: Item[] }}
- *   with Item = { id, label, href, icon, out? }; an area without a visible entry is not returned.
+ *   with Item = { id, label, href, icon, out?, health? }; `health` is where a module says whether it is up. An area
+ *   without a visible entry is not returned.
  */
 export function menuFor({ matrix, user, tools = [], issues = false, labels = {}, pages = { home: "/next/" }, plane = "", readable = NONE, gallery = false, installed = {} }) {
   const seen = (matrix?.sections ?? []).filter((section) => sectionVisible(matrix, user, user?.role, section.id, readable))
-    .map((section) => ({ id: section.id, label: sectionName(matrix, section), href: hrefOf(section, pages), icon: section.icon ?? "" }));
+    .map((section) => ({ id: section.id, label: sectionName(matrix, section), href: hrefOf(section, pages), icon: section.icon ?? "", ...(section.status === "module" && section.health ? { health: section.health } : {}) }));
   const areas = menuAreas(matrix);
   const external = plane && !user?.is_guest
     ? { id: "plane", label: labels.plane ?? "Plane", href: plane, icon: "out", out: true } : null;

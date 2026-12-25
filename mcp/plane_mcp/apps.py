@@ -41,7 +41,7 @@ def _reader(filename):
             raise ResourceError('Widget unavailable') from None
         if html.count(BRAND_PLACEHOLDER) < 1:
             raise ResourceError('Widget unavailable')
-        return html.replace(BRAND_PLACEHOLDER, escape(await branding.product_name(), quote=True))
+        return html.replace(BRAND_PLACEHOLDER, escape(branding.NAME, quote=True))
     return read
 
 

@@ -1,9 +1,9 @@
 // The line icons of the frame and of the screens people work in: the shapes inside a 24 × 24 box, drawn with a stroke.
-import { ICONS } from "./rail.mjs";
+import { ICONS } from "./icons.mjs";
 
 export default {
   ...ICONS,
-  all: ICONS.menu, help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.9M12 16.6v.1"/>',
+  all: '<path d="M4 7h16M4 12h16M4 17h16"/>', help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.9M12 16.6v.1"/>',
   task: '<path d="M9 6.2H5.5V20h13V6.2H15"/><path d="M9 4h6v4H9z"/><path d="M9 12.4h6M9 15.9h4"/>',
   piece: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="m3.5 16 4.6-4.4 3.6 3.4 3.2-3 5.6 5"/><circle cx="15.6" cy="8.8" r="1.3"/>',
   chat: '<path d="M4 5.5h16v10.5h-8.5L7 19.5V16H4z"/><path d="M8 9.3h8M8 12.3h5"/>',
@@ -13,5 +13,5 @@ export default {
   later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
   back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', forward: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', down: '<path d="m6 9.5 6 6 6-6"/>',
   dots: '<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></g>', close: '<path d="m6 6 12 12M18 6 6 18"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
-  sun: ICONS.theme, moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>', tool: '<path d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.6 2.6 1.2 2 2.4.2a4 4 0 0 1-5.4 3.5L8 20.5 4 16.5l7-7a4 4 0 0 1 3.5-3z"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>', tool: '<path d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.6 2.6 1.2 2 2.4.2a4 4 0 0 1-5.4 3.5L8 20.5 4 16.5l7-7a4 4 0 0 1 3.5-3z"/>',
 };

@@ -30,7 +30,7 @@ export function createClients({ reads, blocks, send, address, beside = {} }) {
   }
   async function readBeside() {
     await Promise.all([
-      beside.figures && reads.figures(state.list.clients).then((of) => set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
+      beside.figures && reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
       beside.todos && reads.todos().then((rows) => set({ todos: { kind: "ready", rows } }), () => set({ todos: { kind: "absent", rows: [] } })),
     ]);
   }
@@ -43,7 +43,7 @@ export function createClients({ reads, blocks, send, address, beside = {} }) {
   /** Reads a block again. What it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
   async function readBlock(one, id) {
     const block = reads.block(id);
-    if (!block || (block.plane && !one.plane)) return;
+    if (!block || (block.plane && !one.plane) || (one.directoryOnly && id !== "todos")) return;
     const key = keyOf(one, id), run = (runs.get(key) ?? 0) + 1;
     runs.set(key, run);
     if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
@@ -148,7 +148,7 @@ export function createClients({ reads, blocks, send, address, beside = {} }) {
 
   return {
     start, open, choosePeriod, filter, ask, save, finish, add, client,
-    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }),
+    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), tell: (action, title) => set({ done: { action, title } }),
     undo: () => (state.done?.todo ? unfinish() : undo()),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },

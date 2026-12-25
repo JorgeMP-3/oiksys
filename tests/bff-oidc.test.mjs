@@ -57,9 +57,9 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
   idp.listen(0, "127.0.0.1"); await once(idp, "listening"); t.after(() => close(idp));
   const client = new OidcClient({ secret: SECRET, issuer: ISSUER, redirectUri: CALLBACK, internalOrigin: `http://127.0.0.1:${idp.address().port}` });
   const temp = await tempDir(t, "nexo-oidc-"), dist = join(temp, "dist");
-  await mkdir(join(dist, "shell"), { recursive: true }); await mkdir(join(dist, "tu-proyecto"));
-  await writeFile(join(dist, "index.html"), "public homepage"); await writeFile(join(dist, "shell/index.html"), "private shell template");
-  await writeFile(join(dist, "tu-proyecto/index.html"), "guest project template");
+  await mkdir(join(dist, "next/entrada"), { recursive: true }); await mkdir(join(dist, "next/invitado"));
+  await writeFile(join(dist, "next/entrada/index.html"), "entry page"); await writeFile(join(dist, "next/index.html"), "private home template");
+  await writeFile(join(dist, "next/invitado/index.html"), "guest page template");
   await mkdir(join(dist, "guias"));
   await writeFile(join(dist, "guias/index.json"), '{"guia":"privado"}'); await writeFile(join(dist, "guias/demo.mp4"), "privado-video");
   const db = await testDb(t), plane = [];
@@ -164,7 +164,7 @@ test("Plane sections require a link after authentication and permission checks",
   await f.db.run("INSERT INTO identities VALUES ($1, 'Person', false)", [PLANE]);
   await f.db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, $3)", [PLANE, OWNER, Date.now()]);
   const cookie = f.sessionCookie(await (await f.login()).callback());
-  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','studio-orientation','studio-ai','paid','today','inbox','notifications','notices','plan','planner'].map(s => '/api/sections/' + s);
+  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','paid','today','inbox','notifications','notices','plan','planner'].map(s => '/api/sections/' + s);
   for (const path of paths) {
     assert.equal((await f.request(path)).status, 401, path);
     for (let i = 0; i < 2; i++) {
@@ -238,7 +238,7 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   const original = await store.get(cookie.split('=')[1]);
   f.planeAs.expiresIn = 3600;
   assert.equal((await f.connect(cookie)).status,303);
-  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','studio-orientation','studio-ai','paid','today','inbox','notifications','notices','plan','planner'].map(s=>'/api/sections/'+s);
+  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','paid','today','inbox','notifications','notices','plan','planner'].map(s=>'/api/sections/'+s);
   const snapshot = [];
   for (const path of paths) {
     const r = await f.request(path,{headers:{cookie}});
@@ -252,7 +252,7 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   const plan = snapshot.find(({ path }) => path === '/api/sections/plan');
   assert.deepEqual(plan.body.areas, ['hoy', 'ofertas', 'recepcion']);
   // The snapshot includes every section response and excludes variable durations and transport dates. The CSP in it names the example installation's Vista.
-  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), '92d07d53057206b51618bbb568310f384381c0d0afa0857fd80c231879b0cef6');
+  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), '04932624d92f9aac95d67ebe7d2a8a6c5cff9bfab41a53b6b367019e8df3bf9d');
   await store.update(original.id, original.tokens);
   const before = f.plane.length;
   for (const path of paths) {
@@ -378,7 +378,7 @@ test("with a link: a session with the Plane UUID, without going through Plane", 
   assert.equal(body.user.display_name, "Persona de Plane");
   assert.equal(body.user.is_guest, false);
   assert.equal(body.capabilities.format_approvals, false);
-  assert.equal(await (await request("/", { headers: { cookie } })).text(), "private shell template");
+  assert.equal(await (await request("/next/", { headers: { cookie } })).text(), "private home template");
   // What lives in Plane is not available with no connection with Plane; what belongs to the BFF, yes.
   const section = await request("/api/sections/today", { headers: { cookie } });
   assert.equal(section.status, 409);
@@ -395,7 +395,7 @@ test("whoever never came in through Plane counts as a guest", async t => {
   assert.equal(body.user.is_guest, true);
   assert.equal(body.user.role, "client");
   assert.equal(body.user.display_name, "Persona Sintética");
-  assert.equal(await (await request("/", { headers: { cookie } })).text(), "guest project template");
+  assert.equal(await (await request("/next/", { headers: { cookie } })).text(), "guest page template");
 });
 
 test("withdrawing the link or deactivating the person closes the session on the next request", async t => {
@@ -862,7 +862,7 @@ for (const [down, label] of [["red", "sin red hacia plane-mcp (el refresco no sa
     const value = await (await me(request, asserted.headers.get("x-oiksys-identity"))).json();
     assert.deepEqual([value.user.id, value.user.member_type, value.clients], [PLANE, "team", []], "sin Plane, sin clientes");
     assert.equal((await request("/api/sections/today", { headers: { cookie } })).status, 503, "lo de Plane, 503 por sección");
-    assert.equal((await request("/", { headers: { cookie } })).status, 200);
+    assert.equal((await request("/next/", { headers: { cookie } })).status, 200);
     assert.equal(await count("sessions"), 1, "la sesión no se cierra");
     assert.equal(await count("revocations"), 0);
     // Plane returns: everything as before, in the same session.
@@ -1024,7 +1024,7 @@ test("clients switched off (#235): an OIDC guest neither reads private files nor
   const session = await (await request("/auth/session", { headers: { cookie } })).json();
   assert.equal(session.client_access, false);
   assert.equal(session.plane_connectable, false, "the page offers no connection it would refuse");
-  assert.equal((await request("/tu-proyecto/", { headers: { cookie } })).status, 200, "la página del aviso sigue");
+  assert.equal((await request("/next/", { headers: { cookie } })).status, 200, "la página del aviso sigue");
 });
 
 for (const mode of ["0", "sombra"]) test(`#1436 (${mode}): who has never entered Plane is not a known client: with autolink off and clients off, Conectar works and Plane says team`, async t => {
@@ -1050,7 +1050,7 @@ for (const mode of ["0", "sombra"]) test(`#1436 (${mode}): who has never entered
   assert.equal(session.plane_connected, true);
   assert.equal(session.user.is_guest, false, "Plane says team: not a guest");
   assert.equal(session.client_access, true);
-  assert.equal(await (await request("/", { headers: { cookie } })).text(), "private shell template", "Inicio, not the guest page");
+  assert.equal(await (await request("/next/", { headers: { cookie } })).text(), "private home template", "Inicio, not the guest page");
   assert.deepEqual(await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [PLANE]), [{ is_guest: false }]);
 });
 
@@ -1081,13 +1081,13 @@ for (const mode of ["0", "sombra"]) test(`#1436 (${mode}): with no Plane entry, 
   assert.equal(session.client_access, false);
   assert.equal((await request("/guias/index.json", { headers: { cookie } })).status, 403);
   assert.equal((await request("/api/profile", { headers: { cookie } })).status, 403);
-  assert.notEqual(await (await request("/", { headers: { cookie } })).text(), "private shell template", "the guest page, not Inicio");
+  assert.notEqual(await (await request("/next/", { headers: { cookie } })).text(), "private home template", "the guest page, not Inicio");
   // …and is not a known client, so it reaches Plane, which says team.
   assert.equal(session.plane_connectable, true);
   assert.equal((await connect(cookie)).status, 303);
   session = await (await request("/auth/session", { headers: { cookie } })).json();
   assert.equal(session.user.is_guest, false, "Plane says team");
-  assert.equal(await (await request("/", { headers: { cookie } })).text(), "private shell template");
+  assert.equal(await (await request("/next/", { headers: { cookie } })).text(), "private home template");
   // A client in Administración is denied the connection, before Plane has said anything.
   await db.run("DELETE FROM identities WHERE user_id=$1", [PLANE]);
   await db.run("UPDATE local_membership SET member_type='client' WHERE user_id=$1", [PLANE]);
@@ -1866,6 +1866,29 @@ test('adopted enrolment resend uses the invitations guard, durable UUID and acto
   const audit = await db.query('SELECT actor,user_id,request_id,action FROM adopted_resend_audit ORDER BY id');
   assert.ok(audit.every(entry => entry.actor === OWNER && entry.user_id === person && entry.request_id === requestId));
   assert.ok(!JSON.stringify(audit).includes('@'));
+});
+
+test('invitations and adopted resends refuse an administrator whose session proves no second factor', async t => {
+  const { map, db, config, planeAs, instance } = await fixture(t);
+  await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
+  await db.run("INSERT INTO identities VALUES ($1,'Owner',false)", [OWNER]);
+  const person = '00000000-0000-4000-8000-0000000000d1';
+  await map.adopt(ISSUER, '00000000-0000-4000-8000-0000000000d2', person, 'synthetic', OWNER);
+  // A session that only comes from Plane: it administers, and nothing in it says there was a second factor.
+  Object.assign(planeAs, { on: true, meUser: OWNER, role: 20 }); planeAs.access.add('plane-only');
+  const session = await new SessionStore({ db, key: config.key }).create({ access_token: 'plane-only', refresh_token: 'r',
+    expires_at: Date.now() + 3600000, scope: 'nexo', user: { id: OWNER } });
+  const send = await instance({ altasResend: true, puertaAltas: { async orden() { throw new Error('must not be asked'); } } });
+  const cookie = '__Host-nexo=' + session.cookie, me = await (await send('/auth/session', { headers: { cookie } })).json();
+  assert.equal(me.user.can_manage_roles, true);
+  const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': me.csrf_token, 'content-type': 'application/json' };
+  const post = (path, body) => send(path, { method: 'POST', headers, body: JSON.stringify(body) });
+  assert.equal((await send('/api/admin/invitations', { headers })).status, 403);
+  assert.equal((await post('/api/admin/invitations', { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' })).status, 403);
+  assert.equal((await send('/api/admin/adopted-enrollments', { headers })).status, 403);
+  assert.equal((await post(`/api/admin/adopted-enrollments/${person}/resend`, { request_id: '00000000-0000-4000-8000-0000000000d3' })).status, 403);
+  for (const table of ['invitations', 'adopted_resend_requests', 'adopted_resend_audit'])
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM ${table}`))[0].n, 0, table);
 });
 
 // #1433 and #1437: the proxy stops waiting for BFF response headers after 5 s and the IAM gate takes ~7 s, so the

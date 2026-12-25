@@ -6,7 +6,7 @@ What OikSys is, in plain words: [`OIKSYS.md`](OIKSYS.md).
 
 **The quickest way:** open your agent in this folder and tell it, in your language, «Explain this to me and help me make a tool to see…». It checks your computer, explains what it is about and builds the tool with you.
 
-> **How far it goes today:** you can create, try, check and propose a tool. Nothing can be published yet: the command that publishes and the server for full modules are not in this repository, and no OikSys is in service. [`publishing.md`](publishing.md) says what is missing.
+> You can create, try, check and propose a tool. An installation administrator can [publish, update or withdraw a reviewed build](publishing.md) in the portal. The example runs locally. A full module also needs a server and database supplied by the installation.
 
 ## What a tool is
 
@@ -42,7 +42,7 @@ pnpm dev                        # it prints two addresses
 
 The commands and what they print are in Spanish, because the people who build tools read them. `herramientas/` holds your tools and Git ignores it: each tool ends up in a repository of its own.
 
-`pnpm dev` prints two addresses. **«Tu herramienta»** opens your tool inside a **simulated OikSys** with **invented data**. The one that ends in `/_sim/` is the simulator's own page: there you change the test person (Ana sees every client, Bruno one, Carla none, and a guest company is not let in) and make something fail. The bar beside the tool links to it.
+`pnpm dev` prints two addresses. **«Tu herramienta»** opens your tool inside a **simulated OikSys** with **invented data**. The one that ends in `/_sim/` is the simulator's own page: there you change the test person (Ana sees every client, Bruno one, Carla none, Inés only the name and reference of Sur, and a guest company is not let in) and make something fail. The bar beside the tool links to it.
 
 Change `src/App.tsx` and the texts in `src/es.ts`: the page updates by itself.
 

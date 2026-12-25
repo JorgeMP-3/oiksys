@@ -27,7 +27,7 @@ from plane_mcp.oauth import _with_params
 router = APIRouter()
 HEADERS = {'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer',
            'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
-           'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
+           'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
 AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{43}$')
 
@@ -144,7 +144,7 @@ async def receive(request: Request):
             session.rollback()
             return error()
         data = json.loads(pending.request_data)
-    return JSONResponse({'marca': await branding.product_name(), 'client_name': data['client_name'], 'csrf': csrf}, headers=HEADERS)
+    return JSONResponse({'marca': branding.NAME, 'client_name': data['client_name'], 'csrf': csrf}, headers=HEADERS)
 
 
 @router.post('/oauth/connect/consent')

@@ -1,14 +1,11 @@
-/* The look of OikSys, with the few values this tool needs. The portal says light or dark (app.js). */
-@font-face { font-family: Archivo; src: url("/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-:root { --ground: #ffffff; --text: #0b0b0f; --quiet: #5a5f6b; --line: #d6d8df; --accent: #0040ff; color-scheme: light; }
-:root[data-mode="dark"] { --ground: #15171c; --text: #f4f5f7; --quiet: #a3a8b4; --line: #343843; --accent: #22d3e6; color-scheme: dark; }
-body { margin: 0; background: var(--ground); color: var(--text); font: 0.875rem/1.5 Archivo, system-ui, sans-serif; }
-main { max-width: 26rem; padding: 0.5rem 1.5rem 2rem; }
-p { margin: 0 0 1.25rem; }
-label { display: grid; gap: 0.375rem; margin-bottom: 1rem; color: var(--quiet); font-size: 0.8125rem; font-weight: 500; }
-input { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 2px; background: var(--ground); color: var(--text); font: 400 1rem/1.2 inherit; font-family: inherit; }
-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-form p { margin: 1.5rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.8125rem; }
-output { display: block; color: var(--text); font-size: 1.375rem; font-weight: 650; }
-small { color: var(--quiet); font-size: 0.8125rem; }
-@media (max-width: 45rem) { main { max-width: none; padding-inline: 1rem; } }
+/* The colours, the type and the corners are the portal's (/_shell/v1/shell.css): this tool chooses none. */
+body { margin: 0; background: var(--ox-surface); font-size: var(--ox-t-body); line-height: var(--ox-lh-body); }
+main { max-width: 26rem; padding: var(--ox-sp-2) var(--ox-sp-6) var(--ox-sp-8); }
+p { margin: 0 0 var(--ox-sp-5); }
+label { display: block; color: var(--ox-fg-2); }
+input { width: 100%; box-sizing: border-box; min-height: var(--ox-h-lg); margin: var(--ox-sp-1) 0 var(--ox-sp-4); padding: 0 var(--ox-sp-3); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); color: var(--ox-fg); font: 1rem var(--ox-font); }
+input:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: 1px; }
+form p { margin: var(--ox-sp-2) 0 var(--ox-sp-4); padding-top: var(--ox-sp-4); border-top: 1px solid var(--ox-line); color: var(--ox-fg-2); }
+output { display: block; color: var(--ox-fg); font: var(--ox-w-semibold) var(--ox-t-kpi) / var(--ox-lh-snug) var(--ox-font); }
+small { color: var(--ox-fg-3); }
+@media (max-width: 45rem) { main { max-width: none; padding-inline: var(--ox-sp-4); } }

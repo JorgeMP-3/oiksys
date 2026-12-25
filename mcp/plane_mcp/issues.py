@@ -55,7 +55,7 @@ def access_context(value):
 async def metadata():
     return {'resource': issues_profile.resource_url(), 'authorization_servers': [tokens.issuer()],
             'scopes_supported': [issues_profile.SCOPE], 'bearer_methods_supported': ['header'],
-            'resource_name': f'{await branding.product_name()} Issues identity'}
+            'resource_name': f'{branding.NAME} Issues identity'}
 
 
 @router.get('/nexo/issues/me')

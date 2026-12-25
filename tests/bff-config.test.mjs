@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, writeFile, chmod, symlink, link, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig, loadPermisosConfig } from "../src/config.mjs";
+import { loadConfig, loadPermisosConfig, loadClientRegistryConfig } from "../src/config.mjs";
 import { sectionParams } from "../src/sections.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 const OWNER="00000000-0000-4000-8000-000000000001";
@@ -59,6 +59,22 @@ test("permissions (#255): with no file there is no service API; with it, private
   await chmod(file,0o644); await assert.rejects(()=>loadPermisosConfig(env,identity),/privado/); await chmod(file,0o600);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermisosConfig(env,identity));
 });
+test("removed applications leave no credentials in either internal API and never block active services", async t => {
+  const file = join(await tempDir(t, "inactive-application-"), "services");
+  const env = { OIKSYS_PERMISOS_SERVICES_FILE: file };
+  const inactive = { cita: { token_sha256: "a".repeat(64), apps: ["cita"], client_registry: "read", directorio: "read" } };
+  await writeFile(file, JSON.stringify(inactive), { mode: 0o600 });
+  assert.equal(await loadPermisosConfig(env, undefined), null);
+  assert.equal(await loadClientRegistryConfig(env, undefined), null);
+  await writeFile(file, JSON.stringify({ ...inactive, mcp: { token_sha256: "b".repeat(64), apps: ["crm", "cita"] } }));
+  const identity = { isInternalRequest: () => true };
+  const { services } = await loadPermisosConfig(env, identity);
+  assert.deepEqual([...services.keys()], ["mcp"]);
+  assert.deepEqual(services.get("mcp").apps, ["crm"]);
+  assert.deepEqual([...(await loadClientRegistryConfig(env, identity)).services.keys()], ["mcp"]);
+  assert.equal(await loadPermisosConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), null);
+});
+
 test("section filters preserve opaque cursor and restrict dates, identity and granularity",()=>{
   const read=(section,query)=>sectionParams(section,new URLSearchParams(query));
   assert.deepEqual(read("studio","mine=1&cursor_pending=.opaque%3Asigned"),{mine:"1",cursor_pending:".opaque:signed"});
@@ -79,14 +95,6 @@ test("Resultados accepts 180 inclusive days and rejects day 181 in either period
   assert.deepEqual(read(query),query);
   assert.throws(()=>read({...query,to:"2026-06-30"}),{status:400});
   assert.throws(()=>read({...query,compare_to:"2025-06-30"}),{status:400});
-});
-
-for(const section of ["studio-orientation","studio-ai"])test(`${section} uses Studio filters without cursors or user-supplied authority`,()=>{
-  const read=query=>sectionParams(section,new URLSearchParams(query));
-  assert.deepEqual(read(`project_ids=${OWNER}&assignee_ids=${OWNER}&kind=design&from=2026-10-01&to=2026-10-24`),{project_ids:OWNER,assignee_ids:OWNER,kind:"design",from:"2026-10-01",to:"2026-10-24"});
-  assert.deepEqual(read("mine=1&kind=video"),{mine:"1",kind:"video"});
-  for(const query of ["cursor_pending=opaque","cursor_to_review=opaque","cursor_performance=opaque","kind=unknown","kind=all&kind=video","workspace=other",`user_id=${OWNER}`,"view_as=admin",`mine=1&assignee_ids=${OWNER}`,`project_ids=${OWNER}&project_id=${OWNER}`,"from=2026-01-01&to=2026-07-01"])
-    assert.throws(()=>read(query),{status:400});
 });
 
 test("format approval flag defaults off and alone selects the additional scope",async t=>{
@@ -155,13 +163,10 @@ test('adopted enrollment resend flag defaults off and accepts only 0 or 1', asyn
   await assert.rejects(()=>loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'yes'}), /OIKSYS_BFF_ALTAS_RESEND/);
 });
 
-// The parallel entry of the new frame (#946): off unless the variable is exactly "1".
-test("OIKSYS_BFF_NEW_FRAME: off by default, only 0 or 1", async t => {
+test("an installation that still sets the two settings of the interface starts: they are not read any more", async t => {
   const { env } = await external(t);
-  assert.equal((await loadConfig(env)).newFrame, false);
-  assert.equal((await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "0" })).newFrame, false);
-  assert.equal((await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "1" })).newFrame, true);
-  for (const value of ["", "true", "false", "2", " 1", "01", "yes"]) await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: value }), /OIKSYS_BFF_NEW_FRAME/, JSON.stringify(value));
+  const config = await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "1", OIKSYS_BFF_FRAME_DEFAULT: "1" });
+  for (const name of ["newFrame", "frameDefault"]) assert.equal(name in config, false, name);
 });
 
 test('person cache TTL defaults off and requires a non-negative safe integer', async t => {

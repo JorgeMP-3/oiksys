@@ -1,4 +1,4 @@
-// The semantics of the frame's pages (oiksys-app #952, B4): what a screen reader gets from the built documents and
+// The semantics of the frame's pages (B4): what a screen reader gets from the built documents and
 // from the rail the frame fills. Headings, landmarks, titles and what is announced.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -21,7 +21,7 @@ async function pagesOf(dist) {
 
 test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un título propio «Página · marca»", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const pages = await pagesOf(dist);
   assert.deepEqual(Object.values(PAGES).filter((address) => !pages.some(([at]) => at === address)), [], "todas las de pages.js están");
   const titles = new Map();
@@ -53,7 +53,7 @@ test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un 
 
 test("los puntos de referencia del marco: la barra lateral, su navegación y la barra de arriba, cada uno con su nombre", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const html = await readFile(join(dist, "next/noticias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
   for (const chrome of [html, frame.rail + frame.top]) {
     assert.match(chrome, /<aside class="ok-rail" id="ok-rail" aria-label="Barra de OikSys">/);
@@ -82,7 +82,7 @@ test("los puntos de referencia del marco: la barra lateral, su navegación y la 
 
 test("el raíl que rellena shell.js: Ayuda nombra su lista, y el pie es una navegación con nombre solo si tiene enlaces", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const matrix = JSON.parse(await readFile(join(dist, "roles.json"), "utf8"));
   let run = 0;

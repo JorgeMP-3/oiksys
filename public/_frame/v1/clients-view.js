@@ -28,13 +28,19 @@ const simulated = (app) => because("simulated", t.simulated, t.simulatedAbout(ap
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const figures = (items) => html`<dl class="ok-figures">${items.map(([name, value, change = nothing]) => html`<div><dt>${name}</dt><dd>${valueOf(value)}${change}</dd></div>`)}</dl>`;
 
-function ads({ figures: own }) {
-  const spend = delta(own.change.spend);
-  return html`${figures([
+// One set of figures for each currency, never added, and the days without data of each one.
+const ads = ({ groups }) => groups.map(({ figures: own, missing }) => html`${groups.length > 1 ? html`<h4>${t.ads.group(own.currency)}</h4>` : nothing}${figures([
     [t.ads.leads, count(own.leads), changeOf(own.change.leads)],
-    [t.ads.spend, money(own.spend, own.currency), own.change.spend == null ? nothing : html`<span class="ok-change">${spend}</span>`],
+    [t.ads.spend, money(own.spend, own.currency), own.change.spend == null ? nothing : html`<span class="ok-change">${delta(own.change.spend)}</span>`],
     [t.ads.cpl, amount(own.cpl, own.currency), changeOf(own.change.cpl, true)],
-  ])}${own.otherGroups > 0 ? quiet(t.ads.otherGroups) : nothing}`;
+  ])}${missing ? quiet(t.ads.coverage(missing.days, missing.of)) : nothing}`);
+/** The adverts that are expensive or to be watched, with their figures, and how many there are of each kind. */
+function attention({ verdicts, ads: adverts, extra }) {
+  const said = (group) => t.attention.figures(money(group.spend, group.currency), group.cpl === null ? "—" : money(group.cpl, group.currency));
+  return html`${figures(verdicts.map(({ id, count: many }) => [t.attention.verdicts[id], count(many)]))}
+    ${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${one.name ?? t.attention.unnamed}</b>
+      <small><span ?data-late=${one.verdict === "bad"}>${t.attention.verdicts[one.verdict]}</span>${one.doubt ? html`<span>${t.attention.doubt}</span>` : nothing}${one.figures.filter((group) => group.spend !== null).map((group) => html`<span>${said(group)}</span>`)}</small></span></li>`)}</ul>`}
+    ${extra > 0 ? quiet(t.attention.more(extra)) : nothing}`;
 }
 function crm(answer, { costs }) {
   const cost = costs(answer), names = [t.crm.source, t.crm.leads, t.crm.appointments, t.crm.sales, ...(cost ? [t.crm.cpl, t.crm.cpa, t.crm.cps] : [])];
@@ -47,7 +53,7 @@ function crm(answer, { costs }) {
 const pieces = (name, part) => (!part ? nothing : html`<div><h4>${name}</h4>${!part.items.length ? quiet(t.studio.none) : html`<ul>${part.items.map((item) => html`<li>${item.href ? html`<a href=${item.href} target="_blank" rel="noopener">${item.name}${icon("out")}</a>` : item.name}</li>`)}${part.extra > 0 ? html`<li class="ok-quiet">${t.studio.more(part.extra)}</li>` : nothing}</ul>`}</div>`);
 // What each application says of a client, once it has answered.
 const BLOCKS = {
-  ads, crm,
+  ads, attention, crm,
   plan: (answer) => figures([[t.plan.pieces, count(answer.pieces)], [t.plan.published, count(answer.published)], [t.plan.alerts, count(answer.alerts)]]),
   studio: (answer) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review)}${pieces(t.studio.pending, answer.pending)}</div>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
@@ -126,9 +132,9 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   function blockOf(block, one) {
     const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:"), kind = answer?.kind ?? "loading";
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
-    if (["omit", "ended", "link"].includes(kind) || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
+    if (["omit", "ended", "link"].includes(kind) || (one.directoryOnly && id !== "todos") || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
-    const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), name = id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
+    const href = block.href && (["ads", "attention", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), name = id === "attention" ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient)}`
       : kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
@@ -141,16 +147,17 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     </section>`;
   }
   function page(one) {
-    const state = clients.state(), close = () => clients.open(null);
+    const state = clients.state(), close = () => clients.open(null), apps = !one.directoryOnly;
+    const copy = () => navigator.clipboard.writeText(one.id).then(() => clients.tell("reference", one.id), () => clients.tell("notCopied", one.id));
     return html`<article class="ok-panel is-client" aria-labelledby="ok-client-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT)$/.test(event.target.tagName)) close(); }}>
       <header class="ok-client-top">
         <h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${one.name}</h2>
-        ${manages ? menu({ title: T.more, items: ["rename", "archive"].map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } }) : nothing}
+        ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "reference", label: t.reference, run: copy }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
         <span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>
       </header>
-      ${has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></label></p>` : nothing}
+      ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></label></p>` : nothing}
       <div class="ok-blocks">${repeat(blocks, (block) => block.id, (block) => blockOf(block, one))}</div>
-      ${has("studio", "plan", "webs") && !one.plane ? quiet(data.notes?.includes("connect_plane") ? t.link : t.noPlane) : nothing}
+      ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? quiet(data.notes?.includes("connect_plane") ? t.link : t.noPlane) : nothing}
     </article>`;
   }
 

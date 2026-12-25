@@ -9,7 +9,7 @@ import { sender } from "./work-actions.js";
 import { mountClients } from "./clients-view.js";
 
 startFrame();
-const may = (what) => (data.can ?? []).includes(what), blocks = data.blocks ?? [], has = (id) => blocks.some((block) => block.id === id);
+const may = (what) => (data.can ?? []).includes(what), blocks = (data.blocks ?? []).flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
 const reads = clientReads({ read, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });

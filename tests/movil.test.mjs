@@ -1,4 +1,4 @@
-// PWA and the view /movil/ (#144): manifest by name, CSP and what the service worker keeps and does not keep.
+// The application installed on a phone: its manifest, the CSP and what the service worker keeps and does not keep.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -7,31 +7,26 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import vm from "node:vm";
 import { createPortalServer } from "../src/serve.mjs";
-import { buildAll } from "../test-support/build.mjs";
+import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const dist = await tempDir(test, "movil-");
-await buildAll(dist, { basePath: "/" });
+await build(dist);
 
-test("el manifiesto lleva el nombre de cada salida, entra en /movil/ y sus iconos existen", async () => {
-  for (const [folder, name] of [["oiksys", "OikSys"], ["nexo", "Nexo"]]) {
-    const root = join(dist, folder), manifest = JSON.parse(await readFile(join(root, "manifest.webmanifest"), "utf8"));
-    assert.equal(manifest.short_name, name);
-    assert.equal(manifest.name, `Empresa Ejemplo ${name}`);
-    assert.equal(manifest.display, "standalone");
-    assert.equal(new URL(manifest.start_url, "https://oiksys.example/manifest.webmanifest").pathname, "/movil/");
-    assert.ok(manifest.icons.some(i => i.purpose === "maskable" && i.sizes === "512x512"));
-    for (const icon of manifest.icons) assert.ok(existsSync(join(root, icon.src)), icon.src);
-    const movil = await readFile(join(root, "movil/index.html"), "utf8");
-    assert.match(movil, /<link rel="manifest" href="\/manifest\.webmanifest">/);
-    assert.match(movil, /src="\/movil\.js\?v=[0-9a-f]{16}"/);
-    assert.match(await readFile(join(root, "guias/index.html"), "utf8"), /href="\/guias\/movil\/"/);
-    assert.match(await readFile(join(root, "guias/movil/index.html"), "utf8"), new RegExp(`Instala ${name} <em>en tu móvil</em>`));
-  }
+test("the manifest carries the name of the product, opens at /movil/ and its icons are there", async () => {
+  const manifest = JSON.parse(await readFile(join(dist, "manifest.webmanifest"), "utf8"));
+  assert.equal(manifest.short_name, "OikSys");
+  assert.equal(manifest.name, "Empresa Ejemplo OikSys");
+  assert.equal(manifest.display, "standalone");
+  // The address of the phones that already have it: the server leads it to Inicio (tests/frame-pages.test.mjs).
+  assert.equal(new URL(manifest.start_url, "https://oiksys.example/manifest.webmanifest").pathname, "/movil/");
+  assert.ok(manifest.icons.some(i => i.purpose === "maskable" && i.sizes === "512x512"));
+  for (const icon of manifest.icons) assert.ok(existsSync(join(dist, icon.src)), icon.src);
+  for (const page of ["next/index.html", "next/guias/movil/index.html"]) assert.match(await readFile(join(dist, page), "utf8"), /<link rel="manifest" href="\/manifest\.webmanifest">/, page);
 });
 
 test("la CSP admite el worker y el manifiesto del propio origen", async t => {
-  const server = createPortalServer({ dist: join(dist, "oiksys") });
+  const server = createPortalServer({ dist });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(() => new Promise(resolve => server.close(resolve)));
   const origin = `http://127.0.0.1:${server.address().port}`;

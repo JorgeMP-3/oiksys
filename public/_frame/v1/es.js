@@ -10,8 +10,6 @@ export default {
     activeClient: "Cliente activo", reference: "Referencia del cliente",
     directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
     guestSetting: "Si las personas invitadas pueden entrar. Con «no», ven «Tu acceso no está activo».",
-    guest: "Acceso de invitado", guestText: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta.",
-    closed: "Tu acceso no está activo", closedText: "Pide a quien administra que revise tu acceso.",
     admin: "Administración", adminHelp: "Personas, roles, permisos y ajustes del equipo.",
     adminTabs: "Secciones de administración",
   },
@@ -37,6 +35,9 @@ export default {
     // Clients are switched off in Administración.
     closed: { title: "Acceso no activo",
       text: "Tu acceso a {marca} no está activo ahora. Si lo necesitas, pídeselo a tu contacto en {company}. Tu cuenta de Plane sigue igual." },
+    // In a company without Plane there are no projects to show: the account, and whom to ask.
+    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta." },
+    aloneClosed: { title: "Tu acceso no está activo", text: "Pide a quien administra que revise tu acceso." },
   },
   agentNotices: {
     title: "Avisos de tus agentes", empty: "No tienes avisos de tus agentes.", open: "Abrir",
@@ -47,6 +48,13 @@ export default {
     heading: "Esta página no existe",
     text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio y entra desde el menú."],
     home: "Ir a Inicio",
+  },
+  // A page of the portal, and not of a module, that the person's permissions do not reach.
+  noAccess: {
+    title: "Sin acceso · {marca}",
+    heading: "No tienes permiso para entrar aquí",
+    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
+    home: "Volver a Inicio",
   },
   menuGuide: (groups, count, modules, size, admin) => ({
     grouping: count ? groups + (count === 1 ? " agrupa sus aplicaciones. " : " agrupan sus aplicaciones. ") : "",
@@ -62,8 +70,8 @@ export default {
     lede: "{marca} estrena menú y un {home} nuevo. Todo lo que usabas sigue ahí: aquí tienes qué cambia y dónde está ahora cada cosa.",
     card: "Qué cambia y dónde está ahora cada cosa.",
     changesTitle: "Qué cambia",
-    // A third element says when the row is true: "search" (the session has the search box), "views" (Views are on),
-    // "old" (today's shell is still beside the frame). Such a row comes hidden and shell.js shows it (data-ok-if).
+    // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
+    // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
       ["El menú va por áreas de trabajo", "{grouping}Arriba quedan {top}{footer}. Si tienes herramientas del equipo, salen en «{tools}». En {help} tienes las fichas de cada aplicación, las guías y las noticias."],
       ["{home} es tu panel", "De arriba abajo: los avisos de lo que espera, accesos rápidos a lo primero de tu menú, lo que te toca hoy, tus notificaciones, el trabajo abierto de tu organización, cómo van tus clientes en los últimos 30 días y lo que ha entrado por correo y WhatsApp y está por clasificar."],
@@ -78,13 +86,14 @@ export default {
     profile: [
       ["{role}", "Propones tu rol y tu departamento, y lo confirma quien administra {marca}. No cambia tus permisos de Plane."],
       ["{permissions}", "Lo que puedes ver, editar y borrar en cada aplicación, y tus herramientas."],
+      ["{whoSees}", "Las secciones que tiene cada rol en el reparto de {marca}, para consultarlo."],
       ["{look}", "El tema y el modo claro u oscuro. Se guarda en este navegador."],
       ["{apps}", "Lo que cada aplicación te deja elegir en su propia página, como el correo de Anuncios."],
       ["{views}", "Ordenas tu menú y eliges qué ves en {home}. No da ni quita acceso: lo que puedes ver sigue en su área.", "views"],
       ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta, los plugins de tu rol y, si lo tienes disponible, el acceso al agente de WhatsApp."],
       ["{viewAs}", "Si administras, el menú que tiene cada rol."],
-      ["{prefs}", "Solo mientras conviven las dos interfaces: un botón que abre tus preferencias de antes.", "old"],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
+      ["{stored}", "Lo que tienes guardado, y cómo borrarlo."],
       ["{session}", "El botón «{logout}»."],
     ],
     whereTitle: "Dónde está cada cosa",
@@ -174,17 +183,24 @@ export default {
   standIn: {
     home: "Volver a Inicio",
     unavailable: {
+      title: "{name} no disponible · {marca}",
       heading: "{name} no está disponible ahora",
       text: ["No responde o se está actualizando. El resto de {marca} sigue funcionando con normalidad.", "Suele volver en unos minutos."],
       issues: ["Si sigue igual, ", "avísalo en Incidencias", "."],
       retry: "Reintentar",
     },
     denied: {
+      title: "Sin acceso a {name} · {marca}",
       heading: "No tienes permiso para entrar en {name}",
-      generic: "No tienes permiso para entrar aquí",
-      text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
+      text: "Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú.",
       // In the place of `text` once the names of who administers are known ({who}: `admins`).
       named: "Pídeselo a {who} y vuelve a entrar desde el menú.",
+    },
+    // For a guest, who has no menu and is not told who administers.
+    guest: {
+      heading: "{name} es solo para el equipo",
+      text: "Si crees que deberías verla, pídeselo a quien administra {marca}.",
+      home: "Ir a Inicio",
     },
   },
   // The people who administer, named: «Ana», «Ana o Luis», «Ana, Luis o Marta», and with more than three the
@@ -231,14 +247,13 @@ export default {
     themes: { oiksys: "{marca}", company: "{company}" },
     mode: "Modo",
     modes: { light: "Claro", dark: "Oscuro" },
-    preview: "Vista previa del marco nuevo.",
-    back: "Volver al de siempre",
     noSession: "Tu sesión ha terminado.",
     again: "Entrar de nuevo",
     down: ["{marca} no responde ahora", "No hemos podido comprobar tu sesión. Sigues dentro: suele volver en unos minutos."],
     menuDown: "El menú no ha cargado.",
+    // Beside the entry of a module that does not answer.
+    entryDown: "No disponible",
     retry: "Reintentar",
-    oldHome: "Ir al Inicio de siempre",
     logoutFailed: "No se pudo salir. Reintenta",
     // The button of a long list (fold.js): it shows the rest of what the page already has.
     rest: (n) => `Ver ${n} más`,
@@ -337,7 +352,7 @@ export default {
     sheet: "Ficha completa",
     yours: "Ver las tuyas",
   },
-  // The sheet of one application (/next/apps/<id>/): the headings of today's sheet. «Cómo se entra» and «Con qué se
+  // The sheet of one application (/next/apps/<id>/): the headings of its parts. «Cómo se entra» and «Con qué se
   // conecta» are apps.steps and apps.connects; the facts of «Cómo se conecta» are connections.data and how.
   sheets: {
     what: "Qué es",
@@ -527,7 +542,7 @@ export default {
     lede: "Las webs en preparación: sus versiones, la vista previa y la decisión de cada una.",
   },
   // Incidencias: ask for something in a project and follow what was shared with you; who administers decides who
-  // may create and who may read. The texts of today's page (/incidencias/).
+  // may create and who may read. 
   issues: {
     pageTitle: "Incidencias · {marca}",
     title: "Incidencias",
@@ -631,9 +646,6 @@ export default {
     lede: "Cómo quieres ver {marca}.",
     look: "Aspecto",
     lookHint: "Se guarda en este navegador y se aplica al momento.",
-    prefs: "Preferencias",
-    prefsText: "Tus aplicaciones y tu vista de Inicio siguen, por ahora, en la página de siempre.",
-    prefsOpen: "Abrir mis preferencias",
     // Only for who signs in with an account of {marca} (session.login_propio), at the installation's own sign-in.
     secondFactor: { title: "Segundo factor", text: "Una app de códigos en el móvil o una llave de acceso, además de tu contraseña.", open: "Añadir o quitar" },
     // The links are those of the role matrix (content/roles.json, «preferences»).
@@ -750,12 +762,37 @@ export default {
     down: "Tus permisos no se han podido leer.",
     tools: { title: "Tus herramientas", none: "Todavía no tienes herramientas: te las da quien administra {marca}, desde Administración → Permisos.", down: "Tus herramientas no se han podido leer." },
   },
-  // Mi perfil → Mi agente: the connector guides that exist today and the person's access to the WhatsApp agent.
+  // Mi perfil → Quién ve qué: the sections of each role in the installation's matrix, to read and nothing else.
+  whoSees: {
+    title: "Quién ve qué",
+    text: "Las secciones que tiene cada rol en el reparto de {marca}. Quien administra puede haber cambiado alguna después. Un cliente no está en la tabla: solo ve su propia página.",
+    plane: "Dentro de cada sección, los proyectos los decide Plane.",
+    open: "Ver los roles",
+    role: "Rol",
+    levels: { full: "Sí", partial: "En parte", none: "No" },
+  },
+  // Mi perfil → Lo que {marca} guarda de tu perfil: the stored profile (GET and DELETE /api/profile), whole.
+  stored: {
+    title: "Lo que {marca} guarda de tu perfil",
+    text: "Tu propuesta de rol y lo que elegiste en la interfaz anterior. Si lo borras, no cambian tu rol confirmado, tus permisos ni tus vistas.",
+    rows: { role: "Rol que propones", department: "Departamento", theme: "Modo", background: "Color del fondo", apps: "Aplicaciones que usas", interests: "Lo que te interesa", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" },
+    none: "Sin elegir",
+    ownOrder: "En el orden de siempre",
+    nothing: "No hay nada guardado.",
+    unread: "No se ha podido leer lo que hay guardado.",
+    remove: "Borrar lo guardado",
+    ask: "¿Borrar lo guardado de tu perfil? También se borra tu propuesta de rol, y no se puede deshacer.",
+    confirm: "Sí, borrar",
+    cancel: "Cancelar",
+    removed: "Borrado: ya no hay nada guardado de tu perfil.",
+    failed: "No se ha podido borrar. Inténtalo de nuevo.",
+  },
+  // Mi perfil → Mi agente: the connector guides and the person's access to the WhatsApp agent.
   agent: {
     title: "Mi agente",
     connect: "Conecta tu asistente",
     connectText: "Tu Claude o tu ChatGPT entra con tu cuenta: ve y hace lo que tú puedes ver y hacer, nada más.",
-    // Each guide by the address of today's page; profilePage sends it to the frame's (pages.js) when it is ported.
+    // Each guide by its usual address; profilePage links the page it leads to (pages.js).
     guides: [
       ["/conectar/", "Por dónde empezar", "Los tres conectores: cada uno se añade una vez, con tu cuenta, y tú eliges qué puede hacer."],
       ["/conectar/plane/", "MCP de {marca}", "Tu asistente trabaja en Plane con tu cuenta y solo con los permisos que tú apruebes."],
@@ -799,7 +836,7 @@ export default {
       area: "Estudio",
       title: "Piezas",
       lede: "El camino de cada pieza, en orden: por hacer, en curso, en revisión y aprobada. Cada pieza se abre en Plane.",
-      // The columns of the flow (#1236), in order: [heading, what is in it].
+      // The columns of the flow, in order: [heading, what is in it].
       columns: {
         todo: ["Por hacer", "En briefing, a falta de información o listas para diseñar."],
         doing: ["En curso", "En producción o con algo que necesita atención."],
@@ -883,8 +920,8 @@ export default {
   },
   // Clientes (/next/clientes/): the list of the person's clients and the page of one (?cliente=cl_…). Each block of a
   // client's page is said by its own source: [title, the source and the period it covers].
-  // Herramientas, the gallery (#1240): the team tools the person may use, and how to make one.
-  // Bandeja (/next/bandeja/, #1237): what is waiting for the person. The words of each source are Inicio's
+  // Herramientas, the gallery: the team tools the person may use, and how to make one.
+  // Bandeja (/next/bandeja/): what is waiting for the person. The words of each source are Inicio's
   // (inicio.inbox, inicio.notifications, inicio.notices, agentNotices); these are the page's own.
   tray: {
     pageTitle: "Bandeja · {marca}",
@@ -1008,7 +1045,15 @@ export default {
     noPlane: "Este cliente no tiene un proyecto de Plane en el que estés: aquí no salen su plan ni sus piezas.",
     ads: { title: "Anuncios", source: "Según Anuncios, frente al periodo anterior equivalente", open: "Abrir en Anuncios",
       spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en anuncios en este periodo.", down: "Anuncios no responde ahora.",
-      otherGroups: "Hay cifras en otra moneda o forma de contar que no entran aquí: míralas en Anuncios." },
+      // One block of figures per currency, when there are several.
+      group: (currency) => `Gasto en ${currency}`,
+      coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
+    // The verdict of Jev on each advert, in the words Anuncios uses.
+    attention: { title: "Lo que pide una mirada", source: "Según Jev, en Anuncios", open: "Ver sus anuncios",
+      verdicts: { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin lectura de Jev" }, doubt: "Jev duda",
+      figures: (spend, cpl) => `${spend} de gasto · ${cpl} por lead`, unnamed: "Anuncio sin nombre",
+      none: "Ningún anuncio caro ni por vigilar en este periodo.", empty: "Ningún anuncio en entrega en este periodo.",
+      more: (n) => (n === 1 ? "Y 1 más en Anuncios." : `Y ${n} más en Anuncios.`) },
     crm: { title: "Resultados del CRM", source: "Según el CRM, leído por Anuncios", open: "Abrir en Anuncios",
       tableName: "Resultados del CRM por fuente", cols: { source: "Fuente", leads: "Leads", appointments: "Citas", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por cita", cps: "Coste por venta" },
       unnamed: "Fuente sin nombre", incomplete: "datos incompletos", noValue: "Sin dato",
@@ -1025,10 +1070,10 @@ export default {
       newTab: "(se abre en Plane)" },
   },
   inicio: {
-    // The line of the first days of the new interface: [the sentence] [the link to the written guide] [the button
+    // The line of the first days of the interface: [the sentence] [the link to the written guide] [the button
     // that closes it for good].
     newInterface: { text: "{marca} estrena interfaz.", link: "Mira qué cambia y dónde está ahora cada cosa", close: "Entendido" },
-    // «Tus aplicaciones» (#1441): each application the person signs in to with their {marca} account.
+    // «Tus aplicaciones»: each application the person signs in to with their {marca} account.
     apps: { title: "Tus aplicaciones", text: "Entras con tu cuenta de {marca}, sin otra contraseña",
       connected: "Conectada", pending: "Sin conectar", connect: "Conectar", connectNamed: (name) => `Conectar ${name}`,
       connectText: "Pulsa «Conectar» una vez: entras con tu cuenta de {marca} y vuelves aquí.",

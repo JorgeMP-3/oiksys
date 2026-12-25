@@ -3,8 +3,6 @@
   "issuesEnabled": false,
   "installation": {
     "name": "Taller Veta",
-    "logo": "/brand/company/logo.svg",
-    "theme": "oiksys",
     "origin": "https://taller.example",
     "login": "https://cuentas.taller.example"
   },

@@ -1,6 +1,7 @@
 import { MATRIX } from "./installation-roles.mjs";
 import { open } from "node:fs/promises";
-import { constants } from "node:fs";
+import { constants, existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, loginScope } from "./oauth-client.mjs";
 import { UUID } from "./roles.mjs";
@@ -13,13 +14,9 @@ import { PuertaAltas } from "./auth-oidc/puerta-altas.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
 
-// The new frame at /next/ (#946): off, the route does not exist. The switch (#952) makes the canonical addresses
-// lead to it, and only counts with the frame on: any other combination is "off".
-export function frameSettings(env) {
-  for (const name of ["OIKSYS_BFF_NEW_FRAME", "OIKSYS_BFF_FRAME_DEFAULT"]) if (![undefined, "0", "1"].includes(env[name])) throw new Error("Invalid " + name);
-  const newFrame = env.OIKSYS_BFF_NEW_FRAME === "1";
-  return { newFrame, frameDefault: newFrame && env.OIKSYS_BFF_FRAME_DEFAULT === "1" };
-}
+// The built portal. A setting that names the folder above it, as when there was one output for each name, still works.
+const builtPortal = (dir = fileURLToPath(new URL("../dist/", import.meta.url))) =>
+  existsSync(join(dir, "oiksys")) ? join(dir, "oiksys") : dir;
 
 export async function privateFile(path) {
   if (!path) throw new Error("Falta archivo externo requerido");
@@ -30,17 +27,31 @@ export async function privateFile(path) {
     return { data: await file.readFile(), identity: `${info.dev}:${info.ino}` };
   } finally { await file.close(); }
 }
-// Service credentials to read the registry of clients (oiksys.client-registry.v1, #261): the same file as
-// oiksys.permisos.v1 (#255). With no file, the reading for services does not exist; it needs the peer «proxy» of the
+// Service credentials to read the registry of clients (oiksys.client-registry.v1): the same file as
+// oiksys.permisos.v1. With no file, the reading for services does not exist; it needs the peer «proxy» of the
 // identity.
-export async function loadClientRegistryConfig(env = process.env, identity, others = []) {
-  if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return null;
-  if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
+async function serviceConfig(env, identity, others) {
+  const off = { permisos: null, clientRegistry: null };
+  if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return off;
   const file = await privateFile(env.OIKSYS_PERMISOS_SERVICES_FILE);
   if (others.includes(file.identity)) throw new Error("Los externos no pueden compartir inode");
-  return { services: parseRegistryServices(file.data.toString("utf8")) };
+  const source = file.data.toString("utf8");
+  const services = parseServices(source);
+  if (!services.size) return off;
+  if (!identity) {
+    // Removing the last native audience also removes the authenticated proxy peer.
+    if (!env.OIKSYS_IDENTITY_KEY_FILE) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
+    console.error("Ignoring OIKSYS_PERMISOS_SERVICES_FILE because no identity audience is active");
+    return off;
+  }
+  const registry = parseRegistryServices(source);
+  for (const name of registry.keys()) if (!services.has(name)) registry.delete(name);
+  return { permisos: { services }, clientRegistry: { services: registry } };
 }
-// Notices of Eventos in Inicio (oiksys.eventos.v1, #672): only with OIKSYS_BFF_EVENTOS=1, which requires the identity
+export async function loadClientRegistryConfig(env = process.env, identity, others = []) {
+  return (await serviceConfig(env, identity, others)).clientRegistry;
+}
+// Notices of Eventos in Inicio (oiksys.eventos.v1): only with OIKSYS_BFF_EVENTOS=1, which requires the identity
 // of the modules (the peer «proxy») and the private file with the secrets of the BFF's subscriptions, apart from the
 // rest. Off (0 or undefined), null: the path that receives and that of Inicio give 404 and no file is read.
 export async function loadEventosConfig(env = process.env, identity, others = []) {
@@ -74,7 +85,7 @@ export async function loadDatabaseConfig(env = process.env) {
   if (!password) throw new Error("Contraseña de Postgres vacía");
   return { host, port, database, user, password };
 }
-// Own login (#153): off if there is no client secret. The issuer comes from the installation (src/installation.mjs)
+// Own login: off if there is no client secret. The issuer comes from the installation (src/installation.mjs)
 // and, like the internal origin, can be set from the environment; the callback cannot, because the BFF only serves its
 // own origin. NEXO_OIDC_ENTRADA: with the own login loaded, «1» opens the sign-in (button and /auth/oidc/*); without
 // it, or with «0», the sign-in stays closed and only the administration of links goes on (/api/admin/identities).
@@ -89,16 +100,12 @@ export async function loadOidcConfig(env = process.env, others = []) {
   return { entrada: env.NEXO_OIDC_ENTRADA === "1", client: new OidcClient({ secret: file.data.toString("utf8").trim(),
     issuer: env.NEXO_OIDC_ISSUER ?? OIDC_ISSUER, internalOrigin: env.NEXO_OIDC_INTERNAL_ORIGIN ?? OIDC_INTERNAL_ORIGIN }) };
 }
-// Credentials of the services that ask oiksys.permisos.v1 (#255): with no file, the API for services does not exist. It
+// Credentials of the services that ask oiksys.permisos.v1: with no file, the API for services does not exist. It
 // needs the identity of the modules, which gives the peer «proxy».
 export async function loadPermisosConfig(env = process.env, identity, others = []) {
-  if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return null;
-  if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
-  const file = await privateFile(env.OIKSYS_PERMISOS_SERVICES_FILE);
-  if (others.includes(file.identity)) throw new Error("Los externos no pueden compartir inode");
-  return { services: parseServices(file.data.toString("utf8")) };
+  return (await serviceConfig(env, identity, others)).permisos;
 }
-// Link of the login with Plane (oidc-link.v1, #506): off without the token. It needs the own login (the subject comes
+// Link of the login with Plane (oidc-link.v1): off without the token. It needs the own login (the subject comes
 // from it) and the CA of Equipo's TLS channel. The token is checked at the start and read again on each request.
 export async function loadPlaneLinkConfig(env = process.env, { oidc, workspace } = {}, others = []) {
   const vars = ["OIKSYS_BFF_PLANE_LINK_TOKEN_FILE", "OIKSYS_BFF_PLANE_LINK_CA_FILE", "OIKSYS_BFF_PLANE_LINK_URL", "OIKSYS_BFF_PLANE_LINK_ISSUER"];
@@ -175,10 +182,9 @@ export async function loadConfig(env = process.env) {
   const planeAutolink = env.OIKSYS_BFF_PLANE_AUTOLINK === "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_BUSCADOR)) throw new Error("Invalid OIKSYS_BFF_BUSCADOR");
   const buscador = env.OIKSYS_BFF_BUSCADOR !== "0";
-  const { newFrame, frameDefault } = SERVICES.plane ? frameSettings(env) : { newFrame: true, frameDefault: true };
   if (!SERVICES.plane && (planeAutolink || formatApprovalsEnabled || env.OIKSYS_BFF_PLANE_LINK_URL || env.OIKSYS_BFF_PLANE_LINK_TOKEN_FILE))
     throw new Error("Plane integrations require installation.plane");
-  // Person-defined views (oiksys-views.v1, #981). Off: /api/views/v1 does not exist and the frame uses its built-in view.
+  // Person-defined views (oiksys-views.v1). Off: /api/views/v1 does not exist and the frame uses its built-in view.
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_VIEWS)) throw new Error("Invalid OIKSYS_BFF_VIEWS");
   const views = env.OIKSYS_BFF_VIEWS !== "0";
   for (const [name, expected] of Object.entries({ NEXO_PUBLIC_ORIGIN: PUBLIC_ORIGIN, NEXO_OAUTH_PUBLIC_ORIGIN: ISSUER,
@@ -219,8 +225,7 @@ export async function loadConfig(env = process.env) {
       throw new Error("Los externos no pueden compartir inode");
     puertaAltas = new PuertaAltas({ token: file.data.toString("utf8").trim(), origin: env.OIKSYS_BFF_IAM_ORIGIN });
   }
-  const clientRegistry = await loadClientRegistryConfig(env, identity, loaded.map(file => file.identity));
-  const permisos = await loadPermisosConfig(env, identity, loaded.map(file => file.identity));
+  const { clientRegistry, permisos } = await serviceConfig(env, identity, loaded.map(file => file.identity));
   const planeLink = await loadPlaneLinkConfig(env, { oidc, workspace }, loaded.map(file => file.identity));
   const mcpConsentBinding = await loadMcpConsentBindingConfig(env, { identity, permisos, planeLink, oidc });
   const whatsappBinding = await loadWhatsAppBindingConfig(env, { identity, others: loaded.map(file => file.identity) });
@@ -235,8 +240,8 @@ export async function loadConfig(env = process.env) {
   const herramientas = loadHerramientasConfig(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('OIKSYS_BFF_TOKEN_PERSONAL inválido');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, newFrame, frameDefault, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
+  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.NEXO_SLOT ?? null, version: env.NEXO_VERSION ?? null,
-    dist: env.NEXO_DIST_DIR ?? fileURLToPath(new URL("../dist/", import.meta.url)),
+    dist: builtPortal(env.NEXO_DIST_DIR),
     matrix: MATRIX };
 }

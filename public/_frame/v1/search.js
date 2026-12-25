@@ -15,30 +15,37 @@ const t = T.search;
  * @param {Element} box  the [data-ok-search] element
  * @param {{ ended?: () => void, from?: Element | null, menu?: Promise<object>, groups?: object }} [o]  ended: what the
  *   frame does when the BFF answers 401; from: where the focus was before it came to the box, to give it back on
- *   Escape; menu: this person's menu, once known (menuReady of shell.js); groups: the titles of the menu's groups.
+ *   Escape; menu: this person's menu, once known (menuReady of shell.js); groups: the titles of the menu's groups;
+ *   sheets: false where the installation has no sheets nor guides, so none of them is found.
  */
-export function startSearch(box, { ended, from = null, menu = null, groups = {} } = {}) {
+export function startSearch(box, { ended, from = null, menu = null, groups = {}, sheets = true } = {}) {
   const part = (name) => box.querySelector(`[data-ok-search-${name}]`);
   const input = part("input"), panel = part("panel"), note = part("note"), list = part("list"), opener = part("open");
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
   // flight: the request in the air; shown: the query the BFF's results on screen answer (null: none, they were
   // kept from an older query or could not be asked).
-  // here: the pages found for what the box holds, always the first options; there: the BFF's groups on screen.
-  let timer = 0, flight = null, options = [], active = -1, shown = null, here = [], there = [];
+  // here: the pages found for what the box holds, always the first options; there: the BFF's groups on screen, and
+  // answered: its last answer whole, before the pages took out what they already show (null: none on screen).
+  let timer = 0, flight = null, options = [], active = -1, shown = null, here = [], there = [], answered = null;
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known the box finds the sheets and the guides; with it, also what this person's menu has.
-  let known = null, videos = null, pages = pagesOf(null, PAGES, t, groups);
-  // Whoever types fast has written before the pages are known: what they bring is looked up again for that text.
-  const refresh = () => {
-    pages = pagesOf(known, PAGES, t, groups, videos);
+  const addresses = sheets ? PAGES : { perfil: PAGES.perfil };
+  let known = null, guides = null, pages = pagesOf(null, addresses, t, groups);
+  // The person may have typed before the menu or the titles arrived: what the box holds is looked up again with them.
+  // The result in hand stays in hand, and the line only counts again when it was counting this same text.
+  function refresh() {
+    pages = pagesOf(known, addresses, t, groups, guides);
     const query = queryOf(input.value), found = pagesFor(pages, query);
-    if (panel.hidden || !query || found.map((page) => page.url).join() === here.map((page) => page.url).join()) return;
+    if (found.length === here.length && found.every((page, i) => page.url === here[i].url)) return;
+    const inHand = options[active]?.getAttribute("href"), counts = answered && shown === query && !waiting();
     here = found;
-    paint(there);
-  };
+    if (counts) showAnswer();
+    else { paint(there); if (here.length && waiting()) say(t.searching, true); }
+    if (inHand) mark(options.findIndex((option) => option.getAttribute("href") === inHand));
+  }
   menu?.then((mine) => { known = mine; refresh(); }, () => {});
-  // The titles of the videos of Guías, once per page and only when the person comes to the box; without them, the rest.
-  read("/guias/videos.json").then((list) => { videos = list; refresh(); }, () => {});
+  // The titles of Guías, once per page and only when the person comes to the box; without them, the rest.
+  if (sheets) read("/guias/titles.json").then((list) => { guides = list; refresh(); }, () => {});
 
   function mark(index) {
     options[active]?.setAttribute("aria-selected", "false");
@@ -68,6 +75,12 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {} 
       }));
     }));
     mark(-1);
+  }
+  // What the BFF answered, under the pages and without repeating them, and the line that counts it all.
+  function showAnswer() {
+    const found = withoutPages(answered, here), line = noteOf(found, t);
+    paint(found.groups);
+    say(line.text, line.quiet);
   }
   function settle() {
     clearTimeout(timer);
@@ -116,15 +129,14 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {} 
         return say(t.busy);
       }
       if (!response.ok) throw new Error("http_" + response.status);
-      const found = withoutPages(resultsOf(await response.json(), { clients: PAGES.clients }), here);
+      const found = resultsOf(await response.json(), { clients: PAGES.clients });
       if (flight !== mine) return;
       shown = query;
-      paint(found.groups);
-      const line = noteOf(found, t);
-      say(line.text, line.quiet);
+      answered = found;
+      showAnswer();
     } catch {
       if (flight !== mine) return;
-      shown = null;
+      shown = answered = null;
       paint();
       say(t.failed);
     } finally {
@@ -139,7 +151,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {} 
     open();
     const query = queryOf(input.value);
     here = pagesFor(pages, query);
-    if (!query) { shown = ""; paint(); return say(t.short); }
+    if (!query) { shown = ""; answered = null; paint(); return say(t.short); }
     // The pages found are shown at once, above what the BFF had answered, which stays while the new answer
     // comes. None is in hand.
     paint(there);

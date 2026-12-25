@@ -1,7 +1,7 @@
 // OikSys frame v1 · the two feeds of Inicio: the person's notifications in Plane (GET /api/sections/notifications,
 // nexo-notificaciones.v1) and what waits to be classified: the Reception module (GET /api/reception/v1/summary,
 // oiksys.reception.summary.v1) or, where it is not deployed yet, Plane's intake (GET /api/sections/inbox,
-// nexo-recepcion.v1). Same rules as today's Inicio (notifications() and loadInbox() in /shell.js). No DOM here.
+// nexo-recepcion.v1). No DOM here.
 import { dayGroup, displayDate, displayRelativeDate } from "../../display-dates.js";
 
 /**

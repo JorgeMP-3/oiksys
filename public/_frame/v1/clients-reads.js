@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Clientes asks each application for, and the shape in which it is drawn. Every read is one that
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
-import { adsBlockOf, adsDatesOf, adsOf, clientWebsOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf } from "./clients-model.js";
+import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf } from "./clients-model.js";
 import { todoRows } from "./home-model.js";
 import T from "./es-work.js";
 
@@ -52,6 +52,11 @@ export function clientReads({ read, link, session = null }) {
     ads: { periodic: true, read: async (client, period) => {
       const totals = await read(`${ADS}/clients/${id(client)}/totals?${period.query}`), dates = adsDatesOf(totals);
       return { ...adsBlockOf(totals), totals, dates: dates && periodOf(dates.from, dates.to) };
+    } },
+    // Which adverts of the client ask for a look, as Jev reads them.
+    attention: { periodic: true, read: async (client, period) => {
+      const body = await read(`${ADS}/clients/${id(client)}/ads?${period.query}&order=attention&limit=${ADS_SHOWN}`), dates = commonPeriodOf(body);
+      return { ...attentionOf(body), dates: dates && periodOf(dates.from, dates.to) };
     } },
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
     studio: { plane: true, bff: true, read: async (client) => studioBlockOf(await read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), link, T.clients.untitled) },

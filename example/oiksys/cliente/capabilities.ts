@@ -183,24 +183,16 @@ export interface Respuestas {
 };
   "bff.my-permissions": {
   schema_version: "oiksys.bff-my-permissions.v1";
-  apps: ({
-    id: "plane" | "anuncios" | "crm" | "tableros" | "mcp" | "reception";
+  apps: {
+    id: string;
     per_client: boolean;
-    actions: {
-      leer: {
-        all: boolean;
-        clients: string[];
-      };
-      editar: {
-        all: boolean;
-        clients: string[];
-      };
-      borrar: {
-        all: boolean;
-        clients: string[];
-      };
-    };
-  })[];
+    actions: Record<string, {
+      all: boolean;
+      clients: string[];
+    }>;
+    label?: string;
+    action_labels?: Record<string, string>;
+  }[];
 };
   "bff.my-clients": {
   schema_version: "oiksys.bff-my-clients.v1";
@@ -209,6 +201,8 @@ export interface Respuestas {
   clients: ({
     id: string;
     name: string;
+    /** True when only a directory grant lists the client in this response. The page can skip application reads. */
+    directory_only?: boolean;
     /** Only when the caller is a member of the current linked project; otherwise null */
     plane_project_id: string | null;
   })[];
