@@ -116,6 +116,20 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `ruta` with the same query. A directory-only entry may also have an independent grant from the
   installation's module. The directory itself grants no access to the block.
 
+- **A row leaves Inicio when the application stops sending it,** and only then: after its `completion`, or because it was
+  solved inside the application. Inicio keeps nothing of it, asks again each time somebody comes back to the tab, and
+  offers neither «Visto» nor «Más tarde» of its own.
+- **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
+  [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own
+  credential and `client_registry: "read"`. Reading a name is not a permission to show it.
+- **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its
+  permissions, also without `leer`. An application that does not let them read sends whoever is opening its page to
+  [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other request gets the 403 in JSON.
+- **Whoever operates the installation puts it in front:** they run it and make the proxy ask
+  [`verify`](oiksys-identity-v1.md) before each request, [in these steps](../one-file-per-module.md#what-the-installer-reads).
+  The portal only announces it. The [standalone server](../install.md) has no modules behind its proxy yet: there an
+  application would be in the menu and nothing would answer its addresses.
+
 The [clinic](../../deploy/clinic/README.md) exercises both reads. Menu order never grants access.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
