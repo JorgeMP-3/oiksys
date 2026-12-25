@@ -3,15 +3,19 @@
 import argparse
 import fcntl
 import getpass
+from http.client import HTTPConnection, HTTPException
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 STATE = Path("/var/lib/oiksys")
@@ -28,6 +32,39 @@ def run(*args, **kwargs):
 
 def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False) + "\n")
+
+
+def relay(args):
+    host, port, user, sender = args.smtp_host, args.smtp_port, args.smtp_user, args.sender
+    if not (host and re.fullmatch(HOST, host) and user and 1 <= port <= 65535
+            and sender and re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, sender)):
+        sys.exit("Supply --smtp-host, --smtp-user and --sender for authenticated STARTTLS.")
+    if not sys.stdin.isatty():
+        sys.exit("Run from a terminal to enter the private SMTP password.")
+    password = getpass.getpass("SMTP password: ")
+    if not password:
+        sys.exit("An SMTP password is required.")
+    return host, port, user, sender, password
+
+
+def change_relay(args):
+    config = json.loads(SETTINGS.read_text())
+    if config["LAB"] == "1":
+        sys.exit("The isolated lab uses only its private inbox.")
+    host, port, user, sender, password = relay(args)
+    config.update(SMTP_HOST=host, SMTP_PORT=str(port), SMTP_USER=user, SMTP_FROM=sender)
+    with tempfile.TemporaryDirectory(dir=STATE) as folder:
+        secret = Path(folder) / "smtp"
+        secret.write_bytes(password.encode())
+        secret.chmod(0o400)
+        os.chown(secret, 1000, 1000)
+        settings = Path(folder) / "settings.json"
+        write_json(settings, config)
+        # A file bind mount retains the old inode even when only the password changed.
+        compose("rm", "-sf", "invitations")
+        secret.replace(STATE / "secrets/smtp")
+        settings.replace(SETTINGS)
+    start()
 
 
 def preflight():
@@ -64,15 +101,7 @@ def setup(args):
     if args.lab:
         host, port, user, sender, password = "mailbox", 1025, "", "portal@workshop.test", ""
     else:
-        host, port, user, sender = args.smtp_host, args.smtp_port, args.smtp_user, args.sender
-        if not (host and re.fullmatch(HOST, host) and user and 1 <= port <= 65535
-                and sender and re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, sender)):
-            sys.exit("Supply --smtp-host, --smtp-user and --sender for authenticated STARTTLS.")
-        if not sys.stdin.isatty():
-            sys.exit("Run from a terminal to enter the private SMTP password.")
-        password = getpass.getpass("SMTP password: ")
-        if not password:
-            sys.exit("An SMTP password is required.")
+        host, port, user, sender, password = relay(args)
 
     STATE.mkdir(mode=0o700)
     write_json(SETTINGS, dict(PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
@@ -143,6 +172,35 @@ def compose(*args):
     run("docker", "compose", *files, *args, cwd=RELEASE / "deploy/server", env={**os.environ, **config})
 
 
+class OperatorError(Exception):
+    """A safe message for the operator. Never display raw service responses."""
+
+
+def check_https(config, timeout=90):
+    # Check what Caddy actually serves on the published port, including SNI and the trust chain.
+    ca = STATE / "caddy/caddy/pki/authorities/local/root.crt" if config["LAB"] == "1" else None
+    deadline = time.monotonic() + timeout
+    for service, path in [("PORTAL", "/auth/metodos"), ("LOGIN", "/if/flow/company-login/")]:
+        name = config[service]
+        while True:
+            conn = HTTPConnection(name, 443, timeout=5)
+            try:
+                context = ssl.create_default_context(cafile=ca)
+                with socket.create_connection(("127.0.0.1", 443), timeout=5) as sock:
+                    conn.sock = context.wrap_socket(sock, server_hostname=name)
+                    conn.request("GET", path)
+                    if conn.getresponse().status == 200:
+                        break
+            except (OSError, HTTPException):
+                pass
+            finally:
+                conn.close()
+            if time.monotonic() >= deadline:
+                raise OperatorError(f"HTTPS unavailable for {name}. Check DNS, ports 80/443 and "
+                                    "docker logs oiksys-proxy-1, then run oiksys start.")
+            time.sleep(2)
+
+
 def start():
     config = json.loads(SETTINGS.read_text())
     if subprocess.run(["docker", "image", "inspect", "oiksys-local:" + revision()],
@@ -158,8 +216,14 @@ def start():
                 "-v", f"{SITE}:/site:ro",
                 "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
             (Path(folder) / "dist").rename(dist)
-    compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
+    try:
+        compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
+    except subprocess.CalledProcessError:
+        print("For an invitation failure check docker logs oiksys-invitations-1. "
+              "Use oiksys smtp to correct the relay.", file=sys.stderr)
+        raise
     compose("up", "-d", "--wait", "--wait-timeout", "120")
+    check_https(config)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
 
 
@@ -256,10 +320,11 @@ def main():
     install.add_argument("owner")
     install.add_argument("logo", type=Path)
     install.add_argument("--lab", action="store_true")
-    install.add_argument("--smtp-host")
-    install.add_argument("--smtp-user")
-    install.add_argument("--smtp-port", type=int, default=587)
-    install.add_argument("--sender")
+    for action in (install, commands.add_parser("smtp")):
+        action.add_argument("--smtp-host")
+        action.add_argument("--smtp-user")
+        action.add_argument("--smtp-port", type=int, default=587)
+        action.add_argument("--sender")
     for action in ("backup", "restore"):
         commands.add_parser(action).add_argument("archive", type=Path)
     commands.add_parser("recover").add_argument("email")
@@ -279,6 +344,8 @@ def main():
         setup(args)
         stage()
         start()
+    elif args.action == "smtp":
+        change_relay(args)
     elif args.action == "backup":
         backup(args.archive)
     elif args.action == "restore":
@@ -300,5 +367,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except OperatorError as error:
+        sys.exit(str(error))
     except subprocess.CalledProcessError:
         sys.exit("Command failed. Check service status before retrying.")

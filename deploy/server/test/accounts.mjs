@@ -6,6 +6,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { rehearse } from "./recovery.mjs";
+import copy from "../iam/es.json" with { type: "json" };
 
 const settings = JSON.parse(await readFile("/var/lib/oiksys/settings.json", "utf8"));
 assert.equal(settings.LAB, "1");
@@ -72,6 +73,7 @@ async function newPage() {
 }
 
 const submit = async page => page.locator('button[type="submit"]:visible').last().click();
+const loginField = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
 
 async function enroll(email) {
   const page = await newPage();
@@ -89,6 +91,14 @@ async function enroll(email) {
   await submit(page);
   step = "choose password";
   const passwords = page.locator('input[type="password"]:visible');
+  if (email === settings.FIRST_ADMIN) {
+    step = "reject a short password in Spanish without a reload";
+    await passwords.first().fill(password.slice(0, 8));
+    await passwords.nth(1).fill(password.slice(0, 8));
+    await submit(page);
+    await page.getByText(copy.tooShort, { exact: false }).first().waitFor();
+    await passwords.first().waitFor();
+  }
   await passwords.first().fill(password);
   await passwords.nth(1).fill(password);
   await submit(page);
@@ -99,7 +109,7 @@ async function enroll(email) {
   await otp.first().fill(code(seed));
   await submit(page);
   step = "sign in";
-  const username = page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
+  const username = loginField(page);
   await username.waitFor();
   if (email === settings.FIRST_ADMIN) {
     // The enrolment has finished. Capture only the empty login form.
@@ -148,6 +158,36 @@ async function source(page) {
     return new Uint8Array(bytes).toHex();
   }, href);
   assert.equal(actual, createHash("sha256").update(await readFile(release + "source.tar.gz")).digest("hex"));
+}
+
+async function signOut(admin) {
+  step = "sign out of both the portal and Authentik";
+  await admin.locator("a[data-ok-me]").click();
+  await admin.locator("[data-ok-logout]").click();
+  await admin.locator("[data-ok-login]").waitFor();
+  assert.equal((await session(admin)).status, 401);
+  await admin.locator("[data-ok-login]").click();
+  await loginField(admin).waitFor();
+  assert.equal(new URL(admin.url()).origin, login);
+  console.log("Sign-in required credentials again in the same browser");
+}
+
+async function recover(admin, guest) {
+  step = "operator recovery";
+  const reset = email => execFileSync("deploy/server/oiksys", ["recover", email], { stdio: "pipe" });
+  assert.throws(() => reset("sol@workshop.test"));
+  reset(settings.FIRST_ADMIN);
+  assert.equal((await session(admin)).status, 401);
+  assert.equal((await session(guest)).status, 200);
+  await admin.goto(origin + "/auth/oidc/login");
+  await loginField(admin).waitFor();
+  const again = await enroll(settings.FIRST_ADMIN);
+  assert.equal((await session(again)).owner, true);
+  const audited = execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", "bff", "-tAc",
+    "SELECT count(*) FROM oiksys_identity_audit WHERE actor='host' AND action='recovery_sent'"], { encoding: "utf8" });
+  assert.ok(Number(audited) >= 1);
+  console.log("Recovery replaced both factors, closed both sessions and retained the owner role");
+  await signOut(again);
 }
 
 async function check() {
@@ -244,6 +284,7 @@ async function check() {
       await evidence.screenshot({ path: pictures + "/" + label + ".png" });
     });
   }
+  await recover(admin, guest);
 }
 
 try {
