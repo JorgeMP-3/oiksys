@@ -5,7 +5,8 @@
 // whoever opens it, and the module that owns the capability checks their permissions again. Inside OikSys it asks the
 // shell through the frame's channel (./box.ts, oiksys-caja.v1); locally, against the simulator, by fetch.
 import { CAPACIDADES, type IdCapacidad, type Parametros, type Respuestas } from "./capabilities";
-import { enCaja, pedirACaja } from "./box";
+import { inBox, askBox } from "./box";
+import es from "./es";
 
 /** An OikSys error, with the contract's code (`not_found`, `forbidden`…) and the HTTP status. */
 export class ErrorOikSys extends Error {
@@ -24,70 +25,70 @@ export class ErrorOikSys extends Error {
   get sinAcceso(): boolean {
     return this.status === 401 || this.status === 403 || this.status === 404;
   }
-  /** An OikSys source does not answer: show «no disponible», never zero. */
+  /** An OikSys source does not answer: say that it is not available, never zero. */
   get noDisponible(): boolean {
     return this.status === 0 || this.status >= 500;
   }
 }
 
-export type Transporte = { base: string; cabeceras: Record<string, string> };
-export let transporte: Transporte = { base: "", cabeceras: {} };
+export type Transport = { base: string; cabeceras: Record<string, string> };
+export let transport: Transport = { base: "", cabeceras: {} };
 let actionDialogOpen = false;
 
 /** Only for tests outside the browser: where the simulator is and which headers to send. Inside a frame it does not
    count. */
-export function configurarTransporte(t: Partial<Transporte>): void {
-  transporte = { ...transporte, ...t };
+export function configurarTransporte(t: Partial<Transport>): void {
+  transport = { ...transport, ...t };
 }
 
 /** The path of a capability with its parameters. A parameter the capability does not have is an error. */
 export function rutaDe<I extends IdCapacidad>(id: I, params?: Parametros[I]): string {
   const cap = CAPACIDADES[id];
-  if (!cap) throw new Error(`capacidad desconocida: ${String(id)}`);
-  const resto: Record<string, unknown> = { ...(params ?? {}) };
-  const ruta = cap.ruta.replace(/\{([^}]+)\}/g, (_, k: string) => {
-    const v = resto[k];
-    delete resto[k];
-    if (v === undefined || v === null || v === "") throw new Error(`${id}: falta ${k}`);
+  if (!cap) throw new Error(`unknown capability: ${String(id)}`);
+  const rest: Record<string, unknown> = { ...(params ?? {}) };
+  const route = cap.ruta.replace(/\{([^}]+)\}/g, (_, k: string) => {
+    const v = rest[k];
+    delete rest[k];
+    if (v === undefined || v === null || v === "") throw new Error(`${id}: ${k} is missing`);
     return encodeURIComponent(String(v));
   });
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(resto)) {
+  for (const [k, v] of Object.entries(rest)) {
     if (v === undefined) continue;
-    if (!(cap.query as readonly string[]).includes(k)) throw new Error(`${id}: parámetro desconocido ${k}`);
+    if (!(cap.query as readonly string[]).includes(k)) throw new Error(`${id}: unknown parameter ${k}`);
     q.set(k, String(v));
   }
   const s = q.toString();
-  return s ? `${ruta}?${s}` : ruta;
+  return s ? `${route}?${s}` : route;
 }
 
 /** Read a capability with the identity of whoever is looking. Throws `ErrorOikSys` if OikSys answers with an error. */
 export async function leer<I extends IdCapacidad>(
   id: I,
   params?: Parametros[I],
-  opciones: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal } = {},
 ): Promise<Respuestas[I]> {
-  const ruta = rutaDe(id, params); // checks the parameters the same way in both transports
+  const route = rutaDe(id, params); // checks the parameters the same way in both transports
   if ((CAPACIDADES[id].tipo as string) === "accion") throw new ErrorOikSys(403, "capacidad_no_es_lectura", id);
   // Inside a frame there is only its channel: neither a base nor configured headers open a way to fetch.
-  if (enCaja()) {
+  if (inBox()) {
     if ((CAPACIDADES[id].publicada as boolean) === false) throw new ErrorOikSys(403, "capacidad_no_publicada", id);
-    const plano: Record<string, string | number | boolean> = {};
-    for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null) plano[k] = v as string | number | boolean;
-    const r = await pedirACaja(id, plano, opciones.signal);
+    const flat: Record<string, string | number | boolean> = {};
+    for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null) flat[k] = v as string | number | boolean;
+    const r = await askBox(id, flat, options.signal);
     if (!r.ok) throw new ErrorOikSys(r.status, r.code, id);
     return r.datos as Respuestas[I];
   }
   // Outside the frame only local development can use the HTTP transport.
   if (import.meta.env?.PROD || (typeof window !== "undefined" && !import.meta.env?.DEV)) throw new ErrorOikSys(503, "caja_no_disponible", id);
-  const url = transporte.base + ruta;
+  const url = transport.base + route;
   let r: Response;
   try {
     r = await fetch(url, {
       method: "GET",
       credentials: "same-origin",
-      headers: { Accept: "application/json", ...transporte.cabeceras },
-      signal: opciones.signal,
+      headers: { Accept: "application/json", ...transport.cabeceras },
+      signal: options.signal,
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
@@ -109,29 +110,29 @@ export async function leer<I extends IdCapacidad>(
 export async function ejecutar<I extends IdCapacidad>(id: I, params: Parametros[I], cuerpo: unknown): Promise<{ resumen: string }> {
   rutaDe(id, params);
   if ((CAPACIDADES[id].tipo as string) !== "accion") throw new ErrorOikSys(403, "capacidad_no_es_accion", id);
-  const plano: Record<string, string | number | boolean> = {};
-  for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null) plano[k] = v as string | number | boolean;
-  if (enCaja()) {
+  const flat: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null) flat[k] = v as string | number | boolean;
+  if (inBox()) {
     if ((CAPACIDADES[id].publicada as boolean) === false) throw new ErrorOikSys(403, "capacidad_no_publicada", id);
-    const response = await pedirACaja(id, plano, undefined, undefined, { accion: cuerpo });
+    const response = await askBox(id, flat, undefined, undefined, { accion: cuerpo });
     if (!response.ok) throw new ErrorOikSys(response.status, response.code, id);
     return response.datos as { resumen: string };
   }
   if (import.meta.env?.PROD || (typeof window !== "undefined" && !import.meta.env?.DEV)) throw new ErrorOikSys(503, "caja_no_disponible", id);
   const post = async (body: unknown) => {
-    const r = await fetch(transporte.base + '/_sim/acciones', { method: 'POST', headers: { 'content-type': 'application/json', ...transporte.cabeceras }, body: JSON.stringify(body) });
+    const r = await fetch(transport.base + '/_sim/acciones', { method: 'POST', headers: { 'content-type': 'application/json', ...transport.cabeceras }, body: JSON.stringify(body) });
     const data = await r.json();
     if (!r.ok) throw new ErrorOikSys(r.status, data?.error?.code ?? 'unknown', id);
     return data;
   };
-  const preview = await post({ modo: 'vista_previa', capacidad: id, params: plano, cuerpo });
+  const preview = await post({ modo: 'vista_previa', capacidad: id, params: flat, cuerpo });
   if (typeof document === 'undefined') throw new ErrorOikSys(503, 'dialogo_no_disponible', id);
   if (actionDialogOpen) throw new ErrorOikSys(429, 'caja_demasiadas', id);
   actionDialogOpen = true;
   const accepted = await new Promise<boolean>(resolve => {
     const dialog = document.createElement('dialog'), title = document.createElement('h2'), summary = document.createElement('p'), details = document.createElement('dl');
     const yes = document.createElement('button'), no = document.createElement('button');
-    title.textContent = `${document.title}: ${preview.titulo}`; summary.textContent = preview.resumen; yes.textContent = 'Confirmar'; no.textContent = 'Cancelar';
+    title.textContent = `${document.title}: ${preview.titulo}`; summary.textContent = preview.resumen; yes.textContent = es.confirm; no.textContent = es.cancel;
     for (const item of preview.detalles ?? []) {
       const label = document.createElement('dt'), value = document.createElement('dd');
       label.textContent = item.etiqueta; value.textContent = item.valor; details.append(label, value);

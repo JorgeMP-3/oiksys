@@ -1,19 +1,20 @@
 import { createBlockRelay } from "/_sim/block-relay.mjs";
+import es from "/_sim/es.mjs";
 // The simulator is synthetic; each block still gets an opaque, script-only box and a capability relay.
 const configUrl = new URL(location.href); configUrl.searchParams.set("config", "1");
 const config = await (await fetch(configUrl)).json();
 const root = document.querySelector("#block");
 const rail = document.createElement("nav");
-rail.textContent = `${config.tool.area?.titulo ?? "Herramientas"} · ${config.tool.titulo}`;
+rail.textContent = `${config.tool.area?.titulo ?? es.tools} · ${config.tool.titulo}`;
 root.append(rail);
 const title = document.createElement("h2"); title.textContent = config.block.titulo; root.append(title);
 let client = config.client, size = config.block.alto;
 if (config.block.lugar === "cliente") {
-  const select = document.createElement("select"); select.setAttribute("aria-label", "Cliente sintético");
-  for (const c of config.clients) { const option = document.createElement("option"); option.value = c.id; option.textContent = c.nombre; select.append(option); }
+  const select = document.createElement("select"); select.setAttribute("aria-label", es.chooseClient);
+  for (const c of config.clients) { const option = document.createElement("option"); option.value = c.id; option.textContent = c.name; select.append(option); }
   select.value = client; select.onchange = () => { client = select.value; sendContext(); }; root.append(select);
 }
-const selectSize = document.createElement("select"); selectSize.setAttribute("aria-label", "Tamaño");
+const selectSize = document.createElement("select"); selectSize.setAttribute("aria-label", es.size);
 for (const s of ["s", "m", "l"]) { const option = document.createElement("option"); option.value = option.textContent = s; selectSize.append(option); }
 selectSize.value = size; selectSize.onchange = () => { size = selectSize.value; frame.height = { s: 160, m: 320, l: 480 }[size]; sendContext(); }; root.append(selectSize);
 const frame = document.createElement("iframe"); frame.title = config.block.titulo; frame.setAttribute("sandbox", "allow-scripts");

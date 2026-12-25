@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Catálogo de capacidades de OikSys",
+    "title": "OikSys catalogue of capabilities",
     "version": "1",
     "x-oiksys-catalogo": "oiksys-capacidades.v1"
   },
@@ -14,7 +14,7 @@
     "/api/anuncios/v1/clients/{client_id}/totals": {
       "get": {
         "operationId": "anuncios.totales",
-        "summary": "Gasto, leads y coste por lead del cliente en un periodo, frente al periodo anterior de igual duración.",
+        "summary": "The client's spend, leads and cost per lead in a period, against the previous period of the same length.",
         "x-oiksys-capacidad": {
           "id": "anuncios.totales",
           "version": "1",
@@ -54,7 +54,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Un grupo por moneda y definición de métrica: dos grupos no se suman nunca.",
+            "description": "One group for each currency and metric definition: two groups are never added up.",
             "content": {
               "application/json": {
                 "schema": {
@@ -79,13 +79,13 @@
             "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoDisponible"
           }
         },
-        "description": "Team read: the owner checks anuncios:leer per client from the panel (ANUNCIOS_PERMISOS_LECTURA=panel, oiksys-app#662). Same response as its service door."
+        "description": "Team read: the owner checks anuncios:leer for each client. Same answer as its service route."
       }
     },
     "/api/anuncios/v1/clients/{client_id}/crm": {
       "get": {
         "operationId": "crm.resultados",
-        "summary": "Leads, citas y ventas del CRM del cliente (el concesionario) frente al gasto del mismo periodo.",
+        "summary": "Leads, appointments and sales in the client's CRM, against the spend of the same period.",
         "x-oiksys-capacidad": {
           "id": "crm.resultados",
           "version": "1",
@@ -124,7 +124,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Cada fuente va por separado: pueden repetir leads y no se suman. sources vacío con status ok es «el CRM no tiene datos», nunca cero.",
+            "description": "Each source goes on its own: they can repeat leads and are not added up. Empty sources with status ok means the CRM has no data, never zero.",
             "content": {
               "application/json": {
                 "schema": {
@@ -149,13 +149,13 @@
             "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoDisponible"
           }
         },
-        "description": "Team read: the owner checks anuncios:leer per client from the panel (ANUNCIOS_PERMISOS_LECTURA=panel, oiksys-app#662). Same response as its service door."
+        "description": "Team read: the owner checks anuncios:leer for each client. Same answer as its service route."
       }
     },
     "/api/anuncios/v1/clients/{client_id}/encargos": {
       "get": {
         "operationId": "plane.encargos",
-        "summary": "Las piezas (encargos de Plane) del proyecto vigente del cliente.",
+        "summary": "The work items of the client's current Plane project.",
         "x-oiksys-capacidad": {
           "id": "plane.encargos",
           "version": "1",
@@ -188,12 +188,12 @@
               "type": "string",
               "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
             },
-            "description": "Solo el ID de OikSys del cliente (oiksys_id), no el UUID."
+            "description": "Only the client's OikSys id (oiksys_id), not the UUID."
           }
         ],
         "responses": {
           "200": {
-            "description": "Solo nombre y número de cada pieza.",
+            "description": "Only the name and number of each item.",
             "content": {
               "application/json": {
                 "schema": {
@@ -220,7 +220,7 @@
     "/api/anuncios/v1/clients/{client_id}/ads/{ad_id}/comments/accion": {
       "post": {
         "operationId": "anuncios.comentar",
-        "summary": "Comentar un anuncio",
+        "summary": "Comment on an ad",
         "description": "Brokered preview, apply and recovery under oiksys-acciones-equipo.v1.",
         "parameters": [
           {
@@ -330,7 +330,7 @@
     "/api/anuncios/v1/clients/{client_id}/encargos/{work_item_id}": {
       "get": {
         "operationId": "plane.encargo",
-        "summary": "Consulta un encargo de Plane.",
+        "summary": "One Plane work item.",
         "parameters": [
           {
             "name": "client_id",
@@ -384,7 +384,7 @@
             }
           },
           "400": {
-            "description": "Datos inválidos."
+            "description": "Invalid data."
           },
           "401": {
             "description": "Sin identidad."
@@ -404,7 +404,7 @@
     "/api/bff/v1/clientes": {
       "get": {
         "operationId": "bff.clientes",
-        "summary": "Clientes visibles para la persona",
+        "summary": "The clients the person can see",
         "x-oiksys-capacidad": {
           "id": "bff.clientes",
           "version": "1",
@@ -426,7 +426,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -436,7 +436,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "A session is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -456,7 +456,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -476,7 +476,7 @@
             }
           },
           "200": {
-            "description": "Clientes activos visibles para la persona",
+            "description": "The active clients the person can see",
             "content": {
               "application/json": {
                 "schema": {
@@ -546,7 +546,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -556,7 +556,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "A session is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -586,7 +586,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -684,7 +684,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -694,7 +694,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "A session is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -714,7 +714,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -882,7 +882,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -892,7 +892,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida (también una sesión de sonda, que el filtro de sondas rechaza)",
+            "description": "A session is required (a probe's session does not count)",
             "content": {
               "application/json": {
                 "schema": {
@@ -912,7 +912,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -922,7 +922,7 @@
             }
           },
           "503": {
-            "description": "Registro de clientes o permisos (anuncios · leer, crm · leer) no disponibles",
+            "description": "The register of clients or the permissions (anuncios:leer, crm:leer) are not available",
             "content": {
               "application/json": {
                 "schema": {
@@ -1003,7 +1003,7 @@
     "/api/bff/v1/my-pieces": {
       "get": {
         "operationId": "bff.my-pieces",
-        "summary": "Piezas de Estudio asignadas a la persona",
+        "summary": "The Studio work items assigned to the person",
         "x-oiksys-capacidad": {
           "id": "bff.my-pieces",
           "version": "1",
@@ -1023,7 +1023,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1033,7 +1033,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "A session is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -1063,7 +1063,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1246,7 +1246,7 @@
         "schema": {
           "type": "string"
         },
-        "description": "El id del cliente (UUID) o su oiksys_id (cl_…), tal como los da clientes.listar."
+        "description": "The client's id: a UUID, or its oiksys_id (cl_…), the one bff.clientes gives."
       },
       "anuncios_anuncios_v1_json_Periodo": {
         "name": "period",
@@ -1273,7 +1273,7 @@
           "type": "string",
           "format": "date"
         },
-        "description": "Solo con period=custom. Inclusivo."
+        "description": "Only with period=custom. Inclusive."
       },
       "anuncios_anuncios_v1_json_Hasta": {
         "name": "to",
@@ -1282,7 +1282,7 @@
           "type": "string",
           "format": "date"
         },
-        "description": "Solo con period=custom. Inclusivo."
+        "description": "Only with period=custom. Inclusive."
       }
     },
     "schemas": {
@@ -1602,7 +1602,7 @@
           },
           "complete": {
             "type": "boolean",
-            "description": "Si la fuente cubre entero el periodo. Sin él, los totales son null."
+            "description": "Whether the source covers the whole period. If not, the totals are null."
           },
           "counts": {
             "type": "object",
@@ -1751,7 +1751,7 @@
     },
     "responses": {
       "anuncios_anuncios_v1_json_FiltroInvalido": {
-        "description": "invalid_filter: un parámetro desconocido, repetido o mal formado.",
+        "description": "invalid_filter: an unknown, repeated or malformed parameter.",
         "content": {
           "application/json": {
             "schema": {
@@ -1761,7 +1761,7 @@
         }
       },
       "anuncios_anuncios_v1_json_SinIdentidad": {
-        "description": "unauthenticated: no hay sesión válida.",
+        "description": "unauthenticated: there is no valid session.",
         "content": {
           "application/json": {
             "schema": {
@@ -1771,7 +1771,7 @@
         }
       },
       "anuncios_anuncios_v1_json_Denegado": {
-        "description": "forbidden: quien mira no puede usar esto (no es del equipo o le falta el permiso).",
+        "description": "forbidden: the person cannot use this (not of the team, or without the permission).",
         "content": {
           "application/json": {
             "schema": {
@@ -1781,7 +1781,7 @@
         }
       },
       "anuncios_anuncios_v1_json_NoEncontrado": {
-        "description": "not_found: el cliente no existe, quien mira no lo ve o no tiene esto activo. No se distingue a propósito.",
+        "description": "not_found: the client does not exist, the person cannot see it or it does not have this turned on. Not told apart on purpose.",
         "content": {
           "application/json": {
             "schema": {
@@ -1791,7 +1791,7 @@
         }
       },
       "anuncios_anuncios_v1_json_NoDisponible": {
-        "description": "identity_unavailable o unavailable: una fuente no responde. Se enseña «no disponible», nunca cero.",
+        "description": "identity_unavailable or unavailable: a source does not answer. Show that it is not available, never zero.",
         "content": {
           "application/json": {
             "schema": {

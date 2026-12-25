@@ -81,7 +81,7 @@ export type anuncios_anuncios_v1_json_FuenteCrm = {
   observed_at?: string;
   mapping_version?: string | null;
   capture_origin?: string;
-  /** Si la fuente cubre entero el periodo. Sin él, los totales son null. */
+  /** Whether the source covers the whole period. If not, the totals are null. */
   complete: boolean;
   counts: {
     leads_observed?: number;

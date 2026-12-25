@@ -5,21 +5,21 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { preparar } from "../bin/prepare.mjs";
-import { comprobar } from "../check/check.mjs";
+import { prepare } from "../bin/prepare.mjs";
+import { check } from "../check/check.mjs";
 
-export function ejemploCompleto(nombre, origen, { preparado = false } = {}) {
-  const dir = fileURLToPath(origen);
-  test(`${nombre} passes the whole check`, { skip: !existsSync(dir) && "needs the OikSys repository" }, async (t) => {
-    const copia = mkdtempSync(path.join(tmpdir(), "devkit-ejemplo-"));
-    t.after(() => rmSync(copia, { recursive: true, force: true }));
-    const fuera = preparado ? /^(node_modules|dist)([\\/]|$)/ : /^(node_modules|dist|oiksys)([\\/]|$)/;
-    cpSync(dir, copia, { recursive: true, filter: (f) => !fuera.test(path.relative(dir, f)) });
-    if (!preparado) preparar(copia);
-    const { ok, resultados } = await comprobar(copia);
-    assert.ok(ok, JSON.stringify(resultados.filter((r) => r.errores.length)));
+export function fullCheck(name, origin, { prepared = false } = {}) {
+  const dir = fileURLToPath(origin);
+  test(`${name} passes the whole check`, { skip: !existsSync(dir) && "needs the OikSys repository" }, async (t) => {
+    const copy = mkdtempSync(path.join(tmpdir(), "devkit-example-"));
+    t.after(() => rmSync(copy, { recursive: true, force: true }));
+    const outside = prepared ? /^(node_modules|dist)([\\/]|$)/ : /^(node_modules|dist|oiksys)([\\/]|$)/;
+    cpSync(dir, copy, { recursive: true, filter: (f) => !outside.test(path.relative(dir, f)) });
+    if (!prepared) prepare(copy);
+    const { ok, results } = await check(copy);
+    assert.ok(ok, JSON.stringify(results.filter((r) => r.errors.length)));
     // The browser does not let the box of the portal load the script of the bar: the build does not ask for it.
-    const page = readFileSync(path.join(copia, "dist", "index.html"), "utf8");
+    const page = readFileSync(path.join(copy, "dist", "index.html"), "utf8");
     assert.match(page, /\/_shell\/v1\/pre\.js/);
     assert.doesNotMatch(page, /\/_shell\/v1\/shell\.js/);
   });

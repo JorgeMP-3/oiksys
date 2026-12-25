@@ -1,142 +1,139 @@
 // The simulator's synthetic data. Everything is invented and comes from a seed: the same values for the same date, on
 // any machine. No name, ID or figure comes from OikSys, Meta, a CRM or a real client.
+import es from "./es.mjs";
 
 const TZ = "Europe/Madrid";
-const DEFINICION = "meta-leads-7d-click";
+const DEFINITION = "meta-leads-7d-click";
 
 /** A number between 0 and 1, always the same for the same string (FNV-1a and mulberry32). */
-export function azar(semilla) {
+export function random(seed) {
   let h = 0x811c9dc5;
-  for (let i = 0; i < semilla.length; i++) h = Math.imul(h ^ semilla.charCodeAt(i), 0x01000193);
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 0x01000193);
   let t = (h += 0x6d2b79f5);
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
-const elige = (semilla, lista) => lista[Math.floor(azar(semilla) * lista.length)];
+const pick = (seed, list) => list[Math.floor(random(seed) * list.length)];
 
-export const MARCAS = {
-  "marca-a": "Marca A", "marca-b": "Marca B", "marca-c": "Marca C", "marca-d": "Marca D", "marca-e": "Marca E", "marca-f": "Marca F",
-};
-const ACTIVIDADES = { vn: "VN", vo: "VO", posventa: "Posventa" };
-const MODELOS = ["Modelo A", "Modelo B", "Modelo C", "Furgoneta D", "SUV E"];
-const OFERTAS = ["Oferta del mes", "Financiación", "Revisión", "Stock", "Evento"];
+const ACTIVITIES = es.data.activities;
+export const BRANDS = es.data.brands;
 
-const CLIENTES_BASE = [
-  { alias: "norte", nombre: "Concesionario Ejemplo Norte (sintético)", modo: "ads", marcas: ["marca-a", "marca-b"], cl: "01", fuentes: [{ completa: true }] },
-  { alias: "sur", nombre: "Motor Ficticio Sur (sintético)", modo: "ads", marcas: ["marca-c"], cl: "02", fuentes: [{ completa: true }, { completa: false }] },
-  { alias: "levante", nombre: "Automoción Demo Levante (sintético)", modo: "ads", marcas: ["marca-d", "marca-e"], cl: null, fuentes: [], empty_totals: true },
-  { alias: "centro", nombre: "Garaje Prueba Centro (sintético)", modo: "shadow", marcas: ["marca-f"], cl: "04", fuentes: [] },
-];
+const BASE_CLIENTS = [
+  { alias: "norte", mode: "ads", brands: ["marca-a", "marca-b"], cl: "01", sources: [{ complete: true }] },
+  { alias: "sur", mode: "ads", brands: ["marca-c"], cl: "02", sources: [{ complete: true }, { complete: false }] },
+  { alias: "levante", mode: "ads", brands: ["marca-d", "marca-e"], cl: null, sources: [], empty_totals: true },
+  { alias: "centro", mode: "shadow", brands: ["marca-f"], cl: "04", sources: [] },
+].map((c) => ({ ...c, name: es.data.clients[c.alias] }));
 
-const uuid = (prefijo, n) => `00000000-0000-4000-8000-${prefijo}${String(n).padStart(12 - prefijo.length, "0")}`;
+const uuid = (prefix, n) => `00000000-0000-4000-8000-${prefix}${String(n).padStart(12 - prefix.length, "0")}`;
 
-export const CLIENTES = CLIENTES_BASE.map((c, i) => {
-  const cuenta = {
+export const CLIENTS = BASE_CLIENTS.map((c, i) => {
+  const account = {
     id: uuid("acc", i + 1), provider: "meta", external_account_id: `9000000000${i + 1}`,
-    name: `Cuenta ${c.nombre.split(" (")[0]}`, currency: "EUR", timezone: TZ,
+    name: es.data.account(c.name.split(" (")[0]), currency: "EUR", timezone: TZ,
   };
-  const anuncios = Array.from({ length: 8 }, (_, j) => {
+  const ads = Array.from({ length: 8 }, (_, j) => {
     const s = `${c.alias}:${j}`;
-    const marca = elige(`${s}:marca`, c.marcas);
-    const actividad = elige(`${s}:act`, Object.keys(ACTIVIDADES));
-    const estado = j === 6 ? "PAUSED" : j === 7 ? "DISAPPROVED" : "ACTIVE";
+    const brand = pick(`${s}:marca`, c.brands);
+    const activity = pick(`${s}:act`, Object.keys(ACTIVITIES));
+    const state = j === 6 ? "PAUSED" : j === 7 ? "DISAPPROVED" : "ACTIVE";
     return {
       id: uuid("ad", (i + 1) * 100 + j), external_ad_id: `1202000000${i + 1}${String(j).padStart(2, "0")}`,
-      name: `${ACTIVIDADES[actividad]} · ${elige(`${s}:modelo`, MODELOS)} · ${elige(`${s}:oferta`, OFERTAS)} (sintético)`,
-      account_id: cuenta.id, campaign_id: `1201000000${i + 1}${j % 3}`, adset_id: `1203000000${i + 1}${j % 4}`,
-      effective_status: estado, edad_dias: 20 + Math.floor(azar(`${s}:edad`) * 200),
-      pausado_hace: estado === "PAUSED" ? 12 : null,
-      marca, actividad, nivel: 0.4 + azar(`${s}:nivel`) * 1.2,
-      veredicto: elige(`${s}:ver`, ["good", "good", "warn", "bad", "insufficient", "unknown"]),
+      name: es.data.ad(ACTIVITIES[activity], pick(`${s}:modelo`, es.data.models), pick(`${s}:oferta`, es.data.offers)),
+      account_id: account.id, campaign_id: `1201000000${i + 1}${j % 3}`, adset_id: `1203000000${i + 1}${j % 4}`,
+      effective_status: state, age_days: 20 + Math.floor(random(`${s}:edad`) * 200),
+      paused_days_ago: state === "PAUSED" ? 12 : null,
+      brand, activity, level: 0.4 + random(`${s}:nivel`) * 1.2,
+      verdict: pick(`${s}:ver`, ["good", "good", "warn", "bad", "insufficient", "unknown"]),
     };
   });
   return {
     alias: c.alias, id: uuid("c", i + 1), oiksys_id: c.cl ? `cl_${"0".repeat(24)}${c.cl}` : null,
-    name: c.nombre, mode: c.modo, cuenta, anuncios, empty_totals: c.empty_totals ?? false,
-    fuentes: c.fuentes.map((f, k) => ({ ...f, source_id: uuid("f", (i + 1) * 10 + k), provider: "crm-sintetico" })),
-    encargos: c.cl ? Array.from({ length: 6 }, (_, k) => ({
+    name: c.name, mode: c.mode, account, ads, empty_totals: c.empty_totals ?? false,
+    sources: c.sources.map((f, k) => ({ ...f, source_id: uuid("f", (i + 1) * 10 + k), provider: "crm-sintetico" })),
+    work_items: c.cl ? Array.from({ length: 6 }, (_, k) => ({
       id: uuid("e", (i + 1) * 10 + k), sequence_id: 100 + k,
-      name: `Pieza sintética · ${elige(`${c.alias}:e${k}`, ["VN", "VO", "Posventa"])} · ${elige(`${c.alias}:m${k}`, OFERTAS)}`,
+      name: es.data.workItem(pick(`${c.alias}:e${k}`, Object.values(ACTIVITIES)), pick(`${c.alias}:m${k}`, es.data.offers)),
     })) : [],
   };
 });
 
-export const clientePorAlias = (alias) => CLIENTES.find((c) => c.alias === alias);
+export const clientByAlias = (alias) => CLIENTS.find((c) => c.alias === alias);
 
-// Fechas ---------------------------------------------------------------------------------------------------------
+// Dates ----------------------------------------------------------------------------------------------------------
 
-export const hoyEn = (tz, ahora = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(ahora);
-export const sumarDias = (iso, n) => {
+export const todayIn = (tz, now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now);
+export const addDays = (iso, n) => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
-const diasEntre = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
-const fechas = (desde, hasta) => (desde ? Array.from({ length: diasEntre(desde, hasta) + 1 }, (_, i) => sumarDias(desde, i)) : []);
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+const dates = (from, to) => (from ? Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDays(from, i)) : []);
 
-export const PERIODOS = ["today", "yesterday", "last_7_days", "last_30_days", "month", "lifetime", "custom"];
-export const MAX_DIAS_CUSTOM = 366;
+export const PERIODS = ["today", "yesterday", "last_7_days", "last_30_days", "month", "lifetime", "custom"];
+export const MAX_CUSTOM_DAYS = 366;
 
 /** The period of an account, as Anuncios resolves it (lecturas.resolve_period). */
-export function periodo(cliente, consulta, ahora = new Date()) {
-  const cuenta = cliente.cuenta;
-  const hoy = hoyEn(cuenta.timezone, ahora);
-  let desde, hasta;
-  switch (consulta.key) {
-    case "today": desde = hasta = hoy; break;
-    case "yesterday": desde = hasta = sumarDias(hoy, -1); break;
-    case "last_7_days": desde = sumarDias(hoy, -7); hasta = sumarDias(hoy, -1); break;
-    case "last_30_days": desde = sumarDias(hoy, -30); hasta = sumarDias(hoy, -1); break;
-    case "month": desde = `${hoy.slice(0, 8)}01`; hasta = hoy; break;
-    case "custom": desde = consulta.from; hasta = consulta.to; break;
+export function period(client, query, now = new Date()) {
+  const account = client.account;
+  const today = todayIn(account.timezone, now);
+  let from, to;
+  switch (query.key) {
+    case "today": from = to = today; break;
+    case "yesterday": from = to = addDays(today, -1); break;
+    case "last_7_days": from = addDays(today, -7); to = addDays(today, -1); break;
+    case "last_30_days": from = addDays(today, -30); to = addDays(today, -1); break;
+    case "month": from = `${today.slice(0, 8)}01`; to = today; break;
+    case "custom": from = query.from; to = query.to; break;
     default: {
-      const primero = Math.max(...cliente.anuncios.map((a) => a.edad_dias));
-      return { account_id: cuenta.id, key: consulta.key, from: sumarDias(hoy, -primero), to: hoy, comparison_from: null, comparison_to: null, timezone: cuenta.timezone };
+      const oldest = Math.max(...client.ads.map((a) => a.age_days));
+      return { account_id: account.id, key: query.key, from: addDays(today, -oldest), to: today, comparison_from: null, comparison_to: null, timezone: account.timezone };
     }
   }
-  const n = diasEntre(desde, hasta) + 1;
-  return { account_id: cuenta.id, key: consulta.key, from: desde, to: hasta, comparison_from: sumarDias(desde, -n), comparison_to: sumarDias(desde, -1), timezone: cuenta.timezone };
+  const n = daysBetween(from, to) + 1;
+  return { account_id: account.id, key: query.key, from: from, to: to, comparison_from: addDays(from, -n), comparison_to: addDays(from, -1), timezone: account.timezone };
 }
 
-// Cifras ---------------------------------------------------------------------------------------------------------
+// Figures --------------------------------------------------------------------------------------------------------
 
 /** The row of an ad on a day, or null if there was no row that day (which is not the same as zero). */
-export function fila(anuncio, fecha, hoy) {
-  const atras = diasEntre(fecha, hoy);
-  if (atras < 0 || atras > anuncio.edad_dias) return null;
-  if (anuncio.pausado_hace !== null && atras < anuncio.pausado_hace) return null;
-  const r = azar(`${anuncio.id}:${fecha}`);
-  const gasto = anuncio.effective_status === "DISAPPROVED" ? r * 3 : (8 + r * 40) * anuncio.nivel;
-  const impresiones = Math.round(gasto * (90 + azar(`${anuncio.id}:${fecha}:i`) * 60));
+export function rowOf(ad, date, today) {
+  const back = daysBetween(date, today);
+  if (back < 0 || back > ad.age_days) return null;
+  if (ad.paused_days_ago !== null && back < ad.paused_days_ago) return null;
+  const r = random(`${ad.id}:${date}`);
+  const spend = ad.effective_status === "DISAPPROVED" ? r * 3 : (8 + r * 40) * ad.level;
+  const impressions = Math.round(spend * (90 + random(`${ad.id}:${date}:i`) * 60));
   return {
-    spend: Math.round(gasto * 100) / 100,
-    leads: Math.floor(azar(`${anuncio.id}:${fecha}:l`) * 3 * anuncio.nivel),
-    impressions: impresiones,
-    clicks: Math.round(impresiones * (0.008 + azar(`${anuncio.id}:${fecha}:c`) * 0.014)),
+    spend: Math.round(spend * 100) / 100,
+    leads: Math.floor(random(`${ad.id}:${date}:l`) * 3 * ad.level),
+    impressions: impressions,
+    clicks: Math.round(impressions * (0.008 + random(`${ad.id}:${date}:c`) * 0.014)),
   };
 }
 
 const dec = (x, n = 2) => (x === null || x === undefined || !Number.isFinite(x) ? null : x.toFixed(n));
 
 /** Add up the rows of some ads on some dates. null if there is no row. */
-export function sumar(anuncios, desde, hasta, hoy) {
-  let dias = 0;
+export function addUp(ads, from, to, today) {
+  let days = 0;
   const s = { spend: 0, leads: 0, impressions: 0, clicks: 0 };
-  for (const fecha of fechas(desde, hasta)) {
-    let alguna = false;
-    for (const a of anuncios) {
-      const f = fila(a, fecha, hoy);
+  for (const date of dates(from, to)) {
+    let any = false;
+    for (const a of ads) {
+      const f = rowOf(a, date, today);
       if (!f) continue;
-      alguna = true;
+      any = true;
       for (const k of Object.keys(s)) s[k] += f[k];
     }
-    if (alguna) dias++;
+    if (any) days++;
   }
-  return { dias, s: dias ? s : null };
+  return { days, s: days ? s : null };
 }
 
-export function metricas(s) {
+export function metrics(s) {
   if (!s) return null;
   return {
     spend: dec(s.spend), leads: s.leads, cpl: s.leads ? dec(s.spend / s.leads) : null,
@@ -146,48 +143,48 @@ export function metricas(s) {
   };
 }
 
-const variacion = (a, b) => (a === null || b === null || b === 0 ? null : dec(((a - b) / b) * 100));
+const variation = (a, b) => (a === null || b === null || b === 0 ? null : dec(((a - b) / b) * 100));
 
 /** A MetricGroup of oiksys-ads.v1 for some ads of an account in a period. */
-export function grupo(cliente, anuncios, per, ahora = new Date()) {
-  const hoy = hoyEn(cliente.cuenta.timezone, ahora);
-  const actual = sumar(anuncios, per.from, per.to, hoy);
-  const previo = per.comparison_from ? sumar(anuncios, per.comparison_from, per.comparison_to, hoy) : null;
-  const cur = metricas(actual.s);
-  const prev = previo ? metricas(previo.s) : null;
+export function group(client, ads, per, now = new Date()) {
+  const today = todayIn(client.account.timezone, now);
+  const current = addUp(ads, per.from, per.to, today);
+  const prior = per.comparison_from ? addUp(ads, per.comparison_from, per.comparison_to, today) : null;
+  const cur = metrics(current.s);
+  const prev = prior ? metrics(prior.s) : null;
   const num = (m, k) => (m && m[k] !== null ? Number(m[k]) : null);
   return {
-    currency: cliente.cuenta.currency, definition_id: DEFINICION, data_origin: "synthetic",
-    period: { from: per.from, to: per.to }, account_ids: [cliente.cuenta.id],
+    currency: client.account.currency, definition_id: DEFINITION, data_origin: "synthetic",
+    period: { from: per.from, to: per.to }, account_ids: [client.account.id],
     current: cur, previous: prev,
     change: {
-      spend_percent: variacion(num(cur, "spend"), num(prev, "spend")),
-      leads_percent: variacion(num(cur, "leads"), num(prev, "leads")),
-      cpl_percent: variacion(num(cur, "cpl"), num(prev, "cpl")),
+      spend_percent: variation(num(cur, "spend"), num(prev, "spend")),
+      leads_percent: variation(num(cur, "leads"), num(prev, "leads")),
+      cpl_percent: variation(num(cur, "cpl"), num(prev, "cpl")),
     },
-    coverage: { requested_days: per.from ? diasEntre(per.from, per.to) + 1 : 0, days_with_rows: actual.dias, failed_days: 0 },
+    coverage: { requested_days: per.from ? daysBetween(per.from, per.to) + 1 : 0, days_with_rows: current.days, failed_days: 0 },
   };
 }
 
-/** CRM results of a source in a window: invented counts, with the rule «null is not zero». */
-export function resultadosFuente(fuente, desde, hasta) {
+/** CRM results of a source in a window: invented counts, with the rule that null is not zero. */
+export function sourceResults(source, from, to) {
   let leads = 0;
-  for (const fecha of fechas(desde, hasta)) leads += Math.floor(azar(`${fuente.source_id}:${fecha}`) * 4);
-  const citas = Math.round(leads * 0.3);
-  const ventas = Math.round(leads * 0.08);
-  const provisional = azar(`${fuente.source_id}:${desde}:${hasta}`) < 0.4 && ventas > 0 ? 1 : 0;
-  const completa = fuente.completa;
+  for (const date of dates(from, to)) leads += Math.floor(random(`${source.source_id}:${date}`) * 4);
+  const appointments = Math.round(leads * 0.3);
+  const sales = Math.round(leads * 0.08);
+  const provisional = random(`${source.source_id}:${from}:${to}`) < 0.4 && sales > 0 ? 1 : 0;
+  const complete = source.complete;
   const nullReasons = {};
-  if (!completa) for (const k of ["leads_total", "appointments_total", "sales_total"]) nullReasons[k] = ["incomplete_coverage"];
+  if (!complete) for (const k of ["leads_total", "appointments_total", "sales_total"]) nullReasons[k] = ["incomplete_coverage"];
   else if (provisional) nullReasons.sales_total = ["provisional"];
   return {
-    complete: completa,
+    complete: complete,
     counts: {
-      leads_observed: leads, appointments_observed: citas, sales_observed: ventas,
+      leads_observed: leads, appointments_observed: appointments, sales_observed: sales,
       appointments_provisional: 0, sales_provisional: provisional,
       appointments_provisional_unknown: 0, sales_provisional_unknown: 0,
-      leads_total: completa ? leads : null, appointments_total: completa ? citas : null,
-      sales_total: completa && !provisional ? ventas : null,
+      leads_total: complete ? leads : null, appointments_total: complete ? appointments : null,
+      sales_total: complete && !provisional ? sales : null,
     },
     null_reasons: nullReasons,
   };

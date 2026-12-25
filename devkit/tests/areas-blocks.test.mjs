@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { comprobarManifiesto, comprobarBuild, areaWarnings } from "../check/check.mjs";
+import { areaWarnings, check, checkBuild, checkManifest } from "../check/check.mjs";
+import { start } from "../simulator/server.mjs";
+
 // Inside the OikSys repository these tests also check the portal's validator (src/) and, once it is there, the
 // publication tooling (deploy/herramientas). A kit on its own has neither: the portal's check is left out and the
 // publication tests are skipped.
 const inCore = existsSync(new URL("../../src/herramientas.mjs", import.meta.url));
-const validarManifiesto = inCore ? (await import(new URL("../../src/herramientas.mjs", import.meta.url).href)).validarManifiesto : null;
+const validateManifest = inCore ? (await import(new URL("../../src/herramientas.mjs", import.meta.url).href)).validarManifiesto : null;
 const coreOnly = { skip: !existsSync(new URL("../../deploy/herramientas/", import.meta.url)) && "needs deploy/herramientas, the publication tooling, which is not in this repository yet" };
 
 const source = new URL("../templates/light-tool/", import.meta.url);
@@ -19,8 +21,8 @@ test("area and blocks: both validators accept valid fields and reject mutations"
   cpSync(source, dir, { recursive: true });
   const m = JSON.parse(readFileSync(path.join(dir, "oiksys-modulo.json")));
   const valid = { ...m, area: { id: "ventas", titulo: "Ventas" }, bloques: [block] };
-  const check = x => { writeFileSync(path.join(dir, "oiksys-modulo.json"), JSON.stringify(x)); return comprobarManifiesto(dir).errores; };
-  assert.deepEqual(check(valid), []); if (validarManifiesto) assert.ok(validarManifiesto(valid));
+  const check = x => { writeFileSync(path.join(dir, "oiksys-modulo.json"), JSON.stringify(x)); return checkManifest(dir).errors; };
+  assert.deepEqual(check(valid), []); if (validateManifest) assert.ok(validateManifest(valid));
   const changes = [
     { area: { id: "a", titulo: "Ventas" } }, { area: { id: "paid", titulo: "Paid" } }, { area: { id: "estudio", titulo: "Diseño" } }, { area: { id: "ventas", titulo: "" } }, { area: { id: "ventas", titulo: "OikSys" } },
     { area: { id: "ventas", titulo: "Ventas", extra: 1 } }, { bloques: null }, { bloques: Array(5).fill(block) },
@@ -29,21 +31,21 @@ test("area and blocks: both validators accept valid fields and reject mutations"
     { bloques: [{ ...block, documento: "index.html" }] }, { bloques: [{ ...block, documento: "../otro.html" }] },
     { bloques: [{ ...block, extra: true }] }, { bloques: [block, { ...block, id: "otro" }] },
   ];
-  for (const change of changes) { const x = { ...valid, ...change }; assert.ok(check(x).length, JSON.stringify(change)); if (validarManifiesto) assert.equal(validarManifiesto(x), null, JSON.stringify(change)); }
+  for (const change of changes) { const x = { ...valid, ...change }; assert.ok(check(x).length, JSON.stringify(change)); if (validateManifest) assert.equal(validateManifest(x), null, JSON.stringify(change)); }
 });
 
 test("block document must exist in the build and not be linked from the page", t => {
   const dir = mkdtempSync(path.join(tmpdir(), "blocks-")); t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(path.join(dir, "dist", "bloques"), { recursive: true });
   writeFileSync(path.join(dir, "dist", "index.html"), "<html></html>");
-  assert.match(comprobarBuild(dir, { bloques: [block] }).errores.join(), /no existe/);
+  assert.match(checkBuild(dir, { bloques: [block] }).errors.join(), /no existe/);
   mkdirSync(path.join(dir, "dist", block.documento));
-  assert.match(comprobarBuild(dir, { bloques: [block] }).errores.join(), /no existe/);
+  assert.match(checkBuild(dir, { bloques: [block] }).errors.join(), /no existe/);
   rmSync(path.join(dir, "dist", block.documento), { recursive: true });
   writeFileSync(path.join(dir, "dist", block.documento), "<html></html>");
-  assert.deepEqual(comprobarBuild(dir, { bloques: [block] }).errores, []);
+  assert.deepEqual(checkBuild(dir, { bloques: [block] }).errors, []);
   writeFileSync(path.join(dir, "dist", "index.html"), '<a href="bloques/resumen.html">x</a>');
-  assert.match(comprobarBuild(dir, { bloques: [block] }).errores.join(), /enlaza/);
+  assert.match(checkBuild(dir, { bloques: [block] }).errors.join(), /enlaza/);
 });
 
 test("client block relay restricts per-client reads and permits self-reads", async () => {
@@ -55,7 +57,7 @@ test("client block relay restricts per-client reads and permits self-reads", asy
   ];
   let client = "cl_first"; const calls = [];
   const relay = createBlockRelay({ block: { lugar: "cliente" }, capabilities }, () => client, "http://localhost", async url => { calls.push(url.pathname); return Response.json({ synthetic: true }); });
-  const read = (capacidad, params = {}) => relay({ v: 1, id: "a", capacidad, params });
+  const read = (capability, params = {}) => relay({ v: 1, id: "a", capacidad: capability, params });
   assert.equal((await read("anuncios.resultados", { client_id: "cl_other" })).code, "cliente_no_permitido");
   assert.equal((await read("anuncios.resultados", { client_id: client })).ok, true);
   assert.equal((await read("bff.my-permissions")).ok, true);
@@ -83,14 +85,13 @@ test("bundle validates each block document as a served HTML file", coreOnly, asy
 });
 
 test("simulator exposes blocks and synthetic client choices", async t => {
-  const { arrancar } = await import("../simulator/server.mjs");
   const dir = mkdtempSync(path.join(tmpdir(), "block-sim-")); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const m = JSON.parse(readFileSync(new URL("../templates/light-tool/oiksys-modulo.json", import.meta.url)));
   m.area = { id: "ventas", titulo: "Ventas" }; m.bloques = [{ ...block, lugar: "cliente" }];
   writeFileSync(path.join(dir, "oiksys-modulo.json"), JSON.stringify(m));
-  const sim = await arrancar({ puerto: 0, silencioso: true, herramientas: [dir] }); t.after(() => sim.cerrar());
+  const sim = await start({ port: 0, silent: true, tools: [dir] }); t.after(() => sim.close());
   const res = await fetch(`${sim.url}/__bloques/cliente/resumen?config=1`); assert.equal(res.status, 200);
-  const config = await res.json(); assert.equal(config.tool.area.titulo, "Ventas"); assert.ok(config.clients.every(c => c.id.startsWith("cl_") && typeof c.nombre === "string" && c.nombre.trim()));
+  const config = await res.json(); assert.equal(config.tool.area.titulo, "Ventas"); assert.ok(config.clients.every(c => c.id.startsWith("cl_") && typeof c.name === "string" && c.name.trim()));
   assert.equal((await fetch(`${sim.url}/__bloques/cliente/resumen?cliente=bad`)).status, 400);
   assert.equal((await fetch(`${sim.url}/__bloques/inicio/resumen`)).status, 404);
   assert.equal((await fetch(`${sim.url}/__bloques/${m.nombre}/cliente/resumen`)).status, 200);
@@ -122,7 +123,6 @@ test("publication preflight detects conflicting active area titles", coreOnly, a
 });
 
 test("a declared block requires its own no-permission test", async t => {
-  const { comprobar } = await import("../check/check.mjs");
   const dir = mkdtempSync(path.join(tmpdir(), "block-test-")); t.after(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(source, dir, { recursive: true });
   const manifestPath = path.join(dir, "oiksys-modulo.json"), m = JSON.parse(readFileSync(manifestPath));
@@ -130,21 +130,20 @@ test("a declared block requires its own no-permission test", async t => {
   const testFile = path.join(dir, "src", "App.spec.tsx");
   const original = readFileSync(testFile, "utf8");
   writeFileSync(testFile, original.replace("[bloque:resumen] sin permiso", "otro"));
-  let result = await comprobar(dir, { rapido: true });
-  assert.match(result.resultados.find(x => x.nombre === "bloques-sin-permiso").errores.join(), /resumen/);
+  let result = await check(dir, { quick: true });
+  assert.match(result.results.find(x => x.name === "block-tests").errors.join(), /resumen/);
   writeFileSync(testFile, original);
-  result = await comprobar(dir, { rapido: true });
-  assert.deepEqual(result.resultados.find(x => x.nombre === "bloques-sin-permiso").errores, []);
+  result = await check(dir, { quick: true });
+  assert.deepEqual(result.results.find(x => x.name === "block-tests").errors, []);
 });
 
 test("simulator requires the tool name when several tools are mounted", async t => {
-  const { arrancar } = await import("../simulator/server.mjs");
   const base = mkdtempSync(path.join(tmpdir(), "two-tools-")); t.after(() => rmSync(base, { recursive: true, force: true }));
   const m = JSON.parse(readFileSync(new URL("../templates/light-tool/oiksys-modulo.json", import.meta.url)));
   m.bloques = [block];
-  const dirs = ["primera", "segunda"].map(name => { const dir = path.join(base, name); mkdirSync(dir); writeFileSync(path.join(dir, "oiksys-modulo.json"), JSON.stringify({ ...m, nombre: name, ruta: `/m/${name}/` })); return dir; });
-  const sim = await arrancar({ puerto: 0, silencioso: true, herramientas: dirs }); t.after(() => sim.cerrar());
+  const dirs = ["first", "second"].map(name => { const dir = path.join(base, name); mkdirSync(dir); writeFileSync(path.join(dir, "oiksys-modulo.json"), JSON.stringify({ ...m, nombre: name, ruta: `/m/${name}/` })); return dir; });
+  const sim = await start({ port: 0, silent: true, tools: dirs }); t.after(() => sim.close());
   const short = await fetch(`${sim.url}/__bloques/inicio/resumen`); assert.equal(short.status, 404); assert.match(await short.text(), /herramienta/);
-  assert.equal((await fetch(`${sim.url}/__bloques/primera/inicio/resumen`)).status, 200);
-  assert.equal((await fetch(`${sim.url}/__bloques/segunda/inicio/resumen`)).status, 200);
+  assert.equal((await fetch(`${sim.url}/__bloques/first/inicio/resumen`)).status, 200);
+  assert.equal((await fetch(`${sim.url}/__bloques/second/inicio/resumen`)).status, 200);
 });

@@ -3,66 +3,67 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cargarCatalogo } from "../catalogue/catalogue.mjs";
+import { loadCatalogue } from "../catalogue/catalogue.mjs";
 
-const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const FUENTE = path.join(AQUI, "source");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SOURCE = path.join(HERE, "source");
+const SOURCE_FILES = ["read.ts", "box.ts", "react.ts", "index.ts", "own.ts", "es.ts"];
 
-const nombreDe = (ref) => ref.split("/").pop();
+const nameOf = (ref) => ref.split("/").pop();
 
 /** From JSON Schema (what the catalogue uses) to a TypeScript type. */
-function tipo(s, sangria = "") {
-  if (s.$ref) return nombreDe(s.$ref);
+function typeOf(s, indent = "") {
+  if (s.$ref) return nameOf(s.$ref);
   if ("const" in s) return JSON.stringify(s.const);
   if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
-  const tipos = Array.isArray(s.type) ? s.type : [s.type ?? "object"];
-  const partes = tipos.map((t) => {
+  const types = Array.isArray(s.type) ? s.type : [s.type ?? "object"];
+  const parts = types.map((t) => {
     switch (t) {
       case "string": return "string";
       case "integer": case "number": return "number";
       case "boolean": return "boolean";
       case "null": return "null";
-      case "array": return `${envolver(tipo(s.items ?? {}, sangria))}[]`;
-      case "object": return objeto(s, sangria);
+      case "array": return `${wrap(typeOf(s.items ?? {}, indent))}[]`;
+      case "object": return objectType(s, indent);
       default: return "unknown";
     }
   });
-  return partes.join(" | ");
+  return parts.join(" | ");
 }
-const envolver = (t) => (/[|&]/.test(t) ? `(${t})` : t);
+const wrap = (t) => (/[|&]/.test(t) ? `(${t})` : t);
 
-function objeto(s, sangria) {
+function objectType(s, indent) {
   const props = Object.entries(s.properties ?? {});
-  if (!props.length && s.additionalProperties) return `Record<string, ${tipo(s.additionalProperties, sangria)}>`;
+  if (!props.length && s.additionalProperties) return `Record<string, ${typeOf(s.additionalProperties, indent)}>`;
   if (!props.length) return "Record<string, unknown>";
   const req = new Set(s.required ?? []);
-  const dentro = sangria + "  ";
-  const lineas = props.map(([k, v]) => {
-    const doc = v.description ? `${dentro}/** ${v.description} */\n` : "";
-    return `${doc}${dentro}${/^[a-z_][a-z0-9_]*$/i.test(k) ? k : JSON.stringify(k)}${req.has(k) ? "" : "?"}: ${tipo(v, dentro)};`;
+  const inside = indent + "  ";
+  const lines = props.map(([k, v]) => {
+    const doc = v.description ? `${inside}/** ${v.description} */\n` : "";
+    return `${doc}${inside}${/^[a-z_][a-z0-9_]*$/i.test(k) ? k : JSON.stringify(k)}${req.has(k) ? "" : "?"}: ${typeOf(v, inside)};`;
   });
-  return `{\n${lineas.join("\n")}\n${sangria}}`;
+  return `{\n${lines.join("\n")}\n${indent}}`;
 }
 
-function resolver(documento, nodo) {
-  return nodo.$ref ? nodo.$ref.replace(/^#\//, "").split("/").reduce((o, k) => o[k], documento) : nodo;
+function resolve(document, node) {
+  return node.$ref ? node.$ref.replace(/^#\//, "").split("/").reduce((o, k) => o[k], document) : node;
 }
 
 /** The content of capabilities.ts. */
-export function generarCapacidades(catalogo = cargarCatalogo(), { unpublished = false } = {}) {
-  const { documento, capacidades } = catalogo;
+export function generateCapabilities(catalogue = loadCatalogue(), { unpublished = false } = {}) {
+  const { document, capabilities } = catalogue;
   const out = [
     "// @oiksys/cliente, written by the kit from the catalogue of capabilities (catalogue/capabilities.openapi.json).",
-    `// Catalogue ${documento.info.version}. Do not edit it: ./devkit preparar writes it again.`,
+    `// Catalogue ${document.info.version}. Do not edit it: ./devkit preparar writes it again.`,
     "",
   ];
-  for (const [nombre, s] of Object.entries(documento.components.schemas)) {
+  for (const [name, s] of Object.entries(document.components.schemas)) {
     if (s.description) out.push(`/** ${s.description} */`);
-    out.push(`export type ${nombre} = ${tipo(s)};`, "");
+    out.push(`export type ${name} = ${typeOf(s)};`, "");
   }
   out.push("/** Each capability: its path in OikSys, its query parameters and the permissions it asks for. */");
   out.push("export const CAPACIDADES = {");
-  for (const c of capacidades) {
+  for (const c of capabilities) {
     const query = c.parametros.filter((p) => p.en === "query").map((p) => p.nombre);
     out.push(
       `  ${JSON.stringify(c.id)}: { version: ${JSON.stringify(c.version)}, ruta: ${JSON.stringify(c.ruta)}, ` +
@@ -73,37 +74,37 @@ export function generarCapacidades(catalogo = cargarCatalogo(), { unpublished = 
 
   out.push("/** The parameters of each capability: the ones in the path are required, the query ones optional. */");
   out.push("export interface Parametros {");
-  for (const c of capacidades) {
-    const op = documento.paths[c.ruta][c.metodo.toLowerCase()];
-    const ps = (op.parameters ?? []).map((p) => resolver(documento, p));
-    const campos = ps.map((p) => `${p.name}${p.in === "path" ? "" : "?"}: ${tipo(p.schema ?? {})}`);
-    out.push(`  ${JSON.stringify(c.id)}: ${campos.length ? `{ ${campos.join("; ")} }` : "Record<string, never>"};`);
+  for (const c of capabilities) {
+    const op = document.paths[c.ruta][c.metodo.toLowerCase()];
+    const ps = (op.parameters ?? []).map((p) => resolve(document, p));
+    const fields = ps.map((p) => `${p.name}${p.in === "path" ? "" : "?"}: ${typeOf(p.schema ?? {})}`);
+    out.push(`  ${JSON.stringify(c.id)}: ${fields.length ? `{ ${fields.join("; ")} }` : "Record<string, never>"};`);
   }
   out.push("}", "");
 
   out.push("/** What each capability answers (the body of its 200). */");
   out.push("export interface Respuestas {");
-  for (const c of capacidades) {
-    const op = documento.paths[c.ruta][c.metodo.toLowerCase()];
+  for (const c of capabilities) {
+    const op = document.paths[c.ruta][c.metodo.toLowerCase()];
     const s = op.responses["200"].content["application/json"].schema;
-    out.push(`  ${JSON.stringify(c.id)}: ${tipo(s)};`);
+    out.push(`  ${JSON.stringify(c.id)}: ${typeOf(s)};`);
   }
   out.push("}", "");
   return out.join("\n");
 }
 
 /** Every file of @oiksys/cliente: {name: content}. */
-export function ficherosCliente(catalogo, { unpublished = false } = {}) {
-  catalogo ??= cargarCatalogo();
+export function clientFiles(catalogue, { unpublished = false } = {}) {
+  catalogue ??= loadCatalogue();
   if (!unpublished) {
-    const f = { "capabilities.ts": generarCapacidades(catalogo) };
-    for (const n of ["read.ts", "box.ts", "react.ts", "index.ts", "own.ts"]) f[n] = readFileSync(path.join(FUENTE, n), "utf8");
+    const f = { "capabilities.ts": generateCapabilities(catalogue) };
+    for (const n of SOURCE_FILES) f[n] = readFileSync(path.join(SOURCE, n), "utf8");
     return f;
   }
-  const simulator = cargarCatalogo(path.join(AQUI, "../simulator/unpublished-capabilities.openapi.json"));
-  const publishedIds = new Set(catalogo.capacidades.map((cap) => cap.id));
-  simulator.capacidades = simulator.capacidades.filter((cap) => !publishedIds.has(cap.id));
-  const published = generarCapacidades(catalogo)
+  const simulator = loadCatalogue(path.join(HERE, "../simulator/unpublished-capabilities.openapi.json"));
+  const publishedIds = new Set(catalogue.capabilities.map((cap) => cap.id));
+  simulator.capabilities = simulator.capabilities.filter((cap) => !publishedIds.has(cap.id));
+  const published = generateCapabilities(catalogue)
     .replace("export const CAPACIDADES = {", "const PUBLISHED = {")
     .replace("} as const;\n\nexport type IdCapacidad = keyof typeof CAPACIDADES;", `} as const;
 
@@ -115,8 +116,8 @@ export type IdCapacidad = keyof typeof CAPACIDADES;`)
     .replace("export interface Respuestas {", "export interface Respuestas extends SimulatorResponses {");
   const f = {
     "capabilities.ts": 'import { CAPACIDADES as SIMULATOR, type Parametros as SimulatorParameters, type Respuestas as SimulatorResponses } from "./simulator";\n' + published,
-    "simulator.ts": generarCapacidades(simulator, { unpublished: true }),
+    "simulator.ts": generateCapabilities(simulator, { unpublished: true }),
   };
-  for (const n of ["read.ts", "box.ts", "react.ts", "index.ts", "own.ts"]) f[n] = readFileSync(path.join(FUENTE, n), "utf8");
+  for (const n of SOURCE_FILES) f[n] = readFileSync(path.join(SOURCE, n), "utf8");
   return f;
 }

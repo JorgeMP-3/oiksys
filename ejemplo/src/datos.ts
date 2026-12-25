@@ -1,12 +1,13 @@
 import { ErrorOikSys, leer } from "@oiksys/cliente";
-import type { ClienteVisible } from "./Clientes";
+import type { VisibleClient } from "./Clientes";
 
-export async function cargarClientes(signal?: AbortSignal): Promise<ClienteVisible[]> {
-  const datos: unknown = await leer("bff.clientes", {}, { signal });
-  if (!datos || typeof datos !== "object" || !("schema_version" in datos) || datos.schema_version !== "oiksys.bff-clientes.v1"
-      || !("clients" in datos) || !Array.isArray(datos.clients)
-      || datos.clients.some((c: unknown) => !c || typeof c !== "object" || !("id" in c) || typeof c.id !== "string" || !("name" in c) || typeof c.name !== "string")) {
+/** The clients the person sees. An answer with another shape is an error, not an empty list. */
+export async function loadClients(signal?: AbortSignal): Promise<VisibleClient[]> {
+  const answer: unknown = await leer("bff.clientes", {}, { signal });
+  if (!answer || typeof answer !== "object" || !("schema_version" in answer) || answer.schema_version !== "oiksys.bff-clientes.v1"
+      || !("clients" in answer) || !Array.isArray(answer.clients)
+      || answer.clients.some((c: unknown) => !c || typeof c !== "object" || !("id" in c) || typeof c.id !== "string" || !("name" in c) || typeof c.name !== "string")) {
     throw new ErrorOikSys(0, "respuesta_invalida", "bff.clientes");
   }
-  return datos.clients.map((c: { id: string; name: string }) => ({ id: c.id, nombre: c.name }));
+  return answer.clients.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }));
 }

@@ -1,24 +1,24 @@
 // A minimal JSON Schema validator for what the catalogue uses (type, required, properties, enum, const, items,
 // additionalProperties and $ref). It checks that the simulator answers in the catalogue's shape.
-export function validar(valor, esquema, documento, ruta = "$") {
-  if (esquema.$ref) return validar(valor, esquema.$ref.replace(/^#\//, "").split("/").reduce((o, k) => o[k], documento), documento, ruta);
-  const errores = [];
-  if ("const" in esquema && valor !== esquema.const) errores.push(`${ruta}: ${JSON.stringify(valor)} ≠ ${JSON.stringify(esquema.const)}`);
-  if (esquema.enum && !esquema.enum.includes(valor)) errores.push(`${ruta}: ${JSON.stringify(valor)} no está en ${JSON.stringify(esquema.enum)}`);
-  const tipos = esquema.type === undefined ? null : [].concat(esquema.type);
-  if (tipos) {
-    const es = valor === null ? "null" : Array.isArray(valor) ? "array" : Number.isInteger(valor) ? "integer" : typeof valor;
-    const ok = tipos.includes(es) || (es === "integer" && tipos.includes("number"));
-    if (!ok) return [...errores, `${ruta}: es ${es}, se esperaba ${tipos.join("|")}`];
+export function validate(value, schema, document, at = "$") {
+  if (schema.$ref) return validate(value, schema.$ref.replace(/^#\//, "").split("/").reduce((o, k) => o[k], document), document, at);
+  const errors = [];
+  if ("const" in schema && value !== schema.const) errors.push(`${at}: ${JSON.stringify(value)} ≠ ${JSON.stringify(schema.const)}`);
+  if (schema.enum && !schema.enum.includes(value)) errors.push(`${at}: ${JSON.stringify(value)} is not in ${JSON.stringify(schema.enum)}`);
+  const types = schema.type === undefined ? null : [].concat(schema.type);
+  if (types) {
+    const is = value === null ? "null" : Array.isArray(value) ? "array" : Number.isInteger(value) ? "integer" : typeof value;
+    const ok = types.includes(is) || (is === "integer" && types.includes("number"));
+    if (!ok) return [...errors, `${at}: is ${is}, expected ${types.join("|")}`];
   }
-  if (valor === null) return errores;
-  if (typeof valor === "string" && esquema.pattern && !new RegExp(esquema.pattern).test(valor)) errores.push(`${ruta}: «${valor}» no cumple ${esquema.pattern}`);
-  if (Array.isArray(valor) && esquema.items) valor.forEach((v, i) => errores.push(...validar(v, esquema.items, documento, `${ruta}[${i}]`)));
-  if (typeof valor === "object" && !Array.isArray(valor)) {
-    for (const k of esquema.required ?? []) if (!(k in valor)) errores.push(`${ruta}: falta ${k}`);
-    for (const [k, s] of Object.entries(esquema.properties ?? {})) if (k in valor) errores.push(...validar(valor[k], s, documento, `${ruta}.${k}`));
-    if (esquema.additionalProperties && typeof esquema.additionalProperties === "object")
-      for (const [k, v] of Object.entries(valor)) if (!(k in (esquema.properties ?? {}))) errores.push(...validar(v, esquema.additionalProperties, documento, `${ruta}.${k}`));
+  if (value === null) return errors;
+  if (typeof value === "string" && schema.pattern && !new RegExp(schema.pattern).test(value)) errors.push(`${at}: «${value}» does not follow ${schema.pattern}`);
+  if (Array.isArray(value) && schema.items) value.forEach((v, i) => errors.push(...validate(v, schema.items, document, `${at}[${i}]`)));
+  if (typeof value === "object" && !Array.isArray(value)) {
+    for (const k of schema.required ?? []) if (!(k in value)) errors.push(`${at}: ${k} is missing`);
+    for (const [k, s] of Object.entries(schema.properties ?? {})) if (k in value) errors.push(...validate(value[k], s, document, `${at}.${k}`));
+    if (schema.additionalProperties && typeof schema.additionalProperties === "object")
+      for (const [k, v] of Object.entries(value)) if (!(k in (schema.properties ?? {}))) errors.push(...validate(v, schema.additionalProperties, document, `${at}.${k}`));
   }
-  return errores;
+  return errors;
 }

@@ -1,10 +1,10 @@
+// The optional block of the tool (README.md): off until the manifest declares it.
 import { createRoot } from "react-dom/client";
 import { useCapacidad } from "@oiksys/cliente";
-import { Vista } from "./App";
+import { View } from "./App";
 import "./index.css";
 
 function Block() {
-  const estado = useCapacidad("bff.clientes", {});
-  return <Vista estado={estado} />;
+  return <View state={useCapacidad("bff.clientes", {})} />;
 }
 createRoot(document.getElementById("root")!).render(<Block />);

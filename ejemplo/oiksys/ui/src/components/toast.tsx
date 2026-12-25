@@ -2,6 +2,7 @@ import * as React from "react";
 import { Toast as ToastPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 import { cn, focusRing } from "../cn";
+import es from "../es";
 
 /* Notices: <Toaster /> once at the top of the module and toast({ title, description, tone }) from anywhere. An error
    notice stays until it is closed. */
@@ -38,7 +39,7 @@ const tones: Record<ToastTone, string> = {
   bad: "border-bad",
 };
 
-export function Toaster({ label = "Avisos", closeLabel = "Cerrar aviso" }: { label?: string; closeLabel?: string }) {
+export function Toaster({ label = es.notices, closeLabel = es.closeNotice }: { label?: string; closeLabel?: string }) {
   const list = React.useSyncExternalStore(subscribe, () => items, () => items);
   return (
     <ToastPrimitive.Provider swipeDirection="right" label={label}>

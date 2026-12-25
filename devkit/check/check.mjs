@@ -1,44 +1,55 @@
-// `./devkit comprobar <folder>`: what is looked at before proposing a tool, and again when it is reviewed.
+// `./devkit comprobar <folder>`: what is looked at before proposing a tool, and again when it is reviewed. Each step has
+// an id here and a Spanish name on the screen (es.mjs, `steps`):
 //
-//     manifiesto    oiksys-modulo.json follows oiksys-modulo.v1 and its capabilities are in the catalogue
-//     oiksys        the oiksys/ folder is the kit's, untouched
-//     lecturas      it only reads with leer()/useCapacidad() and only the manifest's capabilities; no other network
-//     sin-cdn       nothing from another server: neither in the code, nor in the page, nor in the dependencies
-//     dependencias  lockfile, exact versions, minimumReleaseAge ≥ 14 days and no install scripts
-//     secretos      no secret in the repository
-//     (complete)    pnpm install --frozen-lockfile, types, tests against the simulator, build, and the build without CDN
+//     manifest       oiksys-modulo.json follows oiksys-modulo.v1 and its capabilities are in the catalogue
+//     continuity     the name and the address are the ones of origin/main, when there is one
+//     oiksys         the oiksys/ folder is the kit's, untouched
+//     reads          it only reads with leer()/useCapacidad() and only the manifest's capabilities; no other network
+//     server         (full module) migrations, tests and imports of its server
+//     block-tests    each block has its test without permission
+//     no-cdn         nothing from another server, neither in the code nor in the page
+//     dependencies   lockfile, exact versions, minimumReleaseAge of 14 days or more and no install scripts
+//     secrets        no secret in the folder
+//     install…build  pnpm install --frozen-lockfile, types, tests against the simulator and build
+//     build-no-cdn   the build asks no other server for anything
+//     isolation      (full module) nobody reads or writes the notes of a client or a person that is not theirs
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cargarCatalogo } from "../catalogue/catalogue.mjs";
-import { diferenciasOiksys } from "../bin/prepare.mjs";
+import { loadCatalogue } from "../catalogue/catalogue.mjs";
+import { oiksysDifferences } from "../bin/prepare.mjs";
+import es from "./es.mjs";
 
 const DEVKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const NOMBRE = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-const RESERVADOS = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
+const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
+const TEMPLATE = JSON.parse(readFileSync(path.join(DEVKIT, "templates/light-tool/oiksys-modulo.json"), "utf8")); // its sample texts
+const RESERVED = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
 const SEMVER = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
-const EXACTA = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
-const CAMPOS = ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno", "capacidades", "permisos", "datos_propios", "publicacion"];
+const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+const FIELDS = ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno", "capacidades", "permisos", "datos_propios", "publicacion"];
 const MIN_RELEASE_AGE = 20160; // 14 days, in minutes
-const CODIGO = /\.(m?[jt]sx?)$/;
-const PRUEBA = /\.(spec|test)\.[mc]?[jt]sx?$/;
-const IGNORAR = new Set(["node_modules", "dist", ".git", "oiksys"]);
+const CODE = /\.(m?[jt]sx?)$/;
+const TEST_FILE = /\.(spec|test)\.[mc]?[jt]sx?$/;
+// The name a tool gives to the test of a block without permission (oiksys-modulo.v1): what comes between brackets and
+// "sin permiso" are fixed.
+const BLOCK_TEST = (id) => `[bloque:${id}] sin permiso`;
+const IGNORED = new Set(["node_modules", "dist", ".git", "oiksys"]);
 
-function listar(dir, filtro = () => true, base = dir, ignorar = IGNORAR) {
+function listFiles(dir, filter = () => true, base = dir, ignorar = IGNORED) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return ignorar.has(e.name) ? [] : listar(p, filtro, base, ignorar);
-    return filtro(p) ? [path.relative(base, p)] : [];
+    if (e.isDirectory()) return ignorar.has(e.name) ? [] : listFiles(p, filter, base, ignorar);
+    return filter(p) ? [path.relative(base, p)] : [];
   });
 }
-const leer = (dir, rel) => readFileSync(path.join(dir, rel), "utf8");
-const linea = (texto, i) => texto.slice(0, i).split("\n").length;
+const read = (dir, rel) => readFileSync(path.join(dir, rel), "utf8");
+const line = (text, i) => text.slice(0, i).split("\n").length;
 
 /** Remove JS/TS comments without touching strings or templates (this does not need a parser). */
-export function sinComentarios(t) {
+export function stripComments(t) {
   let out = "";
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
@@ -51,454 +62,455 @@ export function sinComentarios(t) {
       while (i < t.length && t[i] !== "\n") i++;
       out += "\n";
     } else if (c === "/" && t[i + 1] === "*") {
-      const fin = t.indexOf("*/", i + 2);
-      const trozo = t.slice(i, fin < 0 ? t.length : fin + 2);
-      out += trozo.replace(/[^\n]/g, " ");
-      i = fin < 0 ? t.length : fin + 1;
+      const end = t.indexOf("*/", i + 2);
+      const chunk = t.slice(i, end < 0 ? t.length : end + 2);
+      out += chunk.replace(/[^\n]/g, " ");
+      i = end < 0 ? t.length : end + 1;
     } else out += c;
   }
   return out;
 }
 
-// 1 · Manifiesto ----------------------------------------------------------------------------------------------------
+// 1 · Manifest ----------------------------------------------------------------------------------------------------
 
-export function comprobarManifiesto(dir, catalogo = cargarCatalogo()) {
-  const errores = [];
+export function checkManifest(dir, catalogue = loadCatalogue()) {
+  const errors = [];
   let m;
   try {
-    m = JSON.parse(leer(dir, "oiksys-modulo.json"));
+    m = JSON.parse(read(dir, "oiksys-modulo.json"));
   } catch (e) {
-    return { errores: [`oiksys-modulo.json: ${existsSync(path.join(dir, "oiksys-modulo.json")) ? "no es JSON válido" : "no existe"}`], manifiesto: null };
+    return { errors: [`oiksys-modulo.json: ${existsSync(path.join(dir, "oiksys-modulo.json")) ? es.notJson : es.missing}`], manifest: null };
   }
-  if (!m || typeof m !== "object" || Array.isArray(m)) return { errores: ["el manifiesto tiene que ser un objeto"], manifiesto: null };
-  const es = (v, t) => typeof v === t;
-  const exactas = (v, claves) => v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === claves.length && claves.every((k) => Object.hasOwn(v, k));
+  if (!m || typeof m !== "object" || Array.isArray(m)) return { errors: [es.notAnObject], manifest: null };
+  const is = (v, t) => typeof v === t;
+  const exact = (v, keys) => v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
   for (const k of Object.keys(m)) {
-    if (["id", "uuid", "identidad"].includes(k)) errores.push(`${k}: la identidad la asigna el registro; no la escribas`);
-    else if (!CAMPOS.includes(k) && !["servidor", "area", "bloques"].includes(k)) errores.push(`campo desconocido «${k}»`);
+    if (["id", "uuid", "identidad"].includes(k)) errors.push(es.identityByRegistry(k));
+    else if (!FIELDS.includes(k) && !["servidor", "area", "bloques"].includes(k)) errors.push(es.unknownField(k));
   }
-  for (const k of CAMPOS) if (!(k in m)) errores.push(`falta «${k}»`);
-  if (Object.hasOwn(m, "area") && (!exactas(m.area, ["id", "titulo"]) || typeof m.area.id !== "string" || !NOMBRE.test(m.area.id) || typeof m.area.titulo !== "string" || !m.area.titulo.trim() || m.area.titulo.length > 40 || /oiksys|nexo|[\u0000-\u001f\u007f]/i.test(m.area.titulo) || (m.area.id === "estudio" && m.area.titulo !== "Estudio") || (m.area.id === "paid" && m.area.titulo !== "Paid Media"))) errores.push("area: id o título inválido");
+  for (const k of FIELDS) if (!(k in m)) errors.push(es.missingField(k));
+  if (Object.hasOwn(m, "area") && (!exact(m.area, ["id", "titulo"]) || typeof m.area.id !== "string" || !NAME.test(m.area.id) || typeof m.area.titulo !== "string" || !m.area.titulo.trim() || m.area.titulo.length > 40 || /oiksys|nexo|[\u0000-\u001f\u007f]/i.test(m.area.titulo) || (m.area.id === "estudio" && m.area.titulo !== "Estudio") || (m.area.id === "paid" && m.area.titulo !== "Paid Media"))) errors.push(es.area);
   if (Object.hasOwn(m, "bloques")) {
-    if (!Array.isArray(m.bloques) || m.bloques.length > 4) errores.push("bloques: lista de hasta cuatro bloques");
+    if (!Array.isArray(m.bloques) || m.bloques.length > 4) errors.push(es.blockList);
     else {
       const ids = new Set(), docs = new Set();
       for (const b of m.bloques) {
-        if (!exactas(b, ["id", "titulo", "lugar", "documento", "alto"]) || typeof b.id !== "string" || !/^[a-z][a-z0-9-]{0,30}[a-z0-9]$/.test(b.id) || typeof b.titulo !== "string" || !b.titulo.trim() || b.titulo.length > 60 || /[\u0000-\u001f\u007f]/.test(b.titulo) || !["inicio", "cliente"].includes(b.lugar) || !["s", "m", "l"].includes(b.alto) || typeof b.documento !== "string" || !b.documento.endsWith(".html") || b.documento === "index.html" || b.documento.split("/").some(x => !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(x) || x === "." || x === "..") || ids.has(b.id) || docs.has(b.documento)) errores.push("bloques: campos inválidos, id o documento repetido");
+        if (!exact(b, ["id", "titulo", "lugar", "documento", "alto"]) || typeof b.id !== "string" || !/^[a-z][a-z0-9-]{0,30}[a-z0-9]$/.test(b.id) || typeof b.titulo !== "string" || !b.titulo.trim() || b.titulo.length > 60 || /[\u0000-\u001f\u007f]/.test(b.titulo) || !["inicio", "cliente"].includes(b.lugar) || !["s", "m", "l"].includes(b.alto) || typeof b.documento !== "string" || !b.documento.endsWith(".html") || b.documento === "index.html" || b.documento.split("/").some(x => !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(x) || x === "." || x === "..") || ids.has(b.id) || docs.has(b.documento)) errors.push(es.blockFields);
         ids.add(b?.id); docs.add(b?.documento);
       }
     }
   }
-  if (m.schema !== "oiksys-modulo.v1") errores.push("schema tiene que ser oiksys-modulo.v1");
-  if (typeof m.nombre !== "string" || !NOMBRE.test(m.nombre) || RESERVADOS.has(m.nombre)) errores.push(`nombre «${m.nombre}»: minúsculas y guiones, de 3 a 32, y no reservado`);
-  if (!es(m.titulo, "string") || !m.titulo.trim() || m.titulo.length > 60) errores.push("titulo: de 1 a 60 caracteres");
-  if (/oiksys|nexo/i.test(m.titulo ?? "")) errores.push("titulo: sin el nombre del producto escrito a mano");
-  if (!es(m.descripcion, "string") || !m.descripcion.trim() || m.descripcion.length > 280) errores.push("descripcion: de 1 a 280 caracteres");
-  if (!["herramienta-ligera", "modulo-completo"].includes(m.tipo)) errores.push("tipo: herramienta-ligera o modulo-completo");
-  if (m.tipo === "herramienta-ligera" && Object.hasOwn(m, "servidor")) errores.push("servidor: solo en un módulo completo");
+  if (m.schema !== "oiksys-modulo.v1") errors.push(es.schema);
+  if (typeof m.nombre !== "string" || !NAME.test(m.nombre) || RESERVED.has(m.nombre)) errors.push(es.name(m.nombre));
+  if (!is(m.titulo, "string") || !m.titulo.trim() || m.titulo.length > 60) errors.push(es.title);
+  if (/oiksys|nexo/i.test(m.titulo ?? "")) errors.push(es.titleProduct);
+  if (!is(m.descripcion, "string") || !m.descripcion.trim() || m.descripcion.length > 280) errors.push(es.description);
+  if (!["herramienta-ligera", "modulo-completo"].includes(m.tipo)) errors.push(es.type);
+  if (m.tipo === "herramienta-ligera" && Object.hasOwn(m, "servidor")) errors.push(es.serverOnlyFull);
   if (m.tipo === "modulo-completo") {
     const d = m.datos_propios;
     const fields = ["base", "que", "datos_personales", "retencion_dias", "alcance", ...(d?.alcance === "cliente" ? ["clientes_de"] : [])];
-    if (!exactas(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !["anuncios", "crm", "tableros"].includes(d.clientes_de))) errores.push("datos_propios: campos, alcance o retención inválidos");
-    if (!exactas(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb) || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) errores.push("servidor.memoria_mb: entero entre 64 y 512");
+    if (!exact(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !["anuncios", "crm", "tableros"].includes(d.clientes_de))) errors.push(es.ownData);
+    if (!exact(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb) || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) errors.push(es.serverMemory);
   }
-  if (m.ruta !== `/m/${m.nombre}/`) errores.push(`ruta tiene que ser /m/${m.nombre}/`);
-  if (typeof m.version !== "string" || !SEMVER.test(m.version)) errores.push("version: MAYOR.MENOR.PARCHE");
-  if (!m.dueno || !es(m.dueno.nombre, "string") || !m.dueno.nombre.trim() || !es(m.dueno.correo, "string") || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.dueno.correo))
-    errores.push("dueno: {nombre, correo} de la persona que responde de la herramienta");
-  if (!exactas(m.dueno, ["nombre", "correo"]) || m.dueno.nombre?.length > 120 || m.dueno.correo?.length > 254) errores.push("dueno: solo nombre y correo, de hasta 120 y 254 caracteres");
-  if ([m.titulo, m.descripcion, m.dueno?.nombre, m.dueno?.correo].some((v) => typeof v === "string" && /[\u0000-\u001f\u007f]/.test(v))) errores.push("los textos del manifiesto no admiten caracteres de control");
-  if (m.tipo === "herramienta-ligera" && m.datos_propios !== null) errores.push("datos_propios: null en una herramienta ligera");
+  if (m.ruta !== `/m/${m.nombre}/`) errors.push(es.route(m.nombre));
+  if (typeof m.version !== "string" || !SEMVER.test(m.version)) errors.push(es.version);
+  if (!m.dueno || !is(m.dueno.nombre, "string") || !m.dueno.nombre.trim() || !is(m.dueno.correo, "string") || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.dueno.correo))
+    errors.push(es.owner);
+  if (!exact(m.dueno, ["nombre", "correo"]) || m.dueno.nombre?.length > 120 || m.dueno.correo?.length > 254) errors.push(es.ownerFields);
+  if ([m.titulo, m.descripcion, m.dueno?.nombre, m.dueno?.correo].some((v) => typeof v === "string" && /[\u0000-\u001f\u007f]/.test(v))) errors.push(es.controlCharacters);
+  if (m.tipo === "herramienta-ligera" && m.datos_propios !== null) errors.push(es.ownDataNull);
   const roles = ["admin", "management", "studio", "paid", "accounts", "agile", "administration"];
-  const niveles = ["personal", "grupo", "general"];
-  if (!m.publicacion || !niveles.includes(m.publicacion.nivel)) errores.push("publicacion.nivel: personal, grupo o general");
-  else if (m.publicacion.nivel === "grupo" && !(Array.isArray(m.publicacion.roles) && m.publicacion.roles.length)) errores.push("publicacion.roles: con nivel grupo, la lista de roles");
+  const levels = ["personal", "grupo", "general"];
+  if (!m.publicacion || !levels.includes(m.publicacion.nivel)) errors.push(es.level);
+  else if (m.publicacion.nivel === "grupo" && !(Array.isArray(m.publicacion.roles) && m.publicacion.roles.length)) errors.push(es.rolesNeeded);
 
-  if (niveles.includes(m.publicacion?.nivel)) {
-    const grupo = m.publicacion.nivel === "grupo";
-    if (!exactas(m.publicacion, grupo ? ["nivel", "roles"] : ["nivel"])) errores.push("publicacion: campos inesperados o ausentes");
-    if (grupo && Array.isArray(m.publicacion.roles) && m.publicacion.roles.some((r) => !roles.includes(r))) errores.push(`publicacion.roles: roles válidos: ${roles.join(", ")}`);
+  if (levels.includes(m.publicacion?.nivel)) {
+    const group = m.publicacion.nivel === "grupo";
+    if (!exact(m.publicacion, group ? ["nivel", "roles"] : ["nivel"])) errors.push(es.publicationFields);
+    if (group && Array.isArray(m.publicacion.roles) && m.publicacion.roles.some((r) => !roles.includes(r))) errors.push(es.rolesValid(roles.join(", ")));
     if (m.publicacion.nivel !== "personal") {
-      if (m.nombre === "mi-herramienta") errores.push("nombre: sustituye el nombre de ejemplo antes de publicar");
-      if (m.titulo === "Mi herramienta") errores.push("titulo: sustituye el título de ejemplo antes de publicar");
-      if (m.descripcion === "Escribe aquí para qué sirve, en una frase.") errores.push("descripcion: sustituye la descripción de ejemplo antes de publicar");
-      if (typeof m.dueno?.correo === "string" && /\.invalid$/i.test(m.dueno.correo)) errores.push("dueno.correo: sustituye el correo .invalid antes de publicar");
+      if (m.nombre === TEMPLATE.nombre) errors.push(es.sampleName);
+      if (m.titulo === TEMPLATE.titulo) errors.push(es.sampleTitle);
+      if (m.descripcion === TEMPLATE.descripcion) errors.push(es.sampleDescription);
+      if (typeof m.dueno?.correo === "string" && /\.invalid$/i.test(m.dueno.correo)) errors.push(es.sampleEmail);
     }
   }
-  if (Array.isArray(m.capacidades) && m.capacidades.length > 50) errores.push("capacidades: máximo 50");
-  if (!Array.isArray(m.permisos) || m.permisos.length > 50) errores.push("permisos: una lista de hasta 50");
-  const permisos = new Set();
-  const vistas = new Set();
-  for (const c of Array.isArray(m.capacidades) ? m.capacidades : (errores.push("capacidades: una lista"), [])) {
-    if (!exactas(c, ["id", "version"]) || typeof c.id !== "string" || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(c.id) || typeof c.version !== "string" || !/^[1-9][0-9]{0,3}$/.test(c.version)) errores.push("capacidad: solo id y version válidos");
-    const cap = catalogo.capacidades.find((x) => x.id === c?.id && x.version === c?.version);
-    const other = catalogo.capacidades.find((x) => x.id === c?.id);
-    if (!cap && other) errores.push(`capacidad ${c.id}: el catálogo no tiene la versión ${c.version}`);
-    else if (!cap && ["clientes.listar", "anuncios.totales", "anuncios.muro", "crm.resultados"].includes(c?.id)) errores.push(`capacidad «${c.id}» aún no publicada para el equipo: solo funciona en el simulador`);
-    else if (!cap) errores.push(`capacidad «${c?.id}» no está en el catálogo (./devkit catalogo)`);
+  if (Array.isArray(m.capacidades) && m.capacidades.length > 50) errors.push(es.capabilitiesMax);
+  if (!Array.isArray(m.permisos) || m.permisos.length > 50) errors.push(es.permissionsList);
+  const permissions = new Set();
+  const seen = new Set();
+  for (const c of Array.isArray(m.capacidades) ? m.capacidades : (errors.push(es.capabilitiesList), [])) {
+    if (!exact(c, ["id", "version"]) || typeof c.id !== "string" || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(c.id) || typeof c.version !== "string" || !/^[1-9][0-9]{0,3}$/.test(c.version)) errors.push(es.capabilityFields);
+    const cap = catalogue.capabilities.find((x) => x.id === c?.id && x.version === c?.version);
+    const other = catalogue.capabilities.find((x) => x.id === c?.id);
+    if (!cap && other) errors.push(es.capabilityVersion(c.id, c.version));
+    else if (!cap && ["clientes.listar", "anuncios.muro"].includes(c?.id)) errors.push(es.capabilityUnpublished(c.id));
+    else if (!cap) errors.push(es.capabilityUnknown(c?.id));
     else {
-      cap.permisos.forEach((p) => permisos.add(p));
-      if (cap.estabilidad !== "estable" && m.publicacion?.nivel !== "personal") errores.push(`capacidad ${c.id}: en prueba, solo para uso personal`);
+      cap.permisos.forEach((p) => permissions.add(p));
+      if (cap.estabilidad !== "estable" && m.publicacion?.nivel !== "personal") errors.push(es.capabilityTrial(c.id));
     }
-    if (vistas.has(c?.id)) errores.push(`capacidad ${c?.id} repetida`);
-    vistas.add(c?.id);
+    if (seen.has(c?.id)) errors.push(es.capabilityRepeated(c?.id));
+    seen.add(c?.id);
   }
-  const pedidos = Array.isArray(m.permisos) ? m.permisos : [];
-  if (pedidos.some((p) => typeof p !== "string" || !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(p)) || new Set(pedidos).size !== pedidos.length) errores.push("permisos: formato inválido o repetidos");
-  const esperados = [...permisos].sort();
-  if (JSON.stringify(pedidos) !== JSON.stringify(esperados))
-    errores.push(`permisos tiene que ser exactamente ${JSON.stringify(esperados)} (la unión de los de sus capacidades, ordenada)`);
-  return { errores, manifiesto: m };
+  const requested = Array.isArray(m.permisos) ? m.permisos : [];
+  if (requested.some((p) => typeof p !== "string" || !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(p)) || new Set(requested).size !== requested.length) errors.push(es.permissionsFormat);
+  const expected = [...permissions].sort();
+  if (JSON.stringify(requested) !== JSON.stringify(expected))
+    errors.push(es.permissionsExact(JSON.stringify(expected)));
+  return { errors, manifest: m };
 }
 
-function comprobarContinuidad(dir, manifiesto, renombrar) {
+function checkContinuity(dir, manifest, rename) {
   const git = (...args) => spawnSync("git", ["-c", "core.fsmonitor=false", "-c", "protocol.allow=never", ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } });
   // Git itself says where the folder is inside its repository: comparing paths fails when one goes through a link, like
   // the temporary folder of a Mac.
-  const prefijo = git("rev-parse", "--show-prefix");
-  if (prefijo.status !== 0 || git("rev-parse", "--verify", "origin/main").status !== 0)
-    return { errores: [], nota: "sin git u origin/main: no se compara la identidad" };
-  const rel = prefijo.stdout.replace(/\r?\n$/, "") + "oiksys-modulo.json";
-  const entrada = git("ls-tree", "--full-tree", "-r", "--name-only", "origin/main", "--", rel);
-  if (entrada.status !== 0) return { errores: ["no se puede consultar el árbol de origin/main"] };
-  if (!entrada.stdout.trim()) return { errores: [], nota: "sin manifiesto en origin/main: no se compara la identidad" };
-  const anterior = git("show", `origin/main:${rel}`);
-  if (anterior.status !== 0) return { errores: ["no se puede leer el manifiesto de origin/main"] };
+  const prefix = git("rev-parse", "--show-prefix");
+  if (prefix.status !== 0 || git("rev-parse", "--verify", "origin/main").status !== 0)
+    return { errors: [], note: es.noGit };
+  const rel = prefix.stdout.replace(/\r?\n$/, "") + "oiksys-modulo.json";
+  const entry = git("ls-tree", "--full-tree", "-r", "--name-only", "origin/main", "--", rel);
+  if (entry.status !== 0) return { errors: [es.cannotListMain] };
+  if (!entry.stdout.trim()) return { errors: [], note: es.noManifestInMain };
+  const previous = git("show", `origin/main:${rel}`);
+  if (previous.status !== 0) return { errors: [es.cannotReadMain] };
   let base;
-  try { base = JSON.parse(anterior.stdout); } catch { return { errores: ["el manifiesto de origin/main no es JSON válido"] }; }
-  if (!base || typeof base !== "object" || typeof base.nombre !== "string" || typeof base.ruta !== "string") return { errores: ["el manifiesto de origin/main no tiene nombre y ruta válidos"] };
-  if (!manifiesto || (base.nombre === manifiesto.nombre && base.ruta === manifiesto.ruta)) return { errores: [] };
-  const mensaje = "renombrar no conserva la herramienta; pide la operación revisada";
-  return renombrar ? { errores: [], avisos: [mensaje] } : { errores: [`nombre o ruta cambian respecto a origin/main: ${mensaje} (--renombrar para revisar)`] };
+  try { base = JSON.parse(previous.stdout); } catch { return { errors: [es.mainNotJson] }; }
+  if (!base || typeof base !== "object" || typeof base.nombre !== "string" || typeof base.ruta !== "string") return { errors: [es.mainInvalid] };
+  if (!manifest || (base.nombre === manifest.nombre && base.ruta === manifest.ruta)) return { errors: [] };
+  const message = es.renameLoses;
+  return rename ? { errors: [], warnings: [message] } : { errors: [es.renamed(message)] };
 }
 
-// 3 · Lecturas ------------------------------------------------------------------------------------------------------
+// 3 · Reads ------------------------------------------------------------------------------------------------------
 
-const RED = [
+const NETWORK = [
   [/\bfetch\s*\(/, "fetch()"], [/\bXMLHttpRequest\b/, "XMLHttpRequest"], [/\bWebSocket\b/, "WebSocket"],
   [/\bEventSource\b/, "EventSource"], [/\bsendBeacon\b/, "sendBeacon"], [/\bimportScripts\b/, "importScripts"],
   [/\bnew\s+(Shared)?Worker\s*\(/, "Worker"], [/\bserviceWorker\b/, "serviceWorker"], [/\bdocument\s*\.\s*cookie\b/, "document.cookie"],
   [/\bpostMessage\s*\(/, "postMessage"],
 ];
-const RUTA_INTERNA = /["'`][^"'`]*\/(api|internal|_shell|_sim)\/[^"'`]*["'`]/;
+const INTERNAL_PATH = /["'`][^"'`]*\/(api|internal|_shell|_sim)\/[^"'`]*["'`]/;
 
-export function comprobarLecturas(dir, manifiesto) {
-  const errores = [];
-  const avisos = [];
-  const declaradas = new Set((Array.isArray(manifiesto?.capacidades) ? manifiesto.capacidades : []).map((c) => c?.id));
-  const usadas = new Set();
-  let usaAcciones = false;
-  for (const rel of listar(path.join(dir, "src"), (f) => CODIGO.test(f) && !PRUEBA.test(f)).map((r) => path.join("src", r))) {
-    const t = sinComentarios(leer(dir, rel));
-    for (const [re, que] of RED) {
+export function checkReads(dir, manifest) {
+  const errors = [];
+  const warnings = [];
+  const declared = new Set((Array.isArray(manifest?.capacidades) ? manifest.capacidades : []).map((c) => c?.id));
+  const used = new Set();
+  let usesActions = false;
+  for (const rel of listFiles(path.join(dir, "src"), (f) => CODE.test(f) && !TEST_FILE.test(f)).map((r) => path.join("src", r))) {
+    const t = stripComments(read(dir, rel));
+    for (const [re, what] of NETWORK) {
       const m = t.match(re);
-      if (m) errores.push(`${rel}:${linea(t, m.index)} usa ${que}: lee de OikSys con leer("<id>") o useCapacidad("<id>")`);
+      if (m) errors.push(es.network(rel, line(t, m.index), what));
     }
-    const r = t.match(RUTA_INTERNA);
-    if (r) errores.push(`${rel}:${linea(t, r.index)} escribe una ruta de OikSys a mano: usa el id de la capacidad`);
+    const r = t.match(INTERNAL_PATH);
+    if (r) errors.push(es.handWrittenPath(rel, line(t, r.index)));
     for (const m of t.matchAll(/\b(leer|useCapacidad|rutaDe|ejecutar)\s*(<[^>]*>)?\s*\(\s*([^,)\s]*)/g)) {
-      if (m[1] === 'ejecutar') usaAcciones = true;
+      if (m[1] === 'ejecutar') usesActions = true;
       const lit = m[3].match(/^["'`]([a-z0-9.-]+)["'`]$/);
       if (!lit) {
-        errores.push(`${rel}:${linea(t, m.index)} ${m[1]}() con un id que no es literal: escribe el id de la capacidad tal cual`);
+        errors.push(es.idNotLiteral(rel, line(t, m.index), m[1]));
         continue;
       }
-      usadas.add(lit[1]);
-      if (!declaradas.has(lit[1])) errores.push(`${rel}:${linea(t, m.index)} lee «${lit[1]}», que no está en las capacidades del manifiesto`);
+      used.add(lit[1]);
+      if (!declared.has(lit[1])) errors.push(es.undeclared(rel, line(t, m.index), lit[1]));
     }
   }
-  if (usaAcciones) {
-    const pruebas = listar(path.join(dir, 'src'), f => PRUEBA.test(f)).map(f => sinComentarios(leer(dir, path.join('src', f)))).join('\n');
-    if (!/(?:expect|assert)[\s\S]{0,500}cancelada_por_persona/.test(pruebas)) errores.push('las pruebas de acciones deben comprobar cancelada_por_persona');
-    if (!/(?:expect|assert)[\s\S]{0,500}vista_previa_desactualizada/.test(pruebas)) errores.push('las pruebas de acciones deben comprobar vista_previa_desactualizada');
+  if (usesActions) {
+    const tests = listFiles(path.join(dir, 'src'), f => TEST_FILE.test(f)).map(f => stripComments(read(dir, path.join('src', f)))).join('\n');
+    if (!/(?:expect|assert)[\s\S]{0,500}cancelada_por_persona/.test(tests)) errors.push(es.testCancelled);
+    if (!/(?:expect|assert)[\s\S]{0,500}vista_previa_desactualizada/.test(tests)) errors.push(es.testStale);
   }
-  if (manifiesto?.tipo !== "modulo-completo") {
-    for (const rel of listar(path.join(dir, "src"), (f) => CODIGO.test(f) && !PRUEBA.test(f))) {
-      if (/\b(?:llamar|usePropia)\b/.test(sinComentarios(leer(dir, path.join("src", rel))))) errores.push(`src/${rel}: llamar y usePropia solo están disponibles en un módulo completo`);
+  if (manifest?.tipo !== "modulo-completo") {
+    for (const rel of listFiles(path.join(dir, "src"), (f) => CODE.test(f) && !TEST_FILE.test(f))) {
+      if (/\b(?:llamar|usePropia)\b/.test(stripComments(read(dir, path.join("src", rel))))) errors.push(es.ownApiOnlyFull(rel));
     }
   }
-  for (const id of declaradas) if (!usadas.has(id)) avisos.push(`el manifiesto pide ${id} y el código no lo lee: quítalo si no hace falta`);
-  return { errores, avisos };
+  for (const id of declared) if (!used.has(id)) warnings.push(es.unusedCapability(id));
+  return { errors, warnings };
 }
 
 // B2: migrations and the server's direct imports are reviewed again before publication.
-export function comprobarServidor(dir) {
-  const errores = [];
+export function checkServer(dir) {
+  const errors = [];
   const migrationDir = path.join(dir, "migraciones");
   const files = existsSync(migrationDir) ? readdirSync(migrationDir).sort() : [];
-  if (!files.length) errores.push("faltan migraciones");
+  if (!files.length) errors.push(es.noMigrations);
   for (const [i, file] of files.entries()) {
-    if (!new RegExp(`^${String(i + 1).padStart(4, "0")}_[a-z0-9_]+\\.sql$`).test(file)) { errores.push(`migración ${file}: numeración sin huecos`); continue; }
+    if (!new RegExp(`^${String(i + 1).padStart(4, "0")}_[a-z0-9_]+\\.sql$`).test(file)) { errors.push(es.migrationNumber(file)); continue; }
     const sql = readFileSync(path.join(migrationDir, file), "utf8").replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ");
-    if (/\b(?:DROP|RENAME|TRUNCATE)\b|\bALTER\b[\s\S]*?\bTYPE\b/i.test(sql)) errores.push(`migración ${file}: solo cambios aditivos`);
+    if (/\b(?:DROP|RENAME|TRUNCATE)\b|\bALTER\b[\s\S]*?\bTYPE\b/i.test(sql)) errors.push(es.migrationAdditive(file));
   }
-  const sources = listar(path.join(dir, "servidor"), (f) => CODIGO.test(f));
-  if (!sources.some((f) => !PRUEBA.test(f))) errores.push("falta código del servidor");
-  const tests = sources.filter((f) => PRUEBA.test(f)).map((f) => leer(dir, path.join("servidor", f))).join("\n");
-  if (!/isolation/i.test(tests) || !/retention/i.test(tests)) errores.push("faltan pruebas de aislamiento y retención del servidor");
-  if (/\b(?:test|it|describe)\s*\.\s*(?:skip|todo)|\b(?:t|context)\s*\.\s*skip\s*\(/.test(sinComentarios(tests))) errores.push("servidor: no se permiten pruebas omitidas");
-  for (const file of sources.filter((f) => !PRUEBA.test(f))) {
-    const source = sinComentarios(leer(dir, path.join("servidor", file)));
-    if (/\b(?:fetch|require)\s*\(|\bimport\s*\(/.test(source)) errores.push(`servidor/${file}: no se permiten fetch, require ni import dinámico`);
+  const sources = listFiles(path.join(dir, "servidor"), (f) => CODE.test(f));
+  if (!sources.some((f) => !TEST_FILE.test(f))) errors.push(es.noServerCode);
+  const tests = sources.filter((f) => TEST_FILE.test(f)).map((f) => read(dir, path.join("servidor", f))).join("\n");
+  if (!/isolation/i.test(tests) || !/retention/i.test(tests)) errors.push(es.noServerTests);
+  if (/\b(?:test|it|describe)\s*\.\s*(?:skip|todo)|\b(?:t|context)\s*\.\s*skip\s*\(/.test(stripComments(tests))) errors.push(es.skippedServerTests);
+  for (const file of sources.filter((f) => !TEST_FILE.test(f))) {
+    const source = stripComments(read(dir, path.join("servidor", file)));
+    if (/\b(?:fetch|require)\s*\(|\bimport\s*\(/.test(source)) errors.push(es.serverForbiddenCall(file));
     for (const match of source.matchAll(/\b(?:from\s*|import\s*)["']([^"']+)["']/g)) {
       const name = match[1];
       const relative = name.startsWith(".") && name !== "../oiksys/servidor/index.mjs";
       const destination = path.resolve(dir, "servidor", path.dirname(file), name);
       const insideServer = destination.startsWith(path.resolve(dir, "servidor") + path.sep);
       const safeBuiltin = /^(?:node:)?(?:crypto|url|fs(?:\/promises)?)$/.test(name);
-      if ((relative && !insideServer) || (!name.startsWith(".") && !safeBuiltin && name !== "postgres" && name !== "oiksys/servidor")) errores.push(`servidor/${file}: importación no permitida ${name}`);
+      if ((relative && !insideServer) || (!name.startsWith(".") && !safeBuiltin && name !== "postgres" && name !== "oiksys/servidor")) errors.push(es.serverForbiddenImport(file, name));
     }
   }
-  return { errores };
+  return { errors };
 }
 
 // 4 · No CDN ----------------------------------------------------------------------------------------------------------
 
-const URL_EXTERNA = /\b(?:https?:)?\/\/(?!www\.w3\.org\/)[a-z0-9.-]+\.[a-z]{2,}[^\s"'`)]*/i;
+const EXTERNAL_URL = /\b(?:https?:)?\/\/(?!www\.w3\.org\/)[a-z0-9.-]+\.[a-z]{2,}[^\s"'`)]*/i;
 
-export function comprobarSinCdn(dir) {
-  const errores = [];
-  const ficheros = [
+export function checkNoCdn(dir) {
+  const errors = [];
+  const files = [
     ...(existsSync(path.join(dir, "index.html")) ? ["index.html"] : []),
-    ...listar(path.join(dir, "src"), (f) => /\.(m?[jt]sx?|css|html|svg)$/.test(f) && !PRUEBA.test(f)).map((r) => path.join("src", r)),
+    ...listFiles(path.join(dir, "src"), (f) => /\.(m?[jt]sx?|css|html|svg)$/.test(f) && !TEST_FILE.test(f)).map((r) => path.join("src", r)),
   ];
-  for (const rel of ficheros) {
-    const t = CODIGO.test(rel) ? sinComentarios(leer(dir, rel)) : leer(dir, rel);
-    const m = t.match(URL_EXTERNA);
-    if (m) errores.push(`${rel}:${linea(t, m.index)} apunta a otro servidor (${m[0].slice(0, 60)}): todo sale del build`);
+  for (const rel of files) {
+    const t = CODE.test(rel) ? stripComments(read(dir, rel)) : read(dir, rel);
+    const m = t.match(EXTERNAL_URL);
+    if (m) errors.push(es.otherServer(rel, line(t, m.index), m[0].slice(0, 60)));
   }
   if (existsSync(path.join(dir, "index.html"))) {
-    const html = leer(dir, "index.html");
-    errores.push(...csp(html, "index.html", { desarrollo: true }));
+    const html = read(dir, "index.html");
+    errors.push(...csp(html, "index.html", { development: true }));
   }
-  return { errores };
+  return { errors };
 }
 
 /** What the shell's CSP does not allow in a page: inline scripts and styles. */
-function csp(original, rel, { desarrollo = false } = {}) {
-  const errores = [];
+function csp(original, rel, { development = false } = {}) {
+  const errors = [];
   const html = original.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, " "));
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (!/\bsrc\s*=/.test(m[1]) && m[2].trim()) errores.push(`${rel}:${linea(html, m.index)} <script> en línea: la CSP no lo deja`);
+    if (!/\bsrc\s*=/.test(m[1]) && m[2].trim()) errors.push(es.inlineScript(rel, line(html, m.index)));
     const src = m[1].match(/\bsrc\s*=\s*["']([^"']+)["']/)?.[1];
-    if (src && /^(https?:)?\/\//i.test(src)) errores.push(`${rel}:${linea(html, m.index)} script de otro servidor: ${src}`);
+    if (src && /^(https?:)?\/\//i.test(src)) errors.push(es.scriptOtherServer(rel, line(html, m.index), src));
   }
   for (const m of html.matchAll(/<link\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi))
-    if (/^(https?:)?\/\//i.test(m[1])) errores.push(`${rel}:${linea(html, m.index)} <link> a otro servidor: ${m[1]}`);
-  for (const m of html.matchAll(/<style\b/gi)) errores.push(`${rel}:${linea(html, m.index)} <style> en línea: la CSP no lo deja`);
-  for (const m of html.matchAll(/\sstyle\s*=\s*["']/gi)) errores.push(`${rel}:${linea(html, m.index)} style="" en línea: la CSP no lo deja`);
-  if (!desarrollo && /\son[a-z]+\s*=/i.test(html)) errores.push(`${rel}: atributos on…= en línea: la CSP no los deja`);
-  return errores;
+    if (/^(https?:)?\/\//i.test(m[1])) errors.push(es.linkOtherServer(rel, line(html, m.index), m[1]));
+  for (const m of html.matchAll(/<style\b/gi)) errors.push(es.inlineStyle(rel, line(html, m.index)));
+  for (const m of html.matchAll(/\sstyle\s*=\s*["']/gi)) errors.push(es.styleAttribute(rel, line(html, m.index)));
+  if (!development && /\son[a-z]+\s*=/i.test(html)) errors.push(es.onAttributes(rel));
+  return errors;
 }
 
 /** The build: no page, stylesheet or script asks another server for anything, and nothing is inline. */
-export function comprobarBuild(dir, manifiesto = {}) {
-  const errores = [];
+export function checkBuild(dir, manifest = {}) {
+  const errors = [];
   const dist = path.join(dir, "dist");
-  if (!existsSync(path.join(dist, "index.html"))) return { errores: ["no hay dist/index.html: pnpm build"] };
-  for (const rel of listar(dist, () => true, dist)) {
+  if (!existsSync(path.join(dist, "index.html"))) return { errors: [es.noBuild] };
+  for (const rel of listFiles(dist, () => true, dist)) {
     const t = readFileSync(path.join(dist, rel), "utf8");
-    if (rel.endsWith(".html")) errores.push(...csp(t, `dist/${rel}`));
+    if (rel.endsWith(".html")) errors.push(...csp(t, `dist/${rel}`));
     if (rel.endsWith(".css")) {
       const m = t.match(/(@import\s+(url\()?["']?|url\(\s*["']?)(https?:)?\/\/[^)"'\s]+/i);
-      if (m) errores.push(`dist/${rel}: pide algo a otro servidor (${m[0].slice(0, 60)})`);
+      if (m) errors.push(es.buildAsksOther(rel, m[0].slice(0, 60)));
     }
     if (/\.m?js$/.test(rel)) {
       const m = t.match(/\b(import\s*\(\s*|from\s*)["'](https?:)?\/\/[^"']+["']/);
-      if (m) errores.push(`dist/${rel}: importa código de otro servidor (${m[0].slice(0, 60)})`);
+      if (m) errors.push(es.buildImportsOther(rel, m[0].slice(0, 60)));
     }
   }
-  const blocks = Array.isArray(manifiesto.bloques) ? manifiesto.bloques : [];
-  const files = listar(dist, f => /\.(html|js|css)$/i.test(f), dist);
+  const blocks = Array.isArray(manifest.bloques) ? manifest.bloques : [];
+  const files = listFiles(dist, f => /\.(html|js|css)$/i.test(f), dist);
   for (const b of blocks) {
     if (typeof b?.documento !== "string" || b.documento.split("/").some(x => !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(x) || x === "." || x === "..")) continue;
     const document = path.join(dist, b.documento);
-    if (!existsSync(document) || !lstatSync(document).isFile()) errores.push(`bloque ${b.id}: no existe dist/${b.documento} como fichero`);
+    if (!existsSync(document) || !lstatSync(document).isFile()) errors.push(es.blockDocumentMissing(b.id, b.documento));
     for (const rel of files) {
       if (rel === b.documento) continue;
-      const text = leer(dist, rel);
+      const text = read(dist, rel);
       const refs = [...text.matchAll(/["'`]([^"'`\s<>]+)["'`]/g)].map(m => m[1]);
       const linksBlock = text.includes(b.documento) || refs.some(ref => {
         try {
           const url = new URL(ref, `https://tool.invalid/${rel}`);
           const pathname = decodeURIComponent(url.pathname);
-          return url.origin === "https://tool.invalid" && (pathname === `/${b.documento}` || (manifiesto.ruta && pathname === `${manifiesto.ruta}${b.documento}`));
+          return url.origin === "https://tool.invalid" && (pathname === `/${b.documento}` || (manifest.ruta && pathname === `${manifest.ruta}${b.documento}`));
         } catch { return false; }
       });
-      if (linksBlock) errores.push(`bloque ${b.id}: ${rel} enlaza su documento`);
+      if (linksBlock) errors.push(es.blockLinked(b.id, rel));
     }
   }
-  return { errores };
+  return { errors };
 }
 
-// 5 · Dependencias --------------------------------------------------------------------------------------------------
+// 5 · Dependencies --------------------------------------------------------------------------------------------------
 
-export function comprobarDependencias(dir) {
-  const errores = [];
+export function checkDependencies(dir) {
+  const errors = [];
   let pkg;
   try {
-    pkg = JSON.parse(leer(dir, "package.json"));
+    pkg = JSON.parse(read(dir, "package.json"));
   } catch {
-    return { errores: ["package.json no existe o no es JSON"] };
+    return { errors: [es.packageJson] };
   }
-  if (!existsSync(path.join(dir, "pnpm-lock.yaml"))) errores.push("falta pnpm-lock.yaml: las dependencias van con lockfile (pnpm install)");
-  if (existsSync(path.join(dir, "package-lock.json")) || existsSync(path.join(dir, "yarn.lock"))) errores.push("solo pnpm: sobra package-lock.json o yarn.lock");
-  if (!/^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/.test(pkg.packageManager ?? "")) errores.push("packageManager: pnpm con versión y hash fijos");
-  for (const seccion of ["dependencies", "devDependencies", "optionalDependencies"]) {
-    for (const [n, v] of Object.entries(pkg[seccion] ?? {}))
-      if (!EXACTA.test(v)) errores.push(`${seccion}.${n} = «${v}»: versión exacta del registro (sin ^, ~, rangos, git, file: ni link:)`);
+  if (!existsSync(path.join(dir, "pnpm-lock.yaml"))) errors.push(es.noLockfile);
+  if (existsSync(path.join(dir, "package-lock.json")) || existsSync(path.join(dir, "yarn.lock"))) errors.push(es.onlyPnpm);
+  if (!/^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/.test(pkg.packageManager ?? "")) errors.push(es.packageManager);
+  for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
+    for (const [n, v] of Object.entries(pkg[section] ?? {}))
+      if (!EXACT.test(v)) errors.push(es.exactVersion(section, n, v));
   }
-  for (const s of ["preinstall", "install", "postinstall", "prepare", "prepublish"]) if (pkg.scripts?.[s]) errores.push(`scripts.${s}: sin scripts de instalación`);
-  const ws = existsSync(path.join(dir, "pnpm-workspace.yaml")) ? leer(dir, "pnpm-workspace.yaml") : "";
-  const edad = Number(ws.match(/^minimumReleaseAge:\s*(\d+)\s*$/m)?.[1]);
-  if (!(edad >= MIN_RELEASE_AGE)) errores.push(`pnpm-workspace.yaml: minimumReleaseAge de al menos ${MIN_RELEASE_AGE} (14 días)`);
-  if (/^\s*dangerouslyAllowAllBuilds:\s*true/m.test(ws) || /^\s*onlyBuiltDependencies:/m.test(ws)) errores.push("pnpm-workspace.yaml: ningún paquete ejecuta scripts de instalación");
+  for (const s of ["preinstall", "install", "postinstall", "prepare", "prepublish"]) if (pkg.scripts?.[s]) errors.push(es.installScript(s));
+  const ws = existsSync(path.join(dir, "pnpm-workspace.yaml")) ? read(dir, "pnpm-workspace.yaml") : "";
+  const age = Number(ws.match(/^minimumReleaseAge:\s*(\d+)\s*$/m)?.[1]);
+  if (!(age >= MIN_RELEASE_AGE)) errors.push(es.releaseAge(MIN_RELEASE_AGE));
+  if (/^\s*dangerouslyAllowAllBuilds:\s*true/m.test(ws) || /^\s*onlyBuiltDependencies:/m.test(ws)) errors.push(es.noBuildScripts);
   const builds = ws.match(/^allowBuilds:\s*\n((?:[ \t]+.*\n?)*)/m)?.[1] ?? "";
-  for (const m of builds.matchAll(/^\s+([^:\s]+):\s*(\S+)/gm)) if (m[2] !== "false") errores.push(`pnpm-workspace.yaml: allowBuilds.${m[1]} tiene que ser false`);
+  for (const m of builds.matchAll(/^\s+([^:\s]+):\s*(\S+)/gm)) if (m[2] !== "false") errors.push(es.allowBuilds(m[1]));
   // The same versions @oiksys/ui asks for: a single React, and what was tried with the design system.
   const ui = path.join(dir, "oiksys", "ui", "package.json");
   if (existsSync(ui)) {
     for (const [n, v] of Object.entries(JSON.parse(readFileSync(ui, "utf8")).peerDependencies ?? {}))
-      if (pkg.dependencies?.[n] !== v) errores.push(`dependencies.${n} tiene que ser ${v}, la de @oiksys/ui`);
+      if (pkg.dependencies?.[n] !== v) errors.push(es.uiVersion(n, v));
   }
-  return { errores };
+  return { errors };
 }
 
-// 6 · Secretos ------------------------------------------------------------------------------------------------------
+// 6 · Secrets ------------------------------------------------------------------------------------------------------
 
-const SECRETOS = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "una clave privada"],
-  [/\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}/, "un token de GitHub"],
-  [/\bgithub_pat_[A-Za-z0-9_]{30,}/, "un token de GitHub"],
-  [/\bsk-ant-[A-Za-z0-9_-]{20,}/, "una clave de Anthropic"],
-  [/\bsk-(proj-)?[A-Za-z0-9]{20,}/, "una clave de OpenAI"],
-  [/\bAKIA[0-9A-Z]{16}\b/, "una clave de AWS"],
-  [/\bxox[abprs]-[A-Za-z0-9-]{10,}/, "un token de Slack"],
-  [/\bplane_api_[A-Za-z0-9]{10,}/, "una clave de Plane"],
-  [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, "un JWT"],
-  [/\bBearer\s+[A-Za-z0-9._~+/-]{20,}/, "una credencial Bearer"],
-  [/(password|passwd|contraseña|secret|api[_-]?key|token)\s*[:=]\s*["'][^"'\s]{8,}["']/i, "una contraseña o clave escrita"],
+const SECRETS = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, es.secretPrivateKey],
+  [/\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}/, es.secretGithub],
+  [/\bgithub_pat_[A-Za-z0-9_]{30,}/, es.secretGithub],
+  [/\bsk-ant-[A-Za-z0-9_-]{20,}/, es.secretAnthropic],
+  [/\bsk-(proj-)?[A-Za-z0-9]{20,}/, es.secretOpenai],
+  [/\bAKIA[0-9A-Z]{16}\b/, es.secretAws],
+  [/\bxox[abprs]-[A-Za-z0-9-]{10,}/, es.secretSlack],
+  [/\bplane_api_[A-Za-z0-9]{10,}/, es.secretPlane],
+  [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, es.secretJwt],
+  [/\bBearer\s+[A-Za-z0-9._~+/-]{20,}/, es.secretBearer],
+  [/(password|passwd|contraseña|secret|api[_-]?key|token)\s*[:=]\s*["'][^"'\s]{8,}["']/i, es.secretWritten],
 ];
-const FICHEROS_SECRETOS = /(^|[\\/])(\.env(\..+)?|.+\.pem|.+\.key|id_(rsa|ed25519|ecdsa)[^\\/]*|.+\.p12|.+\.pfx)$/;
+const SECRET_FILES = /(^|[\\/])(\.env(\..+)?|.+\.pem|.+\.key|id_(rsa|ed25519|ecdsa)[^\\/]*|.+\.p12|.+\.pfx)$/;
 
-export function comprobarSecretos(dir) {
-  const errores = [];
-  for (const rel of listar(dir, () => true, dir, new Set(['.git', 'node_modules']))) {
-    if (!lstatSync(path.join(dir, rel)).isFile()) { errores.push(`${rel}: no se admiten enlaces ni ficheros especiales`); continue; }
+export function checkSecrets(dir) {
+  const errors = [];
+  for (const rel of listFiles(dir, () => true, dir, new Set(['.git', 'node_modules']))) {
+    if (!lstatSync(path.join(dir, rel)).isFile()) { errors.push(es.specialFile(rel)); continue; }
     const buf = readFileSync(path.join(dir, rel));
-    if (buf.includes(Buffer.from('oks_pat_'))) errores.push(`${rel}: contiene un token personal`);
+    if (buf.includes(Buffer.from('oks_pat_'))) errors.push(es.personalToken(rel));
     if (rel === "pnpm-lock.yaml") continue;
-    if (FICHEROS_SECRETOS.test(rel) && !/\.env\.example$/.test(rel)) {
-      errores.push(`${rel}: no se sube un fichero de secretos`);
+    if (SECRET_FILES.test(rel) && !/\.env\.example$/.test(rel)) {
+      errors.push(es.secretFile(rel));
       continue;
     }
     if (buf.length > 2_000_000 || buf.includes(0)) continue; // binaries and large files
     const t = buf.toString("utf8");
-    if (/(^|[\\/])\.npmrc$/.test(rel) && /_authToken/.test(t)) errores.push(`${rel}: lleva un token de npm`);
-    for (const [re, que] of SECRETOS) {
+    if (/(^|[\\/])\.npmrc$/.test(rel) && /_authToken/.test(t)) errors.push(es.npmToken(rel));
+    for (const [re, what] of SECRETS) {
       const m = t.match(re);
-      if (m) errores.push(`${rel}:${linea(t, m.index)} parece ${que}`);
+      if (m) errors.push(es.looksLike(rel, line(t, m.index), what));
     }
   }
-  return { errores };
+  return { errors };
 }
 
-// Todo junto --------------------------------------------------------------------------------------------------------
+// All together --------------------------------------------------------------------------------------------------------
 
-function ejecutar(dir, orden, args) {
-  const r = spawnSync(orden, args, { cwd: dir, encoding: "utf8", ...(process.platform === "win32" ? { shell: true } : {}), env: { ...process.env, OIKSYS_DEVKIT: DEVKIT, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" } });
-  const salida = `${r.stdout ?? ""}${r.stderr ?? ""}`.replace(/\x1b\[[0-9;]*m/g, "").trim();
-  return { ok: r.status === 0, salida: r.error ? String(r.error) : salida };
+function run(dir, command, args) {
+  const r = spawnSync(command, args, { cwd: dir, encoding: "utf8", ...(process.platform === "win32" ? { shell: true } : {}), env: { ...process.env, OIKSYS_DEVKIT: DEVKIT, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" } });
+  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`.replace(/\x1b\[[0-9;]*m/g, "").trim();
+  return { ok: r.status === 0, output: r.error ? String(r.error) : output };
+}
+
+/** The title of an area is shared: a warning when the published one is another. */
+export function areaWarnings(area, snapshot) {
+  const title = snapshot[area?.id];
+  return title && title !== area.titulo ? [es.areaTitle(area.id, title)] : [];
 }
 
 /**
  * @param {string} dir the tool's folder
- * @param {{rapido?: boolean, renombrar?: boolean, informar?: (l: string) => void}} opciones
- * @returns {Promise<{ok: boolean, resultados: Array<{nombre: string, errores: string[], avisos?: string[]}>}>}
+ * @param {{quick?: boolean, rename?: boolean, report?: (line: string) => void}} options
+ * @returns {Promise<{ok: boolean, results: Array<{name: string, errors: string[], warnings?: string[], note?: string}>}>}
  */
-export function areaWarnings(area, snapshot) {
-  const title = snapshot[area?.id];
-  return title && title !== area.titulo ? [`área ${area.id}: la foto publicada dice «${title}»`] : [];
-}
-
-export async function comprobar(dir, { rapido = false, renombrar = false, informar = () => {} } = {}) {
+export async function check(dir, { quick = false, rename = false, report = () => {} } = {}) {
   dir = path.resolve(dir);
-  const resultados = [];
-  const paso = (nombre, r) => {
-    resultados.push({ nombre, ...r });
-    informar(`${r.errores.length ? "✘" : "✔"} ${nombre}${r.errores.length ? "" : r.nota ? ` · ${r.nota}` : ""}`);
-    for (const e of r.errores) informar(`    ${e}`);
-    for (const a of r.avisos ?? []) informar(`    aviso: ${a}`);
+  const results = [];
+  const step = (name, r) => {
+    results.push({ name, ...r });
+    report(`${r.errors.length ? "✘" : "✔"} ${es.steps[name]}${r.errors.length ? "" : r.note ? ` · ${r.note}` : ""}`);
+    for (const e of r.errors) report(`    ${e}`);
+    for (const a of r.warnings ?? []) report(es.warning(a));
   };
-  informar(`Comprobando ${dir}`);
-  const { errores, manifiesto } = comprobarManifiesto(dir);
-  const publishedAreas = JSON.parse(leer(DEVKIT, "catalogue/published-areas.json"));
-  const area = manifiesto?.area;
-  paso("manifiesto", { errores, avisos: areaWarnings(area, publishedAreas) });
-  paso("continuidad", comprobarContinuidad(dir, manifiesto, renombrar));
-  const dif = diferenciasOiksys(dir);
-  paso("oiksys", { errores: dif.length ? [...dif.slice(0, 20), ...(dif.length > 20 ? [`… y ${dif.length - 20} más`] : []), "no se edita a mano: ./devkit preparar <carpeta>"] : [] });
-  paso("lecturas", comprobarLecturas(dir, manifiesto));
-  if (manifiesto?.tipo === "modulo-completo") {
-    const server = comprobarServidor(dir);
-    server.avisos = ["cobertura parcial: el aislamiento solo prueba GET y POST /notas con el cuerpo de la plantilla; revisa y prueba las demás rutas y cuerpos que usan clientes"];
-    paso("servidor", server);
+  report(es.checking(dir));
+  const { errors, manifest } = checkManifest(dir);
+  const publishedAreas = JSON.parse(read(DEVKIT, "catalogue/published-areas.json"));
+  const area = manifest?.area;
+  step("manifest", { errors, warnings: areaWarnings(area, publishedAreas) });
+  step("continuity", checkContinuity(dir, manifest, rename));
+  const differences = oiksysDifferences(dir);
+  step("oiksys", { errors: differences.length ? [...differences.slice(0, 20), ...(differences.length > 20 ? [es.more(differences.length - 20)] : []), es.notByHand] : [] });
+  step("reads", checkReads(dir, manifest));
+  if (manifest?.tipo === "modulo-completo") {
+    const server = checkServer(dir);
+    server.warnings = [es.partialIsolation];
+    step("server", server);
   }
-  if (Array.isArray(manifiesto?.bloques) && manifiesto.bloques.length) {
-    const tests = listar(dir, f => PRUEBA.test(f)).map(f => sinComentarios(leer(dir, f))).join("\n");
+  if (Array.isArray(manifest?.bloques) && manifest.bloques.length) {
+    const tests = listFiles(dir, f => TEST_FILE.test(f)).map(f => stripComments(read(dir, f))).join("\n");
     const names = [...tests.matchAll(/\b(?:it|test)\s*\(\s*(["'])([^\n]*?)\1/g)].map(m => m[2]);
-    const missing = manifiesto.bloques.filter(b => typeof b?.id === "string" && !names.some(name => name.includes(`[bloque:${b.id}] sin permiso`)));
-    paso("bloques-sin-permiso", { errores: missing.map(b => `bloque ${b.id}: falta un test llamado [bloque:${b.id}] sin permiso`) });
+    const missing = manifest.bloques.filter(b => typeof b?.id === "string" && !names.some(name => name.includes(BLOCK_TEST(b.id))));
+    step("block-tests", { errors: missing.map(b => es.blockTestMissing(b.id, BLOCK_TEST(b.id))) });
   }
-  paso("sin-cdn", comprobarSinCdn(dir));
-  paso("dependencias", comprobarDependencias(dir));
-  paso("secretos", comprobarSecretos(dir));
+  step("no-cdn", checkNoCdn(dir));
+  step("dependencies", checkDependencies(dir));
+  step("secrets", checkSecrets(dir));
 
-  if (!rapido) {
+  if (!quick) {
     const pnpmVersion = spawnSync("pnpm", ["--version"], { cwd: dir, encoding: "utf8" });
-    const useLocalPnpm = pnpmVersion.status !== 0;
+    const noPnpm = pnpmVersion.status !== 0;
     let version;
-    try { version = JSON.parse(leer(dir, "package.json")).packageManager?.match(/^pnpm@(\d+\.\d+\.\d+)/)?.[1]; } catch {}
-    const tanda = [
-      ["instalar", "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"]],
-      ["tipos", "pnpm", ["run", "typecheck"]],
-      ["pruebas", "pnpm", ["run", "test"]],
-      ...(manifiesto?.tipo === "modulo-completo" ? [["pruebas-servidor", "node", ["--test", ...listar(path.join(dir, "servidor"), (f) => PRUEBA.test(f)).map((f) => path.join("servidor", f))]]] : []),
+    try { version = JSON.parse(read(dir, "package.json")).packageManager?.match(/^pnpm@(\d+\.\d+\.\d+)/)?.[1]; } catch {}
+    const batch = [
+      ["install", "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"]],
+      ["types", "pnpm", ["run", "typecheck"]],
+      ["tests", "pnpm", ["run", "test"]],
+      ...(manifest?.tipo === "modulo-completo" ? [["server-tests", "node", ["--test", ...listFiles(path.join(dir, "servidor"), (f) => TEST_FILE.test(f)).map((f) => path.join("servidor", f))]]] : []),
       ["build", "pnpm", ["run", "build"]],
     ];
-    for (const [nombre, orden, args] of tanda) {
-      const r = useLocalPnpm && orden === "pnpm" && version
-        ? ejecutar(dir, "npx", ["-y", `pnpm@${version}`, ...args])
-        : ejecutar(dir, orden, args);
-      const resumen = nombre === "pruebas" ? r.salida.match(/Tests\s+[^\n]+/)?.[0]?.replace(/\s+/g, " ") : undefined;
-      const omitted = (nombre === "pruebas-servidor" && /(?:ℹ|#)\s*(?:skipped|todo)\s+[1-9]/i.test(r.salida)) ||
-        (nombre === "pruebas" && manifiesto?.bloques?.length && /Tests[^\n]*(?:skipped|todo)/i.test(r.salida));
-      paso(nombre, { errores: r.ok && !omitted ? [] : [omitted ? "hay pruebas omitidas" : r.salida.split("\n").slice(-25).join("\n    ")], nota: resumen });
+    for (const [name, command, args] of batch) {
+      const r = noPnpm && command === "pnpm" && version
+        ? run(dir, "npx", ["-y", `pnpm@${version}`, ...args])
+        : run(dir, command, args);
+      const summary = name === "tests" ? r.output.match(/Tests\s+[^\n]+/)?.[0]?.replace(/\s+/g, " ") : undefined;
+      const omitted = (name === "server-tests" && /(?:ℹ|#)\s*(?:skipped|todo)\s+[1-9]/i.test(r.output)) ||
+        (name === "tests" && manifest?.bloques?.length && /Tests[^\n]*(?:skipped|todo)/i.test(r.output));
+      step(name, { errors: r.ok && !omitted ? [] : [omitted ? es.skippedTests : r.output.split("\n").slice(-25).join("\n    ")], note: summary });
       if (!r.ok || omitted) break;
     }
-    if (resultados.at(-1).nombre === "build" && !resultados.at(-1).errores.length) {
-      paso("build-sin-cdn", comprobarBuild(dir, manifiesto));
-      if (manifiesto?.tipo === "modulo-completo" && !resultados.at(-1).errores.length) {
+    if (results.at(-1).name === "build" && !results.at(-1).errors.length) {
+      step("build-no-cdn", checkBuild(dir, manifest));
+      if (manifest?.tipo === "modulo-completo" && !results.at(-1).errors.length) {
         const fingerprint = () => {
           const hash = createHash("sha256");
-          for (const file of listar(dir, () => true, dir, new Set(["node_modules", ".git"])).sort()) {
+          for (const file of listFiles(dir, () => true, dir, new Set(["node_modules", ".git"])).sort()) {
             hash.update(file).update("\0").update(readFileSync(path.join(dir, file))).update("\0");
           }
           return hash.digest("hex");
         };
         try {
           const before = fingerprint();
-          const r = ejecutar(dir, "node", [path.join(DEVKIT, "check/isolation.mjs"), dir, manifiesto.nombre]);
+          const r = run(dir, "node", [path.join(DEVKIT, "check/isolation.mjs"), dir, manifest.nombre]);
           const after = fingerprint();
           const errors = [];
-          if (!r.ok || !r.salida.split("\n").includes("aislamiento completado")) errors.push(r.salida || "no se completó la prueba de aislamiento");
-          if (before !== after) errors.push("los ficheros cambiaron durante la prueba de aislamiento; vuelve a comprobar");
-          paso("aislamiento-clientes", { errores: errors });
-        } catch (error) { paso("aislamiento-clientes", { errores: [`no se pudo comprobar la huella: ${error.message}`] }); }
+          if (!r.ok || !r.output.split("\n").includes("isolation complete")) errors.push(r.output || es.isolationIncomplete);
+          if (before !== after) errors.push(es.filesChanged);
+          step("isolation", { errors });
+        } catch (error) { step("isolation", { errors: [es.fingerprintFailed(error.message)] }); }
       }
     }
   }
-  const ok = resultados.every((r) => !r.errores.length);
-  informar(ok ? `\nTodo en verde${rapido ? " (rápido: faltan instalar, tipos, pruebas y build)" : ""}.` : "\nHay cosas que arreglar.");
-  return { ok, resultados };
+  const ok = results.every((r) => !r.errors.length);
+  report(ok ? es.passed(quick) : es.failed);
+  return { ok, results };
 }

@@ -1,5 +1,6 @@
 import type { Respuestas } from "@oiksys/cliente";
 
-export function filasDeClientes(r: Respuestas["bff.clientes"]) {
-  return r.clients.map((c) => ({ id: c.id, nombre: c.name }));
+/** What the table needs of each client. */
+export function clientRows(answer: Respuestas["bff.clientes"]) {
+  return answer.clients.map((c) => ({ id: c.id, name: c.name }));
 }

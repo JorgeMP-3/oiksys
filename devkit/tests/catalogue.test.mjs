@@ -1,30 +1,31 @@
 // The catalogue is well formed and the simulator serves each capability with the shape and contract it says.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { cargarCatalogo, validarCatalogo } from "../catalogue/catalogue.mjs";
-import { generarCapacidades } from "../client/generate.mjs";
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { arrancar } from "../simulator/server.mjs";
-import { validar } from "./schema.mjs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadCatalogue, validateCatalogue } from "../catalogue/catalogue.mjs";
+import { generateCapabilities } from "../client/generate.mjs";
+import es from "../bin/es.mjs";
+import { start } from "../simulator/server.mjs";
+import { validate } from "./schema.mjs";
 
-const catalogo = cargarCatalogo();
+const catalogue = loadCatalogue();
 let sim;
-before(async () => (sim = await arrancar({ puerto: 0, silencioso: true })));
-after(() => sim.cerrar());
+before(async () => (sim = await start({ port: 0, silent: true })));
+after(() => sim.close());
 
-const get = async (ruta, persona = "ana") => {
-  const r = await fetch(sim.url + ruta, { headers: { cookie: `oiksys_sim_persona=${persona}` } });
-  return { status: r.status, cuerpo: await r.json(), cabeceras: r.headers };
+const get = async (route, person = "ana") => {
+  const r = await fetch(sim.url + route, { headers: { cookie: `oiksys_sim_persona=${person}` } });
+  return { status: r.status, body: await r.json(), headers: r.headers };
 };
 
-test("el catálogo cumple oiksys-capacidades.v1", () => {
-  assert.deepEqual(validarCatalogo(catalogo), []);
-  assert.ok(catalogo.capacidades.some((c) => c.id === "bff.clientes"));
-  const comment = catalogo.capacidades.find((c) => c.id === "anuncios.comentar");
+test("the catalogue follows oiksys-capacidades.v1", () => {
+  assert.deepEqual(validateCatalogue(catalogue), []);
+  assert.ok(catalogue.capabilities.some((c) => c.id === "bff.clientes"));
+  const comment = catalogue.capabilities.find((c) => c.id === "anuncios.comentar");
   assert.equal(comment?.tipo, "accion");
   assert.equal(comment.accion.efecto_externo, null);
-  for (const c of catalogo.capacidades) {
+  for (const c of catalogue.capabilities) {
     assert.match(c.ruta, /^\/api\//);
     assert.doesNotMatch(c.ruta, /internal|8081/);
     assert.equal(c.datos_personales, false);
@@ -33,52 +34,55 @@ test("el catálogo cumple oiksys-capacidades.v1", () => {
 
 test('unpublished action requires every broker protection and never enters the team catalogue', () => {
   const location = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../simulator/unpublished-capabilities.openapi.json');
-  const synthetic = cargarCatalogo(location), action = synthetic.capacidades.find(c => c.id === 'simulador.marcar');
-  assert.ok(action); assert.equal(catalogo.capacidades.some(c => c.id === action.id), false);
-  assert.deepEqual(validarCatalogo({ ...synthetic, capacidades: [action] }), []);
+  const synthetic = loadCatalogue(location), action = synthetic.capabilities.find(c => c.id === 'simulador.marcar');
+  assert.ok(action); assert.equal(catalogue.capabilities.some(c => c.id === action.id), false);
+  assert.deepEqual(validateCatalogue({ ...synthetic, capabilities: [action] }), []);
   for (const invalid of [{ vista_previa: false }, { confirmacion: null }, { idempotencia: null }, { auditoria: '' }]) {
     const broken = { ...action, accion: { ...action.accion, ...invalid } };
-    assert.ok(validarCatalogo({ ...synthetic, capacidades: [broken] }).length);
+    assert.ok(validateCatalogue({ ...synthetic, capabilities: [broken] }).length);
   }
 });
 
-test("el simulador sirve cada capacidad con su contrato y la forma del catálogo", async () => {
-  const { cuerpo: lista } = await get("/api/anuncios/v1/clients");
-  const norte = lista.clients.find((c) => c.name.includes("Norte"));
-  const encargo = (await get(`/api/anuncios/v1/clients/${norte.oiksys_id}/encargos`)).cuerpo.results[0];
-  for (const c of catalogo.capacidades.filter((cap) => cap.tipo !== "accion")) {
-    const ruta = c.ruta.replace("{client_id}", norte.oiksys_id).replace("{work_item_id}", encargo.id);
-    const { status, cuerpo, cabeceras } = await get(ruta);
-    assert.equal(status, 200, `${c.id}: ${JSON.stringify(cuerpo)}`);
-    assert.equal(cuerpo.schema ?? cuerpo.schema_version, c.contrato, `${c.id}: contrato`);
-    assert.equal(cabeceras.get("cache-control"), "private, no-store");
-    const esquema = catalogo.documento.paths[c.ruta].get.responses["200"].content["application/json"].schema;
-    assert.deepEqual(validar(cuerpo, esquema, catalogo.documento), [], `${c.id}: forma`);
+test("the simulator serves each capability with its contract and the shape of the catalogue", async () => {
+  const { body: list } = await get("/api/anuncios/v1/clients");
+  const north = list.clients.find((c) => c.name.includes("Norte"));
+  const workItem = (await get(`/api/anuncios/v1/clients/${north.oiksys_id}/encargos`)).body.results[0];
+  for (const c of catalogue.capabilities.filter((cap) => cap.tipo !== "accion")) {
+    const route = c.ruta.replace("{client_id}", north.oiksys_id).replace("{work_item_id}", workItem.id);
+    const { status, body, headers } = await get(route);
+    assert.equal(status, 200, `${c.id}: ${JSON.stringify(body)}`);
+    assert.equal(body.schema ?? body.schema_version, c.contrato, `${c.id}: contract`);
+    assert.equal(headers.get("cache-control"), "private, no-store");
+    const schema = catalogue.document.paths[c.ruta].get.responses["200"].content["application/json"].schema;
+    assert.deepEqual(validate(body, schema, catalogue.document), [], `${c.id}: shape`);
   }
 });
 
-test("los datos son sintéticos", async () => {
-  const { cuerpo } = await get("/api/anuncios/v1/clients");
-  for (const c of cuerpo.clients) assert.match(c.name, /\(sintético\)$/);
-  const norte = cuerpo.clients.find((c) => c.name.includes("Norte"));
-  const { cuerpo: tot } = await get(`/api/anuncios/v1/clients/${norte.id}/totals`);
-  assert.equal(tot.groups[0].data_origin, "synthetic");
+test("the data is synthetic", async () => {
+  const { body } = await get("/api/anuncios/v1/clients");
+  for (const c of body.clients) assert.match(c.name, /\(sintético\)$/);
+  const north = body.clients.find((c) => c.name.includes("Norte"));
+  const { body: totals } = await get(`/api/anuncios/v1/clients/${north.id}/totals`);
+  assert.equal(totals.groups[0].data_origin, "synthetic");
 });
 
-test("los tipos de @oiksys/cliente salen del catálogo", () => {
-  const ts = generarCapacidades(catalogo);
-  for (const c of catalogo.capacidades) assert.ok(ts.includes(JSON.stringify(c.id)), c.id);
+test("the types of @oiksys/cliente come from the catalogue", () => {
+  const ts = generateCapabilities(catalogue);
+  for (const c of catalogue.capabilities) assert.ok(ts.includes(JSON.stringify(c.id)), c.id);
   assert.match(ts, /export interface Respuestas/);
-  assert.doesNotMatch(ts, /export type Error =/, "no se pisa el Error global");
+  assert.doesNotMatch(ts, /export type Error =/, "the global Error is not overwritten");
 });
 
+test("`devkit catalogo` has a line in Spanish for each capability", () => {
+  assert.deepEqual(Object.keys(es.capabilities).sort(), catalogue.capabilities.map((c) => c.id).sort());
+});
 
 test("self-reads (acceso: propio) carry no permission; persona still needs one", () => {
-  const propias = catalogo.capacidades.filter((c) => c.acceso === "propio").map((c) => c.id).sort();
-  assert.deepEqual(propias, ["bff.my-clients", "bff.my-permissions", "bff.my-pieces", "bff.my-tools"]);
-  const con = (id, cambio) => ({ ...catalogo, capacidades: catalogo.capacidades.map((c) => (c.id === id ? { ...c, ...cambio } : c)) });
-  for (const cambio of [{ permisos: ["anuncios:leer"] }, { por_cliente: true }, { datos_personales: true }])
-    assert.equal(validarCatalogo(con("bff.my-tools", cambio)).length, 1, JSON.stringify(cambio));
-  assert.match(validarCatalogo(con("bff.my-tools", { acceso: "persona" }))[0], /app:acción/);
-  assert.match(validarCatalogo(con("bff.clientes", { permisos: [] }))[0], /app:acción/);
+  const selfReads = catalogue.capabilities.filter((c) => c.acceso === "propio").map((c) => c.id).sort();
+  assert.deepEqual(selfReads, ["bff.my-clients", "bff.my-permissions", "bff.my-pieces", "bff.my-tools"]);
+  const withChange = (id, change) => ({ ...catalogue, capabilities: catalogue.capabilities.map((c) => (c.id === id ? { ...c, ...change } : c)) });
+  for (const change of [{ permisos: ["anuncios:leer"] }, { por_cliente: true }, { datos_personales: true }])
+    assert.equal(validateCatalogue(withChange("bff.my-tools", change)).length, 1, JSON.stringify(change));
+  assert.match(validateCatalogue(withChange("bff.my-tools", { acceso: "persona" }))[0], /app:action/);
+  assert.match(validateCatalogue(withChange("bff.clientes", { permisos: [] }))[0], /app:action/);
 });

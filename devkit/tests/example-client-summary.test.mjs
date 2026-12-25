@@ -1,3 +1,3 @@
-import { ejemploCompleto } from "./full-check.mjs";
+import { fullCheck } from "./full-check.mjs";
 
-ejemploCompleto("examples/client-summary", new URL("../examples/client-summary/", import.meta.url));
+fullCheck("examples/client-summary", new URL("../examples/client-summary/", import.meta.url));

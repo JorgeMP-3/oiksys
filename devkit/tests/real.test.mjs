@@ -4,17 +4,17 @@ import { request } from 'node:http';
 import { mkdtemp, mkdir, writeFile, chmod, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { arrancarReal, personalToken } from '../simulator/real.mjs';
-import { comprobarSecretos } from '../check/check.mjs';
+import { startReal, personalToken } from '../simulator/real.mjs';
+import { checkSecrets } from '../check/check.mjs';
 import { ORIGIN } from '../installation.mjs';
 
-test('el modo real deniega hosts, orígenes y capacidades ajenas antes de llamar al servidor', async t => {
+test('real mode denies hosts, origins and capabilities that are not its own before calling the server', async t => {
   let forwarded = 0, called;
   const manifest = { capacidades: [{ id: 'anuncios.test', version: '2' }] };
   const cap = { id: 'anuncios.test', version: '2', metodo: 'GET', ruta: '/api/anuncios/v2/clients/{client_id}', parametros: [{ nombre: 'q', en: 'query' }] };
-  const broker = await arrancarReal({ puerto: 0, interfacePort: () => 3333, manifiesto: manifest, token: 'oks_pat_' + 'x'.repeat(43), shell: false,
-    catalogo: { capacidades: [{ ...cap, version: '1', ruta: '/api/anuncios/v1/clients/{client_id}' }, cap] }, fetchImpl: async (url, options) => { forwarded++; called = { url: String(url), options }; return Response.json({ ok: true }); } });
-  t.after(broker.cerrar);
+  const broker = await startReal({ port: 0, interfacePort: () => 3333, manifest, token: 'oks_pat_' + 'x'.repeat(43), shell: false,
+    catalogue: { capabilities: [{ ...cap, version: '1', ruta: '/api/anuncios/v1/clients/{client_id}' }, cap] }, fetchImpl: async (url, options) => { forwarded++; called = { url: String(url), options }; return Response.json({ ok: true }); } });
+  t.after(broker.close);
   const call = (path, host, origin) => new Promise((resolve, reject) => {
     const req = request(broker.url + path, { headers: { host, ...(origin ? { origin } : {}) } }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
     req.on('error', reject); req.end();
@@ -30,7 +30,7 @@ test('el modo real deniega hosts, orígenes y capacidades ajenas antes de llamar
   assert.equal(forwarded, 1);
 });
 
-test('el token solo sale del entorno o de un fichero privado; comprobar lo detecta incluso en binarios', async t => {
+test('the token only comes from the environment or a private file; the check finds it also in binaries', async t => {
   const home = await mkdtemp(path.join(tmpdir(), 'oiksys-real-test-'));
   t.after(() => rm(home, { recursive: true, force: true }));
   const dir = path.join(home, '.config', 'oiksys'); await mkdir(dir, { recursive: true });
@@ -42,5 +42,5 @@ test('el token solo sale del entorno o de un fichero privado; comprobar lo detec
   assert.equal(await personalToken({ OIKSYS_TOKEN: secret }, home), secret);
   const tool = path.join(home, 'tool'); await mkdir(tool);
   await writeFile(path.join(tool, 'asset.bin'), Buffer.concat([Buffer.from([0, 1]), Buffer.from(secret)]));
-  assert.ok(comprobarSecretos(tool).errores.some(error => error.includes('token personal')));
+  assert.ok(checkSecrets(tool).errors.some(error => error.includes('token personal')));
 });

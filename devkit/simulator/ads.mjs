@@ -1,136 +1,136 @@
 // The Anuncios routes that are in the catalogue, in the shape of their contracts (oiksys-ads.v1 and
 // oiksys-ads.encargos.v1) and with synthetic data. What is not in the catalogue answers 404, as if it did not exist.
-import { CLIENTES, MARCAS, MAX_DIAS_CUSTOM, PERIODOS, grupo, hoyEn, periodo, resultadosFuente, sumarDias } from "./data.mjs";
+import { CLIENTS, BRANDS, MAX_CUSTOM_DAYS, PERIODS, group, todayIn, period, sourceResults, addDays } from "./data.mjs";
 
 const CL = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export class ErrorApi extends Error {
+export class ApiError extends Error {
   constructor(status, code) {
     super(code);
     this.status = status;
     this.code = code;
   }
 }
-const error = (status, code) => new ErrorApi(status, code);
+const error = (status, code) => new ApiError(status, code);
 
-/** Can the person do `accion` in `app` for the client? As in oiksys.permisos.v1: «*» or the list. */
-export function puede(persona, app, accion, cliente) {
-  const alcance = persona.permisos?.[app]?.[accion];
-  return alcance === "*" || (Array.isArray(alcance) && cliente !== undefined && alcance.includes(cliente.alias));
+/** Can the person do `action` in `app` for the client? As in oiksys.permisos.v1: "*" or the list of clients. */
+export function can(person, app, action, client) {
+  const scope = person.permissions?.[app]?.[action];
+  return scope === "*" || (Array.isArray(scope) && client !== undefined && scope.includes(client.alias));
 }
 
 /** Parameters of the request: an unknown or repeated one is a 400, as in Anuncios. */
-function parametros(busqueda, permitidos) {
+function parameters(search, allowed) {
   const out = {};
-  for (const [k, v] of busqueda) {
-    if (!permitidos.includes(k) || k in out) throw error(400, "invalid_filter");
+  for (const [k, v] of search) {
+    if (!allowed.includes(k) || k in out) throw error(400, "invalid_filter");
     out[k] = v;
   }
   return out;
 }
 
-function consultaDePeriodo(p) {
+function periodQuery(p) {
   const key = p.period ?? "last_30_days";
-  if (!PERIODOS.includes(key)) throw error(400, "invalid_filter");
-  const conRango = "from" in p || "to" in p;
+  if (!PERIODS.includes(key)) throw error(400, "invalid_filter");
+  const withRange = "from" in p || "to" in p;
   if (key !== "custom") {
-    if (conRango) throw error(400, "invalid_filter");
+    if (withRange) throw error(400, "invalid_filter");
     return { key };
   }
-  if (!FECHA.test(p.from ?? "") || !FECHA.test(p.to ?? "") || Number.isNaN(Date.parse(p.from)) || Number.isNaN(Date.parse(p.to)))
+  if (!DATE.test(p.from ?? "") || !DATE.test(p.to ?? "") || Number.isNaN(Date.parse(p.from)) || Number.isNaN(Date.parse(p.to)))
     throw error(400, "invalid_filter");
-  if (p.from > p.to || sumarDias(p.from, MAX_DIAS_CUSTOM) <= p.to) throw error(400, "invalid_filter");
+  if (p.from > p.to || addDays(p.from, MAX_CUSTOM_DAYS) <= p.to) throw error(400, "invalid_filter");
   return { key, from: p.from, to: p.to };
 }
 
-const visibles = (persona) => CLIENTES.filter((c) => persona.clientes.includes(c.alias));
+const visibleTo = (person) => CLIENTS.filter((c) => person.clients.includes(c.alias));
 
-function clienteVisible(persona, idORuta, { conMuro = true } = {}) {
-  const c = visibles(persona).find((x) => x.id === idORuta || (x.oiksys_id && x.oiksys_id === idORuta));
+function visibleClient(person, idOrRoute, { withWall = true } = {}) {
+  const c = visibleTo(person).find((x) => x.id === idOrRoute || (x.oiksys_id && x.oiksys_id === idOrRoute));
   if (!c) throw error(404, "not_found");
-  if (conMuro && c.mode !== "ads") throw error(404, "not_found"); // it is listed, but its reads give 404
+  if (withWall && c.mode !== "ads") throw error(404, "not_found"); // it is listed, but its reads give 404
   return c;
 }
 
-const clienteWire = (c) => ({
+const clientWire = (c) => ({
   id: c.id, oiksys_id: c.oiksys_id, name: c.name, level: "read", wall_enabled: c.mode === "ads", mode: c.mode,
-  accounts: [c.cuenta],
+  accounts: [c.account],
 });
 
 // Capacidades ----------------------------------------------------------------------------------------------------
 
-function clientesListar({ persona, busqueda }) {
-  parametros(busqueda, []);
-  const clients = visibles(persona).map(clienteWire).sort((a, b) => a.name.localeCompare(b.name, "es"));
+function listClients({ person, search }) {
+  parameters(search, []);
+  const clients = visibleTo(person).map(clientWire).sort((a, b) => a.name.localeCompare(b.name, "es"));
   return { schema: "oiksys-ads.clients.v1", clients };
 }
 
-function anunciosTotales({ persona, busqueda, args, ahora }) {
-  const p = parametros(busqueda, ["period", "from", "to"]);
-  const c = clienteVisible(persona, args[0]);
-  const per = periodo(c, consultaDePeriodo(p), ahora);
-  return { schema: "oiksys-ads.totals.v1", client_id: c.id, periods: [per], groups: c.empty_totals ? [] : [grupo(c, c.anuncios, per, ahora)] };
+function adsTotals({ person, search, args, now }) {
+  const p = parameters(search, ["period", "from", "to"]);
+  const c = visibleClient(person, args[0]);
+  const per = period(c, periodQuery(p), now);
+  return { schema: "oiksys-ads.totals.v1", client_id: c.id, periods: [per], groups: c.empty_totals ? [] : [group(c, c.ads, per, now)] };
 }
 
-function anuncioWire(c, a, g, cohorte, ahora) {
-  const hoy = hoyEn(c.cuenta.timezone, ahora);
-  const sinLectura = a.veredicto === "unknown";
+function adWire(c, a, g, cohort, now) {
+  const today = todayIn(c.account.timezone, now);
+  const unread = a.verdict === "unknown";
   return {
     id: a.id, external_ad_id: a.external_ad_id, name: a.name, account_id: a.account_id,
     campaign_id: a.campaign_id, adset_id: a.adset_id, effective_status: a.effective_status,
-    created_time: `${sumarDias(hoy, -a.edad_dias)}T10:00:00Z`, cohort: cohorte,
+    created_time: `${addDays(today, -a.age_days)}T10:00:00Z`, cohort: cohort,
     creative: { format: "single", image_count: 1, images: [] },
     business_line: {
-      status: "recognized", key: `${a.marca}:${a.actividad}`,
-      brand: { key: a.marca, name: MARCAS[a.marca] },
-      activity: { key: a.actividad, name: a.actividad === "posventa" ? "Posventa" : a.actividad.toUpperCase() },
+      status: "recognized", key: `${a.brand}:${a.activity}`,
+      brand: { key: a.brand, name: BRANDS[a.brand] },
+      activity: { key: a.activity, name: a.activity === "posventa" ? "Posventa" : a.activity.toUpperCase() },
     },
     thumbnail: null,
     metrics: [g],
     verdict: {
-      class: a.veredicto, source: sinLectura ? "none" : "jev",
-      confidence: sinLectura ? null : (0.5 + (a.nivel % 0.4)).toFixed(2),
-      uncertain: false, doubt_threshold: "0.55", missing_reason: sinLectura ? "no_run" : null, probabilities: null,
+      class: a.verdict, source: unread ? "none" : "jev",
+      confidence: unread ? null : (0.5 + (a.level % 0.4)).toFixed(2),
+      uncertain: false, doubt_threshold: "0.55", missing_reason: unread ? "no_run" : null, probabilities: null,
     },
     advice: [], comment_count: 0, link: { state: "unavailable", work_item_id: null, revision: null }, inventory_state: "seen",
   };
 }
 
-function cohorteDe(a, g) {
+function cohortOf(a, g) {
   if (a.effective_status === "DISAPPROVED") return "rejected";
   const m = g.current;
   return m && (Number(m.spend) > 0 || m.leads > 0) ? "delivering" : "not_delivering";
 }
 
-const ORDEN = {
+const ORDER = {
   spend: (x) => (x.g.current ? -Number(x.g.current.spend) : Infinity),
   leads: (x) => (x.g.current ? -x.g.current.leads : Infinity),
   cpl: (x) => (x.g.current?.cpl != null ? Number(x.g.current.cpl) : Infinity),
 };
 
-function anunciosMuro({ persona, busqueda, args, ahora }) {
-  const p = parametros(busqueda, ["period", "from", "to", "cohort", "order", "limit", "cursor"]);
-  const c = clienteVisible(persona, args[0]);
-  const per = periodo(c, consultaDePeriodo(p), ahora);
-  const cohorte = p.cohort ?? "delivering";
-  const orden = p.order ?? "spend";
-  if (!["delivering", "not_delivering", "rejected"].includes(cohorte) || !["spend", "name", "leads", "cpl"].includes(orden))
+function adsWall({ person, search, args, now }) {
+  const p = parameters(search, ["period", "from", "to", "cohort", "order", "limit", "cursor"]);
+  const c = visibleClient(person, args[0]);
+  const per = period(c, periodQuery(p), now);
+  const cohort = p.cohort ?? "delivering";
+  const order = p.order ?? "spend";
+  if (!["delivering", "not_delivering", "rejected"].includes(cohort) || !["spend", "name", "leads", "cpl"].includes(order))
     throw error(400, "invalid_filter");
-  const limite = p.limit === undefined ? 30 : Number(p.limit);
-  if (!Number.isInteger(limite) || limite < 1 || limite > 100 || (p.limit !== undefined && !/^\d+$/.test(p.limit)))
+  const limit = p.limit === undefined ? 30 : Number(p.limit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (p.limit !== undefined && !/^\d+$/.test(p.limit)))
     throw error(400, "invalid_filter");
 
-  const todos = c.anuncios.map((a) => {
-    const g = grupo(c, [a], per, ahora);
-    return { a, g, cohorte: cohorteDe(a, g) };
+  const all = c.ads.map((a) => {
+    const g = group(c, [a], per, now);
+    return { a, g, cohort: cohortOf(a, g) };
   });
-  const filtrados = todos.filter((x) => x.cohorte === cohorte);
-  const clave = orden === "name" ? null : ORDEN[orden];
-  filtrados.sort((x, y) => (clave ? clave(x) - clave(y) : x.a.name.localeCompare(y.a.name, "es")) || x.a.id.localeCompare(y.a.id));
+  const filtered = all.filter((x) => x.cohort === cohort);
+  const sortKey = order === "name" ? null : ORDER[order];
+  filtered.sort((x, y) => (sortKey ? sortKey(x) - sortKey(y) : x.a.name.localeCompare(y.a.name, "es")) || x.a.id.localeCompare(y.a.id));
 
-  const huella = JSON.stringify([p.period ?? "", p.from ?? "", p.to ?? "", cohorte, orden]);
-  let desde = 0;
+  const fingerprint = JSON.stringify([p.period ?? "", p.from ?? "", p.to ?? "", cohort, order]);
+  let from = 0;
   if (p.cursor !== undefined) {
     let cur;
     try {
@@ -139,89 +139,88 @@ function anunciosMuro({ persona, busqueda, args, ahora }) {
       throw error(400, "invalid_cursor");
     }
     if (!Number.isInteger(cur?.o) || cur.o < 0 || typeof cur.h !== "string") throw error(400, "invalid_cursor");
-    if (cur.h !== huella) throw error(409, "stale_cursor");
-    desde = cur.o;
+    if (cur.h !== fingerprint) throw error(409, "stale_cursor");
+    from = cur.o;
   }
-  const pagina = filtrados.slice(desde, desde + limite);
-  const siguiente = desde + limite < filtrados.length ? Buffer.from(JSON.stringify({ o: desde + limite, h: huella })).toString("base64url") : null;
+  const page = filtered.slice(from, from + limit);
+  const next = from + limit < filtered.length ? Buffer.from(JSON.stringify({ o: from + limit, h: fingerprint })).toString("base64url") : null;
 
-  const porVeredicto = { good: 0, warn: 0, bad: 0, insufficient: 0, unknown: 0 };
-  for (const x of filtrados) porVeredicto[x.a.veredicto]++;
-  const cuentaCohortes = { delivering: 0, not_delivering: 0, rejected: 0 };
-  for (const x of todos) cuentaCohortes[x.cohorte]++;
+  const byVerdict = { good: 0, warn: 0, bad: 0, insufficient: 0, unknown: 0 };
+  for (const x of filtered) byVerdict[x.a.verdict]++;
+  const cohortCounts = { delivering: 0, not_delivering: 0, rejected: 0 };
+  for (const x of all) cohortCounts[x.cohort]++;
   return {
     schema: "oiksys-ads.ads.v1", client_id: c.id, oiksys_id: c.oiksys_id, can_link: false,
-    periods: [per], accounts: [c.cuenta], filters: { period: per.key, cohort: cohorte, order: orden },
-    count: filtrados.length, next_cursor: siguiente, cohort_counts: cuentaCohortes,
-    kpis: { ads: filtrados.length, by_verdict: porVeredicto },
-    totals: [grupo(c, filtrados.map((x) => x.a), per, ahora)],
-    facets: { verdicts: Object.entries(porVeredicto).filter(([, n]) => n).map(([value, count]) => ({ value, count })) },
-    results: pagina.map((x) => anuncioWire(c, x.a, x.g, x.cohorte, ahora)),
+    periods: [per], accounts: [c.account], filters: { period: per.key, cohort: cohort, order: order },
+    count: filtered.length, next_cursor: next, cohort_counts: cohortCounts,
+    kpis: { ads: filtered.length, by_verdict: byVerdict },
+    totals: [group(c, filtered.map((x) => x.a), per, now)],
+    facets: { verdicts: Object.entries(byVerdict).filter(([, n]) => n).map(([value, count]) => ({ value, count })) },
+    results: page.map((x) => adWire(c, x.a, x.g, x.cohort, now)),
   };
 }
 
-function coste(gasto, total) {
-  if (gasto === null) return { value: null, reason: "gasto_incompleto" };
+function cost(spent, total) {
+  if (spent === null) return { value: null, reason: "gasto_incompleto" };
   if (total === null) return { value: null, reason: "no_acreditado" };
   if (total === 0) return { value: null, reason: "sin_resultados" };
-  return { value: (gasto / total).toFixed(2), reason: null };
+  return { value: (spent / total).toFixed(2), reason: null };
 }
 
-function crmResultados({ persona, busqueda, args, ahora, fallo }) {
-  const p = parametros(busqueda, ["period", "from", "to"]);
-  const c = clienteVisible(persona, args[0]);
-  const per = periodo(c, consultaDePeriodo(p), ahora);
-  if (fallo === "crm") throw error(503, "unavailable");
+function crmResults({ person, search, args, now, fault }) {
+  const p = parameters(search, ["period", "from", "to"]);
+  const c = visibleClient(person, args[0]);
+  const per = period(c, periodQuery(p), now);
+  if (fault === "crm") throw error(503, "unavailable");
   const base = { schema: "oiksys-ads.crm.v1", client_id: c.id, from: per.from, to: per.to };
-  const actual = grupo(c, c.anuncios, per, ahora).current;
-  const gasto = actual ? Number(actual.spend) : null;
-  const spend = { currency: c.cuenta.currency, amount: actual ? actual.spend : null, reason: actual ? null : "gasto_incompleto" };
+  const current = group(c, c.ads, per, now).current;
+  const spent = current ? Number(current.spend) : null;
+  const spend = { currency: c.account.currency, amount: current ? current.spend : null, reason: current ? null : "gasto_incompleto" };
   if (!c.oiksys_id) return { ...base, status: "unlinked", spend, sources: [] };
-  if (c.fuentes.length === 0) return { ...base, status: "not_in_crm", spend, sources: [] };
-  const sources = c.fuentes.map((f) => {
-    const r = resultadosFuente(f, per.from, per.to);
+  if (c.sources.length === 0) return { ...base, status: "not_in_crm", spend, sources: [] };
+  const sources = c.sources.map((f) => {
+    const r = sourceResults(f, per.from, per.to);
     return {
-      source_id: f.source_id, provider: f.provider, timezone_name: c.cuenta.timezone,
-      observed_at: `${hoyEn(c.cuenta.timezone, ahora)}T06:00:00+00:00`, mapping_version: "sintetico.1",
+      source_id: f.source_id, provider: f.provider, timezone_name: c.account.timezone,
+      observed_at: `${todayIn(c.account.timezone, now)}T06:00:00+00:00`, mapping_version: "sintetico.1",
       capture_origin: "crmnav", ...r,
       cost: {
-        lead: coste(gasto, r.counts.leads_total),
-        appointment: coste(gasto, r.counts.appointments_total),
-        sale: coste(gasto, r.counts.sales_total),
+        lead: cost(spent, r.counts.leads_total),
+        appointment: cost(spent, r.counts.appointments_total),
+        sale: cost(spent, r.counts.sales_total),
       },
     };
   });
   return { ...base, status: "ok", spend, sources };
 }
 
-function planeEncargos({ persona, busqueda, args }) {
-  parametros(busqueda, []);
+function planeWorkItems({ person, search, args }) {
+  parameters(search, []);
   if (!CL.test(args[0])) throw error(404, "not_found");
-  const c = visibles(persona).find((x) => x.oiksys_id === args[0] && ["ads", "shadow"].includes(x.mode));
+  const c = visibleTo(person).find((x) => x.oiksys_id === args[0] && ["ads", "shadow"].includes(x.mode));
   if (!c) throw error(404, "not_found");
-  if (!puede(persona, "anuncios", "leer", c) || !puede(persona, "plane", "leer", c)) throw error(403, "forbidden");
+  if (!can(person, "anuncios", "leer", c) || !can(person, "plane", "leer", c)) throw error(403, "forbidden");
   return {
     schema_version: "oiksys-ads.encargos.v1", client_id: c.oiksys_id,
-    results: c.encargos.map(({ id, name, sequence_id }) => ({ id, name, sequence_id })),
+    results: c.work_items.map(({ id, name, sequence_id }) => ({ id, name, sequence_id })),
   };
 }
 
-function planeEncargo(contexto) {
+function planeWorkItem(contexto) {
   const { args } = contexto;
-  const lista = planeEncargos(contexto);
-  const encargo = lista.results.find((item) => item.id === args[1]);
-  if (!encargo) throw error(404, "not_found");
-  return { schema_version: "oiksys-ads.encargo.v1", client_id: lista.client_id,
-    work_item: { ...encargo, state: null }, ads: [], has_more: false };
+  const list = planeWorkItems(contexto);
+  const workItem = list.results.find((item) => item.id === args[1]);
+  if (!workItem) throw error(404, "not_found");
+  return { schema_version: "oiksys-ads.encargo.v1", client_id: list.client_id,
+    work_item: { ...workItem, state: null }, ads: [], has_more: false };
 }
 
 /** What the pretend Anuncios serves, by capability id. */
-export const MANEJADORES = {
-  "clientes.listar": clientesListar,
-  "anuncios.totales": anunciosTotales,
-  "anuncios.muro": anunciosMuro,
-  "crm.resultados": crmResultados,
-  "plane.encargos": planeEncargos,
-  "plane.encargo": planeEncargo,
-
+export const HANDLERS = {
+  "clientes.listar": listClients,
+  "anuncios.totales": adsTotals,
+  "anuncios.muro": adsWall,
+  "crm.resultados": crmResults,
+  "plane.encargos": planeWorkItems,
+  "plane.encargo": planeWorkItem,
 };

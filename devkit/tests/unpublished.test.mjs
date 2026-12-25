@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
-import { ficherosCliente } from "../client/generate.mjs";
-import { cargarCatalogo } from "../catalogue/catalogue.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { clientFiles } from "../client/generate.mjs";
+import { loadCatalogue } from "../catalogue/catalogue.mjs";
 
-const root = path.resolve(".");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
 test("unpublished capabilities are marked and opt-in only; builds and checks fail closed", async (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "oiksys-unpublished-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -17,15 +18,14 @@ test("unpublished capabilities are marked and opt-in only; builds and checks fai
   const generated = path.join(root, "herramientas", name);
   t.after(() => rmSync(generated, { recursive: true, force: true }));
   execFileSync(path.join(root, "devkit"), ["crear", name], { cwd: root });
-  const { cpSync } = await import("node:fs");
   cpSync(generated, tool, { recursive: true });
-  const published = ficherosCliente();
+  const published = clientFiles();
   assert.equal(published["simulator.ts"], undefined);
   assert.doesNotMatch(published["capabilities.ts"], /anuncios\.muro|clientes\.listar|__OIKSYS_SIM_UNPUBLISHED__/);
-  const files = ficherosCliente(undefined, { unpublished: true });
-  const publishedIds = new Set(cargarCatalogo().capacidades.map((cap) => cap.id));
-  const simulatorOnly = cargarCatalogo(path.join(root, "simulator/unpublished-capabilities.openapi.json"))
-    .capacidades.filter((cap) => !publishedIds.has(cap.id));
+  const files = clientFiles(undefined, { unpublished: true });
+  const publishedIds = new Set(loadCatalogue().capabilities.map((cap) => cap.id));
+  const simulatorOnly = loadCatalogue(path.join(root, "simulator/unpublished-capabilities.openapi.json"))
+    .capabilities.filter((cap) => !publishedIds.has(cap.id));
   assert.ok(simulatorOnly.length > 0);
   for (const cap of simulatorOnly) {
     assert.ok(!published["capabilities.ts"].includes(JSON.stringify(cap.id)));
@@ -49,7 +49,7 @@ test("unpublished capabilities are marked and opt-in only; builds and checks fai
   const plugin = herramienta().find((item) => item.name === "oiksys-herramienta");
   assert.equal(plugin.config({}, { command: "serve" }).define.__OIKSYS_SIM_UNPUBLISHED__, "true");
   assert.equal(plugin.config({}, { command: "serve" }).server.host, "127.0.0.1");
-  assert.throws(() => plugin.config({}, { command: "build" }), /development-only/);
+  assert.throws(() => plugin.config({}, { command: "build" }), /--no-publicadas/);
   execFileSync(path.join(root, "devkit"), ["preparar", tool]);
   assert.equal(existsSync(path.join(tool, "oiksys/cliente/simulator.ts")), false);
   assert.doesNotMatch(readFileSync(path.join(tool, "oiksys/cliente/capabilities.ts"), "utf8"), /anuncios\.muro|clientes\.listar|__OIKSYS_SIM_UNPUBLISHED__/);

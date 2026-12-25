@@ -1,39 +1,38 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Catálogo de capacidades de OikSys",
+    "title": "OikSys catalogue of capabilities",
     "version": "2026.11.05",
-    "description": "Lo que una herramienta del equipo puede leer de OikSys, con la identidad y los permisos de quien la abre. Borrador: oiksys-capacidades.v1 (propuesta). Solo lectura. Cada respuesta describe los campos que una herramienta puede usar; el módulo dueño puede añadir otros dentro de la misma versión, y la herramienta ignora los que no conoce. null es «no se sabe», nunca cero.",
-    "x-oiksys-catalogo": "oiksys-capacidades.v1",
-    "x-estado": "propuesta"
+    "description": "Capabilities that only the simulator answers. A tool that uses one cannot be proposed: devkit comprobar refuses it. Each answer describes the fields a tool can use; the owner can add others within the same version, and the tool ignores the ones it does not know. null is not known, never zero.",
+    "x-oiksys-catalogo": "oiksys-capacidades.v1"
   },
   "servers": [
-    { "url": "/", "description": "El mismo origen que la herramienta: el portal en OikSys, el simulador en local." }
+    { "url": "/", "description": "The simulator, at the same origin as the tool." }
   ],
   "paths": {
     "/api/anuncios/v1/simulador/marcar": {
       "post": {
-        "operationId": "simulador.marcar", "summary": "Marcar un elemento sintético",
+        "operationId": "simulador.marcar", "summary": "Mark a synthetic item",
         "x-oiksys-capacidad": {
           "id": "simulador.marcar", "version": "1", "dueno": "anuncios", "contrato": "oiksys.recibo-accion.v1",
           "tipo": "accion", "acceso": "persona", "visibilidad": "equipo", "permisos": ["anuncios:editar"],
           "por_cliente": false, "estabilidad": "estable", "datos_personales": false,
           "documento": "https://example.invalid/simulador", "consumidores": [],
-          "accion": { "vista_previa": true, "confirmacion": "confirm_token", "idempotencia": "Idempotency-Key", "auditoria": "actor sintético", "deshacer": false, "efecto_externo": null }
+          "accion": { "vista_previa": true, "confirmacion": "confirm_token", "idempotencia": "Idempotency-Key", "auditoria": "synthetic actor", "deshacer": false, "efecto_externo": null }
         },
-        "responses": { "200": { "description": "Recibo sintético", "content": { "application/json": { "schema": { "type": "object", "properties": { "resumen": { "type": "string" } } } } } } }
+        "responses": { "200": { "description": "Synthetic receipt", "content": { "application/json": { "schema": { "type": "object", "properties": { "resumen": { "type": "string" } } } } } } }
       }
     },
     "/api/anuncios/v1/clients": {
       "get": {
         "operationId": "clientes.listar",
-        "summary": "Los clientes que ve quien mira, con sus cuentas de anuncios.",
+        "summary": "The clients the person can see, with their ad accounts.",
         "x-oiksys-capacidad": {
           "id": "clientes.listar", "version": "1", "dueno": "anuncios", "contrato": "oiksys-ads.clients.v1",
           "permisos": ["anuncios:leer"], "por_cliente": false, "estabilidad": "estable", "datos_personales": false
         },
         "responses": {
-          "200": { "description": "Ordenados por nombre. Lista vacía si no ve ninguno.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Clientes" } } } },
+          "200": { "description": "Sorted by name. An empty list if the person sees none.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Clientes" } } } },
           "401": { "$ref": "#/components/responses/SinIdentidad" },
           "403": { "$ref": "#/components/responses/Denegado" },
           "503": { "$ref": "#/components/responses/NoDisponible" }
@@ -43,7 +42,7 @@
     "/api/anuncios/v1/clients/{client_id}/ads": {
       "get": {
         "operationId": "anuncios.muro",
-        "summary": "Los anuncios del cliente con sus cifras y el veredicto de Jev, paginados.",
+        "summary": "The client's ads with their figures and their verdict, in pages.",
         "x-oiksys-capacidad": {
           "id": "anuncios.muro", "version": "1", "dueno": "anuncios", "contrato": "oiksys-ads.ads.v1",
           "permisos": ["anuncios:leer"], "por_cliente": true, "estabilidad": "estable", "datos_personales": false
@@ -53,13 +52,13 @@
           { "$ref": "#/components/parameters/Periodo" },
           { "$ref": "#/components/parameters/Desde" },
           { "$ref": "#/components/parameters/Hasta" },
-          { "name": "cohort", "in": "query", "schema": { "type": "string", "enum": ["delivering", "not_delivering", "rejected"], "default": "delivering" }, "description": "Entregando (con gasto o leads en el periodo), sin entregar o rechazados." },
+          { "name": "cohort", "in": "query", "schema": { "type": "string", "enum": ["delivering", "not_delivering", "rejected"], "default": "delivering" }, "description": "Delivering (with spend or leads in the period), not delivering or rejected." },
           { "name": "order", "in": "query", "schema": { "type": "string", "enum": ["spend", "name", "leads", "cpl"], "default": "spend" } },
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 30 } },
-          { "name": "cursor", "in": "query", "schema": { "type": "string" }, "description": "El next_cursor de la página anterior, con los mismos filtros." }
+          { "name": "cursor", "in": "query", "schema": { "type": "string" }, "description": "The next_cursor of the previous page, with the same filters." }
         ],
         "responses": {
-          "200": { "description": "count, totals y kpis cubren todo el conjunto filtrado, no solo la página.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Muro" } } } },
+          "200": { "description": "count, totals and kpis cover everything that passes the filters, not only the page.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Muro" } } } },
           "400": { "$ref": "#/components/responses/FiltroInvalido" },
           "401": { "$ref": "#/components/responses/SinIdentidad" },
           "403": { "$ref": "#/components/responses/Denegado" },
@@ -71,16 +70,16 @@
     "/api/anuncios/v1/clients/{client_id}/encargos": {
       "get": {
         "operationId": "plane.encargos",
-        "summary": "Las piezas (encargos de Plane) del proyecto vigente del cliente.",
+        "summary": "The work items of the client's current Plane project.",
         "x-oiksys-capacidad": {
           "id": "plane.encargos", "version": "1", "dueno": "anuncios", "contrato": "oiksys-ads.encargos.v1",
           "permisos": ["anuncios:leer", "plane:leer"], "por_cliente": true, "estabilidad": "estable", "datos_personales": false
         },
         "parameters": [
-          { "name": "client_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$" }, "description": "Solo el ID de OikSys del cliente (oiksys_id), no el UUID." }
+          { "name": "client_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$" }, "description": "Only the client's OikSys id (oiksys_id), not the UUID." }
         ],
         "responses": {
-          "200": { "description": "Solo nombre y número de cada pieza.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Encargos" } } } },
+          "200": { "description": "Only the name and number of each item.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Encargos" } } } },
           "401": { "$ref": "#/components/responses/SinIdentidad" },
           "403": { "$ref": "#/components/responses/Denegado" },
           "404": { "$ref": "#/components/responses/NoEncontrado" },
@@ -91,17 +90,17 @@
   },
   "components": {
     "parameters": {
-      "ClienteId": { "name": "client_id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "El id del cliente (UUID) o su oiksys_id (cl_…), tal como los da clientes.listar." },
+      "ClienteId": { "name": "client_id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The client's id: a UUID, or its oiksys_id (cl_…), the one bff.clientes gives." },
       "Periodo": { "name": "period", "in": "query", "schema": { "type": "string", "enum": ["today", "yesterday", "last_7_days", "last_30_days", "month", "lifetime", "custom"], "default": "last_30_days" }, "description": "Cada cuenta usa su huso horario. custom exige from y to." },
-      "Desde": { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "Solo con period=custom. Inclusivo." },
-      "Hasta": { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "Solo con period=custom. Inclusivo." }
+      "Desde": { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "Only with period=custom. Inclusive." },
+      "Hasta": { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "Only with period=custom. Inclusive." }
     },
     "responses": {
-      "SinIdentidad": { "description": "unauthenticated: no hay sesión válida.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
-      "Denegado": { "description": "forbidden: quien mira no puede usar esto (no es del equipo o le falta el permiso).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
-      "NoEncontrado": { "description": "not_found: el cliente no existe, quien mira no lo ve o no tiene esto activo. No se distingue a propósito.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
-      "FiltroInvalido": { "description": "invalid_filter: un parámetro desconocido, repetido o mal formado.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
-      "NoDisponible": { "description": "identity_unavailable o unavailable: una fuente no responde. Se enseña «no disponible», nunca cero.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } }
+      "SinIdentidad": { "description": "unauthenticated: there is no valid session.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
+      "Denegado": { "description": "forbidden: the person cannot use this (not of the team, or without the permission).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
+      "NoEncontrado": { "description": "not_found: the client does not exist, the person cannot see it or it does not have this turned on. Not told apart on purpose.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
+      "FiltroInvalido": { "description": "invalid_filter: an unknown, repeated or malformed parameter.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } },
+      "NoDisponible": { "description": "identity_unavailable or unavailable: a source does not answer. Show that it is not available, never zero.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorApi" } } } }
     },
     "schemas": {
       "ErrorApi": {
@@ -120,10 +119,10 @@
         "type": "object", "required": ["id", "oiksys_id", "name", "level", "wall_enabled", "mode", "accounts"],
         "properties": {
           "id": { "type": "string", "description": "UUID del cliente." },
-          "oiksys_id": { "type": ["string", "null"], "description": "ID de OikSys (cl_…). null si aún no lo tiene." },
+          "oiksys_id": { "type": ["string", "null"], "description": "OikSys id (cl_…). null if it has none yet." },
           "name": { "type": "string" },
           "level": { "type": "string", "enum": ["read", "edit", "admin"] },
-          "wall_enabled": { "type": "boolean", "description": "false: el cliente se lista, pero sus lecturas dan 404." },
+          "wall_enabled": { "type": "boolean", "description": "false: the client is listed, but its reads give 404." },
           "mode": { "type": "string", "enum": ["ads", "shadow", "legacy"] },
           "accounts": { "type": "array", "items": { "$ref": "#/components/schemas/Cuenta" } }
         }
@@ -172,7 +171,7 @@
       "Veredicto": {
         "type": "object", "required": ["class", "source"],
         "properties": {
-          "class": { "type": "string", "enum": ["good", "warn", "bad", "insufficient", "unknown"], "description": "En rumbo, Vigilar, Cara, Pocos datos, Sin lectura de Jev." },
+          "class": { "type": "string", "enum": ["good", "warn", "bad", "insufficient", "unknown"], "description": "On track, to watch, expensive, too little data, not read yet." },
           "source": { "type": "string", "enum": ["jev", "none"] },
           "confidence": { "$ref": "#/components/schemas/Decimal" },
           "uncertain": { "type": "boolean" },
@@ -194,7 +193,7 @@
               "activity": { "type": ["object", "null"], "properties": { "key": { "type": "string" }, "name": { "type": "string" } } }
             }
           },
-          "thumbnail": { "type": "null", "description": "Las imágenes no están en el catálogo v1: una herramienta recibe null." },
+          "thumbnail": { "type": "null", "description": "Images are not in the catalogue: a tool receives null." },
           "metrics": { "type": "array", "items": { "$ref": "#/components/schemas/GrupoMetrico" } },
           "verdict": { "$ref": "#/components/schemas/Veredicto" }
         }

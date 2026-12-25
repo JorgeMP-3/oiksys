@@ -1,3 +1,3 @@
-import { lecturasSinFiltro } from "./unfiltered-reads.mjs";
+import { unfilteredReads } from "./unfiltered-reads.mjs";
 
-lecturasSinFiltro("persona");
+unfilteredReads("persona");

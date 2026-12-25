@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { preparar } from "../bin/prepare.mjs";
+import { prepare } from "../bin/prepare.mjs";
 
 export const DEVKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -12,7 +12,7 @@ export function clientFixture(t) {
   const tool = mkdtempSync(path.join(tmpdir(), 'devkit-review-'));
   t.after(() => rmSync(tool, { recursive: true, force: true }));
   cpSync(path.join(DEVKIT, 'templates/full-module'), tool, { recursive: true });
-  preparar(tool);
+  prepare(tool);
   return tool;
 }
 export const dummyServerTests = (tool) => writeFileSync(path.join(tool, 'servidor/index.test.mjs'), "import { test } from 'node:test'; test('isolation and retention', () => {});\n");

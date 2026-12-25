@@ -6,62 +6,61 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ficherosCliente } from "../client/generate.mjs";
+import { prepare } from "../bin/prepare.mjs";
+import { clientFiles } from "../client/generate.mjs";
 
-const plantilla = mkdtempSync(path.join(tmpdir(), "devkit-plantilla-"));
-after(() => rmSync(plantilla, { recursive: true, force: true }));
-const origen = fileURLToPath(new URL("../templates/light-tool/", import.meta.url));
-cpSync(origen, plantilla, { recursive: true, filter: (f) => !/^(node_modules|dist)([\\/]|$)/.test(path.relative(origen, f)) });
-const instalar = spawnSync("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"], { cwd: plantilla, encoding: "utf8" });
-assert.equal(instalar.status, 0, instalar.stdout + instalar.stderr);
-const { build } = await import(pathToFileURL(path.join(plantilla, "node_modules/vite/dist/node/index.js")));
+const template = mkdtempSync(path.join(tmpdir(), "devkit-template-"));
+after(() => rmSync(template, { recursive: true, force: true }));
+const origin = fileURLToPath(new URL("../templates/light-tool/", import.meta.url));
+cpSync(origin, template, { recursive: true, filter: (f) => !/^(node_modules|dist)([\\/]|$)/.test(path.relative(origin, f)) });
+const install = spawnSync("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"], { cwd: template, encoding: "utf8" });
+assert.equal(install.status, 0, install.stdout + install.stderr);
+const { build } = await import(pathToFileURL(path.join(template, "node_modules/vite/dist/node/index.js")));
 
-test("el cliente construido para producción fuera de la caja falla sin hacer fetch", async (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), "devkit-produccion-"));
+test("the client built for production fails outside the box without a fetch", async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "devkit-production-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const [nombre, contenido] of Object.entries(ficherosCliente())) writeFileSync(path.join(dir, nombre), contenido);
-  const entrada = path.join(dir, "entrada.ts");
-  writeFileSync(entrada, 'export { leer, configurarTransporte } from "./read.ts";');
-  const anterior = process.env.NODE_ENV;
+  for (const [name, content] of Object.entries(clientFiles())) writeFileSync(path.join(dir, name), content);
+  const entry = path.join(dir, "entry.ts");
+  writeFileSync(entry, 'export { leer, configurarTransporte } from "./read.ts";');
+  const previousEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
-  let codigo;
+  let code;
   try {
-    const resultado = await build({ configFile: false, logLevel: "silent", build: {
-      write: false, minify: false, lib: { entry: entrada, formats: ["es"] },
+    const result = await build({ configFile: false, logLevel: "silent", build: {
+      write: false, minify: false, lib: { entry, formats: ["es"] },
       rollupOptions: { output: { inlineDynamicImports: true } },
     } });
-    codigo = (Array.isArray(resultado) ? resultado[0] : resultado).output.find((x) => x.type === "chunk").code;
-  } finally { if (anterior === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = anterior; }
-  const antes = { window: globalThis.window, fetch: globalThis.fetch };
-  t.after(() => Object.assign(globalThis, antes));
-  const ventana = {}; ventana.parent = ventana;
-  globalThis.window = ventana;
-  let llamadas = 0;
-  globalThis.fetch = async () => { llamadas++; return Response.json({}); };
-  const cliente = await import(`data:text/javascript;base64,${Buffer.from(codigo).toString("base64")}`);
-  cliente.configurarTransporte({ base: "https://oiksys.example" });
-  await assert.rejects(cliente.leer("bff.clientes"), { name: "ErrorOikSys", status: 503, capacidad: "bff.clientes" });
+    code = (Array.isArray(result) ? result[0] : result).output.find((x) => x.type === "chunk").code;
+  } finally { if (previousEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previousEnv; }
+  const original = { window: globalThis.window, fetch: globalThis.fetch };
+  t.after(() => Object.assign(globalThis, original));
+  const fakeWindow = {}; fakeWindow.parent = fakeWindow;
+  globalThis.window = fakeWindow;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return Response.json({}); };
+  const client = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  client.configurarTransporte({ base: "https://oiksys.example" });
+  await assert.rejects(client.leer("bff.clientes"), { name: "ErrorOikSys", status: 503, capacidad: "bff.clientes" });
   globalThis.window = undefined;
-  await assert.rejects(cliente.leer("bff.clientes"), { name: "ErrorOikSys", status: 503 });
+  await assert.rejects(client.leer("bff.clientes"), { name: "ErrorOikSys", status: 503 });
 
-  const arriba = {}, oyentes = new Set(), canal = new MessageChannel();
-  t.after(() => { canal.port1.close(); canal.port2.close(); });
-  globalThis.window = { parent: arriba, addEventListener: (_, f) => oyentes.add(f), removeEventListener: (_, f) => oyentes.delete(f) };
-  canal.port1.onmessage = (e) => canal.port1.postMessage({ v: 1, id: e.data.id, ok: true, status: 200, datos: { clients: [] } });
-  const lectura = cliente.leer("bff.clientes");
-  for (const f of oyentes) f({ source: arriba, data: { v: 1, tipo: "oiksys-caja.v1/puerto" }, ports: [canal.port2] });
-  assert.deepEqual(await lectura, { clients: [] });
-  assert.equal(llamadas, 0);
+  const top = {}, listeners = new Set(), channel = new MessageChannel();
+  t.after(() => { channel.port1.close(); channel.port2.close(); });
+  globalThis.window = { parent: top, addEventListener: (_, f) => listeners.add(f), removeEventListener: (_, f) => listeners.delete(f) };
+  channel.port1.onmessage = (e) => channel.port1.postMessage({ v: 1, id: e.data.id, ok: true, status: 200, datos: { clients: [] } });
+  const read = client.leer("bff.clientes");
+  for (const f of listeners) f({ source: top, data: { v: 1, tipo: "oiksys-caja.v1/puerto" }, ports: [channel.port2] });
+  assert.deepEqual(await read, { clients: [] });
+  assert.equal(calls, 0);
 });
 
 test("unpublished mode refuses a real Vite build", async (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), "devkit-unpublished-build-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const { cpSync } = await import("node:fs");
-  const { preparar } = await import("../bin/prepare.mjs");
-  cpSync(plantilla, dir, { recursive: true, filter: (p) => !p.includes("node_modules") });
-  preparar(dir);
+  cpSync(template, dir, { recursive: true, filter: (p) => !p.includes("node_modules") });
+  prepare(dir);
   writeFileSync(path.join(dir, ".oiksys-dev-unpublished"), "simulator only\n");
   const { herramienta } = await import(pathToFileURL(path.join(dir, "oiksys/vite.mjs")));
-  await assert.rejects(build({ root: dir, configFile: false, logLevel: "silent", plugins: herramienta() }), /development-only/);
+  await assert.rejects(build({ root: dir, configFile: false, logLevel: "silent", plugins: herramienta() }), /--no-publicadas/);
 });

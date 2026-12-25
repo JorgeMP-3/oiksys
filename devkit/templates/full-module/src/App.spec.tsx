@@ -1,11 +1,13 @@
 import { expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
-it("muestra el estado inicial mientras carga", () => {
-  expect(renderToString(<App />)).toContain("Mi herramienta");
+import es from "./es";
+
+it("shows its title while it loads", () => {
+  expect(renderToString(<App />)).toContain(es.title);
 });
 
-it("llamar usa el simulador con la identidad y comunica una caída", async () => {
+it("calls its own API with the person's identity and says when it is down", async () => {
   const { configurarTransporte, llamar } = await import("@oiksys/cliente");
   const { conSimulador } = await import("../oiksys/pruebas.mjs");
   const { default: manifest } = await import("../oiksys-modulo.json");
@@ -14,7 +16,7 @@ it("llamar usa el simulador con la identidad y comunica una caída", async () =>
   const consulta = manifest.datos_propios.alcance === "cliente" ? { cliente: `cl_${"0".repeat(24)}01` } : {};
   try {
     configurarTransporte(sim.como("ana"));
-    await llamar("/notas", { metodo: "POST", consulta, cuerpo: { texto: "Nota sintética" } });
+    await llamar("/notas", { metodo: "POST", consulta, cuerpo: { texto: "Synthetic note" } });
     expect((await llamar<{ notas: unknown[] }>("/notas", { consulta })).notas).toHaveLength(1);
     configurarTransporte(sim.como("invitado"));
     await expect(llamar("/notas", { consulta })).rejects.toMatchObject({ status: 403 });

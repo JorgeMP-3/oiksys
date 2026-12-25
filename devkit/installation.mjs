@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 
 export function installation(file = process.env.OIKSYS_KIT_INSTALLATION || new URL("installation.json", import.meta.url)) {
   const { origin, proposals } = JSON.parse(readFileSync(file, "utf8"));
-  if (typeof origin !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/.test(origin)) throw new Error("installation.json: origin tiene que ser una dirección https sin ruta");
-  if (proposals !== null && !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(proposals ?? "")) throw new Error("installation.json: proposals tiene que ser dueño/repositorio o null");
+  if (typeof origin !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/.test(origin)) throw new Error("installation.json: origin has to be an https address without a path");
+  if (proposals !== null && !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(proposals ?? "")) throw new Error("installation.json: proposals has to be owner/repository or null");
   return { origin, proposals };
 }
 export const { origin: ORIGIN, proposals: PROPOSALS } = installation();

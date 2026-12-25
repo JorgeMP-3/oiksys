@@ -1,46 +1,38 @@
 {
-  "nota": "Personas de prueba del simulador. Inventadas: no son personas del equipo ni clientes reales.",
-  "por_defecto": "ana",
-  "personas": [
+  "note": "The simulator's test people. Invented: nobody of a team, no real client. Their names on the screen are in es.mjs.",
+  "default": "ana",
+  "people": [
     {
       "alias": "ana",
       "id": "00000000-0000-4000-8000-00000000a001",
-      "nombre": "Ana (prueba)",
       "member_type": "team",
-      "rol": "paid",
-      "clientes": ["norte", "sur", "levante", "centro"],
-      "permisos": { "anuncios": { "leer": "*", "editar": ["norte"] }, "crm": { "leer": ["norte"] }, "plane": { "leer": "*" } },
-      "explica": "Ve los cuatro clientes y sus piezas de Plane; puede editar Anuncios en Norte y en CRM ve Norte."
+      "role": "paid",
+      "clients": ["norte", "sur", "levante", "centro"],
+      "permissions": { "anuncios": { "leer": "*", "editar": ["norte"] }, "crm": { "leer": ["norte"] }, "plane": { "leer": "*" } }
     },
     {
       "alias": "bruno",
       "id": "00000000-0000-4000-8000-00000000a002",
-      "nombre": "Bruno (prueba)",
       "member_type": "team",
-      "rol": "accounts",
-      "clientes": ["norte"],
-      "permisos": { "anuncios": { "leer": ["norte"] } },
-      "explica": "Ve un solo cliente y no tiene permiso de Plane: plane.encargos le da 403."
+      "role": "accounts",
+      "clients": ["norte"],
+      "permissions": { "anuncios": { "leer": ["norte"] } }
     },
     {
       "alias": "carla",
       "id": "00000000-0000-4000-8000-00000000a003",
-      "nombre": "Carla (prueba)",
       "member_type": "team",
-      "rol": "studio",
-      "clientes": [],
-      "permisos": {},
-      "explica": "Del equipo, pero sin ningún cliente: listas vacías y 404. Sirve para probar «sin permiso no se ve nada»."
+      "role": "studio",
+      "clients": [],
+      "permissions": {}
     },
     {
       "alias": "invitado",
       "id": "00000000-0000-4000-8000-00000000a004",
-      "nombre": "Empresa invitada (prueba)",
       "member_type": "client",
-      "rol": null,
-      "clientes": ["sur"],
-      "permisos": {},
-      "explica": "Una empresa cliente invitada: Anuncios solo atiende al equipo, así que le da 403."
+      "role": null,
+      "clients": ["sur"],
+      "permissions": {}
     }
   ]
 }

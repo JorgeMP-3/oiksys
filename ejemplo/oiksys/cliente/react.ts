@@ -14,22 +14,22 @@ export type Estado<T> =
  * useful to wait until the person chooses a client.
  */
 export function useCapacidad<I extends IdCapacidad>(id: I, params: Parametros[I] | null): Estado<Respuestas[I]> {
-  const clave = params === null ? null : JSON.stringify(params);
-  const [estado, setEstado] = useState<Estado<Respuestas[I]>>(params === null ? { estado: "inactivo" } : { estado: "cargando" });
+  const key = params === null ? null : JSON.stringify(params);
+  const [state, setState] = useState<Estado<Respuestas[I]>>(params === null ? { estado: "inactivo" } : { estado: "cargando" });
   useEffect(() => {
-    if (clave === null) {
-      setEstado({ estado: "inactivo" });
+    if (key === null) {
+      setState({ estado: "inactivo" });
       return;
     }
-    const corte = new AbortController();
-    setEstado({ estado: "cargando" });
-    leer(id, JSON.parse(clave) as Parametros[I], { signal: corte.signal })
-      .then((datos) => setEstado({ estado: "listo", datos }))
+    const controller = new AbortController();
+    setState({ estado: "cargando" });
+    leer(id, JSON.parse(key) as Parametros[I], { signal: controller.signal })
+      .then((datos) => setState({ estado: "listo", datos }))
       .catch((e: unknown) => {
         if ((e as Error).name === "AbortError") return;
-        setEstado({ estado: "error", error: e instanceof ErrorOikSys ? e : new ErrorOikSys(0, "network", id) });
+        setState({ estado: "error", error: e instanceof ErrorOikSys ? e : new ErrorOikSys(0, "network", id) });
       });
-    return () => corte.abort();
-  }, [id, clave]);
-  return estado;
+    return () => controller.abort();
+  }, [id, key]);
+  return state;
 }

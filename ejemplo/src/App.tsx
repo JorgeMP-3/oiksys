@@ -1,43 +1,47 @@
+// Example: the clients a person sees, with their ads and CRM figures. Each figure is read apart, so one that fails or
+// has no permission does not hide the others.
 import { Button, EmptyState, Skeleton } from "@oiksys/ui";
 import { useEffect, useState } from "react";
-import { Clientes, type ClienteVisible } from "./Clientes";
 import { ErrorOikSys } from "@oiksys/cliente";
-import { cargarClientes } from "./datos";
+import { Clients, type VisibleClient } from "./Clientes";
+import { loadClients } from "./datos";
+import es from "./es";
 
-type Estado = { estado: "cargando" } | { estado: "listo"; clientes: ClienteVisible[] } | { estado: "error"; error: ErrorOikSys };
+type State = { status: "loading" } | { status: "ready"; clients: VisibleClient[] } | { status: "error"; error: ErrorOikSys };
 
 export function App() {
-  const [intento, setIntento] = useState(0);
-  const [estado, setEstado] = useState<Estado>({ estado: "cargando" });
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<State>({ status: "loading" });
   useEffect(() => {
-    const corte = new AbortController();
-    setEstado({ estado: "cargando" });
-    cargarClientes(corte.signal)
-      .then((clientes) => setEstado({ estado: "listo", clientes }))
+    const controller = new AbortController();
+    setState({ status: "loading" });
+    loadClients(controller.signal)
+      .then((clients) => setState({ status: "ready", clients }))
       .catch((error: unknown) => {
-        if ((error as Error).name !== "AbortError") setEstado({ estado: "error", error: error instanceof ErrorOikSys ? error : new ErrorOikSys(0, "no_disponible", "bff.clientes") });
+        if ((error as Error).name !== "AbortError") setState({ status: "error", error: error instanceof ErrorOikSys ? error : new ErrorOikSys(0, "no_disponible", "bff.clientes") });
       });
-    return () => corte.abort();
-  }, [intento]);
+    return () => controller.abort();
+  }, [attempt]);
   return (
     <div className="grid gap-section px-page py-8">
       <header className="grid gap-1">
-        <p className="text-caps text-fg-3">Herramienta del equipo · ejemplo</p>
-        <h1 className="text-display">Resumen de clientes</h1>
-        <p className="text-body text-fg-2">Los clientes que puedes ver y el estado de sus datos.</p>
+        <p className="text-caps text-fg-3">{es.label}</p>
+        <h1 className="text-display">{es.title}</h1>
+        <p className="text-body text-fg-2">{es.lede}</p>
       </header>
-      <Vista estado={estado} onReintentar={() => setIntento((n) => n + 1)} />
+      <View state={state} onRetry={() => setAttempt((n) => n + 1)} />
     </div>
   );
 }
 
-export function Vista({ estado, onReintentar }: { estado: Estado; onReintentar?: () => void }) {
-  if (estado.estado === "cargando") return <Skeleton className="h-64" />;
-  if (estado.estado === "error") {
-    const sinAcceso = [401, 403, 404].includes(estado.error.status) && estado.error.code !== "caja_fuera_del_manifiesto";
-    return <EmptyState tone="error" title={sinAcceso ? "No tienes acceso a estos datos" : "Datos no disponibles"}
-      description={sinAcceso ? "Pide el permiso en Administración si lo necesitas." : "No se pueden leer los clientes ahora. Vuelve a intentarlo en un rato."}
-      action={sinAcceso ? undefined : <Button onClick={onReintentar}>Reintentar</Button>} />;
+/** The screen for each state of the read. Apart from App, to test it without a browser. */
+export function View({ state, onRetry }: { state: State; onRetry?: () => void }) {
+  if (state.status === "loading") return <Skeleton className="h-64" />;
+  if (state.status === "error") {
+    const denied = [401, 403, 404].includes(state.error.status) && state.error.code !== "caja_fuera_del_manifiesto";
+    const text = denied ? es.noAccess : es.down;
+    return <EmptyState tone="error" title={text.title} description={text.description}
+      action={denied ? undefined : <Button onClick={onRetry}>{es.tryAgain}</Button>} />;
   }
-  return <Clientes clientes={estado.clientes} />;
+  return <Clients clients={state.clients} />;
 }

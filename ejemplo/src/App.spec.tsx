@@ -2,47 +2,48 @@ import { configurarTransporte, type ErrorOikSys } from "@oiksys/cliente";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { conSimulador } from "../oiksys/pruebas.mjs";
-import { Vista } from "./App";
-import { cargarClientes } from "./datos";
+import { View } from "./App";
+import { loadClients } from "./datos";
+import es from "./es";
 
 let sim: Awaited<ReturnType<typeof conSimulador>>;
 beforeAll(async () => { sim = await conSimulador(); });
 afterAll(() => sim.cerrar());
 
-it("muestra los clientes que puede ver Ana", async () => {
+it("shows the clients Ana can see", async () => {
   configurarTransporte(sim.como("ana"));
-  const clientes = await cargarClientes();
-  expect(clientes).toHaveLength(4);
-  expect(clientes.map((c) => c.nombre)).toContain("Motor Ficticio Sur (sintético)");
-  const html = renderToString(<Vista estado={{ estado: "listo", clientes }} />);
-  expect(html).toContain(clientes[0].nombre);
-  expect(html.match(/Cargando…/g)).toHaveLength(8);
+  const clients = await loadClients();
+  expect(clients).toHaveLength(4);
+  expect(clients.map((c) => c.name)).toContain("Motor Ficticio Sur (sintético)");
+  const html = renderToString(<View state={{ status: "ready", clients }} />);
+  expect(html).toContain(clients[0].name);
+  expect(html.split(es.loading)).toHaveLength(9); // two figures for each of the four clients
 });
 
-it("Bruno ve únicamente su cliente", async () => {
+it("Bruno only sees one client", async () => {
   configurarTransporte(sim.como("bruno"));
-  expect(await cargarClientes()).toHaveLength(1);
+  expect(await loadClients()).toHaveLength(1);
 });
 
-it("sin permiso no se ve nada", async () => {
+it("shows nothing without permission", async () => {
   configurarTransporte(sim.como("carla"));
-  const clientes = await cargarClientes();
-  expect(clientes).toEqual([]);
-  expect(renderToString(<Vista estado={{ estado: "listo", clientes }} />)).toContain("No ves ningún cliente");
+  const clients = await loadClients();
+  expect(clients).toEqual([]);
+  expect(renderToString(<View state={{ status: "ready", clients }} />)).toContain(es.none.title);
 });
 
-it("si OikSys no responde lo muestra y permite reintentar", async () => {
+it("says when OikSys does not answer and lets the person try again", async () => {
   configurarTransporte(sim.como("ana", { fallo: "identidad" }));
-  const error = await cargarClientes().catch((e) => e) as ErrorOikSys;
+  const error = await loadClients().catch((e) => e) as ErrorOikSys;
   expect(error.noDisponible).toBe(true);
-  const html = renderToString(<Vista estado={{ estado: "error", error }} />);
-  expect(html).toContain("Datos no disponibles");
-  expect(html).toContain("Reintentar");
+  const html = renderToString(<View state={{ status: "error", error }} />);
+  expect(html).toContain(es.down.title);
+  expect(html).toContain(es.tryAgain);
 });
 
-it("un invitado no tiene acceso", async () => {
+it("a guest has no access", async () => {
   configurarTransporte(sim.como("invitado"));
-  const error = await cargarClientes().catch((e) => e) as ErrorOikSys;
+  const error = await loadClients().catch((e) => e) as ErrorOikSys;
   expect(error.status).toBe(403);
-  expect(renderToString(<Vista estado={{ estado: "error", error }} />)).toContain("No tienes acceso");
+  expect(renderToString(<View state={{ status: "error", error }} />)).toContain(es.noAccess.title);
 });

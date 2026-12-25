@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRouter, scopeKey, verifyIdentity, dailyRetention } from '../server/index.mjs';
-import { crearFirmante, ISS } from '../simulator/identity.mjs';
+import { createSigner, ISS } from '../simulator/identity.mjs';
 
 const toolId = '00000000-0000-4000-8000-000000000001';
 const person = { id: '00000000-0000-4000-8000-000000000002', member_type: 'team', authorization_version: 'test' };
 
 test('identity is bound to the tool and rejects expired and guest identities', () => {
-  const signer = crearFirmante({ ahora: () => 1000 });
+  const signer = createSigner({ now: () => 1000 });
   const identity = { jwk: signer.jwks.keys[0], issuer: ISS, toolId, now: 1000 * 1000 };
-  const token = signer.firmar(person, `herramienta:${toolId}`);
+  const token = signer.sign(person, `herramienta:${toolId}`);
   assert.equal(verifyIdentity(token, identity).sub, person.id);
   assert.throws(() => verifyIdentity(token, { ...identity, toolId: '00000000-0000-4000-8000-000000000003' }));
   assert.throws(() => verifyIdentity(token, { ...identity, now: 1015 * 1000 }));
-  assert.throws(() => verifyIdentity(signer.firmar({ ...person, member_type: 'client' }, `herramienta:${toolId}`), identity));
+  assert.throws(() => verifyIdentity(signer.sign({ ...person, member_type: 'client' }, `herramienta:${toolId}`), identity));
   const parts = token.split('.');
   parts[0] = Buffer.from(JSON.stringify({ alg: 'none', typ: 'oiksys.identity.v1+jwt', kid: identity.jwk.kid })).toString('base64url');
   assert.throws(() => verifyIdentity(parts.join('.'), identity));
@@ -28,7 +28,7 @@ test('scope keys prevent access to clients outside the snapshot', () => {
 });
 
 test('router exposes only health without an identity', async () => {
-  const signer = crearFirmante();
+  const signer = createSigner();
   const server = createRouter({ name: 'notas', identity: { jwk: signer.jwks.keys[0], issuer: ISS, toolId }, handle: async () => ({ body: { ok: true } }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {

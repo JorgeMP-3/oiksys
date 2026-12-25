@@ -3,7 +3,8 @@ import { configurarTransporte, leer, type ErrorOikSys } from "@oiksys/cliente";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { conSimulador } from "../oiksys/pruebas.mjs";
-import { Vista } from "./App";
+import { View } from "./App";
+import es from "./es";
 
 let sim: Awaited<ReturnType<typeof conSimulador>>;
 beforeAll(async () => {
@@ -11,33 +12,33 @@ beforeAll(async () => {
 });
 afterAll(() => sim.cerrar());
 
-describe("resumen-clientes contra el simulador", () => {
-  it("quien tiene clientes los ve", async () => {
+describe("resumen-clientes against the simulator", () => {
+  it("shows the clients to whoever has them", async () => {
     configurarTransporte(sim.como("ana"));
     const datos = await leer("bff.clientes");
     expect(datos.clients.length).toBeGreaterThan(0);
-    const html = renderToString(<Vista estado={{ estado: "listo", datos }} />);
+    const html = renderToString(<View state={{ estado: "listo", datos }} />);
     expect(html).toContain(datos.clients[0].name);
   });
 
-  it("sin permiso no se ve nada", async () => {
+  it("shows nothing without permission", async () => {
     configurarTransporte(sim.como("carla"));
     const datos = await leer("bff.clientes");
     expect(datos.clients).toEqual([]);
-    expect(renderToString(<Vista estado={{ estado: "listo", datos }} />)).toContain("No ves ningún cliente");
+    expect(renderToString(<View state={{ estado: "listo", datos }} />)).toContain(es.none.title);
   });
 
-  it("a una empresa invitada OikSys no le deja entrar", async () => {
+  it("does not let a guest company in", async () => {
     configurarTransporte(sim.como("invitado"));
     const error = (await leer("bff.clientes").catch((e) => e)) as ErrorOikSys;
     expect(error.status).toBe(403);
-    expect(renderToString(<Vista estado={{ estado: "error", error }} />)).toContain("No tienes acceso");
+    expect(renderToString(<View state={{ estado: "error", error }} />)).toContain(es.noAccess.title);
   });
 
-  it("si OikSys no responde, lo dice y no enseña ceros", async () => {
+  it("says that OikSys does not answer, and shows no zeros", async () => {
     configurarTransporte(sim.como("ana", { fallo: "identidad" }));
     const error = (await leer("bff.clientes").catch((e) => e)) as ErrorOikSys;
     expect(error.noDisponible).toBe(true);
-    expect(renderToString(<Vista estado={{ estado: "error", error }} />)).toContain("OikSys no responde");
+    expect(renderToString(<View state={{ estado: "error", error }} />)).toContain(es.down.title);
   });
 });
