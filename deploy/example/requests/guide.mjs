@@ -5,6 +5,7 @@ import T from "./public/texts.js";
 
 const t = T.guide;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const NOTICE = 25_000;
 const ORDER = ["ask", "draft", "decide", "close", "told", "apart"];
 
 /** @param {{ config: object, team: object, root: string, other: string | null }} o */
@@ -26,8 +27,9 @@ export function storyGuide({ config: { areas, people, change, guide, order }, te
   function story(board, desk) {
     const row = board.follow(change.id, one => one.to === change.to && one.requester.person_id === team.ids[who.ask] && one.kind === "question" && one.client_id === board.client);
     const decided = Boolean(row?.answer) && ["answered", "closed"].includes(row.state);
-    // Where no agent is going to prepare it, whoever is responsible answers by hand.
-    const agent = desk?.states()[change.to] ?? "none", byHand = Boolean(row) && row.state === "open" && (agent !== "on" || !desk.working(change.to));
+    // Where no agent is going to prepare it, whoever is responsible answers by hand. A real one takes some seconds to notice.
+    const { state } = desk?.agents.find(one => one.area === change.to) ?? {}, fresh = Boolean(row) && Date.now() - Date.parse(row.updated_at ?? row.created_at) < NOTICE;
+    const byHand = Boolean(row) && row.state === "open" && !(state === "busy" || (state === "ready" && fresh));
     const done = { ask: Boolean(row), draft: Boolean(row) && row.state !== "open", decide: decided, close: row?.state === "closed",
       told: decided && !board.notified(row.id, team.ids[who.told]), apart: visited.has(who.apart) };
     const now = ORDER.find(id => !done[id] && !(id === "draft" && byHand)) ?? null;
@@ -41,10 +43,10 @@ export function storyGuide({ config: { areas, people, change, guide, order }, te
     /** What the guide draws. Nothing here depends on what one may see: it is the story, and it is the same for everybody. */
     read(board, desk, me) {
       const { done, now, byHand, same } = story(board, desk);
-      return { me, name: guide.company, intro: guide.intro, acted: desk ? desk.acted === true : null, other,
+      return { me, name: guide.company, intro: guide.intro, acted: desk ? desk.acted : null, other,
         people: Object.entries(people).map(([key, { name, area }]) => ({ key, name, area: areas[area].name })),
         steps: ORDER.map(id => ({ id, who: who[id] ?? null, name: who[id] ? first(who[id]) : areas[change.to].agent, text: id === "decide" && byHand ? t.asked : id === "told" && same ? t.same : guide.steps[id], done: done[id], now: id === now })),
-        agent: desk ? { area: change.to, name: areas[change.to].agent, mode: desk.states()[change.to] } : null, order: { subject: order.subject, text: order.text }, writer: first(who.ask) };
+        agent: desk ? { area: change.to, name: areas[change.to].agent, mode: { off: "off", spent: "spent" }[desk.agents.find(one => one.area === change.to)?.state] ?? "on" } : null, order: { subject: order.subject, text: order.text }, writer: first(who.ask) };
     },
     /** Where each step is done, as whom. The address is asked for when it is pressed, so the page never carries an identifier. */
     step(id, board) {

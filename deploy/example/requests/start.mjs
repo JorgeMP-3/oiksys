@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /**
- * @param {{ company?: "agency" | "workshop", port?: number, host?: string, dist?: string | null, desk?: "acted" | object | Function, other?: string }} [o]
+ * @param {{ company?: "agency" | "workshop", port?: number, host?: string, dist?: string | null, desk?: "acted" | object | Function, other?: string | null }} [o]
  *   desk: who answers for the agents; "acted", the stand-ins of acted.mjs. Without it nobody does, and the page has no «Tu agente».
  *   other: the address of the same demonstration in the other company, for its guide
  */
-export async function startRequests({ company = "agency", port = 4393, host = "127.0.0.1", dist = null, desk, other } = {}) {
+export async function startRequests({ company = "agency", port = 4393, host = "127.0.0.1", dist = null, desk = null, other = process.env.REQUESTS_OTHER || null } = {}) {
   if (!["agency", "workshop"].includes(company)) throw new Error("Unknown example");
   const workshop = company === "workshop";
   const config = JSON.parse(await readFile(new URL(workshop ? "../../workshop/requests.json" : "agency.json", import.meta.url)));
@@ -54,8 +54,8 @@ export async function startRequests({ company = "agency", port = 4393, host = "1
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const { PORT, HOST, REQUESTS_COMPANY, REQUESTS_OTHER, REQUESTS_DIST } = process.env;
-  const demo = await startRequests({ port: Number(PORT ?? 4393), host: HOST, company: REQUESTS_COMPANY, desk: "acted", other: REQUESTS_OTHER, dist: REQUESTS_DIST || null });
+  const { PORT, HOST, REQUESTS_COMPANY, REQUESTS_DIST } = process.env;
+  const demo = await startRequests({ port: Number(PORT ?? 4393), host: HOST, company: REQUESTS_COMPANY, desk: "acted", dist: REQUESTS_DIST || null });
   console.log(`Peticiones is ready: ${demo.address}/  (invented data; stop with Ctrl+C)`);
   const stop = async () => { await demo.close(); process.exit(0); };
   process.once("SIGINT", stop);

@@ -1,6 +1,7 @@
 // The agents of the example when no real one is connected. They take the same steps, through the same five actions and
 // with the same permissions as a real one, but there is no model behind: they compare words and copy what is written.
-// The page says so wherever one of them speaks. The shape is the one of docs/contracts/oiksys-requests-my-agent-v1.md.
+// The page says so wherever one of them speaks. What the page reads and writes is the one of the real ones
+// (docs/contracts/oiksys-requests-my-agent-v1.md, ../requests-agents/desk.mjs), with `acted: true` besides.
 import { randomUUID } from "node:crypto";
 import { Rejection } from "./board.mjs";
 import { related } from "./public/words.js";
@@ -14,7 +15,8 @@ const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
  * @param {{ config: object, team: object, perform: (key: string, command: object) => Promise<object>, pace?: number }} o
  *   perform: one of the five actions, as the agent of whoever is responsible for an area. It rejects like the route does.
  */
-export function actedDesk({ config: { areas, order, change }, team, perform, pace = 2600 }) {
+export function actedDesk({ config, team, perform, pace = 2600 }) {
+  const { areas, order } = config;
   let world;
   const keyOf = area => areas[area].lead, now = () => new Date().toISOString();
   const withAgent = Object.keys(areas).filter(id => areas[id].agent_id);
@@ -92,8 +94,8 @@ export function actedDesk({ config: { areas, order, change }, team, perform, pac
     });
   }
 
-  function write(key, text) {
-    const { area } = team.actor(key), one = world[area];
+  function write(area, text) {
+    const key = keyOf(area), one = world[area];
     if (one.mode === "off") throw new Rejection(409, "agent_off");
     const busy = one.turns.find(turn => turn.kind === "errand" && ["waiting", "working"].includes(turn.state));
     if (busy) throw new Rejection(409, "busy");
@@ -122,26 +124,30 @@ export function actedDesk({ config: { areas, order, change }, team, perform, pac
     const { mode, starts, errands, writes } = world[area], left = (limit, used) => ({ limit, remaining: mode === "spent" ? 0 : Math.max(0, limit - used) });
     return mode === "off" ? null : { day: madrid.format(new Date()), errands: left(LIMIT.errands, errands), starts: left(LIMIT.starts, starts), writes: writes ?? left(20, 0) };
   }
-  const shown = (area, reads) => {
-    const { mode, busy } = world[area];
+  const shown = (area, clients) => {
+    const { mode, busy, turns } = world[area], turn = busy && turns.find(one => one.state === "working");
     return { id: areas[area].agent_id, area, name: areas[area].agent, program: null, model: null, state: mode === "off" ? "off" : busy ? "busy" : mode === "spent" ? "spent" : "ready",
-      request_id: busy?.request_id && reads(busy.request_id) ? busy.request_id : null };
+      request_id: busy?.request_id && [...turn?.clients ?? []].every(id => clients.includes(id)) ? busy.request_id : null };
   };
 
   return {
     acted: true, asked, answered,
-    /** @param {string} key  who looks. @param {(id: string) => boolean} reads  whether they may read that request. @param {string[]} clients  what they may read */
-    async read(key, reads, clients) {
-      const { area } = team.actor(key), own = areas[area].lead === key && world[area];
+    /** The page of one's own agent. `area`: the one whose agent is this person's, or null. `clients`: what they may read now. */
+    async page({ area, clients, command }) {
+      const own = area ? world[area] : null;
+      if (command !== undefined) {
+        if (!own) throw new Rejection(403, "forbidden");
+        if (Object.keys(command ?? {}).join() !== "text" || typeof command.text !== "string" || !command.text.trim() || command.text.length > 2000) throw new Rejection(400, "invalid_request");
+        const { clients: _, ...turn } = write(area, command.text.trim());
+        return { turn };
+      }
+      if (own) own.writes = await perform(keyOf(area), { action: "search" }).then(({ quota: { limit, remaining } }) => ({ limit, remaining }), () => null);
       const mine = own ? own.turns.filter(turn => [...turn.clients].every(id => clients.includes(id))) : [];
-      if (own) own.writes = await perform(key, { action: "search" }).then(({ quota: { limit, remaining } }) => ({ limit, remaining }), () => null);
       const code = !own ? "forbidden" : own.mode === "off" ? "agent_off" : own.mode === "spent" || own.errands >= LIMIT.errands || own.starts >= LIMIT.starts ? "daily_limit"
         : own.turns.some(turn => turn.kind === "errand" && ["waiting", "working"].includes(turn.state)) ? "busy" : null;
-      return { acted: true, agent: own ? shown(area, reads) : null, accepts: !code, code, quota: own ? quotaOf(area) : null, example: own && area === change.from ? change.followUp : null,
-        turns: mine.map(({ clients: _, ...turn }) => turn), agents: withAgent.map(id => shown(id, reads)) };
+      return { acted: true, agent: own ? shown(area, clients) : null, accepts: !code, code, quota: own ? quotaOf(area) : null, example: config.agents.errands.change,
+        turns: mine.map(({ clients: _, ...turn }) => turn), agents: withAgent.map(id => shown(id, clients)) };
     },
-    async write(key, text) { const { clients: _, ...turn } = write(key, text); return { turn }; },
-    states: () => Object.fromEntries(withAgent.map(id => [id, world[id].mode])),
     /** Off, or without anything left for today, to see what happens then. What waited is taken up again when it is back. */
     async set(area, mode) {
       if (!world[area] || !["on", "off", "spent"].includes(mode)) throw new Rejection(400, "invalid_request");
@@ -150,7 +156,6 @@ export function actedDesk({ config: { areas, order, change }, team, perform, pac
       if (back) for (const item of (await perform(keyOf(area), { action: "pending" })).items) if (item.state === "open" && item.to === area && !item.sample) asked(item);
     },
     spent: area => world[area]?.mode === "spent",
-    working: area => Boolean(world[area]?.busy) || Boolean(world[area]?.turns.some(turn => turn.state === "waiting")),
     restart() { world = fresh(); errands.clear(); },
   };
 }

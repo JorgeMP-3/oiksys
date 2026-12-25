@@ -64,6 +64,8 @@ A contract says what one piece promises to another: the address, the fields, the
 | Contract | What it promises | State |
 |---|---|---|
 | [`oiksys-requests-demo-v1`](oiksys-requests-demo-v1.md) | Five agent actions, human review and client-scoped reuse | Example only, via `startRequests` |
+| [`oiksys-requests-my-agent-v1`](oiksys-requests-my-agent-v1.md) | What a person writes to their own agent on the page, what the agent is doing and what it answers | Example only, in `deploy/example/requests-agents` |
+| [`oiksys-requests-door-v1`](oiksys-requests-door-v1.md) | Those five actions as tools for Claude and Codex, and a counted start for each thing to do | Example only, in `deploy/example/requests-agents` |
 | [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
 | [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |

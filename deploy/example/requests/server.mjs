@@ -130,7 +130,7 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       if (user.is_guest !== false) deny();
       const key = Object.keys(people).find(k => people[k] === user.id);
       // The guide is over the page of anybody who tries the example, also of somebody who has nothing to do with Peticiones.
-      if (name === "guide") return guide.read(run, desk, key ?? null);
+      if (name === "guide") return guide.read(run, await standing(), key ?? null);
       if (name === "demo") return control(input);
       if (!key) deny();
       const { area } = actor(key), simulate = name === "simulate";
@@ -162,16 +162,14 @@ export function createExtension(config, { desk: plugged = null, other = null } =
     /** The page of one's own agent. Without a desk there is no such part, and the page does not offer it. */
     async function mine(key, who, input) {
       if (!desk) missing();
-      if (!input) {
-        const scope = await scoped(who, { action: "board" });
-        const visible = id => { try { return Boolean(run(scope, { action: "search", id })); } catch { return false; } };
-        return desk.read(key, visible, scope.grants.leer);
-      }
-      if (Object.keys(input).some(field => field !== "text") || typeof input.text !== "string" || !input.text.trim() || input.text.length > 2000) invalid();
-      if (areas[who.area].lead !== key || !Object.hasOwn(agents, who.area)) deny();
-      await scoped(who, { action: "board" });
-      return desk.write(key, input.text.trim());
+      const { grants } = await scoped(who, { action: "board" }), own = areas[who.area].lead === key && Object.hasOwn(agents, who.area) ? who.area : null;
+      const answer = await desk.page({ area: own, clients: grants.leer, ...(input && { command: input }) });
+      // The errand to offer starts the case, so it is only of whoever starts it.
+      return input || own === config.change.from ? answer : { ...answer, example: null };
     }
+
+    /** What the agents are doing, for the guide: it says nothing of any request. */
+    const standing = async () => (desk ? { acted: desk.acted === true, agents: (await desk.page({ area: null, clients: [] })).agents } : null);
 
     /** What only a demonstration has: an agent that is off or has nothing left for today, and starting again. */
     async function control(input) {

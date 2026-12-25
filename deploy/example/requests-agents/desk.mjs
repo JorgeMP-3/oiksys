@@ -1,0 +1,104 @@
+// Where a person and their own agent meet: docs/contracts/oiksys-requests-my-agent-v1.md. On one side the page, by the
+// route of the server, which has already said who the person is. On the other the door, which starts the turns and sees
+// every action. In memory, like the rest of the example.
+import { randomBytes } from "node:crypto";
+import { Rejection } from "../requests/board.mjs";
+import { AREAS, ERRANDS } from "./texts.mjs";
+
+const SILENCE = 15_000, SHOWN = 20;
+const refuse = (status, code, extra) => { throw new Rejection(status, code, extra); };
+
+export function openDesk({ budget, now = Date.now }) {
+  const at = () => new Date(now()).toISOString(), stations = new Map(), turns = [];
+  const station = area => { if (!stations.has(area)) stations.set(area, { program: null, model: null, seen: -Infinity, left: Infinity }); return stations.get(area); };
+  const ofArea = area => turns.filter(turn => turn.area === area);
+  const off = area => now() - station(area).seen > SILENCE;
+  const underWay = area => ofArea(area).find(turn => turn.state === "working");
+
+  /** What an agent that has gone silent had under way, or was about to start, has ended there. */
+  function tidy(area) { if (off(area)) for (const turn of ofArea(area)) desk.end(turn, { code: "stopped" }); }
+
+  /** What is left today, with what the server's own limit leaves. Null when nobody can say. */
+  async function quota(area) {
+    if (off(area)) return null;
+    try {
+      const all = await budget.look(area);
+      return { day: all.day, errands: all.errands, starts: all.starts, writes: { ...all.writes, remaining: Math.min(all.writes.remaining, station(area).left) } };
+    } catch { return null; }
+  }
+  function agent(area, left, clients) {
+    const turn = underWay(area), { program, model } = station(area);
+    const state = off(area) || !left ? "off" : turn ? "busy" : left.starts.remaining < 1 || left.writes.remaining < 1 ? "spent" : "ready";
+    return { id: AREAS[area].agent_id, area, name: AREAS[area].agent, program, model, state, request_id: state === "busy" && clients.includes(turn.client) ? turn.request_id : null };
+  }
+  /** Why an errand would not be taken now, or null. */
+  function refusal(area, left) {
+    if (!left) return [409, "agent_off"];
+    if (ofArea(area).some(turn => turn.kind === "errand" && ["waiting", "working"].includes(turn.state))) return [409, "busy"];
+    if ([left.errands, left.starts, left.writes].some(one => one.remaining < 1)) return [429, "daily_limit", { quota: left }];
+    return null;
+  }
+  function add(area, fields) {
+    const turn = { area, client: null, clients: new Set(), id: `t_${randomBytes(8).toString("hex")}`, kind: "errand", text: null, request_id: null, errand_id: null, state: "waiting", code: null,
+      created_at: at(), started_at: null, ended_at: null, steps: [], answer: null, usage: null, ...fields };
+    turns.push(turn);
+    // Only what can still be shown is kept.
+    const old = ofArea(area).filter(one => !["waiting", "working"].includes(one.state)).slice(0, -SHOWN);
+    for (const one of old) turns.splice(turns.indexOf(one), 1);
+    return turn;
+  }
+  const shown = ({ area: _, client: _client, clients: _clients, ...turn }) => structuredClone(turn);
+
+  const desk = {
+    // --- the page ---
+    /** What the route answers. `area`: the one whose agent is this person's, or null. `clients`: what they may read now. */
+    async page({ area, clients, command }) {
+      if (command !== undefined) {
+        if (!area) refuse(403, "forbidden");
+        if (!command || typeof command !== "object" || Array.isArray(command) || Object.keys(command).join() !== "text") refuse(400, "invalid_request");
+        return { turn: await desk.write(area, command.text) };
+      }
+      Object.keys(AREAS).forEach(tidy);
+      const left = Object.fromEntries(await Promise.all(Object.keys(AREAS).map(async key => [key, await quota(key)])));
+      const no = area ? refusal(area, left[area]) : [403, "forbidden"];
+      return { agent: area ? agent(area, left[area], clients) : null, accepts: !no, code: no?.[1] ?? null, quota: area ? left[area] : null, example: ERRANDS.change ?? null,
+        turns: area ? ofArea(area).filter(turn => [...turn.clients].every(client => clients.includes(client))).reverse().slice(0, SHOWN).map(shown) : [],
+        agents: Object.keys(AREAS).map(key => agent(key, left[key], clients)) };
+    },
+    async write(area, text) {
+      tidy(area);
+      if (typeof text !== "string" || !text.trim() || text.length > 2000 || text.includes("\0")) refuse(400, "invalid_request");
+      const no = refusal(area, await quota(area));
+      if (no) refuse(...no);
+      return shown(add(area, { text: text.trim() }));
+    },
+    // --- the door ---
+    /** An agent has asked what there is. `left`: what the server's own limit of writes leaves. */
+    seen(area, { program, left } = {}) { Object.assign(station(area), { seen: now(), ...(program && { program }), ...(left !== undefined && { left }) }); },
+    /** It has said that it leaves. */
+    gone(area) { station(area).seen = -Infinity; },
+    silent: off,
+    tidy,
+    waiting: area => ofArea(area).find(turn => turn.state === "waiting"),
+    begin(area, turn, row) {
+      const origin = row && turns.findLast(one => one.area === area && one.steps.some(step => step.action === "ask" && step.request_id === row.id));
+      const errand = origin && (origin.kind === "errand" ? origin : turns.find(one => one.id === origin.errand_id));
+      const one = turn ?? add(area, { kind: row.state, request_id: row.id, errand_id: errand?.id ?? null, client: row.client_id, clients: new Set([row.client_id]) });
+      Object.assign(one, { state: "working", started_at: at() });
+      return { turn: one, text: one.text ?? errand?.text ?? null };
+    },
+    /** An action has ended: what it was, and the clients of what the agent has read. */
+    step(turn, { action, q, id, feedback }, { status, data }) {
+      if (turn.state !== "working") return;
+      for (const one of [data.item, ...(data.items ?? []), ...(data.guides ?? [])]) if (one?.client_id) turn.clients.add(one.client_id);
+      turn.steps.push({ at: at(), action, ok: status === 200, code: data.error?.code ?? null, q: action === "search" && q ? String(q).slice(0, 160) : null, count: data.items?.length ?? null,
+        request_id: data.item?.id ?? data.request_id ?? (typeof id === "string" ? id.slice(0, 80) : null), returned: action === "answer" && feedback !== undefined });
+    },
+    end(turn, { code = null, answer = null, usage = null, model } = {}) {
+      if (["done", "failed"].includes(turn.state)) return;
+      if (model) station(turn.area).model = model;
+      Object.assign(turn, { state: code ? "failed" : "done", code, answer, usage, ended_at: at() });
+    },
+  };
+  return desk;
+}
