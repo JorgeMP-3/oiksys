@@ -177,8 +177,8 @@ test("own login checks the directory, owner MFA, current classification and per-
   const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
   assert.deepEqual((await search("First")).resultados, []);
   assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
-  const connector = async (persona, cliente) => {
-    const params = new URLSearchParams({ persona, app: "clientes", accion: "leer", cliente });
+  const connector = async (person, client) => {
+    const params = new URLSearchParams({ persona: person, app: "clientes", accion: "leer", cliente: client });
     const answer = await fetch(base + "/internal/permisos/v1/comprobar?" + params, { headers: { authorization: "Bearer " + credential } });
     assert.equal(answer.status, 200);
     return (await answer.json()).permitido;

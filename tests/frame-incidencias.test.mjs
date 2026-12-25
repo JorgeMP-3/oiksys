@@ -18,7 +18,7 @@ import { accessOf, authorIn, blocks, canRead, failure, inbox, nameOf, pagerSteps
 const PLANE = "empresa-ejemplo/plane", PORTAL = "empresa-ejemplo/portal";
 const TEXTS = { down: "No responde.", failed: "No se pudo." };
 
-test("el modelo: fallos, frases, filtro, paginador, pie del cuerpo y Markdown como bloques", () => {
+test("the model: failures, sentences, filter, pager, foot of the body and Markdown as blocks", () => {
   assert.deepEqual([401, 403, 0, undefined, 500, 503, 400, 409, 422].map(failure), ["ended", "denied", "down", "down", "down", "down", "failed", "failed", "failed"]);
   // Only a sentence of the module is shown; a code or nothing gets the page's own text.
   assert.equal(said(422, { error: "El título es obligatorio." }, TEXTS), "El título es obligatorio.");
@@ -36,7 +36,7 @@ test("el modelo: fallos, frases, filtro, paginador, pie del cuerpo y Markdown co
     [{ type: "p", text: "Hola\nmundo" }, { type: "h", text: "Pasos" }, { type: "ol", items: ["uno", "dos", "a"] }, { type: "code", text: "<b>x</b>" }, { type: "p", text: "fin" }]);
 });
 
-test("el modelo de quien administra: lectura, por compartir, acceso, nombres y a quién se comparte", () => {
+test("the model of whoever administers: reading, to be shared, access, names and who it is shared with", () => {
   const grant = { repo: PLANE, number: 4 };
   assert.deepEqual([canRead({ admin: true, grants: [] }, grant), canRead({ admin: false, grants: [grant] }, grant), canRead({ admin: false, grants: [{ repo: PLANE, number: 5 }] }, grant), canRead(null, grant)], [true, true, false, false]);
   const admin = { users: [{ id: "a", label: "Ana", active: true, createRepos: [PLANE], grants: [{ repo: PLANE, number: 1 }] }, { id: "b", label: "Luis", active: true, createRepos: [], grants: [] }, { id: "c", label: "Eva", active: false, createRepos: [PLANE], grants: [] }],
@@ -49,7 +49,7 @@ test("el modelo de quien administra: lectura, por compartir, acceso, nombres y a
   assert.deepEqual([authorIn(admin, { author: "Otra", authorId: "b" })?.id, authorIn(admin, { author: "Ana", authorId: null })?.id, authorIn(admin, { author: "Nadie", authorId: null }), authorIn(admin, { author: null }), authorIn(null, { author: "Ana" })], ["b", "a", null, null, null]);
 });
 
-test("el marcado: el documento del marco, sin estilos en línea ni el nombre a mano, con su guion", () => {
+test("the markup: the document of the frame, with no inline styles or name written by hand, and with its script", () => {
   const html = issuesPage({ site: { title: "x", issuesEnabled: true, issueProjects: { [PLANE]: "Plane" }, installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
   assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">\n<div class="ok-app">/);
   assert.match(html, /<h1 class="ok-h1">Incidencias<\/h1><p class="ok-lede">Pide algo en un proyecto y consulta las incidencias que te han compartido\.<\/p>/);
@@ -59,7 +59,7 @@ test("el marcado: el documento del marco, sin estilos en línea ni el nombre a m
   assert.ok(html.includes('src="/_frame/v1/issues.js"') && !html.includes("/incidencias.js") && !html.includes("/incidencias.css"));
 });
 
-test("/next/incidencias/ existe solo con el marco encendido y con sesión; /incidencias/ no cambia", async (t) => {
+test("/next/incidencias/ exists only with the frame on and with a session; /incidencias/ does not change", async (t) => {
   assert.equal(PAGES.incidencias, "/next/incidencias/");
   const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
@@ -72,11 +72,11 @@ test("/next/incidencias/ existe solo con el marco encendido y con sesión; /inci
   assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">/);
   assert.doesNotMatch(html, /\{marca\}|\{MARCA\}|data-oiksys-shell|_shell\/v1|incidencias\.(?:js|css)|\sstyle=|<style/i);
   const src = /<script type="module" src="(\/_frame\/v1\/issues\.js\?v=[0-9a-f]{16})"/.exec(html)?.[1];
-  assert.ok(src, "la página no carga issues.js versionado");
+  assert.ok(src, "the page does not load a versioned issues.js");
   const script = await (await on.pedir(src, cookie)).text();
   for (const path of ["./page.js", "./es.js", "./dom.js", "./issues-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   assert.equal((await on.pedir("/_frame/v1/issues-model.js", cookie)).status, 200);
-  assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/, "el texto entra como texto");
+  assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/, "the text goes in as text");
   // The usual address leads here, with whatever the person wrote after it.
   const usual = await on.pedir("/incidencias/?repo=x", cookie, { redirect: "manual" });
   assert.deepEqual([usual.status, usual.headers.get("location")], [302, "/next/incidencias/?repo=x"]);
@@ -88,10 +88,10 @@ const CSRF = "csrf-de-la-sesion", session = { user: { id: "1", role: "paid", dis
 const ME = { id: "1", label: "Ana Nueva", admin: false, createRepos: [PLANE, PORTAL], grants: [{ repo: PLANE, number: 12 }, { repo: PORTAL, number: 7 }] };
 const ITEMS = [{ repo: PLANE, number: 12, title: "El tablero <b>no</b> guarda", state: "open" }, { repo: PORTAL, number: 7, title: "Falta exportar", state: "closed" }];
 
-test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesión terminada y el doble envío", async (t) => {
+test("Incidencias in a page: the list, sending with CSRF, each failure, the ended session and the double send", async (t) => {
   const dist = await tempDir(t, "frame-issues-dist-");
   await build(dist);
-  assert.ok((await readFile(join(dist, "next/incidencias/index.html"), "utf8")).includes("data-ok-ix"), "la página construida trae el sitio del guion");
+  assert.ok((await readFile(join(dist, "next/incidencias/index.html"), "utf8")).includes("data-ok-ix"), "the built page brings the place of the script");
   const before = globalThis.setInterval;
   t.after(() => { globalThis.setInterval = before; for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
 
@@ -118,7 +118,7 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     page.rows = () => page.find((node) => node.classes.has("ok-item")).map((node) => all(node, (inner) => inner.tagName === "B")[0]?.textContent);
     page.write = (title, body) => { page.control("ok-ix-title").value = title; page.control("ok-ix-body").value = body; return page.tags("FORM")[0].fire("submit"); };
     // A path that starts with «/» is a full address (who administers); the rest are under /api/issues/.
-    page.answer = async (path, status, body) => { const request = (path.startsWith("/") ? page.asked.filter((one) => one.url === path) : page.calls(path)).findLast((one) => !one.done); assert.ok(request, `nadie ha pedido ${path}`); request.done = true; request.answer(status, body); await settled(); };
+    page.answer = async (path, status, body) => { const request = (path.startsWith("/") ? page.asked.filter((one) => one.url === path) : page.calls(path)).findLast((one) => !one.done); assert.ok(request, `nobody asked for ${path}`); request.done = true; request.answer(status, body); await settled(); };
     await import(pathToFileURL(join(copy, "_frame/v1/issues.js")).href);
     await settled();
     assert.deepEqual(page.calls().map((request) => [request.url, request.options.credentials, request.options.method]), [["/api/issues/me", "same-origin", undefined]]);
@@ -128,7 +128,7 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
   }
   const hiddenUp = (node, top) => { for (let at = node; at && at !== top; at = at.parent) if (at.hidden || (at.tagName === "DIALOG" && !at.open)) return true; return false; };
 
-  await t.test("la lista: solo las abiertas, «Todas» las enseña todas, el texto entra como texto", async () => {
+  await t.test("the list: only the open ones, «Todas» shows them all, the text goes in as text", async () => {
     const page = await opened();
     assert.equal(page.host.hasAttribute("aria-busy"), false);
     assert.deepEqual(page.calls("issues").map((request) => request.url), ["/api/issues/issues?offset=0"]);
@@ -144,18 +144,18 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.equal(page.calls("issues").at(-1).url, "/api/issues/issues?offset=20");
     await page.answer("issues", 502, { error: "unavailable" });
     assert.deepEqual([page.rows(), page.alerts()], [[], [T.listFailed]]);
-    assert.ok(page.button(T.create.send), "el formulario sigue");
+    assert.ok(page.button(T.create.send), "the form stays");
     assert.equal(page.text().includes("Incidencias de Ana Nueva"), true);
   });
 
-  await t.test("vacío: sin nada compartido no se pide la lista y se dice; sin proyectos, no hay formulario", async () => {
+  await t.test("empty: with nothing shared the list is not asked for and it says so; with no projects, there is no form", async () => {
     const page = await opened({ me: [200, { ...ME, grants: [], createRepos: [] }] });
     assert.deepEqual([page.calls("issues").length, page.rows()], [0, []]);
     assert.ok(page.text().includes(`${T.none[0]} | ${T.none[1]}`));
     assert.deepEqual([page.tags("FORM").length, page.text().includes(T.create.off), page.button(T.filters.all)], [0, true, undefined]);
   });
 
-  await t.test("enviar: un POST con el CSRF y lo escrito; dos clics envían una vez; se dice la referencia y el formulario se vacía", async () => {
+  await t.test("sending: a POST with the CSRF and what was written; two clicks send once; the reference is said and the form is emptied", async () => {
     const page = await opened();
     assert.equal(page.control("ok-ix-repo").value, PLANE);
     page.control("ok-ix-repo").value = PORTAL;
@@ -176,14 +176,14 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.notEqual(JSON.parse(page.posts()[1].options.body).requestId, requestId);
   });
 
-  await t.test("fallo al enviar: se dice con la frase del módulo o la propia, lo escrito sigue y reintentar repite la misma petición", async () => {
+  await t.test("failure on sending: it is said with the sentence of the module or its own, what was written stays and retrying repeats the same request", async () => {
     const page = await opened();
     page.write("No se pierde", "Ni esto");
     await page.answer("create", 502, { error: "GitHub no ha respondido. Vuelve a intentarlo." });
     assert.deepEqual(page.alerts(), [`GitHub no ha respondido. Vuelve a intentarlo.${T.create.kept}${ES.frame.retry}`]);
     const send = page.button(T.create.send);
     assert.deepEqual([page.control("ok-ix-title").value, page.control("ok-ix-body").value, send.disabled], ["No se pierde", "Ni esto", false]);
-    assert.ok(page.tags("BUTTON").some((node) => node.textContent === ES.frame.retry && node.getAttribute("type") === "submit"), "un botón para reintentar dentro del formulario");
+    assert.ok(page.tags("BUTTON").some((node) => node.textContent === ES.frame.retry && node.getAttribute("type") === "submit"), "one button to retry inside the form");
     assert.doesNotMatch(page.text(), /Tu sesión ha terminado/);
     // A code, not a sentence: never shown as it is. The retry carries the same request id.
     page.tags("FORM")[0].fire("submit");
@@ -200,7 +200,7 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.deepEqual([sent.length, new Set(sent.map((one) => one.requestId)).size, sent.at(-1).title], [4, 1, "No se pierde"]);
   });
 
-  await t.test("la sesión termina al enviar: se dice, no queda nada que usar y nada se vuelve a pedir", async () => {
+  await t.test("the session ends on sending: it is said, nothing is left to use and nothing is asked for again", async () => {
     const page = await opened();
     const form = page.tags("FORM")[0];
     page.write("Algo", "");
@@ -215,7 +215,7 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.equal(page.asked.length, asked);
   });
 
-  await t.test("la lectura: 401 es la sesión terminada, 403 dice por qué, sin respuesta se puede reintentar; el refresco no repite la lista si nada cambió", async () => {
+  await t.test("the read: 401 is the ended session, 403 says why, with no answer it can be retried; the refresh does not repeat the list if nothing changed", async () => {
     const ended = await opened({ me: [401, {}] });
     assert.equal(ended.text(), `${ES.frame.noSession} | ${ES.frame.again}`);
     // Without names (an older BFF answers 404), the module's own sentence stays.
@@ -240,7 +240,7 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.equal(down.calls("issues").length, 2);
   });
 
-  await t.test("sin acceso: nombra a quien administra, una sola vez; el refresco no repite el aviso", async () => {
+  await t.test("without access: it names who administers, only once; the refresh does not repeat the notice", async () => {
     const page = await opened({ me: [403, { error: "Tu cuenta no tiene acceso a Incidencias. Contacta con el administrador." }] });
     // The names are read before the state is painted: until they come, nothing is said.
     assert.deepEqual(page.alerts(), []);
@@ -261,28 +261,28 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.deepEqual(page.rows(), ["El tablero <b>no</b> guarda"]);
   });
 
-  await t.test("sin servicio: el refresco no repite el aviso; «Reintentar» que vuelve a fallar responde una vez y deja el foco en el botón", async () => {
+  await t.test("without the service: the refresh does not repeat the notice; a «Reintentar» that fails again answers once and leaves the focus on the button", async () => {
     const page = await opened({ me: [503, { error: "unavailable" }] });
     const first = page.host.children[0];
     page.tick();
     await settled();
     await page.answer("me", 503, { error: "unavailable" });
-    assert.equal(page.host.children[0], first, "el refresco deja el mismo aviso");
+    assert.equal(page.host.children[0], first, "the refresh leaves the same notice");
     page.button(ES.frame.retry).fire("click");
     await settled();
     await page.answer("me", 503, { error: "unavailable" });
-    assert.notEqual(page.host.children[0], first, "el reintento responde con un aviso nuevo");
-    assert.equal(page.active, page.button(ES.frame.retry), "el foco sigue en «Reintentar»");
+    assert.notEqual(page.host.children[0], first, "the retry answers with a new notice");
+    assert.equal(page.active, page.button(ES.frame.retry), "the focus stays on «Reintentar»");
     assert.equal(page.host.getAttribute("aria-busy"), null);
   });
 
-  await t.test("el detalle: se pide esa incidencia, el Markdown entra como texto y un fallo se dice en la página", async () => {
+  await t.test("the detail: that issue is asked for, the Markdown goes in as text and a failure is said on the page", async () => {
     const page = await opened();
     page.button(T.see).fire("click");
     assert.equal(page.calls("issue?").at(-1).url, `/api/issues/issue?repo=${encodeURIComponent(PLANE)}&number=12`);
     await page.answer("issue?", 200, { title: "Título <i>x</i>", state: "open", body: "Hola <script>\n\n- uno\n\n---\nCreada desde x por Ana Ruiz." });
     const dialog = page.tags("DIALOG").find((node) => node.open);
-    assert.ok(dialog, "el detalle está abierto");
+    assert.ok(dialog, "the detail is open");
     assert.match(dialog.textContent, /^Plane #12Título <i>x<\/i>.*Abierta · Enviada desde OikSys por Ana RuizHola <script>uno$/);
     page.button(T.see).fire("click");
     await page.answer("issue?", 404, { error: "Esa incidencia ya no existe." });

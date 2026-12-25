@@ -8,7 +8,7 @@ import { bff, ANA } from "../test-support/herramientas.mjs";
 
 const navigate = { headers: { accept: "text/html,application/xhtml+xml", "sec-fetch-mode": "navigate" } };
 
-test("una navegación a lo que no existe recibe la página «no encontrado»; lo demás, el texto de siempre", async (t) => {
+test("a navigation to what does not exist gets the page «no encontrado»; everything else, the plain text", async (t) => {
   const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   for (const [path, who] of [["/next/no-portada/", cookie], ["/no-existe/", cookie], ["/next/noticias/x", undefined]]) {

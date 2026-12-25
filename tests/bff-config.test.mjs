@@ -15,7 +15,7 @@ async function external(t) {
 test("fixed internal origins and private external owner UUIDs at boot",async t=>{
   const {env}=await external(t), config=await loadConfig(env); assert.deepEqual(config.ownerIds,[OWNER]); assert.equal(config.port,8080); assert.equal(config.websDir,"/srv/nexo/webs");
   assert.equal(config.identity, undefined);
-  // The Postgres of OikSys (#164): the values of oiksys-db by default and the password only from its private file.
+  // The Postgres of OikSys: the values of oiksys-db by default and the password only from its private file.
   assert.deepEqual(config.database,{host:"oiksys-db",port:5432,database:"bff",user:"bff",password:"synthetic-pg-password"});
   assert.equal(config.slot,null);assert.equal((await loadConfig({...env,NEXO_SLOT:"b",NEXO_VERSION:"r1"})).slot,"b");
   // Inicio's hourly timing line (C1b): on unless the variable says 0.
@@ -36,7 +36,7 @@ test("external secrets reject symlink, shared inode and readable group modes",as
   await rm(alias);await link(env.NEXO_TOKEN_KEY_FILE,alias);await assert.rejects(()=>loadConfig({...env,NEXO_OWNER_IDS_FILE:alias}),/inode/);
   await chmod(env.NEXO_TOKEN_KEY_FILE,0o640); await assert.rejects(()=>loadConfig(env),/privado/);
 });
-test("own login (#153): off without its secret; with it, a configurable issuer and its own secret",async t=>{
+test("own login: off without its secret; with it, a configurable issuer and its own secret",async t=>{
   const {env,dir}=await external(t), secret=join(dir,"oidc");
   assert.equal((await loadConfig(env)).oidc,null);
   await writeFile(secret,"synthetic-"+"o".repeat(48),{mode:0o600});
@@ -49,7 +49,7 @@ test("own login (#153): off without its secret; with it, a configurable issuer a
   await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:env.NEXO_OAUTH_CLIENT_SECRET_FILE}),/inode/);
   await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:secret}),/privado/);
 });
-test("permissions (#255): with no file there is no service API; with it, private, valid and only with the identity of modules",async t=>{
+test("permissions: with no file there is no service API; with it, private, valid and only with the identity of modules",async t=>{
   const dir=await tempDir(t,"nexo-permisos-"), file=join(dir,"servicios"), identity={isInternalRequest:()=>true};
   assert.equal(await loadPermisosConfig({},identity),null);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"a".repeat(64),apps:["*"]}}),{mode:0o600});

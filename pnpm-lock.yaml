@@ -18,14 +18,31 @@ importers:
       '@electric-sql/pglite':
         specifier: 0.5.10
         version: 0.5.10
+      an-array-of-english-words:
+        specifier: 2.0.0
+        version: 2.0.0
+      an-array-of-spanish-words:
+        specifier: 2.0.0
+        version: 2.0.0
       playwright-core:
         specifier: 1.62.1
         version: 1.62.1
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
 packages:
 
   '@electric-sql/pglite@0.5.10':
     resolution: {integrity: sha512-tXc/25U3ulOkiRQuTFdwIv+JhBqtMdAF7Gvo6CfZZWtSB4+hgC4Wr2vwK5ngvvN5PJfAAEGIsfyCVy1JhCOBYw==}
+
+  an-array-of-english-words@2.0.0:
+    resolution: {integrity: sha512-FXnNvZSOI27kkKXeLSquhaTGP7z198UOQ4txaYO9fCfrjCh+D5SV7G7XqzEH0229+pAi4cjBEZ4WIQYgjKtO7Q==}
+    hasBin: true
+
+  an-array-of-spanish-words@2.0.0:
+    resolution: {integrity: sha512-mzTXYjlzlT6RhQWeBpXgz0mtUkR1qNra6Zx68BRsMY5uejokblFW3d0asckbds5uacO/otrFPka2dWCr65gzmg==}
+    hasBin: true
 
   entities@6.0.1:
     resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
@@ -43,9 +60,18 @@ packages:
     resolution: {integrity: sha512-GD3qdB0x1z9xgFI6cdRD6xu2Sp2WCOEoe3mtnyB5Ee0XrrL5Pe+e4CCnJrRMnL1zYtRDZmQQVbvOttLnKDLnaw==}
     engines: {node: '>=12'}
 
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
 snapshots:
 
   '@electric-sql/pglite@0.5.10': {}
+
+  an-array-of-english-words@2.0.0: {}
+
+  an-array-of-spanish-words@2.0.0: {}
 
   entities@6.0.1: {}
 
@@ -56,3 +82,5 @@ snapshots:
   playwright-core@1.62.1: {}
 
   postgres@3.4.9: {}
+
+  typescript@5.9.3: {}

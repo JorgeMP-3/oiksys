@@ -1,6 +1,6 @@
 // Tools of the team at /m/<name>/, with no browser: the published registry and its way back, the relay of the box
 // (everything that is not a declared read is denied), the CSPs and the BFF with the flag off and on. The browser goes
-// in herramientas-ui.test.mjs. Bundles, people and catalogue, synthetic.
+// in tools-ui.test.mjs. Bundles, people and catalogue, synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from 'node:crypto';

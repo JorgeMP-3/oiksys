@@ -46,7 +46,7 @@ test("only the installation admits applications, with isolated diagnostics for b
   await rm(failed);
   await symlink(file, failed);
   assert.deepEqual(read().map(m => m.id), ["cita"]);
-  for (const titulo of ["CRM", " Plane ", "Administración", "aNuNcIos"]) assert.throws(() => application({ ...manifest, titulo }), /titulo/);
+  for (const title of ["CRM", " Plane ", "Administración", "aNuNcIos"]) assert.throws(() => application({ ...manifest, titulo: title }), /titulo/);
   for (const bad of [{ nombre: "crm" }, { nombre: "constructor" }, { ruta: "/api/" }, { ruta: "/next/" },
     { ruta: "/citas/../" }, { roles: ["admin"] }, { interfaz: { menu: true, busqueda: ["editar"] } },
     { acceso: { por_cliente: false, acciones: { constructor: "Texto" } } }, { servidor: { ...manifest.servidor, timeout_s: 0 } }])

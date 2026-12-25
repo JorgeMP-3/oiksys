@@ -536,7 +536,7 @@ test("Plane down (Equipo without 5xx): Personas shows those of OikSys with an er
     assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "no repeated rows");
     assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /Miembro/);
 
-    // What does not depend on Plane (Roles y secciones, Registro) goes on working with Plane down.
+    // What does not depend on Plane («Roles y secciones», «Registro») goes on working with Plane down.
     state.plane = route => route.abort("connectionrefused");
     await p.getByRole("tab", { name: "Roles y secciones" }).click();
     await p.locator("[data-access]").getByText(/tienen el acceso fijo aquí/).waitFor();
