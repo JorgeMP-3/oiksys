@@ -26,10 +26,10 @@ export default {
 
   // The test people (people.json)
   people: {
-    ana: { name: "Ana (prueba)", explanation: "Ve los cuatro clientes y sus piezas de Plane; puede editar Anuncios en Norte y en CRM ve Norte." },
+    ana: { name: "Ana (prueba)", explanation: "Ve los cuatro clientes y sus piezas de Plane; puede editar Anuncios en Nortelia y en CRM ve Nortelia." },
     bruno: { name: "Bruno (prueba)", explanation: "Ve un solo cliente y no tiene permiso de Plane: plane.encargos le da 403." },
     carla: { name: "Carla (prueba)", explanation: "Del equipo, pero sin ningún cliente: listas vacías y 404. Sirve para probar «sin permiso no se ve nada»." },
-    ines: { name: "Inés (prueba)", explanation: "Ve el nombre y la referencia de Sur en Clientes. No tiene acceso a sus aplicaciones." },
+    ines: { name: "Inés (prueba)", explanation: "Ve el nombre y la referencia de Cala Surna en Clientes. No tiene acceso a sus aplicaciones." },
     invitado: { name: "Empresa invitada (prueba)", explanation: "Una empresa cliente invitada: las herramientas y Anuncios solo atienden al equipo, así que le dan 403." },
   },
 
@@ -71,18 +71,18 @@ export default {
   // The terminal
   running: (url) => `Simulador de OikSys en ${url}/_sim/ · datos sintéticos · Ctrl+C para parar`,
 
-  // The invented data (data.mjs). The example company sells cars.
+  // The invented data (data.mjs). Each client has its own trade.
   data: {
     clients: {
-      norte: "Concesionario Ejemplo Norte (sintético)",
-      sur: "Motor Ficticio Sur (sintético)",
-      levante: "Automoción Demo Levante (sintético)",
-      centro: "Garaje Prueba Centro (sintético)",
+      norte: "Óptica Nortelia (sintético)",
+      sur: "Hotel Cala Surna (sintético)",
+      levante: "Panadería Calamiga (sintético)",
+      centro: "Academia Trazal (sintético)",
     },
     brands: { "marca-a": "Marca A", "marca-b": "Marca B", "marca-c": "Marca C", "marca-d": "Marca D", "marca-e": "Marca E", "marca-f": "Marca F" },
-    activities: { vn: "VN", vo: "VO", posventa: "Posventa" },
-    models: ["Modelo A", "Modelo B", "Modelo C", "Furgoneta D", "SUV E"],
-    offers: ["Oferta del mes", "Financiación", "Revisión", "Stock", "Evento"],
+    activities: { vn: "Catálogo", vo: "Promoción", posventa: "Seguimiento" },
+    models: ["Carrusel", "Historia", "Vídeo", "Foto", "Banner"],
+    offers: ["Oferta del mes", "Lanzamiento", "Novedades", "Campaña de invierno", "Evento"],
     account: (client) => `Cuenta ${client}`,
     ad: (activity, model, offer) => `${activity} · ${model} · ${offer} (sintético)`,
     workItem: (activity, offer) => `Pieza sintética · ${activity} · ${offer}`,

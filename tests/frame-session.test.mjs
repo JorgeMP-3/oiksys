@@ -136,7 +136,7 @@ test("in a browser, every page: nothing of the person stays, and the way back le
       return route.fallback();
     });
     await page.goto(base + "/__entrar?quien=dueno");
-    const { clients } = await (await page.request.get(base + "/api/bff/v1/my-clients")).json(), client = `/next/clientes/?cliente=${clients.find(({ name }) => name === "Grupo Ejemplo Sur").id}`;
+    const { clients } = await (await page.request.get(base + "/api/bff/v1/my-clients")).json(), client = `/next/clientes/?cliente=${clients.find(({ name }) => name === "Hotel Cala Surna").id}`;
     // A page is there when its menu is and nothing in sight is still being read.
     const waiting = () => (document.querySelector("[data-ok-menu] a, .ok-work .ok-menu a") ? [...document.querySelectorAll("[aria-busy=true]")].find((node) => node.getClientRects().length)?.outerHTML.slice(0, 200) ?? "" : "no menu");
     const open = async (path) => {

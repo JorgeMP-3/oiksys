@@ -17,8 +17,8 @@ export const PEOPLE = {
 };
 
 const video = {
-  title: "Vídeo testimonio de taller · el cliente pide cambiar la música",
-  note: "El cliente ha escrito después de recibir esta versión. Pide una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
+  title: "Vídeo de Elena en la óptica",
+  note: "El cliente pidió por correo una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
 };
 
 // Count deadlines in days and past events in hours from the start of this example, on days and at hours of work (calendar.mjs).
@@ -26,29 +26,29 @@ const START = {
   agency: (client) => ({
     tasks: [
       { id: "t1", title: "Decidir con Cuentas si se para el vídeo de Cendal", client: client(1), due: -2, who: "olga", text: "Cada lead cuesta el doble que hace un mes. La otra opción es cambiarle el principio." },
-      { id: "t2", title: "Subir a Meta el banner que ya está aprobado", client: client(0), due: 0, who: "olga", text: "Es «Banner Nova, entrega en 48 h». Está en Piezas, por publicar." },
-      { id: "t3", title: "Entregar el carrusel de renting de Lumen", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última lleva los legales." },
-      { id: "t4", title: "Preparar el informe del mes", client: client(3), due: 2, who: "olga", text: "Lo pide el cliente antes de la reunión." },
+      { id: "t2", title: "Subir a Meta el banner que ya está aprobado", client: client(0), due: 0, who: "olga", text: "Es «Banner de salida tardía el domingo». Está en Piezas, por publicar." },
+      { id: "t3", title: "Entregar el carrusel de desayunos de equipo", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última explica cómo pedir pan sin gluten." },
+      { id: "t4", title: "Preparar el informe de matrículas del mes", client: client(3), due: 2, who: "olga", text: "La academia quiere comparar las matrículas de dibujo y de pintura antes de la reunión." },
       { id: "t5", title: "Presentar la campaña de primavera", client: client(2), due: 12, who: "olga", text: "La propuesta está en revisión en Piezas. Falta cerrar la hora con el cliente." },
       ...busyTasks(),
     ],
     pieces: [
-      { n: 1, name: "Carrusel Brisa Line 239 €", format: "1080 × 1350", client: client(0), author: "marta", ago: 20, preview: { src: "/pieces/brisa-line.webp", width: 1080, height: 1350 }, note: "Primera versión, con la oferta de enero.", state: "review" },
+      { n: 1, name: "Carrusel Escapada Salina 239 €", format: "1080 × 1350", client: client(0), author: "marta", ago: 20, preview: { src: "/pieces/brisa-line.webp", width: 1080, height: 1350 }, note: "Primera versión, con la oferta de enero.", state: "review" },
       { n: 2, name: video.title, format: "1080 × 1920", client: client(1), author: "marta", ago: 27, preview: { src: "/pieces/taller.webp", width: 1080, height: 1920 }, note: video.note, state: "review" },
-      { n: 3, name: "Banner de renting Lumen", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
-      { n: 4, name: "Carrusel Nova de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
-      { n: 5, name: "Vídeo de entrega inmediata", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
-      { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", phase: "ready_for_design", state: "todo" },
+      { n: 3, name: "Banner de desayunos de equipo", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
+      { n: 4, name: "Carrusel Dunas de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
+      { n: 5, name: "Vídeo de la terraza al amanecer", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
+      { n: 6, name: "Historia de monturas infantiles", format: "1080 × 1920", client: client(1), author: "luis", phase: "ready_for_design", state: "todo" },
       ...morePieces(client),
     ],
     conversations: [
-      { id: "rcp_1", channel: "whatsapp", title: "«Quiero la oferta del mes»", text: "Hola. He visto el anuncio del Brisa y quiero la oferta del mes. ¿Sigue en pie si paso el sábado?", from: "Teléfono acabado en 123", client: null, ago: 2 },
-      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "carmen.soler@correo.example", client: client(1), ago: 26 },
+      { id: "rcp_1", channel: "whatsapp", title: "«¿Quedan plazas para la escapada Salina?»", text: "Hola. He visto la escapada Salina de 239 € para dos. ¿Queda alguna habitación para el segundo fin de semana de enero?", from: "Teléfono acabado en 123", client: null, ago: 2 },
+      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de Elena", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "carmen.soler@correo.example", client: client(1), ago: 26 },
     ],
     notices: [
-      { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
+      { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Dunas de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o añadimos una cuarta con el desayuno?", ago: 1 },
       { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. No lo aprobéis hasta que esté.", ago: 4 },
-      { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
+      { id: "n3", kind: "comment", who: "marta", piece: "Banner de desayunos de equipo", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
     agents: [{ id: uuid(901), agent: ["Informe semanal", agent("a")], title: "El resumen de la semana está listo", body: "Ya puedes ver el coste por lead de cada cliente.", ago: 6, link: "/next/resultados/" }],
     // The same ones Resultados shows.

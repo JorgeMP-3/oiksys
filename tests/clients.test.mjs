@@ -33,10 +33,10 @@ test("the ID: cl_ + 26 of Crockford's base32, 128 bits, different on each creati
 test("creation, read and revision: the link in force and what a module sees", async t => {
   const { registry } = await setup(t);
   assert.deepEqual(await registry.list(), { schema_version: "oiksys.client-registry.v1", revision: 0, clients: [] });
-  const a = await registry.create(ADMIN, { name: "  Concesionario A ", plane_project_id: P1.toUpperCase() }, yes);
+  const a = await registry.create(ADMIN, { name: "  Óptica A ", plane_project_id: P1.toUpperCase() }, yes);
   const b = await registry.create(ADMIN, { name: "Sin Plane" }, yes);
   assert.match(a.id, CLIENT_ID);
-  assert.equal(a.name, "Concesionario A");
+  assert.equal(a.name, "Óptica A");
   assert.deepEqual(a.plane, { project_id: P1, link_version: 1, linked_at: a.created_at });
   assert.equal(b.plane, null);
   assert.equal(a.version, 1);

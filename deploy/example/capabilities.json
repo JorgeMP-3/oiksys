@@ -87,7 +87,7 @@
       "/api/anuncios/v1/clients/{client_id}/crm": {
         "get": {
           "operationId": "crm.resultados",
-          "summary": "Leads, citas y ventas del CRM del cliente (el concesionario) frente al gasto del mismo periodo.",
+          "summary": "Leads, citas y ventas del CRM del cliente frente al gasto del mismo periodo.",
           "x-oiksys-capacidad": {
             "id": "crm.resultados",
             "version": "1",

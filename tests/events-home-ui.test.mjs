@@ -41,11 +41,11 @@ async function setup(t, events) {
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const origin = `http://127.0.0.1:${server.address().port}`;
-  // Ana has the CRM of Concesionario Norte; Bea, that of Talleres del Sur. Both are of Paid.
+  // Ana has the CRM of Óptica Nortelia; Bea, that of Hotel del Sur. Both are of Paid.
   await server.roleStore.seen({ id: OWNER, is_guest: false, display_name: "Propietaria" });
   const registry = new ClientRegistry(server.db, () => 1), yes = async () => true;
-  const north = (await registry.create(OWNER, { name: "Concesionario Norte", plane_project_id: P1 }, yes)).id;
-  const south = (await registry.create(OWNER, { name: "Talleres del Sur", plane_project_id: P2 }, yes)).id;
+  const north = (await registry.create(OWNER, { name: "Óptica Nortelia", plane_project_id: P1 }, yes)).id;
+  const south = (await registry.create(OWNER, { name: "Hotel del Sur", plane_project_id: P2 }, yes)).id;
   async function person(project) {
     const id = randomUUID();
     await server.roleStore.seen({ id, is_guest: false, display_name: "Persona de prueba" });
@@ -107,9 +107,9 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   assert.equal(await block.locator('a[href="/crm/"]').count(), 1);
   const text = await block.innerText();
   assert.match(text, /Resultados del CRM actualizados \(2\)/);
-  assert.match(text, /Concesionario Norte/);
+  assert.match(text, /Óptica Nortelia/);
   assert.match(text, /\d{2}:\d{2}|ayer/);
-  assert.doesNotMatch(await anaView.page.locator("[data-ok-home]").innerText(), /Talleres del Sur/);
+  assert.doesNotMatch(await anaView.page.locator("[data-ok-home]").innerText(), /Hotel del Sur/);
   // A screenshot to review the design (outside the repository): EVENTOS_UI_CAPTURAS=<directory>.
   if (process.env.EVENTOS_UI_CAPTURAS) { await block.scrollIntoViewIfNeeded(); await anaView.page.screenshot({ path: join(process.env.EVENTOS_UI_CAPTURAS, "inicio-ana.png") }); }
   // On the phone, the same block, without going out of the screen.

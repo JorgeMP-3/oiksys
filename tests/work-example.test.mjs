@@ -96,7 +96,7 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   const revised = await json(registry + "/" + before.id, { version: before.version, name: "Río Sur" }, 200, "PATCH");
   await json(registry + "/" + before.id, { version: before.version, name: "Norte" }, 409, "PATCH");
   assert.equal((await paid.json(list)).clients.find(c => c.id === before.id).name, revised.name);
-  const created = await json(registry, { name: "Nuevo Motor" }, 201);
+  const created = await json(registry, { name: "Nuevo Horno" }, 201);
   assert.ok((await json(list)).clients.some(c => c.id === created.id));
   assert.ok(!(await paid.json(list)).clients.some(c => c.id === created.id));
   await paid.json(registry, { name: "No" }, 403);
