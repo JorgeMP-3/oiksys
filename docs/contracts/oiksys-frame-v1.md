@@ -875,6 +875,8 @@ of [oiksys-caja.v1](oiksys-caja-v1.md), whose outer page already has the person'
 - **Personal and complete.** The response is always `private, no-store`, including errors. A guest receives no menu.
   Search uses the same catalogue. There is no second request for the session, roles or tools to assemble the menu.
   A page kept for Back is hidden and reloaded on return. Signing out in another tab also reloads the page.
+  A background tab hides its frame. On return it checks the menu and catalogue again before showing them.
+  A change reloads the page and a failed check leaves only the module and its way home.
 - **One additional sheet.** A frame page loads `work.css`, a shell page `bridge.all.css`. The bridge starts the
   shared controls in `.ok.ok-work.ok-bridge`. On a shell page this is the first child of `[data-oiksys-shell]`,
   which gets `data-ok-bridge`. The module keeps its own content, styles, scripts, release and rollback.

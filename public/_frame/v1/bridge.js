@@ -20,7 +20,7 @@ async function personalFrame(host, signal) {
 }
 
 /** A page with data-ok-frame already links tokens.css and frame.css. The shell still asks for one sheet. */
-export async function bridge(host) {
+export async function bridge(host, failed) {
   if (globalThis.parent !== globalThis || document.querySelector(".ok-bridge, .ok-frame, .ok-app")) return;
   const direct = host.hasAttribute("data-ok-frame");
   const content = direct ? host : host.querySelector(":scope > .ox-main") ?? host;
@@ -35,6 +35,12 @@ export async function bridge(host) {
     style.onerror = () => reject(new Error("frame_styles"));
     document.head.append(style);
   });
+  const remove = () => {
+    starting.abort();
+    shell.remove();
+    style.remove();
+    if (!direct) host.removeAttribute("data-ok-bridge");
+  };
   try {
     const [frame] = await Promise.all([personalFrame(host, signal), direct ? sheet("work.css") : sheet("bridge.all.css")]);
     shell.className = "ok ok-work ok-bridge";
@@ -52,10 +58,29 @@ export async function bridge(host) {
     else host.setAttribute("data-ok-bridge", "");
     document.body.dataset.okCurrent ??= frame.current;
     document.body.dataset.okIssues = frame.issues ? "1" : "0";
+
+    // Another tab can switch accounts or change access while this one is away. Keep the
+    // old frame out of view until the server confirms the same menu and search catalogue.
+    let turn = 0;
+    const check = async () => {
+      const mine = ++turn;
+      shell.inert = true;
+      if (document.hidden) return;
+      try {
+        const latest = await personalFrame(host, signal);
+        if (mine !== turn || signal.aborted) return;
+        if (JSON.stringify(latest) === JSON.stringify(frame)) shell.inert = false;
+        else location.reload();
+      } catch (error) {
+        if (mine !== turn || signal.aborted) return;
+        remove();
+        failed(error);
+      }
+    };
+    document.addEventListener("visibilitychange", check, { signal });
+    if (document.hidden) shell.inert = true;
   } catch (error) {
-    starting.abort();
-    shell.remove();
-    style.remove();
+    remove();
     throw error;
   }
 }
