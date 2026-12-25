@@ -21,6 +21,9 @@ COPY src src
 COPY public public
 COPY content content
 COPY modulos/equipo/web modulos/equipo/web
+# The shared catalogue lands independently of the installer. Keep the rest of the kit out of the image.
+RUN --mount=type=bind,source=devkit,target=/kit,readonly \
+    if [ -d /kit/modules ]; then mkdir -p devkit && cp -R /kit/modules /kit/LICENSE devkit/; fi
 COPY deploy/server/bootstrap.mjs .
 COPY deploy/server/iam/es.json .
 ENV OIKSYS_INSTALLATION_DIR=/site
