@@ -62,6 +62,9 @@ const reviewed = new Map([
   ["96f10c01bc2bec467c3631f2f9906aacfffa657c014df6167ac4c832dc4a736b", "Synthetic guide recording"],
   ["e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e", "Archivo"],
   ["18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e", "JetBrains Mono"],
+  // The connector's consent page, its four cases in both modes. Looked at one by one on 2026-12-25: only the blue design.
+  ["aaa88830eff062ad039ad9fa3e7a4c1dcdac151dbac35c2bb43bdf89e8ee1ee0", "consent-page-computer.png"],
+  ["278697a2d743c97f1374dc81352161e21d0f0b35d49b8e517974be85cb72fdb0", "consent-page-phone.png"],
 ]);
 
 // The full-size symbol has a different coordinate system from the two horizontal lockups.
