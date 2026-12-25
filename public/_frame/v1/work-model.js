@@ -22,6 +22,21 @@ export function planeLink(value, { plane, workspace }) {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// A day or an instant written inside a reason, as the sources write them (2026-06-23, 2026-11-09T10:15:32.873607+00:00).
+const STAMP = /\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\d:])/g;
+
+/**
+ * A reason as a person reads it: every day or instant inside it in the same form as the row's own date
+ * (23 jun 2026; 9 nov 2026, 11:15), in the plan's zone. What does not read as a date stays as it came.
+ * @param {string} text
+ * @param {{ timeZone?: string }} [o]
+ */
+export function readableReason(text, { timeZone } = {}) {
+  // An unknown zone makes Intl throw: as urgencyOf does, read the instant in the browser's zone then, and leave what
+  // cannot be read as it came, so that one reason never takes the whole list down.
+  const read = (stamp, zone) => { try { return displayDate(stamp, zone ? { timeZone: zone } : {}); } catch { return ""; } };
+  return text.replace(STAMP, (stamp) => read(stamp, timeZone) || (timeZone && read(stamp)) || stamp);
+}
 /** The groups of «Te toca hoy», from what cannot wait to what can. */
 export const URGENCY = ["late", "today", "week", "later", "undated"];
 
@@ -59,7 +74,7 @@ export function workBlock(value, { seesPaid, plane, workspace, now = new Date() 
   const items = value.items.filter((item) => allowed(SOURCE_OF[item?.source?.section])).slice(0, MAX);
   const rows = items.map((item) => ({
     title: typeof item.title === "string" && item.title ? item.title : null,
-    reason: typeof item.reason === "string" && item.reason ? item.reason : null,
+    reason: typeof item.reason === "string" && item.reason ? readableReason(item.reason, { timeZone: when.timeZone }) : null,
     href: planeLink(item.href, { plane, workspace }),
     urgent: item.urgent === true,
     source: SOURCE_OF[item.source?.section] ?? null,

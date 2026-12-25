@@ -11,6 +11,13 @@ export function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// A list on its way: grey lines where its rows will be, and `text` («Cargando…») for screen readers only. The eye
+// sees the shape of what comes instead of a word in an empty card; the host keeps aria-busy while it lasts.
+export function loadingRows(text, rows = 3) {
+  return el("div", { class: "ok-loading", role: "status" }, el("span", { class: "ok-sr", text }),
+    ...Array.from({ length: rows * 2 }, () => el("span", { class: "ok-skel", "aria-hidden": "true" })));
+}
+
 // A column heading. With `short`, the eye reads the short text and a screen reader the whole one, once: the short
 // text is hidden from screen readers and the whole one is only for them (.ok-sr). The same at every width and on paper.
 export function columnHead(text, cls, short) {

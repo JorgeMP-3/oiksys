@@ -124,9 +124,12 @@ export function mountWork({ host, session, seesPaid, roleNotice, row }) {
     const title = row.title ?? w.untitled;
     const meta = [w.sources[row.source] ?? w.plane, row.shared ? w.shared : w.mine, row.date?.text].filter(Boolean).join(" · ");
     // The row is its link: the title's link covers the whole row (.is-link), so there is one way in, not two.
+    // Under «Con retraso» the heading and the red mark already say it cannot wait: «Urgente» is said where it adds
+    // something, so that it still stands out there.
+    const badge = row.urgent && !late;
     return el("li", { class: "ok-item" + (row.urgent ? " is-now" : "") + (late ? " is-late" : "") + (row.href ? " is-link" : "") },
       el("div", {}, row.href ? el("a", { class: "ok-item-title", href: row.href, text: title }) : el("span", { class: "ok-item-title", text: title }),
-        el("p", {}, row.urgent && el("span", { class: "ok-badge is-bad", text: w.urgent }), row.urgent && " ", row.reason ?? w.noReason, " ", el("span", { class: "ok-meta", text: meta }))),
+        el("p", {}, badge && el("span", { class: "ok-badge is-bad", text: w.urgent }), badge && " ", row.reason ?? w.noReason, " ", el("span", { class: "ok-meta", text: meta }))),
       row.href && el("span", { class: "ok-item-go", "aria-hidden": "true" }));
   };
   let run = 0;

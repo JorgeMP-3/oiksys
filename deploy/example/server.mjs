@@ -5,6 +5,7 @@
 // /__entrar?quien=ana|dueno|invitado signs another person in and /__salir signs out. Any page takes these switches,
 // which stay until they are changed; each one also accepts what the code beside it says:
 //   ?datos=ok|vacio|muchos            every source at once: normal, nothing, or a lot
+//   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
 //   ?marco=defecto|previa             the new interface as the default one, or beside the old one
 //   ?rol=<id>|sin|si                  the role of the session (content/roles.json), or none confirmed
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
@@ -167,25 +168,37 @@ function results(query) {
   const tables = [segment("lead", 1), segment("opportunity", 0.25)];
   return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del concesionario", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
 }
+// A day as the plan's zone sees it, `offset` days from today: the plan declares Europe/Madrid, so «today» must not
+// come from toISOString(), which is UTC (between 00:00 and 02:00 in Madrid it would still be yesterday).
+const PLAN_ZONE = "Europe/Madrid";
+function planDay(offset = 0) {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: PLAN_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return new Date(Date.parse(today + "T12:00:00Z") + offset * 86400_000).toISOString().slice(0, 10);
+}
 // The daily plan of the person (nexo-plan.v1), as /api/sections/plan answers it. ?plan=ok|vacio|parcial|503.
 function plan() {
   if (planMode === "503") return [503, { error: "request_failed" }];
-  const item = (section, title, reason, extra = {}) => ({ title, reason, href: "/demo/projects/pln/issues/1", urgent: false, scope: "own", date: new Date().toISOString().slice(0, 10), source: { section }, ...extra });
+  const item = (section, title, reason, extra = {}) => ({ title, reason, href: "/demo/projects/pln/issues/1", urgent: false, scope: "own", date: planDay(), source: { section }, ...extra });
   const items = planMode === "vacio" ? [] : [
     item("hoy", "Subir a Meta las piezas aprobadas de Grupo Ejemplo Sur", "Estudio las aprobó ayer; la campaña empieza el lunes.", { urgent: true }),
     item("paid", "Cambiar la oferta de octubre de Nébula Nova", "Venció el 27-10 y 3 anuncios activos la siguen enseñando.", { urgent: true, scope: "shared" }),
+    // Late and urgent: «Con retraso» already says it, so no «Urgente» badge there; the first two, due today, keep it.
+    item("paid", "Renovar la oferta de renting de Lumen", "El cliente la pidió para el puente y no está publicada.", { urgent: true, date: planDay(-5) }),
+    // The sources write dates inside the reason as instants (the plan's zone is Europe/Madrid).
+    item("recepcion", "Clasificar la consulta de Talleres de Prueba", "Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", { urgent: true }),
+    item("paid", "Cerrar la oferta de Motor Ejemplo", "La pieza asignada a ti vence el 2026-12-30.", { date: "2026-12-30" }),
     item("hoy-jev", "Revisar el anuncio «Entrega inmediata»", "Jev lo marca como fatigado desde hace 4 días."),
     item("hoy", "Revisar el presupuesto de diciembre con Cuentas", "Concesionario Norte lleva el 65 % de noviembre en 11 días.", { date: "2026-11-12" }),
     // One for each group of «Te toca hoy» (#1234): this week and later.
-    item("hoy", "Entregar el carrusel de Lumen renting", "Vence esta semana.", { date: new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10) }),
-    item("hoy", "Empezar el vídeo de entrega inmediata", "Vence dentro de un mes.", { date: new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10) }),
+    item("hoy", "Entregar el carrusel de Lumen renting", "Vence esta semana.", { date: planDay(2) }),
+    item("hoy", "Empezar el vídeo de entrega inmediata", "Vence dentro de un mes.", { date: planDay(30) }),
   ];
   if (planMode === "muchos") for (let i = 0; i < 20; i++) items.push(item(["hoy", "paid", "hoy-jev"][i % 3],
     i === 2 ? `Preparar el informe mensual de resultados, con el detalle por marca, modelo y canal, para la reunión con ${LONG}` : `Revisar la pieza ${i + 1} de la campaña de noviembre`,
     i === 4 ? "Lleva nueve días sin cambios, el cliente ha escrito dos veces por WhatsApp y la oferta que anuncia vence este viernes; hay que decidir hoy si se cambia o se pausa." : "Espera tu visto bueno.",
     { urgent: i % 7 === 0, ...(i % 5 === 0 ? { scope: "shared" } : {}) }));
   const sources = { hoy: { state: "available" }, jev: { state: planMode === "parcial" ? "unavailable" : "available" }, ofertas: { state: "available" }, recepcion: { state: "available" } };
-  return [200, { schema_version: "nexo-plan.v1", state: planMode === "parcial" ? "partial" : "available", more: planMode === "ok", sources, items }];
+  return [200, { schema_version: "nexo-plan.v1", timezone: PLAN_ZONE, state: planMode === "parcial" ? "partial" : "available", more: planMode === "ok", sources, items }];
 }
 
 const CLIENTS = [["cl_sur", "Grupo Ejemplo Sur", 4212.4, 318, 3890, 287], ["cl_norte", "Concesionario Norte", 3640, 241, 3410, 252], ["cl_levante", "Motor Ejemplo", 2318.5, 187, 2400, 179], ["cl_centro", "Talleres de Prueba", 1402.2, 76, 1310, 93]];
@@ -248,7 +261,7 @@ function anuncios(path) {
 // `429` is the request limit on every search (Retry-After: 1) and `429-una`, on every other one, so the retry answers.
 let myClientsMode = "ok";
 let limited = false, linkMode = "ok", searchMode = "ok", frameMode = "previa", roleMode = "si", profileMode = "ok", adminsMode = "ok";
-let projectsMode = "si";
+let projectsMode = "si", slowMs = 0;
 let permissionsMode = "ok", toolsMode = "ok";
 const ADMINS = { ok: ["Ana Ruiz", "Luis Pardo"], uno: ["Ana Ruiz"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
 const TOOLS = [["ejemplo", "Ejemplo"], ["calculadora-cuotas", "Calculadora de cuotas"]];
@@ -317,6 +330,8 @@ async function answer(req, res) {
   if (url.searchParams.has("marco")) frameMode = url.searchParams.get("marco");
   if (url.searchParams.has("noticias")) newsMode = url.searchParams.get("noticias");
   if (url.searchParams.has("rol")) roleMode = url.searchParams.get("rol");
+  if (url.searchParams.has("lento")) { const wait = url.searchParams.get("lento"); slowMs = wait === "si" ? 4000 : Math.min(Number(wait) || 0, 30_000); }
+  if (slowMs && req.method === "GET" && url.pathname.startsWith("/api/sections/")) await new Promise((done) => setTimeout(done, slowMs));
   if (url.searchParams.has("vinculo")) linkMode = url.searchParams.get("vinculo");
   if (url.searchParams.has("proyectos")) projectsMode = url.searchParams.get("proyectos");
   if (url.searchParams.has("perfil")) profileMode = url.searchParams.get("perfil");
