@@ -29,6 +29,18 @@ export function walk(event) {
   const links = [...event.currentTarget.querySelectorAll(".ok-row-main")], next = links[links.indexOf(own) + step];
   if (next) { event.preventDefault(); next.focus(); }
 }
+const SETTLE = 500;
+/**
+ * When a row leaves, the next one comes up under the finger: for half a second, a press there does nothing, so the second
+ * of two quick ones does not reach a row that nobody chose.
+ * @param {Element} place
+ * @returns {() => void}  to be called when a row leaves
+ */
+export function settling(place) {
+  let until = 0;
+  place.addEventListener("click", (event) => { if (event.timeStamp < until && event.detail && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } }, { capture: true });
+  return () => { until = performance.now() + SETTLE; };
+}
 /** To a row by its key, or to the title of the page when it is no longer there. */
 export function focusRow(key) {
   const row = key && document.querySelector(`[data-key="${CSS.escape(key)}"] .ok-row-main`);
@@ -59,6 +71,15 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   box.showModal();
   return { draw, close };
 }
+/** The cross of an open item, where there is room for it: on a phone the band has the way back. */
+export const closeButton = (click) => html`<span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click })}</span>`;
+/** What is known of an open item, one line each: [name, value, late?]. What is not known has no line. */
+export function facts(items) {
+  const known = items.filter(([, value]) => value);
+  return known.length ? html`<dl class="ok-about">${known.map(([name, value, late]) => html`<div><dt>${name}</dt><dd ?data-late=${late}>${value}</dd></div>`)}</dl>` : nothing;
+}
+/** Something said beside what it is about, and why when it is pressed. */
+export const because = (needs, name, why) => html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${why}</p></details>`;
 export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");
@@ -105,7 +126,7 @@ export const problemLine = (text, way = nothing, id = nothing) => html`<p class=
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */
 export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
-  <p><b>${name}</b><span>${done.title}</span></p>
+  <p><b>${name}</b>${done.title ? html`<span>${done.title}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${done.needs ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}

@@ -136,7 +136,9 @@ The day is that of the installation's time zone. A row comes back alone on that 
 `client_ids` contains only the active clients that both people can see in `my-clients`. For a task or to-do
 with a client, «Asignar» and «Nuevo pendiente» offer only people whose list includes that client. A missing
 or malformed list qualifies for no client. Without a client, everyone in the response may receive it.
-Changing client clears an ineligible choice and leaves the work unassigned until someone is selected.
+If the client changes and the person already chosen cannot see it, they stay chosen, the page says so and does not send it:
+a to-do that ends with nobody is never saved without the person knowing. While the list has not been read, only the
+person themselves is offered.
 The server checks the recipient again when the person saves.
 
 ## 3. What a button asks for
@@ -147,17 +149,21 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | Button | Address | Body | Level today |
 |---|---|---|---|
 | «Hecho» | `/api/work/v1/<tasks or todos>/<id>/done` | `{ revision, done }`. `done: false` takes it back | New |
-| «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }` | New |
+| «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody. Whoever gave it may take it back with the new version | New |
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }` | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |
 | «Aprobar» | `/api/sections/studio/format-approvals` | The one of today, with one item | Today |
-| «Nuevo pendiente» | `/api/work/v1/todos` | `{ title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty | New |
+| «Nuevo pendiente» | `/api/work/v1/todos` | `{ request_id, title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty | New |
 
 It went well: `200` and `{ "schema_version": "oiksys-work.v1", "id", "revision" }`, with the new version. Creating gives `201` and
 `{ "item": … }`, the same shape as in the list.
+
+**`request_id` says that two sends are the same one.** It is a UUID the page makes, and it does not change while the same to-do is
+tried again after a lost answer, also after a refresh. A server that has already saved it answers `200` with the item it created,
+and never a second one. Without `request_id` each send is another to-do.
 
 It did not. The permission is checked **again** on each request, whatever `can` said:
 
@@ -166,7 +172,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | `401` | | The session has ended |
 | `403` | `{ "error": { "code": "forbidden" } }` | «Ya no tienes permiso para esto». What was written stays, to be copied |
 | `403` | `{ "error": { "code": "recipient_unavailable" } }` | «Esa persona no puede recibir tareas de este cliente. Elige a otra.» |
-| `404` | `not_found` | It is no longer there. Also what the person may not know that exists |
+| `404` | `not_found` | It is read again. If it is no longer in the list, «Esto ya no está pendiente». Also what the person may not know that exists |
 | `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien» |
 | `422` | `invalid_request` | It was not saved |
 | `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |

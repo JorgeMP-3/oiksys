@@ -29,7 +29,7 @@ const READS = {
 };
 const sources = Object.fromEntries(Object.entries(READS).filter(([id]) => (data.sources ?? []).includes(id)));
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
-const home = createHome({ sources, later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
+const home = createHome({ sources, me: data.person?.id, later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
 
 const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
 const show = () => {
@@ -45,4 +45,4 @@ home.start();
 // Whether they can connect their account by themselves, only the session knows.
 const NOTES = { choose_role: async () => ({ id: "choose_role", href: PAGES.perfil }), connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
-mountHome(document.querySelector("[data-ok-home]"), { home, data, read, send, notes: notes.filter(Boolean) });
+mountHome(document.querySelector("[data-ok-home]"), { home, data, read, notes: notes.filter(Boolean) });

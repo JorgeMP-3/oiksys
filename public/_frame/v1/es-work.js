@@ -2,7 +2,7 @@
 // them. Scripts and pages read it from here; no text of these screens is written anywhere else.
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-import { catalogue, agree } from "./client-words.js";
+import { catalogue, agree, phrase } from "./client-words.js";
 
 export default catalogue({
   frame: {
@@ -36,10 +36,11 @@ export default catalogue({
     left: (n) => (n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     backOn: (day) => `Vuelve ${day}`, choose: ["Elige algo de la lista", "Se abre aquí, sin perder tu sitio."],
     older: "Ver conversaciones más antiguas", seen: "Vistos",
+    gone: (who) => `Esto ya no está pendiente. ${who ? `El último cambio es de ${who}.` : "Puede que alguien lo haya resuelto."}`,
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en este navegador mientras no lo envíes.",
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
     preview: "Vista previa", noPreview: "Plane no ha dejado ver la pieza.",
-    when: { tomorrow: "Mañana", monday: "El lunes", week: "En una semana" },
+    when: { tomorrow: "Mañana", monday: "El lunes", week: "En una semana", other: "Elegir día" }, otherDay: "¿Hasta qué día?",
     notMine: { author: "La has hecho tú: la aprueba otra persona.", annotations: "Tiene anotaciones sin resolver. Ábrela en Plane." },
     classify: "¿De qué cliente es?",
     notes: { connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: ["Tu cuenta no está conectada con Plane. Pídeselo a quien administra."], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"] },
@@ -48,7 +49,8 @@ export default catalogue({
   all: { filter: "Filtrar", none: "Nada con ese nombre", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta" },
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
-    filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", yours: "Te toca", nothingYours: "Nada pendiente",
+    filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", yours: "Te toca", nothingYours: "Nada para ti", backOn: (day) => `vuelve ${day}`,
+    archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,
     figuresDown: "Anuncios no responde: la lista va sin cifras.", noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
@@ -71,22 +73,25 @@ export default catalogue({
     webs: { empty: "Sin webs publicadas." }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú" },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
-      archive: (name) => `¿Archivar ${name}?`, archiveAbout: "Deja de salir en las listas. No se borra nada y puedes deshacerlo." },
-    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: agree("Archivado", "Archivada"), todo: "Pendiente guardado", reference: "Referencia copiada", notCopied: "No se ha podido copiar. La referencia es" },
+      renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
+      repeated: (name) => `Ya hay ${agree("uno", "una")} que se llama «${name}».`, repeatedArchived: (name) => `Hay ${agree("uno archivado", "una archivada")} que se llama «${name}».`, another: agree("Crear otro igual", "Crear otra igual"),
+      archive: (name) => `¿Archivar ${name}?`, archiveHas: (n) => `Tiene ${plural(n, "pendiente", "pendientes")}, que ${n === 1 ? "deja" : "dejan"} de verse con ${agree("él", "ella")}. `, archiveAbout: `Sale de las listas. No se borra nada. Puedes ${agree("recuperarlo en «Ver archivados»", "recuperarla en «Ver archivadas»")}.` },
+    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: agree("Archivado", "Archivada"), recover: agree("Recuperado", "Recuperada"), notRecovered: agree("Sigue archivado", "Sigue archivada"), todo: "Pendiente guardado", reference: "Referencia copiada", notCopied: "No se ha podido copiar. La referencia es" },
   },
   todo: {
     new: "Nuevo pendiente", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente",
-    missing: "Escribe qué hay que hacer.", saved: "Pendiente guardado.",
+    missing: "Escribe qué hay que hacer.", unable: (name) => phrase`${name} no puede ver este cliente. Elige a otra persona o quita el cliente.`,
   },
   actions: {
     done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", see: "Ver", open: "Abrir",
     back: "Traer ahora", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Asignada", back: "De vuelta en tu lista", saved: "Guardado" },
+    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", back: "De vuelta en tu lista", saved: "Guardado", checked: "Sí se guardó",
+      given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, until: (day) => `Aplazado hasta ${day}` },
   },
   problems: {
-    denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no está. Quizá lo ha borrado alguien.",
+    denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado antes. Esto es lo que hay ahora.`,
-    down: "No se ha guardado.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
+    down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
     author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.

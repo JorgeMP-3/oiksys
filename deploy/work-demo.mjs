@@ -200,13 +200,16 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       }) }];
     }
     if (route === "todos") {
+      // The same send again, after an answer that was lost: what it had created, and not another one.
+      const again = typeof body?.request_id === "string" && world.todos.find(one => one.request === body.request_id && one.creator === me);
+      if (again) return [200, work({ item: todo(again) })];
       const title = typeof body?.title === "string" && body.title.trim();
       if (!title || title.length > 200 || (body.due != null && !validDay(body.due))
         || (body.assignee_id != null && !people.has(body.assignee_id))) return invalid();
       if (body.client_id != null && !directory.has(body.client_id)) return missing();
       if (!canReceive(body.client_id)) return error(403, "recipient_unavailable");
       const one = { id: randomUUID(), title, creator: me, client: body.client_id ?? null,
-        due: body.due ?? null, who: body.assignee_id ?? null, revision: 1 };
+        due: body.due ?? null, who: body.assignee_id ?? null, revision: 1, request: body.request_id ?? null };
       if (context.conflict) return conflict(one);
       world.todos.push(one);
       return [201, work({ item: todo(one) })];
@@ -218,9 +221,9 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     if (!sources.includes(source) || !Object.hasOwn(lists, source)) return missing();
     if (!may(source)) return forbidden();
     // Giving a task away removes it from my list. A second tab submitting my very same revision still gets
-    // the conflict, but only while I can see the client and the last change was mine.
+    // the conflict, and with the new one I can take it back, while I can see the client and the last change was mine.
     const moved = () => lists[source].find(item => item.id === id && item.changedBy === me
-      && item.revision === body?.revision + 1 && visibleToMe(item));
+      && [item.revision, item.revision - 1].includes(body?.revision) && visibleToMe(item));
     const one = find(source, id) ?? (action === "assign" && ["tasks", "todos"].includes(source) && moved());
     if (!one) return missing();
     const versioned = ["tasks", "todos"].includes(source) && ["done", "assign"].includes(action);
@@ -240,7 +243,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (versioned) {
         if (!Number.isInteger(body?.revision)) return invalid();
         if (body.revision !== one.revision) return conflict(one);
-        if (action === "done" ? typeof body.done !== "boolean" : !people.has(body.person_id)) return invalid();
+        if (action === "done" ? typeof body.done !== "boolean" : body.person_id !== null && !people.has(body.person_id)) return invalid();
         if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
         if (context.conflict) {
           // A competing edit changes the date. The requested action is never applied.

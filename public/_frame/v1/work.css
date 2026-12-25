@@ -171,6 +171,8 @@
 .ok-row > .ok-problem { position: relative; z-index: 1; grid-column: 2 / -1; margin-top: 0.5rem; }
 .ok-own-note { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 .ok-own-note a { color: var(--ok-link); font-weight: 500; }
+.ok-own-note:has(.ok-note-close) { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
+.ok-work .ok-note-close { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; margin: -0.75rem -0.8125rem -0.75rem 0; padding: 0; border: 0; background: none; color: var(--ok-fg-3); cursor: pointer; }
 .ok-older span { margin-left: 0.25rem; color: var(--ok-fg-3); font-weight: 400; }
 .ok-older { display: block; min-height: 2.75rem; margin: 0.5rem var(--ok-gutter); padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-none { display: grid; justify-items: start; gap: 0.25rem; padding: 3rem var(--ok-gutter); color: var(--ok-fg-3); }
@@ -263,6 +265,9 @@
 .ok-list-note { padding: 0.75rem var(--ok-gutter); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-list-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding: 0.875rem var(--ok-gutter); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-client { position: relative; display: grid; align-items: center; min-height: 4.25rem; padding: 0.5rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
+.ok-client.is-archived { grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; }
+.ok-client.is-archived b { overflow-wrap: anywhere; color: var(--ok-fg-2); font-weight: 500; }
+.ok-client.is-archived[data-busy] { opacity: 0.55; }
 .ok-client-head { display: none; }
 .ok-client .ok-row-main { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0.1875rem 0.75rem; align-items: baseline; }
 .ok-client .ok-row-main b, .ok-client-next { grid-column: 1 / -1; }
