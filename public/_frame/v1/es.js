@@ -48,8 +48,8 @@ export default {
     lede: "{marca} estrena menú y un {home} nuevo. Todo lo que usabas sigue ahí: aquí tienes qué cambia y dónde está ahora cada cosa.",
     card: "Qué cambia y dónde está ahora cada cosa.",
     changesTitle: "Qué cambia",
-    // A third element says when the row is true: "search" (the session has the search box), "views" (Views are on),
-    // "old" (today's shell is still beside the frame). Such a row comes hidden and shell.js shows it (data-ok-if).
+    // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
+    // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
       ["El menú va por áreas de trabajo", "{grouping}Arriba quedan {top}{footer}. Si tienes herramientas del equipo, salen en «{tools}». En {help} tienes las fichas de cada aplicación, las guías y las noticias."],
       ["{home} es tu panel", "De arriba abajo: los avisos de lo que espera, accesos rápidos a lo primero de tu menú, lo que te toca hoy, tus notificaciones, el trabajo abierto de tu organización, cómo van tus clientes en los últimos 30 días y lo que ha entrado por correo y WhatsApp y está por clasificar."],
@@ -69,7 +69,6 @@ export default {
       ["{views}", "Ordenas tu menú y eliges qué ves en {home}. No da ni quita acceso: lo que puedes ver sigue en su área.", "views"],
       ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta, los plugins de tu rol y, si lo tienes disponible, el acceso al agente de WhatsApp."],
       ["{viewAs}", "Si administras, el menú que tiene cada rol."],
-      ["{prefs}", "Solo mientras conviven las dos interfaces: un botón que abre tus preferencias de antes.", "old"],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
       ["{session}", "El botón «{logout}»."],
     ],
@@ -160,17 +159,24 @@ export default {
   standIn: {
     home: "Volver a Inicio",
     unavailable: {
+      title: "{name} no disponible · {marca}",
       heading: "{name} no está disponible ahora",
       text: ["No responde o se está actualizando. El resto de {marca} sigue funcionando con normalidad.", "Suele volver en unos minutos."],
       issues: ["Si sigue igual, ", "avísalo en Incidencias", "."],
       retry: "Reintentar",
     },
     denied: {
+      title: "{name} · Sin acceso · {marca}",
       heading: "No tienes permiso para entrar en {name}",
-      generic: "No tienes permiso para entrar aquí",
-      text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
+      text: "Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú.",
       // In the place of `text` once the names of who administers are known ({who}: `admins`).
       named: "Pídeselo a {who} y vuelve a entrar desde el menú.",
+    },
+    // For a guest, who has no menu and is not told who administers.
+    guest: {
+      heading: "{name} es solo para el equipo",
+      text: "Si crees que deberías verla, pídeselo a quien administra {marca}.",
+      home: "Ir a Inicio",
     },
   },
   // The people who administer, named: «Ana», «Ana o Luis», «Ana, Luis o Marta», and with more than three the
@@ -217,14 +223,11 @@ export default {
     themes: { oiksys: "{marca}", company: "{company}" },
     mode: "Modo",
     modes: { light: "Claro", dark: "Oscuro" },
-    preview: "Vista previa del marco nuevo.",
-    back: "Volver al de siempre",
     noSession: "Tu sesión ha terminado.",
     again: "Entrar de nuevo",
     down: ["{marca} no responde ahora", "No hemos podido comprobar tu sesión. Sigues dentro: suele volver en unos minutos."],
     menuDown: "El menú no ha cargado.",
     retry: "Reintentar",
-    oldHome: "Ir al Inicio de siempre",
     logoutFailed: "No se pudo salir. Reintenta",
     // The button of a long list (fold.js): it shows the rest of what the page already has.
     rest: (n) => `Ver ${n} más`,
@@ -323,7 +326,7 @@ export default {
     sheet: "Ficha completa",
     yours: "Ver las tuyas",
   },
-  // The sheet of one application (/next/apps/<id>/): the headings of today's sheet. «Cómo se entra» and «Con qué se
+  // The sheet of one application (/next/apps/<id>/): the headings of its parts. «Cómo se entra» and «Con qué se
   // conecta» are apps.steps and apps.connects; the facts of «Cómo se conecta» are connections.data and how.
   sheets: {
     what: "Qué es",
@@ -513,7 +516,7 @@ export default {
     lede: "Las webs en preparación: sus versiones, la vista previa y la decisión de cada una.",
   },
   // Incidencias: ask for something in a project and follow what was shared with you; who administers decides who
-  // may create and who may read. The texts of today's page (/incidencias/).
+  // may create and who may read. 
   issues: {
     pageTitle: "Incidencias · {marca}",
     title: "Incidencias",
@@ -617,9 +620,6 @@ export default {
     lede: "Cómo quieres ver {marca}.",
     look: "Aspecto",
     lookHint: "Se guarda en este navegador y se aplica al momento.",
-    prefs: "Preferencias",
-    prefsText: "Tus aplicaciones y tu vista de Inicio siguen, por ahora, en la página de siempre.",
-    prefsOpen: "Abrir mis preferencias",
     // Only for who signs in with an account of {marca} (session.login_propio), at the installation's own sign-in.
     secondFactor: { title: "Segundo factor", text: "Una app de códigos en el móvil o una llave de acceso, además de tu contraseña.", open: "Añadir o quitar" },
     // The links are those of the role matrix (content/roles.json, «preferences»).
@@ -736,12 +736,12 @@ export default {
     down: "Tus permisos no se han podido leer.",
     tools: { title: "Tus herramientas", none: "Todavía no tienes herramientas: te las da quien administra {marca}, desde Administración → Permisos.", down: "Tus herramientas no se han podido leer." },
   },
-  // Mi perfil → Mi agente: the connector guides that exist today and the person's access to the WhatsApp agent.
+  // Mi perfil → Mi agente: the connector guides and the person's access to the WhatsApp agent.
   agent: {
     title: "Mi agente",
     connect: "Conecta tu asistente",
     connectText: "Tu Claude o tu ChatGPT entra con tu cuenta: ve y hace lo que tú puedes ver y hacer, nada más.",
-    // Each guide by the address of today's page; profilePage sends it to the frame's (pages.js) when it is ported.
+    // Each guide by its usual address; profilePage links the page it leads to (pages.js).
     guides: [
       ["/conectar/", "Por dónde empezar", "Los tres conectores: cada uno se añade una vez, con tu cuenta, y tú eliges qué puede hacer."],
       ["/conectar/plane/", "MCP de {marca}", "Tu asistente trabaja en Plane con tu cuenta y solo con los permisos que tú apruebes."],

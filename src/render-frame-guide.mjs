@@ -1,8 +1,8 @@
 // The written guide «La interfaz nueva» (/next/guias/interfaz/): a native page of the new frame, for the team.
 // What changes, where each thing is now, and what to do if something is missing. The table «Antes → Ahora» is
 // not written by hand: its rows are the entries of the frame's menu (menu-model.js: TOP, AREAS, FOOT, HELP) with
-// the names the menu shows (es.js: frame.groups, frame.entries, frame.help), beside where the v1 rail had them
-// (src/rail.mjs: GROUPS and the role matrix). A new entry of the menu is a new row. After them, the addresses of
+// the names the menu shows (es.js: frame.groups, frame.entries, frame.help), beside where the menu of the
+// previous interface had them (BEFORE and the role matrix). A new entry of the menu is a new row. After them, the addresses of
 // before that lead to a page of the frame without being one of the menu (src/frame-pages.mjs: ALIASES).
 // The names the texts mention are never written by hand: they are the menu's and the pages' own (es.js).
 import T from "../public/_frame/v1/es.js";
@@ -10,11 +10,13 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { guideMenu } from "./render-frame-menu.mjs";
 import { menuAreas, planeArea, sectionName, FOOT, HELP, TOP } from "../public/_frame/v1/menu-model.js";
 import { ALIASES } from "./frame-pages.mjs";
-import { WRITTEN_GUIDES } from "./pages.mjs";
-import { GROUPS } from "./rail.mjs";
+import { WRITTEN_GUIDES } from "./guides.mjs";
 import { frameDocument, installation } from "./render-frame.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// The groups of the previous menu, by the `group` of each section of the matrix.
+const BEFORE = { general: "General", departments: "Departamentos", applications: "Herramientas" };
 
 /**
  * The rows of «Antes → Ahora», in the order of the menu.
@@ -22,17 +24,17 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
  *   `before` and `place` are the steps of a path («General», «Planificador»); `label` is the linked name.
  */
 export function interfaceRows({ matrix, site }) {
-  const t = T.interfaceGuide, f = T.frame, railGroup = Object.fromEntries(GROUPS);
+  const t = T.interfaceGuide, f = T.frame;
   const sections = Object.fromEntries((matrix?.sections ?? []).filter((s) => s.status !== "soon").map((s) => [s.id, s]));
   const entry = (place) => (id) => {
     const s = sections[id];
-    return s && { id, before: [railGroup[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[id] };
+    return s && { id, before: [BEFORE[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[id] };
   };
   const plane = installation(site).plane;
   // As in menuFor: a section that is in none of the lists goes to the top of the menu.
   const areas = menuAreas(matrix);
   const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
-  // Clientes is the frame's own entry, right after TOP (menuFor): nothing of the v1 rail led to it.
+  // Clientes is the frame's own entry, right after TOP (menuFor): nothing of the previous menu led to it.
   const own = { id: "clients", before: [t.fresh], place: t.top, label: f.entries.clients, href: PAGES.clients };
   // Bandeja too, right after Inicio (menuFor).
   const tray = { id: "tray", before: [t.fresh], place: t.top, label: f.entries.tray, href: PAGES.tray };
@@ -66,7 +68,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   const names = { ...guideMenu(matrix), tray: f.entries.tray, clients: f.entries.clients, help: f.groups.help,
     profile: f.profile, look: T.profile.look, logout: f.logout,
     role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: f.help.incidencias,
-    tools: f.groups.tools, prefs: T.profile.prefs, views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, secondFactor: T.profile.secondFactor.title,
+    tools: f.groups.tools, views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, secondFactor: T.profile.secondFactor.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };
   if (names.found === T.search.hint) throw new Error("interface guide: the hint of the search box no longer starts with «Buscar »");
@@ -79,12 +81,12 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   // The guide of the mobile app is the written guide of Guías, with the title Guías gives it.
   const [mobileBefore, mobileLink, mobileAfter] = t.mobile, mobileGuide = WRITTEN_GUIDES.find(([id]) => id === "movil");
   if (mobileGuide?.[1] !== mobileLink) throw new Error("interface guide: the title of the mobile guide is not the one Guías shows");
-  // A row that is true only for some sessions (es.js: "search", "views", "old") comes hidden: shell.js shows a
-  // [data-ok-if] row when the session has that on, and a [data-ok-old] one while today's shell is beside the frame.
-  const WHEN = { search: ' data-ok-if="search" hidden', views: ' data-ok-if="views" hidden', old: " data-ok-old hidden" };
+  // A row that is true only for some sessions (es.js: "search", "views") comes hidden: shell.js shows a
+  // [data-ok-if] row when the session has that on.
+  const WHEN = { search: ' data-ok-if="search" hidden', views: ' data-ok-if="views" hidden' };
   const mark = (when) => { if (when !== undefined && !WHEN[when]) throw new Error(`interface guide: no such condition «${when}»`); return WHEN[when] ?? ""; };
   const items = (list) => `<ul class="ok-list is-plain">\n${list.map(([title, text, when]) => `<li class="ok-item"${mark(when)}><div><b class="ok-item-title">${say(title)}</b><p>${say(text)}</p></div></li>`).join("\n")}\n</ul>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", back: "/guias/", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><ol class="ok-crumbs"><li><a href="${PAGES.guias}">${esc(g.title)}</a></li><li aria-current="page">${esc(t.title)}</li></ol>
 <h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${say(t.lede)}</p></div>
 </header>

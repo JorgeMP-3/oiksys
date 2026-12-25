@@ -1,6 +1,6 @@
-import { layout, esc, hostOf, diagramWide, diagramTall, renderMarkdown } from "./render.mjs";
-import { arts } from "./art/index.mjs";
-import { vignettes } from "./vignettes.mjs";
+// «Cómo se conecta todo»: the text of what lives where and the drawing of the map (src/render-frame-connect.mjs puts
+// both in the page).
+import { esc, renderMarkdown } from "./render.mjs";
 import { assertPublicArchitecture } from "./architecture.mjs";
 
 // The normative text is C's document; implementation references belong in the repository.
@@ -14,29 +14,61 @@ export function architectureText(source) {
     const columns = cells(heading);
     if (!cells(separator).every(c => /^:?-+:?$/.test(c)) || rows.some(row => cells(row).length !== columns.length)) throw new Error("Invalid ownership table");
     // On the phone each row is a card: data-label gives the name of its column and the roles keep the table.
-    return `<div class="nx-ownership"><table role="table"><thead><tr role="row">${columns.map(c=>`<th scope="col" role="columnheader">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr role="row">${cells(row).map((c,i)=>i ? `<td role="cell" data-label="${esc(columns[i])}">${esc(c)}</td>` : `<th scope="row" role="rowheader">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return `<div><table role="table"><thead><tr role="row">${columns.map(c=>`<th scope="col" role="columnheader">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr role="row">${cells(row).map((c,i)=>i ? `<td role="cell" data-ok-label="${esc(columns[i])}">${esc(c)}</td>` : `<th scope="row" role="rowheader">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }).join("\n");
 }
 
-// A compact card: what only this page tells (where it is, which data it draws on and how it is connected), with its
-// small illustration. The rest about the app is in its card in Aplicaciones.
-const miniApp = (app) => `<article class="nx-app-mini" id="app-${esc(app.id)}" aria-labelledby="app-${esc(app.id)}-t">
-<div class="nx-app-mini-art"${arts[app.id] ? ` data-art data-art-src="/art/${esc(app.id)}.js"` : ""}>${arts[app.id] ?? vignettes[app.id] ?? ""}</div>
-<h3 id="app-${esc(app.id)}-t"><img src="/brand/apps/${esc(app.id)}.svg" alt="" width="28" height="28">${esc(app.name)}</h3>
-<dl><dt>Dirección pública</dt><dd><a href="${esc(app.public_url)}">${esc(hostOf(app.public_url) || app.public_url)}</a></dd><dt>De qué datos tira</dt><dd>${app.data_sources.map(esc).join(" · ")}</dd><dt>Cómo se conecta</dt><dd>${app.connections.map(esc).join(" · ")}</dd></dl>
-<a class="more" href="/aplicaciones/#app-${esc(app.id)}">Ficha en Aplicaciones</a>
-</article>`;
+function dgNode(x, y, w, h, label, sub, cls = "") {
+  const cx = x + w / 2;
+  return `<g class="ok-dg-node${cls ? ` ${cls}` : ""}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/><text class="ok-dg-label" x="${cx}" y="${y + h / 2 - (sub ? 3 : -5)}">${esc(label)}</text>${sub ? `<text class="ok-dg-sub" x="${cx}" y="${y + h / 2 + 15}">${esc(sub)}</text>` : ""}</g>`;
+}
 
-export function architecturePage({ model, text, apps, site, logo }) {
-  const body = `<section class="nx-page-head"><div class="wrap"><h1>Cómo se conecta todo</h1><p class="lead">${esc(model.intro)}</p><a class="more" href="#que-vive-donde">Qué vive dónde</a></div></section>
-<section class="section soft nx-architecture-section" aria-label="Mapa de {MARCA}"><div class="wrap">
-<figure class="map nx-architecture-map">${diagramWide(model)}${diagramTall(model)}<figcaption>En escritorio, las flechas numeradas se explican en la leyenda; las líneas discontinuas son accesos web. En móvil, las conexiones aparecen bajo cada caja, como enlaces de texto. Pulsa una caja para ver su ficha. Plane gestiona el trabajo de diseño; los módulos conservan sus propios datos y despliegue.</figcaption></figure>
-</div></section>
-<section class="nx-group" aria-labelledby="architecture-apps"><div class="wrap"><header class="nx-group-head"><h2 id="architecture-apps">Las herramientas y sus conexiones</h2></header>
-<div class="nx-app-mini-grid">${model.apps.map(miniApp).join("\n")}</div>
-</div></section>
-<section class="section" aria-labelledby="architecture-components"><div class="wrap"><h2 id="architecture-components">Personas, módulos y fuentes</h2><div class="nx-component-grid">${model.nodes.filter(n=>!n.app).map(node=>`<article class="nx-component" id="${esc(node.target)}" aria-labelledby="${esc(node.target)}-t"><h3 id="${esc(node.target)}-t">${esc(node.name)}</h3><p>${esc(node.what)}</p></article>`).join("")}</div></div></section>
-<section class="section soft" id="que-vive-donde"><div class="wrap nx-architecture-text">${architectureText(text)}</div></section>`;
-  // The compact cards carry their illustration: its styles and what animates it, as in Aplicaciones.
-  return layout({ title:`Cómo se conecta todo · ${site.title}`, body:`<div data-art-runner="/art.js">${body}</div>`, logo, apps, site, active:"conexiones", head:'<link rel="stylesheet" href="/art.css">' });
+function dgEdge(d, id, { both = false, dashed = false } = {}) {
+  return `<path class="ok-dg-edge${dashed ? " ok-dg-dashed" : ""}" d="${d}" marker-end="url(#${id})"${both ? ` marker-start="url(#${id})"` : ""}/>`;
+}
+
+function dgMarker(id) {
+  return `<defs><marker id="${id}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ok-dg-head" d="M0 0L10 5L0 10z"/></marker></defs>`;
+}
+
+/** The map of the installation, drawn: numbered curves, and what each number means in a list under it. */
+export function diagramWide(model) {
+  const nodes=new Map(model.nodes.map(node=>[node.id,node]));
+  const id="architecture-wide",width=1380,positions=new Map();
+  for(const [column,layer] of model.layers.entries()) for(const node of model.nodes.filter(n=>n.layer===layer.id))
+    positions.set(node.id,{node,column,x:[32,320,666,1050][column],y:90+node.row*90,w:[170,210,238,238][column],h:74});
+  const plane=positions.get("plane"),children=[...positions.values()].filter(p=>p.node.parent==="plane");
+  Object.assign(plane,{x:650,y:210,w:270,h:Math.max(...children.map(p=>p.y+p.h))+20-210});
+  const centerY = p => p.node.id==="plane"?p.y+35:p.y+p.h/2;
+  const height=Math.max(...[...positions.values()].map(p=>p.y+p.h+42));
+  const edges=model.edges.map((edge,i)=>{
+    const from=positions.get(edge.from),to=positions.get(edge.to),fy=centerY(from)+(edge.from==="claude"?(edge.to==="correo"?24:edge.to==="clickup"?-24:0):0),ty=centerY(to)+(edge.from==="mac"?24:0),key=`${edge.from}:${edge.to}`;
+    // Keep number badges off crossings; the Chromium test checks every foreign curve.
+    const numberAt={"personas:nexo":.7,"personas:issues":.7,"personas:webs":.8,"personas:vault":.8,"claude:mcp":.8,"mac:mcp":.9,"mcp:plane":.7,"buzon:recepcion":.65,"claude:correo":.7,"claude:clickup":.7,"meta:gateway":.49,"gateway:anuncios":.3,"walcu:crm":.61,"archivo-clickup:tableros":.46};
+    let start,end,c1,c2,t=numberAt[key]??.5;
+    if(from.column===to.column) {
+      const left=from.column===3,x=left?from.x:from.x+from.w,outside=left?x-80:x+90;
+      start=[x,fy];end=[left?to.x:to.x+to.w,ty];c1=[outside,fy];c2=[outside,ty];
+    } else {
+      const right=to.column>from.column,fx=right?from.x+from.w:from.x,tx=right?to.x:to.x+to.w,mx=(fx+tx)/2;
+      start=[fx,fy];end=[tx,ty];c1=[mx,fy];c2=[mx,ty];
+    }
+    // The new connections go around the cards of Plane in the desktop diagram.
+    const bends = { "gateway:anuncios": [[1030,454],[984,1034]], "walcu:crm": [[982,613],[798,1143]], "archivo-clickup:tableros": [[988,171],[1032,1287]] };
+    if (bends[key]) [c1,c2] = bends[key];
+    const point = axis => (1-t)**3*start[axis]+3*(1-t)**2*t*c1[axis]+3*(1-t)*t*t*c2[axis]+t**3*end[axis];
+    const x=point(0),y=point(1),d=`M${start.join(" ")}C${c1.join(" ")} ${c2.join(" ")} ${end.join(" ")}`;
+    return `<g data-architecture-edge="${esc(key)}" data-edge-type="${esc(edge.type)}"><title>${esc(from.node.name)} → ${esc(to.node.name)}: ${esc(edge.label)} (${esc(edge.type)})</title>${dgEdge(d,id,{dashed:edge.type==="web"})}<g class="ok-dg-flow-number"><circle cx="${x}" cy="${y}" r="12"/><text x="${x}" y="${y+4}">${i+1}</text></g></g>`;
+  }).join("");
+  const nodeLink = p => {
+    const {node,x,y,w,h}=p,engine=node.id==="plane";
+    const shape=engine?`<rect class="ok-dg-core" x="${x}" y="${y}" width="${w}" height="${h}" rx="18"/><text class="ok-dg-core-label" x="${x+w/2}" y="${y+30}">${esc(node.name)}</text><text class="ok-dg-sub" x="${x+w/2}" y="${y+51}">${esc(node.sub)}</text>`:dgNode(x,y,w,h,node.name,node.sub,node.id==="nexo"?"ok-dg-center":"");
+    return `<g data-architecture-node="${esc(node.id)}"${node.app?` data-architecture-app="${esc(node.app)}"`:""}><a href="#${esc(node.target)}" aria-label="Ver ${esc(node.name)}">${shape}</a></g>`;
+  };
+  const headings=model.layers.map((layer,i)=>`<text class="ok-dg-core-label ok-dg-start" x="${[32,320,650,1050][i]}" y="35">${esc(layer.name)}</text>`).join("");
+  const legend=`<ol class="ok-dg-legend" aria-label="Conexiones del diagrama">${model.edges.map((edge,i)=>{
+    const from=nodes.get(edge.from),to=nodes.get(edge.to);
+    return `<li><span class="ok-dg-n" aria-hidden="true">${i+1}</span><span><a href="#${esc(from.target)}">${esc(from.name)}</a> → <a href="#${esc(to.target)}">${esc(to.name)}</a><br>${esc(edge.type)} · ${esc(edge.label)}</span></li>`;
+  }).join("")}</ol>`;
+  return `<div class="ok-dg-wide"><svg class="ok-dg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="${id}-title"><title id="${id}-title">Cómo se conecta todo: personas, entradas, Plane-v2 y fuentes externas</title><desc>Los números de las flechas corresponden a la leyenda inferior. Plane gestiona proyectos y encargos de diseño.</desc>${dgMarker(id)}${headings}${edges}<g data-architecture-engine="plane">${nodeLink(plane)}${children.map(nodeLink).join("")}</g>${[...positions.values()].filter(p=>p!==plane&&!p.node.parent).map(nodeLink).join("")}</svg>${legend}</div>`;
 }

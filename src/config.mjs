@@ -13,14 +13,6 @@ import { PuertaAltas } from "./auth-oidc/puerta-altas.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
-// The new frame at /next/ (#946): off, the route does not exist. The switch (#952) makes the canonical addresses
-// lead to it, and only counts with the frame on: any other combination is "off".
-export function frameSettings(env) {
-  for (const name of ["OIKSYS_BFF_NEW_FRAME", "OIKSYS_BFF_FRAME_DEFAULT"]) if (![undefined, "0", "1"].includes(env[name])) throw new Error("Invalid " + name);
-  const newFrame = env.OIKSYS_BFF_NEW_FRAME === "1";
-  return { newFrame, frameDefault: newFrame && env.OIKSYS_BFF_FRAME_DEFAULT === "1" };
-}
-
 export async function privateFile(path) {
   if (!path) throw new Error("Falta archivo externo requerido");
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -175,7 +167,6 @@ export async function loadConfig(env = process.env) {
   const planeAutolink = env.OIKSYS_BFF_PLANE_AUTOLINK === "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_BUSCADOR)) throw new Error("Invalid OIKSYS_BFF_BUSCADOR");
   const buscador = env.OIKSYS_BFF_BUSCADOR !== "0";
-  const { newFrame, frameDefault } = frameSettings(env);
   // Person-defined views (oiksys-views.v1, #981). Off: /api/views/v1 does not exist and the frame uses its built-in view.
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_VIEWS)) throw new Error("Invalid OIKSYS_BFF_VIEWS");
   const views = env.OIKSYS_BFF_VIEWS !== "0";
@@ -230,7 +221,7 @@ export async function loadConfig(env = process.env) {
   const herramientas = loadHerramientasConfig(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('OIKSYS_BFF_TOKEN_PERSONAL inválido');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, newFrame, frameDefault, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
+  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.NEXO_SLOT ?? null, version: env.NEXO_VERSION ?? null,
     dist: env.NEXO_DIST_DIR ?? fileURLToPath(new URL("../dist/", import.meta.url)),
     matrix: MATRIX };

@@ -1,7 +1,6 @@
-/* Shell of the app, contract v1: the side bar and the grid «bar | content». The shell, the pages of the team and the
-   modules use it (docs/contracts/oiksys-shell-v1.md). Desktop: 248 px, folds to 68. Tablet (721–1100): only icons.
-   Phone: bar above and drawer. Visual system «Marca» (#150): tokens --ox-* and components .ox-*, in light and dark.
-   Yellow only marks three things: the main action, what is active and the main figure. */
+/* The shell for the pages of the modules, contract v1 (docs/contracts/oiksys-shell-v1.md): the grid «rail | content»,
+   tokens --ox-* and components .ox-*, in light and dark. The rail itself is the frame's (oiksys-frame.v1, «The
+   bridge»), and so is the palette: the build puts the frame's tokens after these (src/frame-first-paint.mjs). */
 
 /* ───────── Tokens · light ───────── They go on body.ox, which every page with the shell has, and so they win over
    those of styles.css and nexo-theme.css. The old names (--bg, --surface, --ink…) point to the new ones: what already
@@ -147,209 +146,26 @@ body.ox {
   --shell-muted: var(--ox-fg-3); --shell-fg: var(--ox-fg); --shell-warm: var(--ox-bg-w); --shell-cool: var(--ox-bg-c);
   color-scheme: dark;
 }
-/* The background that each person chose in their profile: neutral (that of Marca), warm or cold. */
-:root[data-background="warm"] body.ox { --ox-bg: var(--ox-bg-w); }
-:root[data-background="cool"] body.ox { --ox-bg: var(--ox-bg-c); }
 
-.ox-app.ox-app { display: grid; grid-template-columns: var(--ox-rail, 248px) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
-:root[data-rail="mini"] { --ox-rail: 68px; }
+/* The rail arrives after the first paint (shell.js), so its place is kept: nothing moves when it does. The three
+   measures are the frame's, as literals because its stylesheet is not loaded yet: 15.25rem is --ok-rail-w (tokens.css),
+   3.5rem the height of .ok-top and 60rem the width where the rail becomes a drawer (frame.css); a test keeps them equal. */
+.ox-app.ox-app { display: grid; grid-template-columns: var(--ox-rail, 15.25rem) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
 .ox-main { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; min-height: 100dvh; }
 .ox-main > main { flex: 1 0 auto; }
-
-.ox-rail { grid-column: 1; grid-row: 1; position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; padding: 14px 12px 12px max(12px, env(safe-area-inset-left, 0px)); background: var(--bg-soft); border-right: 1px solid var(--line); overflow: hidden; }
-/* The HTML may arrive in pieces: the next sibling confirms that the bar is complete. */
-.ox-rail:not(:has(+ .ox-main)) { visibility: hidden; }
-.ox-rail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 6px 10px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
-.ox-brand { display: block; overflow: hidden; color: var(--ink); text-decoration: none; }
-.ox-brand svg { display: block; width: 148px; height: auto; max-height: 40px; }
-.ox-rail .ox-menu { display: none; }
-.ox-mobile-profile { display: none; }
-.ox-here { display: none; }
-.ox-panel { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
-/* Only the sections scroll if there is not enough height: Portal and the account do not move when the role is known. */
-.ox-sections { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: thin; margin-right: -6px; padding-right: 6px; }
-
-.ox-rail .ox-search { display: flex; flex: none; align-items: center; gap: 10px; width: 100%; height: 36px; margin: 0 0 4px; padding: 0 10px; border-radius: 8px; justify-content: flex-start; }
-.ox-rail .ox-search span { display: inline; flex: 1; text-align: left; }
-.ox-rail .ox-search kbd { display: inline; color: var(--muted); }
-/* #494: the group, in small capitals like the section labels; the links, 32 px high (the height of the controls) and 1
-   px apart: the bar reads as a list, not as loose buttons. */
-.ox-grp { margin: 0; padding: 14px 10px 5px; color: var(--muted); font-size: var(--ox-t-caps); font-weight: var(--ox-w-semibold); line-height: 1.4; letter-spacing: var(--ox-ls-caps); text-transform: uppercase; white-space: nowrap; }
-.ox-rail .ox-search + .ox-sections .ox-grp:first-child { padding-top: 8px; }
-.ox-rail nav { display: grid; gap: 1px; }
-/* With no section visible (the role is not known yet), the block is not painted; then it appears at once. */
-.ox-sections:not(:has(a[data-section]:not([hidden]))) { display: none; }
-.ox-sections nav:not(:has(a:not([hidden]))), .ox-sections .ox-grp:has(+ nav:not(:has(a:not([hidden])))) { display: none; }
-.ox-rail nav a { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--ox-h); padding: 0 10px; border-radius: var(--ox-r-m); color: var(--text); font-size: var(--ox-t-b); letter-spacing: -0.003em; text-decoration: none; white-space: nowrap; transition: background-color 0.15s, color 0.15s; }
-.ox-rail nav a .ox-ic { width: 18px; height: 18px; }
-.ox-rail nav a[hidden] { display: none; }
-.ox-rail nav a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ox-rail nav a small { flex: none; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); font-size: 0.66rem; line-height: 18px; }
-.ox-rail nav a:hover { background: var(--yellow-10); color: var(--ink); }
-.ox-rail nav a[aria-current] { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
-.ox-rail nav a[aria-current]::before { content: ""; position: absolute; left: -12px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--yellow); }
-.ox-rail nav a[data-down] small { border-color: transparent; background: var(--yellow-20); color: var(--ink); }
-.ox-ic { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ox-rail :focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
-
-/* Portal and the account go below: what appears above when the role is known does not move them. */
-.ox-portal { flex: none; margin-top: auto; padding-top: 8px; }
-.ox-foot { flex: none; display: grid; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); background: var(--bg-soft); }
-.ox-rail .ox-me { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px; }
-.ox-rail .ox-who { display: grid; min-width: 0; line-height: 1.3; }
-.ox-rail .ox-who b { font-size: var(--ox-t-m); font-weight: var(--ox-w-semibold); }
-.ox-rail .ox-who small { font-size: var(--ox-t-s); }
-.ox-rail .ox-who :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ox-rail .ox-avatar, .ox-rail .ox-av { width: 28px; height: 28px; font-size: var(--ox-t-s); font-weight: var(--ox-w-semibold); }
-/* Two fixed and reserved lines (#420): above «Mi perfil» (the button of the shell or, outside it, the link to /#perfil;
-   never both) and below «Salir» or «Entrar». Appearing with the session or the profile moves nothing. */
-.ox-row { display: flex; align-items: center; gap: 8px; }
-/* #494: «Mi perfil» and «Salir» are two rows of 28 px with their icon, like the links of the bar. */
-.ox-actions { display: grid; flex: 1; grid-template-rows: 28px 28px; row-gap: 2px; align-content: center; justify-items: stretch; min-width: 0; padding: 0; font-size: var(--ox-t-m); }
-/* With .ox-rail before it: nexo-ui.css removes the padding of .shell-logout and put «Salir» out of line. The icon,
-   level with those of the bar. */
-.ox-rail .ox-actions > * { grid-column: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: var(--ox-r-s); background: none; color: inherit; line-height: 1; text-align: left; text-decoration: none; cursor: pointer; }
-.ox-actions > [hidden] { display: none; }
-.ox-actions span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ox-actions > :is([data-profile-open], [data-profile-link]) { grid-row: 1; }
-.ox-actions > :is([data-logout], [data-login]) { grid-row: 2; }
-.ox-actions .ox-ic { width: 16px; height: 16px; }
-.ox-actions > :hover { background: var(--yellow-10); color: var(--ink); }
-.ox-tools { display: flex; align-items: center; gap: 4px; padding: 0 2px; }
-.ox-rail .ox-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: var(--ox-r-m); background: var(--surface); color: var(--muted); cursor: pointer; }
-.ox-rail .ox-tool:hover { color: var(--ink); border-color: var(--line-strong); }
-.ox-tool svg { width: 16px; height: 16px; }
-.ox-collapse { margin-left: auto; }
-:root[data-rail="mini"] .ox-collapse svg { transform: rotate(180deg); }
-
-/* Folded: only icons, with the name in the title. The logo is cut to its symbol. Only from 721 px: on the phone the bar
-   is the drawer, and what was folded on the desktop does not affect it (#442). */
-@media (min-width: 721px) {
-  :root[data-rail="mini"] :is(.ox-grp, .ox-rail nav a span, .ox-rail nav a small, .ox-rail .ox-who, .ox-rail .ox-search span, .ox-rail .ox-search kbd) { display: none; }
-  :root[data-rail="mini"] .ox-rail nav a, :root[data-rail="mini"] .ox-rail .ox-search { justify-content: center; padding-inline: 0; }
-  :root[data-rail="mini"] .ox-rail nav + .ox-grp, :root[data-rail="mini"] .ox-portal { border-top: 1px solid var(--line); }
-  :root[data-rail="mini"] .ox-rail-top { justify-content: center; padding-inline: 0; }
-  :root[data-rail="mini"] .ox-brand { width: 40px; }
-  :root[data-rail="mini"] .ox-rail .ox-me { justify-content: center; padding: 0; }
-  :root[data-rail="mini"] :is(.ox-row, .ox-tools) { flex-direction: column; }
-  :root[data-rail="mini"] .ox-collapse { margin: 0; }
-  /* «Mi perfil», «Salir» and «Entrar», as icons with their name for the screen reader and in the title. */
-  /* Two fixed places, as in the whole bar: «Mi perfil» above and «Salir»/«Entrar» below; appearing moves nothing. */
-  :root[data-rail="mini"] .ox-actions { flex: none; grid-template-rows: 32px 32px; row-gap: 6px; justify-items: center; padding: 0; }
-  :root[data-rail="mini"] .ox-actions > :not([hidden]) { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 1px solid var(--ox-side-line); border-radius: 8px; background: var(--ox-side-raised); color: var(--ox-side-fg-3); text-decoration: none; }
-  :root[data-rail="mini"] .ox-actions .ox-ic { display: block; width: 16px; height: 16px; }
-  :root[data-rail="mini"] .ox-actions span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
-
-@media (min-width: 721px) and (max-width: 1100px) {
-  .ox-app.ox-app { --ox-rail: 68px; }
-  :is(.ox-grp, .ox-rail nav a span, .ox-rail nav a small, .ox-rail .ox-who, .ox-rail .ox-search span, .ox-rail .ox-search kbd, .ox-collapse) { display: none; }
-  .ox-actions { flex: none; grid-template-rows: 32px 32px; row-gap: 6px; justify-items: center; padding: 0; }
-  .ox-actions > :not([hidden]) { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 1px solid var(--ox-side-line); border-radius: 8px; background: var(--ox-side-raised); color: var(--ox-side-fg-3); text-decoration: none; }
-  .ox-actions .ox-ic { display: block; width: 16px; height: 16px; }
-  .ox-actions span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .ox-rail nav a, .ox-rail .ox-search { justify-content: center; padding-inline: 0; }
-  .ox-portal { border-top: 1px solid var(--line); }
-  .ox-rail-top { justify-content: center; padding-inline: 0; }
-  .ox-brand { width: 40px; }
-  .ox-rail .ox-me { justify-content: center; padding: 0; }
-  .ox-row, .ox-tools { flex-direction: column; }
-}
-
-/* Phone: the bar stays above with the logo and «Menú»; the rest, in a full-screen drawer. */
-@media (max-width: 720px) {
+@media (max-width: 60rem) {
   .ox-app.ox-app { display: block; }
   .ox-main { min-height: 0; }
-  .ox-rail { height: auto; padding: max(8px, env(safe-area-inset-top, 0px)) 16px 8px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
-  .ox-rail-top { min-height: 44px; margin: 0; padding: 0; border: 0; }
-  .ox-brand svg { width: 124px; }
-  /* The active section, in view with the drawer closed (#442): between the logo and «Menú», with the mark of what is
-     active. */
-  .ox-here { display: block; flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--ink); font-size: 0.875rem; font-weight: 500; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-  .ox-here:not(:empty)::before { content: ""; display: inline-block; width: 3px; height: 16px; margin-right: 8px; border-radius: 3px; vertical-align: -3px; background: var(--yellow); }
-  .ox-here:empty { visibility: hidden; }
-  .ox-rail .ox-menu { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.875rem; cursor: pointer; }
-  .ox-rail .ox-menu[aria-expanded="true"] { border-color: var(--yellow); background: var(--yellow-10); }
-  .ox-menu svg { width: 18px; height: 18px; }
-  .ox-rail .ox-mobile-profile { display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 10px; border: 1px solid var(--ox-side-line-strong); border-radius: 999px; background: var(--ox-side-raised); color: var(--ox-side-fg); text-decoration: none; font-size: 0.875rem; white-space: nowrap; }
-  .ox-mobile-profile svg { width: 18px; height: 18px; }
-  .ox-panel { display: none; position: absolute; top: 100%; left: 0; right: 0; height: calc(100dvh - 61px); padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--bg-soft); border-top: 1px solid var(--line); overflow: hidden auto; }
-  .ox-sections { flex: none; overflow: visible; margin: 0; padding: 0; }
-  [data-chrome][data-menu-open] .ox-panel { display: flex; }
-  :root:has([data-chrome][data-menu-open]) body { overflow: hidden; }
-  .ox-rail nav a { min-height: 44px; font-size: 0.95rem; }
-  .ox-actions { grid-template-rows: 40px 40px; }
-  .ox-rail .ox-actions > * { height: 40px; }
-  .ox-rail nav a[aria-current]::before { left: -16px; }
-  .ox-rail .ox-who { display: grid; }
-  .ox-collapse { display: none; }
+  .ox-app:not([data-ok-bridge], [data-shell-error])::before { content: ""; display: block; height: 3.5rem; }
 }
-/* In a module the bar arrives after painting: its height is reserved so that the content does not jump. */
-@media (max-width: 720px) { .ox-app:not(:has(> .ox-rail))::before { content: ""; display: block; height: 60px; border-bottom: 1px solid var(--line); background: var(--bg-soft); } }
-/* The new frame's rail is coming to this page (pre.js: data-ok-frame, oiksys-frame.v1 «The bridge»): its place is
-   kept from the first paint, so nothing moves when /_frame/v1/bridge.all.css arrives. The three measures are the
-   frame's, as literals because its tokens are not loaded yet: 15.25rem is --ok-rail-w (tokens.css), 3.5rem the
-   height of .ok-top and 60rem the width where the rail becomes a drawer (frame.css); a test keeps them equal.
-   Only while the page has no v1 rail: shell.js removes the attribute before it paints one. */
-:root[data-ok-frame="next"] .ox-app.ox-app:not(:has(> .ox-rail)) { --ox-rail: 15.25rem; }
-@media (max-width: 60rem) {
-  :root[data-ok-frame="next"] .ox-app.ox-app:not(:has(> .ox-rail)) { display: block; }
-  :root[data-ok-frame="next"] .ox-app:not(:has(> .ox-rail)) > .ox-main { min-height: 0; }
-  :root[data-ok-frame="next"] .ox-app:not(:has(> .ox-rail), [data-ok-bridge])::before { content: ""; display: block; height: 3.5rem; border: 0; background: none; }
-}
-/* With no JavaScript there is no drawer: the links are always seen. */
-@media (max-width: 720px) { :root:not([data-nexo-js]) .ox-panel { display: flex; position: static; height: auto; border: 0; padding: 8px 0 0; } }
+/* The rail could not be put: the way to Inicio that shell.js leaves in its place. */
+.ox-app[data-shell-error] > a { justify-self: start; padding: 16px; color: var(--ox-fg); }
 
-/* «No disponible»: the page served by the proxy when a module does not answer. */
+/* A module that is not available, said by the module itself. */
 .ox-down { max-width: 640px; margin: 0 auto; padding: clamp(40px, 8vw, 96px) clamp(16px, 4vw, 40px); }
-/* Illustration of the brand: only in welcome, empty states and «no disponible». 120 px high, with no frame. */
 .ox-down h1 { margin: 0 0 10px; font-size: clamp(1.6rem, 3vw, 2.1rem); letter-spacing: -0.02em; }
 .ox-down p { margin: 0 0 12px; color: var(--muted); }
 .ox-down-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
-
-/* ───────── The bar «Marca»: charcoal in light and in dark, at every width ───────── On the phone (#494) the bar above
-   and the drawer are the same dark bar; what is only for the phone goes just below. */
-@media all {
-  .ox-rail { background: var(--ox-side-bg); border-right-color: var(--ox-side-edge); color: var(--ox-side-fg); }
-  .ox-rail-top { border-bottom-color: var(--ox-side-line); }
-  .ox-rail .ox-brand { color: var(--ox-side-fg); }
-  .ox-rail .ox-search { border: 1px solid var(--ox-side-line); background: var(--ox-side-field); color: var(--ox-side-fg-3); }
-  .ox-rail .ox-search:hover { border-color: var(--ox-side-line-strong); color: var(--ox-side-fg); }
-  .ox-rail .ox-search kbd { padding: 2px 6px; border: 1px solid var(--ox-side-line-strong); border-radius: 5px; background: transparent; color: var(--ox-side-fg-3); font: 500 var(--ox-t-xs)/1 var(--ox-font); }
-  .ox-grp { color: var(--ox-side-fg-3); }
-  .ox-rail nav a { color: var(--ox-side-fg-2); }
-  .ox-rail nav a:hover { background: var(--ox-side-hover); color: var(--ox-side-fg); }
-  .ox-rail nav a[aria-current] { background: rgb(251 190 10 / 0.13); color: #ffffff; font-weight: var(--ox-w-medium); box-shadow: none; }
-  .ox-rail nav a:not([aria-current]) .ox-ic { color: var(--ox-side-fg-3); }
-  .ox-rail nav a:not([aria-current]):hover .ox-ic { color: var(--ox-side-fg-2); }
-  .ox-rail nav a[aria-current] .ox-ic { color: var(--ox-accent); }
-  .ox-rail nav a small { border-color: var(--ox-side-line); color: var(--ox-side-fg-3); }
-  /* «No disponible» is a warning, not an accent: it goes in soft red, not in yellow. */
-  .ox-rail nav a[data-down] small { background: rgb(255 123 134 / 0.16); color: #ffb3b9; }
-  .ox-foot { border-top-color: var(--ox-side-line); background: var(--ox-side-bg); }
-  .ox-rail .ox-av { background: var(--ox-side-hover); color: var(--ox-side-fg); }
-  .ox-rail .ox-who b { color: var(--ox-side-fg); }
-  .ox-rail .ox-who small { color: var(--ox-side-fg-3); }
-  .ox-rail .nx-link-btn { font-size: var(--ox-t-m); font-weight: var(--ox-w-regular); color: var(--ox-side-fg-2); text-decoration: none; }
-  .ox-rail .nx-link-btn .ox-ic { color: var(--ox-side-fg-3); }
-  .ox-rail .nx-link-btn:hover { background: var(--ox-side-hover); color: var(--ox-side-fg); }
-  .ox-rail .ox-tool { border-color: var(--ox-side-line); background: var(--ox-side-raised); color: var(--ox-side-fg-3); }
-  .ox-rail .ox-tool:hover { border-color: var(--ox-side-line-strong); color: var(--ox-side-fg); }
-  .ox-rail :focus-visible { outline-color: var(--ox-accent); box-shadow: 0 0 0 5px rgb(251 190 10 / 0.25); }
-  :root[data-rail="mini"] .ox-rail nav + .ox-grp, :root[data-rail="mini"] .ox-portal { border-top-color: var(--ox-side-line); }
-}
-@media (max-width: 720px) {
-  .ox-rail { border-bottom-color: var(--ox-side-edge); }
-  .ox-rail .ox-here { color: var(--ox-side-fg); }
-  .ox-rail .ox-menu { border-color: var(--ox-side-line-strong); background: var(--ox-side-raised); color: var(--ox-side-fg); }
-  .ox-rail .ox-menu[aria-expanded="true"] { border-color: var(--ox-accent); background: rgb(251 190 10 / 0.13); }
-  .ox-panel { border-top-color: var(--ox-side-line); background: var(--ox-side-bg); }
-  /* The strip that takes the place of the bar while it arrives (pages with no .ox-rail in the HTML): already dark. */
-  .ox-app:not(:has(> .ox-rail))::before { border-bottom-color: var(--ox-side-edge); background: var(--ox-side-bg); }
-  /* Folding does not exist in the drawer: .ox-rail .ox-tool (display: grid) won over .ox-collapse { display: none }. */
-  .ox-rail .ox-collapse { display: none; }
-}
-@media (min-width: 721px) and (max-width: 1100px) { .ox-portal { border-top-color: var(--ox-side-line); } }
 
 /* ───────── Components ───────── For the shell and the modules. Measured in px on purpose: the system does not depend
    on the type size of the <body> of each page. */
@@ -434,9 +250,8 @@ body.ox select:not(:where([multiple], [size], .ox-sel > *, .ads-bar label > *, .
 body.ox select:not(:where([multiple], [size], .ox-sel > *, .ads-bar label > *, .shell-piece-filters label > *, .editor-fila > *)):disabled { opacity: 0.55; cursor: default; }
 body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 
-/* Tabs (#420): a row with the chosen one underlined in ink. If they do not fit, they scroll, and a gradient at the edge
-   says that there is more (chrome.js puts data-more-start / data-more-end). It works with links (aria-current) and with
-   buttons of role="tab" (aria-selected). */
+/* Tabs: a row with the chosen one underlined in ink; if they do not fit, they scroll. It works with links
+   (aria-current) and with buttons of role="tab" (aria-selected). */
 .ox-tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; border-bottom: 1px solid var(--ox-line); }
 .ox-tabs .ox-tab { display: inline-flex; flex: none; align-items: center; gap: 7px; height: 36px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ox-fg-3); font: 500 var(--ox-t-m)/1 var(--ox-font); white-space: nowrap; text-decoration: none; cursor: pointer; }
 .ox-tabs .ox-tab:hover { background: none; color: var(--ox-fg); }
@@ -444,9 +259,6 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 @media screen and (pointer: coarse) { .ox-tabs .ox-tab { height: 44px; min-width: 44px; justify-content: center; } }
 .ox-tabs .ox-tab:is([aria-current], [aria-current="page"], [aria-selected="true"]) { border-bottom-color: var(--ox-fg); color: var(--ox-fg); font-weight: 600; }
 .ox-tabs .ox-tab:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: -2px; }
-.ox-tabs[data-more-end] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
-.ox-tabs[data-more-start] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent); }
-.ox-tabs[data-more-start][data-more-end] { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 
 /* Card: the block of everything. The line draws it; the shadow hardly separates it from the background. */
 .ox-card { min-width: 0; padding: var(--ox-pad-card); border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); box-shadow: var(--ox-sh-1); }
@@ -589,11 +401,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
   /* A figure that counts (/movimiento.js): the real text, transparent, takes its place; on top, what counts. */
   .is-contando { position: relative; -webkit-text-fill-color: transparent; }
   .is-contando::after { content: attr(data-cuenta) / ""; position: absolute; top: 0; left: 0; white-space: nowrap; -webkit-text-fill-color: currentcolor; }
-  /* Between pages of the same site (the shell, those of the team and the modules), a short fade; the side bar does not
-     fade, it stays. */
+  /* Between pages of the same site (the portal and the modules), a short fade. */
   @view-transition { navigation: auto; }
-  .ox-rail { view-transition-name: ox-rail; }
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
-  ::view-transition-group(ox-rail), ::view-transition-new(ox-rail) { animation: none; }
-  ::view-transition-old(ox-rail) { display: none; }
 }

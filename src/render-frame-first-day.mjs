@@ -9,7 +9,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { guideMenu } from "./render-frame-menu.mjs";
 import { menuAreas, planeArea, sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
 import { INTERFACE_GUIDE } from "./frame-entry.mjs";
-import { WRITTEN_GUIDES } from "./pages.mjs";
+import { WRITTEN_GUIDES } from "./guides.mjs";
 import { frameDocument, installation } from "./render-frame.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -60,7 +60,7 @@ export function firstDayGuidePage({ site, lockup, matrix }) {
   const link = ([before, name, after], href) => `${say(before)}<a class="ok-link" href="${esc(href)}">${say(name)}</a>${say(after)}`;
   const section = (id, title, body) => `<section class="ok-section" aria-labelledby="ok-s-${id}">\n<h2 class="ok-h2" id="ok-s-${id}">${say(title)}</h2>\n${body}\n</section>`;
   const guides = T.guides;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", back: "/guias/", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><ol class="ok-crumbs"><li><a href="${PAGES.guias}">${esc(guides.title)}</a></li><li aria-current="page">${esc(t.title)}</li></ol>
 <h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${say(t.lede)}</p></div>
 </header>

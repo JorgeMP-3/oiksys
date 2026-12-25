@@ -1,7 +1,5 @@
-/* OikSys frame v1 · the new rail beside a page that still links the v1 shell (bridge.js). Loaded only on that
-   page, after /_shell/v1/shell.css: it gives the new rail the column of the v1 rail and nothing else. */
-.ox-app.ox-app[data-ok-bridge] { --ox-rail: var(--ok-rail-w); }
-.ox-app.ox-app[data-ok-bridge]::before { content: none; }
+/* OikSys frame v1 · the rail beside the content of a module that links the shell of the modules (bridge.js). Loaded only
+   on that page, after /_shell/v1/shell.css, which keeps the place of the rail. */
 .ok.ok-bridge { grid-column: 1; grid-row: 1; min-width: 0; }
 .ok.ok-bridge .ok-top { display: none; }
 /* With search on (its box is not hidden) the bar shows on a wide screen too: above the module's content, which
@@ -15,20 +13,13 @@
 
 /* Below the drawer's breakpoint of the frame the rail is a drawer and the bar with its button is all that shows. */
 @media (max-width: 60rem) {
-  .ox-app.ox-app[data-ok-bridge] { display: block; }
   .ok.ok-bridge .ok-top { display: flex; padding: 0 var(--ok-sp-2); }
   /* The bar stays at the top while the module scrolls, so the menu is always at hand; above the module's content
      and with the drawer and its scrim (z-index 40 and 39 in frame.css) inside it. */
   .ok.ok-bridge { position: sticky; top: 0; z-index: 40; }
-  /* The v1 shell keeps the content one screen tall down to 720 px, for a rail beside it. Under the bar that is
-     one bar too many: a short page would scroll by the height of the bar. */
-  .ox-app.ox-app[data-ok-bridge] > .ox-main { min-height: 0; }
 }
 
-/* The module's content has the frame's palette and type from its first paint: the mapping of the v1 properties is
-   in /_shell/v1/shell.css, keyed on <html data-ok-frame="next"> (src/frame-first-paint.css). */
-
-/* On paper the module's page is the document: the new rail and its bar do not print (frame.css, «Print»). */
+/* On paper the module's page is the document: the rail and its bar do not print (frame.css, «Print»). */
 @media print {
   .ok.ok-bridge { display: none; }
 }

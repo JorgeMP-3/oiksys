@@ -16,7 +16,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { join, extname, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SessionStore, equalSecret, randomToken, safeNext } from "./session-store.mjs";
-import { frameRoute, frameDefaultLocation } from "./frame-entry.mjs";
+import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
 import { SettingsStore } from "./ajustes.mjs";
 import { Invitations, InvitationError } from "./invitaciones.mjs";
@@ -695,10 +695,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   }
   async function staticFile(req, res, path, team = false) {
     const root = await realpath(await distRoot());
-    // By default (#952): every v1 page that loads pre.js leaves the browser marked for the new frame, so a module
-    // opened first from a bookmark already wears it. The build writes the variant; without it, pre.js as always.
-    if (path === "/_shell/v1/pre.js" && config.newFrame === true && config.frameDefault === true
-      && await stat(resolve(root, "./_shell/v1/pre.default.js")).then(found => found.isFile(), () => false)) path = "/_shell/v1/pre.default.js";
     let file = resolve(root, "." + path);
     if (file !== root && !file.startsWith(root + sep)) return res.writeHead(404).end();
     try {
@@ -782,10 +778,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     // parses it. Every handler below may then build its URL from req.url.
     try { new URL(req.url ?? "", "http://localhost"); }
     catch { return res.writeHead(400, { "cache-control": "private, no-store" }).end(); }
-    if (req.method === "HEAD" && req.url.length <= 8192 && req.url.split("?", 1)[0] === "/next/" && portalHost(requestHost(req))) {
-      portalHeaders(res);
-      return res.writeHead(config.newFrame === true ? 200 : 404, { "content-type": MIME[".html"], "cache-control": "no-store" }).end();
-    }
     const target = req.method === "GET" && /^\/(?:auth\/session|roles\.json|api\/profile|api\/herramientas\/v1|api\/sections\/(?:notices|notifications|inbox|plan|planner|studio|paid|results)|api\/bff\/v1\/buscar|api\/webs(?:\/[^/?]+(?:\/versions\/[^/?]+)?)?)(?:\?|$)/.test(req.url ?? "");
     const timing = target ? { start: performance.now(), entries: [] } : null;
     if (timing) {
@@ -1125,8 +1117,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         }
         if (path === "/auth/session" && req.method === "GET") return json(res, 200, { authenticated: true, user: identity, workspace: { slug: config.workspace }, csrf_token: session.csrf, client_access: clientAccess,
           plane_connected: session.tokens.provider !== OIDC && session.tokens.provider !== "emergency", plane_connectable: Boolean(identities) && !await connectRefusal(session),
-          // The frame hides its «back to the usual one» link on this signal: with the switch on, that link only redirects back.
-          ...(config.newFrame === true && config.frameDefault === true && !identity.is_guest ? { frame_default: true } : {}),
           // The frame shows its search box on this signal: present only while the search route is on and open to this person.
           ...(config.buscador && !identity.is_guest ? { search: true } : {}),
           // And its person's view (oiksys-views.v1) on this one: only while Views are on and for the team.
@@ -1644,9 +1634,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "no-store");
           return json(res, 200, { schema_version: "oiksys-herramientas.acceso.v1", id: activa.manifiesto.id, nombre: activa.manifiesto.nombre, version: activa.manifiesto.version });
         }
-        const section = path.match(/^\/api\/sections\/(results|studio|studio-orientation|studio-ai|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];
+        const section = path.match(/^\/api\/sections\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];
         if (section && req.method === "GET") {
-          if (!see(HOME.includes(section) ? "home" : ["studio-orientation", "studio-ai"].includes(section) ? "studio" : section === "planner" ? "plan" : section)) throw new OAuthError(403, "section_forbidden");
+          if (!see(HOME.includes(section) ? "home" : section === "planner" ? "plan" : section)) throw new OAuthError(403, "section_forbidden");
           if ([OIDC, "emergency"].includes(session.tokens.provider)) {
             if (identity.is_guest) throw new OAuthError(403, "section_forbidden");
             return json(res, 409, { error: { code: "plane_link_required", ...(identities && session.tokens.provider === OIDC && session.planeConnectable === true ? { connect: "/auth/plane/connect" } : {}) } });
@@ -1681,19 +1671,17 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
-      // The new frame (#946), off by default: /next/ is the entry page without a session and the frame with one.
-      const frame = frameRoute(clean, { enabled: config.newFrame === true, live, search: url.search });
+      // /next/ is the entry page without a session and Inicio with one.
+      const frame = frameRoute(clean, { live, search: url.search });
       if (frame?.status) return await notFound(req, res);
       if (frame?.location) return res.writeHead(302, { location: frame.location }).end();
       if (frame && !frame.session) return await staticFile(req, res, frame.file);
-      // The switch (#952), off by default: the canonical addresses of the ported pages lead to the new frame.
-      // Decided on the request target as it was written, before decoding and normalising: «/x/../noticias/» or
+      // The usual addresses of the pages, which people keep in bookmarks, lead to them. Decided on the request target as it was written, before decoding and normalising: «/x/../noticias/» or
       // «/noticias%2f» are not addresses of the table and go on as before.
       const written = (req.url ?? "").split("?", 1)[0];
-      const switched = frame || written !== clean ? null : frameDefaultLocation(written, { enabled: config.newFrame === true && config.frameDefault === true, search: url.search });
-      if (switched) return res.writeHead(302, { location: switched, "cache-control": "no-store" }).end();
+      const usual = home ? FRAME_ROOT + url.search : frame || written !== clean ? null : usualLocation(written, url.search);
+      if (usual) return res.writeHead(302, { location: usual, "cache-control": "no-store" }).end();
       if (!live) {
-        if (home) return await staticFile(req, res, "/index.html");
         // The internal paths of the BFF are not pages: without their configuration, they still do not exist.
         if (clean.startsWith("/internal/")) return res.writeHead(404).end("No encontrado");
         if (portalPage) {
@@ -1722,9 +1710,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (!session.user.is_guest && /^\/next\/webs(?:\/index\.html|\/)?$/.test(clean) && !roles.canSee(session.user, "webs"))
           return res.writeHead(403).end();
         const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];
-        if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, config.newFrame === true && config.frameDefault === true ? "/next/invitado/" : "/tu-proyecto/");
+        if (session.user.is_guest) return await staticFile(req, res, Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "") ? `/next/invitado/sin-acceso/${deniedModule}/` : "/next/invitado/");
       }
-      return await staticFile(req, res, home ? "/shell/" : clean, TEAM_DATA.test(clean));
+      return await staticFile(req, res, clean, TEAM_DATA.test(clean));
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
