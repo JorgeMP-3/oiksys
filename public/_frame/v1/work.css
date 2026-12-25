@@ -8,6 +8,9 @@
   --ok-soft: color-mix(in srgb, var(--ok-bg) 78%, var(--ok-surface));
   --ok-hair: color-mix(in srgb, var(--ok-line) 70%, var(--ok-surface));
   --ok-band: 3.5rem; --ok-views-h: 2.8125rem; --ok-bar-h: 0px; --ok-gutter: 1.5rem;
+  /* With letters so large that less than 20rem fit across, the band goes up with the page and only the tabs stay:
+     --ok-head is what is left of the band at the top. A phone on its side does the same (below). */
+  --ok-away: min(0px, (100vw - 20rem) * 100); --ok-head: max(0px, var(--ok-band) + var(--ok-away));
   --ok-strong: 650; --ok-title-size: var(--ok-t-title); --ok-title-font: var(--ok-font); --ok-title-weight: 650; --ok-title-stretch: 100%; --ok-title-tracking: -0.012em;
   --ok-figure-font: var(--ok-font);
   background: var(--ok-bg); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; word-spacing: 0.04em;
@@ -27,13 +30,13 @@
 .ok-stage { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .ok-app-root { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
-.ok-crown { display: flex; align-items: center; justify-content: space-between; height: calc(3.25rem + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 0.75rem 0 1rem; background: var(--ok-bg); }
+.ok-crown { display: flex; align-items: center; justify-content: space-between; min-height: calc(3.25rem + env(safe-area-inset-top)); padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.25rem 1rem; background: var(--ok-bg); }
 .ok-work .ok-brand { min-width: 0; padding: 0; }
 .ok-work .ok-brandset { font-size: 0.9375rem; gap: 0 0.5625rem; }
 .ok-work .is-beside > .ok-brand-mark { width: 1.875rem; height: 1.875rem; }
 .ok-work .ok-brand-company { font-size: var(--ok-t-caption); line-height: 1.2; color: var(--ok-fg-3); }
 
-.ok-band { position: sticky; z-index: 12; top: 0; display: flex; align-items: center; gap: 0.5rem; height: var(--ok-band); padding: 0 var(--ok-gutter); background: var(--ok-surface); }
+.ok-band { position: sticky; z-index: 12; top: var(--ok-away); container: ok-band / inline-size; display: flex; align-items: center; gap: 0.5rem; min-height: var(--ok-band); padding: 0 var(--ok-gutter); background: var(--ok-surface); }
 .ok-band-title { overflow: hidden; color: var(--ok-fg); font: var(--ok-title-weight) var(--ok-title-size) / 1.2 var(--ok-title-font); font-stretch: var(--ok-title-stretch); letter-spacing: var(--ok-title-tracking); text-overflow: ellipsis; white-space: nowrap; }
 .ok-band-count { color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1 var(--ok-figure-font); font-variant-numeric: tabular-nums; }
 .ok-band-end { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
@@ -50,13 +53,19 @@
 .ok-work .ok-btn.is-primary { font-weight: var(--ok-strong); }
 .ok-work .ok-btn:active { transform: none; }
 
-.ok-views { position: sticky; z-index: 11; top: var(--ok-band); display: flex; gap: 1.5rem; height: var(--ok-views-h); padding: 0 var(--ok-gutter); overflow-x: auto; border-bottom: 1px solid var(--ok-line); background: var(--ok-surface); scrollbar-width: none; }
-.ok-views a { position: relative; display: flex; justify-content: center; min-width: 2.75rem; flex-shrink: 0; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
+.ok-views { position: sticky; z-index: 11; top: var(--ok-head); display: flex; gap: 1.5rem; height: var(--ok-views-h); padding: 0 var(--ok-gutter); overflow-x: auto; border-bottom: 1px solid var(--ok-line); background: var(--ok-surface); scrollbar-width: none; }
+.ok-views a { position: relative; display: flex; justify-content: center; margin: 0 -0.625rem; padding: 0 0.625rem; flex-shrink: 0; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
 .ok-views a:hover { color: var(--ok-fg); }
 .ok-views a[aria-current] { color: var(--ok-fg); }
-.ok-views a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--ok-accent); }
+.ok-views a[aria-current]::after { content: ""; position: absolute; inset: auto 0.625rem 0; height: 2px; background: var(--ok-accent); }
 .ok-views a:focus-visible { outline-offset: -4px; }
 .ok-views-n { color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1 var(--ok-figure-font); font-variant-numeric: tabular-nums; }
+
+@container ok-band (max-width: 16rem) {
+  .ok-band-title { padding-block: 0.25rem; white-space: normal; overflow-wrap: anywhere; }
+  .ok-work .ok-band-end { gap: 0; }
+  .ok-work .ok-band-end .ok-btn { width: min(2.75rem, 56px); min-height: min(2.75rem, 56px); }
+}
 
 /* The person: the mark of their name, and their menu. */
 .ok-who { position: relative; }
@@ -76,18 +85,19 @@
 .ok-modes button { display: flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: var(--ok-h-sm); border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg-2); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-modes button[aria-pressed="true"] { background: var(--ok-raised); color: var(--ok-fg); box-shadow: 0 0 0 1px var(--ok-line); }
 
-/* The bar of the phone. */
+/* The bar of the phone. Its names grow with the letters as far as their column lets them, and take a second line before they are cut. */
 .ok-bar { position: fixed; z-index: 20; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
-.ok-bar ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 3.5rem; }
-.ok-bar a { position: relative; display: grid; align-content: center; justify-items: center; gap: 0.25rem; height: 100%; color: var(--ok-fg-3); font-size: var(--ok-t-caption); font-weight: 500; line-height: 1; text-decoration: none; }
-.ok-bar a > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ok-bar .ok-ic { width: 1.375rem; height: 1.375rem; }
+.ok-bar ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--ok-bar-row); }
+.ok-bar a { position: relative; display: grid; align-content: center; justify-items: center; gap: 0.25rem; height: 100%; color: var(--ok-fg-3); font-size: min(var(--ok-t-caption), max(12px, 4.2vw)); font-weight: 500; line-height: 1.1; text-align: center; text-decoration: none; }
+.ok-bar ul:has(li:nth-child(5)) a { font-size: min(var(--ok-t-caption), max(12px, 3.6vw)); }
+.ok-bar a > span { max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
+.ok-bar .ok-ic { width: min(1.375rem, 28px); height: min(1.375rem, 28px); }
 .ok-bar a[aria-current] { color: var(--ok-accent); }
 .ok-bar a[aria-current]::before { content: ""; position: absolute; top: -1px; width: 2.25rem; height: 2px; background: var(--ok-accent); }
 .ok-bar a:focus-visible { outline-offset: -4px; }
 
 @media (max-width: 59.99rem) {
-  .ok-work { --ok-bar-h: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
+  .ok-work { --ok-bar-row: min(3.5rem, 80px); --ok-bar-h: calc(var(--ok-bar-row) + 1px + env(safe-area-inset-bottom)); }
   .ok-page { padding-bottom: var(--ok-bar-h); }
   .ok-work { --ok-gutter: 1rem; --ok-title-size: 1.375rem; }
   .ok-work .ok-band-end .ok-search-box { position: static; }
@@ -111,7 +121,23 @@
   .ok-work[data-ok-open] :is(.ok-band-count, .ok-band-end, .ok-views, .ok-bar, .ok-crown) { display: none; }
   .ok-work[data-ok-open] .ok-band-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .ok-work[data-ok-open] .ok-band-back { display: inline-flex; }
-  .ok-work[data-ok-open] .ok-band { padding-top: env(safe-area-inset-top); height: calc(var(--ok-band) + env(safe-area-inset-top)); }
+  .ok-work[data-ok-open] .ok-band { padding-top: env(safe-area-inset-top); min-height: calc(var(--ok-band) + env(safe-area-inset-top)); }
+}
+
+/* A phone on its side has width to spare and no height: the bar stands at the left, the band goes up with the page and
+   only the tabs stay. */
+@media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok-work { --ok-band: 3rem; --ok-views-h: 2.75rem; --ok-bar-h: env(safe-area-inset-bottom); --ok-away: -100rem; }
+  .ok-frame { padding: 0 env(safe-area-inset-right) 0 calc(5rem + 1px + env(safe-area-inset-left)); }
+  .ok-crown { min-height: 2.75rem; }
+  .ok-bar { inset: 0 auto 0 0; width: calc(5rem + 1px + env(safe-area-inset-left)); padding: 0 0 0 env(safe-area-inset-left); border-width: 0 1px 0 0; border-right: 1px solid var(--ok-line); }
+  .ok-bar ul { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: minmax(0, 4.25rem); align-content: center; height: 100%; }
+  .ok-bar a, .ok-bar ul:has(li:nth-child(5)) a { padding-inline: 0.5rem; font-size: min(var(--ok-t-caption), 14px); }
+  .ok-bar a[aria-current]::before { inset: 0.75rem auto 0.75rem 0; width: 3px; height: auto; }
+}
+@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok-work[data-ok-open] { --ok-away: 0px; }
+  .ok-work[data-ok-open] .ok-frame { padding-left: env(safe-area-inset-left); }
 }
 
 @media (min-width: 60rem) {
@@ -162,6 +188,11 @@
 .ok-row-when-in { flex: none; }
 .ok-row-context > span + .ok-row-when-in::before { content: "·"; margin-right: 0.375rem; color: var(--ok-fg-3); }
 .ok-row-when { display: none; font-variant-numeric: tabular-nums; }
+@container ok-list (max-width: 16rem) {
+  .ok-row-main b { -webkit-line-clamp: none; }
+  .ok-row-context { flex-wrap: wrap; }
+  .ok-row-context > span:first-child { white-space: normal; }
+}
 .ok-work [data-late] { color: var(--ok-bad); }
 .ok-row-do { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.25rem; }
 @media (max-width: 59.99rem) {
@@ -174,7 +205,7 @@
 .ok-own-note { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 .ok-own-note a { color: var(--ok-link); font-weight: 500; }
 /* What came late: over the first name of the list, so that it moves nothing, and in sight wherever the list is. */
-.ok-own-note.is-late { position: sticky; z-index: 3; top: calc(var(--ok-band) + var(--ok-views-h)); flex-wrap: nowrap; align-items: center; justify-content: space-between; height: 2.75rem; margin-bottom: -2.75rem; padding-block: 0; background: var(--ok-surface); }
+.ok-own-note.is-late { position: sticky; z-index: 3; top: calc(var(--ok-head) + var(--ok-views-h)); flex-wrap: nowrap; align-items: center; justify-content: space-between; height: 2.75rem; margin-bottom: -2.75rem; padding-block: 0; background: var(--ok-surface); }
 .ok-own-note.is-late button { height: 2.75rem; margin-right: -0.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-own-note:has(.ok-note-close) { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
 .ok-work .ok-note-close { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; margin: -0.75rem -0.8125rem -0.75rem 0; padding: 0; border: 0; background: none; color: var(--ok-fg-3); cursor: pointer; }
@@ -254,7 +285,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @media (min-width: 45rem) and (max-width: 59.99rem) {
   /* On a tablet the page scrolls with the list: what opens stays in sight beside it, with its own scroll. */
   .ok-work:not(:has(.ok-views)) { --ok-views-h: 0px; }
-  .ok-split[data-side] > .ok-panel { position: sticky; top: calc(var(--ok-band) + var(--ok-views-h)); align-self: start; height: calc(100dvh - var(--ok-band) - var(--ok-views-h) - var(--ok-bar-h)); overflow-y: auto; }
+  .ok-split[data-side] > .ok-panel { position: sticky; top: calc(var(--ok-head) + var(--ok-views-h)); align-self: start; height: calc(100dvh - var(--ok-head) - var(--ok-views-h) - var(--ok-bar-h)); overflow-y: auto; }
 }
 @media (min-width: 60rem) {
   .ok-split { min-height: 100%; }
@@ -388,7 +419,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* The open client is what is being looked at: beside it, the list is only the names. */
 @media (max-width: 44.99rem) {
   /* Whose page it is stays in sight, and what can be pressed has room for a finger. */
-  .ok-client-top { position: sticky; z-index: 5; top: calc(var(--ok-band) + env(safe-area-inset-top)); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
+  .ok-client-top { position: sticky; z-index: 5; top: calc(var(--ok-head) + env(safe-area-inset-top)); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
   .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
   .ok-problem button { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
   .ok-block-of li a { display: flex; align-items: center; min-height: 2.75rem; }

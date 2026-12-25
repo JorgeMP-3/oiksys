@@ -78,7 +78,7 @@
 }
 @media (max-width: 59.99rem) {
   .is-plan .ok-plan-link { min-height: 2.75rem; margin-block: -0.5rem; }
-  .ok-plan-row { scroll-margin-block: calc(var(--ok-band) + var(--ok-views-h)) var(--ok-bar-h); }
+  .ok-plan-row { scroll-margin-block: calc(var(--ok-head) + var(--ok-views-h)) var(--ok-bar-h); }
 }
 @media print {
   .ok-plan-tools .ok-btn, .ok-plan-risks, .is-plan .ok-list-foot .ok-btn { display: none; }
