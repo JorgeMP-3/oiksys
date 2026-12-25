@@ -15,7 +15,8 @@ const quote = (decision) => decision ? html`<p class="ok-said-text">${decision.c
 
 export function forms(webs, data) {
   let dialog;
-  const close = () => dialog?.close();
+  const close = () => { dialog?.close(); dialog = null; };
+  addEventListener("pagehide", close);
 
   function form({ title, content, save, confirm, busy = W.saving, needs, check = webs.start, closed }) {
     const box = { error: null, saving: false, redraw: () => question.draw(), close, active: () => dialog === question };
@@ -30,10 +31,9 @@ export function forms(webs, data) {
       if (!box.active()) return;
       box.saving = false;
       if (!error) return close();
+      if (["denied", "gone", "unknown", "session"].includes(box.problem)) box.blocked = true;
       box.error = error;
       box.redraw();
-      const bad = document.querySelector(".ok-ask[open] [aria-invalid=true]");
-      bad?.focus();
       document.querySelector(".ok-ask[open] .ok-problem")?.scrollIntoView({ block: "nearest" });
     };
     const question = ask({ title, closed: () => { if (dialog === question) dialog = null; closed?.(); }, body: (cancel) => html`
@@ -41,10 +41,9 @@ export function forms(webs, data) {
         ${content(box)}
         ${needs ? note(html`<b>${T.needs.title}.</b> ${T.needs[needs]}`) : nothing}
         ${box.error ? problemLine(box.error, box.problem === "unknown" ? button({ label: T.actions.check, click: () => { cancel(); check(); } }) : nothing) : nothing}
-        ${askEnd(cancel, button({ label: box.saving ? busy : confirm, type: "submit", needs, disabled: box.saving || box.blocked }))}
+        ${askEnd(cancel, button({ label: box.saving ? busy : box.problem === "down" ? T.retry : typeof confirm === "function" ? confirm() : confirm, type: "submit", variant: "primary", needs, disabled: box.saving || box.blocked }))}
       </form>` });
     dialog = question;
-    return box;
   }
 
   function decide(web, version, action) {
@@ -59,7 +58,7 @@ export function forms(webs, data) {
         if (!text.trim()) return t.missing[action];
         const problem = box.problem = await webs.decide(web, version, action, text, expected);
         if (!problem) { drafts.set(key, ""); return; }
-        box.blocked = ["denied", "gone", "unknown"].includes(problem);
+        box.blocked = ["denied", "gone", "unknown", "session"].includes(problem);
         if (problem === "changed") {
           expected = version.state;
           other = version.decisions?.at(-1);
@@ -102,8 +101,8 @@ export function forms(webs, data) {
         if (!box.active()) return;
         close();
         webs.state.filter = "";
-        webs.open({ web: value.web.slug });
         webs.start();
+        webs.open({ web: value.web.slug });
         if (value.publish_token) secret(value.web, value.publish_token);
       } });
   }
@@ -125,7 +124,7 @@ export function forms(webs, data) {
       } catch (error) {
         if (files === chosen) box.error = error.kind === "names" ? t.problems.names(error.name) : t.problems[error.kind] ?? t.problems.pack;
       }
-      if (files === chosen && box.active()) { preparing = box.blocked = false; box.redraw(); }
+      if (files === chosen && box.active()) { preparing = false; box.blocked = !packed; box.redraw(); }
     }
     const picker = (folder, box) => html`<label class="ok-web-pick"><span class="ok-btn">${folder ? t.folder : t.file}</span>
       <input type="file" ?webkitdirectory=${folder} ?multiple=${folder} accept=${folder ? nothing : ".tar.gz,.tgz,.html"} ?disabled=${box.saving} @change=${(e) => prepare(e, box)}></label>`;
@@ -173,9 +172,10 @@ export function forms(webs, data) {
   function key(web) {
     if (!web.caps.can_publish) return;
     const t = W.key;
-    form({ title: t.title, confirm: t.make,
-      content: (box) => html`<p>${t.about(web.name)}</p><p>${t.makeAbout}</p>
-        <label><span>${t.title}</span><select name="mode">${option("POST", t.make)}${option("DELETE", t.revoke)}</select></label>`,
+    let revoke = false;
+    form({ title: t.title, confirm: () => revoke ? t.revoke : t.make,
+      content: (box) => html`<p>${t.about(web.name)}</p><p>${revoke ? t.revokeAbout : t.makeAbout}</p>
+        <label><span>${t.title}</span><select name="mode" @change=${(e) => { revoke = e.target.value === "DELETE"; box.redraw(); }}>${option("POST", t.make)}${option("DELETE", t.revoke)}</select></label>`,
       save: async (box, fields) => {
         const { value, problem } = await webs.write(api(web) + "/publish-token", fields.mode === "POST" ? {} : undefined, fields.mode);
         if (problem) { box.problem = problem; return problemText(problem); }

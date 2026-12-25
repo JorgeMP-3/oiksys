@@ -304,9 +304,9 @@ async function answer(req, res) {
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
+  if (await webs.answer(req, res, url)) return;
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
   if (await admin(req, res, url)) return;
-  if (await webs.answer(req, res, url)) return;
   if (await work(req, res, url)) return url.pathname === "/demo/restart" && res.statusCode === 200 ? webs.restart() : undefined;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>

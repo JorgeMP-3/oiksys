@@ -10,23 +10,23 @@
 import { request as httpRequest } from "node:http";
 import { gzipSync } from "node:zlib";
 import { INSTALLATION } from "../../src/installation.mjs";
+import { OAuthError } from "../../src/oauth-client.mjs";
 import { VISTA_HOST } from "../../src/webs.mjs";
 import { demoOrigin } from "../demo.mjs";
 import { site } from "./webs-sites.mjs";
 
 const HOUR = 3600_000, VISTA = "/__vista/", CHANGES = "cambios";
-const api = /^\/api\/webs(?:\/([a-z0-9-]+)(?:\/versions\/([a-z0-9-]+)(\/decisions)?)?)?$/;
 
 // `ago`: hours before now. `said`: what somebody decided of that version, and when. The first web is the newest.
 const WEBS = [
-  { slug: "festival-tinta", name: "Festival Tinta", project: 0, versions: [
-    { label: "v1", ago: 77, note: "Primera propuesta con el programa por días.", said: { who: "luis", state: CHANGES, ago: 52, comment: "Que se vean las fechas y el precio sin bajar. En el teléfono cuesta encontrar dónde comprar la entrada." } },
-    { label: "v2", ago: 3, note: "Fechas y precio en portada. Las entradas ya se pueden comprar desde el móvil." }] },
-  { slug: "ceramica", name: "Clases de cerámica", project: 1, versions: [
-    { label: "v1", ago: 28, note: "Grupos y horarios del curso.", said: { who: "bea", state: CHANGES, ago: 5, comment: "Pon los horarios antes del testimonio y añade un teléfono para reservar plaza." } }] },
-  { slug: "espacios-lumen", name: "Oficinas Lumen", project: 2, versions: [
-    { label: "v1", ago: 220, note: "Con calculadora de cuota.", said: { who: "luis", state: "descartada", ago: 196, comment: "La tarifa depende del espacio. Mejor explicar qué incluye y que pidan una visita." } },
-    { label: "v2", ago: 150, note: "Sustituimos la calculadora por una lista de servicios.", said: { who: "luis", state: "aprobada", ago: 126, comment: "Así sí. Se entiende a la primera." } }] },
+  { slug: "escapada-salina", name: "Escapada Salina", project: 0, versions: [
+    { label: "v1", ago: 77, note: "Primera propuesta con el fin de semana día a día.", said: { who: "luis", state: CHANGES, ago: 52, comment: "En el móvil cuesta encontrar cómo reservar. Pon las fechas y el precio arriba." } },
+    { label: "v2", ago: 3, note: "La reserva y el precio ya se ven en portada." }] },
+  { slug: "citas", name: "Citas de la óptica", project: 1, versions: [
+    { label: "v1", ago: 28, note: "Horarios y testimonio de Elena.", said: { who: "bea", state: CHANGES, ago: 5, comment: "Pon los horarios antes del testimonio y añade un teléfono para pedir cita." } }] },
+  { slug: "desayunos", name: "Desayunos de equipo", project: 2, versions: [
+    { label: "v1", ago: 220, note: "Con calculadora de desayunos.", said: { who: "luis", state: "descartada", ago: 196, comment: "El precio depende del pedido. Mejor explicar qué incluye cada desayuno y cómo pedirlo." } },
+    { label: "v2", ago: 150, note: "Hemos sustituido el cálculo por el contenido de cada caja.", said: { who: "luis", state: "aprobada", ago: 126, comment: "Así sí. Se entiende a la primera." } }] },
   { slug: "empresa-ejemplo", name: "Nuestra web", project: null, versions: [] },
 ];
 // Estudio prepares and Gerencia and Cuentas decide, besides whoever administers.
@@ -53,9 +53,10 @@ export async function websDemo({ server, base, transport, ids, names, projects, 
   const at = async (hours, write) => { store.now = () => new Date(Date.now() - hours * HOUR).toISOString(); try { return await write(); } finally { store.now = clock; } };
   const askChanges = (version, who, comment, q = db) => q.run("INSERT INTO webs_decisions(actor_id,created_at,version_id,from_state,to_state,comment) VALUES($1,$2,$3,$4,$5,$6)", [who, store.now(), version.id, version.state, CHANGES, comment]);
 
+  const initial = await store.settings();
   async function restart() {
     await db.run("TRUNCATE webs_decisions, webs_versions, webs, webs_admin_audit");
-    const { revision, permissions, storage_warning_bytes } = await store.settings();
+    const { revision } = await store.settings(), { permissions, storage_warning_bytes } = structuredClone(initial);
     for (const [action, roles] of Object.entries(RULES)) permissions[action] = { all_internal: false, roles, user_ids: [] };
     await at(400, () => store.configure({ expected_revision: revision, permissions, storage_warning_bytes, comment: "Estudio las prepara. Deciden Gerencia y Cuentas." }, boss));
     for (const web of WEBS.toReversed()) {
@@ -75,33 +76,37 @@ export async function websDemo({ server, base, transport, ids, names, projects, 
   // Whose last word is «cambios» is waiting for another version.
   const lastOf = async () => new Map((await db.query("SELECT DISTINCT ON (version_id) version_id, to_state FROM webs_decisions ORDER BY version_id, id DESC")).map((row) => [row.version_id, row.to_state]));
   async function dressed(body, origin) {
+    if (!body.version && !body.versions) return body;
+    const named = (said) => ({ ...said, actor_name: names[said.actor_id] ?? null });
     const last = await lastOf(), one = (version) => ({ ...version, state: last.get(version.id) === CHANGES ? CHANGES : version.state, preview_url: version.preview_url.replace(INSTALLATION.vista + "/", origin + VISTA) });
     return { ...body, ...(body.version ? { version: one(body.version) } : {}), ...(body.versions ? { versions: body.versions.map(one) } : {}),
-      ...(body.decisions ? { decisions: body.decisions.map((said) => ({ ...said, actor_name: names[said.actor_id] ?? null })) } : {}) };
+      ...(body.decision ? { decision: named(body.decision) } : {}), ...(body.decisions ? { decisions: body.decisions.map(named) } : {}) };
   }
 
-  /** A decision that «cambios» has something to do with: the rest is the real server's, which checks the same. */
-  async function decide(req, res, slug, label) {
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
-    const cookie = transport().upstreamCookie(req.headers.cookie), path = `/api/webs/${slug}/versions/${label}`;
-    const [mine, now] = await Promise.all(["/auth/session", path].map(async (at) => { const answer = await fetch(base + at, { headers: { cookie } }); return { status: answer.status, body: await answer.json().catch(() => null) }; }));
-    if (mine.status !== 200 || now.status !== 200) return json(now.status === 200 ? mine.status : now.status, now.body);
-    let body;
-    try { body = JSON.parse(Buffer.concat(chunks)); } catch { return json(400, { error: { code: "invalid_json" } }); }
-    if (!now.body.capabilities.can_decide || req.headers["x-csrf-token"] !== mine.body.csrf_token) return json(403, { error: { code: "forbidden" } });
-    const { version } = now.body, state = (await lastOf()).get(version.id) === CHANGES ? CHANGES : version.state;
-    if (typeof body.comment !== "string" || !body.comment.trim() || body.comment.length > 1000) return json(400, { error: { code: "invalid_request" } });
-    if (body.expected_state !== state || body.state === state) return json(409, { error: { code: "state_conflict" } });
-    if (body.state === CHANGES) {
-      await db.tx(async (tx) => { await tx.run("UPDATE webs_versions SET state='propuesta' WHERE id=$1", [version.id]); await askChanges(version, mine.body.user.id, body.comment.trim(), tx); });
-    } else {
-      await store.decide(await store.get(slug), label, { ...body, expected_state: version.state }, mine.body.user);
-    }
-    const after = await (await fetch(base + path, { headers: { cookie } })).json(), { version: changed, decisions } = await dressed(after, demoOrigin(req));
-    return json(200, { version: changed, decision: decisions.at(-1) });
+  // Only this example store understands a third decision. Let every write take the usual route through the BFF
+  // (origin, session, CSRF, size, JSON, access to the project). Serialize the check of the extra state with the write.
+  const realDecision = store.decide.bind(store);
+  async function decision(web, label, body, user) {
+    await store.require("decide", user);
+    if (!body || typeof body !== "object" || Object.keys(body).some((key) => !["state", "comment", "expected_state"].includes(key))
+      || typeof body.comment !== "string" || !body.comment.trim() || body.comment.length > 1000)
+      throw new OAuthError(400, "invalid_request");
+    const version = await store.version(web, label), last = (await store.decisions(version)).at(-1);
+    const state = last?.to_state === CHANGES ? CHANGES : version.state;
+    if (body.expected_state !== state || body.state === state) throw new OAuthError(409, "state_conflict");
+    if (body.state !== CHANGES) return realDecision(web, label, { ...body, expected_state: version.state }, user);
+    await db.tx(async (tx) => {
+      await tx.run("UPDATE webs_versions SET state='propuesta' WHERE id=$1", [version.id]);
+      await askChanges(version, user.id, body.comment.trim(), tx);
+    });
+    return { version, decision: (await store.decisions(version)).at(-1) };
   }
+  let pending = Promise.resolve(), resetting;
+  store.decide = (...args) => {
+    const next = pending.then(() => decision(...args));
+    pending = next.catch(() => {});
+    return next;
+  };
 
   // The preview, from the real server and with its policy, plus the box: no origin, no cookies and no way out of it.
   const preview = (req, res, path) => new Promise((done) => {
@@ -115,16 +120,16 @@ export async function websDemo({ server, base, transport, ids, names, projects, 
   });
 
   return {
-    restart,
+    restart() { return resetting ??= restart().finally(() => { resetting = null; }); },
     /** @returns {Promise<boolean>} whether it was answered here */
     async answer(req, res, url) {
+      if (resetting && (url.pathname.startsWith(VISTA) || url.pathname.startsWith("/api/webs"))) await resetting;
       if (url.pathname.startsWith(VISTA)) return await preview(req, res, url.pathname.slice(VISTA.length)), true;
       if (!url.pathname.startsWith("/api/webs")) return false;
-      const [, slug, label, decisions] = api.exec(url.pathname) ?? [], failure = req.method !== "GET" && transport().failure(req);
+      const failure = req.method !== "GET" && transport().failure(req);
       // «Al guardar», in the strip of the proposal.
       if (failure === "perdido") return res.destroy(), true;
       if (["403", "409", "503"].includes(failure)) return res.writeHead(Number(failure), { "content-type": "application/json" }).end(JSON.stringify({ error: { code: { 403: "forbidden", 409: "state_conflict", 503: "webs_unavailable" }[failure] } })), true;
-      if (decisions && req.method === "POST") return await decide(req, res, slug, label), true;
       return false;
     },
     /** What the real server answered, with what it lacks; and the page, which may frame the previews of this address. */
@@ -139,6 +144,6 @@ export async function websDemo({ server, base, transport, ids, names, projects, 
       return true;
     },
     /** The page says where the previews are when it is not where the installation has them. */
-    page: (text, origin) => text.replace(/(<script type="application\/json" id="ok-data">\{)/, (whole) => `${whole}"vista":${JSON.stringify(origin + VISTA.slice(0, -1))},`),
+    page: (text, origin) => !text.includes("data-ok-webs") ? text : text.replace(/(<script type="application\/json" id="ok-data">\{)/, (whole) => `${whole}"vista":${JSON.stringify(origin + VISTA.slice(0, -1)).replaceAll("<", "\\u003c")},`),
   };
 }

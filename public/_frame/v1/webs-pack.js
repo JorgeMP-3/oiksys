@@ -33,7 +33,7 @@ export async function packSite(chosen) {
   const { files, left } = siteFiles(chosen);
   if (!files.length) fail("kind");
   if (!files.some(({ path }) => path === "index.html")) fail("index");
-  if (files.length > MAX_FILES || files.reduce((sum, { file }) => sum + file.size, 0) > MAX_EXPANDED) fail("big");
+  if (files.length > MAX_FILES || files.reduce((sum, { file }) => sum + 512 + 512 * Math.ceil(file.size / 512), 1024) > MAX_EXPANDED) fail("big");
   if (typeof CompressionStream === "undefined") fail("pack");
   const tar = new Blob([...files.flatMap(({ file, path }) => [header(path, file.size), file, new Uint8Array((512 - (file.size % 512)) % 512)]), new Uint8Array(1024)]);
   const body = await new Response(tar.stream().pipeThrough(new CompressionStream("gzip"))).blob();
