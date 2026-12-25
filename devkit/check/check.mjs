@@ -252,8 +252,9 @@ export function checkServer(dir) {
 
 // 4 · No CDN ----------------------------------------------------------------------------------------------------------
 
-// A name lookup or a connection in advance takes out what its name says, and the policy of the box does not stop it.
-const NAME_LOOKUP = /dns-prefetch|preconnect|prefetchDNS/i;
+// What a browser asks another server for in advance takes out what its name says, and the policy of the box does not stop
+// it.
+const NAME_LOOKUP = /dns-prefetch|preconnect|prefetchDNS|(?<=["'`\s=])prerender(?=["'`\s>])/i;
 const EXTERNAL_URL = /\b(?:https?:)?\/\/(?!www\.w3\.org\/)[a-z0-9.-]+\.[a-z]{2,}[^\s"'`)]*/i;
 
 export function checkNoCdn(dir) {

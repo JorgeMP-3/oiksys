@@ -134,7 +134,7 @@ test("nothing from a CDN and nothing inline", async () => {
 
 test("nor a name looked up in advance, which would take out what it says", async () => {
   for (const [file, text, what] of [["src/data.ts", `\nexport const ask = (l: HTMLLinkElement) => { l.rel = "dns-prefetch"; };\n`, "dns-prefetch"],
-    ["src/data.ts", `\nimport { prefetchDNS } from "react-dom";\n`, "prefetchDNS"], ["index.html", `\n<link rel="preconnect" href="/">\n`, "preconnect"]]) {
+    ["src/data.ts", `\nimport { prefetchDNS } from "react-dom";\n`, "prefetchDNS"], ["index.html", `\n<link rel="preconnect" href="/">\n`, "preconnect"], ["index.html", `\n<link rel=prerender href="/">\n`, "prerender"]]) {
     copyExample();
     appendFileSync(path.join(dir, file), text);
     assert.match((await errorsOf(dir))["no-cdn"], new RegExp(`${file}:\\d+ ${what}: pregunta a otro servidor`), text);

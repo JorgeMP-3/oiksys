@@ -397,7 +397,7 @@ test("document: no declarative shadow root in any form, and only clean UTF-8", (
 
 // The browser follows these while it reads the document, before any script. A tool with many documents, each with its
 // own name, would say something by going to one of them.
-const LOOKUPS = ['<link rel="dns-prefetch" href="//a.invalid">', '<LINK REL=PreConnect href="//a.invalid">', '<link rel="icon dns-prefetch" href="//a.invalid">',
+const LOOKUPS = ['<link rel="dns-prefetch" href="//a.invalid">', '<LINK REL=PreConnect href="//a.invalid">', '<link rel="icon dns-prefetch" href="//a.invalid">', '<link rel=prerender href="//a.invalid">',
   '<link rel="dns&#45;prefetch" href="//a.invalid">', '<link rel="dns&#x2Dprefetch" href="//a.invalid">', '<link rel="&#0112;reconnect" href="//a.invalid">'];
 test("document: none that asks for a name in advance, in any form", () => {
   for (const html of LOOKUPS) assert.equal(admissibleDocument(Buffer.from(`<!doctype html><head>${html}`)), null, html);
