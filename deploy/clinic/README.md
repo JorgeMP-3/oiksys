@@ -13,7 +13,8 @@ Keep it local. Anybody who can reach the demo can become its owner. Everything i
 | [/next/?rol=assistant](http://localhost:4395/next/?rol=assistant) | Alba, assistant | Three | No | No |
 | [/next/?rol=reception](http://localhost:4395/next/?rol=reception) | Elia, reception | All eight | No | Yes |
 
-Try the unclassified message in Inicio, the last and next visit on a patient's page, and the
+Assign the unclassified message in Inicio to Kira and read it under Reception on her page. Only
+management and reception have that block. Try the last and next visit on a patient's page, and the
 day and week at `/citas/`. Use the proposal strip to switch roles or restore the original work.
 Sign out for the entry screen and logo.
 

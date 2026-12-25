@@ -74,7 +74,7 @@ test("five people, four jobs, one directory and separate appointment and clinica
     assert.doesNotMatch(html, /\bPlane\b|connect_plane|>Clientes</);
     assert.equal(data.can.includes("clients"), role === "admin");
     assert.equal(data.sources.includes("reception"), ["admin", "reception"].includes(role));
-    assert.deepEqual(data.blocks.map(block => block.id), ["app:appointments", "todos"]);
+    assert.deepEqual(data.blocks.map(block => block.id), ["app:appointments", "todos", ...(["admin", "reception"].includes(role) ? ["reception"] : [])]);
     assert.equal((await person.json(registry)).clients.length, count);
     await person.checkLinks(page);
     const { items } = await person.json(visits);
@@ -115,8 +115,14 @@ test("five people, four jobs, one directory and separate appointment and clinica
   assert.ok((await other.json(visits)).items.some(item => item.client.id === pipo.id));
 
   const message = (await reception.json(summary)).items.find(item => item.unassigned);
-  await reception.json("/api/work/v1/reception/" + message.id + "/classify", { client_id: pipo.id });
+  const kira = clients.find(client => client.name.startsWith("Kira"));
+  await reception.json("/api/work/v1/reception/" + message.id + "/classify", { client_id: kira.id });
   assert.equal((await admin.json(summary)).items.some(item => item.unassigned), false);
+  const inbox = clientReads({ read: reception.json }).block("reception");
+  assert.equal((await inbox.read(kira)).rows[0].body, message.text);
+  assert.equal((await inbox.read(pipo)).kind, "empty");
+  await vet.json(summary + "?client=" + kira.id, undefined, 403);
+  await assistant.json(summary + "?client=" + kira.id, undefined, 403);
   await admin.json("/demo/restart", {});
   assert.equal((await reception.json(summary)).items.some(item => item.unassigned), true);
 

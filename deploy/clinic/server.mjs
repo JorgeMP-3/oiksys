@@ -15,6 +15,7 @@ import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
 import { fixtures, patients, staff } from "./day.mjs";
 import { appointments } from "./appointments.mjs";
+import W from "../../public/_frame/v1/es-work.js";
 
 const issuer = INSTALLATION.loginIssuer;
 const ids = Object.fromEntries(Object.keys(staff).map(subject => [subject, randomUUID()]));
@@ -54,8 +55,10 @@ async function directory(db) {
 }
 
 function configure(page) {
-  if (page.data.sources.includes("todos") && ["admin", "reception"].includes(page.person.roleId))
+  if (page.data.sources.includes("todos") && ["admin", "reception"].includes(page.person.roleId)) {
     page.data.sources.push("reception");
+    page.data.blocks.push({ id: "reception", label: W.home.sources.reception, href: null, simulated: false });
+  }
   return page;
 }
 
