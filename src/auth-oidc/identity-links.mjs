@@ -1,17 +1,17 @@
-// Links of the own login (#153), read-only: node src/auth-oidc/vinculos.mjs ver [<id>], inside the BFF's container.
+// Links of the own login, read-only: node src/auth-oidc/identity-links.mjs ver [<id>], inside the BFF's container.
 // Giving, withdrawing or deactivating goes through POST /api/admin/identities with an administrator's session: so the
-// audit keeps the person who did it, verified by their session, and not a UUID that anybody could type (#217).
+// audit keeps the person who did it, verified by their session, and not a UUID that anybody could type.
 import { pathToFileURL } from "node:url";
 import { IdentityMap } from "./identity-map.mjs";
 
-export const USO = `uso: node src/auth-oidc/vinculos.mjs ver [<id>]
-  personas, vínculos y Plane, en solo lectura. Para cambiarlos: POST /api/admin/identities con sesión de admin.`;
+export const USAGE = `usage: node src/auth-oidc/identity-links.mjs ver [<id>]
+  people, links and Plane, read-only. To change them: POST /api/admin/identities with an administrator's session.`;
 
 export async function run(argv, { db }) {
   const [order, ...args] = argv;
-  if (order !== "ver" || args.length > 1) return { code: 2, out: USO };
+  if (order !== "ver" || args.length > 1) return { code: 2, out: USAGE };
   const rows = await new IdentityMap({ db }).list(args[0]);
-  return { code: 0, out: rows.map(row => JSON.stringify(row)).join("\n") || "sin personas" };
+  return { code: 0, out: rows.map(row => JSON.stringify(row)).join("\n") || "no people" };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

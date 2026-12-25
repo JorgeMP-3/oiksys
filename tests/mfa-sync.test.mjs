@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { testDb } from "../test-support/pg.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { SettingsStore } from "../src/ajustes.mjs";
+import { SettingsStore } from "../src/admin-settings.mjs";
 import { MfaSync } from "../src/mfa-sync.mjs";
 import { PuertaError } from "../src/auth-oidc/puerta-altas.mjs";
 
@@ -118,13 +118,13 @@ test('if the identity service fails halfway through a setting, the change is nei
 // agente · administrar (the panel of the agents, their keys and their terminal) needs the second factor like an
 // administrator.
 test("granting or removing agente · administrar synchronizes the second factor, by exception or by template", async t => {
-  const { PermisosStore } = await import("../src/permisos.mjs");
+  const { PermissionsStore } = await import("../src/permisos.mjs");
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
   const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix, () => time), roles = new RoleStore(db, matrix, [owner.id], () => time, settings);
   const mfa = new MfaSync({ db, roles, puerta: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
-  const permissions = new PermisosStore(db, matrix, roles, () => time);
+  const permissions = new PermissionsStore(db, matrix, roles, () => time);
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
@@ -186,10 +186,10 @@ test("granting or removing agente · administrar synchronizes the second factor,
 });
 
 test("a refused write of permissions queues nothing", async t => {
-  const { PermisosStore } = await import("../src/permisos.mjs");
+  const { PermissionsStore } = await import("../src/permisos.mjs");
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const mfa = new MfaSync({ db, roles, puerta: { async orden() { throw new Error("IAM must not be called"); } }, issuer }); roles.mfa = settings.mfa = mfa;
-  const permissions = new PermisosStore(db, matrix, roles);
+  const permissions = new PermissionsStore(db, matrix, roles);
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);

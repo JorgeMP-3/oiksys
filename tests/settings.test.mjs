@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { SettingsStore } from "../src/ajustes.mjs";
+import { SettingsStore } from "../src/admin-settings.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { testDb } from "../test-support/pg.mjs";
 

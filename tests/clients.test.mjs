@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clientes.mjs";
 import { createHash } from "node:crypto";
-import { auditLog } from "../src/registro.mjs";
+import { auditLog } from "../src/audit-log.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { readFile } from "node:fs/promises";
 import { available, migrate, schemaVersion, splitStatements } from "../src/db.mjs";

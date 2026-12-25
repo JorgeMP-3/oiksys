@@ -7,11 +7,11 @@ import { ClientRegistry } from "./src/clientes.mjs";
 import { leerSalida } from "./src/eventos-salida.mjs";
 
 const config = await loadConfig();
-assert.ok(config.eventosSalida);
+assert.ok(config.eventsOutbox);
 const db = connect(config.database);
 try {
   const cursor = process.argv[2] || null;
-  const registry = new ClientRegistry(db, Date.now, Boolean(config.eventosSalida));
+  const registry = new ClientRegistry(db, Date.now, Boolean(config.eventsOutbox));
   const client = await registry.create(config.ownerIds[0],
     { name: cursor ? "Taller después" : "Taller antes" }, async () => true);
   // An older transaction can keep a committed change invisible to the reader for a short time.

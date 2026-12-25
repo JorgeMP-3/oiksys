@@ -1,4 +1,4 @@
-// Hourly in-memory timing aggregate for selected section reads (C1b, #946). It keeps only numbers per route literal:
+// Hourly in-memory timing aggregate for selected section reads (C1b). It keeps only numbers per route literal:
 // no person, session, client, IP, header, body or query ever enters it, and the log line is built from the closed
 // route list below, never from the request URL.
 export const HOME_TIMING_ROUTES = Object.freeze([

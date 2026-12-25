@@ -1,15 +1,15 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Capacidades del BFF de OikSys",
+    "title": "Capabilities of the OikSys BFF",
     "version": "1.0.0",
-    "description": "Operaciones existentes representables en oiksys-capacidades.v1. Las operaciones con otros controles quedan fuera hasta que el contrato los represente."
+    "description": "Existing operations that oiksys-capacidades.v1 can describe. Operations with other controls stay out until the contract can describe them."
   },
   "paths": {
     "/internal/capacidades/v1/personas/{persona}": {
       "get": {
         "operationId": "capacidades.persona",
-        "summary": "Capacidades disponibles de una persona para MCP",
+        "summary": "Capabilities of a person available to the MCP",
         "security": [
           {
             "servicioBearer": []
@@ -17,7 +17,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Capacidades visibles y alcance efectivo",
+            "description": "Visible capabilities and effective scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -113,7 +113,7 @@
             }
           },
           "400": {
-            "description": "Parámetros no admitidos",
+            "description": "Parameters not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -123,7 +123,7 @@
             }
           },
           "401": {
-            "description": "Bearer ausente o inválido",
+            "description": "Missing or invalid bearer token",
             "content": {
               "application/json": {
                 "schema": {
@@ -133,7 +133,7 @@
             }
           },
           "403": {
-            "description": "Servicio autenticado distinto del MCP",
+            "description": "Authenticated service other than the MCP",
             "content": {
               "application/json": {
                 "schema": {
@@ -143,7 +143,7 @@
             }
           },
           "404": {
-            "description": "Flag apagado o persona desconocida, invitada o de sonda",
+            "description": "Flag off, or the person is unknown, a guest or a probe",
             "content": {
               "application/json": {
                 "schema": {
@@ -153,7 +153,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -163,7 +163,7 @@
             }
           },
           "503": {
-            "description": "Catálogo, permisos o registro no disponibles; no se devuelve una lista parcial",
+            "description": "Catalogue, permissions or registry unavailable; a partial list is never returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -207,8 +207,8 @@
     "/internal/permisos/v1/personas/{user_id}": {
       "get": {
         "operationId": "permisos.persona",
-        "summary": "Permisos efectivos de una persona",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Effective permissions of a person",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "permisos.persona",
           "version": "1",
@@ -229,7 +229,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -270,7 +270,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -280,7 +280,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -290,7 +290,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -300,7 +300,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -310,7 +310,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -320,7 +320,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -330,7 +330,7 @@
             }
           },
           "304": {
-            "description": "ETag sin cambios; sin cuerpo"
+            "description": "Unchanged ETag; no body"
           }
         },
         "parameters": [
@@ -354,8 +354,8 @@
     "/internal/permisos/v1/comprobar": {
       "get": {
         "operationId": "permisos.comprobar",
-        "summary": "Comprobar un permiso",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Check a permission",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "permisos.comprobar",
           "version": "1",
@@ -377,7 +377,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -407,7 +407,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -417,7 +417,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -427,7 +427,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -437,7 +437,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -447,7 +447,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -457,7 +457,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -467,7 +467,7 @@
             }
           },
           "304": {
-            "description": "ETag sin cambios; sin cuerpo"
+            "description": "Unchanged ETag; no body"
           }
         },
         "parameters": [
@@ -549,8 +549,8 @@
     "/internal/permisos/v1/clientes": {
       "get": {
         "operationId": "permisos.clientes",
-        "summary": "Clientes activos permitidos a una persona",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Active clients a person is allowed",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "permisos.clientes",
           "version": "1",
@@ -573,7 +573,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -622,7 +622,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -632,7 +632,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -642,7 +642,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -652,7 +652,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -662,7 +662,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -672,7 +672,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -682,7 +682,7 @@
             }
           },
           "304": {
-            "description": "ETag sin cambios; sin cuerpo"
+            "description": "Unchanged ETag; no body"
           }
         },
         "parameters": [
@@ -738,8 +738,8 @@
     "/internal/client-registry/v1/clients": {
       "get": {
         "operationId": "clientes.registro_servicio",
-        "summary": "Registro de clientes para servicios",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Client registry for services",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "clientes.registro_servicio",
           "version": "1",
@@ -761,7 +761,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -771,7 +771,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -781,7 +781,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -791,7 +791,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -801,7 +801,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -811,7 +811,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -821,7 +821,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -841,8 +841,8 @@
     "/internal/directorio/v1/destinatarios": {
       "get": {
         "operationId": "directorio.destinatarios",
-        "summary": "Destinatarios con correo verificado",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Recipients with a verified email address",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "directorio.destinatarios",
           "version": "1",
@@ -863,7 +863,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -926,7 +926,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -936,7 +936,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -946,7 +946,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -956,7 +956,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -966,7 +966,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -976,7 +976,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -986,7 +986,7 @@
             }
           },
           "304": {
-            "description": "ETag sin cambios; sin cuerpo"
+            "description": "Unchanged ETag; no body"
           }
         },
         "parameters": [
@@ -1032,8 +1032,8 @@
     "/internal/directorio/v1/nombres": {
       "get": {
         "operationId": "directorio.nombres",
-        "summary": "Nombres visibles de personas",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Visible names of people",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "directorio.nombres",
           "version": "1",
@@ -1054,7 +1054,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -1095,7 +1095,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1105,7 +1105,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -1115,7 +1115,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -1125,7 +1125,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1135,7 +1135,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1145,7 +1145,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1155,7 +1155,7 @@
             }
           },
           "304": {
-            "description": "ETag sin cambios; sin cuerpo"
+            "description": "Unchanged ETag; no body"
           }
         },
         "parameters": [
@@ -1186,8 +1186,8 @@
     "/internal/identity/v1/plane/{uuid}": {
       "get": {
         "operationId": "identidad.plane_persona",
-        "summary": "Resolver identidad de Plane a persona",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Resolve a Plane identity to a person",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "identidad.plane_persona",
           "version": "1",
@@ -1208,7 +1208,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -1234,7 +1234,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1244,7 +1244,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -1254,7 +1254,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -1264,7 +1264,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1274,7 +1274,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1284,7 +1284,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1315,8 +1315,8 @@
     "/internal/jev/v1/ajustes": {
       "get": {
         "operationId": "jev.ajustes",
-        "summary": "Ajustes de lectura del productor",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Reading settings of the producer",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "jev.ajustes",
           "version": "1",
@@ -1338,7 +1338,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -1376,7 +1376,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1386,7 +1386,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -1396,7 +1396,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -1406,7 +1406,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1416,7 +1416,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1426,7 +1426,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1446,11 +1446,11 @@
     "/internal/jev/v1/estado": {
       "put": {
         "operationId": "jev.estado",
-        "summary": "Publicar estado agregado del productor",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Publish the aggregated state of the producer",
+        "description": "See the written contract for validation, errors and authorization details.",
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -1460,7 +1460,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1470,7 +1470,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -1480,7 +1480,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -1490,7 +1490,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1500,7 +1500,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1510,7 +1510,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1566,8 +1566,8 @@
     "/api/admin/permisos": {
       "get": {
         "operationId": "permisos.administracion",
-        "summary": "Leer configuración administrativa",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read administrative settings",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "permisos.administracion",
           "version": "1",
@@ -1587,7 +1587,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -1709,7 +1709,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1719,7 +1719,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -1729,7 +1729,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -1739,7 +1739,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1749,7 +1749,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1767,8 +1767,8 @@
       },
       "put": {
         "operationId": "permisos.administracion_editar",
-        "summary": "Modificar configuración administrativa",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Change administrative settings",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "permisos.administracion_editar",
           "version": "1",
@@ -1796,7 +1796,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -1806,7 +1806,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1816,7 +1816,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -1826,7 +1826,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -1836,7 +1836,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1846,7 +1846,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1856,7 +1856,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de versión o vínculo",
+            "description": "Version or link conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -1866,7 +1866,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -1876,7 +1876,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -2080,8 +2080,8 @@
     "/api/admin/access": {
       "get": {
         "operationId": "acceso.administracion",
-        "summary": "Leer configuración administrativa",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read administrative settings",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "acceso.administracion",
           "version": "1",
@@ -2101,7 +2101,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -2173,7 +2173,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -2183,7 +2183,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -2193,7 +2193,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -2203,7 +2203,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2213,7 +2213,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2231,8 +2231,8 @@
       },
       "put": {
         "operationId": "acceso.administracion_editar",
-        "summary": "Modificar configuración administrativa",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Change administrative settings",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "acceso.administracion_editar",
           "version": "1",
@@ -2260,7 +2260,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -2270,7 +2270,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -2280,7 +2280,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -2290,7 +2290,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -2300,7 +2300,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2310,7 +2310,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2320,7 +2320,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de versión o vínculo",
+            "description": "Version or link conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -2330,7 +2330,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -2340,7 +2340,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -2425,8 +2425,8 @@
     "/api/admin/config": {
       "get": {
         "operationId": "configuracion.administracion",
-        "summary": "Leer configuración administrativa",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read administrative settings",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "configuracion.administracion",
           "version": "1",
@@ -2446,7 +2446,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -2506,7 +2506,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -2516,7 +2516,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -2526,7 +2526,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -2536,7 +2536,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2546,7 +2546,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2564,8 +2564,8 @@
       },
       "put": {
         "operationId": "configuracion.administracion_editar",
-        "summary": "Modificar configuración administrativa",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Change administrative settings",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "configuracion.administracion_editar",
           "version": "1",
@@ -2593,7 +2593,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -2603,7 +2603,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -2613,7 +2613,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -2623,7 +2623,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -2633,7 +2633,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2643,7 +2643,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2653,7 +2653,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de versión o vínculo",
+            "description": "Version or link conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -2663,7 +2663,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -2673,7 +2673,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -2747,8 +2747,8 @@
     "/api/admin/client-registry": {
       "get": {
         "operationId": "clientes.registro",
-        "summary": "Leer el registro de clientes",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read the client registry",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "clientes.registro",
           "version": "1",
@@ -2768,7 +2768,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -2778,7 +2778,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -2788,7 +2788,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -2798,7 +2798,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -2808,7 +2808,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2818,7 +2818,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2828,7 +2828,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2846,11 +2846,11 @@
       },
       "post": {
         "operationId": "clientes.crear",
-        "summary": "Crear cliente",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Create a client",
+        "description": "See the written contract for validation, errors and authorization details.",
         "responses": {
           "201": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -2860,7 +2860,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -2870,7 +2870,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -2880,7 +2880,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -2890,7 +2890,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2900,7 +2900,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2910,7 +2910,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2920,7 +2920,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de versión o vínculo",
+            "description": "Version or link conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -2930,7 +2930,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -2940,7 +2940,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -3037,11 +3037,11 @@
     "/api/admin/client-registry/{id}": {
       "patch": {
         "operationId": "clientes.editar",
-        "summary": "Modificar cliente",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Change a client",
+        "description": "See the written contract for validation, errors and authorization details.",
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -3051,7 +3051,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -3061,7 +3061,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -3071,7 +3071,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -3081,7 +3081,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -3091,7 +3091,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3101,7 +3101,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3111,7 +3111,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de versión o vínculo",
+            "description": "Version or link conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -3121,7 +3121,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -3131,7 +3131,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -3246,8 +3246,8 @@
     "/api/admin/client-registry/{id}/plane-links": {
       "get": {
         "operationId": "clientes.vinculos_plane",
-        "summary": "Historial de vínculos de cliente",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "History of the links of a client",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "clientes.vinculos_plane",
           "version": "1",
@@ -3267,7 +3267,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -3304,7 +3304,7 @@
                           },
                           "actor": {
                             "type": "string",
-                            "description": "Identificador del actor tal como lo devuelve el BFF."
+                            "description": "Identifier of the actor as the BFF returns it."
                           },
                           "reason": {
                             "type": [
@@ -3334,7 +3334,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -3344,7 +3344,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -3354,7 +3354,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -3364,7 +3364,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -3374,7 +3374,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3384,7 +3384,7 @@
             }
           },
           "404": {
-            "description": "Ruta, peer o recurso no disponible",
+            "description": "Route, peer or resource unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3415,8 +3415,8 @@
     "/api/admin/clients": {
       "get": {
         "operationId": "personas.clientes",
-        "summary": "Lectura para administración",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read for administration",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "personas.clientes",
           "version": "1",
@@ -3436,7 +3436,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -3461,7 +3461,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -3471,7 +3471,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -3481,7 +3481,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -3491,7 +3491,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -3501,7 +3501,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3521,8 +3521,8 @@
     "/api/admin/people": {
       "get": {
         "operationId": "personas.directorio",
-        "summary": "Lectura para administración",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read for administration",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "personas.directorio",
           "version": "1",
@@ -3542,7 +3542,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -3590,7 +3590,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -3600,7 +3600,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -3610,7 +3610,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -3620,7 +3620,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -3630,7 +3630,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3650,8 +3650,8 @@
     "/api/admin/audit": {
       "get": {
         "operationId": "auditoria.registro",
-        "summary": "Lectura para administración",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read for administration",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "auditoria.registro",
           "version": "1",
@@ -3671,7 +3671,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -3719,7 +3719,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -3729,7 +3729,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -3739,7 +3739,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -3749,7 +3749,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -3759,7 +3759,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3800,8 +3800,8 @@
     "/api/admin/jev": {
       "get": {
         "operationId": "jev.panel",
-        "summary": "Lectura para administración",
-        "description": "Ver contrato humano para validación, errores y detalles de autorización.",
+        "summary": "Read for administration",
+        "description": "See the written contract for validation, errors and authorization details.",
         "x-oiksys-capacidad": {
           "id": "jev.panel",
           "version": "1",
@@ -3821,7 +3821,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -3865,7 +3865,7 @@
             }
           },
           "400": {
-            "description": "Petición o parámetros inválidos",
+            "description": "Invalid request or parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -3875,7 +3875,7 @@
             }
           },
           "401": {
-            "description": "Identidad o credencial inválida",
+            "description": "Invalid identity or credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -3885,7 +3885,7 @@
             }
           },
           "403": {
-            "description": "Acceso, alcance, Origin o CSRF denegados",
+            "description": "Access, scope, Origin or CSRF denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -3895,7 +3895,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -3905,7 +3905,7 @@
             }
           },
           "503": {
-            "description": "Dependencia o estado no disponible",
+            "description": "Dependency or state unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3925,7 +3925,7 @@
     "/api/admin/identities": {
       "get": {
         "operationId": "identidades.listar",
-        "summary": "Leer vínculos de identidad",
+        "summary": "Read identity links",
         "security": [
           {
             "sesion": []
@@ -3933,7 +3933,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -3943,7 +3943,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -3953,7 +3953,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -3963,7 +3963,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -3973,7 +3973,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -3983,7 +3983,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -3993,7 +3993,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4033,7 +4033,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -4053,7 +4053,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -4063,7 +4063,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -4073,7 +4073,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -4083,7 +4083,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -4093,7 +4093,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -4103,7 +4103,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4113,7 +4113,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -4123,7 +4123,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -4207,7 +4207,7 @@
     "/api/admin/mfa": {
       "get": {
         "operationId": "mfa.personas",
-        "summary": "Leer personas con MFA obligatorio",
+        "summary": "Read the people with required MFA",
         "security": [
           {
             "sesion": []
@@ -4215,7 +4215,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -4225,7 +4225,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -4235,7 +4235,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -4245,7 +4245,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -4255,7 +4255,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -4265,7 +4265,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -4275,7 +4275,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4305,8 +4305,8 @@
       },
       "put": {
         "operationId": "mfa.persona_editar",
-        "summary": "Fijar MFA individual",
-        "x-oiksys-sin-capacidad": "La orden cambia el grupo de MFA en IAM, un efecto no representable en efecto_externo de oiksys-capacidades.v1. La respuesta no tiene schema_version.",
+        "summary": "Set the MFA of a person",
+        "x-oiksys-sin-capacidad": "The order changes the MFA group in IAM, an effect that efecto_externo of oiksys-capacidades.v1 cannot describe. The answer has no schema_version.",
         "security": [
           {
             "sesion": []
@@ -4314,7 +4314,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -4336,7 +4336,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -4346,7 +4346,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -4356,7 +4356,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -4366,7 +4366,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -4376,7 +4376,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -4386,7 +4386,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4396,7 +4396,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -4406,7 +4406,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -4751,7 +4751,7 @@
     "/api/admin/roles": {
       "get": {
         "operationId": "roles.personas",
-        "summary": "Leer roles de personas",
+        "summary": "Read the roles of people",
         "security": [
           {
             "sesion": []
@@ -4759,7 +4759,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -4769,7 +4769,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -4779,7 +4779,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -4789,7 +4789,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -4799,7 +4799,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -4809,7 +4809,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -4819,7 +4819,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4849,8 +4849,8 @@
       },
       "put": {
         "operationId": "roles.persona_editar",
-        "summary": "Confirmar rol de persona",
-        "x-oiksys-sin-capacidad": "El cambio puede sincronizar MFA con IAM, efecto no representable en efecto_externo de oiksys-capacidades.v1. La respuesta no tiene schema_version.",
+        "summary": "Confirm the role of a person",
+        "x-oiksys-sin-capacidad": "The change may synchronize MFA with IAM, an effect that efecto_externo of oiksys-capacidades.v1 cannot describe. The answer has no schema_version.",
         "security": [
           {
             "sesion": []
@@ -4858,7 +4858,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -4880,7 +4880,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -4890,7 +4890,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -4900,7 +4900,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -4910,7 +4910,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -4920,7 +4920,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -4930,7 +4930,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4940,7 +4940,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -4950,7 +4950,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -5005,7 +5005,7 @@
     "/api/admin/invitations": {
       "get": {
         "operationId": "invitaciones.listar",
-        "summary": "Leer invitaciones",
+        "summary": "Read invitations",
         "security": [
           {
             "sesion": []
@@ -5013,7 +5013,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5023,7 +5023,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -5033,7 +5033,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -5043,7 +5043,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5053,7 +5053,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -5063,7 +5063,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5073,7 +5073,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5103,8 +5103,8 @@
       },
       "post": {
         "operationId": "invitaciones.crear",
-        "summary": "Crear invitación",
-        "x-oiksys-sin-capacidad": "La orden persiste una invitación y el trabajador crea una cuenta en IAM y puede enviar correo; el contrato no representa varios efectos externos ni IAM. La respuesta no tiene schema_version.",
+        "summary": "Create an invitation",
+        "x-oiksys-sin-capacidad": "The order stores an invitation, and the worker creates an account in IAM and may send mail; the contract describes neither several external effects nor IAM. The answer has no schema_version.",
         "security": [
           {
             "sesion": []
@@ -5112,7 +5112,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5134,7 +5134,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -5144,7 +5144,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -5154,7 +5154,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5164,7 +5164,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -5174,7 +5174,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5184,7 +5184,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5194,7 +5194,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de estado",
+            "description": "State conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -5204,7 +5204,7 @@
             }
           },
           "413": {
-            "description": "Cuerpo demasiado grande",
+            "description": "Body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -5214,7 +5214,7 @@
             }
           },
           "415": {
-            "description": "Se requiere JSON",
+            "description": "JSON required",
             "content": {
               "application/json": {
                 "schema": {
@@ -5274,8 +5274,8 @@
     "/api/admin/invitations/{id}/resend": {
       "post": {
         "operationId": "invitaciones.resend",
-        "summary": "Solicitar resend",
-        "x-oiksys-sin-capacidad": "La orden pide a IAM reenviar correo; el contrato no representa IAM y correo como efectos combinados. La respuesta no tiene schema_version.",
+        "summary": "Request a resend",
+        "x-oiksys-sin-capacidad": "The order asks IAM to send the mail again; the contract does not describe IAM and mail as combined effects. The answer has no schema_version.",
         "security": [
           {
             "sesion": []
@@ -5283,7 +5283,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5301,7 +5301,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -5311,7 +5311,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -5321,7 +5321,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5331,7 +5331,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -5341,7 +5341,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5351,7 +5351,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5361,7 +5361,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de estado",
+            "description": "State conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -5403,8 +5403,8 @@
     "/api/admin/invitations/{id}/cancel": {
       "post": {
         "operationId": "invitaciones.cancel",
-        "summary": "Solicitar cancel",
-        "x-oiksys-sin-capacidad": "La orden pide a IAM anular una invitación; el contrato no representa IAM como efecto externo. La respuesta no tiene schema_version.",
+        "summary": "Request a cancellation",
+        "x-oiksys-sin-capacidad": "The order asks IAM to cancel an invitation; the contract does not describe IAM as an external effect. The answer has no schema_version.",
         "security": [
           {
             "sesion": []
@@ -5412,7 +5412,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5430,7 +5430,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -5440,7 +5440,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -5450,7 +5450,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5460,7 +5460,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -5470,7 +5470,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5480,7 +5480,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5490,7 +5490,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de estado",
+            "description": "State conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -5532,8 +5532,8 @@
     "/api/admin/invitations/{id}/retry": {
       "post": {
         "operationId": "invitaciones.retry",
-        "summary": "Solicitar retry",
-        "x-oiksys-sin-capacidad": "La orden reintenta en IAM y puede enviar correo; el contrato no representa varios efectos externos ni IAM. La respuesta no tiene schema_version.",
+        "summary": "Request a retry",
+        "x-oiksys-sin-capacidad": "The order retries in IAM and may send mail; the contract describes neither several external effects nor IAM. The answer has no schema_version.",
         "security": [
           {
             "sesion": []
@@ -5541,7 +5541,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -5559,7 +5559,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -5569,7 +5569,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -5579,7 +5579,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5589,7 +5589,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -5599,7 +5599,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5609,7 +5609,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5619,7 +5619,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de estado",
+            "description": "State conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -5661,8 +5661,8 @@
     "/api/capacidades/v1": {
       "get": {
         "operationId": "capacidades.disponibles",
-        "summary": "Descubrir capacidades de equipo permitidas a la persona",
-        "x-oiksys-sin-capacidad": "El descubrimiento filtrado es propuesta pendiente de decisión de producto (§10 de oiksys-capacidades.v1); no se registra como capacidad de equipo ni se activa aquí.",
+        "summary": "Discover the team capabilities the person is allowed",
+        "x-oiksys-sin-capacidad": "Filtered discovery is a proposal that waits for a product decision (§10 of oiksys-capacidades.v1); it is neither registered as a team capability nor switched on here.",
         "security": [
           {
             "sesion": []
@@ -5670,7 +5670,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Capacidades visibles y alcance efectivo",
+            "description": "Visible capabilities and effective scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -5766,7 +5766,7 @@
             }
           },
           "400": {
-            "description": "Parámetros no admitidos",
+            "description": "Parameters not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5776,7 +5776,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -5786,7 +5786,7 @@
             }
           },
           "403": {
-            "description": "Persona invitada",
+            "description": "Guest",
             "content": {
               "application/json": {
                 "schema": {
@@ -5796,7 +5796,7 @@
             }
           },
           "404": {
-            "description": "Ruta apagada",
+            "description": "Route switched off",
             "content": {
               "application/json": {
                 "schema": {
@@ -5806,7 +5806,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5816,7 +5816,7 @@
             }
           },
           "503": {
-            "description": "Catálogo, permisos o base no disponibles",
+            "description": "Catalogue, permissions or database unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5831,7 +5831,7 @@
     "/api/bff/v1/clientes": {
       "get": {
         "operationId": "bff.clientes",
-        "summary": "Clientes visibles para la persona",
+        "summary": "Clients the person can see",
         "x-oiksys-capacidad": {
           "id": "bff.clientes",
           "version": "1",
@@ -5853,7 +5853,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -5863,7 +5863,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "Session required",
             "content": {
               "application/json": {
                 "schema": {
@@ -5873,7 +5873,7 @@
             }
           },
           "403": {
-            "description": "Acceso denegado",
+            "description": "Access denied",
             "content": {
               "application/json": {
                 "schema": {
@@ -5883,7 +5883,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5893,7 +5893,7 @@
             }
           },
           "503": {
-            "description": "Permisos o registro no disponibles",
+            "description": "Permissions or registry unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5903,7 +5903,7 @@
             }
           },
           "200": {
-            "description": "Clientes activos visibles para la persona",
+            "description": "Active clients the person can see",
             "content": {
               "application/json": {
                 "schema": {
@@ -5973,7 +5973,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -5983,7 +5983,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "Session required",
             "content": {
               "application/json": {
                 "schema": {
@@ -5993,7 +5993,7 @@
             }
           },
           "403": {
-            "description": "Invitada: solo equipo",
+            "description": "Guest: team only",
             "content": {
               "application/json": {
                 "schema": {
@@ -6003,7 +6003,7 @@
             }
           },
           "404": {
-            "description": "Herramientas apagadas",
+            "description": "Tools switched off",
             "content": {
               "application/json": {
                 "schema": {
@@ -6013,7 +6013,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -6023,7 +6023,7 @@
             }
           },
           "503": {
-            "description": "Herramientas o permisos no disponibles",
+            "description": "Tools or permissions unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -6183,7 +6183,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -6193,7 +6193,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "Session required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6203,7 +6203,7 @@
             }
           },
           "403": {
-            "description": "Invitada: solo equipo",
+            "description": "Guest: team only",
             "content": {
               "application/json": {
                 "schema": {
@@ -6213,7 +6213,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -6223,7 +6223,7 @@
             }
           },
           "503": {
-            "description": "Identidad, permisos o registro no disponibles",
+            "description": "Identity, permissions or registry unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -6353,7 +6353,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -6363,7 +6363,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida (también una sesión de sonda, que el filtro de sondas rechaza)",
+            "description": "Session required (also for a probe session, which the probe filter rejects)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6373,7 +6373,7 @@
             }
           },
           "403": {
-            "description": "Invitada: solo equipo",
+            "description": "Guest: team only",
             "content": {
               "application/json": {
                 "schema": {
@@ -6383,7 +6383,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -6478,16 +6478,16 @@
     "/api/herramientas/v1": {
       "get": {
         "operationId": "herramientas.menu",
-        "summary": "Herramientas visibles en el menú",
+        "summary": "Tools visible in the menu",
         "security": [
           {
             "sesion": []
           }
         ],
-        "x-oiksys-sin-capacidad": "Shell menu. The team read of the same list is bff.my-tools (oiksys-app#749): a box route needs a segment after the version and its module equal to the owner.",
+        "x-oiksys-sin-capacidad": "Shell menu. The team read of the same list is bff.my-tools: a box route needs a segment after the version and its module equal to the owner.",
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -6532,22 +6532,22 @@
             }
           },
           "400": {
-            "description": "Parámetros inválidos"
+            "description": "Invalid parameters"
           },
           "401": {
-            "description": "Sin sesión"
+            "description": "No session"
           },
           "403": {
-            "description": "Sin acceso"
+            "description": "No access"
           },
           "404": {
-            "description": "No disponible o no visible"
+            "description": "Unavailable or not visible"
           },
           "405": {
-            "description": "Método no permitido"
+            "description": "Method not allowed"
           },
           "503": {
-            "description": "Servicio no disponible"
+            "description": "Service unavailable"
           }
         }
       }
@@ -6555,16 +6555,16 @@
     "/api/herramientas/v1/{nombre}": {
       "get": {
         "operationId": "herramientas.acceso",
-        "summary": "Acceso a una herramienta para el relé",
+        "summary": "Access to a tool, for the relay",
         "security": [
           {
             "sesion": []
           }
         ],
-        "x-oiksys-sin-capacidad": "El relé consulta esta guarda por herramienta y permiso dinámico herramientas:<nombre>:usar; es un control de acceso, no una lectura de datos para la caja.",
+        "x-oiksys-sin-capacidad": "The relay asks this guard by tool and by the dynamic permission herramientas:<nombre>:usar; it is an access control, not a read of data for the box.",
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -6590,22 +6590,22 @@
             }
           },
           "400": {
-            "description": "Parámetros inválidos"
+            "description": "Invalid parameters"
           },
           "401": {
-            "description": "Sin sesión"
+            "description": "No session"
           },
           "403": {
-            "description": "Sin acceso"
+            "description": "No access"
           },
           "404": {
-            "description": "No disponible o no visible"
+            "description": "Unavailable or not visible"
           },
           "405": {
-            "description": "Método no permitido"
+            "description": "Method not allowed"
           },
           "503": {
-            "description": "Servicio no disponible"
+            "description": "Service unavailable"
           }
         },
         "parameters": [
@@ -6623,9 +6623,9 @@
     "/api/bff/v1/csp-informes": {
       "post": {
         "operationId": "csp.recibir",
-        "summary": "Recibir informes CSP del navegador sin sesión",
-        "description": "Límite de 16 KiB y 120 peticiones por minuto por proceso. Se ignoran cookies y autorización; no se guardan IP ni cuerpos.",
-        "x-oiksys-sin-capacidad": "Telemetría pública del navegador, sin sesión ni capacidad de usuario.",
+        "summary": "Receive CSP reports of the browser without a session",
+        "description": "Limit of 16 KiB, and of 120 requests per minute per process. Cookies and authorization are ignored; neither IP addresses nor bodies are stored.",
+        "x-oiksys-sin-capacidad": "Public telemetry of the browser, with neither a session nor a capability of a user.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -6643,7 +6643,7 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": true,
-                  "description": "Informe CSP del navegador; solo se conservan campos reducidos."
+                  "description": "CSP report of the browser; only reduced fields are kept."
                 }
               }
             }
@@ -6651,7 +6651,7 @@
         },
         "responses": {
           "200": {
-            "description": "Recibido",
+            "description": "Received",
             "content": {
               "application/json": {
                 "schema": {
@@ -6669,7 +6669,7 @@
             }
           },
           "400": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6679,7 +6679,7 @@
             }
           },
           "405": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6689,7 +6689,7 @@
             }
           },
           "413": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6699,7 +6699,7 @@
             }
           },
           "415": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6709,7 +6709,7 @@
             }
           },
           "429": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6719,7 +6719,7 @@
             }
           },
           "503": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6734,9 +6734,9 @@
     "/api/admin/csp-informes": {
       "get": {
         "operationId": "csp.consultar",
-        "summary": "Consultar informes CSP agregados",
-        "description": "Solo sesión con can_manage_roles. Memoria local del proceso, hasta 100 agregados y 100 muestras; se pierde al reiniciar o cambiar de ranura. Las rutas desconocidas se agrupan para evitar datos personales.",
-        "x-oiksys-sin-capacidad": "Lectura de telemetría de plataforma con sesión y rol de administración.",
+        "summary": "Read the aggregated CSP reports",
+        "description": "Only a session with can_manage_roles. Local memory of the process, up to 100 aggregates and 100 samples; lost on a restart or a change of slot. Unknown routes are grouped to avoid personal data.",
+        "x-oiksys-sin-capacidad": "Read of platform telemetry with a session and an administration role.",
         "security": [
           {
             "sesion": []
@@ -6744,7 +6744,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Informe",
+            "description": "Report",
             "content": {
               "application/json": {
                 "schema": {
@@ -6859,7 +6859,7 @@
             }
           },
           "400": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6869,7 +6869,7 @@
             }
           },
           "401": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6879,7 +6879,7 @@
             }
           },
           "403": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6889,7 +6889,7 @@
             }
           },
           "405": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -6899,7 +6899,7 @@
             }
           },
           "503": {
-            "description": "Petición rechazada",
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -7022,7 +7022,7 @@
             "description": "Outbox unavailable"
           }
         },
-        "x-oiksys-sin-capacidad": "Internal event transport for the repartidor, not a discoverable capability."
+        "x-oiksys-sin-capacidad": "Internal event transport for the dispatcher, not a discoverable capability."
       }
     },
     "/api/bff/v1/buscar": {
@@ -7183,7 +7183,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -7234,7 +7234,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -7244,7 +7244,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -7254,7 +7254,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -7264,7 +7264,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -7274,7 +7274,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -7284,7 +7284,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -7309,7 +7309,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Respuesta correcta",
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
@@ -7327,7 +7327,7 @@
             }
           },
           "400": {
-            "description": "Petición inválida",
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
@@ -7337,7 +7337,7 @@
             }
           },
           "401": {
-            "description": "Sin sesión",
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {
@@ -7347,7 +7347,7 @@
             }
           },
           "403": {
-            "description": "No administra o falló Origin/CSRF",
+            "description": "Not an administrator, or the Origin or CSRF check failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -7357,7 +7357,7 @@
             }
           },
           "404": {
-            "description": "Función no configurada",
+            "description": "Feature not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -7367,7 +7367,7 @@
             }
           },
           "405": {
-            "description": "Método no admitido",
+            "description": "Method not accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -7377,7 +7377,7 @@
             }
           },
           "503": {
-            "description": "Dependencia no disponible",
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -7387,7 +7387,7 @@
             }
           },
           "409": {
-            "description": "Conflicto de estado",
+            "description": "State conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -8485,7 +8485,7 @@
     "/api/bff/v1/my-pieces": {
       "get": {
         "operationId": "bff.my-pieces",
-        "summary": "Piezas de Estudio asignadas a la persona",
+        "summary": "Studio work items assigned to the person",
         "x-oiksys-capacidad": {
           "id": "bff.my-pieces",
           "version": "1",
@@ -8505,7 +8505,7 @@
         },
         "responses": {
           "400": {
-            "description": "Parámetros inválidos",
+            "description": "Invalid parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -8515,7 +8515,7 @@
             }
           },
           "401": {
-            "description": "Sesión requerida",
+            "description": "Session required",
             "content": {
               "application/json": {
                 "schema": {
@@ -8525,7 +8525,7 @@
             }
           },
           "403": {
-            "description": "Invitada: solo equipo",
+            "description": "Guest: team only",
             "content": {
               "application/json": {
                 "schema": {
@@ -8535,7 +8535,7 @@
             }
           },
           "404": {
-            "description": "Herramientas apagadas",
+            "description": "Tools switched off",
             "content": {
               "application/json": {
                 "schema": {
@@ -8545,7 +8545,7 @@
             }
           },
           "405": {
-            "description": "Método no permitido",
+            "description": "Method not allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -8555,7 +8555,7 @@
             }
           },
           "503": {
-            "description": "Herramientas o permisos no disponibles",
+            "description": "Tools or permissions unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -8770,7 +8770,7 @@
             ]
           }
         ],
-        "description": "El router responde error.code; algunas rutas administrativas responden error como cadena. Puede incluir campos adicionales como version o client_id."
+        "description": "The router answers error.code; some administrative routes answer error as a string. It may include additional fields such as version or client_id."
       },
       "Persona": {
         "type": "object",
@@ -9351,8 +9351,8 @@
     "oiksys.cliente.cambiado": {
       "post": {
         "operationId": "oiksys.cliente.cambiado",
-        "summary": "Cambio de un cliente",
-        "description": "Salida transaccional del registro; una foto por versión, sin nombre.",
+        "summary": "Change of a client",
+        "description": "Transactional outbox of the registry; one snapshot per version, without the name.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9503,7 +9503,7 @@
         },
         "responses": {
           "200": {
-            "description": "Evento recibido"
+            "description": "Event received"
           }
         },
         "x-oiksys-capacidad": {

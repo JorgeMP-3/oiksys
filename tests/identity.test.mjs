@@ -11,7 +11,7 @@ import { testDb } from '../test-support/pg.mjs';
 import { createIdentityHandler, withdrawClients } from '../src/identity/routes.mjs';
 import { IDENTITY_MODULES, PROBE_AUDIENCE, PROBE_TTL, createIdentitySigner, verifyIdentity } from '../src/identity/jwt.mjs';
 import { createPeerCheck, loadIdentitySigner } from '../src/identity/config.mjs';
-import { PermisosStore } from '../src/permisos.mjs';
+import { PermissionsStore } from '../src/permisos.mjs';
 import { RoleStore } from '../src/roles.mjs';
 import { ClientRegistry } from '../src/clientes.mjs';
 
@@ -232,7 +232,7 @@ test('proxy obtains a signed identity and the module reads only the native visib
 
 test('Plane degradation withdraws legacy-client snapshots with both identity shapes', async t => {
   for (const flag of ['0', '1']) {
-    const f = await fixture(t, IDENTITY_MODULES, { clientesPanel: flag,
+    const f = await fixture(t, IDENTITY_MODULES, { clientsPanel: flag,
       panelClients: async () => ({ clientes: ['cl_00000000000000000000000001'] }) });
     const verified = await f.request('/internal/auth/v1/verify', f.authHeaders);
     assert.equal(verified.status, 204);
@@ -250,7 +250,7 @@ test('panel clients flag isolates shadow failures and emits only for the mapped 
   const clientId = 'cl_00000000000000000000000001';
   for (const flag of ['0', 'sombra', '1']) {
     let calls = 0, broken = false;
-    const f = await fixture(t, IDENTITY_MODULES, { clientesPanel: flag, panelClients: async () => {
+    const f = await fixture(t, IDENTITY_MODULES, { clientsPanel: flag, panelClients: async () => {
       calls++; if (broken) throw new Error('synthetic failure');
       return { clientes: [clientId], counts: { panel: 1, plane: 1, missing_from_plane: 1, missing_from_panel: 1, unresolved: 1 } };
     } });
@@ -264,7 +264,7 @@ test('panel clients flag isolates shadow failures and emits only for the mapped 
     broken = true; f.advance(16000);
     assert.equal((await verify()).status, flag === '1' ? 503 : 204);
   }
-  const f = await fixture(t, IDENTITY_MODULES, { clientesPanel: '1', panelClients: () => { throw new Error('must not query'); } });
+  const f = await fixture(t, IDENTITY_MODULES, { clientsPanel: '1', panelClients: () => { throw new Error('must not query'); } });
   const headers = { ...f.authHeaders, 'x-oiksys-module': 'equipo', 'x-forwarded-uri': '/api/equipo/' };
   const response = await f.request('/internal/auth/v1/verify', headers);
   const body = await (await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': response.headers.get('x-oiksys-identity') })).json();
@@ -275,8 +275,8 @@ test('a delayed shadow failure cannot delay or change verify', async t => {
   let release, started;
   const gate = new Promise(resolve => { release = resolve; });
   const comparisonStarted = new Promise(resolve => { started = resolve; });
-  const off = await fixture(t, IDENTITY_MODULES, { clientesPanel: '0' });
-  const shadow = await fixture(t, IDENTITY_MODULES, { clientesPanel: 'sombra', panelClients: async () => {
+  const off = await fixture(t, IDENTITY_MODULES, { clientsPanel: '0' });
+  const shadow = await fixture(t, IDENTITY_MODULES, { clientsPanel: 'sombra', panelClients: async () => {
     started(); await gate; throw new Error('synthetic delayed failure');
   } });
   const baseline = await off.request('/internal/auth/v1/verify', off.authHeaders);
@@ -291,7 +291,7 @@ test('a delayed shadow failure cannot delay or change verify', async t => {
 
 test('panel clients work for a local-only session and exclude guests', async t => {
   const clientId = 'cl_00000000000000000000000001';
-  const f = await fixture(t, { ...IDENTITY_MODULES, anuncios: ['team', 'client'] }, { clientesPanel: '1', panelClients: async () => ({ clientes: [clientId] }) });
+  const f = await fixture(t, { ...IDENTITY_MODULES, anuncios: ['team', 'client'] }, { clientsPanel: '1', panelClients: async () => ({ clientes: [clientId] }) });
   f.source.user = { id: USER, plane_role: null, projects: [], is_guest: false };
   const response = await f.request('/internal/auth/v1/verify', f.authHeaders);
   const body = await (await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': response.headers.get('x-oiksys-identity') })).json();
@@ -305,11 +305,11 @@ test('panel clients work for a local-only session and exclude guests', async t =
 
 test('a local-only session receives its actual panel grant without Plane tokens', async t => {
   let permissions;
-  const f = await fixture(t, IDENTITY_MODULES, { clientesPanel: '1', panelClients: (...args) => permissions.identityClients(...args) });
+  const f = await fixture(t, IDENTITY_MODULES, { clientsPanel: '1', panelClients: (...args) => permissions.identityClients(...args) });
   const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url), 'utf8'));
   const roles = new RoleStore(f.db, matrix, [CLIENT]);
   await roles.seen({ id: USER, display_name: 'Synthetic', is_guest: false });
-  permissions = new PermisosStore(f.db, matrix, roles);
+  permissions = new PermissionsStore(f.db, matrix, roles);
   const registry = new ClientRegistry(f.db, () => 1);
   const active = await registry.create(USER, { name: 'Synthetic active', plane_project_id: CLIENT }, async () => true);
   const inactive = await registry.create(USER, { name: 'Synthetic archived' }, async () => true);
@@ -721,7 +721,7 @@ test('the identity of a tool with an API of its own is bound to a published UUID
     allowed: async () => { if (failure) throw new Error('panel down'); return grant; },
     granted: async () => { if (failure) throw new Error('panel down'); return grant; } };
   const f = await fixture(t, { ...IDENTITY_MODULES, ['herramienta:' + id]: ['team'], ['herramienta:' + other]: ['team'] }, {
-    b2, clientesPanel: '0', panelClients: async (user, app) => { scope = app; return { clientes: ['cl_b', 'cl_a', 'cl_a'] }; }
+    b2, clientsPanel: '0', panelClients: async (user, app) => { scope = app; return { clientes: ['cl_b', 'cl_a', 'cl_a'] }; }
   });
   const headers = { ...f.authHeaders, 'x-oiksys-module': 'herramienta', 'x-forwarded-uri': '/api/m/notas/notes' };
   let res = await f.request('/internal/auth/v1/verify', headers);
