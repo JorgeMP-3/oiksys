@@ -1,0 +1,25 @@
+const base = process.argv[2];
+const enter = async who => { const r = await fetch(base + "/__entrar?quien=" + who, { redirect: "manual" }); const cookie = r.headers.getSetCookie()[0].split(";")[0]; const s = async () => (await fetch(base + "/auth/session", { headers: { cookie } })).json(); const first = await s();
+  const call = async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { cookie, "content-type": "application/json", "x-csrf-token": first.csrf_token }, body: b && JSON.stringify(b) }); return [r.status, await r.json().catch(() => null)]; }; return { s, call, id: first.user?.id }; };
+const L = await enter("dueno"), M = await enter("empleado"), C = await enter("invitado"), P = await enter("pendiente");
+const show = async (n, x) => console.log(n.padEnd(70), JSON.stringify(await x).slice(0, 260));
+const u = async x => { const { user } = await x.s(); return user && { guest: user.is_guest, role: user.role, owner: user.is_owner, manage: user.can_manage_roles }; };
+const cl = async x => { const [s, b] = await x.call("GET", "/api/bff/v1/my-clients"); return [s, b?.clients?.map(c => c.name)]; };
+await show("Mateo now", u(M)); await show("Mateo clients", cl(M));
+console.log("-- team > guest > team keeps role and permissions?");
+await show("L: Mateo -> guest", L.call("PUT", "/api/admin/membership", { user_id: M.id, member_type: "client" })); await show("Mateo", u(M)); await show("clients", cl(M)); await show("tool", M.call("GET", "/api/herramientas/v1/cortes"));
+await show("L: Mateo -> team", L.call("PUT", "/api/admin/membership", { user_id: M.id, member_type: "team" })); await show("Mateo", u(M)); await show("clients", cl(M));
+console.log("-- grants to somebody not in the team");
+const [, perm] = await L.call("GET", "/api/admin/permisos"); const v = perm.version, cid = (await L.call("GET", "/api/bff/v1/my-clients"))[1].clients[0].id;
+for (const [n, x] of [["guest", C], ["unclassified", P]]) { await show("L: grant client to " + n, L.call("PUT", "/api/admin/permisos", { version: v, changes: [{ kind: "persona", user_id: x.id, app: "clientes", action: "leer", clients: [cid] }] })); await show("L: role to " + n, L.call("PUT", "/api/admin/roles", { user_id: x.id, role: "admin" })); await show(n, u(x)); }
+await show("L: clientes.editar to Mateo", L.call("PUT", "/api/admin/permisos", { version: v, changes: [{ kind: "persona", user_id: M.id, app: "clientes", action: "editar", clients: [cid] }] }));
+console.log("-- guests switched off");
+const [, cfg] = await L.call("GET", "/api/admin/config"); console.log("settings:", cfg.settings?.map(s => s.key + "=" + JSON.stringify(s.value)).join(" ") ?? JSON.stringify(cfg).slice(0, 300));
+await show("L: guests off", L.call("PUT", "/api/admin/config", { version: cfg.version, values: { "clientes.pueden_entrar": false } })); for (const [n, x] of [["guest", C], ["unclassified", P]]) await show(n, x.s().then(s => ({ access: s.client_access, guest: s.user?.is_guest })));
+console.log("-- a second administrator who is not the owner");
+await show("L: Mateo role admin", L.call("PUT", "/api/admin/roles", { user_id: M.id, role: "admin" })); await show("Mateo", u(M));
+await show("M: role of the owner -> carpentry", M.call("PUT", "/api/admin/roles", { user_id: L.id, role: "carpentry" }));
+await show("M: own exception", M.call("PUT", "/api/admin/permisos", { version: v, changes: [{ kind: "persona", user_id: M.id, app: "crm", action: "leer", clients: [cid] }] }));
+await show("M: owner -> guest (membership)", M.call("PUT", "/api/admin/membership", { user_id: L.id, member_type: "client" })); await show("Owner", u(L)); await show("Owner reads membership", L.call("GET", "/api/admin/membership"));
+await show("M: owner -> team", M.call("PUT", "/api/admin/membership", { user_id: L.id, member_type: "team" })); await show("Owner", u(L));
+await show("M: deactivate the owner", M.call("POST", "/api/admin/identities", { orden: "desactivar", user_id: L.id })); await show("Owner", L.call("GET", "/auth/session").then(r => r[0]));

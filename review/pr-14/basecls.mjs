@@ -1,0 +1,3 @@
+for (const base of ["http://localhost:4392", "http://localhost:4393"]) { const r = await fetch(base + "/__entrar?quien=dueno", { redirect: "manual" }), cookie = r.headers.getSetCookie()[0].split(";")[0], s = async () => (await fetch(base + "/auth/session", { headers: { cookie } })).json(), f = await s();
+  const put = async t => (await fetch(base + "/api/admin/membership", { method: "PUT", headers: { cookie, "content-type": "application/json", "x-csrf-token": f.csrf_token }, body: JSON.stringify({ user_id: f.user.id, member_type: t }) })).status;
+  console.log(base, "owner -> client:", await put("client"), JSON.stringify((({ is_guest, is_owner, can_manage_roles }) => ({ is_guest, is_owner, can_manage_roles }))((await s()).user)), "back:", await put("team")); }

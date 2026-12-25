@@ -1,0 +1,15 @@
+import { createRequire } from "node:module"; import { mkdirSync } from "node:fs";
+const { chromium } = createRequire("/srv/new/package.json")("playwright-core");
+const base = process.argv[2]; mkdirSync("/root/lock", { recursive: true });
+const b = await chromium.launch(), ctx = await b.newContext({ baseURL: base, locale: "es-ES", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "light" }), p = await ctx.newPage();
+const dialogs = []; p.on("dialog", d => { dialogs.push(d.message()); d.accept(); });
+await p.goto("/__entrar?quien=dueno"); await p.goto("/equipo/", { waitUntil: "networkidle" });
+const sel = p.getByLabel("Clasificación de Lucía Roble"); console.log("select enabled:", await sel.isEnabled(), "options:", (await sel.innerText()).replace(/\n/g, "|"));
+await sel.selectOption("client"); const row = p.locator("tr", { has: sel }); await row.getByRole("button", { name: "Guardar" }).click();
+await p.waitForTimeout(1500); console.log("own <dialog> shown:", await p.getByRole("dialog").count(), "native:", dialogs.length);
+console.log("after:", (await p.locator("main").innerText()).slice(0, 400).replace(/\n+/g, " / "));
+await p.screenshot({ path: "/root/lock/after-save.png", fullPage: true });
+const s = await (await p.request.get("/auth/session")).json(); console.log("session:", JSON.stringify({ is_guest: s.user.is_guest, is_owner: s.user.is_owner, manage: s.user.can_manage_roles }));
+await p.goto("/", { waitUntil: "networkidle" }); await p.screenshot({ path: "/root/lock/owner-as-guest.png", fullPage: true }); console.log("page:", (await p.locator("body").innerText()).replace(/\n+/g, " / "));
+await p.goto("/__entrar?quien=dueno", { waitUntil: "networkidle" }); console.log("after a new sign-in, /equipo/:", (await p.request.get("/equipo/")).status(), "membership:", (await p.request.get("/api/admin/membership")).status());
+await b.close();

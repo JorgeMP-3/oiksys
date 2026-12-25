@@ -1,0 +1,3 @@
+import { readFileSync } from "node:fs"; const [a, b] = process.argv.slice(2).map(f => JSON.parse(readFileSync(f)));
+const norm = v => JSON.stringify(v).replace(/cl_[0-9a-z]{26}/g, "cl_X").replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "UUID").replace(/"csrf_token":"[^"]*"/g, "").replace(/\d{13}/g, "TS").replace(/20\d\d-\d\d-\d\d[T0-9:.Z]*/g, "DATE").replace(/439[0-9]/g, "PORT").replace(/\?v=[\w.-]+/g, "").replace(/"txt \d+"/g, "txt");
+let n = 0, d = 0; for (const w in a) for (const p in a[w]) { n++; if (norm(a[w][p]) !== norm(b[w][p])) { d++; console.log(w, p, "\n  A", norm(a[w][p]).slice(0, 500), "\n  B", norm(b[w][p]).slice(0, 500)); } } console.log(n, "compared,", d, "differ");
