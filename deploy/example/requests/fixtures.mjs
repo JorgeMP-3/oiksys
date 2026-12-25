@@ -4,6 +4,7 @@ import { OWNER, GUEST } from "../../../test-support/herramientas.mjs";
 import { Membership, seedMembership } from "../../../src/membership.mjs";
 import { ClientRegistry } from "../../../src/clientes.mjs";
 import { CLIENT_MODULES } from "../../../src/modules.mjs";
+import { atWork, workday } from "../../calendar.mjs";
 
 export function roster({ people, areas, ownerName, guestName }) {
   function actor(key, agent = false) {
@@ -62,14 +63,19 @@ export async function seed({ db, roleStore, permisosStore: store }, { people, ar
   return grant;
 }
 
-const DAY = 86400000, HOUR = 3600000;
+const DAY = 86400000, HOUR = 3600000, date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
+/** That long ago, or on the day of work before it: the hour is put in its place by atWork (../../calendar.mjs) with each thing done. */
+function worked(now, ago) {
+  const [day, today] = [date.format(atWork(now - ago)), date.format(now)], back = (Date.parse(today) - Date.parse(day)) / DAY;
+  return now - ago - (Date.parse(day) - Date.parse(workday(today, -back)));
+}
 
 /** The threads of the first day: the case of the company, and a few more so that the place looks like a week of work. */
 export function samples({ change, work = [], guides = [], clients }, { actor, lead }, now) {
-  const time = ms => new Date(ms).toISOString();
+  const time = ms => new Date(atWork(ms)).toISOString();
   const { id: client_id } = clients[change.client];
   const rows = work.map((one, i) => {
-    const start = now - one.hours * HOUR, at = minutes => time(start + minutes * 60000);
+    const start = worked(now, one.hours * HOUR), at = minutes => time(start + minutes * 60000);
     const { state, kind, subject, text } = one, requester = actor(one.from, one.agent);
     const said = ({ text, source }, author, minutes) => ({ text, source, author, created_at: at(minutes) });
     const rounds = (one.rounds ?? []).map((round, n) => ({ answer: said(round, lead(one.to), 40 + n * 90),
@@ -80,12 +86,12 @@ export function samples({ change, work = [], guides = [], clients }, { actor, le
       created_at: time(start), draft: one.draft ? said(one.draft, lead(one.to, true), 4) : one.answer ? said(one.answer, lead(one.to, true), 4) : null,
       answer, rounds, closed_by: closed ? requester : null, closed_at: closed ? at(70) : null, sample: true };
   });
-  const start = now - 7 * DAY, requester = actor(change.previousRequester);
+  const start = worked(now, 7 * DAY), requester = actor(change.previousRequester);
   rows.push({ id: change.id, client_id, to: change.to, kind: "question", subject: change.subject,
     text: change.question, due: null, state: "closed", requester, created_at: time(start), draft: null,
     answer: { text: change.previous, source: change.previousSource, author: lead(change.to), created_at: time(start + 900000),
       sheet: { client_id, source: change.previousSource, text: change.previous, created_at: time(start) } },
     closed_by: requester, closed_at: time(start + 1800000), sample: true });
-  return { rows, guides: [{ client_id, to: change.to, source: change.source, text: change.current, created_at: time(now) },
+  return { rows, guides: [{ client_id, to: change.to, source: change.source, text: change.current, created_at: new Date(now).toISOString() },
     ...guides.map(({ client, ...g }) => ({ client_id: clients[client].id, ...g }))] };
 }

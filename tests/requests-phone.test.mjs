@@ -1,0 +1,69 @@
+// Peticiones on an iPhone: what is written and the button that sends it are seen together with the keyboard open, and who
+// one is stays in sight until then. The sizes are the measured ones of tests/work-phone.test.mjs.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { actedDesk } from "../deploy/example/requests/acted.mjs";
+import { startRequests } from "../deploy/example/requests/start.mjs";
+import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
+
+const PAGE = { width: 402, height: 718 }, SEEN = 419, ADDRESS = 42;
+let demo;
+before(async () => { demo = await startRequests({ port: 0, desk: (o) => actedDesk({ ...o, pace: 20 }) }); });
+after(() => demo?.close());
+
+for (const { name, launch, context } of browsers(["phone"])) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+  let browser;
+  before(async () => { browser = await launch(); });
+  after(() => browser?.close());
+  const open = (title, path, ready, use) => test(title, (t) => openOn(t, { browser, context: { ...context, viewport: PAGE }, origin: demo.address, path, ready: ".rq-guide[open]" }, async (o) => {
+    await o.page.locator(".rq-guide").getByRole("button", { name: "Cerrar" }).click();
+    await o.page.waitForSelector(ready);
+    await use(o);
+  }));
+  const whole = async (page, what, field, from, to) => {
+    const box = await field.boundingBox();
+    assert.ok(box && box.y >= from && box.y + box.height <= to, `${what} is seen: ${JSON.stringify(box)} between ${from} and ${to}`);
+    assert.ok(await field.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(), over = document.elementFromPoint(left + width / 2, top + height / 2); return node.contains(over) || over?.contains(node); }), `nothing is over ${what}`);
+  };
+  // Safari puts the middle of the field in the middle of what is seen, so what goes with it has to be near.
+  const near = async (field, others) => {
+    const own = await field.boundingBox(), middle = own.y + own.height / 2, half = SEEN / 2;
+    for (const [what, one] of Object.entries({ field, ...others })) { const box = await one.boundingBox(); assert.ok(box.y > middle - half && box.y + box.height < middle + half - ADDRESS, `${what} is seen with the field: ${JSON.stringify(box)}`); }
+  };
+
+  open("a new request is written and sent with the keyboard open, and until then who one is stays in sight", "/requests/?rol=video&nueva=1", "[data-rq-form=new]", async ({ page }) => {
+    const own = page.locator(".ok-writes"), out = own.getByRole("button", { name: "Peticiones" }), send = own.getByRole("button", { name: "Enviar" }), subject = own.getByLabel("Asunto"), who = page.locator(".rq-strip > p");
+    await whole(page, "who one is", who, 0, 60);
+    await whole(page, "the way out", out, 40, 200);
+    await whole(page, "the button", send, 40, 200);
+    await subject.focus();
+    await keyboard(page, SEEN);
+    await own.getByLabel("Qué necesitas").fill("¿Qué foto va en la portada?");
+    await subject.fill("Foto de la portada");
+    for (const [what, field] of Object.entries({ out, send, subject })) await whole(page, what, field, 0, SEEN - ADDRESS);
+    await send.click();
+    await page.waitForSelector(".is-request");
+    await keyboard(page);
+    assert.match(await page.locator(".ok-panel-title").innerText(), /Foto de la portada/);
+    assert.match(await page.locator(".ok-done").innerText(), /Petición enviada/);
+    // Without buttons of its own, what has been done is at the foot and leaves no hole under it.
+    const box = await page.locator(".ok-done").boundingBox();
+    assert.ok(box.y + box.height >= PAGE.height - 1, JSON.stringify(box));
+  });
+
+  open("an answer is corrected with its field and its buttons in one sight", "/requests/?rol=paid", ".ok-row", async ({ page }) => {
+    await page.locator(".ok-row-main", { hasText: "Texto del botón" }).first().click();
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Corregir" }).click();
+    const own = page.locator(".ok-writes-in"), field = own.locator("textarea");
+    await near(field, { send: own.getByRole("button", { name: "Aprobar con los cambios" }), out: own.getByRole("button", { name: "Cancelar" }) });
+    assert.equal(await page.locator(".ok-panel-do").count(), 0, "the buttons are not twice");
+    assert.ok(await field.evaluate((node) => node === document.activeElement));
+    await own.getByRole("button", { name: "Cancelar" }).click();
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).waitFor();
+  });
+
+  open("what is written to one's agent has its button in the same sight", "/requests/?rol=video&ver=agente", ".rq-write", async ({ page }) => {
+    const own = page.locator(".rq-write");
+    await near(own.locator("textarea"), { send: own.getByRole("button", { name: "Enviar" }) });
+  });
+});

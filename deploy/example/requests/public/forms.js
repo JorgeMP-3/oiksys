@@ -1,8 +1,8 @@
 // What is written in Peticiones: an answer with its source, and a new request. What is half written stays in this tab.
-import { button, dayField, detailPanel, drafts, html, linkButton, nothing, problemLine } from "./frame.js";
+import { button, closeButton, dayField, drafts, html, linkButton, nothing, problemLine } from "./frame.js";
 import { act, draw, go, hrefOf, readOrder, state } from "./store.js";
 import { areaOf, first, matching } from "./model.js";
-import { decide, quote, validity } from "./view.js";
+import { decide, formEnd, quote, validity } from "./view.js";
 import T from "./texts.js";
 
 /** What is half written for something, as an object. */
@@ -35,10 +35,11 @@ export function replyForm(one, { correcting }) {
     const command = { action: one.next_action, id: one.id, text: words, source: from, ...(correcting ? { draft_id: one.draft.id } : {}) };
     decide(one, command, { done: correcting ? "corrected" : "answered" });
   };
-  return html`<form class="ok-fill rq-form" data-rq-form="reply" novalidate @submit=${save}>
-    ${sheets.length && !correcting ? html`<section class="rq-have"><h3>${t.have}</h3><ul>${sheets.map((sheet) => html`<li><div><b>${sheet.source}</b>${quote(sheet.text)}</div>${button({ label: t.use, about: sheet.source, click: () => { draft.put({ text: sheet.text, source: sheet.source }); missing = {}; draw(); } })}</li>`)}</ul></section>` : nothing}
+  return html`${sheets.length && !correcting ? html`<section class="rq-have"><h3>${t.have}</h3><ul>${sheets.map((sheet) => html`<li><div><b>${sheet.source}</b>${quote(sheet.text)}</div>${button({ label: t.use, about: sheet.source, click: () => { draft.put({ text: sheet.text, source: sheet.source }); missing = {}; draw(); } })}</li>`)}</ul></section>` : nothing}
+  <form class="ok-fill ok-writes-in rq-form" data-rq-form="reply" novalidate @submit=${save}>
     <label><span>${t.text}</span><textarea name="text" rows="5" maxlength="4000" aria-invalid=${bad("text")} aria-describedby=${why("text")} .value=${text} @input=${(event) => draft.put({ text: event.target.value })}></textarea>${fault("text")}</label>
     <label><span>${t.source}</span><input name="source" maxlength="300" autocomplete="off" placeholder=${t.sourceHint} aria-invalid=${bad("source")} aria-describedby=${why("source")} .value=${source} @input=${(event) => draft.put({ source: event.target.value })}>${fault("source")}</label>
+    ${formEnd(one, correcting ? t.correct : t.send)}
   </form>`;
 }
 
@@ -72,12 +73,13 @@ export function newRequest({ close, ask }) {
   };
   const pick = (name, label, options, value) => html`<label><span>${label}</span><span class="ok-select"><select name=${name} aria-invalid=${bad(name)} aria-describedby=${why(name)} .value=${value} @change=${(event) => put({ [name]: event.target.value })}>
     <option value="" ?selected=${!value}>${t.pick}</option>${options.map(([id, text]) => html`<option value=${id} ?selected=${id === value}>${text}</option>`)}</select></span>${fault(name)}</label>`;
-  const mine = state.mine?.agent, submit = () => document.querySelector(`[data-rq-form="new"]`)?.requestSubmit();
-  return detailPanel({ section: "new", kind: T.title, sign: "tray", title: T.new, close,
-    actions: html`${button({ label: T.send, variant: "primary", disabled: state.busy, click: submit })}${button({ label: T.cancel, click: () => { draft.clear(); missing = {}; close(); } })}`,
-    body: html`${state.problem ? problemLine(T.problems[state.problem]) : nothing}
-    ${mine ? html`<p class="rq-by">${linkButton({ label: t.agent, href: hrefOf({ view: "agent" }) })}</p>` : nothing}
+  const drop = button({ label: T.cancel, click: () => { draft.clear(); missing = {}; close(); } });
+  // The same as a new to-do in Inicio: beside the list where there is room, and the whole screen on a phone.
+  return html`<article class="ok-panel ok-writes is-new" aria-labelledby="ok-new-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea")) close(); }}>
+    <header class="ok-panel-top"><h2 class="ok-panel-title" id="ok-new-title" tabindex="-1">${T.new}</h2>${closeButton(close)}</header>
     <form class="ok-fill rq-form" data-rq-form="new" novalidate @submit=${save}>
+      ${state.problem ? problemLine(T.problems[state.problem]) : nothing}
+      ${state.mine?.agent ? html`<p class="rq-by">${linkButton({ label: t.agent, href: hrefOf({ view: "agent" }) })}</p>` : nothing}
       <fieldset class="rq-kinds"><legend>${t.kind}</legend><div>${Object.entries(T.kinds).map(([id, name]) => html`<button type="button" aria-pressed=${String(id === kind)} @click=${() => put({ kind: id })}>${name}</button>`)}</div></fieldset>
       ${may.length > 1 ? pick("client_id", t.client, may.map((one) => [one.id, one.name]), client) : html`<p class="rq-only"><span>${t.client}</span>${may[0]?.name}</p>`}
       ${areas.length ? pick("to", t.to, areas.map((area) => [area.id, `${area.name} · ${area.lead}`]), to) : html`<p class="rq-only"><span>${t.to}</span>${t.noArea}</p>`}
@@ -87,5 +89,8 @@ export function newRequest({ close, ask }) {
         ${one.answer.holds_today === null && one.to !== board.actor.area ? button({ label: T.still.button, click: () => ask(one) }) : button({ label: T.row.open, about: one.subject, click: () => go({ view: "saved", open: one.id }) })}</li>`)}</ul></section>` : nothing}</div>
       <label><span>${t.due}</span>${dayField(now.due ?? "", (event) => put({ due: event.target.value }))}</label>
       ${to ? html`<p class="ok-fill-note">${t.reaches(first(areaOf(board, to).lead), areaOf(board, to).name)}</p>` : nothing}
-    </form>` });
+      <div class="ok-fill-end"><span class="ok-writes-phone ok-writes-back">${button({ label: T.title, icon: "back", variant: "quiet", click: close })}</span><span class="ok-writes-wide">${drop}</span>${button({ label: T.send, type: "submit", variant: "primary", disabled: state.busy })}</div>
+      <p class="ok-writes-phone">${drop}</p>
+    </form>
+  </article>`;
 }

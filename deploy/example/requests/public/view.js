@@ -1,5 +1,5 @@
 // The screen of Peticiones: the shared list, the answers already given and one request read as a thread.
-import { ask, askEnd, because, button, clientPageOf, detailPanel, detailRow, doneLine, empty, enter, facts, focusRow, heights, html, icon, keyed, loading, longDay, longMoment, nothing, onNarrow, PAGES, problemLine, render, repeat, shortDay, shortMoment, walk } from "./frame.js";
+import { ask, askEnd, because, button, clientPageOf, detailPanel, detailRow, doneLine, empty, enter, facts, focusRow, heights, html, icon, keyed, loading, longDay, longMoment, nothing, onNarrow, PAGES, problemLine, reach, render, repeat, shortDay, shortMoment, walk } from "./frame.js";
 import { again, act, current, draw, go, hrefOf, readGuides, state } from "./store.js";
 import { answers, areaOf, asking, ballWords, before, clientName, doing, events, first, groups, matching, rowWords, search } from "./model.js";
 import { draftOf, forget, newRequest, replyForm } from "./forms.js";
@@ -114,8 +114,8 @@ function stillLine(one) {
 /** The buttons of whoever has the ball. The rest only reads. */
 function actionsOf(one, { changed, saved, forms }) {
   const { busy } = state, t = T.decide;
-  if (forms.more) return html`${button({ label: T.close.moreSend, variant: "primary", disabled: busy, click: () => submit("more") })}${button({ label: T.cancel, click: () => put(one, null) })}`;
-  if (forms.reply) return html`${button({ label: one.next_action === "approve" ? T.answer.correct : T.answer.send, variant: "primary", disabled: busy, click: () => submit("reply") })}${button({ label: T.cancel, click: () => put(one, null) })}`;
+  // What is being written has its own buttons beside it.
+  if (forms.more || forms.reply) return nothing;
   if (one.next_action === "approve") return html`${button({ label: t.approve, variant: "primary", disabled: busy, click: () => decide(one, { action: "approve", id: one.id, draft_id: one.draft.id }, { done: "approved" }) })}${button({ label: t.correct, disabled: busy, click: () => put(one, "reply") })}`;
   if (one.next_action === "answer") return button({ label: t.answer, variant: "primary", disabled: busy, click: () => put(one, "reply") });
   if (one.next_action === "close") return html`${button({ label: T.close.yes, variant: "primary", disabled: busy, click: () => finish(one, changed) })}${button({ label: T.close.more, disabled: busy, click: () => put(one, "more") })}`;
@@ -123,7 +123,6 @@ function actionsOf(one, { changed, saved, forms }) {
   if (saved && one.answer.holds_today === null && mayAsk(one) && !asking(state.board, one.id)) return button({ label: T.still.button, variant: "primary", disabled: busy, click: () => askStill(one) });
   return nothing;
 }
-const submit = (name) => document.querySelector(`[data-rq-form="${name}"]`)?.requestSubmit();
 const acknowledge = (one, undo) => ({ action: "acknowledge", id: one.id, revision: one.answer.revision, ...(undo ? { undo } : {}) });
 const seen = (one) => act(acknowledge(one), { done: "seen", undo: () => act(acknowledge(one, true)) });
 /** Whoever closes has read the answer: the notice about it leaves with it. */
@@ -138,10 +137,11 @@ function put(one, name) {
   form = name ? { id: one.id, name } : null;
   if (name === "reply") readGuides();
   draw();
-  const field = document.querySelector(`[data-rq-form="${name}"] textarea`);
-  field?.focus({ preventScroll: true });
-  field?.scrollIntoView({ block: "center" });
+  reach(document.querySelector(`[data-rq-form="${name}"] textarea`));
 }
+/** The buttons of what is written inside a request. On a phone the frame puts them over the field, which is where Safari
+ * leaves room when the keyboard opens (work.css, `ok-writes-in`). */
+export const formEnd = (one, label) => html`<div class="ok-fill-end">${button({ label: T.cancel, click: () => put(one, null) })}${button({ label, type: "submit", variant: "primary", disabled: state.busy })}</div>`;
 
 function problemOf() {
   const { problem } = state;
@@ -170,12 +170,12 @@ function requestPanel() {
 }
 function moreForm(one) {
   const draft = draftOf("more:" + one.id);
-  return html`<form class="ok-fill rq-form" data-rq-form="more" novalidate @submit=${async (event) => {
+  return html`<form class="ok-fill ok-writes-in rq-form" data-rq-form="more" novalidate @submit=${async (event) => {
     event.preventDefault();
     const text = event.target.elements.text.value.trim();
     if (!text) return event.target.elements.text.focus();
     if (await act({ action: "answer", id: one.id, feedback: text }, { done: "returned" })) { draft.clear(); put(one, null); }
-  }}><label><span>${T.close.moreTitle}</span><textarea name="text" rows="4" maxlength="4000" .value=${draft.get().text ?? ""} @input=${(event) => draft.put({ text: event.target.value })}></textarea></label></form>`;
+  }}><label><span>${T.close.moreTitle}</span><textarea name="text" rows="4" maxlength="4000" .value=${draft.get().text ?? ""} @input=${(event) => draft.put({ text: event.target.value })}></textarea></label>${formEnd(one, T.close.moreSend)}</form>`;
 }
 
 // ── The page ──

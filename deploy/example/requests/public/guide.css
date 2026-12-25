@@ -9,7 +9,7 @@
 .rq-strip [data-rq-next] { display: flex; flex: none; align-items: center; }
 .rq-strip .rq-next { min-height: 2rem; border-radius: var(--ok-r-ctl); background: #fff; color: #0b0b0f; }
 .rq-strip .rq-busy { padding: 0 0.5rem; color: rgb(255 255 255 / 0.76); white-space: nowrap; }
-.rq-strip [data-rq-open]:hover { background: rgb(255 255 255 / 0.14); }
+@media (hover: hover) { .rq-strip [data-rq-open]:hover { background: rgb(255 255 255 / 0.14); } }
 .rq-strip :focus-visible, .rq-guide :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 .rq-strip .rq-next:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
@@ -65,6 +65,11 @@
   .ok-crown { min-height: 3.25rem; padding-top: 0.25rem; }
   .ok-work[data-ok-open] .ok-band { padding-top: 0; min-height: var(--ok-band); }
   :root:has(> .ok-work) { scroll-padding-top: 9.5rem; }
+}
+/* What is written on the whole screen of a phone leaves the strip in sight until the keyboard needs its place. */
+@media (max-width: 44.99rem), (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  :root:not([data-ok-keyboard]) .ok-work .ok-panel.ok-writes { top: var(--ok-strip); height: calc(100% - var(--ok-strip)); }
+  :root:not([data-ok-keyboard]) .ok-work .ok-panel.ok-writes .ok-fill-end { padding-top: 0.375rem; }
 }
 @media (max-width: 44.99rem) { .rq-strip > p span { display: none; } .rq-guide { width: 100%; padding-bottom: calc(2rem + env(safe-area-inset-bottom)); } }
 @media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
