@@ -68,3 +68,8 @@ including installations without `applications`. The example's existing module se
 Built-in names are reserved for the corresponding product components. Newly installed applications use the
 [application variant](contracts/oiksys-modulo-v1.md#installation-applications) of the kit manifest.
 The installation controls activation, roles and agent eligibility. Publication requests cannot grant access.
+
+Existing tool bundles and manifests remain valid. When developing a tool with a newer kit, run
+`./devkit/devkit preparar <tool-directory>` from the repository root before checking it. This refreshes
+the generated `oiksys/` directory, including the client types for application-defined actions.
+It leaves the tool's manifest and source files unchanged.
