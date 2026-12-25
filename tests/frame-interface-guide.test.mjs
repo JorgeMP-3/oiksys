@@ -9,7 +9,7 @@ import { frameRoute, INTERFACE_GUIDE } from "../src/frame-entry.mjs";
 import { installation } from "../src/render-frame.mjs";
 import { aliasRows, interfaceGuidePage, interfaceRows } from "../src/render-frame-guide.mjs";
 import { ALIASES, CANONICAL } from "../src/frame-pages.mjs";
-import { WRITTEN_GUIDES } from "../src/pages.mjs";
+import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
@@ -28,21 +28,19 @@ function menuEntries(issues) {
   return [...seen.values()];
 }
 
-test("la guía existe solo en el marco nuevo: con el marco encendido y con sesión, sin estar en pages.js", async (t) => {
+test("la guía pide una sesión y no está en pages.js", async (t) => {
   assert.equal(INTERFACE_GUIDE, "/next/guias/interfaz/");
   assert.ok(!Object.values(PAGES).includes(INTERFACE_GUIDE), "no es una entrada del menú ni entra en la tabla del cambio");
-  assert.deepEqual(frameRoute(INTERFACE_GUIDE, { enabled: false, live: true }), { status: 404 });
-  assert.deepEqual(frameRoute("/next/guias/interfaz", { enabled: true, live: true }), { location: INTERFACE_GUIDE });
-  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
+  assert.deepEqual(frameRoute("/next/guias/interfaz", { live: true }), { location: INTERFACE_GUIDE });
+  const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
-  assert.equal((await off.pedir(INTERFACE_GUIDE, await off.sesion(ANA))).status, 404);
   const noSession = await on.pedir(INTERFACE_GUIDE, undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Finterfaz%2F"]);
   const served = await on.pedir(INTERFACE_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   // A native page of the frame: its rail in the markup, Guías as the menu entry, page.js, no v1 stylesheet.
   assert.match(html, /<body class="ok" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
-  assert.match(html, /<title>La interfaz nueva · (OikSys|Nexo)<\/title>/);
+  assert.match(html, /<title>La interfaz nueva · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "ni puente, ni estilos en línea, ni marcadores sin poner");
 
@@ -52,7 +50,6 @@ test("la guía existe solo en el marco nuevo: con el marco encendido y con sesi�
   // «Tu primer día» goes first (tests/frame-first-day-guide.test.mjs), this one right after it.
   assert.deepEqual(written[1], [INTERFACE_GUIDE, "La interfaz nueva"]);
   assert.deepEqual(written.filter(([href]) => !href.startsWith("/next/")), [], "ninguna guía escrita lleva al marco de siempre");
-  assert.doesNotMatch(await (await on.pedir("/guias/", cookie)).text(), /interfaz/i, "la página de Guías de siempre no la lista");
   // A video recorded with the interface of before (content/guides.json, old_interface) says so under its text and
   // leads to this guide: the tour of the app, Incidencias and the three of Webs. The others say nothing.
   const note = `<p class="ok-meta">Grabado con la interfaz anterior. Dónde está ahora cada cosa: <a class="ok-link" href="${INTERFACE_GUIDE}">La interfaz nueva</a>.</p>`;
@@ -101,17 +98,15 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   const all = [...T.interfaceGuide.changes, ...T.interfaceGuide.profile, ...T.interfaceGuide.keys];
   assert.equal((html.match(/<li class="ok-item"[ >]/g) ?? []).length, all.length);
   // A row that is true only for some sessions comes hidden, with the mark shell.js shows it by: the search box and
-  // its key only where the session has the search, Mi vista only where Views are on, Preferencias only beside
-  // today's shell. The rest is always there.
+  // its key only where the session has the search, Mi vista only where Views are on. The rest is always there.
   const marked = (mark) => [...html.matchAll(new RegExp(`<li class="ok-item"${mark} hidden><div><b class="ok-item-title">([^<]+)</b>`, "g"))].map((m) => m[1]);
   assert.deepEqual(marked(' data-ok-if="search"'), ["Hay un buscador arriba", "/"]);
   assert.deepEqual(marked(' data-ok-if="views"'), ["Mi vista"]);
-  assert.deepEqual(marked(" data-ok-old"), ["Preferencias"]);
-  assert.equal((html.match(/<li class="ok-item">/g) ?? []).length, all.length - 4);
-  assert.deepEqual(all.filter((row) => row[2]).map((row) => row[2]), ["search", "views", "old", "search"]);
-  // Nothing outside those rows names the search box or the old interface as if it were there.
+  assert.equal((html.match(/<li class="ok-item">/g) ?? []).length, all.length - 3);
+  assert.deepEqual(all.filter((row) => row[2]).map((row) => row[2]), ["search", "views", "search"]);
+  // Nothing outside those rows names the search box as if it were there.
   const always = html.replace(/<li class="ok-item" data-ok-[^>]* hidden>[\s\S]*?<\/li>/g, "").replace(/<[^>]+>/g, "");
-  assert.doesNotMatch(always, /buscador|lupa|conviven/);
+  assert.doesNotMatch(always, /buscador|lupa/);
   // The menu: Administración only for whoever has it, and the group of the team's tools by the menu's own name.
   assert.ok(html.includes("Estudio y Paid Media agrupan sus aplicaciones. Arriba quedan Inicio, Bandeja, Plan y Clientes; al pie, Administración, si administras. Si tienes herramientas del equipo, salen en «Herramientas»."));
   assert.equal(T.frame.groups.tools, "Herramientas");
@@ -123,12 +118,12 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
 
   // Mi perfil: the guide names its sections as the page does, and in the page's order.
   const profile = await readFile(join(root, "src/render-frame.mjs"), "utf8");
-  const order = ["ok-s-role", "ok-s-permissions", "whoSeesWhat(matrix, {", "ok-s-look", "ok-s-app-prefs", "ok-s-views", "ok-s-agent", "ok-s-view-as", "ok-s-prefs", "ok-s-second", "ok-s-stored", "ok-s-session"].map((id) => profile.indexOf(id.startsWith("ok-") ? `id="${id}"` : `\n\${${id}`));
+  const order = ["ok-s-role", "ok-s-permissions", "whoSeesWhat(matrix, {", "ok-s-look", "ok-s-app-prefs", "ok-s-views", "ok-s-agent", "ok-s-view-as", "ok-s-second", "ok-s-stored", "ok-s-session"].map((id) => profile.indexOf(id.startsWith("ok-") ? `id="${id}"` : `\n\${${id}`));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "el orden de los apartados de Mi perfil");
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"'));
-  const sections = [T.role.title, T.permissions.title, T.whoSees.title, T.profile.look, T.profile.apps, T.views.title, T.agent.title, T.profile.viewAs.title, T.profile.prefs, T.profile.secondFactor.title, T.stored.title, T.profile.session];
+  const sections = [T.role.title, T.permissions.title, T.whoSees.title, T.profile.look, T.profile.apps, T.views.title, T.agent.title, T.profile.viewAs.title, T.profile.secondFactor.title, T.stored.title, T.profile.session];
   assert.deepEqual([...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), sections);
-  assert.deepEqual(sections, ["Tu rol", "Lo que puedes ver y hacer", "Quién ve qué", "Aspecto", "Preferencias de las aplicaciones", "Mi vista", "Mi agente", "Ver como", "Preferencias", "Segundo factor", "Lo que {marca} guarda de tu perfil", "Sesión"]);
+  assert.deepEqual(sections, ["Tu rol", "Lo que puedes ver y hacer", "Quién ve qué", "Aspecto", "Preferencias de las aplicaciones", "Mi vista", "Mi agente", "Ver como", "Segundo factor", "Lo que {marca} guarda de tu perfil", "Sesión"]);
   // Every section of the page is in the guide: a new one there fails here.
   assert.equal((profile.slice(profile.indexOf('id="ok-s-role"'), profile.indexOf('id="ok-s-session"')).match(/<h2 class="ok-h2" id="ok-s-/g) ?? []).length + 3, sections.length, "el primero y el último quedan fuera del corte, y «Quién ve qué» lo escribe whoSeesWhat");
   // Mi vista is in the page only where Views are on (OIKSYS_BFF_VIEWS; the page keeps it hidden until then), and
@@ -136,9 +131,6 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   assert.match(profile, /id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
   assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Mi vista<\/b><p>Ordenas tu menú y eliges qué ves en Inicio\. No da ni quita acceso: lo que puedes ver sigue en su área\.<\/p>/);
   assert.ok(T.views.lede.startsWith("Ordena tu menú y elige qué ves en Inicio.") && T.views.lede.includes("no da ni quita acceso"));
-  // Preferencias is shown only beside today's shell (the page marks it data-ok-old), and so is the guide's row.
-  assert.match(profile, /aria-labelledby="ok-s-prefs" data-ok-old hidden>/);
-  assert.match(section, /<li class="ok-item" data-ok-old hidden><div><b class="ok-item-title">Preferencias<\/b><p>Solo mientras conviven las dos interfaces/);
   // Mi agente also has the WhatsApp agent, for whoever has it (the page keeps that block hidden until it knows).
   assert.match(profile, /data-ok-whatsapp hidden>/);
   // So does the card of the plugins of each role, hidden until the page knows the role.
@@ -174,7 +166,7 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   assert.ok(text.includes(`Lo primero que encuentras es «${T.frame.skip}»`) && /<a class="ok-skip[^"]*" href="#ok-main" data-ok-skip>/.test(profile));
 
   // Without access: who gives it, as the page of «sin acceso» says, and where to see what one has.
-  assert.ok(T.standIn.denied.text[0].startsWith("Los permisos los da quien administra {marca}.") && text.includes("los permisos los da quien administra {marca}."));
+  assert.ok(T.standIn.denied.text.startsWith("Los permisos los da quien administra {marca}.") && text.includes("los permisos los da quien administra {marca}."));
   assert.ok(text.includes(`está en Mi perfil, en «${T.permissions.title}».`));
 
   // The mobile app: a link to the written guide of Guías, by the title Guías gives it and at its address in the frame.

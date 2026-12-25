@@ -649,19 +649,12 @@
 .ok .ok-outside-title { margin: 0; color: var(--ok-fg); font: var(--ok-head-weight) var(--ok-t-h1) / var(--ok-lh-tight) var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 .ok .ok-outside p { max-width: 30rem; margin: 0; }
 .ok .ok-outside .ok-btn { margin-top: var(--ok-sp-3); }
-/* The stand-in pages («no disponible», «sin acceso») under the bridge: their <main> is `.ok.ok-standin`, with the
-   sheet of the frame and the v1 notice. Without this file the sheet is not shown (the v1 /paginas.css hides it, or
-   it is `hidden` until the bridge is done); with it the sheet shows and the v1 notice goes. The class twice: over
-   the padding the v1 pages give their <main>. */
-.ok.ok-standin.ok-standin { display: flex; padding: var(--ok-sp-3) var(--ok-sp-3) var(--ok-sp-3) 0; }
-.ok.ok-standin > .ok-sheet { display: block; }
-.ok.ok-standin > .ox-down { display: none; }
+/* The pages a person gets in the place of a module («no disponible», «sin acceso»): the ways out. */
 .ok .ok-standin-actions { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); margin-top: var(--ok-sp-3); }
 .ok .ok-state.is-center { justify-items: center; text-align: center; padding-block: var(--ok-sp-7); }
 
 /* ── Narrow screens: the rail becomes a drawer ────────────────────────── */
 @media (max-width: 60rem) {
-  .ok.ok-standin.ok-standin { padding: var(--ok-sp-3); }
   .ok .ok-dg-wide { display: none; }
   .ok .ok-dg-tall { display: block; }
   .ok .ok-app { grid-template-columns: minmax(0, 1fr); }
@@ -814,7 +807,7 @@
   .ok .ok-area > .ok-metrics { margin-bottom: calc(-1 * var(--ok-sp-4)); border-bottom: 0; }
   .ok .ok-app { display: block; min-height: 0; }
   .ok .ok-main { display: block; padding: 0; }
-  .ok .ok-sheet, .ok .ok-sheet.is-bare, .ok.ok-standin.ok-standin { padding: 0; border: 0; border-radius: 0; }
+  .ok .ok-sheet, .ok .ok-sheet.is-bare { padding: 0; border: 0; border-radius: 0; }
   .ok .ok-outside { min-height: 0; padding: 0; }
   /* Nothing scrolls: the whole table, the whole group, at the paper's width. */
   .ok .ok-table-wrap, .ok .ok-tabs, .ok .ok-dg-wide, .ok .ok-prose pre { max-width: none; margin-inline: 0; padding-inline: 0; overflow: visible; }
