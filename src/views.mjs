@@ -4,15 +4,13 @@
 // reads it, every write is checked against the writer's own catalogue, and no API reads a view to decide access.
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import { sectionName } from "../public/_frame/v1/menu-model.js";
+import { sectionName, TOP, menuAreas } from "../public/_frame/v1/menu-model.js";
 
 export const VIEWS_SCHEMA = "oiksys-views.v1";
 export const LIMITS = { views: 50, name: 60, description: 280, menu: 40, inicio: 12 };
 
 // Part of the frame, never an entry: no view can move or hide it.
 const FRAME_ONLY = new Set(["administration"]);
-// The frame presents top entries first, then its Studio and Paid areas.
-const FRAME_ORDER = ["home", "plan", "studio", "webs", "paid", "ads", "boards", "results", "crm"];
 // The blocks of Inicio, in the order of the built panel. `section`: the block only makes sense for who sees that
 // entry. It is a display hint: each block asks its owner's API with the person's session, and that API decides.
 const BLOCKS = [
@@ -81,7 +79,7 @@ export class ViewsStore {
   async catalogue(person, tools, handle = this.db) {
     const levels = person.role ? (await this.access.matrix(handle))[person.role] ?? this.access.seedFor(person.role) : null;
     const visible = this.matrix.sections.filter(s => entryVisible(this.matrix, person, levels, s.id));
-    const order = this.matrix.areas ? ["home", "plan", ...this.matrix.areas.flatMap(area => area.entries)] : FRAME_ORDER;
+    const order = [...TOP, ...menuAreas(this.matrix).flatMap(area => area.entries)];
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];
     const entries = ordered.map(s => ({ id: s.id, title: sectionName(this.matrix, s), kind: s.status === "module" ? "module" : "section" }));

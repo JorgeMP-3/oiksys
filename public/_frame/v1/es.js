@@ -1,11 +1,42 @@
 // OikSys frame v1 · interface strings, Spanish. One place for the server-rendered pages and for the scripts.
 // {marca} is the visible product name; the build puts it in (src/marca.mjs).
 export default {
-  // The guest page /tu-proyecto/ (public/client.js).
+  local: {
+    greeting: name => name ? `Hola, ${name}` : "Inicio",
+    proposal: "Puedes proponer tu función y tu departamento. Los permisos los decide quien administra.",
+    start: "Inicio",
+    clientsHelp: "Clientes a los que tienes acceso.",
+    allClients: "Ver todos",
+    activeClient: "Cliente activo", reference: "Referencia del cliente",
+    directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
+    guestSetting: "Si las personas invitadas pueden entrar. Con «no», ven «Tu acceso no está activo».",
+    guest: "Acceso de invitado", guestText: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta.",
+    closed: "Tu acceso no está activo", closedText: "Pide a quien administra que revise tu acceso.",
+    admin: "Administración", adminHelp: "Personas, roles, permisos y ajustes del equipo.",
+    adminTabs: "Secciones de administración",
+  },
+  // The page of a guest, the client of a project (src/render-frame-guest.mjs, guest.js).
   guestPage: {
-    // With clients off, who has never entered through Plane and is not a known client finishes signing in (#1436).
+    pageTitle: "Tu proyecto · {marca}",
+    title: "Tu proyecto",
+    lede: "Este es tu punto de entrada. Abre tu proyecto en Plane para seguir el trabajo y compartir tus comentarios.",
+    loading: "Cargando tus proyectos…",
+    projects: "Tus proyectos",
+    none: "Todavía no tienes proyectos compartidos en Plane.",
+    open: "Abrir proyecto en Plane ↗",
+    openNamed: (name) => `Abrir ${name} en Plane`,
+    guides: "Guías de Plane",
+    // Plane is not connected yet; `failed`, when the portal already tried by itself. [title, text]
+    connect: {
+      first: ["Conecta tu cuenta de Plane", "Has entrado con tu cuenta de {marca}. Lo que vive en Plane necesita que la conectes una vez: después vuelves aquí."],
+      failed: ["No se ha podido conectar Plane", "Has entrado en {marca}, pero no se ha podido conectar Plane. Puedes intentarlo de nuevo."],
+    },
+    // With clients off, who has never entered through Plane and is not a known client finishes signing in.
     finish: { title: "Termina de entrar",
       text: "Has entrado con tu cuenta de {marca}. Conecta tu cuenta de Plane una vez para terminar de entrar: después vuelves aquí." },
+    // Clients are switched off in Administración.
+    closed: { title: "Acceso no activo",
+      text: "Tu acceso a {marca} no está activo ahora. Si lo necesitas, pídeselo a tu contacto en {company}. Tu cuenta de Plane sigue igual." },
   },
   agentNotices: {
     title: "Avisos de tus agentes", empty: "No tienes avisos de tus agentes.", open: "Abrir",
@@ -48,9 +79,12 @@ export default {
       ["{role}", "Propones tu rol y tu departamento, y lo confirma quien administra {marca}. No cambia tus permisos de Plane."],
       ["{permissions}", "Lo que puedes ver, editar y borrar en cada aplicación, y tus herramientas."],
       ["{look}", "El tema y el modo claro u oscuro. Se guarda en este navegador."],
+      ["{apps}", "Lo que cada aplicación te deja elegir en su propia página, como el correo de Anuncios."],
       ["{views}", "Ordenas tu menú y eliges qué ves en {home}. No da ni quita acceso: lo que puedes ver sigue en su área.", "views"],
-      ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta y, si lo tienes disponible, el acceso al agente de WhatsApp."],
+      ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta, los plugins de tu rol y, si lo tienes disponible, el acceso al agente de WhatsApp."],
+      ["{viewAs}", "Si administras, el menú que tiene cada rol."],
       ["{prefs}", "Solo mientras conviven las dos interfaces: un botón que abre tus preferencias de antes.", "old"],
+      ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
       ["{session}", "El botón «{logout}»."],
     ],
     whereTitle: "Dónde está cada cosa",
@@ -70,7 +104,7 @@ export default {
       ["«{logout}», al pie de la barra", " › «{session}»"],
     ],
     // The addresses of before that are no page of the menu (src/frame-pages.mjs: ALIASES): what each was, in words.
-    aliases: { "/shell/": "El Inicio de antes, con tu sesión abierta", "/bienvenida/": "La página de bienvenida, con sus vídeos", "/movil/": "La app instalada en el móvil" },
+    aliases: { "/shell/": "El Inicio de antes, con tu sesión abierta", "/bienvenida/": "La página de bienvenida, con sus vídeos", "/movil/": "La app instalada en el móvil", "/tu-proyecto/": "La página de un cliente invitado, abierta con una cuenta del equipo" },
     deniedTitle: "Si no puedes entrar en algo",
     denied: "Verás una página que te dice a quién pedírselo: los permisos los da quien administra {marca}. Lo que ya puedes ver y hacer está en {profile}, en «{permissions}».",
     mobileTitle: "En el móvil",
@@ -170,7 +204,10 @@ export default {
     notices: {
       "sin-vinculo": "Tu cuenta de {marca} existe, pero todavía no tiene acceso al equipo. Pide a un administrador que la enlace y vuelve a entrar.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
-      "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña.",
+      "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
+      // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.
+      "emergencia-no-valida": "El enlace de emergencia no es válido o ha caducado.",
+      "emergencia-fallida": "No se ha podido completar la entrada de emergencia. Vuelve a abrir el enlace.",
     },
   },
   frame: {
@@ -229,10 +266,12 @@ export default {
     // The sheets and written guides the box finds by name (the keys of pages.js); one without a name is not found.
     pages: { "app-plane": "Plane", "app-anuncios": "Anuncios", "app-crm": "CRM", "app-tableros": "Tableros", "app-administracion": "Administración",
       "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden", "app-webs": "Webs",
-      "guia-webs": "Administrar Webs", "guia-movil": "{marca} en el móvil" },
+      "guia-webs": "Administrar Webs", "guia-movil": "{marca} en el móvil",
+      "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
     profile: "Mi perfil",
     sheet: "Ficha de la aplicación",
     guide: "Guía",
+    video: "Vídeo",
     short: "Escribe al menos dos letras",
     searching: "Buscando…",
     empty: "Sin resultados",
@@ -337,6 +376,8 @@ export default {
     choose: "Elige un proyecto",
     presets: "Últimos",
     days: (n) => `${n} días`,
+    series: "Serie",
+    granularity: { day: "Diaria", week: "Semanal" },
     now: "Periodo actual",
     previous: "Periodo anterior",
     from: "Desde",
@@ -593,6 +634,13 @@ export default {
     prefs: "Preferencias",
     prefsText: "Tus aplicaciones y tu vista de Inicio siguen, por ahora, en la página de siempre.",
     prefsOpen: "Abrir mis preferencias",
+    // Only for who signs in with an account of {marca} (session.login_propio), at the installation's own sign-in.
+    secondFactor: { title: "Segundo factor", text: "Una app de códigos en el móvil o una llave de acceso, además de tu contraseña.", open: "Añadir o quitar" },
+    // The links are those of the role matrix (content/roles.json, «preferences»).
+    apps: "Preferencias de las aplicaciones",
+    // Only for who administers: the menu of another role, while they stay on the page.
+    viewAs: { title: "Ver como", text: "Comprueba qué menú tiene cada rol. Dura mientras estás en esta página.", label: "Rol", self: "Mi menú",
+      notice: (role) => `Vista de ${role}. Sigues usando tu identidad y tus permisos.` },
     session: "Sesión",
   },
   // Mi perfil → Mi vista (oiksys-views.v1): which view applies, the person's views and the shared ones, and the editor.
@@ -714,6 +762,14 @@ export default {
       ["/conectar/correo/", "Correo para agentes", "Conectas tu buzón y eliges qué puede leer el asistente y a quién puede escribir."],
       ["/conectar/clickup/", "ClickUp (origen temporal)", "Solo para consultar los datos de ClickUp durante la migración; el trabajo de diseño está en Plane."],
     ],
+    // The plugins the installation gives to each role (roles-plugins.json), one card per role.
+    plugins: {
+      title: "Plugins para tu rol",
+      // [before the link, the link, after it]
+      text: ["Instala estos en tu ordenador siguiendo ", "las instrucciones de instalación", "."],
+      studio: "Antes de empezar necesitas una invitación a GitHub, tu cuenta de Claude y ser miembro del proyecto en Plane.",
+      pending: "Próximamente",
+    },
     whatsapp: {
       title: "Agente de WhatsApp",
       number: (four) => `Número terminado en ${four}. El agente puede consultar datos de trabajo permitidos por tus permisos, solo en lectura. No accede a textos libres, adjuntos ni datos personales de terceros.`,
@@ -916,7 +972,7 @@ export default {
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads frente al periodo anterior", changeShort: "Cambio en leads" },
     period: "Anuncios: últimos 30 días frente a los 30 anteriores.",
     choosePeriod: "Periodo de Anuncios y CRM",
-    periods: { last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
+    periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
     readPeriod: (period, dates, source) => `${period} · ${dates} · ${source}`,
     datesUnknown: "Fechas no disponibles en esta lectura",
     noAds: "Sin anuncios a la vista",
@@ -979,6 +1035,8 @@ export default {
       connectedText: "Lo que vive aquí ya se ve en {marca}.", open: (name) => `Abrir ${name}` },
     lede: { loading: "Cargando tu día…", clients: (n) => (n === 1 ? "Sigues 1 cliente con anuncios." : `Sigues ${n} clientes con anuncios.`),
       some: (shown, n) => `Cifras de ${shown} de tus ${n} clientes con anuncios.` },
+    // What the applications said about the person's clients (client-notices.js); the title of each comes from the BFF.
+    clientNotices: { title: "Avisos de tus clientes", apps: { crm: "En CRM", anuncios: "En Anuncios" }, unlinked: ", sin pieza vinculada" },
     clients: "Tus clientes",
     period: "últimos 30 días frente a los 30 anteriores",
     open: "Abrir Anuncios",

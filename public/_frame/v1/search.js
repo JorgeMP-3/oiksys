@@ -4,7 +4,7 @@
 // first time the person uses the box, so a page that is only read never requests it. The box follows the WAI-ARIA
 // combobox pattern: focus stays in the input and the result in hand is its aria-activedescendant.
 import T from "./es.js";
-import { el } from "./dom.js";
+import { el, read } from "./dom.js";
 import PAGES from "./pages.js";
 import { PAGES_GROUP, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "./search-model.js";
 
@@ -27,8 +27,11 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {} 
   let timer = 0, flight = null, options = [], active = -1, shown = null, here = [], there = [];
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known the box finds the sheets and the guides; with it, also what this person's menu has.
-  let pages = pagesOf(null, PAGES, t, groups);
-  menu?.then((known) => { pages = pagesOf(known, PAGES, t, groups); }, () => {});
+  let known = null, videos = null, pages = pagesOf(null, PAGES, t, groups);
+  const refresh = () => { pages = pagesOf(known, PAGES, t, groups, videos); };
+  menu?.then((mine) => { known = mine; refresh(); }, () => {});
+  // The titles of the videos of Guías, once per page and only when the person comes to the box; without them, the rest.
+  read("/guias/videos.json").then((list) => { videos = list; refresh(); }, () => {});
 
   function mark(index) {
     options[active]?.setAttribute("aria-selected", "false");

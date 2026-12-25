@@ -164,7 +164,7 @@ export function confirmText(row, action) {
 // is never linked by email address.
 export const LOGIN_ISSUER = LOGIN + "/application/o/oiksys-app/";
 // Where a person whose Plane membership was deactivated is recovered by hand (Administración and the panel).
-export const PLANE_HOME = PLANE + "/";
+export const PLANE_HOME = PLANE === null ? null : PLANE + "/";
 export function parseSubject(text) {
   const value = String(text ?? "").trim().toLowerCase();
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null;

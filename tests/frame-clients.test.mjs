@@ -134,10 +134,11 @@ test("the page: one h1, the status line, the frame's script; nothing of the addr
 
 test("client periods use only supported owner filters and handle closed months and leap years", () => {
   const now = new Date(2026, 2, 1, 12);
-  assert.deepEqual(CLIENT_PERIODS, ["last_30_days", "month", "last_month", "last_90_days"]);
+  assert.deepEqual(CLIENT_PERIODS, ["last_7_days", "last_30_days", "month", "last_month", "last_90_days"]);
   assert.deepEqual(clientPeriodOf("?periodo=last_month", now), { key: "last_month", query: "period=custom&from=2026-02-01&to=2026-02-28" });
   assert.equal(clientPeriodOf("?periodo=last_month", new Date(2024, 2, 1)).query, "period=custom&from=2024-02-01&to=2024-02-29");
   assert.equal(clientPeriodOf("?periodo=last_month", new Date(2026, 0, 1)).query, "period=custom&from=2025-12-01&to=2025-12-31");
+  assert.equal(clientPeriodOf("?periodo=last_7_days", now).query, "period=custom&from=2026-02-22&to=2026-02-28");
   assert.equal(clientPeriodOf("?periodo=last_90_days", now).query, "period=custom&from=2025-12-01&to=2026-02-28");
   assert.equal(clientPeriodOf("?periodo=month", now).query, "period=month");
   for (const search of ["", "?periodo=bad", "?periodo=month&periodo=last_month"]) assert.equal(clientPeriodOf(search, now).query, "period=last_30_days");
@@ -488,7 +489,7 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.ok(page.urls().includes(`${API}/clients/cl_sur/crm?period=month`));
     const select = page.find((node) => node.tagName === "SELECT")[0];
     assert.equal(select.value, "month");
-    assert.equal(select.children.length, 4);
+    assert.equal(select.children.length, CLIENT_PERIODS.length);
     const before = page.urls().length;
     select.value = "last_month"; select.fire("change");
     await settled();

@@ -90,6 +90,24 @@ export class IdentityMap {
     });
   }
 
+  // Offline installation only. No sign-in or HTTP order can claim an empty directory.
+  async firstOwner(issuer, subject, id) {
+    validKey(issuer, subject);
+    validActor(id);
+    return this.tx(async tx => {
+      const existing = await tx.query(`SELECT 1 FROM oiksys_users UNION ALL SELECT 1 FROM identities
+        UNION ALL SELECT 1 FROM local_membership UNION ALL SELECT 1 FROM role_assignments LIMIT 1`);
+      check(!existing.length, "directory_not_empty");
+      const at = this.now();
+      await tx.run("INSERT INTO oiksys_users VALUES ($1, NULL, 'active', $2)", [id, at]);
+      await this.audit(tx, id, "user_created", id);
+      await this.bind(tx, issuer, subject, id, id);
+      await tx.run("INSERT INTO local_membership VALUES ($1,'team')", [id]);
+      await tx.run(`INSERT INTO local_membership_audit (actor_id,user_id,previous_type,new_type,changed_at)
+        VALUES ($1,$1,NULL,'team',$2)`, [id, at]);
+    });
+  }
+
   // A person with no Plane account: a new OikSys UUID. They can be linked to Plane later.
   async createUser(issuer, subject, actor) {
     validKey(issuer, subject); validActor(actor);

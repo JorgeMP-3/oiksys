@@ -129,12 +129,14 @@ test('Plane autolink defaults off and accepts only explicit flag values', async 
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_PLANE_AUTOLINK: 'true' }), /OIKSYS_BFF_PLANE_AUTOLINK/);
 });
 
-test('search flag defaults off and only accepts 0 or 1', async t => {
+test('search and views are on unless 0 turns them off, and only accept 0 or 1', async t => {
   const {env}=await external(t);
-  assert.equal((await loadConfig(env)).buscador,false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_BUSCADOR:'0'})).buscador,false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_BUSCADOR:'1'})).buscador,true);
-  await assert.rejects(() => loadConfig({...env,OIKSYS_BFF_BUSCADOR:'true'}), /OIKSYS_BFF_BUSCADOR/);
+  for (const [name, field] of [['OIKSYS_BFF_BUSCADOR','buscador'],['OIKSYS_BFF_VIEWS','views']]) {
+    assert.equal((await loadConfig(env))[field],true,name);
+    assert.equal((await loadConfig({...env,[name]:'1'}))[field],true,name);
+    assert.equal((await loadConfig({...env,[name]:'0'}))[field],false,name);
+    await assert.rejects(() => loadConfig({...env,[name]:'true'}), new RegExp(name));
+  }
 });
 
 test('membership flag defaults off and accepts only shadow or authority modes', async t => {

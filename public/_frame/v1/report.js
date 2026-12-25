@@ -118,9 +118,9 @@ async function load(query) {
   let value, weekly = false, failure = null, need = null;
   try {
     try { value = await ask(query); } catch (error) {
-      if (reportFailure(error) !== "too-big") throw error;
-      // Too large by days: the same report by weeks.
       const reduced = new URLSearchParams(query);
+      if (reportFailure(error) !== "too-big" || reduced.get("granularity") === "week") throw error;
+      // Too large by days: the same report by weeks.
       reduced.set("granularity", "week");
       value = await ask(reduced); query = reduced.toString(); weekly = true;
     }

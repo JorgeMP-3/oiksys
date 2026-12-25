@@ -1,3 +1,4 @@
+import { MODULE_PAGES } from "./modules.mjs";
 import { isIP } from "node:net";
 import { OAuthError } from "./oauth-client.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -7,7 +8,7 @@ import { INSTALLATION } from "./installation.mjs";
 const SHELL_HOST = new URL(INSTALLATION.origin).hostname, IAM_HOST = new URL(INSTALLATION.login).hostname;
 
 const DIRECTIVAS = new Set("base-uri child-src connect-src default-src font-src form-action frame-ancestors frame-src img-src manifest-src media-src object-src script-src script-src-elem script-src-attr style-src style-src-elem style-src-attr worker-src upgrade-insecure-requests require-trusted-types-for trusted-types".split(" "));
-const PAGINAS = new Set(["aplicaciones", "guias", "noticias", "incidencias", "shell", "tu-proyecto", "auth", "anuncios", "crm", "tableros", "equipo", "issues"]);
+const PAGINAS = new Set(["aplicaciones", "guias", "noticias", "incidencias", "shell", "tu-proyecto", "auth", ...MODULE_PAGES]);
 
 // The pages of the new frame (/next/…, public/_frame/v1/pages.js). A report from one of them is counted under that
 // page, so the reports say which screen of the frame broke the policy; before, every one of them fell under «/[otra]/».

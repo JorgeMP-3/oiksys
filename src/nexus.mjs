@@ -3,10 +3,10 @@
 // drawing, wide (desktop) and tall (phone); the CSS shows one. The SVG is painted in its final state: so it is seen
 // with no JavaScript, with reduced motion or once already seen. public/nexus.js (GSAP) brings it in, once per browser
 // session.
+import { NEXUS_ORDER as ORDER } from "./modules.mjs";
 import { esc } from "./render.mjs";
 
 // From left to right: what lives inside Plane, the team in the centre, what belongs to the AI assistant.
-const ORDER = ["plane", "anuncios", "crm", "tableros", "administracion", "correo", "mcp"];
 const ARC = [180, 148, 114, 90, 66, 32, 0];
 const LAYOUTS = {
   // On the wide one, the apps form an arc under NEXO.

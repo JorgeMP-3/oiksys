@@ -11,6 +11,7 @@
   "scripts": {
     "build": "node src/build.mjs",
     "start": "node deploy/example/server.mjs",
+    "start:workshop": "OIKSYS_INSTALLATION_DIR=deploy/workshop node deploy/workshop/server.mjs",
     "start:production": "node src/server.mjs",
     "migrate": "node src/db.mjs migrar",
     "news": "node src/news.mjs",

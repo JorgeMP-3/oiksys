@@ -5,7 +5,7 @@
 // And «Tu rol»: the role and department the person proposes (GET and PATCH /api/profile, the document of today's
 // profile; GET+PUT of the whole document only when the BFF has no PATCH), with what is confirmed and what is pending.
 import { session } from "./page.js";
-import { activeView } from "./shell.js";
+import { activeView, menuReady, previewMenu } from "./shell.js";
 import { DEPARTMENT_OPTIONS, PERMISSION_ACTIONS, ROLE_OPTIONS, patchMissing, permissionsView, profileFailure, proposalPatch, roleState, whatsappBlock, whatsappFailure, withProposal } from "./profile-model.js";
 import { nameAdministrators } from "./admins-model.js";
 import { planeLinkOfSession, planeLinkState, planeProjectCount } from "./plane-link.js";
@@ -30,6 +30,38 @@ if (linkHost && session.plane_connected === true) {
     el("div", { class: "ok-card ok-block" }, el("p", { text }),
       projects === null && el("a", { class: "ok-btn is-sm", href: location.pathname + location.search, text: T.frame.retry })));
   linkHost.hidden = false;
+}
+
+// ── What depends on the role ─────────────────────────────────────────────────────────────────────────────────
+// The preferences of the applications whose entry is in the menu and the plugins of the role. Who administers also
+// has «Ver como»: the menu of another role, with that role's preferences and plugins, while they stay on the page.
+const inMenu = (menu, id) => [menu.top, menu.foot, ...menu.areas.map((area) => area.items)].some((items) => items.some((item) => item.id === id));
+function showForRole(menu, role) {
+  const links = [...document.querySelectorAll("[data-ok-app-prefs]")];
+  for (const link of links) link.hidden = !inMenu(menu, link.dataset.okAppPrefs);
+  const section = document.querySelector("[data-ok-app-prefs-section]");
+  if (section) section.hidden = links.every((link) => link.hidden);
+  for (const card of document.querySelectorAll("[data-ok-plugins]")) card.hidden = card.dataset.okPlugins !== role;
+}
+if (session) {
+  const second = document.querySelector("[data-ok-second-factor]");
+  if (second) second.hidden = session.login_propio !== true;
+  menuReady.then((menu) => {
+    showForRole(menu, session.user.role);
+    const part = document.querySelector("[data-ok-view-as-section]");
+    if (!part || session.user.can_manage_roles !== true) return;
+    const choice = part.querySelector("[data-ok-view-as]"), notice = part.querySelector("[data-ok-view-as-notice]");
+    // A browser may give back the choice of the last visit: the page always opens with the person's own menu.
+    choice.value = "";
+    choice.addEventListener("change", async () => {
+      const role = choice.value, shown = await previewMenu(role);
+      if (!shown || role !== choice.value) return;
+      showForRole(shown, role || session.user.role);
+      notice.hidden = !role;
+      notice.textContent = role ? T.profile.viewAs.notice(choice.selectedOptions[0].textContent) : "";
+    });
+    part.hidden = false;
+  });
 }
 
 const API = "/api/whatsapp-binding", t = T.agent.whatsapp, host = session && document.querySelector("[data-ok-whatsapp]");
@@ -105,7 +137,7 @@ if (roleHost) {
     const role = select("ok-role-role", r.role, ROLE_OPTIONS, state.role), department = select("ok-role-department", r.department, DEPARTMENT_OPTIONS, state.department);
     const save = el("button", { class: "ok-btn is-primary", type: "submit", text: r.save });
     const problem = el("p", { class: "ok-alert is-bad", role: "alert", text: r.failed, hidden: true });
-    const form = el("form", { class: "ok-form" }, el("div", { class: "ok-form-row" }, role.field, department.field), el("p", { class: "ok-hint", text: r.hint }), problem, el("p", {}, save));
+    const form = el("form", { class: "ok-form" }, el("div", { class: "ok-form-row" }, role.field, department.field), el("p", { class: "ok-hint", text: session.installed?.plane === false ? T.local.proposal : r.hint }), problem, el("p", {}, save));
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       // One save at a time: while it is on its way the button does nothing.
