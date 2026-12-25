@@ -9,7 +9,7 @@ import A from "./es-admin.js";
 import { LEVELS, GROUPS, levelOf, permitChange, reasons, seen, thingOf, valueOf } from "./admin-model.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
-import { ask, askEnd, button, doneLine, empty, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, doneLine, empty, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf } from "./admin-more.js";
 
 const p = A.permits, f = A.forms, GRAVE = new Set(["off", "cancelInvite", "unlink", "whatsappOff", "token"]);
@@ -63,7 +63,7 @@ export function mountAdmin(place, { admin, data }) {
   /** Taking away goes back to the role; what the role gives is taken from this person alone. */
   function take(target, line, group) {
     const { permits } = state(), value = target.kind === "person" && group === "role" ? [] : null, whose = target.kind === "person" ? roleName(target.role) : "";
-    const stays = target.kind === "person" && group === "given" && (line.role === "*" || line.role.length) ? f.take.role(whose, says(line.thing, line.actions, line.role)) : f.take.own(says(line.thing, line.actions, line.value));
+    const stays = target.kind === "person" && group === "given" && (line.role === "*" || line.role.length) ? f.take.role(whose, says(line.thing, line.actions, line.role)) : f.take.own(A.list(line.actions.map((action) => verb(line.thing, action).toLowerCase())), (line.thing.tool ? "" : "en ") + line.thing.label, scope(line.thing, line.value));
     admin.ask("permit", { target, thing: line.thing.id, actions: line.actions, taking: group !== "taken", giving: group === "taken", changes: line.actions.map((action) => permitChange(permits, target, line.thing, action, value)), title: (group === "taken" ? p.giveBack : f.take.title)(line.thing.label, name(target)),
       text: group === "taken" ? p.gives(whose, says(line.thing, line.actions, line.role)) : target.kind === "role" ? `${stays} ${f.take.of(target.people.map(name))}` : stays });
     if (group === "taken") admin.save();
@@ -76,6 +76,8 @@ export function mountAdmin(place, { admin, data }) {
         ${gone || (!thing.byClient && group !== "role") ? nothing : thing.byClient ? button({ label: p.change, click: () => change(target, line) }) : nothing}${group === "role" && thing.byClient ? nothing : button({ label: p.take, click: () => take(target, line, line.invalid ? "given" : group) })}`}</span>`}</li>`;
   }
   const lines = (target, title, rows, group, fixed, before = nothing) => (!rows.length && before === nothing ? nothing : html`<div class="adm-why" data-why=${group}>${title ? html`<h4>${title}</h4>` : nothing}<ul class="ok-todos">${before}${repeat(bundles(rows), (line) => line.key, (line) => lineOf(target, line, group, fixed))}</ul></div>`);
+  /** What somebody will see with a role, before it is given to them. */
+  const opens = (id) => { const role = state().roles.find((one) => one.id === id); return role ? html`<p class="ok-fill-note" role="status">${f.opens(seen(reasons(state().permits, { kind: "role", id })), sections().filter((one) => levelOf(state().access, id, one.id) !== "none").map((one) => one.label))}</p>` : nothing; };
   const sections = () => (state().access?.sections ?? []).filter((one) => one.editable);
   function pagesOf(role) {
     const open = sections().map((one) => [one, levelOf(state().access, role, one.id)]).filter(([, level]) => level !== "none").map(([one, level]) => (level === "partial" ? `${one.label} (${A.levels.partial.toLowerCase()})` : one.label));
@@ -108,7 +110,7 @@ export function mountAdmin(place, { admin, data }) {
   function person(one) {
     const may = admin.may(one), wants = admin.asks(one), role = () => admin.ask("role", { person: one, role: one.proposed ?? one.role ?? "" }), go = (action, more = {}) => () => admin.ask(action, { person: one, ...more }), item = (id, action, more) => ({ id, label: A.menu[id], run: go(action ?? id, more) });
     const items = [may.role && wants !== "role" && { id: "role", label: A.menu.role, run: role }, may.resend && wants !== null && item("resend"), may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
-      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
+      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), may.off && { ...item("until"), needs: "until" }, one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
     const give = (variant) => (may.permit ? button({ label: p.give, variant, click: () => admin.pick(null, { target: one, give: true }) }) : nothing);
     // The main button is what this person lacks; when nothing is missing, it is giving a permission.
     const [firstAction, second] = wants === "role" && may.role ? [button({ label: A.asks.role, variant: "primary", click: role }), give()] : wants === "unknown" ? [button({ label: A.menu.type2, variant: "primary", click: go("type", { type: null }) }), nothing] : one.status === "failed" ? [may.retry ? button({ label: A.menu.retry, variant: "primary", click: go("retry") }) : nothing, give()]
@@ -151,8 +153,8 @@ export function mountAdmin(place, { admin, data }) {
   }
   const BODIES = {
     invite: (form) => html`${written(form, "name", f.invite.name)}${written(form, "email", f.invite.email, { type: "email", max: 254, mode: "email" })}
-      <label><span>${f.invite.role}</span><select aria-invalid=${form.problem?.field === "role" ? "true" : nothing} @change=${(event) => admin.change({ role: event.target.value })}><option value="" disabled .selected=${!form.role}>${f.invite.pick}</option>${teamRoles().map((one) => html`<option value=${one.id} .selected=${one.id === form.role}>${one.label}</option>`)}${admin.local && state().roles.some((one) => one.id === "client") ? html`<option value="client" .selected=${form.role === "client"}>${f.invite.guest}</option>` : nothing}</select></label>`,
-    role: (form) => picks(A.facts.role, teamRoles().map((one) => [one.id, one.label, one.id === form.person.proposed && one.id !== form.person.role ? f.role.proposed : ""]), form.role, (id) => admin.change({ role: id })),
+      <label><span>${f.invite.role}</span><select aria-invalid=${form.problem?.field === "role" ? "true" : nothing} @change=${(event) => admin.change({ role: event.target.value })}><option value="" disabled .selected=${!form.role}>${f.invite.pick}</option>${teamRoles().map((one) => html`<option value=${one.id} .selected=${one.id === form.role}>${one.label}</option>`)}${admin.local && state().roles.some((one) => one.id === "client") ? html`<option value="client" .selected=${form.role === "client"}>${f.invite.guest}</option>` : nothing}</select></label>${form.role === "client" ? nothing : opens(form.role)}`,
+    role: (form) => html`${picks(A.facts.role, teamRoles().map((one) => [one.id, one.label, one.id === form.person.proposed && one.id !== form.person.role ? f.role.proposed : ""]), form.role, (id) => admin.change({ role: id }))}${opens(form.role)}`,
     level: (form) => html`${picks(A.roles.levelLegend, LEVELS.map((id) => [id, A.levels[id]]), form.level, (id) => admin.change({ level: id }))}<p class="ok-fill-note">${p.affects(form.people.map(name))}</p>`,
     type: (form) => picks(A.facts.status, [["team", f.type.team], ["client", f.type.client]], form.type, (id) => admin.change({ type: id })),
     link: (form) => written(form, "subject", f.link.subject, { max: 40 }), whatsapp: (form) => written(form, "number", f.whatsapp.number, { type: "tel", max: 20, mode: "tel" }),
@@ -177,6 +179,7 @@ export function mountAdmin(place, { admin, data }) {
     const own = state().form;
     if (!own) return nothing;
     const { yes, grave } = wordsOf(own);
+    if (own.action === "until") return html`<p class="ok-fill-note"><b>${label(true, T.needs.title)}.</b></p><div class="ok-ask-end">${button({ label: T.close, click: shut })}</div>`;
     return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); admin.save(); }}>${BODIES[own.action]?.(own) ?? nothing}
       ${own.problem ? trouble(own.problem) : nothing}
       ${askEnd(shut, html`<button class="ok-btn ${grave ? "is-grave" : "is-primary"}" type="submit" ?disabled=${own.saving || own.problem?.kind === "unknown"}>${yes}</button>`)}</form>`;
