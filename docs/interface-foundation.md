@@ -4,7 +4,9 @@ Decision proposal · 25 December 2026 · [measured baseline](https://github.com/
 
 **Keep ordinary links, show the authorized frame at first paint and try the React kit (C) in Inicio and Clientes.** The [interface plan](interface-plan.md#6-the-construction) sets the order of work. Bandeja becomes part of Inicio. Keep the frame, help, read-only pages and simple forms in HTML and browser JavaScript.
 
-**Why try the kit first?** The tools already use it. Sharing its menus, dialogs and other controls means a fix can serve both the portal and tools. Adding a separate set to the portal would leave two implementations to maintain or require migrating the tools. The kit adds a build step, a larger first download and [startup work on each new document](#startup-with-cached-files). Keep it only if the [two-page trial](interface-plan.md#when-it-is-decided-and-what-would-change-it) shows enough reuse, correct behavior and a responsive iPhone.
+**What came out of the trial (2026-12-25).** Inicio and Clientes were drawn with the kit and it did not leave less code, so they are drawn with `lit-html` and Basecoat's menu ([measures](interface-plan.md#what-decided-it)). What follows is the comparison as it was made before.
+
+**Why try the kit first?** The tools already use it. Sharing its menus, dialogs and other controls means a fix can serve both the portal and tools. Adding a separate set to the portal would leave two implementations to maintain or require migrating the tools. The kit adds a build step, a larger first download and [startup work on each new document](#startup-with-cached-files). Keep it only if the [two-page trial](interface-plan.md#what-decided-it) shows enough reuse, correct behavior and a responsive iPhone.
 
 **If the kit falls short**, use `lit-html` (B) for rendering and try Basecoat's scripts (E) with frame styles for the controls. The [tray with Basecoat](#the-same-task-in-each-library) passed all eleven checks with local CSS and a placement adjustment. Its menu also worked inside a React tool. The full Basecoat stylesheet is optional. The combined B and E approach still needs a trial on real pages.
 
@@ -241,7 +243,7 @@ Keep the [contract rules](contracts/README.md). Additions and compatible token v
 
 ### When to change course
 
-- **Keep A for simple pages.** For Inicio and Clientes, apply the [plan's three conditions](interface-plan.md#when-it-is-decided-and-what-would-change-it) to C. If any fails, keep the models, actions and layout. Render with B and try E's scripts with local styles before writing new controls. Existing React tools can keep their kit.
+- **Keep A for simple pages.** For Inicio and Clientes, apply the [plan's three conditions](interface-plan.md#what-decided-it) to C. If any fails, keep the models, actions and layout. Render with B and try E's scripts with local styles before writing new controls. Existing React tools can keep their kit.
 - **Try F** if the frame is visually stable but fresh page startup still delays work after duplicate reads are removed. **Choose D** if people need drafts or simultaneous panels to survive frequent route changes and a persistent pilot materially improves that journey. Require correct refresh, Back, sign-out and revoked access first.
 
 The least certain part is how much control code a second real editor and the returning modules will actually share. No probe measures that, the production cost of preparing authenticated navigation or the response of a physical iPhone.

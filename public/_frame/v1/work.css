@@ -384,6 +384,11 @@
 /* Its title is already in the band. */
 .ok-work .is-old .ok-ph h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* ── A tool of the team, in its box ─────────────────────────────────────── */
+.ok-stage > iframe { flex: 1; width: 100%; border: 0; background: var(--ok-surface); }
+.ok-stage > [data-caja-cerrada] { padding: 3rem var(--ok-gutter); color: var(--ok-fg-3); }
+@media (max-width: 59.99rem) { .ok-stage > iframe { min-height: calc(100dvh - var(--ok-band) - 3.25rem - var(--ok-bar-h) - var(--ok-strip, 0px)); } }
+
 /* ── Writing ────────────────────────────────────────────────────────────── */
 .ok-fill { display: grid; gap: 0.875rem; }
 .ok-fill label { display: grid; gap: 0.375rem; min-width: 0; }
@@ -425,6 +430,8 @@
 :root:has(.ok-ask[open]) { overflow: hidden; }
 .ok-ask-title { padding-right: 2.5rem; font: var(--ok-strong) var(--ok-t-title) / 1.2 var(--ok-font); }
 .ok-ask-text { color: var(--ok-fg-2); }
+.ok-ask > dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.375rem 1rem; }
+.ok-ask > dl dt { color: var(--ok-fg-3); }
 .ok-ask-close { position: absolute; top: 0.75rem; right: 0.75rem; }
 .ok-ask-end { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
 .ok-choices-list :is(a, button) { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0; border: 0; border-top: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 400 1rem / 1.2 var(--ok-font); text-align: left; text-decoration: none; }

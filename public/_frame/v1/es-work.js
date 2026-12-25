@@ -78,7 +78,7 @@ export default {
     did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Asignada", back: "De vuelta en tu lista", saved: "Guardado" },
   },
   problems: {
-    denied: "Ya no tienes permiso para esto.", gone: "Ya no está. Quizá lo ha borrado alguien.",
+    denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no está. Quizá lo ha borrado alguien.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado antes. Esto es lo que hay ahora.`,
     down: "No se ha guardado.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
     author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",

@@ -34,7 +34,7 @@ import { localHomePage, localGuestPage, localAdminPage } from "./render-local.mj
 import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
-import { allPage, clientsPage, homePage } from "./render-layout.mjs";
+import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,7 +69,7 @@ export async function loadSvg(name, label = "{company} {MARCA}", brand = "nexo")
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["/_shell/v1/shell.css", "/vistas.css", "/paginas.css", "/styles.css", "/webs.css", "/nexo-theme.css", "/nexo-ui.css", "/app.js", "/nexo-ui.js", "/nexo-pre.js", "/nexus.js", "/art.js", "/art.css", "/shell.js", "/chrome.js", "/welcome.js", "/client.js", "/profile.js", "/profile-model.js", "/incidencias.js", "/incidencias.css", "/movimiento.js", "/movil.js", "/movil.css", "/_frame/v1/pre.js", "/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/work.css", "/_frame/v1/home.js", "/_frame/v1/all.js", "/_frame/v1/entry.css", "/_frame/v1/frame.js", "/_frame/v1/page.js", "/_frame/v1/guides.js", "/_frame/v1/connect.js", "/_frame/v1/report.js", "/_frame/v1/dept.js", "/_frame/v1/pieces.js", "/_frame/v1/webs.js", "/_frame/v1/webs.css", "/_frame/v1/plan.js", "/_frame/v1/clients.js", "/_frame/v1/profile.js", "/_frame/v1/issues.js", "/_frame/v1/entry.js", "/_frame/v1/guest.js", "/_frame/v1/guest.css", "/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png"];
+export const VERSIONED = ["/_shell/v1/shell.css", "/vistas.css", "/paginas.css", "/styles.css", "/webs.css", "/nexo-theme.css", "/nexo-ui.css", "/app.js", "/nexo-ui.js", "/nexo-pre.js", "/nexus.js", "/art.js", "/art.css", "/shell.js", "/chrome.js", "/welcome.js", "/client.js", "/profile.js", "/profile-model.js", "/incidencias.js", "/incidencias.css", "/movimiento.js", "/movil.js", "/movil.css", "/_frame/v1/pre.js", "/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/work.css", "/_frame/v1/home.js", "/_frame/v1/all.js", "/_frame/v1/tool.js", "/_frame/v1/entry.css", "/_frame/v1/frame.js", "/_frame/v1/page.js", "/_frame/v1/guides.js", "/_frame/v1/connect.js", "/_frame/v1/report.js", "/_frame/v1/dept.js", "/_frame/v1/pieces.js", "/_frame/v1/webs.js", "/_frame/v1/webs.css", "/_frame/v1/plan.js", "/_frame/v1/clients.js", "/_frame/v1/profile.js", "/_frame/v1/issues.js", "/_frame/v1/entry.js", "/_frame/v1/guest.js", "/_frame/v1/guest.css", "/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png"];
 
 const POR_MARCA = new RegExp(`([^\\\\/]+)\\.(${NOMBRES.map(carpeta).join("|")})\\.webp$`);
 
@@ -189,6 +189,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     "next/entrada/index.html": entry,
     "next/index.html": homePage(common),
     "next/todo/index.html": allPage(common),
+    "_frame/v1/tool.html": toolPage(common),
     "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage(common),
     "next/perfil/index.html": profilePage({ ...common, local: !SERVICES.plane, guides: false }),
@@ -213,6 +214,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     // The new frame behind OIKSYS_BFF_NEW_FRAME (#946): without the flag the BFF does not serve them.
     "next/index.html": homePage(common),
     "next/todo/index.html": allPage(common),
+    "_frame/v1/tool.html": toolPage(common),
     "next/entrada/index.html": entryPage({ site, lockup: frameBrand, mark: frameMark, company: frameCompany }),
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ site, lockup: frameBrand, guides }),

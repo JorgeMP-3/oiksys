@@ -61,7 +61,7 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectorioService } from "./directorio.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventosStore, createEventosService } from "./eventos.mjs";
-import { CSP_FICHERO, OPEN_FONT, RegistroHerramientas, catalogoDeCaja, configDeCaja, conGuarda, documentoAdmisible, cspHerramienta, cspPagina, paginaHerramienta, puedeUsar } from "./herramientas.mjs";
+import { CSP_FICHERO, OPEN_FONT, RegistroHerramientas, catalogoDeCaja, configDeCaja, conGuarda, documentoAdmisible, cspHerramienta, cspPagina, paginaHerramienta, toolInFrame, puedeUsar } from "./herramientas.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
@@ -713,6 +713,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
       events: config.eventos, gallery: Boolean(herramientas), ...own });
   }
+  const pageOf = session => pageFor({ user: session.user, plane_connected: session.planeIdentity === true,
+    views: config.views, search: config.buscador,
+    capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } });
   async function staticFile(req, res, path, team = false, session = null) {
     const root = await realpath(await distRoot());
     // By default (#952): every v1 page that loads pre.js leaves the browser marked for the new frame, so a module
@@ -733,10 +736,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
       const data = asset?.data ?? await readFile(file);
       if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
+        if (data.includes("<!--ok:box-->")) return notFound(req, res); // half a page: servirHerramienta fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
-        const page = await pageFor({ user: session.user, plane_connected: session.planeIdentity === true,
-          views: config.views, search: config.buscador,
-          capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } });
+        const page = await pageOf(session);
         if (!page || !await store.active(session.id)) return res.writeHead(403).end();
         // Always a fresh, complete document, including on a conditional, Range or HEAD request.
         const html = Buffer.from(renderFrame(data.toString("utf8"), page));
@@ -763,7 +765,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     res.writeHead(404, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
   }
-  // /m/<name>/: the page of the shell with the box (session and permission of whoever is looking);
+  // /m/<name>/: the page with the box (session and permission of whoever is looking), in the new frame for the team;
   // /m/<name>/<file>.html: the document of the tool (the same); the rest of its files, public like the code of the
   // shell. Everything of the tool goes with its isolated CSP (sandbox, no network). What is not published, or they may
   // not see, gives 404.
@@ -777,19 +779,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     // The document of the tool is only served to be loaded in a frame of this same house (the box): opened alone in a
     // tab, or from another place, it does not exist. So it never runs outside the sandbox of the frame.
     if (documento && !pagina && (req.headers["sec-fetch-dest"] !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin")) return noEncontrado();
+    let session = null;
     if (documento) {
       const local = await store.get(cookies(req).get(COOKIE));
       if (!local || local.expires <= now()) {
         if (!pagina) return noEncontrado();
         return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: `/m/${nombre}/` }) }).end();
       }
-      const session = await authenticated(req, res);
+      session = await authenticated(req, res);
       if (!await puedeUsar(session.user, activa.manifiesto, permisoDeHerramienta)) return noEncontrado();
     }
     if (pagina) {
       res.setHeader("Content-Security-Policy", cspPagina(CSP, PUBLIC_ORIGIN, nombre));
-      const html = Buffer.from(paginaHerramienta(activa.manifiesto, configDeCaja(activa.manifiesto, await catalogoDeLaCaja(), { accionesHabilitadas: actionsEnabled })));
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length });
+      const own = configDeCaja(activa.manifiesto, await catalogoDeLaCaja(), { accionesHabilitadas: actionsEnabled });
+      const page = config.frameDefault === true ? await pageOf(session) : null, built = page && await readFile(join(await distRoot(), "_frame/v1/tool.html"), "utf8").catch(() => null);
+      const html = Buffer.from(built ? renderFrame(toolInFrame(built, activa.manifiesto, own), page) : paginaHerramienta(activa.manifiesto, own));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, ...(built ? { "cache-control": "private, no-store" } : {}) });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
     const fichero = await herramientas.fichero(nombre, resto.slice(1));

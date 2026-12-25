@@ -1,6 +1,6 @@
 // OikSys frame v1 · what every button of Inicio and Clientes does: its name, what it asks the server for, what it still
 // needs, and each way it can fail. One list for the row, the panel, the menu and, later, ⌘K. No DOM and no React here
-// (tests/work-actions.test.mjs). A request is sent once: when nobody knows whether it was saved, it says so and the
+// (tests/home-state.test.mjs). A request is sent once: when nobody knows whether it was saved, it says so and the
 // person checks; it is never sent again by itself.
 import T from "./es-work.js";
 
@@ -38,6 +38,7 @@ export function problemOf(status, body) {
   if (status === 401) return { kind: "session" };
   if (status === 409) return { kind: "changed", who: typeof body?.error?.by === "string" ? body.error.by : "", item: body?.item ?? null };
   if (status === 404) return { kind: "gone" };
+  if (code === "recipient_unavailable") return { kind: "recipient" };
   if (status === 403) return { kind: "denied" };
   if (code === "result_unknown") return { kind: "unknown" };
   return { kind: "down" };

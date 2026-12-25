@@ -259,15 +259,15 @@ The first only reads, so it does not wait for anybody to decide whether OikSys w
 
 ## 4. The technical base
 
-[The comparison](interface-foundation.md) considers six options. It tested native controls (A), React with the kit (C) and Basecoat (E) on the same list. It tried `lit-html` (B) only on a small filter and dialog. The two options that keep part of the application mounted between pages (D and F) were assessed without building them. The proposal tests C in Inicio and Clientes before deciding.
+[The comparison](interface-foundation.md) considers six options. It tested native controls (A), React with the kit (C) and Basecoat (E) on the same list. It tried `lit-html` (B) only on a small filter and dialog. The two options that keep part of the application mounted between pages (D and F) were assessed without building them. The proposal drew Inicio and Clientes with C, measured it and **changed to B with the menu of E** on 2026-12-25 ([why](#what-decided-it)).
 
-### What is proposed
+### What is used
 
 | Part | With what | Why |
 |---|---|---|
 | **Pages and addresses** | As today: each page is a document of the server, with ordinary links | Refreshing, going back, bookmarks and permissions already work. The seven destinations outside the frame would stay outside with any other base |
 | **The frame**: menu, name, search, title and main button | HTML written by the server for that person | Each click still loads a new page. What changes is that the page arrives with the menu drawn |
-| **The working area of a page**: list, panel, menus, dialogs | React with the controls of the kit (`devkit/ui`), starting with Inicio and Clientes. It is option C of the comparison | The kit already has the menu, the dialog and the rest, on free pieces (Radix). Tools use it, and Anuncios and CRM used its predecessor |
+| **The working area of a page**: list, panel, menus, dialogs | `lit-html`, the menu script of Basecoat and the browser's own `<dialog>`, with the styles of the frame. Files copied from their packages (`src/frame-libraries.mjs`), with no bundler | It draws a list again without losing what is half written, with less code than the kit and nothing to start. The team's tools keep the kit |
 | **Pages for reading and simple forms**: Ayuda, Todo, sign-in, the guest's page | HTML and the browser's own controls | They need nothing else |
 
 **The menu, written by the server.** Today each click deletes the menu, the search box and the name, and draws them again after several reads. The server already checks the person before giving each page (`authenticated` in `src/server.mjs`), and the function that orders the menu (`menu-model.js`) already works without a browser. What it needs, and does not have today, is [the list of what this person may open](#what-may-go-in-a-persons-menu). It was tried in a throwaway copy, with some 25 lines: the first image of each page had the 20 links, the name and the search box, in Chromium and in WebKit, where today it has none. Nothing is kept in the browser, so there is nothing to delete on signing out: with another account, and on going back, nothing of the previous person was seen. Optional reads (tools, personal view) get a time limit, and without them the menu comes out with the rest. A page with somebody's menu is private and is not stored (`private, no-store`).
@@ -276,9 +276,9 @@ With at most nine entries the menu does not need to scroll, so there is no posit
 
 **The title and the actions, declared.** Each page says its title, main action, other actions, views and filters. The frame draws the band, and the page only answers to its actions. It is one list of actions for the button, the row, `⌘K` and the list of keys, each with its permission. A tool will declare the same in stage 5.
 
-**One look.** Before putting the kit in the portal, its colours, type, corners and sizes have to be those of the frame. Today they are of the previous look (Rubik and yellow). `src/frame-first-paint.css` already translates 43 values; sizes, touch heights and corners are missing. It is done once and also changes the tools.
+**One look.** The kit, which the tools go on using, needs the colours, type, corners and sizes of the frame. Today they are of the previous look (Rubik and yellow). `src/frame-first-paint.css` already translates 43 values; sizes, touch heights and corners are missing. It is done once, with the tools ([piece 4](#6-the-construction)).
 
-### Why try the kit first
+### Why the kit was tried first
 
 **The tools already use the kit.** Using the same controls in the portal gives the people who build tools the same fixes and improvements. Maintaining a second implementation risks the two drifting apart, as happened with the previous look.
 
@@ -295,9 +295,9 @@ What the plan rules out is going on drawing by hand where people write:
 | By hand, piece by piece | 39 | Everything |
 | With `lit-html` (option B) | 15 | Everything |
 
-If the kit does not pay off, **use `lit-html` (B) for rendering**. Its five files can be copied as they are, without a build step, at 5.7 kB compressed.
+That left `lit-html` (B) as the way out if the kit did not pay off.
 
-### What it costs
+### What the kit cost
 
 | | |
 |---|---|
@@ -320,33 +320,35 @@ In the [reviewer's warm-cache comparison](interface-foundation.md#startup-with-c
 
 Resumen, Aplicaciones and Galería also go as pages.
 
-### When it is decided, and what would change it
+### What decided it
 
-At the end of the proposal, with Inicio and Clientes made, each drawn once, with the kit. **The kit stays if the three are true:**
+The plan kept the kit only if three things were true once Inicio and Clientes were drawn with it, whole and working (commit `07c107a`). The first was not. The third still has to be measured side by side.
 
-1. **It leaves less code to maintain.** The adapters, styles, corrections and packaging added for the kit take fewer lines than implementing the controls the two pages reuse. Count each shared item once and mark estimates.
-2. **It works.** It passes the eleven checks of the comparison, in Chromium and in WebKit, and those of [section 6](#checks-that-are-the-same-for-every-piece). It passes the eleven in the trial list. Here it has to pass them in Inicio, with its real rows, before drawing Clientes.
-3. **It is not slower.** On the owner's iPhone, from pressing an entry of the menu to being able to press a row, it is not noticeably slower than today. Also time the kit separately on warm visits, from starting its entry script to the first interactive row. Record waits for data so a faster server-rendered menu or different response times cannot hide a slow startup.
+| What had to be true | With the kit | With `lit-html` and Basecoat's menu | |
+|---|---|---|---|
+| **It leaves less code to maintain**: what is written for the shared controls, their styles and their packaging, without blank lines or comments | 134 lines | 104 lines | **No** |
+| **It works**: the same checks of both pages and the frame, in Chromium and WebKit, on a computer and a phone | All pass | All pass | Yes |
+| **It is not slower**: from the first byte to the first row, on a warm visit | Pending | Pending | Both versions are to be measured by turns on the same machine |
 
-If one fails, draw both pages with `lit-html` over the same models, actions and styles. Try Basecoat's scripts with our own CSS for controls such as the menu. Check the mobile sheet separately. The comparison tested the menu alone, without `lit-html`.
+Besides, the two pages are 366 lines instead of 467, the browser downloads 10 kB of libraries instead of 123 (compressed), and the lockfile of the repository grows by 23 lines instead of 2,577. The models, the state, the actions and the reads did not change: only the drawing was written again.
 
-**Why it is not drawn both ways.** None of the three needs a second drawing: they compare with the controls that are saved, with a list of checks and with today. The comparison already drew the same list by hand, with the kit and with Basecoat, and the test above, of a smaller screen, adds `lit-html`. What stays unknown is how many lines a whole page would have with `lit-html`.
+**What it costs to have two.** A button, a field and a menu exist in the frame and in the kit. Both take their values from `tokens.css`, and a correction in one has to be looked for in the other. It was accepted: the tools were made with the kit and work.
 
-It would go to a permanent application (option D) only if people need something half written to survive a change of page. In this plan it is not needed: the panel is on the same page as the list, and a draft is kept by its page.
+**What would change it.** Going back is drawing those two files again. It would be worth it if the kit had the controls that a page needs and the frame does not, such as a table people edit. A permanent application (option D) would be needed only if something half written had to survive a change of page. In this plan it is not: the panel is on the same page as the list, and a draft is kept by its page.
 
 **What is kept apart from the first day**, so that drawing again is only drawing:
 
 | Part | Where it goes | What it cannot have |
 |---|---|---|
-| What the server answers, turned into rows and blocks | `*-model.js`, as today | React, the kit, the document |
-| What the person has chosen or half written: open row, selection, filter, draft | The open row and the filter, in the address. The selection and the draft, in one plain file per page | The same. The state of a component (`useState`) is only for the control itself, such as whether a menu is open |
+| What the server answers, turned into rows and blocks | `*-model.js`, as today | The library that draws, the document |
+| What the person has chosen or half written: open row, selection, filter, draft | The open row and the filter, in the address. The selection and the draft, in one plain file per page | The same. What only matters to a control, such as whether a menu is open, stays in the view |
 | What a button does: its permission, its request and each way of failing | The list of actions | The same |
-| Sizes, spaces and layout of the page | Classes in the style sheets of the frame, with `--ok-*` | Tailwind utilities, which stay inside the controls of the kit |
-| **The drawing** | The components of the page. With the controls, all that would be written again | Requests, permissions or rules |
+| Sizes, spaces and layout of the page | Classes in the style sheets of the frame, with `--ok-*` | Sizes or colours written in the drawing |
+| **The drawing** | `*-view.js` and `work-controls.js`: all that would be written again | Permissions or rules |
 
-A test holds it: the first three run in Node without a browser and import neither React nor the kit, and the components make no request.
+A test holds it (`tests/home-state.test.mjs`): the first three run in Node without a browser, and the views read and write only through what the page hands them.
 
-**Why not Basecoat first?** Existing tools already use the kit. Starting with Basecoat (E) would mean maintaining another set of controls or migrating those tools. Basecoat works without React and its menu also worked inside a React tool. The [list](interface-foundation.md#the-same-task-in-each-library) needed about 6 kB of compressed JavaScript. With a placement adjustment and a check that recognises the active option through `aria-activedescendant`, it passed all eleven checks with either stylesheet. The optional prebuilt sheet changes scrolling. The fallback uses Basecoat's scripts with local styles, which took 19 lines of CSS for the menu.
+**Why not the whole of Basecoat.** Only its menu script is used: it brings the keys and the focus, which are the hard part. Its style sheets come from another look, and the `<dialog>` of the browser already keeps the focus and closes with Escape.
 
 ## 5. The proposal
 
@@ -423,7 +425,7 @@ Each option that is not chosen is deleted, with the bar.
 ### On what it is built
 
 - **In the files of the application**, in a branch from `integration`: `src/render-frame.mjs`, `public/_frame/v1/` and the contract `oiksys-frame-v1.md`. No second version beside it and no drawing tool.
-- **With the drawing apart from the rest**, from the first page ([how](#when-it-is-decided-and-what-would-change-it)).
+- **With the drawing apart from the rest**, from the first page ([how](#what-decided-it)).
 - **With the servers of the two examples.** What does not exist yet is answered there, in `deploy/example` and `deploy/workshop`, never in the pages. When the real route comes, the page does not change. It has to simulate:
   - rows with what [lets them have a button](#what-lets-a-row-have-a-button), also those of Plane, which today have no identifier;
   - the to-dos of the workshop, and the image of a piece;
@@ -444,7 +446,7 @@ If the owner says yes. Each piece can be used the day it is joined, and leaves t
 
 | # | Piece | What a person can do at the end | Needs | Which old page goes with it |
 |---:|---|---|---|---|
-| 0 | **The proposal** | Work in the frame, Inicio, Clientes and Todo, without the buttons that need something new. The [technical base](#when-it-is-decided-and-what-would-change-it) is decided here | Section 7, stages 1 and 2 | Bandeja |
+| 0 | **The proposal** | Work in the frame, Inicio, Clientes and Todo, without the buttons that need something new. The [technical base](#what-decided-it) is decided here | Section 7, stages 1 and 2 | Bandeja |
 | 1 | **Ayuda and Todo, complete** | Find everything in the new place, also from an old address | 0 | Aplicaciones, Galería. Guías, Noticias and «Cómo se conecta» are now parts of Ayuda |
 | 2 | **Search that does things, and keys** | Do any action from `⌘K`, and switch off the keys that type | 0 | – |
 | 3 | **Administración and Mi perfil** | Let somebody in and give them a permission from a phone | 0 | – |

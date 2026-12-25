@@ -94,6 +94,8 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
       <div class="ok-fill-end">${button({ label: T.cancel, click: () => { home.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row) })}</div>
     </form>`;
   }
+  // Who may be given something of this client: whoever sees it. The server says it person by person, and checks it again.
+  const able = (client) => ui.people.filter((person) => !client || person.client_ids?.includes(client));
   const classify = (row) => html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); if (ui.client) home.act("classify", row.key, { client: ui.client }); }}>
       <fieldset><legend>${t.classify}</legend>${ui.clients.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id })}><span>${one.name}</span></label>`)}</fieldset>
       <div class="ok-fill-end">${button({ label: a.classify, type: "submit", variant: "primary", disabled: !ui.client, needs: needsOf("classify", row) })}</div>
@@ -106,7 +108,7 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: true }); };
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
-      ...(has("assign") ? ui.people.filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person] }) })) : []),
+      ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person] }) })) : []),
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source])}${t.sources[row.source]}</p>${closeButton(close)}</header>
@@ -138,8 +140,9 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
   // «Nuevo pendiente»: a short form in the place of the open item. What is half written stays in this tab (home.draft)
   // until it is saved, also if the person changes page or the server does not answer.
   function newTodo() {
-    const w = T.todo, kept = home.draftOf(NEW), form = { title: "", client_id: "", due: "", assignee_id: data.person?.id ?? "", ...(kept ? JSON.parse(kept) : {}) }, close = () => home.go({ view: home.state().view });
-    const change = (name) => (event) => { ui.problem = ""; home.draft(NEW, JSON.stringify({ ...form, [name]: event.target.value })); };
+    const w = T.todo, kept = JSON.parse(home.draftOf(NEW) || "{}"), form = { title: "", client_id: "", due: "", assignee_id: data.person?.id ?? "", ...kept }, who = able(form.client_id), close = () => home.go({ view: home.state().view });
+    const change = (name) => (event) => { ui.problem = ""; home.draft(NEW, JSON.stringify({ ...kept, [name]: event.target.value })); };
+    if (!who.some((person) => person.id === form.assignee_id)) form.assignee_id = "";
     const choose = (name, nobody, all) => html`<select @change=${change(name)}><option value="" .selected=${!form[name]}>${nobody}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select>`;
     const save = async (event) => {
       event.preventDefault();
@@ -159,7 +162,7 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
         <label><span>${w.client}</span>${choose("client_id", w.none, ui.clients)}</label>
         <div class="ok-fill-pair">
           <label><span>${w.due}</span><input type="date" .value=${form.due} @change=${change("due")}></label>
-          <label><span>${w.who}</span>${choose("assignee_id", t.nobody, ui.people)}</label>
+          <label><span>${w.who}</span>${choose("assignee_id", t.nobody, who)}</label>
         </div>
         ${ui.problem ? problemLine(ui.problem, nothing, "ok-new-problem") : nothing}
         <div class="ok-fill-end">${button({ label: T.cancel, click: close })}${button({ label: w.save, type: "submit", variant: "primary", needs: "todos", disabled: ui.saving })}</div>
@@ -186,7 +189,7 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
     // Who there is to assign to and which clients there are, once the rows are in sight: only the buttons need them.
     if (!state.together || seen.together) return;
     seen.together = true;
-    if (data.sources?.some((id) => ["tasks", "todos"].includes(id))) read("/api/work/v1/people").then((body) => set({ people: body.people ?? [] }), () => {});
+    if (data.sources?.some((id) => ["tasks", "todos"].includes(id))) read("/api/work/v1/people").then((body) => set({ people: (body.people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })) }), () => {});
     read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), () => {});
   }
   home.subscribe(draw);
