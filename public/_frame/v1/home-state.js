@@ -14,10 +14,11 @@ import { copyOf, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [o.drafts]
+ * @param {(key: string) => Promise<object | null>} [o.outcome]  what somebody decided about something that no longer waits
  * @param {boolean} [o.writes]  whether this person may write a to-do: without it, its form is not there, also when the address asks for it
  * @param {string} [o.me]  who this list is of: what is given to somebody else leaves it
  */
-export function createHome({ sources, later, finished, send, address, me, writes = true, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
+export function createHome({ sources, later, finished, outcome, send, address, me, writes = true, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
   const listeners = new Set(), make = todoMaker(send, drafts), place = () => { const asked = placeOf(address.search()); return { ...asked, form: asked.form && writes }; };
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
     busy: new Set(), problems: new Map(), finished: null, done: null, gone: null, focus: null, drafts: {}, read: null };
@@ -32,6 +33,11 @@ export function createHome({ sources, later, finished, send, address, me, writes
   const draftOf = (key) => state.drafts[key] ?? drafts.get(key) ?? "";
   // What leaves by itself says so, with what was half written in it: it can still be copied.
   const goneWith = (key, who = "") => ({ who, ...(draftOf(key) ? { text: draftOf(key) } : {}) });
+  // First what is known already, and then who decided it, what and when, if the server can tell this person.
+  const leave = (key, change) => {
+    set(change);
+    outcome?.(key).then((known) => { if (known && state.gone === change.gone) set({ gone: { ...change.gone, outcome: { ...known, mine: Boolean(me) && known.by_id === me } } }); }, () => {});
+  };
   const find = (key) => rows().find((row) => row.key === key) ?? null;
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.
   const sourceOf = (key) => { const id = key.slice(0, key.indexOf(":")); return state.sources[id] ? id : Object.keys(state.sources).find((one) => state.sources[one].rows.some((row) => row.key === key)); };
@@ -63,10 +69,10 @@ export function createHome({ sources, later, finished, send, address, me, writes
   function stillThere() {
     const kinds = Object.values(state.sources).map((source) => source.kind);
     if (!state.open || find(state.open) || kinds.includes("loading")) return;
-    const gone = goneWith(state.open);
+    const key = state.open, gone = goneWith(key);
     go({ open: null }, { replace: true });
     // What could not be read may still be waiting, and the list already says that something is missing.
-    if (!kinds.includes("down")) set({ gone });
+    if (!kinds.includes("down")) leave(key, { gone });
   }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
@@ -125,7 +131,7 @@ export function createHome({ sources, later, finished, send, address, me, writes
       if (problem.item) put(key, itemOf(problem.item));
       else if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
-        if (!find(key)) set({ problems: with_(state.problems, key, null), gone: goneWith(key, problem.who) });
+        if (!find(key)) leave(key, { problems: with_(state.problems, key, null), gone: goneWith(key, problem.who) });
       }
       // What the server refuses is not offered again, and whether they may still see the row is asked again.
       if (problem.kind === "denied") {

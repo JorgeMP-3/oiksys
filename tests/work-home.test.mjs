@@ -398,6 +398,23 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.match(await note("Llamar por el cartel", "Motor Ejemplo"), /Sin nadie: se ve en Motor Ejemplo/);
     });
 
+    open("a link to something already resolved says who decided it, what and when", "agency", `/next/?abre=${encodeURIComponent(PIECE)}`, async ({ page }) => {
+      await page.getByRole("button", { name: "Aprobar" }).first().click();
+      const sure = page.getByRole("dialog").getByRole("button", { name: /Aprobar/ });
+      await Promise.race([sure.click().catch(() => {}), page.waitForSelector(".ok-done")]);
+      await page.waitForSelector(".ok-done");
+      await page.goto(page.url().split("?")[0] + `?abre=${encodeURIComponent(PIECE)}`);
+      await page.getByText(/^Aprobaste «Carrusel Brisa Line 239 €», hoy, \d+:\d\d\.$/).waitFor();
+      assert.equal(await page.locator(".ok-panel").count(), 0);
+    });
+
+    open("where the only thing to do was behind «…», it is the button", "agency", "/next/", async ({ page }) => {
+      await page.locator('[data-key^="pieces:?"] .ok-row-main').first().click();
+      const does = page.locator(".ok-panel-do");
+      await does.waitFor();
+      assert.deepEqual(await does.locator("a, button").evaluateAll((all) => all.filter((one) => one.getClientRects().length).map((one) => one.innerText.trim())), ["Abrir en Plane"]);
+    });
+
     open("in the workshop, a new to-do, and the word Plane nowhere", "workshop", "/next/", async ({ page, focused }) => {
       const none = async () => assert.equal(await page.evaluate(() => /plane/i.test(document.title + document.body.innerText + [...document.querySelectorAll("a, [aria-label], [title]")].map((one) => [one.href, one.title, one.ariaLabel]).join())), false, "the word Plane");
       await none();

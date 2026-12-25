@@ -12,7 +12,7 @@ import { choicesFile, withChoices } from "./choices/choices.mjs";
 export function workPage(company, page) {
   const { data } = page, items = data.catalogue.flatMap(group => group.items);
   const home = items.some(item => item.id === "home");
-  data.can.push("later", "done");
+  data.can.push("later", "done", "outcome");
   if (company === "agency") {
     if (home) {
       data.sources = [...new Set([...data.sources, "todos", "reception", "agents"])];

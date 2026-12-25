@@ -25,13 +25,13 @@ export const COMPANIES = {
     site: { installation: { name: "Empresa Ejemplo" } }, role: "Administrador", plane: "http://plane.example.test",
     clients: ["Grupo Ejemplo Sur", "Concesionario Norte", "Motor Ejemplo", "Talleres de Prueba", "Prueba Hermanos"].map((name, i) => ({ id: id(i + 1), name })),
     menu: [HOME, CLIENTS, entry("studio", "Piezas", PAGES.studio, "studio"), entry("results", "Resultados", PAGES.results, "results"), entry("plan", "Plan", PAGES.plan, "plan"), entry("webs", "Webs", PAGES.webs, "webs")],
-    data: { sources: ["tasks", "todos", "pieces", "reception", "signals", "notifications", "agents"], can: ["approve", "todos", "done", "later", "clients", "tools"] },
+    data: { sources: ["tasks", "todos", "pieces", "reception", "signals", "notifications", "agents"], can: ["approve", "todos", "done", "later", "outcome", "clients", "tools"] },
   },
   workshop: {
     site: { installation: { name: "Taller Veta" } }, role: "Encargada", plane: null,
     clients: ["Librería Papel de Río", "Café de la Plazuela", "Hostal Las Balconadas"].map((name, i) => ({ id: id(i + 11), name })),
     menu: [HOME, CLIENTS, entry("tool:cortes", "Lista de cortes", "/m/cortes/", "tool")],
-    data: { sources: ["todos"], can: ["todos", "done", "later", "clients", "tools"] },
+    data: { sources: ["todos"], can: ["todos", "done", "later", "outcome", "clients", "tools"] },
   },
 };
 

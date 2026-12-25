@@ -98,7 +98,9 @@ export function verdictOf(segments) {
   const known = segments.filter((segment) => diffOf(totalOf(segment)) !== null && metricDelta(totalOf(segment)).tone !== "missing");
   if (!known.length) return { kind: segments.some((segment) => gapOf(segment.series?.current)) ? "incomplete" : "unknown", parts: [] };
   if (known.some(doubtful)) return { kind: "incomplete", parts: [] };
-  return { kind: together(known.map((segment) => metricDelta(totalOf(segment)).tone)), parts: known.map((segment) => [segment.unit, diffOf(totalOf(segment))]) };
+  const tones = known.map((segment) => metricDelta(totalOf(segment)).tone), kind = together(tones);
+  // With the first one as it was, what moved is another: both are said, and neither as better or worse.
+  return { kind: tones[0] === "neutral" && kind !== "neutral" ? "mixed" : kind, parts: known.map((segment) => [segment.unit, diffOf(totalOf(segment))]) };
 }
 const label = (row, labels) => [row.brand ?? labels.noBrand, row.vehicle ?? (row.brand ? labels.noVehicle : null)].filter(Boolean).join(", ");
 /** The brand that moved most in the direction of the whole, and its channel when most of it is there. */

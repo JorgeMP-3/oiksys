@@ -175,6 +175,19 @@ The day is that of the installation's time zone. A row comes back alone on that 
 hecho»: `{ "items": [{ "source": "todos", "id": "…", "title": "…", "client": { … }, "done_at": "…", "revision": 2, "can": ["done"] }] }`.
 «Reabrir» is `done` with `{ revision, done: false }`. It is offered with `done` in `can` of the page (new, answered only by the example).
 
+`GET /api/work/v1/outcome?source=pieces&id=<id>` says what happened to something that no longer waits, for whoever opens a
+link to it. It is new and only the example answers it: the page asks when `can` has `outcome`.
+
+```json
+{ "schema_version": "oiksys-work.v1", "outcome": { "source": "pieces", "id": "…", "title": "…", "client": { "id": "cl_…", "name": "…" },
+  "action": "approve", "by": { "id": "…", "name": "…" }, "at": "2026-12-25T10:30:00Z" } }
+```
+
+`source` and `id` are those of the row. `action` is `approve` or `changes` for a piece, `done` for a task or a to-do, and
+`classify` for a conversation. `by` or `at` is `null` when it is not known, and the page then says «Alguien» or leaves the
+moment out. It asks for the same permission as the list the row was in. What still waits, does not exist or this person may
+not see gives the same 404, and the page only says that it no longer waits.
+
 `GET /api/work/v1/people` gives the team members who can receive work.
 
 ```json

@@ -90,3 +90,30 @@ test("the agency can have a busy day without changing who can see or act on each
   assert.deepEqual(await names(admin), all);
   await volume("ok");
 });
+
+test("a link to something already resolved says who decided it, what and when, only to whoever may see it", { timeout: 120000 }, async t => {
+  const demo = await startExample({ port: 0 });
+  t.after(demo.close);
+  const management = await account(demo.address, "management"), admin = await account(demo.address, "admin");
+  const [first, second] = (await management.json(studio)).to_review.filter(item => item.approval?.execution_id && item.can?.includes("changes"));
+  const ask = (source, id) => "/api/work/v1/outcome?" + new URLSearchParams({ source, id });
+  const about = item => ask("pieces", item.approval.execution_id);
+  await management.json(about(first), undefined, 404);
+  await management.json(`/api/work/v1/pieces/${first.approval.execution_id}/changes`, { text: "Otra foto", approval: first.approval });
+  await management.json("/api/sections/studio/format-approvals", { request_id: crypto.randomUUID(), items: [second.approval] });
+  const said = await admin.json(about(first)), approved = await admin.json(about(second));
+  assert.deepEqual([said.outcome.action, said.outcome.title, said.outcome.by.id], ["changes", first.work_item.name, management.session.user.id]);
+  assert.deepEqual([approved.outcome.action, approved.outcome.by.id, Number.isNaN(Date.parse(approved.outcome.at))], ["approve", management.session.user.id, false]);
+  // The same permission as the list of the pieces, in both directions.
+  for (const [role, list, link] of [["paid", 200, 200], ["agile", 403, 404], ["administration", 403, 404]]) {
+    const user = await account(demo.address, role);
+    await user.json(studio, undefined, list);
+    await user.json(about(second), undefined, link);
+  }
+  for (const [source, id] of [["pieces", "nobody"], ["constructor", "x"], ["", ""]]) await admin.json(ask(source, id), undefined, 404);
+  const mine = (await management.json("/api/work/v1/todos")).items.find(item => item.can.includes("done"));
+  if (mine) {
+    await management.json(`/api/work/v1/todos/${mine.id}/done`, { revision: mine.revision, done: true });
+    assert.equal((await management.json(ask("todos", mine.id))).outcome.action, "done");
+  }
+});

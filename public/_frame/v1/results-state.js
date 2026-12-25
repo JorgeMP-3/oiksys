@@ -1,6 +1,7 @@
 // OikSys frame v1 · what Resultados remembers: the clients, the one that is open with its dates, and what the CRM and the
 // ads answered about it. No screen here: whoever draws it subscribes. What is open lives in the address, so Back, a
 // refresh and a copied link lead to the same figures; and in this browser stays only which one it was, for the next visit.
+import { TOGETHER } from "./work-actions.js";
 import { ALL, DEFAULT, adsOf, beforeOf, clientOf, clientsOf, datesOf, periodOf, placeOf, queryOf, wrongOf } from "./results-facts.js";
 import { blockOf } from "./dept-model.js";
 import { myClientsOf } from "./clients-model.js";
@@ -56,9 +57,16 @@ export function createResults({ read, session, link, may, address, memory, today
       return { ...shapeOf(await get({ ...params, granularity: "week" })), weekly: true };
     }
   });
-  async function readWrong() {
-    set({ wrong: { kind: "loading" } });
-    set({ wrong: await lists({}).then((answer) => ({ kind: "ready", more: answer.more, ...wrongOf(answer, link) }), (error) => ({ kind: error.status === 403 ? "absent" : "down" })) });
+  /**
+   * What is wrong goes before the figures, and the figures wait for it so as not to move; but only two seconds. `late`: the
+   * figures are already on screen, and the place of what is wrong stays even with nothing in it.
+   */
+  async function readWrong({ late = false } = {}) {
+    set({ wrong: { kind: "loading", late } });
+    const limit = setTimeout(() => set({ wrong: { ...state.wrong, late: true } }), TOGETHER);
+    const wrong = await lists({}).then((answer) => ({ kind: "ready", more: answer.more, ...wrongOf(answer, link) }), (error) => ({ kind: error.status === 403 ? "absent" : "down" }));
+    clearTimeout(limit);
+    set({ wrong: { ...wrong, late: state.wrong.late } });
   }
   function readOpen() {
     const { place } = state;
@@ -73,7 +81,8 @@ export function createResults({ read, session, link, may, address, memory, today
     if (query === address.search()) return;
     quiet ? address.replace(query) : address.push(query);
     remember(place);
-    set({ kind: "ready", place, hover: null });
+    // Another client or other dates are drawn from the beginning: there is no place to keep.
+    set({ kind: "ready", place, hover: null, ...(quiet || state.wrong.kind === "loading" ? {} : { wrong: { ...state.wrong, late: false } }) });
     readOpen();
   }
   /** The address says it; without one, the last thing this person saw here; and the first time, the first client. */
@@ -113,10 +122,10 @@ export function createResults({ read, session, link, may, address, memory, today
     state: () => state, client: () => clientOf(state.clients, state.place?.client),
     report: () => answers.get("report " + JSON.stringify(asked(state.place))) ?? { kind: "loading" },
     period: () => periodOf(state.place, today()), before: () => state.place.before ?? beforeOf(state.place.dates),
-    choosePeriod: (key) => go({ dates: datesOf(key, today()), before: null }),
+    datesOf: (key) => datesOf(key, today()), choosePeriod: (key) => go({ dates: datesOf(key, today()), before: null }),
     href: (change) => queryOf({ ...state.place, ...change }), hrefOf: (key) => queryOf({ ...state.place, dates: datesOf(key, today()), before: null }),
     hover: (slot) => slot !== state.hover && set({ hover: slot }),
-    retry: () => { readOpen(); if (state.wrong.kind === "down") readWrong(); },
+    retry: () => { readOpen(); if (state.wrong.kind === "down") readWrong({ late: true }); },
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => state.clients.length && arrive(),
