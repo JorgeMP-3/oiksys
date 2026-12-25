@@ -4,9 +4,9 @@
 // person checks; it is never sent again by itself.
 import T from "./es-work.js";
 
-// Each source answers when it can. What arrives in this time is shown at once, so that nothing moves under a finger; what
-// takes longer joins the rest when it comes, and nobody waits for it.
-export const TOGETHER = 1500;
+// Each source answers when it can. What arrives in this time is shown at once, so that nothing moves under a finger, and
+// nobody waits longer: what comes later says that it is there, or takes the place that it had.
+export const TOGETHER = 2000;
 
 const own = (row) => `/api/work/v1/${row.source}/${encodeURIComponent(row.id)}`;
 const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });

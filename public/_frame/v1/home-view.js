@@ -76,7 +76,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   }
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
-    const waiting = of("loading").length > 0, down = of("down"), none = !flat(lists, view).length, mine = view === "mine";
+    const waiting = of("loading").length > 0, down = of("down"), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
     // What this person can put right about their own account: one line above the list, with where it is done.
@@ -84,6 +84,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     const own = mine ? notes.map(({ id, href, what }) => { const [said, way] = what ? t.notes[id](what) : t.notes[id]; return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`; }) : nothing;
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
+      ${late ? html`<p class="ok-own-note is-late" role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing}
       ${gone}${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : down.length ? html`<p class="ok-problem is-list" role="alert"><span>${t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" @click=${() => down.forEach((id) => home.load(id))}>${T.retry}</button></p>` : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }) => group(id, t.groups[id], items.length, rows(items), id === "late")) : none ? nothing : rows(flat(lists, view))}
@@ -222,10 +223,8 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     </div>`, place);
     const rows = flat(lists, view).length;
     // Another view is another list: nothing comes up under the finger there.
-    // What a slow source brings pushes the rows, as when one leaves: a finger on its way reaches what it did not aim at.
-    const waits = Object.values(state.sources).some(({ kind }) => kind === "loading");
-    if (view !== seen.view) left(false); else if (rows < seen.rows || (seen.waits && seen.rows && rows > seen.rows)) left();
-    Object.assign(seen, { rows, view, waits });
+    if (view !== seen.view) left(false); else if (rows < seen.rows) left();
+    Object.assign(seen, { rows, view });
     // The focus: to what has just opened; after an action, to the next row, or to the title when none is left.
     if (opened) open ? at.opened() : at.closed();
     if (opened && open) place.querySelector(form ? ".ok-fill input" : ".ok-panel-title")?.focus({ preventScroll: true });

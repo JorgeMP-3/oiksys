@@ -90,7 +90,7 @@ export const because = (needs, name, why) => html`<details class="ok-simulated">
 /** What somebody had written for something that is no longer theirs: to be copied, with one press that chooses it all. */
 export const kept = (text) => (text ? html`<span class="ok-kept">${T.written}<q>${text}</q></span>` : nothing);
 /** A day that may be left out. Without one it says so: on an iPhone an empty date is a blank box. */
-export const dayField = (value, change) => html`<span class="ok-day" data-none=${value ? nothing : T.todo.undated}><input type="date" .value=${value} @change=${change}></span>`;
+export const dayField = (value, change, disabled = false) => html`<span class="ok-day" data-none=${value ? nothing : T.todo.undated}><input type="date" ?disabled=${disabled} .value=${value} @change=${change}></span>`;
 export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");

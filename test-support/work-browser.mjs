@@ -22,6 +22,8 @@ export async function openOn(t, { browser, context, origin, path, ready }, use) 
   // WebKit calls an error to a read that was cut because the page was left.
   page.on("pageerror", (error) => / due to access control checks\.$/.test(error.message) || said.push(error.message));
   page.on("request", (request) => request.method() !== "GET" && writes.push(new URL(request.url()).pathname));
+  // On a busy machine a source can answer after the list is on screen: its rows wait to be asked for, as in front of a person.
+  await page.addLocatorHandler(page.locator(".is-late button"), (button) => button.click());
   await page.goto(origin + path);
   await page.waitForSelector(ready, { state: "attached" });
   await use({ page, writes, origin,

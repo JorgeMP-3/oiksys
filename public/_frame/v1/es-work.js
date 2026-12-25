@@ -35,6 +35,7 @@ export default {
     left: (n) => (n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     backOn: (day) => `Vuelve ${day}`, choose: ["Elige algo de la lista", "Se abre aquí, sin perder tu sitio."],
     older: "Ver conversaciones más antiguas", allInPlane: "Ver todos en Plane", seen: "Vistos",
+    held: { mine: (n) => `Hay ${plural(n, "pendiente", "pendientes")} más`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más`, later: (n) => `Hay ${n} más` },
     gone: (who) => `Esto ya no está pendiente. ${who ? `El último cambio es de ${who}.` : "Puede que alguien lo haya resuelto."}`,
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,

@@ -25,6 +25,7 @@ export function editTodo(row, { people, clients, save }) {
     if (!title) { problem = w.missing; box.draw(); return document.querySelector(".ok-ask input")?.focus(); }
     if (unable()) return document.querySelector(".ok-ask select[aria-invalid]")?.focus();
     if (title === row.title && due === row.due && client === (own?.id ?? null) && form.person === (now?.id ?? "")) return close();
+    // What is on its way is what will be there when it closes: nothing else can be written until it is known.
     saving = true;
     problem = "";
     box.draw();
@@ -34,12 +35,12 @@ export function editTodo(row, { people, clients, save }) {
     problem = problemText(why);
     box.draw();
   };
-  const choose = (name, nobody, list, bad = false) => html`<span class="ok-select"><select @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
+  const choose = (name, nobody, list, bad = false) => html`<span class="ok-select"><select ?disabled=${saving} @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
   const box = ask({ title: w.edit, body: (close) => { const wrong = unable() || problem; return html`<form class="ok-fill" novalidate @submit=${(event) => send(event, close)}>
-      <label><span>${w.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" .value=${form.title} @input=${change("title")} aria-invalid=${problem === w.missing ? "true" : nothing} aria-describedby=${wrong ? "ok-edit-problem" : nothing}></label>
+      <label><span>${w.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" ?readonly=${saving} .value=${form.title} @input=${change("title")} aria-invalid=${problem === w.missing ? "true" : nothing} aria-describedby=${wrong ? "ok-edit-problem" : nothing}></label>
       <label><span>${w.client}</span>${choose("client", w.none, places)}</label>
       <div class="ok-fill-pair">
-        <label><span>${w.due}</span>${dayField(form.due, change("due"))}</label>
+        <label><span>${w.due}</span>${dayField(form.due, change("due"), saving)}</label>
         <label><span>${w.who}</span>${choose("person", T.home.nobody, all.filter((one) => sees(one) || one.id === form.person), Boolean(unable()))}</label>
       </div>
       ${wrong ? problemLine(wrong, nothing, "ok-edit-problem") : nothing}
