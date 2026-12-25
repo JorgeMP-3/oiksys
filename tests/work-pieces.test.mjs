@@ -18,7 +18,7 @@ for (const { name, wide, launch, context } of browsers()) {
     let browser;
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
-    const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-row, .pz-person, .pz-card, .ok-empty" }, async (tools) => {
+    const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-row, .pz-person, .pz-card, .ok-none" }, async (tools) => {
       assert.equal((await tools.api("/demo/restart", "POST", {})).status, 200);
       await tools.page.reload();
       await tools.page.waitForSelector(".ok-row, .pz-person, .pz-card");

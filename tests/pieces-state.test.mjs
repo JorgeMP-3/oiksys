@@ -101,6 +101,8 @@ test("a count is a minimum while its list has more pages, and the next one is ad
 test("each part has its own permission, and what fails is not an empty list", async () => {
   const paid = await setup({ sees: { studio: false, approves: false } });
   assert.deepEqual([paid.asked.map(([id]) => id), paid.pieces.groups().map((group) => group.key)], [["paid"], ["approved"]]);
+  const none = await setup({ sees: { studio: false, paid: false } });
+  assert.deepEqual([none.asked.length, none.pieces.state().flow.kind], [0, "denied"]);
   const own = await setup({ sees: { paid: false } });
   assert.deepEqual([own.asked.some(([id]) => id === "paid"), own.pieces.groups().some((group) => group.key === "approved")], [false, false]);
   const half = await setup({ paids: [failure(503)] });
