@@ -47,6 +47,11 @@ export function settling(place) {
   place.addEventListener("click", (event) => { if (event.timeStamp < until && event.detail && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } }, { capture: true });
   return (on = true) => { until = on ? performance.now() + SETTLE : 0; };
 }
+/** To a field that has just appeared: the focus and the sight, because its button may be far from it, as in the bar of a phone. */
+export function reach(field) {
+  field?.focus({ preventScroll: true });
+  field?.scrollIntoView({ block: "center" });
+}
 /** To a row by its key, or to the title of the page when it is no longer there. */
 export function focusRow(key) {
   const row = key && document.querySelector(`[data-key="${CSS.escape(key)}"] .ok-row-main`);

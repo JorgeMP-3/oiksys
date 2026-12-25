@@ -22,6 +22,9 @@ const block = (title, items, row) => (items.length ? html`<section class="pz-new
 /** It goes above the buttons: approving without having read it is the mistake. */
 export const newsOf = (row) => html`${block(P.news.open, row.news.filter((one) => one.open), row)}${block(row.step === "approved" ? P.news.approved : P.news.title(row.version?.n), row.news.filter((one) => !one.open), row)}`;
 
+/** A version that arrives while a piece is open does not change under the person's eyes: it is offered, and until then nothing is decided. */
+export const newerOf = (n, see) => (n ? html`<p class="ok-problem" role="alert"><span>${P.newer(n)}</span><button type="button" @click=${see}>${P.seeNewer(n)}</button></p>` : nothing);
+
 /** «¿Aprobar…?», with the version that is approved and what there is to look at before. */
 export const askApprove = (row, approve) => ask({ title: T.home.confirm.title(row.name),
   text: [row.version && P.confirm.version(row.version.n, moment(row.version.at)), row.news.some((one) => one.open) ? P.confirm.open : row.news.length && P.confirm.news, T.home.confirm.text].filter(Boolean).join(" "),
