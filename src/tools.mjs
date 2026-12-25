@@ -284,14 +284,14 @@ export const FILE_CSP = "default-src 'none'; sandbox; report-uri /api/bff/v1/csp
 // (capitals, «/» or spaces between attributes make no difference: the word cannot be split). And only clean UTF-8, with
 // no NUL: another encoding (a UTF-16 BOM wins over the header) would hide it. Returns the text or null.
 //
-// Nor one that names a lookup hint (dns-prefetch, preconnect), also written with character references: the browser
+// Nor one that says dns-prefetch, preconnect or prerender, also written with character references: the browser
 // follows it while it reads the document, before the guard can remove it.
 export function admissibleDocument(bytes) {
   let text;
   try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); } catch { return null; }
   return text.includes("\0") || /shadowroot/i.test(text) || namesLookup(text) ? null : text;
 }
-const namesLookup = html => /dns-prefetch|preconnect/i.test(html.replace(/&#(?:x([0-9a-f]+)|([0-9]+));?/gi, (all, hex, decimal) => {
+const namesLookup = html => /dns-prefetch|preconnect|prerender/i.test(html.replace(/&#(?:x([0-9a-f]+)|([0-9]+));?/gi, (all, hex, decimal) => {
   const code = hex ? parseInt(hex, 16) : parseInt(decimal, 10);
   return code < 128 ? String.fromCharCode(code) : all;
 }));
