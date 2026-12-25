@@ -12,7 +12,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--ox-focus); 
 input[aria-invalid="true"] { border-color: var(--ox-bad); }
 .remove { display: grid; place-items: center; height: 44px; border: 0; border-radius: var(--ox-r-s); color: var(--ox-fg-2); background: transparent; cursor: pointer; }
 .remove:hover { background: var(--ox-bad-soft); color: var(--ox-bad); }
-#add, #retry { min-height: 44px; }
+#add, #retry, #choice button { min-height: 44px; }
 #add { margin-top: var(--ox-sp-2); }
 #add span { font-size: 1.25rem; }
 [hidden] { display: none !important; }
@@ -25,7 +25,18 @@ small { color: var(--ox-fg-2); font-size: .875rem; }
 #retry { flex-shrink: 0; }
 input { scroll-margin-block: 4rem; }
 .error, #state[data-error] { grid-column: 1 / -1; color: var(--ox-bad); }
+#state:focus { outline: 0; }
+#choice h2 { margin: var(--ox-sp-3) 0 var(--ox-sp-1); font-size: var(--ox-t-title); line-height: var(--ox-lh-snug); scroll-margin-top: 4rem; }
+#choice h2:focus { outline: 0; }
+#choice p { margin: 0; }
+.versions { display: grid; gap: var(--ox-sp-4); margin-top: var(--ox-sp-4); }
+.versions article { display: flex; flex-direction: column; gap: var(--ox-sp-2); min-width: 0; padding-top: var(--ox-sp-3); border-top: 1px solid var(--ox-line); }
+.versions h3 { margin: 0; font-size: var(--ox-t-body); font-weight: var(--ox-w-semibold); }
+.versions ul { margin: 0; padding: 0; list-style: none; font-size: 1rem; line-height: 1.75; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.versions ul:empty, .same:empty { display: none; }
+#choice .versions p { display: flex; justify-content: space-between; gap: var(--ox-sp-2); margin-top: auto; }
 @media (min-width: 45rem) {
+  .versions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ox-sp-6); }
   .columns, .row { column-gap: var(--ox-sp-6); grid-template-columns: minmax(0, 1fr) minmax(0, .66fr) minmax(0, 1fr) 44px; }
   .columns { padding-block: var(--ox-sp-3); border-block: 1px solid var(--ox-line); }
   .row { margin-block: var(--ox-sp-3); }

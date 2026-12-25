@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, byClient, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, incomingReader, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -63,8 +63,8 @@ test("work, decisions and signals are yours; what somebody said has arrived; wha
 
 test("what this person has made and another has to approve comes last, and does not count as theirs", () => {
   const piece = (id, own) => ({ work_item: { name: id }, author: { display_name: "Ana" }, client: { id: "cl_1", name: "Uno" }, approval: { execution_id: id }, can: ["approve"], ...own });
-  const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
-  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti"]]]);
+  const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("campaign", { approval: null, blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti", "Uno · Hecha por ti"]]], "also a campaign, which is approved in Plane");
   assert.equal(countOf(lists), 1);
 });
 
@@ -122,6 +122,21 @@ test("what this person gave to others comes last, says who has it, is not counte
   assert.deepEqual([lists.mine.map((group) => group.id), countOf(lists), lists.later.length], [["others"], 0, 0]);
   const back = placed({ ...rows[0], people: [{ id: "me", name: "Lucía" }] }, "me");
   assert.deepEqual([back.sent, back.context, back.actions.includes("later")], [false, "Uno", true]);
+});
+
+test("an application that sends too much leaves the soonest rows, says how many more there are, and fills no screen", () => {
+  const app = { id: "visits", label: "Citas", href: "/visits/", home: "/api/visits/v1/home" }, schema_version = "oiksys-work.v1";
+  const sent = Array.from({ length: MOST + 40 }, (_, i) => ({ id: "v" + i, title: "Visita " + i, due: i < MOST ? null : "2026-12-25" }));
+  const rows = applicationRows({ schema_version, items: sent }, app), last = rows.at(-1);
+  assert.equal(rows.length, MOST + 1);
+  assert.deepEqual([rows[0].id, rows[39].id, rows[40].id], ["v" + MOST, "v" + (MOST + 39), "v0"], "first the ones with a day, then as they came");
+  assert.deepEqual([last.title, last.href, last.actions, last.due], ["Hay 40 más en Citas", "/visits/", ["open"], null]);
+  assert.equal(new Set(rows.map((one) => one.key)).size, rows.length);
+  assert.deepEqual(applicationRows({ schema_version, items: sent.slice(0, MOST) }, app).map((one) => one.id), sent.slice(0, MOST).map((one) => one.id), "with no more than that, nothing is added nor moved");
+
+  const long = "🐕".repeat(3000), [one] = applicationRows({ schema_version, items: [{ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long }, completion: { label: long, past: long }, revision: 0 }] }, app);
+  assert.deepEqual([one.title, one.context, one.body, one.client.name, one.completion.label, one.completion.past].map((text) => Array.from(text).length), [200, 120, 2000, 200, 60, 200]);
+  assert.ok(one.title.endsWith("🐕…") && one.client.id === "cl_a");
 });
 
 test("the list of Clientes gets what Inicio has about each one: any source, in its order, and nothing for who has nothing", () => {

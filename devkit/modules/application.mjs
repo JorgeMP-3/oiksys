@@ -83,8 +83,15 @@ export function application(m) {
   const ui = m.interfaz;
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
   check(typeof ui.menu === "boolean", "interfaz.menu");
-  if ("inicio" in ui) check(endpoint(ui.inicio), "interfaz.inicio");
-  if ("cliente" in ui) check(m.acceso.por_cliente && endpoint(ui.cliente), "interfaz.cliente");
+  // What Inicio and a client's page read goes with the page of the application and the grant `leer`: without them the portal
+  // never asks for it, and nothing else would say so.
+  const asked = field => check(ui.menu && actions.includes("leer"), `interfaz.${field} (it needs "menu": true and an action called "leer")`);
+  if ("inicio" in ui) { check(endpoint(ui.inicio), "interfaz.inicio"); asked("inicio"); }
+  if ("cliente" in ui) {
+    check(endpoint(ui.cliente), "interfaz.cliente");
+    check(m.acceso.por_cliente, 'interfaz.cliente (it needs "por_cliente": true)');
+    asked("cliente");
+  }
   if ("busqueda" in ui) check(unique(ui.busqueda, a => actions.includes(a)), "interfaz.busqueda");
   return { id: m.nombre, label: m.titulo, path, page: ui.menu, perClient: m.acceso.por_cliente,
     actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, manifest: m };

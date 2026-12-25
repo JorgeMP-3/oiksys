@@ -91,8 +91,9 @@ The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
 ### Installed applications
 
-A [manifest](oiksys-modulo-v1.md#installation-applications) with a page and a current per-client
-`leer` grant can contribute two optional reads. Each is independent. A missing grant, failed discovery
+A [manifest](oiksys-modulo-v1.md#installation-applications) with a page can contribute two optional reads for whoever has
+its `leer` grant now: the rows of Inicio, also when its permissions are not by client, as in holidays, shifts or stock, and the
+block on a client's page, only when they are. Each is independent. A missing grant, failed discovery
 or a missing endpoint leaves it out. Use the same portal origin and check each action and client again
 inside the application. No HTML or arbitrary link is accepted from a row.
 
@@ -101,12 +102,19 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
   Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
+  **Inicio takes at most 200 items of one application.** Of a longer answer it keeps those for the soonest day, then the
+  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. What is
+  longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
+  `context`, 60 for `label` and 2,000 for `text`.
   An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
   This offers a reversible action in the list and the detail. `label` names the button and `past`
   is the full, short confirmation shown next to Undo, without repeating the row title.
   It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
   No URL is read from the item. On success the application returns `{revision, done}` with the
-  new version and omits the row on the next read. Undo posts `done: false` with that new version,
+  new version and omits the row on the next read. `done` is the one it was asked for and `revision` an integer: the page
+  looks at both before it says that it is done. A `200` with the opposite `done` is «No se ha guardado». One without them,
+  an empty body or a page of a proxy is «No se sabe si se ha guardado», and the person can check. In both the row stays.
+  What went wrong is said with [the same answers as any other button](#3-what-a-button-asks-for). Undo posts `done: false` with that new version,
   then refreshes the source. The application checks both read and write scopes, version and
   permission to undo. Without the explicit action the row only offers to open the application.
 - `interfaz.cliente` becomes `endpoint` on a block with ID `app:<nombre>`. A GET with `?client=<cl_…>`
@@ -114,6 +122,20 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   strings. A mismatched client is an error. Empty items, 403 or 404 omit the block. The link opens
   `ruta` with the same query. A directory-only entry may also have an independent grant from the
   installation's module. The directory itself grants no access to the block.
+
+- **A row leaves Inicio when the application stops sending it,** and only then: after its `completion`, or because it was
+  solved inside the application. Inicio keeps nothing of it, asks again each time somebody comes back to the tab, and
+  offers neither «Visto» nor «Más tarde» of its own.
+- **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
+  [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own
+  credential and `client_registry: "read"`. Reading a name is not a permission to show it.
+- **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its
+  permissions, also without `leer`. An application that does not let them read sends whoever is opening its page to
+  [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other request gets the 403 in JSON.
+- **Whoever operates the installation puts it in front:** they run it and make the proxy ask
+  [`verify`](oiksys-identity-v1.md) before each request, [in these steps](../one-file-per-module.md#what-the-installer-reads).
+  The portal only announces it. The [standalone server](../install.md) has no modules behind its proxy yet: there an
+  application would be in the menu and nothing would answer its addresses.
 
 The [clinic](../../deploy/clinic/README.md) exercises both reads. Menu order never grants access.
 

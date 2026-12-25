@@ -14,7 +14,8 @@ test("past events and deadlines stay fixed as time passes, while today follows M
   const past = () => [read(inbox).items[0].last_message_at, read(studio + "?from=2026-07-01&to=2026-07-08").to_review[0].since, read(notices).items[0].created_at,
     read("/api/agentes/v2/notices").notices[0].created_at, read(tasks).items[0].date];
   const before = past();
-  assert.equal(before[0], "2026-07-07T19:59:00.000Z");
+  // It was opened at midnight: two hours before is told at the end of that afternoon.
+  assert.match(before[0], /^2026-07-07T16:\d\d/);
   assert.equal(read(tasks).day, "2026-07-07");
   time = new Date("2026-07-08T01:03:00Z");
   assert.equal(read(tasks).day, "2026-07-08");

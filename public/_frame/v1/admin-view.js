@@ -6,7 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
-import { LEVELS, GROUPS, levelOf, permitChange, reasons, roleScopes, seen, thingOf, valueOf } from "./admin-model.js";
+import { LEVELS, GROUPS, admits, levelOf, permitChange, reasons, roleScopes, seen, thingOf, valueOf } from "./admin-model.js";
 import { problemText, simulated, wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -65,7 +65,7 @@ export function mountAdmin(place, { admin, data }) {
     const { permits } = state(), value = target.kind === "person" && group === "role" ? [] : null, whose = target.kind === "person" ? roleName(target.role) : "";
     const stays = target.kind === "person" && group === "given" && (line.role === "*" || line.role.length) ? f.take.role(whose, says(line.thing, line.actions, line.role)) : f.take.own(A.list(line.actions.map((action) => verb(line.thing, action).toLowerCase())), (line.thing.tool ? "" : "en ") + line.thing.label, scope(line.thing, line.value));
     admin.ask("permit", { target, thing: line.thing.id, actions: line.actions, taking: group !== "taken", giving: group === "taken", changes: line.actions.map((action) => permitChange(permits, target, line.thing, action, value)), title: (group === "taken" ? p.giveBack : f.take.title)(line.thing.label, name(target)),
-      text: group === "taken" ? p.gives(whose, says(line.thing, line.actions, line.role)) : target.kind === "role" ? `${stays} ${f.take.of(target.people.map(name))}` : stays });
+      text: group === "idle" ? (target.kind === "role" ? p.takeIdleRole : p.takeIdle) : group === "taken" ? p.gives(whose, says(line.thing, line.actions, line.role)) : target.kind === "role" ? `${stays} ${f.take.of(target.people.map(name))}` : stays });
     if (group === "taken") admin.save();
   }
   function lineOf(target, line, group, fixed) {
@@ -73,7 +73,7 @@ export function mountAdmin(place, { admin, data }) {
     return html`<li data-key=${line.key}><span><b>${thing.label}</b><small>${line.invalid ? html`<span data-late>${p.invalid}</span>` : html`<span>${group === "taken" ? says(thing, line.actions, line.role) : says(thing, line.actions, line.value)}</span>`}</small>
         ${group === "given" && target.kind === "person" && (line.role === "*" || line.role.length) ? html`<small><span>${p.instead(scope(thing, line.role) || p.actions[line.actions[0]].toLowerCase())}</span></small>` : nothing}${gone ? html`<small><span>${p.unpublished}</span></small>` : nothing}</span>
       ${!may ? nothing : html`<span class="adm-do">${group === "taken" && !line.invalid ? button({ label: p.back, click: () => take(target, line, group) }) : html`
-        ${gone || (!thing.byClient && group !== "role") ? nothing : thing.byClient ? button({ label: p.change, click: () => change(target, line) }) : nothing}${group === "role" && thing.byClient ? nothing : button({ label: p.take, click: () => take(target, line, line.invalid ? "given" : group) })}`}</span>`}</li>`;
+        ${gone || group === "idle" || (!thing.byClient && group !== "role") ? nothing : thing.byClient ? button({ label: p.change, click: () => change(target, line) }) : nothing}${group === "role" && thing.byClient ? nothing : button({ label: p.take, click: () => take(target, line, line.invalid ? "given" : group) })}`}</span>`}</li>`;
   }
   const lines = (target, title, rows, group, fixed, before = nothing) => (!rows.length && before === nothing ? nothing : html`<div class="adm-why" data-why=${group}>${title ? html`<h4>${title}</h4>` : nothing}<ul class="ok-todos">${before}${repeat(bundles(rows), (line) => line.key, (line) => lineOf(target, line, group, fixed))}</ul></div>`);
   /** What somebody will see with a role, before it is given to them. */
@@ -102,6 +102,7 @@ export function mountAdmin(place, { admin, data }) {
       ${none && !role ? quiet(target.kind === "role" ? p.noneRole : target.kind === "agent" ? p.noneAgent : p.none) : nothing}
       ${lines(target, target.kind === "person" ? p.given(why.given.length) : "", why.given, "given", fixed)}
       ${lines(target, p.taken, why.taken, "taken", fixed)}
+      ${lines(target, target.kind === "role" ? p.idleRole : p.idle(role ? roleName(role) : ""), why.idle, "idle", fixed)}
       ${role ? lines(target, p.role(roleName(role)), why.role, "role", fixed, pagesOf(role)) : nothing}</section>`;
   }
 
@@ -149,10 +150,10 @@ export function mountAdmin(place, { admin, data }) {
   function permitForm(form) {
     const { permits: all, clients } = state(), { target } = form, thing = thingOf(all, form.thing), now = thing ? valueOf(all, target, thing, form.actions[0] ?? thing.actions[0]) : null;
     const has = (id) => form.actions.length > 0 && form.actions.every((action) => { const { value } = valueOf(all, target, thing, action); return value === "*" || value.includes(id); });
-    const can = (one) => target.kind !== "agent" || one.agents, had = form.give && thing ? clients.map((one) => one.id).filter(has) : [], full = form.give && thing && form.actions.length > 0 && form.actions.every((action) => valueOf(all, target, thing, action).value === "*"), ids = [...had, ...form.clients.filter((id) => !had.includes(id))], missing = ids.filter((id) => !clients.some((one) => one.id === id));
+    const can = (one) => (target.kind === "agent" ? one.agents : admits(one, target)), left = target.kind === "agent" ? [] : all.apps.filter((one) => !can(one)).map((one) => one.label), had = form.give && thing ? clients.map((one) => one.id).filter(has) : [], full = form.give && thing && form.actions.length > 0 && form.actions.every((action) => valueOf(all, target, thing, action).value === "*"), ids = [...had, ...form.clients.filter((id) => !had.includes(id))], missing = ids.filter((id) => !clients.some((one) => one.id === id));
     const option = (one) => html`<option value=${one.id} .selected=${one.id === form.thing}>${one.label}</option>`, tools = target.kind === "agent" ? [] : all.tools.filter((tool) => tool.state === "published");
     const whose = target.kind === "person" && target.role ? roleName(target.role) : null;
-    return html`${!form.give ? nothing : html`<label><span>${p.thing}</span><select aria-invalid=${form.problem?.field === "thing" ? "true" : nothing} @change=${(event) => admin.pick(event.target.value)}><option value="" disabled .selected=${!form.thing}>${p.pickThing}</option><optgroup label=${p.apps}>${all.apps.filter(can).map(option)}</optgroup>${tools.length ? html`<optgroup label=${p.tools}>${tools.map(option)}</optgroup>` : nothing}</select></label>`}
+    return html`${!form.give ? nothing : html`<label><span>${p.thing}</span><select aria-invalid=${form.problem?.field === "thing" ? "true" : nothing} @change=${(event) => admin.pick(event.target.value)}><option value="" disabled .selected=${!form.thing}>${p.pickThing}</option><optgroup label=${p.apps}>${all.apps.filter(can).map(option)}</optgroup>${tools.length ? html`<optgroup label=${p.tools}>${tools.map(option)}</optgroup>` : nothing}</select></label>${left.length ? html`<p class="ok-fill-note">${(target.kind === "role" ? p.notForRole : target.role ? p.notFor : p.noRoleYet)(left)}</p>` : nothing}`}
       ${!thing ? nothing : html`${A.notes[thing.id] ? html`<p class="ok-fill-note">${A.notes[thing.id]}</p>` : nothing}
         ${form.give && thing.actions.length > 1 && target.kind !== "agent" ? picks(p.what, thing.actions.map((action) => [action, verb(thing, action)]), form.actions, (id, on) => admin.change({ actions: toggle(form.actions, id, on) }), "checkbox") : nothing}
         ${thing.byClient ? html`${full ? html`<p class="ok-fill-note">${p.already(p.all)}</p>` : html`${picks(p.scope, [["some", p.scopes.some], ["all", p.scopes.all], ...(form.give ? [] : [["none", p.scopes.none]])], form.scope, (id) => admin.change({ scope: id }))}

@@ -14,6 +14,8 @@ export const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
 const app = id => APPS.find(a => a.id === id);
+// Whoever administers sees which roles an installed application admits: for any other, person() counts no grant of it.
+const admitted = own => INSTALLED.has(own.id) ? { ...own, roles: INSTALLED.get(own.id).roles } : own;
 async function publicadas(registro) {
   if (!registro || typeof registro.publicadas !== "function") throw new Error("herramientas_no_disponibles");
   const list = await registro.publicadas();
@@ -101,7 +103,7 @@ export class PermisosStore {
     const herramientas = registro ? await publicadas(registro) : null;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-      const body = { schema_version: PERMISOS_SCHEMA, version: await this.version(tx), apps: APPS, actions: ACTIONS, app_actions: APP_ACTIONS,
+      const body = { schema_version: PERMISOS_SCHEMA, version: await this.version(tx), apps: APPS.map(admitted), actions: ACTIONS, app_actions: APP_ACTIONS,
         agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
         roles: this.editable, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");
@@ -471,15 +473,17 @@ export class PermisosStore {
     return tx ? read(tx) : this.snapshot(read);
   }
   // One snapshot for the menu, using the same scope reduction as clients(). An unreadable exception denies access.
+  // An installed application whose permissions are not by client is read with a plain `leer`.
   async readableModules(userId) {
     return this.snapshot(async tx => {
       const person = await this.person(userId, tx);
       if (person?.member_type !== "team") return new Set();
       const registry = await tx.query(REGISTRY);
-      return new Set(CLIENT_MODULES.filter(id => {
+      const plain = [...INSTALLED.values()].filter(app => !app.perClient && person.permisos[app.id]?.leer === "*").map(app => app.id);
+      return new Set([...plain, ...CLIENT_MODULES.filter(id => {
         const { todos, clientes } = allowedClients(person.permisos[id]?.leer, registry);
         return todos || clientes.length > 0;
-      }));
+      })]);
     });
   }
 

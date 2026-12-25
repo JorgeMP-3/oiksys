@@ -2,6 +2,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { pathToFileURL } from "node:url";
+import { daysAgo } from "../calendar.mjs";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { companyDemo, companyFrame } from "../example/company-data.mjs";
 import { workRoutes } from "../work-routes.mjs";
@@ -27,7 +28,7 @@ const owner = ids.ines;
 const app = INSTALLED.get("appointments");
 
 async function directory(db) {
-  const identities = new IdentityMap({ db });
+  const identities = new IdentityMap({ db, now: daysAgo(40) });
   for (const [subject, { name, role }] of Object.entries(staff)) {
     const id = ids[subject];
     if (id === owner) await identities.firstOwner(issuer, subject, owner);
@@ -39,7 +40,7 @@ async function directory(db) {
     }
     await db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, name]);
   }
-  const registry = new ClientRegistry(db), clients = [];
+  const registry = new ClientRegistry(db, daysAgo(39)), clients = [];
   for (const { name, family } of patients)
     clients.push(await registry.create(owner, { name: `${name} · familia ${family}` }, async () => true));
   const scope = (...indices) => indices.map(index => clients[index].id);

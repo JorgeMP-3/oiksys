@@ -47,9 +47,12 @@ export function settling(place) {
   place.addEventListener("click", (event) => { if (event.timeStamp < until && event.detail && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } }, { capture: true });
   return (on = true) => { until = on ? performance.now() + SETTLE : 0; };
 }
-/** To a field that has just appeared: the focus and the sight, because its button may be far from it, as in the bar of a phone. */
+/**
+ * To a field that has just appeared: the focus and the sight, because its button may be far from it, as in the bar of a
+ * phone. With `preventScroll`, Safari on an iPhone would leave the field under the keyboard.
+ */
 export function reach(field) {
-  field?.focus({ preventScroll: true });
+  field?.focus();
   field?.scrollIntoView({ block: "center" });
 }
 /** To a row by its key, or to the title of the page when it is no longer there. `still`: a row in sight stays where it is. */
@@ -60,9 +63,12 @@ export function focusRow(key, still = false) {
 const inSight = (row) => { const { top, bottom } = row.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; };
 
 let asked = 0;
+// What opens the keyboard of a phone: a day or a choice do not.
+const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="password"])):not([readonly])';
 /**
- * A question or a short form: in the middle of a wide screen, and from below on a phone. The browser gives the focus back
- * to what had it; when that is gone, it goes to the title. `body` is drawn again with `draw()` of what this returns.
+ * A question or a short form: in the middle of a wide screen, and on a phone from below, or on the whole of it when there
+ * is something to type (work.css, «Writing on a phone»). The browser gives the focus back to what had it; when that is
+ * gone, it goes to the title. `body` is drawn again with `draw()` of what this returns.
  * @param {{ title: string, text?: string, body: (close: () => void) => unknown, giveBack?: () => boolean, closed?: () => void }} o
  */
 export function ask({ title, text = "", body, giveBack = () => true, closed }) {
@@ -76,8 +82,12 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
     closed?.();
     if (giveBack() && document.activeElement === document.body) (document.querySelector(".ok-panel-title") ?? document.querySelector(".ok-band-title"))?.focus({ preventScroll: true });
   });
-  const draw = () => render(html`<h2 class="ok-ask-title" id=${id}>${title}</h2>${text ? html`<p class="ok-ask-text" id="${id}-text">${text}</p>` : nothing}${body(close)}
-    <span class="ok-ask-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>`, box);
+  const draw = () => {
+    render(html`<h2 class="ok-ask-title" id=${id}>${title}</h2>${text ? html`<p class="ok-ask-text" id="${id}-text">${text}</p>` : nothing}${body(close)}
+      <span class="ok-ask-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>`, box);
+    // It stays so: while it is being saved, its fields are only to be read.
+    if (box.querySelector(TYPED)) box.classList.add("ok-writes");
+  };
   draw();
   document.body.append(box);
   box.showModal();

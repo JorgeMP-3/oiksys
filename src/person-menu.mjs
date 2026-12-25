@@ -104,7 +104,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     const { label, href } = index.get(id);
     blocks.push({ id, label, href, simulated: false });
   }
-  // Only a live read grant enables a contribution. The module checks the specific client on each read.
+  // Only a live read grant enables a contribution, by client or not. The application checks each read again.
   for (const item of applications) {
     const app = INSTALLED.get(item.id);
     if (!app || !readable.has(item.id)) continue;

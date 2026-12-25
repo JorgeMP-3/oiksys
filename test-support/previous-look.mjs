@@ -21,7 +21,7 @@ const reviewed = new Map([
   ["472e1cf310edccf553717623c774c3b74e73c33c93063fa49c774a61e2df50ac", "Example company, green touch icon"],
   ["3bea6d9e3fd6f730267e59f595489d6e64f0177f0f3218df132239407bebf5df", "Example company, green tab icon"],
   // The clinic's own mark, a paw on plum, viewed one by one on 2026-12-25.
-  ["2f0b33b6d82abfe2136f323f2bdf345a947c591775f74ea775792c639d2062de", "Clinic, touch icon"],
+  ["c1440b34553d546c0b8d7d30439094b1e8f0499c60c4bacbc800cff4b312f9fb", "Clinic, touch icon"],
   ["f359bb577cc2bf9ec6bd60241c3a2a771109879a7eb64d7d1ae29dfe27c76cf2", "Clinic, tab icon"],
   ["6fb6f782f72e2dbc2372be6b066b23b9943a87c038078f6b4d89e88aced6f39b", "Clinic, tab icon as a drawing"],
   ["78e8dfe73f71a26a31428804ff747bbca414cd3a9ff059512ba5f47288a8b4ae", "Clinic, 192 px app icon"],

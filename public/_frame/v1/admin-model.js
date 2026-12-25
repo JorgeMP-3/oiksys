@@ -34,12 +34,14 @@ export function permitsOf(body, { local = false, installed = [], clientsTitle } 
   const labels = body.action_labels ?? {};
   // A company without Plane has only some of the applications; what somebody already has stays in view.
   const apps = list(body.apps).filter((app) => typeof app?.id === "string" && typeof app.label === "string" && (!local || used(app.id) || (app.id !== "plane" && (installed.includes(app.id) || Object.hasOwn(labels, app.id)))))
-    .map((app) => ({ id: app.id, label: app.id === "clientes" && clientsTitle ? clientsTitle : app.label, byClient: app.por_cliente === true, names: labels[app.id] ?? {}, actions: list(body.app_actions?.[app.id] ?? body.actions).filter((action) => typeof action === "string"), agents: list(body.agent_apps).includes(app.id) }));
+    .map((app) => ({ id: app.id, label: app.id === "clientes" && clientsTitle ? clientsTitle : app.label, byClient: app.por_cliente === true, roles: app.roles === undefined ? null : list(app.roles), names: labels[app.id] ?? {}, actions: list(body.app_actions?.[app.id] ?? body.actions).filter((action) => typeof action === "string"), agents: list(body.agent_apps).includes(app.id) }));
   const tools = list(body.herramientas).filter((tool) => typeof tool?.id === "string" && typeof tool.titulo === "string").map((tool) => ({ id: tool.id, label: tool.titulo, state: tool.state, tool: true, byClient: false, names: {}, actions: ["usar"] }));
   return { version: body.version, apps, tools, templates: body.templates ?? {}, exceptions: body.exceptions ?? {}, agents: body.agent_grants ?? {}, toolRoles: body.herramientas_roles ?? {}, toolPeople: body.herramientas_personas ?? {},
     invalid: new Set(list(body.invalid).map((one) => [one?.user_id, one?.app, one?.action].join("|"))),
     agentList: list(body.agents).filter((agent) => typeof agent?.agent_id === "string" && typeof agent.name === "string").map((agent) => ({ id: agent.agent_id, name: agent.name, paused: agent.state === "paused" })) };
 }
+/** An installed application admits some roles. For any other, and for whoever has none, a permission of it gives nothing. */
+export const admits = (thing, target) => target.kind === "agent" || !thing.roles || thing.roles.includes(target.kind === "role" ? target.id : target.role);
 export const thingOf = (permits, id) => permits.apps.find((app) => app.id === id) ?? permits.tools.find((tool) => tool.id === id) ?? null;
 const TREES = { person: ["exceptions", "toolPeople"], role: ["templates", "toolRoles"], agent: ["agents", null] };
 /** What is written for this person, role or agent. `undefined`: nothing, so a person has what their role has. */
@@ -59,26 +61,28 @@ export const union = (a, b) => (a === "*" || b === "*" ? "*" : [...new Set([...a
 
 /**
  * Everything somebody can see, by the reason: what was given to them, what comes with their role, and what was taken
- * away from them. A role and an agent only have what was given.
+ * away from them. A role and an agent only have what was given. `idle`: it is written, and it gives nothing, because the
+ * application does not admit their role.
  */
 export function reasons(permits, target) {
-  const given = [], role = [], taken = [];
+  const given = [], role = [], taken = [], idle = [];
   for (const thing of [...permits.apps.filter((app) => target.kind !== "agent" || app.agents), ...(target.kind === "agent" ? [] : permits.tools)]) for (const action of target.kind === "agent" ? ["leer"] : thing.actions) {
     const { own, role: theirs, value } = valueOf(permits, target, thing, action), line = { key: `${thing.id}|${action}`, thing, action, value, role: theirs, invalid: permits.invalid.has([target.id, thing.id, action].join("|")) };
     if (line.invalid) taken.push(line);
+    else if (!admits(thing, target)) { if (own !== undefined && some(own)) idle.push(line); }
     else if (own === undefined) { if (some(theirs)) role.push(line); }
     else if (some(own)) given.push(line);
     else if (target.kind === "person") taken.push(line);
   }
-  return { given, role, taken };
+  return { given, role, taken, idle };
 }
 /** The applications by their name, once each: what the list says of a person. */
 export const seen = ({ given, role }) => [...new Set([...given, ...role].map((line) => line.thing.label))];
 
-/** In a role preview include each named action of a scoped application, even the ones the role cannot use. */
+/** In a role preview include each named action of a scoped application that admits it, even the ones the role cannot use. */
 export function roleScopes(permits, id) {
   const role = { kind: "role", id };
-  return permits.apps.filter(thing => thing.byClient && Object.keys(thing.names).length)
+  return permits.apps.filter(thing => thing.byClient && admits(thing, role) && Object.keys(thing.names).length)
     .flatMap(thing => thing.actions.map(action => ({ thing, action, value: valueOf(permits, role, thing, action).value })));
 }
 
