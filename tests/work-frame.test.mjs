@@ -173,6 +173,25 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await page.locator(".ok-covered").count(), 0);
     });
 
+    open("«Lo ve» as somebody else tells no page that another person has signed in", "/next/empresa/", async ({ page, origin }) => {
+      const loads = [], person = () => page.evaluate(() => localStorage.getItem("ok:person")), signed = await person();
+      const other = await page.context().newPage();
+      await other.goto(origin + "/next/?nuevo=1");
+      await other.locator(".ok-panel textarea, .ok-panel input[type=text]").first().fill("Revisar el catálogo");
+      for (const one of [page, other]) one.on("load", () => loads.push(one.url()));
+      const name = page.locator(".ok-stage input").first(), as = page.locator(".ok-look-top select");
+      await name.fill("Mesa sin guardar");
+      for (const role of (await as.locator("option").evaluateAll((all) => all.map((one) => one.value))).slice(1, 4)) {
+        await as.selectOption(role);
+        const frame = page.frameLocator(`.ok-look iframe:not([data-next])[src*="${role}"]`);
+        await frame.locator(".ok-band-title").waitFor();
+        await page.waitForTimeout(300);
+        assert.deepEqual([loads, await as.inputValue(), await name.inputValue(), await person()], [[], role, "Mesa sin guardar", signed]);
+      }
+      assert.equal(await other.locator(".ok-panel textarea, .ok-panel input[type=text]").first().inputValue(), "Revisar el catálogo");
+      assert.equal(await other.evaluate(() => document.body.hidden), false);
+    });
+
     open("a page that was taken from somebody leaves their menu when they come back to the tab", "/next/", async ({ page }) => {
       const loads = []; page.on("load", () => loads.push(page.url()));
       const back = () => page.evaluate(() => dispatchEvent(new Event("focus")));

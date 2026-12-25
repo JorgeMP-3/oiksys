@@ -65,9 +65,11 @@ function forget() { try { for (const key of Object.keys(sessionStorage)) if (key
 
 // Who is signed in in this browser, as each page notes it: the others know at once, without asking anybody, also a page
 // that nobody is looking at. Empty when they have left, and `null` where the browser keeps nothing.
-const WHO = "ok:person", ENDED = "ended";
+// A page inside another one is the preview of «Tu empresa», drawn as somebody else: it tells nobody, and who is signed in
+// is still who looks.
+const WHO = "ok:person", ENDED = "ended", PREVIEW = self !== top;
 const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
-const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
+const sign = (id) => { if (PREVIEW) return; try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
 async function leave(button) {
   button.disabled = true;
   const token = await csrf().catch(() => null);
@@ -125,7 +127,7 @@ function search(root, source, signal, own) {
  */
 const AWAY = 60_000;
 export function guard(signal) {
-  const id = data.person?.id, again = () => {
+  const id = PREVIEW ? null : data.person?.id, again = () => {
     // Whoever comes back after their session ended by itself finds what they had half written.
     if (whose() !== ENDED) forget();
     blank();

@@ -406,6 +406,15 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goto(page.url().split("?")[0] + `?abre=${encodeURIComponent(PIECE)}`);
       await page.getByText(/^Aprobaste «Carrusel Brisa Line 239 €», hoy, \d+:\d\d\.$/).waitFor();
       assert.equal(await page.locator(".ok-panel").count(), 0);
+      // They are away, and meanwhile they may not see it any more: neither its title nor who decided it comes back.
+      await page.route("**/api/work/v1/outcome?*", (route) => route.fulfill({ status: 404, json: { error: { code: "not_found" } } }));
+      await page.evaluate(() => {
+        const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); };
+        set(true); Date.now = () => now() + 65_000; set(false); Date.now = now;
+      });
+      await page.waitForFunction(() => !document.body.hasAttribute("data-ok-covered"));
+      await page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
+      assert.equal(await page.getByText("Carrusel Brisa Line 239 €").count(), 0);
     });
 
     open("where the only thing to do was behind «…», it is the button", "agency", "/next/", async ({ page }) => {

@@ -34,10 +34,21 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   // What leaves by itself says so, with what was half written in it: it can still be copied.
   const goneWith = (key, who = "") => ({ who, ...(draftOf(key) ? { text: draftOf(key) } : {}) });
   // First what is known already, and then who decided it, what and when, if the server can tell this person.
+  let left = null;
+  const decided = async (key) => { const known = await outcome?.(key); return known ? { ...known, mine: Boolean(me) && known.by_id === me } : null; };
   const leave = (key, change) => {
+    left = key;
     set(change);
-    outcome?.(key).then((known) => { if (known && state.gone === change.gone) set({ gone: { ...change.gone, outcome: { ...known, mine: Boolean(me) && known.by_id === me } } }); }, () => {});
+    decided(key).then((known) => { if (known && state.gone === change.gone) set({ gone: { ...change.gone, outcome: known } }); }, () => {});
   };
+  // Who decided it and its title are of whoever may still see it. Without a yes, only that it is gone is said.
+  async function leftAgain() {
+    const { gone } = state;
+    if (!gone || gone.unsure) return;
+    const { outcome: _, ...rest } = gone, unnamed = { ...rest, who: "" }, sure = strict;
+    const said = !outcome ? (sure ? unnamed : gone) : await decided(left).then((known) => (known ? { ...rest, outcome: known } : unnamed), (error) => (sure || [403, 404].includes(error?.status) ? unnamed : gone));
+    if (state.gone === gone && said !== gone) set({ gone: said });
+  }
   const find = (key) => rows().find((row) => row.key === key) ?? null;
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.
   const sourceOf = (key) => { const id = key.slice(0, key.indexOf(":")); return state.sources[id] ? id : Object.keys(state.sources).find((one) => state.sources[one].rows.some((row) => row.key === key)); };
@@ -91,8 +102,10 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     return looking ??= (async () => { while (again) { again = false; await look(); } })().finally(() => { looking = null; strict = false; });
   }
   async function look() {
+    // The name in what was just done, and taking it back, are of a minute ago. What was not saved is their own, and is still said.
+    if (strict && state.done && state.done.action !== "unsaved") set({ done: null });
     const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading");
-    const [known, , ...found] = await Promise.all([later ? later().catch(() => null) : null, state.finished && readFinished(), ...ids.map(async (id) => {
+    const [known, , , ...found] = await Promise.all([later ? later().catch(() => null) : null, state.finished && readFinished(), leftAgain(), ...ids.map(async (id) => {
       try {
         // As many pages as there are on screen.
         const all = { kind: "ready", rows: [], next: null, all: null, pages: 0 };

@@ -67,6 +67,8 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   async function look() {
     if (state.list.kind !== "ready") return start();
     if (!await readList(strict)) return;
+    // The name in what was just done is of a minute ago. What was not saved is their own, and is still said.
+    if (strict && state.done && state.done.action !== "unsaved") set({ done: null });
     for (const key of answers.keys()) if (!state.list.clients.some((one) => key.startsWith(one.id + " "))) answers.delete(key);
     if (state.form && state.form.kind !== "create" && !client()) set({ form: null });
     await Promise.all([readBlocks(), readBeside(), state.archived && readArchived()]);

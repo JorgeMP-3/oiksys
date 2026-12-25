@@ -127,6 +127,46 @@ test("a link to something already resolved says who decided it, and what the ser
   assert.equal(late.home.state().gone, null, "what was closed does not come back");
 });
 
+test("what is said of something already resolved is asked again on coming back, and without a yes it names nobody and nothing", async () => {
+  const known = { action: "done", title: "Lijar", by: "Mateo", by_id: "other", at: "2026-12-24T10:00:00Z" }, no = (status) => Object.assign(new Error(), { status });
+  const said = async (sure, then, asked = async () => known) => {
+    let answer = asked;
+    const { home } = await setup({ search: "?abre=todos:d7", outcome: (key) => answer(key) });
+    assert.equal(home.state().gone.outcome?.title, asked === then ? undefined : "Lijar");
+    answer = then;
+    await home.fresh(sure);
+    return home.state().gone;
+  };
+  const kept = { who: "", outcome: { ...known, mine: false } }, unnamed = { who: "" };
+  for (const sure of [false, true]) {
+    assert.deepEqual(await said(sure, async () => known), kept, "it may still be seen");
+    for (const lost of [async () => null, async () => { throw no(403); }, async () => { throw no(404); }]) assert.deepEqual(await said(sure, lost), unnamed, "it may not be seen any more");
+    assert.deepEqual(await said(sure, async () => { throw no(503); }), sure ? unnamed : kept, "nobody answers");
+  }
+  // The answer that was on its way when they left does not come in after.
+  const waits = [], { home } = await setup({ search: "?abre=todos:d7", outcome: () => new Promise((done) => { waits.push(done); }) });
+  const reading = home.fresh(true);
+  await new Promise((done) => { setTimeout(done); });
+  waits[1](null);
+  await reading;
+  waits[0](known);
+  await new Promise((done) => { setTimeout(done); });
+  assert.deepEqual(home.state().gone, unnamed);
+});
+
+test("after more than a minute away what was just done is not named any more, and what was not saved still is", async () => {
+  const { home } = await setup({ answers: [{ status: 200, body: { revision: 2 } }] });
+  await home.act("done", "todos:d1");
+  await home.fresh();
+  assert.equal(home.state().done.title, "Uno");
+  await home.fresh(true);
+  assert.equal(home.state().done, null);
+  home.draft("todo", "Barnizar");
+  await home.create({ title: "Barnizar", client_id: null, due: null, assignee_id: ME.id }, "todo");
+  await home.fresh(true);
+  assert.deepEqual([home.state().done.action, home.state().done.title], ["unsaved", "Barnizar"]);
+});
+
 test("a piece that another person has resolved leaves, and one that may not be approved any more has no button", async () => {
   const piece = { id: "e1", key: "pieces:e1", source: "pieces", kind: "decision", title: "Cartel", people: [], waits: true, approval: { execution_id: "e1" }, actions: ["review", "approve", "changes", "later", "openPlane"] };
   const resolved = await setup({ search: "?abre=pieces:e1", sources: { pieces: (() => { let read = 0; return async () => (read++ ? [] : [piece]); })() }, answers: [{ status: 409, body: { error: { code: "changed", by: "Olga Ejemplo" } } }] });
