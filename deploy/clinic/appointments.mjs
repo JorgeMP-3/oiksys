@@ -54,7 +54,7 @@ function visit(item, selected) {
 }
 
 /** A client this person cannot see, or that does not exist: the page says the same for both, and shows nothing else. */
-const unknownPatient = app => `<div class="ok-app-root consultation"><p class="patient-filter">${t.unknown} <a class="ok-link" href="${app.manifest.ruta}">${t.all}</a></p></div>`;
+const unknownPatient = app => `<div class="ok-app-root consultation"><p class="patient-filter">${t.unknown} <a class="ok-link" href="${app.manifest.ruta}">${t.all}</a></p><div data-arrival-status></div></div>`;
 
 function document(app, lockup, schedule, query, patient) {
   const { today, items } = schedule, selected = items.find(item => item.id === query.get("item"));
