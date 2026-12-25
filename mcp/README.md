@@ -58,7 +58,8 @@ with an invalid one. The required ones:
 
 Optional parts stay closed until they are configured: the portal's own sign-in (`PLANE_MCP_NEXO_CLIENT_SECRET_FILE`,
 `PLANE_MCP_ISSUES_CLIENT_SECRET_FILE`), the ClickUp archive (`PLANE_MCP_CLICKUP_TOKEN_FILE`), ad tools served by
-Anuncios (`ANUNCIOS_*`), CRM operations (`PLANE_MCP_OIKSYS_CRM_TOKEN_FILE`), events (`PLANE_MCP_EVENTOS_*`),
+Anuncios (`ANUNCIOS_*`), CRM operations ([`PLANE_MCP_OIKSYS_CRM_TOKEN_FILE` and
+`PLANE_MCP_OIKSYS_CRM_PROVIDERS`](#crm-providers)), events (`PLANE_MCP_EVENTOS_*`),
 capabilities (`OIKSYS_MCP_CAPACIDADES`) and agents with their own identity (`PLANE_MCP_AGENTS_V2_ENABLED`,
 `PLANE_MCP_AGENT_*`).
 
@@ -108,6 +109,39 @@ def register(server, bridge):
 Set `ANUNCIOS_SERVICE_URL` and `ANUNCIOS_SERVICE_TOKEN_FILE` before enabling any. The names containing `analysis` and the
 `analysis` consent area are part of the existing client contract. [The tool list](docs/tools.md#ads-and-results)
 describes the available operations.
+
+## CRM providers
+
+Each installation names the CRM providers it uses. The five CRM tools offer exactly those, and without any they are not
+in the list and a direct call is denied. Four settings go together:
+
+| Variable | What it is |
+|---|---|
+| `PLANE_MCP_OIKSYS_BFF_URL`, `PLANE_MCP_OIKSYS_BFF_TOKEN_FILE` | The portal's internal address, which also leads to the CRM service, and the credential to ask for permissions |
+| `PLANE_MCP_OIKSYS_CRM_TOKEN_FILE` | File with the credential of the CRM service |
+| `PLANE_MCP_OIKSYS_CRM_PROVIDERS` | JSON object with one entry for each provider and one rule in each entry |
+
+In the `.env` beside `deploy/compose.yaml`, inside single quotes so that Compose leaves it as it is:
+
+```sh
+PLANE_MCP_OIKSYS_CRM_TOKEN_FILE=/run/secrets/plane-mcp/crm-token
+PLANE_MCP_OIKSYS_CRM_PROVIDERS='{"crm-north": {"lead_id_pattern": "[0-9]{8}"}, "crm-south": {"manual_only": true}}'
+```
+
+The key is the identifier the CRM service knows the provider by, and it is sent as written: lowercase letters, digits,
+`-` and `_`, 64 characters at most. The rule says when `apply_crm_capture` may store the lead identifiers of its sources:
+
+| Rule | A manual capture | Any other capture, or an unknown one |
+|---|---|---|
+| `"manual_only": true` | Accepted | Refused |
+| `"lead_id_pattern": "…"` | Accepted | Accepted if the regular expression matches each lead identifier from start to end. A row without one (`null`) is accepted |
+
+- List every provider the CRM service has sources of. If a client has a source of one that is not listed, reading that
+  client's sources fails, and so does applying a capture.
+- The connector does not start with an invalid list, a provider without exactly one rule, or providers without the
+  address and the credential of the CRM service. With the credential and no providers it starts, and the log says that
+  the CRM tools are off.
+- The list is read at start. Agents see a change when they ask for the tools again.
 
 ## Tools for maintenance
 
