@@ -26,7 +26,7 @@ import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
 import { localHomePage, localAdminPage } from "./render-local.mjs";
-import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
+import { COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -197,13 +197,15 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   await writeFile(join(frameDir, "frame.json"), withNames(JSON.stringify(frameManifest(common))));
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's
   // default theme travels with it, so a module's page does not flash the other theme.
-  await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${await readFile(join(frameDir, "pre.js"), "utf8")}`);
+  // Without a theme of the company there is only one to choose, also for a browser that kept the other.
+  const pre = await readFile(join(frameDir, "pre.js"), "utf8");
+  await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${COMPANY_THEME ? pre : pre.replace('["oiksys", "company"]', '["oiksys"]')}`);
   for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.
   // The installation's own theme ("company") is one more set of values, after the product's.
-  let tokens = `${await readFile(join(frameDir, "tokens.css"), "utf8")}\n${await readFile(installationFile("theme.css"), "utf8")}`;
+  let tokens = `${await readFile(join(frameDir, "tokens.css"), "utf8")}\n${COMPANY_THEME ? await readFile(installationFile("theme.css"), "utf8") : ""}`;
   assertCspSafeCss(tokens, "theme.css");
   for (const font of new Set([...tokens.matchAll(/url\("fonts\/([^"?/]+\.woff2)"\)/g)].map(([, name]) => name)))
     tokens = tokens.replaceAll(`url("fonts/${font}")`, `url("fonts/${font}?v=${await hashOf(join(frameDir, "fonts", font))}")`);

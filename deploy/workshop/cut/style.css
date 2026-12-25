@@ -1,5 +1,10 @@
-body { font: 1rem/1.5 system-ui, sans-serif; margin: 0; color: #382519; background: #f7f4ed; }
-main { margin: 2rem auto; max-width: 24rem; padding: 1rem; }
-h1 { font-size: 1.5rem; }
-input { font: inherit; margin: .25rem 0 1rem; padding: .5rem; width: 100%; box-sizing: border-box; border: 1px solid #876c54; border-radius: .5rem; }
-output { font-size: 1.4rem; display: block; font-weight: bold; color: #873508; }
+/* The colours, the type and the corners are the portal's (/_shell/v1/shell.css): this tool chooses none. */
+body { margin: 0; font-size: var(--ox-t-body); line-height: var(--ox-lh-body); }
+main { margin: var(--ox-sp-6) auto; max-width: 24rem; padding: var(--ox-sp-4); }
+form { margin: var(--ox-sp-5) 0; padding: var(--ox-pad-card); border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); }
+form > p { margin: 0; }
+label { display: block; }
+input { width: 100%; box-sizing: border-box; min-height: var(--ox-h-lg); margin: var(--ox-sp-1) 0 var(--ox-sp-4); padding: 0 var(--ox-sp-3); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); color: inherit; font: 1rem var(--ox-mono); }
+input:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: 1px; }
+output { display: block; font: var(--ox-w-semibold) var(--ox-t-kpi) / var(--ox-lh-snug) var(--ox-mono); }
+small { color: var(--ox-fg-3); }

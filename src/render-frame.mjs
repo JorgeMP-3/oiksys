@@ -10,7 +10,7 @@ import { appIcon } from "./icons.mjs";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./guides.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
-import { INSTALLATION } from "./installation.mjs";
+import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -482,7 +482,7 @@ ${whoSeesWhat(matrix, { plane: !local })}
 <h2 class="ok-h2" id="ok-s-look">${esc(t.look)}</h2>
 <div class="ok-card ok-form">
 <div class="ok-form-row">
-${field(f.theme, "data-ok-theme-set", f.themes)}
+${COMPANY_THEME ? field(f.theme, "data-ok-theme-set", f.themes) : ""}
 ${field(f.mode, "data-ok-mode-set", f.modes)}
 </div>
 <p class="ok-hint">${esc(t.lookHint)}</p>

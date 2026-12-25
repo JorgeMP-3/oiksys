@@ -13,7 +13,7 @@ An **installation** is one folder like this one.
 | File | What it says |
 |---|---|
 | `site.json` | The company's name, logo, theme and addresses |
-| `theme.css` | Its colours and type, light and dark. The tests check that the text can be read |
+| `theme.css` | Its colours and type, light and dark. The tests check that the text can be read. Without this file the portal has only the look of OikSys |
 | `public/` | Its own files: logo and icons in `brand/`, and the recordings of the guides in `guias/video/`, if it has them |
 | `news.json` | The news of the portal |
 | `roles.json` | Roles, departments, menu sections and initial access. [Format and compatibility](../../docs/contracts/oiksys-access-v1.md#installation-matrix) |
