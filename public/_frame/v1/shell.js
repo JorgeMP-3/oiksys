@@ -93,7 +93,7 @@ function wire(signal) {
 }
 
 // A module is another application behind the same proxy. When its health does not answer (a 5xx, no network or more than
-// five seconds) its entry says so; a 401 or a 403 is not being down. Each one is asked once on each page.
+// five seconds) its entry says so. Any other answer, a 404 included, is not being down. Each one is asked once on each page.
 const healthReads = new Map();
 function isDown(path) {
   if (!healthReads.has(path)) healthReads.set(path, fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true));
