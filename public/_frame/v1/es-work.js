@@ -6,6 +6,7 @@ export default {
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (company) => (company ? `OikSys, ${company}. Ir a Inicio` : "OikSys. Ir a Inicio"),
     all: "Todo", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
+    sessionEnded: "Tu sesión ha terminado.", menuDown: "El menú no ha cargado.",
     notice: "Aviso", unchanged: "Esta pantalla aún no ha cambiado.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
   titles: { home: "Inicio", clients: "Clientes", all: "Todo", help: "Ayuda" },

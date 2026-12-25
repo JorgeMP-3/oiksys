@@ -21,8 +21,11 @@ export async function versionFrameAssets(outDir, entries) {
         replacements.set(match, match.slice(0, match.indexOf(quote) + 1) + `${specifier}?v=${await version(dependency)}${quote}`);
       }
       if (path === `${FRAME}/bridge.js`) {
-        const css = await version(`${FRAME}/bridge.all.css`);
-        source = source.replace(/sheet\("bridge\.all\.css(?:\?v=[0-9a-f]+)?"\)/, `sheet("bridge.all.css?v=${css}")`);
+        for (const sheet of ["bridge.all.css", "work.css"]) {
+          const hash = await version(`${FRAME}/${sheet}`);
+          source = source.replace(/sheet\("(bridge\.all\.css|work\.css)(?:\?v=[0-9a-f]+)?"\)/g,
+            (match, file) => file === sheet ? `sheet("${file}?v=${hash}")` : match);
+        }
       }
       if (replacements.size) source = source.replace(IMPORT, match => replacements.get(match));
       if (replacements.size || path === `${FRAME}/bridge.js`) await writeFile(file, source);

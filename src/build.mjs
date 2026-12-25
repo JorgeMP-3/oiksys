@@ -219,16 +219,15 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   for (const font of new Set([...tokens.matchAll(/url\("fonts\/([^"?/]+\.woff2)"\)/g)].map(([, name]) => name)))
     tokens = tokens.replaceAll(`url("fonts/${font}")`, `url("fonts/${font}?v=${await hashOf(join(frameDir, "fonts", font))}")`);
   await writeFile(join(frameDir, "tokens.css"), tokens);
-  // The bridge runs on every module page of the team, so it is kept light: pre.js as a
-  // function the bridge calls when it puts the rail (a module the browser keeps, not a script asked on every page)
-  // and one stylesheet (fonts are named relative to this folder in all three).
-  await writeFile(join(frameDir, "pre-run.js"), `export function pre() {\n${await readFile(join(frameDir, "pre.js"), "utf8")}\n}\n`);
-  await writeFile(join(frameDir, "bridge.all.css"), (await Promise.all(["tokens.css", "frame.css", "bridge.css"].map((css) => readFile(join(frameDir, css), "utf8")))).join("\n"));
+  // A module links one of two stylesheets. Both keep the place of the frame before the loader runs.
+  const bridge = await readFile(join(frameDir, "bridge.css"), "utf8");
+  await writeFile(join(frameDir, "frame.css"), (await readFile(join(frameDir, "frame.css"), "utf8")) + "\n" + bridge);
+  await writeFile(join(frameDir, "bridge.all.css"), (await Promise.all(["tokens.css", "frame.css", "work.css"].map((css) => readFile(join(frameDir, css), "utf8")))).join("\n"));
   // A module page that links the shell is born with the frame's look: the served shell.css and pre.js get the frame's tokens, the mapping and the frame's own pre.js, all keyed on the
   // mark (src/frame-first-paint.mjs). Without the mark both files behave as their sources.
   const shellDir = join(outDir, "_shell/v1"), mapping = await readFile(join(root, "src/frame-first-paint.css"), "utf8");
   assertCspSafeCss(mapping, "src/frame-first-paint.css");
-  await writeFile(join(shellDir, "shell.css"), (await readFile(join(shellDir, "shell.css"), "utf8")) + firstPaintCss(await readFile(join(frameDir, "tokens.css"), "utf8"), mapping));
+  await writeFile(join(shellDir, "shell.css"), (await readFile(join(shellDir, "shell.css"), "utf8")) + "\n" + bridge + firstPaintCss(await readFile(join(frameDir, "tokens.css"), "utf8"), mapping));
   await writeFile(join(shellDir, "pre.js"), (await readFile(join(shellDir, "pre.js"), "utf8")) + firstPaintPre(await readFile(join(frameDir, "pre.js"), "utf8")));
   const versions = Object.fromEntries(await versionFrameAssets(outDir, VERSIONED));
   for (const path of VERSIONED) versions[path] ??= await hashOf(join(outDir, path));

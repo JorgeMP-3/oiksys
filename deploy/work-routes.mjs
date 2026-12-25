@@ -30,8 +30,9 @@ export function workPage(company, page) {
 
 // Over the page already written goes the strip of the proposal. It offers every role but the guest's, whose page has no
 // strip to come back from.
-export const renderWork = (company, matrix, configure = page => page) => (html, page) => {
+export const renderWork = (company, matrix, configure = page => page) => (html, page, module) => {
   const own = configure(workPage(company, page));
+  if (module) return writeFrame(html, own, module);
   return withChoices(writeFrame(html, own), { current: own.person.role,
     roles: [...matrix.roles.filter(role => role.id !== "client"), ...(company === "agency" ? [{ id: "sin", label: "" }] : [])] });
 };

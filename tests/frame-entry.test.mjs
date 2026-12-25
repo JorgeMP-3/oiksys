@@ -349,12 +349,13 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   // for a session: without it there is no frame to mount.
   assert.notEqual((await f.pedir("/_frame/v1/frame.json")).status, 200);
   const manifest = await (await f.pedir("/_frame/v1/frame.json", await f.sesion(ANA))).json();
-  assert.deepEqual(Object.keys(manifest).sort(), ["issues", "rail", "theme", "top", "version"]);
+  assert.deepEqual(Object.keys(manifest).sort(), ["bar", "catalogue", "current", "issues", "rail", "search", "theme", "top", "version"]);
   assert.deepEqual([manifest.version, manifest.theme], [1, "oiksys"]);
-  assert.match(manifest.top, /data-ok-rail-open/);
+  assert.match(manifest.top, /class="ok-band"/);
+  assert.match(manifest.bar, /class="ok-bar"/);
   assert.doesNotMatch(manifest.rail + manifest.top, /\sstyle=|<style|<script|\son[a-z]+=|\{marca\}/i);
   const mount = await (await f.pedir("/_frame/v1/mount.js")).text();
-  assert.match(mount, /from "\.\/shell\.js\?v=[0-9a-f]{16}"/);
+  assert.match(mount, /import\("\.\/bridge\.js\?v=[0-9a-f]{16}"\)/);
   // The default theme of the installation travels in pre.js: a page that the build does not paint does not flicker with
   // the other one.
   assert.match(await (await f.pedir("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "oiksys";\n/);
@@ -493,16 +494,14 @@ test("Aplicaciones: one card per application, in its groups, with its entry and 
   assert.deepEqual(titles, [...new Set(apps.map((a) => a.group))]);
 });
 
-test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of a module's page", async (t) => {
+test("Mi perfil: the theme and mode are in Aspecto, and the mode also in the account menu", async (t) => {
   const site = { installation: { name: "Empresa Ejemplo", theme: "company" } };
-  // The bar leads to Mi perfil and to signing out, and nothing of appearance: neither in the pages of the shell nor in
-  // those of the modules.
   const { rail } = frameChrome({ site, lockup: "<svg></svg>" });
-  assert.doesNotMatch(rail, /data-ok-(theme|mode)-set/);
-  assert.match(rail, /<a class="ok-me" href="\/next\/perfil\/" title="Mi perfil" data-ok-me>/);
-  assert.doesNotMatch(rail, /data-ok-logout/);
-  // «Saltar al contenido» is the first thing the keyboard reaches, before the brand, and <main> can take the focus.
-  assert.match(rail, /^<aside class="ok-rail" id="ok-rail" aria-label="[^"]+">\n<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main" data-ok-skip>Saltar al contenido<\/a>\n<a class="ok-brand"/);
+  assert.doesNotMatch(rail, /data-ok-theme-set/);
+  assert.match(rail, /data-ok-mode-set="dark"/);
+  assert.match(rail, /<a href="\/next\/perfil\/">Mi perfil<\/a>/);
+  assert.match(rail, /data-ok-logout/);
+  assert.match(rail, /^<aside class="ok-side" id="ok-rail">\n<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">Saltar al contenido<\/a>\n<a class="ok-brand"/);
   const html = profilePage({ site, lockup: "<svg></svg>" });
   assert.match(html, /<main class="ok-sheet" id="ok-main" tabindex="-1">/);
   const shellSource = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8");

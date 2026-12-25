@@ -7,7 +7,7 @@ import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import T from "./es-work.js";
 
-const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
+const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
 /** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
 export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
 
@@ -53,49 +53,49 @@ async function leave(button) {
   location.assign(PAGES.home);
 }
 
-function person() {
-  const menus = $$("[data-ok-who]");
+function person(root, signal) {
+  const menus = $$("[data-ok-who]", root);
   // The one of Mi perfil comes off from the server: here it already works.
-  for (const button of $$("[data-ok-logout]")) button.disabled = false;
-  const mark = () => { for (const button of $$("[data-ok-mode-set]")) button.setAttribute("aria-pressed", String(button.dataset.okModeSet === document.documentElement.dataset.okMode)); };
+  for (const button of $$("[data-ok-logout]", root)) button.disabled = false;
+  const mark = () => { for (const button of $$("[data-ok-mode-set]", root)) button.setAttribute("aria-pressed", String(button.dataset.okModeSet === document.documentElement.dataset.okMode)); };
   document.addEventListener("click", (event) => {
     const mode = event.target.closest("[data-ok-mode-set]"), out = event.target.closest("[data-ok-logout]");
-    if (mode) globalThis.oiksysTheme?.set({ mode: mode.dataset.okModeSet });
-    if (out) leave(out);
+    if (mode && root.contains(mode)) globalThis.oiksysTheme?.set({ mode: mode.dataset.okModeSet });
+    if (out && root.contains(out)) leave(out);
     for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
-  });
+  }, { signal });
   document.addEventListener("keydown", (event) => {
     const open = event.key === "Escape" && menus.find((menu) => menu.open);
     if (open) { open.open = false; $("summary", open).focus(); }
-  });
-  document.addEventListener("oiksys:theme", mark);
+  }, { signal });
+  document.addEventListener("oiksys:theme", mark, { signal });
   mark();
 }
 
 // «/» and Ctrl or ⌘+K open the search, never while the person writes somewhere else.
 const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
-function search() {
-  const box = $("[data-ok-search]"), input = box && $("[data-ok-search-input]", box);
-  if (!box || data.search === false) return box?.remove();
+function search(root, source, signal) {
+  const box = $("[data-ok-search]", root), input = box && $("[data-ok-search-input]", box);
+  if (!box || source.search === false) return box?.remove();
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended, sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended, sheets: (source.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
     if (event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); open(); }
-  });
+  }, { signal });
 }
 
 /**
  * Nothing of one person is left for the next. A page the browser keeps to go back to is kept empty, and asked again
  * when somebody comes back to it; so is the one of somebody who has signed out in another tab.
  */
-export function guard() {
-  addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; });
-  addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } });
-  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } });
+export function guard(signal) {
+  addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
+  addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } }, { signal });
+  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } }, { signal });
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
@@ -115,11 +115,17 @@ export function band({ onAction, onView, onBack } = {}) {
 
 // A module is another application behind the same proxy: when it does not answer (a 5xx, no network or more than five
 // seconds) its entry says so. A 401 or a 403 is not being down. Each one is asked once on each page.
-function health() {
-  for (const path of new Set($$("[data-ok-health]").map((link) => link.dataset.okHealth))) fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true).then((down) => {
-    if (down) for (const link of $$("[data-ok-health]")) if (link.dataset.okHealth === path) link.append(Object.assign(document.createElement("small"), { textContent: T.frame.entryDown }));
+function health(root) {
+  for (const path of new Set($$("[data-ok-health]", root).map((link) => link.dataset.okHealth))) fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true).then((down) => {
+    if (down) for (const link of $$("[data-ok-health]", root)) if (link.dataset.okHealth === path) link.append(Object.assign(document.createElement("small"), { textContent: T.frame.entryDown }));
   });
 }
 
-export function startFrame() { person(); search(); guard(); health(); }
+// A module brings the same menu and search catalogue after its document, through the bridge.
+export function startFrame({ root = document, source = data, signal } = {}) {
+  person(root, signal);
+  search(root, source, signal);
+  if (root === document) guard(signal);
+  health(root);
+}
 export { PAGES, T };
