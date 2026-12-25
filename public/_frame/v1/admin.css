@@ -1,7 +1,7 @@
 /* OikSys frame v1 · Administración (/equipo/). The list, the panel and the controls are those of work.css: here is only
    what a person's row and their permissions add. */
 .ok-work .ok-btn.is-grave { border-color: var(--ok-bad); background: var(--ok-bad); color: var(--ok-surface); font-weight: var(--ok-strong); }
-.ok-work .ok-btn.is-grave:hover { border-color: var(--ok-bad); background: color-mix(in srgb, var(--ok-bad) 88%, var(--ok-fg)); }
+@media (hover: hover) { .ok-work .ok-btn.is-grave:hover { border-color: var(--ok-bad); background: color-mix(in srgb, var(--ok-bad) 88%, var(--ok-fg)); } }
 .ok-work .adm-grave { color: var(--ok-bad); }
 .ok-work .is-admin h2.ok-group { font: var(--ok-strong) var(--ok-t-caption) / 1.3 var(--ok-font); }
 
