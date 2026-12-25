@@ -52,7 +52,7 @@ A contract says what one piece promises to another: the address, the fields, the
 
 | Contract | What it promises | State |
 |---|---|---|
-| [`oiksys-frame-v1`](oiksys-frame-v1.md) | The new interface: tokens, components and pages | Off: `OIKSYS_BFF_NEW_FRAME` |
+| [`oiksys-frame-v1`](oiksys-frame-v1.md) | The new interface: tokens, components and pages | `OIKSYS_BFF_NEW_FRAME` with Plane. Always on without Plane |
 | [`oiksys-work-v1`](oiksys-work-v1.md) | What the pages of the application receive, and what their buttons ask for | Proposed: only the examples answer it |
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The previous interface, which tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool | In force |
