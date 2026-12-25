@@ -57,9 +57,10 @@ const firstColour = () => /--ok-accent:\s*(#[0-9a-f]{6})\b/i.exec(readFileSync(i
 /**
  * @template Person
  * @param {{ kind: "agency" | "workshop" | "clinic", site: object, matrix: object, server: object, base: string, transport: object, accounts: Record<string, Person>,
- *   session: (person: Person) => Promise<string>, configure: (page: object) => object, links?: (html: string, origin: string) => string }} o
+ *   session: (person: Person) => Promise<string>, configure: (page: object) => object, links?: (html: string, origin: string) => string,
+ *   strip?: (html: string, o: object) => string }} o  strip: what goes over every page in place of the strip of the proposal (../choices)
  */
-export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure, links = html => html }) {
+export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure, links = html => html, strip }) {
   const own = site.installation, roles = matrix.roles.filter(({ id }) => id !== "client" && accounts[id]), logos = new Map(), drafts = new Map(), scope = new AsyncLocalStorage(), tokens = new Map();
   const FIRST = Object.freeze({ name: own.name, logo: own.logo ? firstLogo(own.logo) : null, colour: own.theme === "company" ? firstColour() : null, noun: own.clientNoun ?? null,
     roles: Object.fromEntries(roles.map(({ id, label, menu }) => [id, { label, menu: menu ?? null }])), off: [] });
@@ -103,7 +104,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   function present(html, page) {
     if (scope.getStore()?.preview) return writeFrame(html, page);
     const roles = matrix.roles.map(role => now().roles[role.id] ? { ...role, label: now().roles[role.id].label } : role);
-    return presentWork(kind, { ...matrix, roles }, html, page);
+    return presentWork(kind, { ...matrix, roles }, html, page, strip);
   }
   const writeOwn = (html, page) => present(html, dressPage(configure(workPage(kind, page))));
   const addressOf = (id) => (id.startsWith("tool:") ? `/m/${id.slice(5)}/` : matrix.sections.find((section) => section.id === id && section.status === "module")?.href ?? PAGES[id]);

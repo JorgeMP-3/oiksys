@@ -20,7 +20,7 @@ const video = {
 };
 
 // Count deadlines in days and past events in hours from the start of this example.
-const START = {
+export const START = {
   agency: (client) => ({
     tasks: [
       { id: "t1", title: "Revisar el presupuesto de diciembre con Cuentas", client: client(1), due: -2, who: "olga", text: "El gasto va por delante del mes. Hay que decidir con Cuentas si se amplía o se frena." },

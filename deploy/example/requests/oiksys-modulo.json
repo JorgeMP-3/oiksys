@@ -1,6 +1,6 @@
 {
-  "schema": "oiksys-modulo.v1", "nombre": "requests", "tipo": "aplicacion", "version": "1.0.0",
-  "titulo": "Peticiones", "descripcion": "Preguntas, encargos y problemas del equipo.", "ruta": "/requests/",
+  "schema": "oiksys-modulo.v1", "nombre": "requests", "tipo": "aplicacion", "version": "1.1.0",
+  "titulo": "Peticiones", "descripcion": "Preguntas, encargos y problemas entre áreas, con su respuesta guardada.", "ruta": "/requests/",
   "dueno": { "nombre": "Equipo de ejemplo", "correo": "equipo@example.invalid" },
   "capacidades": [], "permisos": [], "datos_propios": null,
   "publicacion": { "nivel": "general" },
@@ -8,5 +8,5 @@
   "acceso": { "por_cliente": true, "acciones": {
     "leer": "Leer", "ask": "Pedir", "answer": "Preparar borradores", "approve": "Aprobar", "close": "Cerrar"
   } },
-  "interfaz": { "menu": false }
+  "interfaz": { "menu": true, "inicio": "/api/requests/v1/home", "cliente": "/api/requests/v1/client" }
 }

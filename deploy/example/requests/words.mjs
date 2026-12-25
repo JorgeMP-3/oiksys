@@ -1,0 +1,18 @@
+// Which saved answers and which sheets speak about the same thing as a text, by the words they share. Enough for an
+// example with a dozen threads, and for the page to offer what is already answered while somebody writes.
+const COMMON = new Set(("para que con los las del una uno por como esta este esto esa ese eso hay son sin sobre desde hasta entre cuando donde cual cuales cuanto cuanta "
+  + "sigue siguen valiendo vale hoy ahora antes despues semana pasada respuesta pregunta peticion todavia tambien algo nada quiero puedes puedo podemos necesito tengo tiene tienen hacer dime cada mismo misma "
+  + "publicar publico piezas pieza usar usarlo voy cortar gracias hola favor bien mejor").split(" "));
+export const wordsOf = text => new Set((String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? [])
+  .filter(word => !COMMON.has(word)).map(word => word.replace(/(es|s)$/, "")));
+
+/** The rows that share the most words with a text, best first. One shared word is little: it takes two, or half of the title. */
+export function related(text, rows, say) {
+  const asked = wordsOf(text);
+  if (!asked.size) return [];
+  return rows.map(row => {
+    const [title, rest] = say(row), own = wordsOf(title), more = wordsOf(rest);
+    const named = [...own].filter(word => asked.has(word)).length, said = [...more].filter(word => asked.has(word) && !own.has(word)).length;
+    return { row, score: named * 2 + said, enough: named >= 2 || (named && named * 2 >= own.size) || (named && said >= 1) };
+  }).filter(one => one.enough).sort((a, b) => b.score - a.score).map(one => one.row);
+}

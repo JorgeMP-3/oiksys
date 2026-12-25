@@ -59,9 +59,10 @@ export function validate(data, agent) {
       return { action, id: id(), ...replacement(), ...(data.confirms === undefined ? reply() : {}) };
     case "acknowledge":
       if (agent) deny();
-      only("id", "revision");
+      only("id", "revision", "undo");
       if (data.revision !== undefined && !Number.isSafeInteger(data.revision)) invalid();
-      return { action, id: id(), revision: data.revision ?? 1 };
+      if (data.undo !== undefined && typeof data.undo !== "boolean") invalid();
+      return { action, id: id(), revision: data.revision ?? 1, undo: data.undo ?? false };
     case "close":
       only("id");
       return { action, id: id() };
@@ -87,11 +88,13 @@ function confirmed(reply, revision) {
   return { revision, decision: { ...reply, last_confirmed_at: reply.created_at } };
 }
 
+// A thread that has already come back brings its rounds. Its last answer is the one still in force.
 function initialThread(row) {
-  return { ...row, draft: row.draft ? { ...row.draft, id: randomUUID() } : null, rounds: [], agent_rounds: row.draft?.author.agent ? 1 : 0,
-    answer: row.answer ? confirmed(row.answer, 1) : null };
+  const draft = reply => reply ? { ...reply, id: randomUUID() } : null;
+  const rounds = (row.rounds ?? []).map((round, i) => ({ ...round, draft: draft(round.draft), answer: confirmed(round.answer, i + 1) }));
+  return { ...row, draft: draft(row.draft), rounds, agent_rounds: rounds.length + (row.draft?.author.agent ? 1 : 0),
+    answer: rounds.at(-1)?.answer ?? (row.answer ? confirmed(row.answer, 1) : null) };
 }
-
 
 function next(row) {
   return { open: "answer", waiting: "approve", answered: "close" }[row.state];
@@ -113,7 +116,7 @@ function conflict() { throw new Rejection(409, "conflict"); }
 // A receipt is per person, including deliveries to their agent. Keep that
 // audience across revisions, even after they acknowledge an earlier change.
 function receipts() {
-  const readers = new Map(), outstanding = new Map();
+  const readers = new Map(), outstanding = new Map(), seen = new Map();
   return {
     delivered(row, person) {
       if (!row.answer || row.replaced_by) return;
@@ -125,19 +128,23 @@ function receipts() {
       people.add(old.requester.person_id);
       readers.set(updated.id, people);
       outstanding.delete(old.id);
+      seen.delete(old.id);
+      seen.set(updated.id, new Set());
       outstanding.set(updated.id, new Set(people));
       outstanding.get(updated.id).delete(updated.answer.decision.author.person_id);
     },
     pending(id, person) { return outstanding.get(id)?.has(person) === true; },
-    acknowledge(id, person) {
-      if (!outstanding.get(id)?.delete(person)) conflict();
+    acknowledge(id, person, undo) {
+      const [from, to] = undo ? [seen, outstanding] : [outstanding, seen];
+      if (!from.get(id)?.delete(person)) conflict();
+      to.get(id).add(person);
     },
   };
 }
 
 // A single example process owns the threads. No awaits between checking
 // the current revision, replacing it, issuing notices and charging quota.
-export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
+export function createBoard({ rows: initial, guides, leads = {} }, areas, now = Date.now, spent = () => false) {
   const rows = new Map(initial.map(row => [row.id, initialThread(row)])), notices = receipts();
   // A decision has a single current answer, independent of how many
   // requesters are still waiting for a reply or have closed their threads.
@@ -150,13 +157,19 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
   const usage = new Map();
   const directory = Object.entries(areas).map(([id, area]) => ({ id, name: area.name }));
 
-  return function run(scope, command) {
+  // Whoever tells the story of the example follows its threads without being anybody. Never for an answer about a person.
+  run.follow = (id, also = () => false) => [...rows.values()].filter(row => !row.sample
+    && (lineage.has(id) && lineage.get(row.id) === lineage.get(id) || also(row))).at(-1) ?? null;
+  run.notified = (id, person) => notices.pending(id, person);
+  return run;
+
+  function run(scope, command) {
     const { actor, clients, grants } = scope;
     const { action, id, client_id } = command;
     const date = now(), today = day.format(date), at = new Date(date).toISOString();
     const used = usage.get(actor.area);
     const limit = 20, remaining = used?.day === today ? used.remaining : limit;
-    const quota = { day: today, limit, remaining };
+    const quota = { day: today, limit, remaining: spent(actor.area) ? 0 : remaining };
     const result = { actor, quota };
     const visible = row => grants.leer.includes(row.client_id);
     function find(key) {
@@ -253,7 +266,9 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
       const material = action === "pending" ? guides.filter(g => items.some(r =>
         r.client_id === g.client_id && r.to === actor.area && r.to === g.to && ["open", "waiting"].includes(r.state))) : [];
       const changes = action === "search" ? [] : active.filter(r => notices.pending(r.id, actor.person_id)).map(view);
-      return { ...result, clients, grants, areas: directory, items: items.map(view), changes,
+      // Only the page says who is responsible for each area. The adapters keep the two fields they were tried with.
+      const listed = actor.agent ? directory : directory.map(area => ({ ...area, ...leads[area.id] }));
+      return { ...result, clients, grants, areas: listed, items: items.map(view), changes,
         guides: material };
     }
 
@@ -275,7 +290,7 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
     } else if (action === "acknowledge") {
       if (actor.agent) deny();
       if (command.revision !== row.answer?.revision) conflict();
-      notices.acknowledge(id, actor.person_id);
+      notices.acknowledge(id, actor.person_id, command.undo);
       return { ...result, item: view(row) };
     } else if (command.feedback) {
       if (actor.person_id !== row.requester.person_id || !grants.ask.includes(row.client_id)) deny();
@@ -298,7 +313,7 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
       }
     }
     if (actor.agent) {
-      if (!remaining) throw new Rejection(429, "daily_limit", { quota });
+      if (!quota.remaining) throw new Rejection(429, "daily_limit", { quota });
       quota.remaining--;
       usage.set(actor.area, quota);
     }
@@ -306,5 +321,5 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
     updated.updated_at = at;
     rows.set(updated.id, updated);
     return { ...result, item: view(updated) };
-  };
+  }
 }

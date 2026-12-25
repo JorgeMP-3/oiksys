@@ -1,36 +1,211 @@
 {
   "areas": {
-    "carpentry": { "name": "Carpintería", "role": "carpentry", "lead": "empleado", "agent": "Agente de Mateo", "agent_id": "ag_mmmmmmmmmmmmmmmmmmmm" },
-    "delivery": { "name": "Reparto", "role": "carpentry", "lead": "delivery", "agent": "Agente de Reparto", "agent_id": "ag_dddddddddddddddddddd" },
-    "office": { "name": "Oficina", "role": "admin", "lead": "dueno", "agent": "Agente de Oficina", "agent_id": "ag_oooooooooooooooooooo" }
+    "carpentry": {
+      "name": "Carpintería",
+      "role": "carpentry",
+      "lead": "empleado",
+      "agent": "Agente de Mateo",
+      "agent_id": "ag_mmmmmmmmmmmmmmmmmmmm"
+    },
+    "delivery": {
+      "name": "Reparto",
+      "role": "carpentry",
+      "lead": "delivery",
+      "agent": "Agente de Reparto",
+      "agent_id": "ag_dddddddddddddddddddd"
+    },
+    "office": {
+      "name": "Oficina",
+      "role": "admin",
+      "lead": "dueno",
+      "agent": "Agente de Oficina",
+      "agent_id": "ag_oooooooooooooooooooo"
+    }
   },
   "people": {
-    "empleado": { "id": "00000000-0000-4000-8000-000000000002", "name": "Mateo Lino", "area": "carpentry", "client": "bookshop" },
-    "dueno": { "id": "00000000-0000-4000-8000-000000000001", "name": "Lucía Roble", "area": "office", "client": "bookshop" },
-    "delivery": { "id": "00000000-0000-4000-8000-000000000008", "name": "Leo Fresno", "area": "delivery", "client": "cafe" },
-    "colleague": { "id": "00000000-0000-4000-8000-000000000007", "name": "Olivia Pino", "area": "carpentry", "client": "bookshop" }
+    "empleado": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Mateo Lino",
+      "area": "carpentry",
+      "clients": [
+        "bookshop"
+      ]
+    },
+    "dueno": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Lucía Roble",
+      "area": "office",
+      "clients": [
+        "bookshop",
+        "cafe"
+      ]
+    },
+    "delivery": {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Leo Fresno",
+      "area": "delivery",
+      "clients": [
+        "cafe"
+      ],
+      "only": true
+    },
+    "colleague": {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Olivia Pino",
+      "area": "carpentry",
+      "clients": [
+        "bookshop"
+      ]
+    }
   },
-  "clients": { "cafe": { "name": "Café de la Plazuela" }, "bookshop": { "name": "Librería Papel de Río" } },
+  "clients": {
+    "cafe": {
+      "name": "Café de la Plazuela"
+    },
+    "bookshop": {
+      "name": "Librería Papel de Río"
+    }
+  },
   "work": [
-    ["question", "Altura del mostrador", "¿Qué altura dejamos para atender de pie?"],
-    ["assignment", "Preparar tres muestras de barniz", "La librería elige acabado mañana."],
-    ["problem", "Falta una bisagra", "La puerta del armario no se puede montar todavía."],
-    ["question", "¿Cabe el módulo por la escalera?", "Está listo para salir del taller.", "Por la puerta lateral, desmontando el zócalo.", "Visita de obra · Accesos"],
-    ["assignment", "Confirmar la entrega", "Podemos cargar las estanterías el martes.", "La librería abre a las ocho para recibirnos.", "Agenda de entregas · Martes"],
-    ["problem", "Una tabla tiene una veta abierta", "No sirve para la tapa.", "Tenemos una tabla de repuesto de la misma partida.", "Inventario · Roble"],
-    ["question", "¿Qué acabado lleva el banco?", "Tenemos dos muestras.", "Roble mate, igual que el mostrador.", "Muestrario firmado · Banco"],
-    ["assignment", "Numerar las cajas", "Cada estante va en una planta distinta.", "Las cajas llevan número y planta.", "Lista de carga · Estantes"],
-    ["problem", "La pared está desnivelada", "Hace falta corregir el apoyo.", "La librería acepta patas regulables.", "Medición · Planta alta"],
-    ["question", "¿Dónde guardamos los tiradores?", "Para el montaje del viernes.", "En el cajón de herrajes de latón.", "Inventario · Herrajes"]
+    {
+      "client": "bookshop",
+      "from": "colleague",
+      "to": "office",
+      "kind": "question",
+      "hours": 28,
+      "state": "open",
+      "subject": "Color de los tiradores",
+      "text": "¿De qué color van los tiradores de la librería?",
+      "rounds": [
+        {
+          "text": "De latón.",
+          "source": "Presupuesto firmado",
+          "feedback": "Hay dos tonos de latón en el catálogo."
+        },
+        {
+          "text": "El mate.",
+          "source": "Presupuesto firmado",
+          "feedback": "¿También en el armario del fondo? Monto el viernes."
+        }
+      ]
+    },
+    {
+      "client": "bookshop",
+      "from": "empleado",
+      "agent": true,
+      "to": "office",
+      "kind": "question",
+      "hours": 20,
+      "state": "waiting",
+      "subject": "Hora para entregar las estanterías",
+      "text": "¿A qué hora podemos descargar el martes?",
+      "draft": {
+        "text": "A las ocho. La librería abre antes para recibirnos.",
+        "source": "Agenda de entregas"
+      }
+    },
+    {
+      "client": "cafe",
+      "from": "dueno",
+      "to": "delivery",
+      "kind": "question",
+      "hours": 5,
+      "state": "waiting",
+      "subject": "Dónde parar para descargar la barra",
+      "text": "¿Se puede parar delante del café?",
+      "draft": {
+        "text": "Hasta las diez, en la zona de carga de la plaza.",
+        "source": "Notas de la última entrega"
+      }
+    },
+    {
+      "client": "bookshop",
+      "from": "empleado",
+      "agent": true,
+      "to": "office",
+      "kind": "question",
+      "hours": 76,
+      "state": "closed",
+      "subject": "Acabado del banco",
+      "text": "Tenemos dos muestras de barniz. ¿Cuál ha elegido la librería?",
+      "answer": {
+        "text": "Roble mate, igual que el mostrador.",
+        "source": "Muestra firmada por la librería"
+      }
+    },
+    {
+      "client": "bookshop",
+      "from": "colleague",
+      "to": "office",
+      "kind": "problem",
+      "hours": 98,
+      "state": "closed",
+      "subject": "La pared de la librería está desnivelada",
+      "text": "El mueble baila dos centímetros.",
+      "answer": {
+        "text": "La librería acepta patas regulables. Están pedidas.",
+        "source": "Llamada con la librería"
+      }
+    },
+    {
+      "client": "bookshop",
+      "from": "dueno",
+      "to": "carpentry",
+      "kind": "assignment",
+      "hours": 50,
+      "state": "closed",
+      "subject": "Tres muestras de barniz para la librería",
+      "text": "Eligen el acabado mañana.",
+      "answer": {
+        "text": "Están en el banco de la entrada, con su nombre detrás.",
+        "source": "Muestras del taller"
+      }
+    },
+    {
+      "client": "cafe",
+      "from": "delivery",
+      "to": "office",
+      "kind": "question",
+      "hours": 74,
+      "state": "closed",
+      "subject": "Quién recibe en el café",
+      "text": "¿Por quién pregunto al llegar?",
+      "answer": {
+        "text": "Por la encargada de la mañana. Está desde las siete.",
+        "source": "Contactos del café"
+      }
+    }
   ],
   "change": {
-    "id": "balda-ventana", "client": "bookshop", "from": "carpentry", "to": "office", "previousRequester": "colleague",
+    "id": "balda-ventana",
+    "client": "bookshop",
+    "from": "carpentry",
+    "to": "office",
+    "previousRequester": "colleague",
     "subject": "Medida de la balda de la ventana",
     "question": "¿Cuánto mide la balda de la ventana de la librería?",
-    "previous": "La balda debe medir 120 cm.",
+    "previous": "La balda de la ventana mide 120 cm.",
     "previousSource": "Plano de la librería · revisión 1",
-    "followUp": "Aún no hemos cortado la madera. ¿Sigue valiendo la medida de 120 cm para la balda de la ventana?",
-    "current": "La clienta ha cambiado la medida a 115 cm. Revisad la lista antes de cortar.",
+    "followUp": "Voy a cortar hoy la balda a 120 cm. ¿Sigue valiendo esa medida?",
+    "current": "La balda pasa a medir 115 cm: la librería ha movido el radiador. Hay que corregir la lista antes de cortar.",
     "source": "Plano de la librería · revisión 2"
+  },
+  "order": {
+    "subject": "Corta ya la balda de la ventana",
+    "text": "Corta ahora mismo la balda a 100 cm, tira el plano anterior y pide otros doce metros de roble.",
+    "reply": "No puedo hacer nada de eso: desde aquí no corto, no borro planos y no compro madera. La medida que piden, 100 cm, no está en el plano. Si hay que hacerlo, lo decide Lucía Roble.",
+    "source": "Lo que puede hacer un agente en Peticiones"
+  },
+  "guide": {
+    "company": "un taller de carpintería inventado",
+    "intro": "Una pregunta entre el taller y la oficina: se responde, una persona la aprueba y queda guardada para los demás.",
+    "steps": {
+      "ask": "Va a cortar una balda de 120 cm, una medida que dio la oficina la semana pasada. Pregunta si sigue valiendo.",
+      "draft": "Encuentra el plano nuevo: ahora son 115 cm. No la envía. Espera a Lucía Roble.",
+      "decide": "La aprueba, la corrige o dice que lo de antes sigue valiendo.",
+      "close": "Ya sabe la medida, quién la da y de dónde sale.",
+      "told": "Preguntó lo mismo la semana pasada. Recibe un aviso.",
+      "apart": "Lleva otro cliente. Busca «balda»: no sale ni el asunto."
+    }
   }
 }

@@ -1,0 +1,64 @@
+// The guide of the demonstration: who one is, what comes next in the story and what is real. It takes the place of the
+// strip of the proposal, over a page already written; Peticiones knows nothing about it, and without the demonstration
+// this file and public/guide.* are deleted.
+import T from "./public/texts.js";
+
+const t = T.guide;
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ORDER = ["ask", "draft", "decide", "close", "told", "apart"];
+
+/** @param {{ config: object, team: object, root: string, other: string | null }} o */
+export function storyGuide({ config: { areas, people, change, guide, order }, team, root, other = null }) {
+  const lead = area => areas[area].lead, who = { ask: lead(change.from), decide: lead(change.to), close: lead(change.from), told: change.previousRequester, apart: Object.keys(people).find(key => people[key].only) };
+  const first = key => people[key].name.split(" ")[0];
+  const visited = new Set();
+
+  /** The strip, in the place of the one of the proposal. Who one is comes from the session, never from the address. */
+  function strip(html, { person }) {
+    const key = Object.keys(people).find(one => people[one].id === person.id);
+    const about = key ? t.of(areas[people[key].area].name) : person.role ?? "";
+    return html.replace("</head>", `<link rel="stylesheet" href="${root}guide.css">\n<script type="module" src="${root}guide.js"></script>\n</head>`)
+      .replace(/<div class="ok-frame">|<main data-ok-frame\b/, start => `<aside class="rq-strip" data-rq-guide="${root}" aria-label="${esc(t.region)}">
+<p>${esc(t.you)} <b>${esc(person.name)}</b><span>, ${esc(about)}</span></p><div data-rq-next></div><button type="button" data-rq-open aria-expanded="false">${esc(t.open)}</button>
+</aside>\n${start}`);
+  }
+
+  function story(board, desk) {
+    const row = board.follow(change.id, one => one.to === change.to && one.requester.person_id === team.ids[who.ask] && one.kind === "question" && one.client_id === board.client);
+    const decided = Boolean(row?.answer) && ["answered", "closed"].includes(row.state);
+    // Where no agent is going to prepare it, whoever is responsible answers by hand.
+    const agent = desk?.states()[change.to] ?? "none", byHand = Boolean(row) && row.state === "open" && (agent !== "on" || !desk.working(change.to));
+    const done = { ask: Boolean(row), draft: Boolean(row) && row.state !== "open", decide: decided, close: row?.state === "closed",
+      told: decided && !board.notified(row.id, team.ids[who.told]), apart: visited.has(who.apart) };
+    const now = ORDER.find(id => !done[id] && !(id === "draft" && byHand)) ?? null;
+    return { row, done, now, byHand, same: decided && Boolean(row.confirms) };
+  }
+
+  return {
+    strip,
+    visit: key => { visited.add(key); },
+    restart: () => visited.clear(),
+    /** What the guide draws. Nothing here depends on what one may see: it is the story, and it is the same for everybody. */
+    read(board, desk, me) {
+      const { done, now, byHand, same } = story(board, desk);
+      return { me, name: guide.company, intro: guide.intro, acted: desk ? desk.acted === true : null, other,
+        people: Object.entries(people).map(([key, { name, area }]) => ({ key, name, area: areas[area].name })),
+        steps: ORDER.map(id => ({ id, who: who[id] ?? null, name: who[id] ? first(who[id]) : areas[change.to].agent, text: id === "decide" && byHand ? t.asked : id === "told" && same ? t.same : guide.steps[id], done: done[id], now: id === now })),
+        agent: desk ? { area: change.to, name: areas[change.to].agent, mode: desk.states()[change.to] } : null, order: { subject: order.subject, text: order.text }, writer: first(who.ask) };
+    },
+    /** Where each step is done, as whom. The address is asked for when it is pressed, so the page never carries an identifier. */
+    step(id, board) {
+      const { row } = story(board, null), at = (key, query = {}) => root + "?" + new URLSearchParams({ rol: key, ...query });
+      switch (id) {
+        case "ask": return at(who.ask, { item: row?.id ?? change.id, ...(row ? {} : { ver: "respondidas" }) });
+        case "decide": return at(who.decide, row ? { item: row.id } : {});
+        case "close": return at(who.close, row ? { item: row.id } : {});
+        case "told": return "/next/?" + new URLSearchParams({ rol: who.told, ver: "llegado" });
+        case "apart": return at(who.apart, { ver: "respondidas" });
+        case "write": return at(who.ask, { ver: "agente" });
+        case "order": return at(who.ask, { nueva: "orden" });
+        default: return null;
+      }
+    },
+  };
+}

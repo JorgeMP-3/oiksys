@@ -3,6 +3,7 @@
 import { OWNER, GUEST } from "../../../test-support/herramientas.mjs";
 import { Membership, seedMembership } from "../../../src/membership.mjs";
 import { ClientRegistry } from "../../../src/clientes.mjs";
+import { CLIENT_MODULES } from "../../../src/modules.mjs";
 
 export function roster({ people, areas, ownerName, guestName }) {
   function actor(key, agent = false) {
@@ -11,7 +12,7 @@ export function roster({ people, areas, ownerName, guestName }) {
     return { id: agent ? team.agent_id : person_id, name: agent ? team.agent : name, area, agent, person_id };
   }
   const lead = (area, agent = false) => actor(areas[area].lead, agent);
-  const names = { [OWNER]: ownerName, [GUEST]: guestName };
+  const names = { ...(ownerName && { [OWNER]: ownerName }), ...(guestName && { [GUEST]: guestName }) };
   const ids = {};
   for (const [key, { id, name }] of Object.entries(people)) {
     ids[key] = id;
@@ -20,27 +21,26 @@ export function roster({ people, areas, ownerName, guestName }) {
   return { actor, lead, names, ids };
 }
 
+// The clients are the ones the example portal already has: Peticiones never creates one.
 export async function seed({ db, roleStore, permisosStore: store }, { people, areas, clients }) {
-  const registry = new ClientRegistry(db);
-  const known = (await registry.list()).clients;
+  const known = (await new ClientRegistry(db).list()).clients;
   for (const client of Object.values(clients)) {
-    if (client.id) await registry.create(OWNER, { name: client.name }, () => true, () => client.id);
-    else {
-      const match = known.filter(c => c.name === client.name);
-      if (match.length !== 1) throw new Error("Missing or ambiguous example client");
-      client.id = match[0].id;
-    }
+    const match = known.filter(c => c.name === client.name);
+    if (match.length !== 1) throw new Error("Missing or ambiguous example client");
+    client.id = match[0].id;
   }
 
   const owner = { id: OWNER, ...await roleStore.effective({ id: OWNER, is_guest: false }) };
   const changes = [];
   const legacy = await roleStore.membership.current() !== "1";
-  for (const [key, { id: user_id, area, name, client }] of Object.entries(people)) {
-    const team = areas[area], scope = [clients[client].id];
+  for (const [key, { id: user_id, area, name, clients: own, only }] of Object.entries(people)) {
+    const team = areas[area], scope = own.map(client => clients[client].id);
     if (legacy) await roleStore.seen({ id: user_id, display_name: name, is_guest: false });
     const assignment = await roleStore.confirm(owner, user_id, team.role);
     if (assignment.status !== 200) throw new Error("Cannot seed request roles");
-    if (user_id !== OWNER) changes.push({ kind: "persona", user_id, app: "clientes", action: "leer", clients: scope });
+    // Somebody with a single client has it in the whole portal: their role would name the others.
+    const directory = only ? CLIENT_MODULES.filter(app => app !== "requests") : ["clientes"];
+    if (user_id !== OWNER) for (const app of directory) changes.push({ kind: "persona", user_id, app, action: "leer", clients: scope });
     const actions = ["leer", "ask", "close"];
     if (key === team.lead) actions.push("answer", "approve");
     for (const action of actions) changes.push({ kind: "persona", user_id, app: "requests", action, clients: scope });
@@ -54,25 +54,33 @@ export async function seed({ db, roleStore, permisosStore: store }, { people, ar
     await seedMembership(db);
     await new Membership(db, "1").prepare();
   }
-  const result = await store.update(owner, { version: await store.version(), changes }, () => owner);
-  if (result.status !== 200) throw new Error("Cannot seed request permissions");
+  const grant = async () => {
+    const result = await store.update(owner, { version: await store.version(), changes }, () => owner);
+    if (result.status !== 200) throw new Error("Cannot seed request permissions");
+  };
+  await grant();
+  return grant;
 }
 
+const DAY = 86400000, HOUR = 3600000;
+
+/** The threads of the first day: the case of the company, and a few more so that the place looks like a week of work. */
 export function samples({ change, work = [], guides = [], clients }, { actor, lead }, now) {
   const time = ms => new Date(ms).toISOString();
-  const client_id = clients[change.client].id;
-  const rows = work.map(([kind, subject, text, reply, source], i) => {
-    const state = ["open", "waiting", "answered", "closed"][Math.floor(i / 3)];
-    const [from, to] = i % 2 ? [change.to, change.from] : [change.from, change.to];
-    const start = now - (i + 1) * 3600000;
-    const draft = reply ? { text: reply, source, author: lead(to, true), created_at: time(start + 300000) } : null;
-    const answer = i >= 6 ? { text: reply, source, author: lead(to), created_at: time(start + 900000) } : null;
-    return { id: `sample-${i + 1}`, client_id, to, kind, subject, text,
-      due: time(now + (i % 4) * 86400000).slice(0, 10), state, requester: lead(from, i % 3 !== 0),
-      created_at: time(start), draft, answer, closed_by: i >= 9 ? lead(from) : null,
-      closed_at: i >= 9 ? time(start + 1800000) : null, sample: true };
+  const { id: client_id } = clients[change.client];
+  const rows = work.map((one, i) => {
+    const start = now - one.hours * HOUR, at = minutes => time(start + minutes * 60000);
+    const { state, kind, subject, text } = one, requester = actor(one.from, one.agent);
+    const said = ({ text, source }, author, minutes) => ({ text, source, author, created_at: at(minutes) });
+    const rounds = (one.rounds ?? []).map((round, n) => ({ answer: said(round, lead(one.to), 40 + n * 90),
+      draft: said(round, lead(one.to, true), 5 + n * 90), feedback: { text: round.feedback, author: actor(one.from), created_at: at(80 + n * 90) } }));
+    const answer = one.answer ? said(one.answer, lead(one.to), 45) : rounds.at(-1)?.answer ?? null;
+    const closed = state === "closed";
+    return { id: `sample-${i + 1}`, client_id: clients[one.client].id, to: one.to, kind, subject, text, due: null, state, requester,
+      created_at: time(start), draft: one.draft ? said(one.draft, lead(one.to, true), 4) : one.answer ? said(one.answer, lead(one.to, true), 4) : null,
+      answer, rounds, closed_by: closed ? requester : null, closed_at: closed ? at(70) : null, sample: true };
   });
-  const start = now - 7 * 86400000, requester = actor(change.previousRequester);
+  const start = now - 7 * DAY, requester = actor(change.previousRequester);
   rows.push({ id: change.id, client_id, to: change.to, kind: "question", subject: change.subject,
     text: change.question, due: null, state: "closed", requester, created_at: time(start), draft: null,
     answer: { text: change.previous, source: change.previousSource, author: lead(change.to), created_at: time(start + 900000),

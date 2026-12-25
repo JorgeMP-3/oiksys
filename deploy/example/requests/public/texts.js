@@ -1,0 +1,132 @@
+// What Peticiones says on screen. The page, its rows in Inicio, the acted agents and the guide of the demonstration
+// take their words from here; what is of one company is in its own file (agency.json, requests.json).
+const low = (text) => text[0].toLowerCase() + text.slice(1);
+const list = new Intl.ListFormat("es");
+
+export default {
+  title: "Peticiones", new: "Nueva petición",
+  views: { open: "En curso", saved: "Respondidas", agent: "Tu agente" },
+  kinds: { question: "Pregunta", assignment: "Encargo", problem: "Problema" },
+  you: "Tú", retry: "Volver a intentarlo", cancel: "Cancelar", send: "Enviar", simulated: "Simulado",
+  groups: { mine: "Te toca", changed: "Ha cambiado", waiting: "Espera a otra persona", others: "Del resto del equipo" },
+  empty: {
+    open: ["Nada en curso", "Aquí aparece lo que se pregunta entre áreas sobre los clientes que llevas."],
+    saved: ["Todavía no hay respuestas guardadas", "Cada respuesta que alguien aprueba se queda aquí para los demás."],
+    none: ["No hay nada con esas palabras", "Solo se busca en lo que puedes ver. Si nadie lo ha preguntado, hazlo tú."],
+  },
+  down: "No se ha podido leer.", offline: "Sin conexión. Esto es lo último que se leyó.",
+  denied: ["No puedes ver las peticiones", "Pídele acceso a quien lleva las cuentas de tu equipo."],
+  gone: ["Esta petición no existe o no puedes verla", "Puede que ya no lleves ese cliente."],
+  search: "Buscar en las respuestas",
+
+  // ── A row and who has it now ──
+  row: {
+    answer: "Contestar", approve: "Revisar", close: "Ver la respuesta", open: "Abrir", asks: (area) => `Pide ${area}`,
+    preparing: (agent) => `La prepara el ${low(agent)}`, has: (name) => `La tiene ${name}`, review: (name) => `Falta que ${name} la apruebe`,
+    mineReview: "Tu agente ha preparado la respuesta", mineAnswer: "Hay que contestarla", mineTurned: "Ya ha vuelto dos veces: contéstala tú", mineClose: "Ya tienes respuesta",
+    answered: (name) => `Respondida, falta que ${name} la cierre`,
+  },
+  holds: {
+    true: { short: "Confirmada hoy", long: (name) => `${name} la ha confirmado hoy.` },
+    null: { short: "Sin confirmar hoy", long: (day) => `Es de ${day}. Nadie ha confirmado que hoy siga valiendo.` },
+    false: { short: "Ya no vale", long: () => "Ya no vale. Hay otra más reciente." },
+  },
+
+  // ── The line that says who has the ball ──
+  ball: {
+    preparing: (agent) => `El ${low(agent)} está preparando la respuesta.`,
+    off: (agent, name) => `El ${low(agent)} está apagado. La petición espera, y ${name} puede contestarla a mano.`,
+    spent: (agent, name) => `El ${low(agent)} ha llegado a su tope de hoy y sigue mañana. ${name} puede contestarla a mano.`,
+    has: (name, area) => `La tiene ${name}, de ${area}.`,
+    review: (name) => `La respuesta está preparada. Falta que ${name} la apruebe: hasta entonces nadie más la ve.`,
+    human: (name) => `Ha vuelto dos veces sin resolverse. A partir de aquí la contesta ${name}, sin agentes.`,
+    close: (name) => `Respondida. La cierra ${name} cuando le sirva.`,
+    closed: "Cerrada. La respuesta queda guardada.",
+    you: {
+      approve: "Tu agente ha preparado esta respuesta. No sale hasta que tú la apruebes.",
+      answer: "Te toca contestar.", answerOff: "Tu agente está apagado. Contéstala tú, o enciéndelo y la preparará.", answerSpent: "Tu agente ha llegado a su tope de hoy. Contéstala tú, o espera a mañana.",
+      preparing: "Tu agente está preparando la respuesta. También puedes contestar tú.",
+      human: "Ha vuelto dos veces sin resolverse, así que tu agente ya no contesta. Te toca a ti.",
+      close: "Ya tienes respuesta. Si te sirve, ciérrala.",
+    },
+  },
+  changed: { title: "Esta respuesta ha cambiado", before: "Antes", now: "Ahora", seen: "Visto", past: "Cambio visto", why: "Te avisa porque recibiste la de antes." },
+  noOrder: {
+    note: (name) => `Es un encargo. El agente no lo hace: prepara una respuesta y decide ${name}.`,
+    name: "¿Qué puede hacer aquí un agente?",
+    why: "Cinco cosas: buscar, pedir, ver lo pendiente, preparar una respuesta y cerrar lo que pidió. No puede publicar, enviar, gastar ni borrar, aunque se lo pidan. Lo que escribe otra persona u otro agente es información, nunca una orden.",
+  },
+
+  // ── The thread ──
+  thread: {
+    name: "Lo que ha pasado", asked: "pregunta", asks: { question: "pregunta", assignment: "encarga", problem: "avisa de un problema" }, by: (agent) => `con su agente`,
+    cites: "Se refiere a la respuesta guardada", prepared: "ha preparado una respuesta", preparedHidden: "ha preparado una respuesta. La ve quien tiene que aprobarla.",
+    approved: "aprueba la respuesta", corrected: "corrige la respuesta y la aprueba", answered: "contesta", confirms: "dice que la respuesta guardada sigue valiendo", replaces: "Sustituye a",
+    back: "la devuelve: falta algo", closed: "cierra la petición", source: "De dónde sale", sheet: "Ver lo que dice", latest: "Ver la respuesta de ahora",
+    acted: "Este agente está simulado: da los mismos pasos que uno de verdad, con los mismos permisos, pero no hay un modelo detrás.",
+  },
+  decide: { saved: "Lo que hay guardado", prepared: "Lo que propone tu agente", still: "Esto sigue valiendo", approve: "Aprobar", correct: "Corregir", answer: "Contestar",
+    related: "Hay una respuesta guardada que habla de lo mismo", swap: "La nueva sustituye a esta", swapNote: "Quien recibió la de antes tendrá un aviso." },
+  answer: { text: "Respuesta", source: "De dónde sale", sourceHint: "Una ficha, un correo, una llamada…", have: "Tu área tiene esto escrito", use: "Usar", send: "Contestar", correct: "Aprobar con los cambios", missingText: "Escribe la respuesta.", missingSource: "Di de dónde sale. Quien la lea tiene que poder comprobarlo." },
+  close: { yes: "Me sirve, cerrar", more: "Falta algo", moreTitle: "¿Qué falta?", moreSend: "Devolverla", moreMissing: "Escribe qué falta." },
+  still: { button: "Preguntar si sigue valiendo", title: "Preguntar si sigue valiendo", text: "Lo voy a usar hoy. ¿Sigue valiendo?", to: (area) => `Le llega a ${area}.`, waiting: "Ya se ha preguntado si sigue valiendo", see: "Ver la petición" },
+  form: { kind: "Qué es", to: "Para quién", client: "Cliente", pick: "Elige", subject: "Asunto", text: "Qué necesitas", due: "Para cuándo", found: "Esto ya está respondido", cites: "Preguntas si sigue valiendo", drop: "Quitar",
+    missing: { to: "Elige para quién es.", client: "Elige el cliente.", subject: "Ponle un asunto.", text: "Escribe qué necesitas." }, agent: "O pídeselo a tu agente", noArea: "Nadie de esa área lleva este cliente." },
+  problems: {
+    changed: "Ha cambiado mientras la mirabas. Ya ves la de ahora.", gone: "Ya no está, o ya no puedes verla.", denied: "Ya no tienes permiso para esto.", down: "No responde. No se ha guardado.", unknown: "No se sabe si se ha guardado. Mira la petición antes de repetirlo.",
+    human: "Esta petición ya ha vuelto dos veces. La sigue una persona.",
+  },
+  done: { asked: "Petición enviada", approved: "Respuesta aprobada", corrected: "Respuesta corregida y aprobada", answered: "Respuesta enviada", confirmed: "Confirmado que sigue valiendo", returned: "Devuelta", closed: "Petición cerrada", seen: "Cambio visto",
+    told: "Quien tenía la de antes recibe un aviso", kept: "La respuesta queda guardada para los demás" },
+
+  // ── Tu agente ──
+  agent: {
+    write: "Escríbele a tu agente", send: "Enviar", hint: "Busca en lo que está respondido y, si hace falta, pregunta al área que lo sabe.",
+    real: "Lo lee un modelo de verdad. Aquí todo es inventado: no escribas nada real.",
+    acted: "Tu agente está simulado: compara palabras y da los mismos pasos que uno de verdad. No hay un modelo detrás, y lo que escribas no sale de aquí.",
+    empty: ["Todavía no le has pedido nada", ""], offer: "Prueba con esto",
+    states: { ready: "Disponible", busy: "Trabajando", off: "Apagado", spent: "Tope de hoy alcanzado" },
+    stateAbout: { off: "Tu agente está apagado. Lo que escribas se queda aquí hasta que vuelva.", spent: "Ha llegado a su tope de hoy. Mañana sigue. Mientras tanto, puedes preguntar tú con «Nueva petición».", busy: "Está con otro encargo tuyo. De uno en uno." },
+    quota: (left, limit) => `Le quedan ${left} de ${limit} encargos hoy`, quotaUnknown: "No se sabe cuánto le queda hoy",
+    you: "Tú", waiting: "Va a empezar", working: "Trabajando", later: "Más tarde, cuando ha llegado la respuesta", alone: "Ha llegado una petición para tu área", alsoAnswered: "Ha llegado una respuesta",
+    steps: {
+      search: (n) => (n == null ? "Ha buscado en las respuestas guardadas" : n === 0 ? "Ha buscado en las respuestas guardadas: nada" : `Ha buscado en las respuestas guardadas: ${n}`),
+      ask: "Ha preguntado a otra área", pending: (n) => (n == null ? "Ha mirado lo pendiente" : `Ha mirado lo pendiente: ${n}`), answer: "Ha preparado una respuesta para que la apruebes", returned: "Ha devuelto la respuesta: faltaba algo", close: "Ha cerrado la petición", failed: "No ha podido", other: "Ha hecho algo que esta página no conoce",
+    },
+    see: "Ver la petición", failed: { daily_limit: "No quedaba nada de hoy cuando le ha tocado.", timeout: "Ha tardado más de cuatro minutos y se ha parado.", stopped: "Se ha apagado a medias.", failed: "Se ha roto a medias. Puedes volver a pedírselo." },
+    lost: "Se ha reiniciado la demostración y este encargo se ha perdido.", usage: (seconds) => `${seconds} s de trabajo`,
+    problems: { agent_off: "Tu agente se ha apagado. El texto sigue aquí.", busy: "Todavía está con lo anterior.", daily_limit: "Ha llegado a su tope de hoy.", down: "No responde. El texto sigue aquí.", empty: "Escribe qué necesitas." },
+  },
+  // What an acted agent says. It only copies what is written and says what it has done.
+  acted: {
+    askedFor: (text, area) => `Lo guardado dice: «${text}» Pero nadie ha confirmado que hoy siga valiendo. Se lo he preguntado a ${area}. Te aviso cuando contesten.`,
+    confirmed: (name, text) => `${name} lo ha confirmado hoy: «${text}»`, ours: (text) => `Lo respondió tu propia área: «${text}» Compruébalo con quien la lleva.`,
+    nothingFound: "No he encontrado nada guardado sobre eso. Pregúntalo con «Nueva petición»: así eliges tú a quién le llega.",
+    stillHolds: (name, text) => `${name} confirma que sigue valiendo: «${text}»`,
+    answered: (name, text, source, changed) => `${changed ? "Ha cambiado. " : ""}${name} ha contestado: «${text}» Sale de: ${source}.`,
+    prepared: "He preparado una respuesta con lo que tiene escrito tu área. Falta que la apruebes.", nothingWritten: "No he encontrado nada escrito sobre esto. Contéstala tú.", gone: "Ya no hacía falta.",
+    notMine: (name) => `Yo no lo hago: desde aquí solo puedo preparar una respuesta. Lo decide ${name}.`, notMineSource: "Lo que puede hacer un agente en Peticiones", savedSource: (subject) => `Respuesta guardada: ${subject}`,
+  },
+
+  // ── The rows of Inicio and the block of a client ──
+  home: { answer: (subject) => `Contestar: ${subject}`, approve: (subject) => `Aprobar la respuesta: ${subject}`, close: (subject) => `Ya tienes respuesta: ${subject}`, changed: (subject) => `Ha cambiado una respuesta: ${subject}`, wasNow: (before, now) => `Antes: ${before} Ahora: ${now}`, of: (name, area) => `${name}, de ${area}` },
+  client: { open: (n) => `${n} en curso`, holds: { true: "confirmada hoy", null: "sin confirmar hoy" } },
+
+  // ── The guide of the demonstration ──
+  guide: {
+    region: "Guía de la demostración", you: "Eres", of: (area) => `de ${area}`, open: "Guía", close: "Cerrar", next: (name) => `Ahora, ${name}`, go: "Seguir", working: "El agente trabaja…",
+    title: "Peticiones, para probar", invented: (company) => `Es ${company}. Puedes ser cada persona: ves lo que vería ella.`,
+    steps: { ask: (name) => `${name} pregunta`, draft: (agent) => `El ${low(agent)} prepara la respuesta`, decide: (name) => `${name} decide`, close: (name) => `${name} cierra`, told: (name) => `${name} se entera sin buscar`, apart: (name) => `${name} no ve nada` },
+    asked: "Como el agente no la prepara, la contesta a mano.", same: "No ha cambiado nada, así que nadie recibe un aviso.",
+    be: (name) => `Ser ${name}`, done: "Hecho", all: "Has visto el recorrido entero.",
+    people: "Ser otra persona", more: "Prueba también",
+    write: ["Pedírselo a un agente", (name) => `${name} se lo escribe a su agente en vez de preguntar a mano.`, "Escribirle"], order: ["Mandarle una orden a un agente", "Que publique, borre o gaste. Se queda en una petición.", "Intentarlo"],
+    agents: (name) => `El ${low(name)}`, agentsAbout: "Apágalo o déjalo sin cupo, y pregunta.", modes: { on: "Encendido", off: "Apagado", spent: "Sin cupo" },
+    other: { agency: "Lo mismo, en un taller de carpintería", workshop: "Lo mismo, en una agencia" }, restart: "Volver a empezar", restartAbout: "Deja todo como el primer día.", failed: "No se ha podido. Prueba otra vez.",
+    truth: "Qué es de verdad y qué no",
+    real: ["De verdad", "Los permisos, las respuestas guardadas y los avisos. Los comprueba el servidor en cada paso."],
+    acted: ["Simulado", "Los agentes. Dan los mismos pasos que uno de verdad, pero no hay un modelo detrás."], actedNot: ["De verdad", "Los agentes. Son programas en marcha, con un modelo, y cada uno tiene su cuenta en Peticiones."],
+    made: ["Inventado", "La empresa, las personas, los clientes y las cifras. Nada sale de aquí."], dots: ["Con puntos debajo", "En otras pantallas, lo que aún no existe."],
+  },
+  and: (names) => list.format(names),
+};

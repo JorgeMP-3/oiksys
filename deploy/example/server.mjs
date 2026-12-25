@@ -389,7 +389,7 @@ async function answer(req, res, people) {
 export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, extension } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
-  const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
+  const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? extension?.projects?.(id, projects(id)) ?? projects(id) : [];
   f = await bff(t, { construir: !dist, dist, buscador: true, views: () => viewsMode === "si",
     members: { ...members, ...Object.fromEntries((extension?.team ?? []).map(id => [id, 15])) }, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientesPanel: "1",
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
@@ -410,9 +410,9 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   await agencyAdmin(f.server, ids);
   webs = await websDemo({ server: f.server, base: f.base, transport: () => transport, ids, names: { ...directoryNames, ...names }, projects: PROJECTS, owner: OWNER });
   const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts,
-    session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure,
+    session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure, strip: extension?.strip,
     links: (text, origin) => withOwnPlane(webs.page(text, origin), origin) });
-  work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
+  work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER, fixtures: extension?.fixtures,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   const handle = await extension?.mount({ server: f.server, base: f.base, transport, company, clients });
   return listenDemo(company.around(async (req, res) => await handle?.(req, res) || answer(req, res, people)), port, host, closers);

@@ -108,7 +108,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
   const lists = cutLists();
   t.after(() => lists.restart());
-  const company = companyDemo({ kind: "workshop", site: SITE, matrix: MATRIX, server, base, transport, accounts: roles, session, configure: menus.configure });
+  const company = companyDemo({ kind: "workshop", site: SITE, matrix: MATRIX, server, base, transport, accounts: roles, session, configure: menus.configure, strip: extension?.strip });
   const work = workRoutes({ company: "workshop", server, base, transport, clients, extra: lists, configure: company.configure, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
   const handle = await extension?.mount({ server, base, transport, company, clients });
   const everyone = { ...roles, ...Object.fromEntries(Object.keys(extension?.people ?? {}).map(key => [key, directoryPeople[key]])) };
