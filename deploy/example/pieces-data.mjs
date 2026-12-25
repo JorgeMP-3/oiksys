@@ -30,6 +30,14 @@ const PERFORMANCE = [
   ["Carrusel Lumen, gama completa", 2, "sin_datos", { spend: "41.20", impressions: 6120, ctr: null, leads: null, cpl: null }],
 ];
 
+// What arrived about a piece after the version that waits, and how many versions it has had: what no server joins today.
+const NEWS = { 1: [{ kind: "change", by: "luis", text: "La cuota de la oferta pasa de 239 a 249 € al mes.", ago: 3 }], 2: [{ kind: "message", from: "cliente@ejemplo.invalid", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", ago: 26 }] };
+const VERSION = { 7: 2, 8: 3, 12: 2, 17: 2 }, UNDO_MS = 30 * 60_000;
+const extras = (one, at) => ({ version: { n: one.version ?? VERSION[one.n] ?? 1, at: at.ago(one.ago ?? 0), by: at.person(one.author) },
+  news: (NEWS[one.n] ?? []).map(({ by, ago, ...what }) => ({ ...what, ...(by ? { by: at.person(at.id(by)) } : {}), at: at.ago(ago) })) });
+/** Until when an approval can be taken back: half an hour, by who gave it. */
+export const undoUntil = (one, me, now = Date.now()) => (one.approvedBy === me && now - Date.parse(one.approvedAt) < UNDO_MS ? new Date(Date.parse(one.approvedAt) + UNDO_MS).toISOString() : null);
+
 const PHASE = { doing: "producing", todo: "briefing" };
 const kindOf = (one) => (/^Vídeo/.test(one.name) ? "video" : "design");
 
@@ -56,11 +64,11 @@ export function studioAnswer({ rows, query, me, approve, at }) {
     pending: own.filter((one) => PHASE[one.state]).map((one) => ({ ...pieceOf(one, at), phase: one.changes ? "needs_attention" : one.phase ?? PHASE[one.state],
       ...(one.changes ? { changes: { text: one.changes.text, by: at.person(one.changes.by), at: one.changes.at ?? at.ago(one.changes.ago) } } : {}) })),
     to_review: own.filter((one) => one.state === "review" && inside(query, at.ago(one.ago))).map((one) => ({
-      ...pieceOf(one, at), what: one.what ?? "format", note: one.note, author: at.person(one.author), reviewers: [at.person(one.author === olga ? luis : olga)], since: at.ago(one.ago),
+      ...pieceOf(one, at), ...extras(one, at), what: one.what ?? "format", note: one.note, author: at.person(one.author), reviewers: [at.person(one.author === olga ? luis : olga)], since: at.ago(one.ago),
       ...(one.what ? {} : { can: approve && one.author !== me ? ["approve", "changes"] : [], ...(approve ? { approval: at.approval(one) } : {}), ...(one.author === me ? { blocked: "author" } : {}) }),
     })) };
 }
 
 /** `ready_to_publish` of GET /api/sections/paid: approved in the period and with no advert yet. */
 export const readyPieces = ({ rows, query, me, at }) => chosen({ rows, query, me, at }).filter((one) => one.state === "approved")
-  .map((one) => ({ ...pieceOf(one, at), approved_at: one.approvedAt ?? at.ago(one.approvedAgo ?? 0), formats: one.format ? [one.format] : [] })).filter((one) => inside(query, one.approved_at));
+  .map((one) => ({ ...pieceOf(one, at), ...extras(one, at), execution_id: at.approval(one).execution_id, approved_by: at.person(one.approvedBy ?? at.id("olga")), undo_until: undoUntil(one, me), approved_at: one.approvedAt ?? at.ago(one.approvedAgo ?? 0), formats: one.format ? [one.format] : [] })).filter((one) => inside(query, one.approved_at));

@@ -201,7 +201,9 @@ const text = (value) => (typeof value === "string" ? value.trim() : ""), people 
  * @param {object} lists  what addPage holds; `pending` and `review` are null for who may not see Estudio, `approved` for who may not see Paid Media
  * @param {{ today: string, link: Function, projects: object[], words: object, approves: boolean }} o
  */
-export function groupsOf(lists, { today, link, projects = [], words, approves = false }) {
+// What has arrived about a piece after the version that is seen, or after it was approved, as the server says it.
+const newsOf = (list) => (Array.isArray(list) ? list : []).filter((one) => ["message", "change"].includes(one?.kind) && one.at).map((one) => ({ kind: one.kind, by: text(one.by?.display_name ?? one.from), text: text(one.text), at: one.at }));
+export function groupsOf(lists, { today, link, projects = [], words, approves = false, now = Date.now() }) {
   const none = emptyList(), says = (texts) => texts, labels = { untitled: words.untitled, noClient: words.noClient, ...words.kinds, phases: words.phases, openWork: null, what: words.what, review: null, unassigned: words.unassigned, noDue: words.undated, assigned: says, reviewers: says, due: says, late: says, since: says, approvedOn: says };
   const columns = flowOf({ pending: lists.pending ?? none, review: lists.review ?? none, approved: lists.approved }, { today, link, labels, projects }).filter(({ key }) => (key === "approved" ? lists.approved : lists.pending));
   const pending = new Map((lists.pending?.rows ?? []).map((item) => [item.work_item?.id, item]));
@@ -211,6 +213,7 @@ export function groupsOf(lists, { today, link, projects = [], words, approves = 
       client: { id: item.client?.id ?? null, name: text(item.client?.name) || card.client }, people: people(own.assignees), assigned: Array.isArray(own.assignees), reviewers: people(item.reviewers), author: text(item.author?.display_name),
       format: text(item.format) || (Array.isArray(item.formats) ? item.formats.join(" · ") : ""), said: item.changes ? words.asked : blocked === "author" ? words.own : card.step, asked: item.changes?.text ? { text: text(item.changes.text), by: text(item.changes.by?.display_name), at: item.changes.at ?? null } : null,
       due: card.due?.iso ?? null, late: Boolean(card.due?.late), dated: Boolean(card.due), since: item.since ?? null, approvedAt: item.approved_at ?? null, body: text(item.note), preview: item.preview?.src ? item.preview : null, approval: item.approval ?? null, blocked,
+      work: item.work_item?.id ?? null, version: Number.isInteger(item.version?.n) ? { n: item.version.n, at: item.version.at ?? null } : null, news: newsOf(item.news), approvedBy: text(item.approved_by?.display_name), undo: item.execution_id && Date.parse(item.undo_until) > now ? { id: item.execution_id, until: item.undo_until } : null,
       actions: [...(decides ? ["approve"] : []), ...(decides && item.can?.includes("changes") ? ["changes"] : []), ...(card.href ? ["openPlane"] : [])] };
   }).sort((x, y) => y.actions.includes("approve") - x.actions.includes("approve")) }));
 }

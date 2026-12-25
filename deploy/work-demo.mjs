@@ -3,7 +3,7 @@
 // and shared by whoever opens the example, dates are counted from today, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
 import { approvalRequest } from "../src/format-approvals.mjs";
-import { morePieces, readyPieces, studioAnswer } from "./example/pieces-data.mjs";
+import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -34,7 +34,7 @@ const START = {
     ],
     conversations: [
       { id: "rcp_1", channel: "whatsapp", title: "«Quiero la oferta del mes»", text: "Hola, buenos días. He visto el anuncio del Brisa y quiero la oferta del mes. ¿Sigue en pie si paso el sábado?", from: "Teléfono acabado en 123", client: null, ago: 2 },
-      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "cliente@ejemplo.invalid", client: client(1), ago: 28 },
+      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "cliente@ejemplo.invalid", client: client(1), ago: 26 },
     ],
     notices: [
       { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
@@ -195,8 +195,8 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         if (!one) return no("not_found", 404);
         if (one.author === me) return no("author_cannot_approve", 403);
         if (one.state !== "review" || !current(one, item)) return no("changed", 409);
-        Object.assign(one, { state: "approved", approvedAt: now().toISOString() });
-        return { execution_id, status: "approved", review_version: one.revision++ };
+        Object.assign(one, { state: "approved", approvedAt: now().toISOString(), approvedBy: me });
+        return { execution_id, status: "approved", review_version: one.revision++, undo_until: undoUntil(one, me) };
       }) }];
     }
     if (route === "todos") {
@@ -215,7 +215,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       return [201, work({ item: todo(one) })];
     }
     const agent = /^\/api\/agentes\/v2\/notices\/([\w-]+)\/read$/.exec(path);
-    const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|classify|changes|later)$/.exec(path);
+    const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|classify|changes|undo|later)$/.exec(path);
     if (!agent && !match) return null;
     const [, source, id, action] = agent ? ["", "agents", agent[1], "read"] : match;
     if (!sources.includes(source) || !Object.hasOwn(lists, source)) return missing();
@@ -265,6 +265,9 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         if (one.state !== "review" || !current(one, body.approval)) return conflict(one);
         one.state = "doing";
         one.changes = { text: body.text, by: me, at: now().toISOString() };
+      } else if (source === "pieces" && action === "undo") {
+        if (one.state !== "approved" || !undoUntil(one, me)) return error(409, "taken");
+        one.state = "review";
       } else return invalid();
       one.revision++;
       one.changedBy = me;

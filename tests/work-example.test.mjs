@@ -97,10 +97,17 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   const approve = () => ({ request_id: randomUUID(), items: [first.approval] });
   const result = await json(studio + "/format-approvals", approve());
   assert.equal(result.results[0].status, "approved");
-  assert.equal((await request(first.preview.src)).status, 404);
+  assert.equal((await request(first.preview.src)).status, 200, "who prepares the adverts still sees it");
+  assert.ok(Date.parse(result.results[0].undo_until) > Date.now());
+  const back = work + "/pieces/" + first.approval.execution_id + "/undo";
+  await paid.json(back, {}, 409);
+  await json(back, {});
+  assert.equal((await json(studio)).to_review[0].approval.execution_id, first.approval.execution_id, "taken back: it waits again");
+  await json(back, {}, 409);
+  await json(studio + "/format-approvals", { request_id: randomUUID(), items: [(await json(studio)).to_review[0].approval] });
   const second = (await json(studio)).to_review[0];
   await json(work + "/pieces/" + second.approval.execution_id + "/changes", { approval: second.approval, text: "Revisar el título" });
-  assert.equal((await json(studio)).to_review.length, 1);
+  assert.equal((await json(studio)).to_review.length, 4);
   await json(work + "/tasks/t1/later", { until: "2099-12-01" });
   assert.equal((await json(work + "/later")).items.length, 1);
   assert.deepEqual((await paid.json(work + "/later")).items, []);
@@ -144,7 +151,7 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await assert.rejects(request(work + "/tasks/t2/done", { done: true, revision: 1 }), /fetch failed/);
   await request("/next/?guardar=ok");
   await json("/demo/restart", {});
-  assert.equal((await json(studio)).to_review.length, 3);
+  assert.equal((await json(studio)).to_review.length, 6);
   assert.equal((await json(list)).clients.length, 5);
   assert.equal((await json(studio)).to_review[0].client.name, before.name);
   const old = (await paid.json(studio)).to_review[0];

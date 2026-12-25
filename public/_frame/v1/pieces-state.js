@@ -3,7 +3,7 @@
 // step, the filters and the open piece live in the address, so Back, a refresh and a copied link lead to the same place.
 import { SECTION, SOURCE, addPage, addressOf, datesOf, emptyList, peopleIn, periodOf, placeOf, queries, validDates } from "./pieces-model.js";
 import { ORG_READS, dayOf, orgBlock, orgFold, orgNext, orgQuery } from "./org-model.js";
-import { needsOf, perform } from "./work-actions.js";
+import { needsOf, perform, problemOf } from "./work-actions.js";
 
 const APPROVE = "/api/sections/studio/format-approvals", MOST = 20;
 const LISTS = { pending: "pending", review: "to_review", approved: "ready_to_publish" }, LIST_OF = { todo: "pending", doing: "pending", review: "review", approved: "approved" };
@@ -23,6 +23,14 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
   const rows = () => groups.flatMap((one) => one.rows), find = (key) => rows().find((row) => row.key === key) ?? null;
   const waiting = () => (groups.find((one) => one.key === "review")?.rows ?? []), approvable = () => waiting().filter((row) => row.actions.includes("approve"));
+  /** The open piece as the person has it in front: a version that arrives meanwhile does not change under their eyes. */
+  let opened = null, read = 0;
+  function shown() {
+    const row = state.open ? find(state.open) ?? rows().find((one) => opened?.key === state.open && one.step === "review" && one.work && one.work === opened.work) : null;
+    if (!row) return { row: opened = null, newer: null };
+    if (opened?.key === state.open && opened.step === "review" && row.step === "review" && opened.version && row.version && row.version.n > opened.version.n) return { row: opened, newer: { key: row.key, n: row.version.n } };
+    return { row: opened = row, newer: null };
+  }
   const now = () => queries(state.filters);
   const failed = (error) => (error?.status === 403 ? { kind: "denied" } : error?.status === 409 && error.code === "plane_link_required" ? { kind: "link", connect: error.connect ?? null } : { kind: "down" });
 
@@ -30,6 +38,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
   /** The first page of each list with the filters of the address. What was on screen stays there meanwhile. */
   async function readFlow({ quiet = false } = {}) {
     const mine = ++run, query = now(), before = state.flow;
+    read = Date.now();
     if (!quiet) set({ flow: before.kind === "ready" ? { ...before, waiting: true } : { kind: "loading" } });
     const [studio, paid] = await Promise.allSettled([sees.studio ? reads.studio(query.studio) : null, sees.paid ? reads.paid(query.paid) : null]);
     if (mine !== run) return;
@@ -107,8 +116,9 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
 
   /** «Aprobar» or «Pedir cambios» on the open piece. The row stays, waiting, until the server says yes. */
   async function act(action, key, input = {}) {
-    const row = find(key);
-    if (!row || state.busy.has(key)) return false;
+    const own = state.open === key ? shown() : null, row = own?.row ?? find(key);
+    // Only the version that is seen is decided: with a newer one, it has to be opened first.
+    if (!row || own?.newer || state.busy.has(key)) return false;
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null });
     const result = await perform(send, action, row, input, { uuid }), busy = new Set(state.busy);
     busy.delete(key);
@@ -121,7 +131,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     // Whoever is reviewing goes on with the next one; after the last, back to the list.
     const following = next(key), wasOpen = state.open === key;
     if (action === "changes") draft(key, "");
-    set({ busy, marked: new Set([...state.marked].filter((one) => one !== key)), done: { action, title: row.title, needs: needsOf(action, row) } });
+    set({ busy, marked: new Set([...state.marked].filter((one) => one !== key)), done: { action, title: row.title, needs: needsOf(action, row), ...undoable([row], result.body?.results) } });
     drop([key]);
     if (wasOpen) go({ open: action === "approve" ? following : null }, { replace: true });
     if (!state.open) set({ focus: { key: following, at: Date.now() } });
@@ -138,17 +148,31 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     const own = (row) => { const results = Array.isArray(all) && all.length === chosen.length ? all.filter((one) => one?.execution_id === row.id) : []; return { ...answer, body: answer.status === 200 ? { ...answer.body, results } : answer.body }; };
     const results = await Promise.all(chosen.map((row) => perform(async () => { if (!answer) throw new Error("no_answer"); return own(row); }, "approve", row, {}, { uuid: () => request })));
     const yes = keys.filter((_, i) => results[i].ok), no = new Map(keys.map((key, i) => [key, results[i].problem && { ...results[i].problem, action: "approve" }]).filter(([, problem]) => problem));
-    set({ busy: new Set([...state.busy].filter((key) => !keys.includes(key))), problems: no, marked: new Set(), done: yes.length ? { action: "approve", many: yes.length, left: no.size, title: chosen.find((row) => row.key === yes[0]).title } : null });
+    set({ busy: new Set([...state.busy].filter((key) => !keys.includes(key))), problems: no, marked: new Set(), done: yes.length ? { action: "approve", many: yes.length, left: no.size, title: chosen.find((row) => row.key === yes[0]).title, ...undoable(chosen, all) } : null });
     if (yes.length) drop(yes);
     if (yes.length && !no.size) go({ sheet: false }, { replace: true });
     if (yes.length) readFlow({ quiet: true });
   }
   const mark = (key) => { const marked = new Set(state.marked); if (!marked.delete(key) && marked.size < MOST) marked.add(key); set({ marked, problems: with_(state.problems, key, null) }); };
-  const markAll = () => { const all = approvable().slice(0, MOST); set({ marked: state.marked.size >= all.length ? new Set() : new Set(all.map((row) => row.key)) }); };
+  /** Which approvals the server lets take back. It is not promised when it does not say until when. */
+  const undoable = (some, results) => { const undo = some.map((row) => row.id).filter((id) => (results ?? []).some((one) => one?.execution_id === id && one.undo_until)); return undo.length ? { undo, needs: "undo" } : {}; };
+  async function undo(ids = state.done?.undo ?? [], title = state.done?.title) {
+    if (!ids.length || ids.some((id) => state.busy.has(id))) return;
+    set({ busy: new Set([...state.busy, ...ids]) });
+    const problems = await Promise.all(ids.map((id) => send(`/api/work/v1/pieces/${id}/undo`, {}).then(({ status, body }) => (status === 200 ? null : status === 409 ? { kind: "taken" } : problemOf(status, body)), () => ({ kind: "unknown" }))));
+    const left = ids.filter((_, i) => problems[i] && problems[i].kind !== "taken"), problem = problems.find(Boolean) ?? null;
+    set({ busy: new Set([...state.busy].filter((id) => !ids.includes(id))), done: { action: problems.some((one) => !one) ? "undo" : "approve", title, problem, undo: left } });
+    if (state.open) go({ open: null }, { replace: true });
+    set({ focus: { key: ids[0], at: Date.now() } });
+    readFlow({ quiet: true });
+  }
+  // What has something new is not marked with the rest: it has to be looked at.
+  const calm = () => approvable().filter((row) => !row.news.length);
+  const markAll = () => { const all = calm().slice(0, MOST); set({ marked: state.marked.size >= all.length ? new Set() : new Set(all.map((row) => row.key)) }); };
   function draft(key, value) { drafts.set(key, value || null); set({ drafts: { ...state.drafts, [key]: value } }); }
 
   return {
-    go, filter, more, act, mark, markAll, approveMarked, draft, find, waiting, approvable, most: MOST,
+    go, filter, more, act, undo, shown, calm, mark, markAll, approveMarked, draft, find, waiting, approvable, most: MOST,
     start: () => readView(), retry: () => readView(), retryTeam: () => readTeam(), morePerformance: () => readPerformance(state.performance.cursor),
     state: () => state, groups: () => groups, draftOf: (key) => state.drafts[key] ?? drafts.get(key) ?? "",
     /** The period: a known one is applied at once; the person's own days, when the read takes them. */
@@ -164,6 +188,10 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
       if (state.open === key) go({ open: null }, { replace: true });
     },
     dismiss: () => set({ done: null }),
+    /** The newer version, to look at it: only then can it be decided. */
+    newest(key) { opened = null; if (key === state.open) set({}); else go({ open: key }, { replace: true }); },
+    /** Back in this tab: what has arrived meanwhile is read, at most every twenty seconds. */
+    refresh: () => { if (state.view === "flow" && state.flow.kind === "ready" && Date.now() - read > 20_000) readFlow({ quiet: true }); },
     href: (place) => addressOf(address.search(), { view: state.view, step: state.step, filters: state.filters, sheet: state.sheet, ...place }) || "?",
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
