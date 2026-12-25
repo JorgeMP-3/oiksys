@@ -1,5 +1,5 @@
 // The example company, running: the real BFF with Postgres in WASM, the portal built by `pnpm build` and invented
-// data in the shape Plane, Anuncios and the other modules answer. `pnpm start` signs its owner in; nothing leaves this
+// data in the shape Plane, «Anuncios» and the other modules answer. `pnpm start` signs its owner in; nothing leaves this
 // machine and nothing is kept when it stops.
 //
 // /__entrar?quien=ana|dueno|invitado signs another person in and /__salir signs out. Any page takes these switches,
@@ -8,9 +8,9 @@
 //   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
 //   ?rol=<id>|sin|si                  the role of the session (content/roles.json), or none confirmed
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
-//   ?proyectos= ?perfil= ?permisos= ?mias= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=
-//   ?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=
-//   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
+//   `?proyectos= ?perfil= ?permisos= ?mias= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=`
+//   `?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=`
+//   `?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=`
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
 import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
@@ -222,8 +222,9 @@ async function teamModule(path, cookie) {
   return [200, { schema_version: "oiksys-team.personas.v1", include_clients: false, plane: { people } }];
 }
 let batchMode = "si";
-// The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
-// ok has two sources, one without sales yet; Talleres de Prueba is never in the CRM.
+// The CRM results of a client as «Anuncios» reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1).
+// `?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503`: ok has two sources, one without sales yet; «Talleres de
+// Prueba» is never in the CRM.
 let crmClientMode = "ok";
 function crmOfClient(id) {
   if (!adsClients().some(([own]) => own === id)) return [404, { error: "not_found" }];
@@ -237,8 +238,8 @@ function crmOfClient(id) {
 const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
   .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Concesionario ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
 const adsClients = () => (mode === "muchos" ? [...CLIENTS, ...MANY] : CLIENTS);
-// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each. Motor
-// Ejemplo has none that asks for a look, and Talleres de Prueba has none being shown.
+// The adverts of a client as «Anuncios» gives them by attention (oiksys-ads.ads.v1), with what Jev says of each. «Motor
+// Ejemplo» has none that asks for a look, and «Talleres de Prueba» has none being shown.
 const ADVERTS = { cl_sur: [["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
   cl_norte: [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]] };
 function advertsOf(id) {

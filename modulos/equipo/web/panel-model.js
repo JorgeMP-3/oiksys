@@ -1,4 +1,4 @@
-// Rules of the panel with no DOM (#205): which owners there are, how oiksys.config.v1 is read and what is sent on
+// Rules of the panel with no DOM: which owners there are, how oiksys.config.v1 is read and what is sent on
 // saving. Each owner keeps its settings; the panel only gathers them (docs/contracts/oiksys-config-v1.md).
 import { BRAND } from "./marca.js?v=asset-cache-1411";
 export const SCHEMA = "oiksys.config.v1";
@@ -36,7 +36,7 @@ export function message(status) {
   return "Estos ajustes no están disponibles ahora. El resto del panel sigue funcionando.";
 }
 
-// Personas (#205): OikSys (the BFF, /api/admin/roles) and Plane (the module, /api/equipo/v1/personas) side by side.
+// «Personas»: OikSys (the BFF, /api/admin/roles) and Plane (the module, /api/equipo/v1/personas) side by side.
 // Read-only.
 export const PEOPLE_URLS = { oiksys: "/api/admin/people", plane: "/api/equipo/v1/personas" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -76,7 +76,7 @@ export function compare(oiksys, plane, { includeClients = false } = {}) {
 
 // What the block shows with both answers ({status, body}). Only a 424 `plane_unavailable` lets OikSys be seen without
 // crossing (424 so that the proxy does not change it for `module_unavailable`); anything else (401, 403, identity,
-// schema) closes the block with no data (#225). The guests already come filtered by the server (include_clients); here
+// schema) closes the block with no data. The guests already come filtered by the server (include_clients); here
 // what it says is only respected.
 export function peopleView(oiksys, plane) {
   const closed = (status, code) => ({ rows: null, note: peopleMessage(status, code) });
@@ -100,7 +100,7 @@ export function peopleMessage(status, code) {
   return "El directorio no está disponible ahora. El resto del panel sigue funcionando.";
 }
 
-// Adoption (#205; oiksys#131): linking the login of each adopted Plane account with its OikSys person, through the
+// Adoption: linking the login of each adopted Plane account with its OikSys person, through the
 // orders that the BFF already has (POST /api/admin/identities). Whoever administers does it with their session, so that
 // the audit keeps that person. The kit makes the plan (`conciliacion/adoptar.py plan`): no email addresses, only
 // issuer, sub of Authentik and UUID of Plane.

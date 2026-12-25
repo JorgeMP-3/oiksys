@@ -1,4 +1,4 @@
-// Administration panel (#205): a block per owner of settings, read and saved with oiksys.config.v1. If an owner fails,
+// Administration panel: a block per owner of settings, read and saved with oiksys.config.v1. If an owner fails,
 // only its block says so. Everything with DOM and textContent: nothing inline (CSP).
 import { BRAND } from "./marca.js?v=asset-cache-1411";
 import { DEPARTURES_URL, departureMessage, parseDepartures, PLANE_HOME } from "./admin-model.js?v=asset-cache-1411";
@@ -76,7 +76,7 @@ const getJson = async url => {
   return { status: response.status, body };
 };
 
-// States (#614): Personas keeps its place with a mould of five rows (.adm-load, panel.css) and the empty or failed
+// States: «Personas» keeps its place with a mould of five rows (.adm-load, panel.css) and the empty or failed
 // state is said inside, where the table would go.
 function loadState(cell, state) {
   cell.dataset.state = state;
@@ -94,8 +94,8 @@ function button(text, onClick) {
   return node;
 }
 
-// Personas (#205): read-only. If Plane is down, those of OikSys are seen without marking mismatches, with an error line
-// (.ok-alert.is-bad, #614) and «Reintentar», which asks again without removing what is already seen.
+// «Personas»: read-only. If Plane is down, those of OikSys are seen without marking mismatches, with an error line
+// (.ok-alert.is-bad) and «Reintentar», which asks again without removing what is already seen.
 let peopleGeneration = 0;
 async function people() {
   const mine = ++peopleGeneration;
@@ -116,7 +116,7 @@ async function people() {
     // the place.
     const status = oiksys.status === 200 ? plane.status : oiksys.status;
     const retry = () => button("Reintentar", () => { box.remove(); note.hidden = false; loadState(cell, "loading"); people(); });
-    // Nobody in OikSys and Plane not consulted is not «nobody»: there may be people only in Plane (#655).
+    // Nobody in OikSys and Plane not consulted is not «nobody»: there may be people only in Plane.
     const box = planeDown ? plain("error", "No se ha podido consultar Plane", notice, retry())
       : !rows ? (status === 403 ? plain("empty", null, notice)
       : status === 401 ? plain("error", "Tu sesión ha terminado", "Vuelve a entrar para ver el directorio.", button("Volver a entrar", () => location.reload()))
@@ -163,7 +163,7 @@ async function people() {
 
 if (!root?.hasAttribute("data-local")) window.addEventListener("equipo:bajas-cambiadas", () => { people(); });
 
-// Adoption (#205): the orders go to the BFF with the session of whoever administers, one by one and after confirming.
+// Adoption: the orders go to the BFF with the session of whoever administers, one by one and after confirming.
 const names = new Map();
 function adoption() {
   const box = document.querySelector("[data-adoption]"), area = box.querySelector("[data-adoption-plan]");
@@ -208,7 +208,7 @@ function adoption() {
 async function start() {
   try { await session(); }
   catch (error) {
-    // With no session nothing else is asked for: Personas says so in its place (the note above is only for the screen
+    // With no session nothing else is asked for: «Personas» says so in its place (the note above is only for the screen
     // reader).
     const status = error.status ?? 503, cell = document.querySelector("[data-people-load]");
     note.textContent = message(status);

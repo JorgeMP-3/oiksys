@@ -1,8 +1,8 @@
 import ES from "./es.js?v=asset-cache-1411";
-// Rules with no DOM of the tabs and of «Altas y bajas» (#205): role and state of each person in OikSys. The panel
+// Rules with no DOM of the tabs and of «Altas y bajas»: role and state of each person in OikSys. The panel
 // decides nothing: it reads and writes in the BFF with the session of whoever administers. Role through
-// /api/admin/roles; activating and deactivating with the orders `activar` and `desactivar` of /api/admin/identities
-// (#217). The BFF checks everything again.
+// /api/admin/roles; activating and deactivating with the orders `activar` and `desactivar` of /api/admin/identities.
+// The BFF checks everything again.
 import { BRAND } from "./marca.js?v=asset-cache-1411";
 import { LOGIN, PLANE } from "./installation.js?v=asset-cache-1411";
 export const ROLES_URL = "/api/admin/roles", IDENTITIES_URL = "/api/admin/identities", MATRIX_URL = "/roles.json";
@@ -61,7 +61,7 @@ export function parseIdentities(body) {
 
 // Whoever administers, from /auth/session. With no UUID id or no boolean is_owner there is no «me»: nothing can be
 // touched. The role of the session (text, or null with no role) goes with it: without it, it is not known which row is
-// one's own and everything stays read-only (#247).
+// one's own and everything stays read-only.
 export function parseMe(body) {
   const user = body?.user;
   return uuid(user?.id) && typeof user.is_owner === "boolean" && (user.role === null || typeof user.role === "string")
@@ -78,10 +78,10 @@ export function accountRows(users, accounts, me) {
     const account = accounts ? accounts.get(u.id) ?? null : undefined;
     const status = account === undefined ? "unknown" : account === null ? "none" : account.status, login = account?.login === true;
     const action = !me || !login ? null : status === "active" && !u.owner && u.id !== me.id ? "desactivar" : status === "disabled" ? "activar" : null;
-    // Own login (#416): link whoever has no link; withdraw that of the login's issuer, with the same guard as
+    // Own login: link whoever has no link; withdraw that of the login's issuer, with the same guard as
     // deactivating. Withdraw only if the list gives the generation of the link: the order carries it and the BFF does
     // not delete if it has changed. A BFF that does not give it would not check it either, and the order could remove
-    // the login of another person (#471).
+    // the login of another person.
     const link = account?.links?.find(l => l.issuer === LOGIN_ISSUER) ?? null;
     const loginAction = !me || status === "unknown" ? null : !login ? "enlazar"
       : link?.generation && !u.owner && u.id !== me.id ? "retirar" : null;
@@ -158,7 +158,7 @@ export function confirmText(row, action) {
   return `Reactivar a ${row.name} en ${BRAND}. Podrá volver a entrar con su login de ${BRAND}. Si su membresía de Plane se desactivó, se recupera allí manualmente.`;
 }
 
-// Linking the own login (#416). Nobody types the issuer: the BFF does not expose it to Administración, so it is that of
+// Linking the own login. Nobody types the issuer: the BFF does not expose it to Administración, so it is that of
 // this installation's login (installation.js), with the fixed provider of src/auth-oidc/client.mjs (a test keeps them
 // equal). The `sub` is the UUID of the user in Authentik (sub_mode=user_uuid), which Authentik gives in lower case. It
 // is never linked by email address.
@@ -226,7 +226,7 @@ export function loginOutcome(status, body, order, row) {
 
 // With an unresolved write, the list is shown with no action: `me` null leaves everything read-only.
 export const actor = (me, pending) => pending ? null : me;
-// With Plane down, the last classification holds (#235). «Dar de baja» does not depend on Plane, but it is only offered
+// With Plane down, the last classification holds. «Dar de baja» does not depend on Plane, but it is only offered
 // for the team with their own login and only closes those sessions; nothing similar is offered for a client, and Plane
 // does not close their OikSys session: the text does not promise a general cut.
 export const CUT_NOW = "Este ajuste se aplica en cuanto Plane confirma quién es cada persona; si Plane no responde, vale lo último que dijo."
@@ -249,7 +249,7 @@ export function accountMessage(status) {
   return "No ha respondido. No sé si se ha hecho.";
 }
 
-// Clients (oiksys.clients.v1, #205): apart from the team. The minimum; a name with @ does not show.
+// Clients (oiksys.clients.v1): apart from the team. The minimum; a name with @ does not show.
 export function parseClients(body) {
   if (body?.schema_version !== "oiksys.clients.v1" || !Array.isArray(body.clients)) throw new Error("schema");
   return body.clients.filter(c => uuid(c?.id)).map(c => ({ id: c.id,
@@ -257,7 +257,7 @@ export function parseClients(body) {
     .sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
 }
 
-// Saving the settings of clients (#235): as in Altas y bajas, only a 200 with its version states anything; 409 (another
+// Saving the settings of clients: as in «Altas y bajas», only a 200 with its version states anything; 409 (another
 // change), 400, 401 and 403 are final; the rest leaves the tab read-only.
 export function configOutcome(status, body) {
   if (status === 200 && Number.isInteger(body?.version)) return { message: "Guardado. Vale desde la siguiente petición de cada cliente.", settled: true };
@@ -266,7 +266,7 @@ export function configOutcome(status, body) {
   return { message: accountMessage(0), settled: false };
 }
 
-// Registro (oiksys.audit.v1, oiksys#137): read-only. A malformed entry does not show; nor does a name with @.
+// «Registro» (oiksys.audit.v1): read-only. A malformed entry does not show; nor does a name with @.
 const IDENTITY_ACTIONS = {
   user_disabled: "dio de baja a", user_active: "reactivó a", identity_linked: "enlazó el login de",
   identity_unlinked: "retiró el vínculo de login de", user_created: "creó la cuenta de",
@@ -318,7 +318,7 @@ export function describe(entry, labels = {}) {
   return verb ? `${who(entry.actor)} ${verb} ${who(entry.target)}` : `${who(entry.actor)}: ${entry.action} (${who(entry.target)})`;
 }
 
-// Roles y secciones (oiksys.access.v1, oiksys#140): the access of each role to each section. The sections come from the
+// «Roles y secciones» (oiksys.access.v1): the access of each role to each section. The sections come from the
 // build; here only the level of those served by the BFF changes. The BFF checks the own role and the session again.
 export const FIXED_NOTE = "Los módulos (Anuncios, Tableros, Administración…) tienen el acceso fijo aquí: lo decide la identidad de cada módulo."
   + " Administración la tiene quien administra (Ajustes → «Quién administra»).";
@@ -351,7 +351,7 @@ export function accessOutcome(status, body) {
   return status === 409 ? { ...outcome, message: "Alguien cambió el acceso mientras tanto. Lo he vuelto a cargar: revísalo y guarda otra vez." } : outcome;
 }
 
-// Permisos (oiksys.permisos.v1, #255/#256): the role is the template and each person may have exceptions that replace
+// «Permisos» (oiksys.permisos.v1): the role is the template and each person may have exceptions that replace
 // that of their role. The scope is "*" (all the clients), a list of clients or [] (nothing). Nothing is decided here:
 // the BFF validates it and checks everything again; this only prepares what is seen and what is sent.
 export const ACTION_LABEL = { leer: "Leer", editar: "Editar", borrar: "Borrar", ...ES.agentPermissions.actions };
@@ -397,7 +397,7 @@ export function parsePermissions(body) {
     herramientas_roles: toolScopes(body.herramientas_roles, roles.map(r => r.id)),
     herramientas_personas: toolScopes(body.herramientas_personas, toolPeople),
     templates: scopes(body.templates, roles.map(r => r.id), apps, actions), exceptions: scopes(body.exceptions, people, apps, actions),
-    // Exceptions that the BFF does not understand: today they deny. They are repaired on saving that target (#276).
+    // Exceptions that the BFF does not understand: today they deny. They are repaired on saving that target.
     invalid: new Set((Array.isArray(body.invalid) ? body.invalid : []).filter(i => uuid(i?.user_id) && typeof i.app === "string" && typeof i.action === "string")
       .map(i => cellKey(i.user_id, i.app, i.action))) };
 }

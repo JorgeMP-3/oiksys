@@ -1,4 +1,4 @@
-// Money in the whole shell (#421): a single format. Always with its currency, and euros if the data does not say; two
+// Money in the whole shell: a single format. Always with its currency, and euros if the data does not say; two
 // decimals below 1,000 and none from 1,000: «13,55 €», «172,00 €», «8.400 €», «12.600 €»; the dot of the thousands also
 // with four figures. With no data, the text asked for by whoever calls («—» if they say nothing).
 const formats = new Map();

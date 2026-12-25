@@ -1,5 +1,5 @@
 import ES from "./es.js?v=asset-cache-1411";
-// Tabs of the panel and «Altas y bajas» (#205). It goes apart from panel.js: this file does not touch the blocks of the
+// Tabs of the panel and «Altas y bajas». It goes apart from panel.js: this file does not touch the blocks of the
 // others, it only puts them in their tab. Everything with DOM and textContent: nothing inline (CSP).
 import { BRAND } from "./marca.js?v=asset-cache-1411";
 import { keepRevealed, reveal } from "./tab-reveal.js?v=asset-cache-1411";
@@ -32,14 +32,14 @@ async function call(url, { method = "GET", body, csrf } = {}) {
 }
 
 // Tabs: a piece of the panel per tab, by its mark. The one of the URL (#altas) opens on loading. The list (.ok-tabs,
-// the frame's) is already in the HTML, with moulds that keep its row. When the tabs do not fit the row scrolls (#487),
+// the frame's) is already in the HTML, with moulds that keep its row. When the tabs do not fit the row scrolls,
 // and the chosen one is brought into view with some room at the edge.
 function tabs() {
   const found = TABS.map(tab => ({ ...tab, node: main.querySelector(tab.selector) })).filter(tab => tab.node);
   const list = main.querySelector("[data-adm-tabs]");
   const buttons = new Map();
   let current = null;
-  // The moulds of the HTML (#614) kept the row: they are changed for the real tabs without anything moving.
+  // The moulds of the HTML kept the row: they are changed for the real tabs without anything moving.
   list.replaceChildren();
   const show = id => {
     for (const tab of found) {
@@ -85,9 +85,9 @@ function ask(text, action) {
   });
 }
 
-// «Enlazar login» (#416): it asks for the UUID of the person in the login (their `sub`) and does not go on until it is
+// «Enlazar login»: it asks for the UUID of the person in the login (their `sub`) and does not go on until it is
 // one. It returns the normalized sub, or null if it is cancelled. The confirmation with the name and the shortened sub
-// goes later, with ask(). `withRole`: only if the BFF already confirms the role on linking (#506; it arrives with
+// goes later, with ask(). `withRole`: only if the BFF already confirms the role on linking (it arrives with
 // /api/admin/mfa). With an earlier one the role would be ignored without saying so, so the dialog does not offer it.
 function askSubject(row, options, withRole) {
   const dialog = el("dialog", "ok-dialog adm-dialog"), form = el("form"), id = "adm-sub-" + row.id;
@@ -448,9 +448,9 @@ async function invitations(section, me, options, pending, lock, reload, current)
   section.append(block);
 }
 
-// Clients (#205, oiksys#133): the guests apart from the team and their settings, kept by the BFF (oiksys.config.v1,
+// Clients: the guests apart from the team and their settings, kept by the BFF (oiksys.config.v1,
 // group «clientes»). Only what changes is sent, with the version that was read. While it writes it cannot be edited,
-// and if it is not known whether the write finished, read-only until «Comprobar» (#235).
+// and if it is not known whether the write finished, read-only until «Comprobar».
 let clientsGeneration = 0;
 async function clients(section, me, notice = "", pending = false) {
   const mine = ++clientsGeneration;
@@ -504,8 +504,8 @@ async function clients(section, me, notice = "", pending = false) {
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table); section.append(wrap);
 }
 
-// Roles y secciones (oiksys.access.v1): a level per role and section; everything is saved together with its version. An
-// uncertain write leaves the block read-only until «Comprobar», like Altas y bajas and Clientes.
+// «Roles y secciones» (oiksys.access.v1): a level per role and section; everything is saved together with its version. An
+// uncertain write leaves the block read-only until «Comprobar», like «Altas y bajas» and «Clientes».
 let accessGeneration = 0;
 async function access(section, me, notice = "", pending = false) {
   const mine = ++accessGeneration;
@@ -564,7 +564,7 @@ async function access(section, me, notice = "", pending = false) {
   const foot = el("div", "adm-foot"); foot.append(save); section.append(foot);
 }
 
-// Permisos (oiksys.permisos.v1, #256): the template of each role and the exceptions of each person, by app, action and
+// «Permisos» (oiksys.permisos.v1): the template of each role and the exceptions of each person, by app, action and
 // clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
 // uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: "Todos los clientes", some: "Algunos clientes" };
@@ -774,9 +774,9 @@ async function permissions(section, me, session, notice = "", pending = false) {
   paint(); changed();
 }
 
-// Lectura de Jev (#634): the switches are settings of the BFF (oiksys.config.v1, group «jev»), which the producer of
+// «Lectura de Jev»: the switches are settings of the BFF (oiksys.config.v1, group «jev»), which the producer of
 // the host reads at the start of each pass; the spending and the limits, the last state it left
-// (oiksys.jev-lectura.v1). After more than 26 h no figures are shown. Saving follows the same way as Clientes: the
+// (oiksys.jev-lectura.v1). After more than 26 h no figures are shown. Saving follows the same way as «Clientes»: the
 // version that was read, and «Comprobar» if it is not known.
 let jevGeneration = 0;
 async function jevSection(section, me, notice = "", pending = false) {
@@ -866,7 +866,7 @@ async function jevSection(section, me, notice = "", pending = false) {
   spending.append(el("p", "adm-help", jevFoot(jev.state)), el("p", "adm-help", CEILINGS_NOTE));
 }
 
-// Registro (oiksys.audit.v1): read-only, the most recent first, by pages with «Ver más».
+// «Registro» (oiksys.audit.v1): read-only, the most recent first, by pages with «Ver más».
 async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
@@ -909,8 +909,8 @@ async function audit(section) {
   });
 }
 
-// A table that does not fit scrolls in its box, and the edge where there is more fades (#420). For every table of the
-// panel, also Personas, which comes in the HTML. The box is the frame's data table box: a group the keyboard can
+// A table that does not fit scrolls in its box, and the edge where there is more fades. For every table of the
+// panel, also «Personas», which comes in the HTML. The box is the frame's data table box: a group the keyboard can
 // reach to scroll it, named by the heading of its block.
 const edged = new WeakSet();
 let named = 0;

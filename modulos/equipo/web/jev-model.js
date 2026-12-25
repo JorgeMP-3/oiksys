@@ -1,4 +1,4 @@
-// Lectura de Jev (#634, oiksys.jev-lectura.v1): what the tab paints, with no DOM. The switches are settings of the BFF
+// «Lectura de Jev» (oiksys.jev-lectura.v1): what the tab paints, with no DOM. The switches are settings of the BFF
 // (group «jev» of oiksys.config.v1); the spending and the limits, the last state left by the producer of the host.
 export const JEV_URL = "/api/admin/jev";
 const NANO = 1e9;
