@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { demoTransport, listenDemo, respond } from "../demo.mjs";
+import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
 import { ClientRegistry } from "../../src/clientes.mjs";
@@ -77,7 +77,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
   const { enter, forward } = demoTransport("oiksys-workshop", async person => {
     const { id, name } = person;
     const subject = Object.keys(people).find(key => people[key] === person);
-    return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true })).cookie;
+    return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");

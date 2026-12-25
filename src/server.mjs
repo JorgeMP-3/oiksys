@@ -484,6 +484,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       throw error;
     }
   }
+  // A local session may still be in date when authentication ends it, for instance on a failed refresh.
+  // Only for page navigation, use the same entry route as when there was no session to begin with.
+  async function pageSession(req, res) {
+    try { return await authenticated(req, res); }
+    catch (error) {
+      if (error instanceof OAuthError && (error.status === 401 || error.code === "invalid_grant")) return null;
+      throw error;
+    }
+  }
   // Clients switched off from the panel (clientes.pueden_entrar, #205): may this person connect Plane themselves?
   // Before enforcement the panel's classification only denies: a known client is who Plane last said is a guest
   // (identities) or who Administración classifies as a client. Who has never entered through Plane and is not a client
@@ -745,11 +754,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (documento && !pagina && (req.headers["sec-fetch-dest"] !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin")) return noEncontrado();
     if (documento) {
       const local = await store.get(cookies(req).get(COOKIE));
-      if (!local || local.expires <= now()) {
+      const session = local && local.expires > now() && await pageSession(req, res);
+      if (!session) {
         if (!pagina) return noEncontrado();
         return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: `/m/${nombre}/` }) }).end();
       }
-      const session = await authenticated(req, res);
       if (!await puedeUsar(session.user, activa.manifiesto, permisoDeHerramienta)) return noEncontrado();
     }
     if (pagina) {
@@ -1692,13 +1701,20 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const frame = frameRoute(clean, { live, search: url.search });
       if (frame?.status) return await errorPage(req, res, 404);
       if (frame?.location) return res.writeHead(302, { location: frame.location }).end();
-      if (frame && !frame.session) return await staticFile(req, res, frame.file);
-      // The usual addresses of the pages, which people keep in bookmarks, lead to them. Decided on the request target as it was written, before decoding and normalising: «/x/../noticias/» or
-      // «/noticias%2f» are not addresses of the table and go on as before.
+      // The usual addresses of the pages, which people keep in bookmarks, lead to them. Decided on the request target as
+      // it was written, before decoding and normalising: «/x/../noticias/» or «/noticias%2f» are not addresses of the
+      // table and go on as before.
       const written = (req.url ?? "").split("?", 1)[0];
       const usual = home ? FRAME_ROOT + url.search : frame || written !== clean ? null : usualLocation(written, url.search);
       if (usual) return res.writeHead(302, { location: usual, "cache-control": "no-store" }).end();
-      if (!live) {
+      const session = live && portalPage && await pageSession(req, res);
+      if (!live || (portalPage && !session)) {
+        if (frame) {
+          // Without a session, or when checking it has just ended it: the entry page, which brings the person back.
+          const entry = frameRoute(clean, { live: false, search: url.search });
+          if (entry.location) return res.writeHead(302, { location: entry.location }).end();
+          return await staticFile(req, res, entry.file);
+        }
         // The internal paths of the BFF are not pages: without their configuration, they still do not exist.
         if (clean.startsWith("/internal/")) return res.writeHead(404).end("No encontrado");
         if (portalPage) {
@@ -1723,7 +1739,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       // Choosing the HTML before painting avoids loading internal menus and readers for the guest.
       if (portalPage) {
-        const session = await authenticated(req, res);
         if (!SERVICES.plane && (clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
           return await errorPage(req, res, 403);
         if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
