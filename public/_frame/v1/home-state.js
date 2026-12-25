@@ -165,7 +165,8 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     // A piece that waits again has another approval: it is read, and also when nobody knows whether it was taken back.
     if (last.action === "approve") await load(last.row.source);
     if (!result.ok) return set({ done: { ...state.done, undo: result.problem.kind === "taken" ? null : last, problem: result.problem } });
-    if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
+    if (last.row.completion) await load(last.row.source);
+    else if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
     else if (last.action !== "approve") {
       const { source, key } = last.row, back = { ...last.row, revision: result.body?.revision ?? last.row.revision };
       set({ sources: { ...state.sources, [source]: { ...state.sources[source], rows: [...state.sources[source].rows.filter((row) => row.key !== key), back] } } });

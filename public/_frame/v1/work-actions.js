@@ -16,7 +16,9 @@ export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[ac
 
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
-  done: (row, { undo = false } = {}) => [`${own(row)}/done`, versioned(row, { done: !undo })],
+  done: (row, { undo = false } = {}) => row.completion
+    ? [row.completion.endpoint, versioned(row, { id: row.id, done: !undo })]
+    : [`${own(row)}/done`, versioned(row, { done: !undo })],
   assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
   // The module of the agents has its own route for this, and it cannot be taken back.
   seen: (row, { undo = false } = {}) => (row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),

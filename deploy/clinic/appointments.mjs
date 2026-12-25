@@ -16,8 +16,9 @@ const summary = item => item ? `${short(item.date)} · ${item.time} · ${item.re
 const work = items => ({ schema_version: "oiksys-work.v1", items });
 
 function home({ today, items }) {
-  return work(items.filter(item => item.date === today).map(item => ({
+  return work(items.filter(item => item.date === today && !item.arrived).map(item => ({
     id: item.id, title: t.arrival(item.name, item.time, item.preparation), due: today, client: item.client,
+    ...(item.canRecord && { completion: { label: t.arrived, past: t.registered }, revision: item.revision }),
     context: `${item.reason} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
   })));
 }
@@ -82,21 +83,45 @@ export async function appointments(app, permissions, clients, present) {
   const lockup = brandLockup({ site: SITE, mark: await mark("oiksys-mark-small.svg"), wordmark: await mark("oiksys-wordmark.svg") });
   const { ruta, interfaz } = app.manifest;
   const paths = [ruta, interfaz.inicio, interfaz.cliente, app.protected];
+  // The same version applies to the agenda and Inicio. Both use the demo's authenticated write adapter.
+  const arrivals = new Map();
   return {
     handles: path => paths.includes(path),
-    async answer({ path, url, req, res, json, error, visible, entries, page, user }) {
-      if (req.method !== "GET") return error(405, "method_not_allowed");
+    restart: () => arrivals.clear(),
+    async answer({ path, url, req, res, body, json, error, visible, entries, page, user }) {
+      const writing = req.method === "POST" && path === interfaz.inicio;
+      if (!writing && req.method !== "GET") return error(405, "method_not_allowed");
       if (!entries.has(app.id)) return error(403, "forbidden");
       // The registry supplies the current names. The application's own grants decide which visits and notes are disclosed.
-      const [scope, notes] = await permissions.snapshot(async tx => [
+      const [scope, notes, recordable] = await permissions.snapshot(async tx => [
         await permissions.clients(user.id, app.id, "leer", tx),
         await permissions.clients(user.id, app.id, "historia", tx),
+        await permissions.clients(user.id, app.id, "llegada", tx),
       ]);
       if (!scope.todos && !scope.clientes.length) return error(403, "forbidden");
       const patients = visible.filter(person => scope.clientes.includes(person.id));
       const id = url.searchParams.get("client"), patient = patients.find(person => person.id === id);
       if ((id !== null || path === interfaz.cliente) && !patient) return error(404, "not_found");
       const schedule = book(clients, patients, new Set(notes.clientes));
+      for (const item of schedule.items) {
+        if (item.date !== schedule.today) continue;
+        const state = arrivals.get(item.id);
+        item.arrived = Boolean(state?.by);
+        item.revision = state?.revision ?? 0;
+        item.canRecord = recordable.clientes.includes(item.client.id) && (!item.arrived || state.by === user.id);
+      }
+      if (writing) {
+        if (typeof body?.id !== "string" || typeof body.done !== "boolean" || !Number.isSafeInteger(body.revision))
+          return error(422, "invalid_request");
+        const item = schedule.items.find(one => one.id === body.id && one.date === schedule.today);
+        if (!item) return error(404, "not_found");
+        if (!recordable.clientes.includes(item.client.id)) return error(403, "forbidden");
+        if (item.revision !== body.revision || item.arrived === body.done) return error(409, "version_conflict");
+        if (!item.canRecord) return error(403, "forbidden");
+        const revision = item.revision + 1;
+        arrivals.set(item.id, { revision, by: body.done ? user.id : null });
+        return json(200, { revision, done: body.done });
+      }
       if (path === interfaz.inicio) return json(200, home(schedule));
       if (path === interfaz.cliente) return json(200, record(schedule, id));
       if (path === app.protected) return json(200, schedule);

@@ -18,6 +18,10 @@ management and reception have that block. Try the last and next visit on a patie
 day and week at `/citas/`. Use the proposal strip to switch roles or restore the original work.
 Sign out for the entry screen and logo.
 
+Reception and management have the separate `llegada` grant for recording today's arrivals.
+«Ha llegado» removes a visit from Inicio for everyone. Only the person who recorded an arrival
+can undo it. Resetting the example clears all arrivals.
+
 - `site.json`, `public/brand/` and `theme.css` supply the identity and
   [vocabulary](../../docs/contracts/installation-vocabulary.md).
 - `roles.json` sets the staff roles, order of menu entries and application eligibility.
@@ -26,7 +30,7 @@ Sign out for the entry screen and logo.
 - `server.mjs` runs the real portal and seeds its directory and grants. `day.mjs` holds the fixtures.
   `news.json` and `capabilities.json` are empty catalogues.
 - `appointments.mjs`, `book.mjs`, `appointments.es.mjs` and `public/consultation.*` implement
-  the read-only example application. It runs in the demo process, checks live permissions and
+  the example application. It runs in the demo process, checks live permissions and
   uses the frame's document renderer. A separately deployed application would run behind the
   [identity proxy](../../docs/one-file-per-module.md).
 

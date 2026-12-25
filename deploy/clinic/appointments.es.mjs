@@ -5,5 +5,8 @@ export default {
   count: n => n === 1 ? "1 cita" : `${n} citas`,
   last: "Última cita", nextVisit: "Próxima cita", patient: "Paciente",
   absent: "Sin cita registrada", note: "Nota clínica",
+  arrived: "Ha llegado", undo: "Deshacer", registered: "Llegada registrada",
+  saveFailed: "No se pudo confirmar la llegada. Actualiza la agenda para comprobarla.",
+  changed: "La cita ha cambiado. Actualiza la agenda para verla.",
   arrival: (name, time, preparation) => `${name} llega a las ${time}${preparation ? ": " + preparation : ""}`,
 };
