@@ -1063,7 +1063,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         const attempt = Boolean(SERVICES.plane && config.planeAutolink && person.plane_user_id);
         const session = await store.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
           ...(claims.sid ? { sid: claims.sid } : {}),
-          user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && flow.reauthenticate === true ? { reauthenticatedAt: now() } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
+          user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && claims.reauthenticated_at !== null ? { reauthenticatedAt: claims.reauthenticated_at } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
         res.setHeader("set-cookie", [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
         const next = safeNext(flow.next) ?? "/";
         if (attempt) {

@@ -11,7 +11,7 @@ Off by default: `OIKSYS_BFF_TOKEN_PERSONAL=1` opens it. Off, every route here is
 
 | Rule | Value |
 |---|---|
-| Who creates one | A person of the team, only for themselves, having signed in again within the last 15 minutes. A guest never |
+| Who creates one | A person of the team, only for themselves, having typed their password again within the last 15 minutes (below). A guest never |
 | What it is | `oks_pat_` and 32 random bytes in base64url. It is shown once. OikSys keeps its SHA-256 and its first 12 characters |
 | How long | 8 hours unless another number is asked for, from 1 to 24. It is not renewed |
 | How many | Three active ones per person |
@@ -80,6 +80,12 @@ person_id, actor_id, action, capability, status, at}`, with `action` `create`, `
 
 Creating one answers 403 without a recent sign-in (`/auth/oidc/login?reauth=1`), 409 with three active and 400 if the
 body is not valid. The status says which; the code in the body does not.
+
+**What counts as a recent sign-in** is what the account provider signs, not that somebody came back from it. The portal
+asks for the password again (`prompt=login` and `max_age`) and reads `auth_time` in the ID token: the moment the person
+proved who they are. It counts only if it is later than the start of that same request, with 60 seconds of margin between
+the two clocks. A provider that does not send `auth_time`, or that lets the person through without asking, leaves them
+signed in as always and unable to create a token.
 
 ## On the laptop
 

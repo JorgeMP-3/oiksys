@@ -11,7 +11,8 @@ export const INTERNAL_ORIGIN = INSTALLATION.login;
 export const CLIENT_ID = "oiksys-app";
 export const CALLBACK = INSTALLATION.oidcCallback;
 export const SCOPE = "openid email profile";
-const SKEW = 60, MAX_AGE = 600, JWKS_TTL = 3600_000, JWKS_MIN_REFRESH = 30_000;
+export const SKEW = 60;
+const MAX_AGE = 600, JWKS_TTL = 3600_000, JWKS_MIN_REFRESH = 30_000;
 
 export class OidcError extends Error {
   constructor(status, code = "upstream_unavailable") { super(code); this.status = status; this.code = code; }
@@ -51,7 +52,10 @@ export class OidcClient {
     const target = new URL(this.authorizeEndpoint);
     target.search = new URLSearchParams({ response_type: "code", client_id: this.clientId, redirect_uri: this.redirectUri,
       scope: SCOPE, state, nonce, code_challenge: challenge(verifier), code_challenge_method: "S256" });
-    if (reauthenticate === true) target.searchParams.set("prompt", "login");
+    // Authentik keeps the last sign-in it asked to repeat, and from the second time on `prompt` lets the person
+    // through without the password. `max_age`, in seconds, does not depend on that. It is less than SKEW, so whoever
+    // passes for having just signed in is accepted by finishLogin too.
+    if (reauthenticate === true) { target.searchParams.set("prompt", "login"); target.searchParams.set("max_age", "30"); }
     return target.href;
   }
 
@@ -131,6 +135,8 @@ export class OidcClient {
       // Verified only if the identity provider says so: neither the domain nor the account implies it.
       email_verified: claims.email_verified === true,
       mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
+      // When the person really signed in, in milliseconds. null: the identity provider does not say.
+      authenticated_at: Number.isSafeInteger(claims.auth_time) ? claims.auth_time * 1000 : null,
       name: typeof claims.name === "string" ? claims.name.slice(0, 200) : null };
   }
 }

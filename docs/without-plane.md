@@ -19,7 +19,7 @@ export OIKSYS_INSTALLATION_DIR="$PWD/../my-company"
 
 ## Accounts and database
 
-Provision PostgreSQL for this company alone and an OIDC application with client ID `oiksys-app`. Register the exact redirect URI `https://taller.example/auth/oidc/callback` with your portal origin in place of the example. The default issuer is the login origin followed by `/application/o/oiksys-app/`. The provider must support code flow with PKCE, verified ID tokens and the `mfa` authentication method for administrators. See [the identity contract](contracts/oiksys-identity-v1.md).
+Provision PostgreSQL for this company alone and an OIDC application with client ID `oiksys-app`. Register the exact redirect URI `https://taller.example/auth/oidc/callback` with your portal origin in place of the example. The default issuer is the login origin followed by `/application/o/oiksys-app/`. The provider must support code flow with PKCE, verified ID tokens and the `mfa` authentication method for administrators. See [the identity contract](contracts/oiksys-identity-v1.md). If your team will create [personal tokens](contracts/oiksys-token-personal-v1.md), it must also honour `prompt=login` and `max_age` and put `auth_time` in the ID token.
 
 Supply these environment variables to the server and setup commands. File settings are paths to distinct regular files outside the source tree, readable only by the service account (mode `0600`).
 

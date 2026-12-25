@@ -52,7 +52,7 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
     const record = codes.get(form.get("code")); codes.delete(form.get("code"));
     if (!record || challenge(form.get("code_verifier")) !== record.challenge) return res.writeHead(400).end('{"error":"invalid_grant"}');
     const now = Math.floor(Date.now() / 1000), input = enc({ alg: "RS256", kid: "k1" }) + "."
-      + enc({ iss: ISSUER, aud: "oiksys-app", sub: SUB, iat: now, exp: now + 300, nonce: record.nonce, name: "Persona Sintética", ...claims });
+      + enc({ iss: ISSUER, aud: "oiksys-app", sub: SUB, iat: now, exp: now + 300, nonce: record.nonce, name: "Persona Sintética", auth_time: record.auth_time, ...claims });
     res.end(JSON.stringify({ token_type: "Bearer", id_token: input + "." + sign("RSA-SHA256", Buffer.from(input), keys.privateKey).toString("base64url") }));
   });
   idp.listen(0, "127.0.0.1"); await once(idp, "listening"); t.after(() => close(idp));
@@ -114,12 +114,15 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
   const request = await instance();
   const map = new IdentityMap({ db });
   // What the identity provider would do after signing in: a code bound to the challenge and the nonce of the request.
-  async function login(query = "", { authorize = true } = {}) {
+  // Its own session has been open for an hour, so it only asks for the password if the address says so. `edited`:
+  // whoever is in front of the browser takes that out of the address.
+  async function login(query = "", { authorize = true, edited = false } = {}) {
     const start = await request("/auth/oidc/login" + query);
     assert.equal(start.status, 302);
     const location = new URL(start.headers.get("location")), flow = start.headers.get("set-cookie").split(";")[0];
-    const code = "code-" + randomBytes(8).toString("hex");
-    codes.set(code, { challenge: location.searchParams.get("code_challenge"), nonce: location.searchParams.get("nonce") });
+    const code = "code-" + randomBytes(8).toString("hex"), asked = location.searchParams.get("prompt") === "login" && !edited;
+    codes.set(code, { challenge: location.searchParams.get("code_challenge"), nonce: location.searchParams.get("nonce"),
+      auth_time: Math.floor(Date.now() / 1000) - (asked ? 0 : 3600) });
     const params = authorize ? new URLSearchParams({ code, state: location.searchParams.get("state"), iss: ISSUER })
       : new URLSearchParams({ error: "access_denied", state: location.searchParams.get("state") });
     return { location, flow, params, callback: (cookie = flow) => request("/auth/oidc/callback?" + params, { headers: { cookie } }) };
@@ -158,6 +161,13 @@ test('personal token creation accepts only a fresh explicit OIDC login', async t
   assert.equal((await create(fresh)).status, 201);
   f.hold.offset += 900001;
   assert.equal((await create(fresh)).status, 403);
+  f.hold.offset = 0;
+  // Without the password, the person comes in as always and gets no token.
+  const edited = f.sessionCookie(await (await f.login('?reauth=1', { edited: true })).callback());
+  assert.equal((await f.request('/auth/session', { headers: { cookie: edited } })).status, 200);
+  assert.equal((await create(edited)).status, 403);
+  f.claims.auth_time = undefined;
+  assert.equal((await create(f.sessionCookie(await (await f.login('?reauth=1')).callback()))).status, 403, 'an identity provider that does not say when');
 });
 
 test("Plane sections require a link after authentication and permission checks", async t => {
