@@ -4,11 +4,7 @@
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
 import { listsOf, flat, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
-import { copyOf, perform, needsOf, todoMaker, undoable, undoOf, LEAVES } from "./work-actions.js";
-
-// Each source answers when it can. What arrives in this time is shown at once, so that no row moves under a finger;
-// what takes longer joins the list when it comes, and nobody waits for it.
-const TOGETHER = 900;
+import { copyOf, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o

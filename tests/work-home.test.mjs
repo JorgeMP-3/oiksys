@@ -51,6 +51,21 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Brisa Line 239 €");
     });
 
+    open("on a phone, what opens starts at its beginning, and the list comes back where it was", "agency", "/next/", async ({ page }) => {
+      if (wide) return; // There the list and what it opens are side by side.
+      const height = () => page.evaluate(() => scrollY), low = await page.evaluate(() => { scrollTo(0, 400); return scrollY; });
+      assert.ok(low > 100, `the list is long enough to go down: ${low}`);
+      const key = await page.evaluate(() => document.elementFromPoint(120, innerHeight / 2).closest("[data-key]").dataset.key);
+      for (const back of [() => page.goBack(), () => page.locator("[data-ok-back]").click()]) {
+        await page.locator(`${row(key)} .ok-row-main`).click();
+        await page.waitForSelector("#ok-panel-title");
+        assert.equal(await height(), 0);
+        await back();
+        await page.waitForSelector(".ok-panel", { state: "detached" });
+        assert.equal(await height(), low);
+      }
+    });
+
     open("approving asks first, and then the piece leaves", "agency", "/next/", async ({ page, writes, focused }) => {
       await page.locator(`${row(PIECE)} .ok-row-do`).getByRole("button", { name: "Revisar" }).click();
       await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();

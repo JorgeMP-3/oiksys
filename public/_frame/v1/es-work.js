@@ -79,7 +79,7 @@ export default {
     did: { create: "Cliente creado", rename: "Nombre cambiado", archive: "Archivado", recover: "Recuperado", notRecovered: "Sigue archivado", todo: "Pendiente guardado", link: "Enlace copiado", notCopied: "No se ha podido copiar. El enlace es", unsure: "Sin confirmar" },
   },
   todo: {
-    new: "Nuevo pendiente", edit: "Editar pendiente", keep: "Guardar", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: "Ninguno", save: "Guardar pendiente",
+    new: "Nuevo pendiente", edit: "Editar pendiente", keep: "Guardar", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", undated: "Sin fecha", who: "Quién lo hace", none: "Ninguno", save: "Guardar pendiente",
     missing: "Escribe qué hay que hacer.", unable: (name) => `${name} no puede ver este cliente. Elige a otra persona o quita el cliente.`,
     chosen: { who: "Quien elegiste", client: "El cliente que elegiste" },
     unread: { who: "No se ha podido leer a quién se lo puedes dar. No se ha guardado: prueba otra vez.", client: "No se han podido leer tus clientes. No se ha guardado: prueba otra vez." },

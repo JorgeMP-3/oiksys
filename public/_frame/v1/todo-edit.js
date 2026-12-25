@@ -3,7 +3,7 @@
 import { html, nothing } from "./lib/lit-html.js";
 import T from "./es-work.js";
 import { problemText } from "./work-actions.js";
-import { ask, askEnd, button, problemLine } from "./work-controls.js";
+import { ask, askEnd, button, dayField, problemLine } from "./work-controls.js";
 
 /**
  * @param {object} row  the to-do (home-model.js → todoRows)
@@ -39,7 +39,7 @@ export function editTodo(row, { people, clients, save }) {
       <label><span>${w.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" .value=${form.title} @input=${change("title")} aria-invalid=${problem === w.missing ? "true" : nothing} aria-describedby=${wrong ? "ok-edit-problem" : nothing}></label>
       <label><span>${w.client}</span>${choose("client", w.none, places)}</label>
       <div class="ok-fill-pair">
-        <label><span>${w.due}</span><input type="date" .value=${form.due} @change=${change("due")}></label>
+        <label><span>${w.due}</span>${dayField(form.due, change("due"))}</label>
         <label><span>${w.who}</span>${choose("person", T.home.nobody, all.filter((one) => sees(one) || one.id === form.person), Boolean(unable()))}</label>
       </div>
       ${wrong ? problemLine(wrong, nothing, "ok-edit-problem") : nothing}

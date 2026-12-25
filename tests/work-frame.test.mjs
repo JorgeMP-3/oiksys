@@ -132,7 +132,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await Promise.all([page.waitForResponse((one) => one.request().resourceType() === "fetch" && new URL(one.url()).pathname === "/next/"), back()]);
       await page.waitForTimeout(300);
       assert.equal(loads.length, 0, "nothing has changed");
-      const less = (text) => text.replace(/<li>(?:(?!<\/li>).)*Clientes(?:(?!<\/li>).)*<\/li>/gs, "").replace('"later"', '"later","x"');
+      const less = (text) => text.replace(/<li>(?:(?!<\/li>).)*Clientes(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",');
       await page.route((url) => url.pathname === "/next/", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: less(await answer.text()) }); });
       await Promise.all([page.waitForEvent("load"), back()]);
       assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 0);

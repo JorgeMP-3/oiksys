@@ -10,7 +10,7 @@ import PAGES from "./pages.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { editTodo } from "./todo-edit.js";
 import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, dayField, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, onNarrow, plain, problemLine, heights, settling, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, NEW = "new-todo";
 const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
@@ -24,7 +24,7 @@ const missingName = (id) => (id === "signals" ? t.missingNames.ads : t.missingNa
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string }[] }} o
  */
 export function mountHome(place, { home, data, read, notes = [] }) {
-  const left = settling(place);
+  const left = settling(place), at = heights();
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
   const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
@@ -197,7 +197,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
         <label><span>${w.title}</span><input type="text" maxlength="200" enterkeyhint="done" .value=${form.title} @input=${change("title")} aria-invalid=${ui.problem === w.missing ? "true" : nothing} aria-describedby=${ui.problem ? "ok-new-problem" : nothing}></label>
         <label><span>${w.client}</span>${choose("client_id", w.none, ui.clients ?? [], missing.client, away.client && w.chosen.client)}</label>
         <div class="ok-fill-pair">
-          <label><span>${w.due}</span><input type="date" .value=${form.due} @change=${change("due")}></label>
+          <label><span>${w.due}</span>${dayField(form.due, change("due"))}</label>
           <label><span>${w.who}</span>${choose("assignee_id", t.nobody, people, unable || missing.who, away.who && w.chosen.who)}</label>
         </div>
         ${wrong ? problemLine(wrong, nothing, "ok-new-problem") : nothing}
@@ -213,6 +213,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     const state = home.state(), { view, form, focus, done } = state, lists = home.lists(), found = state.open ? home.find(state.open) : null;
     const row = found && { ...found, ...[...flat(lists, "mine"), ...lists.later].find((one) => one.key === found.key) };
     const open = form ? NEW : row ? row.key : null, opened = open !== seen.open;
+    if (opened && !seen.open) at.keep();
     if (opened) Object.assign(ui, { writing: Boolean(row && home.draftOf(row.key)), client: "", saving: false, problem: "" });
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
@@ -221,11 +222,14 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     </div>`, place);
     const rows = flat(lists, view).length;
     // Another view is another list: nothing comes up under the finger there.
-    if (view !== seen.view) left(false); else if (rows < seen.rows) left();
-    Object.assign(seen, { rows, view });
+    // What a slow source brings pushes the rows, as when one leaves: a finger on its way reaches what it did not aim at.
+    const waits = Object.values(state.sources).some(({ kind }) => kind === "loading");
+    if (view !== seen.view) left(false); else if (rows < seen.rows || (seen.waits && seen.rows && rows > seen.rows)) left();
+    Object.assign(seen, { rows, view, waits });
     // The focus: to what has just opened; after an action, to the next row, or to the title when none is left.
+    if (opened) open ? at.opened() : at.closed();
     if (opened && open) place.querySelector(form ? ".ok-fill input" : ".ok-panel-title")?.focus({ preventScroll: true });
-    if (focus !== seen.focus && focus && !state.open && !form) focusRow(focus.key);
+    if (focus !== seen.focus && focus && !state.open && !form) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus });
     // Who there is to assign to and which clients there are, once the rows are in sight: only the buttons need them.
     if (!state.together || seen.together) return;

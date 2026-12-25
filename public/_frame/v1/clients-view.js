@@ -9,10 +9,10 @@ import { count, delta, money } from "../../inicio-anuncios.js";
 import { CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
 import { addressOf } from "./home-model.js";
 import PAGES from "./pages.js";
-import { needsOf, problemText } from "./work-actions.js";
+import { needsOf, problemText, TOGETHER } from "./work-actions.js";
 import { namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { editTodo } from "./todo-edit.js";
-import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, kept, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, kept, loading, menu, onNarrow, plain, problemLine, heights, settling, walk } from "./work-controls.js";
 
 const t = T.clients, a = T.actions;
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -74,7 +74,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  */
 export function mountClients(place, { clients, blocks, data, costs, manages }) {
   // What is only of this screen: the to-do being written for the open client, and the question that is open.
-  const ui = { text: "", problem: null }, seen = { open: null, focus: null, problem: null, rows: 0 }, left = settling(place), me = data.person?.id;
+  const ui = { text: "", problem: null }, seen = { open: null, focus: null, problem: null, rows: 0 }, left = settling(place), at = heights(), me = data.person?.id;
   let question = null;
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
 
@@ -157,13 +157,20 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     </form>
     ${ui.problem ? problemLine(problemText(ui.problem)) : nothing}`;
   }
+  /** Whether a block can say anything of this client: some need it to be in Plane. */
+  const fits = ({ id }, one) => (!one.directoryOnly || id === "todos" || id.startsWith("tool:")) && (one.plane || !["studio", "plan", "webs"].includes(id));
+  /** The blocks come out together, so that none pushes another: the ones that take longer than `TOGETHER` hold their place. */
+  function together(one) {
+    ui.whole ||= !blocks.some((block) => !block.id.startsWith("tool:") && fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
+    return ui.whole ? html`<div class="ok-blocks">${repeat(blocks, (block) => block.id, (block) => blockOf(block, one))}</div>` : loading();
+  }
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one) {
     const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:");
     // A 401 that arrives here is of that module alone: `read` (work-frame.js) has seen that the session is open.
     const kind = answer?.kind === "ended" ? "down" : answer?.kind ?? "loading";
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
-    if (["omit", "link"].includes(kind) || (one.directoryOnly && id !== "todos" && !tool) || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
+    if (["omit", "link"].includes(kind) || !fits(block, one)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
     const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient)}`
@@ -187,7 +194,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
         ${closeButton(close)}
       </header>
       ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>` : nothing}
-      <div class="ok-blocks">${repeat(blocks, (block) => block.id, (block) => blockOf(block, one))}</div>
+      ${together(one)}
       ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? quiet(data.notes?.includes("connect_plane") ? t.link : t.noPlane) : nothing}
     </article>`;
   }
@@ -217,7 +224,12 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind === "ready", open = one && side ? one.id : null, opened = open !== seen.open;
-    if (opened) Object.assign(ui, { text: open ? clients.draftOf() : "", problem: null });
+    if (opened && !seen.open) at.keep();
+    if (opened) {
+      Object.assign(ui, { text: open ? clients.draftOf() : "", problem: null, whole: false });
+      clearTimeout(ui.limit);
+      if (open) ui.limit = setTimeout(() => { if (!ui.whole) { ui.whole = true; draw(); } }, TOGETHER);
+    }
     if (!state.form && question) { question.close(); question = null; }
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
@@ -228,8 +240,9 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     if (opened) left(false); else if (rows < seen.rows) left();
     seen.rows = rows;
     // The focus: to the client that has just opened, and back to its row when it closes.
+    if (opened) open ? at.opened() : at.closed();
     if (opened && open) place.querySelector("#ok-client-title")?.focus({ preventScroll: true });
-    if (focus !== seen.focus && focus && !chosen.id) focusRow(focus.key);
+    if (focus !== seen.focus && focus && !chosen.id) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus });
     askWhatIsAsked(one);
   }
