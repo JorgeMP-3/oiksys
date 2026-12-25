@@ -47,3 +47,17 @@ test("translated files match, but changed SQL blocks pending migrations and leav
   assert.deepEqual(await history(db), original);
   assert.equal((await db.query("SELECT to_regclass('pending') AS pending"))[0].pending, null);
 });
+
+test("repeat migration can finish while a backup holds a read lock", {
+  skip: process.env.OIKSYS_TEST_PG_URL ? false : "Needs two PostgreSQL connections",
+}, async t => {
+  const db = await testDb(t);
+  await db.tx(async reader => {
+    assert.equal(await schemaVersion(reader), REQUIRED_SCHEMA);
+    await db.tx(async writer => {
+      await writer.query("SET LOCAL lock_timeout = '1s'");
+      assert.deepEqual(await migrate(writer), []);
+    });
+    assert.equal(await schemaVersion(reader), REQUIRED_SCHEMA);
+  });
+});
