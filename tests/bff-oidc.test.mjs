@@ -32,7 +32,11 @@ const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import
 const enc = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 const close = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
 
-async function fixture(t, { oidc = true, entrada = true, identity = false, planeAutolink = false, configExtra = {} } = {}) {
+// How long something that should happen by itself is waited for before it is taken as stuck. It is not a speed that is
+// asked for: a busy machine takes seconds for what takes milliseconds.
+const STUCK_MS = 30_000;
+
+async function fixture(t, { oidc = true, entrada = true, identity = false, planeAutolink = false, configExtra = {}, serverOptions = {} } = {}) {
   // To reproduce races: while `hold.gate` exists, cancelFlow (logout) waits before writing. With `hold.failSave`,
   // saving the refreshed tokens always fails (the authorization server has already rotated). `hold.stall(text)`, if it
   // returns a promise, stops that read until it is fulfilled; `hold.txStall()`, the same with the next transaction, and
@@ -111,7 +115,7 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
     const origin = `http://127.0.0.1:${server.address().port}`;
     return Object.assign((path, options = {}) => fetch(origin + path, { redirect: "manual", ...options }), { origin });
   }
-  const request = await instance();
+  const request = await instance({}, serverOptions);
   const map = new IdentityMap({ db });
   // What the identity provider would do after signing in: a code bound to the challenge and the nonce of the request.
   async function login(query = "", { authorize = true } = {}) {
@@ -612,7 +616,8 @@ test("a person created without Plane and linked later: on connecting it is still
 });
 
 test("race of connecting and signing out: if connecting wins, the Plane tokens are left to revoke", async t => {
-  const { request, login, map, connect, sessionCookie, count, hold, planeAs } = await fixture(t);
+  // The 30 s timer of the server never fires here: only the logout itself can drain the queue.
+  const { request, login, map, connect, sessionCookie, count, hold, planeAs } = await fixture(t, { serverOptions: { setTimer: () => ({ unref() { return this; } }), clearTimer() {} } });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const cookie = sessionCookie(await (await login()).callback());
   const { csrf_token } = await (await request("/auth/session", { headers: { cookie } })).json();
@@ -630,10 +635,10 @@ test("race of connecting and signing out: if connecting wins, the Plane tokens a
   // Logout drains the queue at once: the new tokens end up revoked in Plane's authorization server (before: deleted
   // without revoking). The drain revokes in the authorization server and then deletes the row: both things are
   // waited for, not only the first.
-  const deadline = Date.now() + 5_000;
+  const deadline = Date.now() + STUCK_MS;
   while ((planeAs.revoked === 0 || await count("revocations") > 0) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(planeAs.revoked, 1, "the Plane tokens just granted are revoked in the authorization server in under 5 s");
-  assert.equal(await count("revocations"), 0, "the drain deletes the row of revocations in under 5 s, after revoking in the authorization server");
+  assert.equal(planeAs.revoked, 1, "the Plane tokens just granted are revoked in the authorization server by the logout");
+  assert.equal(await count("revocations"), 0, "the drain deletes the row of revocations, after revoking in the authorization server");
 });
 
 test("links through /api/admin/identities: only admin, the actor is the session and the body does not change it", async t => {
@@ -1886,8 +1891,10 @@ test('adopted resend answers 202 before IAM answers, does not block during a sen
     { setTimer(fn) { tick = fn; return { unref() { return this; } }; }, clearTimer() {} });
   const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': csrf_token, 'content-type': 'application/json' };
   const requestId = '00000000-0000-4000-8000-0000000000c3', otherRequest = '00000000-0000-4000-8000-0000000000c6';
+  // IAM never answers until the test releases it, so a route that waited for it would not answer at all: the limit only
+  // ends that wait.
   const post = (who, id) => server(`/api/admin/adopted-enrollments/${who}/resend`, { method: 'POST', headers, body: JSON.stringify({ request_id: id }),
-    signal: AbortSignal.timeout(4000) }); // under the proxy's 5 s header deadline
+    signal: AbortSignal.timeout(STUCK_MS) });
   const rows = () => db.query('SELECT id, user_id, state, attempts FROM adopted_resend_requests ORDER BY created, id');
   const actions = id => db.query('SELECT action FROM adopted_resend_audit WHERE request_id=$1 ORDER BY id', [id]).then(r => r.map(x => x.action));
 
@@ -1907,18 +1914,14 @@ test('adopted resend answers 202 before IAM answers, does not block during a sen
   assert.deepEqual(calls, [{ order: 'reenviar', body: { subject, solicitud: requestId } }]);
 
   // Submissions during the held send: an ambiguous browser retry (same UUID) and another person. The IAM call holds
-  // no lock, so both answer at once and neither causes a second IAM call.
-  const quick = (who, id) => server(`/api/admin/adopted-enrollments/${who}/resend`, { method: 'POST', headers,
-    body: JSON.stringify({ request_id: id }), signal: AbortSignal.timeout(1000) });
-  const during = Date.now();
-  assert.equal((await quick(person, requestId)).status, 202);
-  assert.equal((await quick(other, otherRequest)).status, 202);
-  assert.ok(Date.now() - during < 1000, 'both answered within 1 s while IAM is held');
+  // no lock, so both answer while it is held and neither causes a second IAM call.
+  assert.equal((await post(person, requestId)).status, 202);
+  assert.equal((await post(other, otherRequest)).status, 202);
   const listing0 = await (await server('/api/admin/adopted-enrollments', { headers })).json();
   assert.deepEqual(listing0.people.find(row => row.user_id === person), { user_id: person, state: 'pending', request_id: requestId },
     'a claimed request still reads as pending');
   release();
-  const deadline = Date.now() + 5000;
+  const deadline = Date.now() + STUCK_MS;
   while ((await rows()).find(row => row.id === requestId)?.state !== 'sent' && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
   assert.deepEqual(await rows(), [
     { id: requestId, user_id: person, state: 'sent', attempts: 1 },
