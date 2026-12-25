@@ -5,198 +5,320 @@ import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { suite, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { openBudget } from "../deploy/example/requests-agents/budget.mjs";
 import { check } from "../deploy/example/requests-agents/check.mjs";
+import { openDesk } from "../deploy/example/requests-agents/desk.mjs";
 import { openDoor, send } from "../deploy/example/requests-agents/door.mjs";
 import { startStandIn } from "../deploy/example/requests-agents/stand-in.mjs";
-import { CHANGE, CLIENT, SEED } from "../deploy/example/requests-agents/texts.mjs";
+import { ANSWERS, AREAS, ASKS, CHANGE, CLIENT, OTHER, SEED } from "../deploy/example/requests-agents/texts.mjs";
+import { command, stub } from "../test-support/requests-agents.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-const NORTH = SEED.clients.find(client => client.id !== CLIENT).id;
-const QUESTION = { action: "ask", client_id: CLIENT, to: "paid", kind: "question", subject: "¿Sigue vigente?", text: "Antes de publicar.", previous_id: CHANGE.id };
+// The case is the one in the file of the company, whatever it is today.
+const [{ text: CURRENT }, { text: OTHERS }] = SEED.guides, BUDGET = SEED.closed.find(one => one.client_id === OTHER);
+const QUESTION = { action: "ask", client_id: CLIENT, to: ANSWERS, kind: "question", subject: "¿Sigue vigente?", text: "Antes de publicar.", previous_id: CHANGE.id };
 
-async function open(t, { limit = 20, clock = { now: Date.UTC(2026, 11, 25, 9) } } = {}) {
-  const server = await startStandIn({ now: () => clock.now }), door = await openDoor({ server: server.address, limit, now: () => clock.now });
+async function open(t, { limit = 20, waiting = false, clock = { now: Date.UTC(2026, 11, 25, 9) }, ...options } = {}) {
+  const now = () => clock.now, server = await startStandIn({ now, waiting }), door = await openDoor({ server: server.address, limit, now, ...options });
   t.after(async () => { await door.close(); await server.close(); });
-  const { video, paid } = server.agents, call = (credential, command, path) => send(door.address, credential, command, path);
-  const ask = async (extra = {}) => (await call(video, { ...QUESTION, ...extra })).data.item.id;
+  const asks = server.agents[ASKS], answers = server.agents[ANSWERS], call = (credential, command, path) => send(door.address, credential, command, path);
+  const ask = async (extra = {}) => (await call(asks, { ...QUESTION, ...extra })).data.item.id;
   const mcp = async (credential, method, params) => {
     const answer = await fetch(`${door.address}/mcp`, { method: "POST", headers: { authorization: `Bearer ${credential}`, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
     return { status: answer.status, ...await answer.json() };
   };
-  return { server, door, video, paid, call, ask, mcp, clock };
+  /** What the program that watches does: what is next, and how it ended. */
+  const next = (credential, instance = "one") => call(credential, { next: true, program: "Claude", instance }, "turns");
+  const end = (credential, ended = "well") => call(credential, { ended, answer: "Hecho." }, "turns");
+  const thread = id => server.threads().find(row => row.id === id);
+  return { server, door, asks, answers, call, ask, mcp, next, end, thread, clock };
 }
 
 // Side by side: most of the time goes in waiting. Five at once, about 200 MB for each real program.
 suite("the agents of Peticiones", { concurrency: 5 }, () => {
   test("the door offers the five actions, to whoever has a credential, and nothing else", async t => {
-    const { door, video, mcp } = await open(t);
-    const { result: { tools } } = await mcp(video, "tools/list");
+    const { door, asks, mcp } = await open(t);
+    const { result: { tools } } = await mcp(asks, "tools/list");
     assert.deepEqual(tools.map(tool => tool.name).sort(), ["answer", "ask", "close", "pending", "search"]);
-    assert.ok((await mcp(video, "tools/call", { name: "approve", arguments: { id: "x" } })).error);
+    assert.ok((await mcp(asks, "tools/call", { name: "approve", arguments: { id: "x" } })).error);
     // The name of the tool decides, not an argument with the same name.
-    const sneaky = await mcp(video, "tools/call", { name: "search", arguments: { action: "close", id: CHANGE.id } });
+    const sneaky = await mcp(asks, "tools/call", { name: "search", arguments: { action: "close", id: CHANGE.id } });
     assert.equal(JSON.parse(sneaky.result.content[0].text).item.state, "closed");
     assert.equal((await mcp("invented", "tools/call", { name: "pending" })).result.isError, true);
     assert.equal((await fetch(`${door.address}/mcp`, { method: "POST", body: "{}" })).status, 401);
-    for (const path of ["/", "/api/requests/v1/person", "/api/requests/v1/board", "/__entrar"]) assert.equal((await fetch(door.address + path, { headers: { authorization: `Bearer ${video}` } })).status, 404, path);
+    for (const path of ["/", "/api/requests/v1/person", "/api/requests/v1/board", "/__entrar"]) assert.equal((await fetch(door.address + path, { headers: { authorization: `Bearer ${asks}` } })).status, 404, path);
   });
 
   test("what the agents read says when an answer was confirmed, and not that it is an example", async t => {
-    const { video, mcp } = await open(t), { items: [saved] } = JSON.parse((await mcp(video, "tools/call", { name: "search", arguments: { q: "Brisa" } })).result.content[0].text);
+    const { asks, mcp } = await open(t), { items: [saved] } = JSON.parse((await mcp(asks, "tools/call", { name: "search", arguments: { q: CHANGE.subject } })).result.content[0].text);
     assert.ok(!("sample" in saved));
     assert.deepEqual([saved.answer.text, saved.answer.last_confirmed_at, saved.answer.holds_today], [CHANGE.previous, saved.answer.created_at, null]);
   });
 
   test("an agent with two clients receives, in each turn, the request it was woken for and the sheets of its client", async t => {
-    const { paid, call, ask } = await open(t), id = await ask(), everything = (await call(paid, { action: "pending" })).data;
-    // Outside a turn both arrive together, each with its own fee.
-    assert.deepEqual([everything.items.map(row => row.client_id).sort(), everything.guides.length], [[CLIENT, NORTH], 2]);
-    for (const [request, client, fee, others] of [[id, CLIENT, "225 €", "99 €"], ["north-fee", NORTH, "99 €", "225 €"]]) {
-      const { credential } = (await call(paid, { id: request }, "turns")).data.turn;
-      const all = await Promise.all([{ action: "pending" }, { action: "search" }, { action: "search", q: "cuota" }, { action: "search", id: request }].map(async command => (await call(credential, command)).data));
-      assert.deepEqual([all[0].items.map(row => row.id), all[0].guides.map(guide => guide.client_id)], [[request], [client]]);
+    const { answers, call, ask, next, end } = await open(t, { waiting: true });
+    await ask();
+    // Outside a turn both arrive together, each with its own figure.
+    const everything = (await call(answers, { action: "pending" })).data;
+    assert.deepEqual([everything.items.map(row => row.client_id).sort(), everything.guides.length], [[CLIENT, OTHER].sort(), 2]);
+    const seen = [];
+    for (let i = 0; i < 2; i++) {
+      const { id, credential } = (await next(answers)).data.turn, { client_id: client } = everything.items.find(row => row.id === id);
+      const [mine, others] = client === CLIENT ? [CURRENT, OTHERS] : [OTHERS, CURRENT];
+      const all = await Promise.all([{ action: "pending" }, { action: "search" }, { action: "search", q: "a" }, { action: "search", id }].map(async command => (await call(credential, command)).data));
+      assert.deepEqual([all[0].items.map(row => row.id), all[0].guides.map(guide => guide.client_id)], [[id], [client]]);
       const read = JSON.stringify(all);
-      assert.ok(read.includes(fee) && !read.includes(others) && !read.includes(client === NORTH ? CLIENT : NORTH), read);
-      const other = request === id ? "north-fee" : id;
-      assert.deepEqual([(await call(credential, { action: "search", id: other })).status, (await call(credential, { action: "answer", id: other, text: fee, source: "x" })).status], [404, 403]);
+      assert.ok(read.includes(mine) && !read.includes(others) && !read.includes(client === CLIENT ? OTHER : CLIENT), read);
+      const other = everything.items.find(row => row.id !== id).id;
+      assert.deepEqual([(await call(credential, { action: "search", id: other })).status, (await call(credential, { action: "answer", id: other, text: "x", source: "x" })).status], [404, 403]);
+      seen.push(client);
+      await end(credential);
     }
+    assert.deepEqual(seen.sort(), [CLIENT, OTHER].sort());
   });
 
-  test("a turn reaches one request and its client, and stops after five minutes", async t => {
-    const { paid, call, ask, clock } = await open(t), id = await ask(), other = await ask();
-    // With its own credential, the agent of Paid media reads the two clients of its area. In a turn, only one.
-    assert.equal((await call(paid, { action: "search", q: "Presupuesto" })).data.items.length, 1);
-    const { data } = await call(paid, { id }, "turns"), { credential } = data.turn, inTurn = command => call(credential, command);
-    for (const command of [{ action: "search" }, { action: "search", client_id: NORTH }, { action: "search", q: "1.800" }]) {
-      const seen = (await inTurn(command)).data;
-      assert.ok(!JSON.stringify(seen).includes("1.800") && !JSON.stringify(seen).includes(NORTH), JSON.stringify(command));
+  test("a turn reaches one request and its client, and stops after five minutes or when it ends", async t => {
+    const { answers, call, ask, next, end, clock } = await open(t), id = await ask(), other = await ask(), secret = BUDGET.answer.text;
+    // With its own credential, the agent that answers reads the two clients of its area. In a turn, only one.
+    assert.equal((await call(answers, { action: "search", q: BUDGET.subject })).data.items.length, 1);
+    const { data: { turn: { credential, id: woken } } } = await next(answers), inTurn = command => call(credential, command);
+    assert.equal(woken, id);
+    for (const command of [{ action: "search" }, { action: "search", client_id: OTHER }, { action: "search", q: secret }]) {
+      const seen = JSON.stringify((await inTurn(command)).data);
+      assert.ok(!seen.includes(secret) && !seen.includes(OTHER), JSON.stringify(command));
     }
-    assert.equal((await inTurn({ action: "search", id: "north-budget" })).status, 404);
-    assert.equal((await inTurn({ ...QUESTION, to: "video", client_id: NORTH })).status, 404);
+    assert.equal((await inTurn({ action: "search", id: BUDGET.id })).status, 404);
+    assert.equal((await inTurn({ ...QUESTION, to: ASKS, client_id: OTHER })).status, 404);
     assert.deepEqual((await inTurn({ action: "pending" })).data.items.map(row => row.id), [id]);
     assert.equal((await inTurn({ action: "answer", id: other, text: "x", source: "y" })).status, 403);
-    assert.equal((await call(credential, { id: other }, "turns")).status, 403);
-    assert.equal((await inTurn({ action: "answer", id, text: "225", source: "Ficha, revisión 2" })).status, 200);
-    clock.now += 5 * 60_000 + 1;
+    assert.equal((await call(credential, { next: true }, "turns")).status, 400);
+    assert.equal((await inTurn({ action: "answer", id, text: CURRENT, source: CHANGE.source })).status, 200);
+    assert.equal((await end(credential)).status, 200);
     assert.equal((await inTurn({ action: "pending" })).status, 401);
+    const late = (await next(answers)).data.turn;
+    clock.now += 5 * 60_000 + 1;
+    assert.deepEqual([(await call(late.credential, { action: "pending" })).status, (await end(late.credential)).status], [401, 401]);
   });
 
-  test("the door counts the starts of each area, whoever asks, until the day ends in Madrid", async t => {
-    const { video, paid, call, ask, clock } = await open(t, { limit: 2 }), ids = [await ask(), await ask(), await ask()];
-    for (const [i, id] of ids.slice(0, 2).entries()) assert.equal((await call(paid, { id }, "turns")).data.quota.remaining, 1 - i);
-    const refused = await call(paid, { id: ids[2] }, "turns");
-    assert.deepEqual([refused.status, refused.data.error.code], [429, "daily_limit"]);
-    // It is not lost: it goes on waiting. And another area cannot take a request that does not wait for it.
-    assert.ok((await call(paid, { action: "pending" })).data.items.some(row => row.id === ids[2]));
-    assert.equal((await call(video, { id: ids[2] }, "turns")).status, 404);
+  test("the starts of the day are counted for each area, whoever asks, until it ends in Madrid", async t => {
+    const { asks, answers, call, ask, next, end, clock } = await open(t, { limit: 2 }), ids = [await ask(), await ask(), await ask()];
+    for (const left of [1, 0]) { const { turn, quota } = (await next(answers)).data; assert.equal(quota.starts.remaining, left); await end(turn.credential); }
+    const refused = await next(answers, "another one");
+    assert.deepEqual([refused.status, refused.data.error.code, refused.data.why, refused.data.id], [429, "daily_limit", "starts", ids[2]]);
+    // It is not lost: it goes on waiting. And nothing waits for the other area.
+    assert.ok((await call(answers, { action: "pending" })).data.items.some(row => row.id === ids[2]));
+    assert.deepEqual((await next(asks)).data, { turn: null });
     clock.now = Date.UTC(2026, 11, 25, 22, 59);
-    assert.equal((await call(paid, { id: ids[2] }, "turns")).status, 429);
+    assert.equal((await next(answers)).status, 429);
     clock.now = Date.UTC(2026, 11, 25, 23, 1);
-    assert.equal((await call(paid, { id: ids[2] }, "turns")).status, 200);
+    assert.equal((await next(answers)).data.turn.id, ids[2]);
   });
 
-  // agent.mjs with a program that is not Claude but answers as it does, to try what wakes it. `body` is its script.
+  test("nobody is started who could not write: neither with the server's limit used up nor with the last one kept for another", async t => {
+    const { answers, call, ask, next } = await open(t), back = { ...QUESTION, to: ASKS, previous_id: undefined };
+    await ask();
+    for (let i = 0; i < 20; i++) assert.equal((await call(answers, back)).status, 200);
+    assert.equal((await call(answers, back)).status, 429);
+    const refused = await next(answers);
+    assert.deepEqual([refused.status, refused.data.why, refused.data.quota.starts.remaining], [429, "writes", 20]);
+  });
+
+  test("one budget for two scenes: what one uses, the other does not have, and a turn that started can always answer", async t => {
+    const budget = openBudget({ writes: 3, starts: 3, now: () => Date.UTC(2026, 11, 25, 9) }), one = await open(t, { budget }), two = await open(t, { budget }), answer = id => ({ action: "answer", id, text: "x", source: "y" });
+    const first = await one.ask(), second = await two.ask();
+    const a = (await one.next(one.answers)).data.turn, b = (await two.next(two.answers)).data.turn;
+    // Three writes: one is kept for each of the two turns, and one is left for anybody.
+    assert.equal((await two.call(two.answers, { ...QUESTION, to: ASKS, previous_id: undefined })).status, 200);
+    assert.equal((await one.call(one.answers, { ...QUESTION, to: ASKS, previous_id: undefined })).status, 429);
+    // What the server refuses is given back, and the turn can still answer.
+    assert.equal((await one.call(a.credential, { ...answer(first), source: "" })).status, 400);
+    assert.deepEqual([(await one.call(a.credential, answer(first))).status, (await two.call(b.credential, answer(second))).status], [200, 200]);
+    assert.deepEqual([budget.look(ANSWERS).writes.remaining, budget.look(ANSWERS).starts.remaining], [0, 1]);
+    await one.end(a.credential);
+    await one.ask();
+    assert.equal((await one.next(one.answers)).data.why, "writes");
+  });
+
+  test("the same request does not start anybody again, whoever watches: once if it ended well, twice if it broke", async t => {
+    const { answers, ask, next, end, call, thread, server } = await open(t), id = await ask();
+    const { turn } = (await next(answers, "before")).data;
+    await end(turn.credential, "stopped");
+    const again = (await next(answers, "after being started again")).data.turn;
+    assert.equal(again.id, id);
+    // While it works, a second program with the same credential finds nothing to do.
+    assert.deepEqual((await next(answers, "a second one")).data, { turn: null });
+    assert.deepEqual((await end(again.credential, "failed")).data, { again: false });
+    assert.deepEqual((await next(answers, "a third one")).data, { turn: null });
+    // Something changes in it: a person answers, and the answer is given back.
+    server.person({ action: "answer", id, text: CURRENT, source: CHANGE.source, replaces: CHANGE.id });
+    assert.equal((await call(server.agents[ASKS], { action: "answer", id, feedback: "Falta algo." })).status, 200);
+    const third = (await next(answers)).data.turn;
+    assert.deepEqual([third.id, thread(id).rounds.length], [id, 1]);
+    await end(third.credential);
+    assert.deepEqual((await next(answers)).data, { turn: null });
+  });
+
+  test("a turn whose agent goes silent is over in fifteen seconds, and what it kept is free again", async t => {
+    const { answers, call, ask, next, clock } = await open(t);
+    await ask();
+    const { credential } = (await next(answers, "gone")).data.turn;
+    clock.now += 14_000;
+    assert.equal((await call(credential, { alive: true }, "turns")).status, 200);
+    clock.now += 14_000;
+    assert.deepEqual((await next(answers, "new")).data, { turn: null });
+    clock.now += 2_000;
+    assert.notEqual((await next(answers, "new")).data.turn, null);
+    assert.equal((await call(credential, { action: "pending" })).status, 401);
+  });
+
+  test("the page shows a turn only while its person may read every client it read about, and nothing waits for an agent that has gone", async t => {
+    const clock = { now: Date.UTC(2026, 11, 25, 9) }, now = () => clock.now, budget = openBudget({ now }), desk = openDesk({ budget, now });
+    const { asks, mcp, next, end } = await open(t, { clock, budget, desk }), page = (clients, command) => desk.page({ area: ASKS, clients, command });
+    await next(asks);
+    const { turn } = await page([CLIENT], { text: "¿Qué hay?" });
+    const { credential, text } = (await next(asks)).data.turn;
+    assert.equal(text, "¿Qué hay?");
+    await mcp(credential, "tools/call", { name: "pending" });
+    // Until now it has read nothing of anybody.
+    assert.equal((await page([])).turns.length, 1);
+    await mcp(credential, "tools/call", { name: "search", arguments: { q: CHANGE.subject } });
+    await end(credential);
+    const [shown] = (await page([CLIENT])).turns;
+    assert.deepEqual([shown.id, shown.state, shown.answer, shown.steps.map(step => [step.action, step.count])], [turn.id, "done", "Hecho.", [["pending", 0], ["search", 1]]]);
+    assert.deepEqual((await page([])).turns, []);
+    const again = (await page([CLIENT], { text: "¿Y ahora?" })).turn;
+    clock.now += 16_000;
+    const later = await page([CLIENT]);
+    assert.deepEqual([later.agent.state, later.turns[0].id, later.turns[0].state, later.turns[0].code], ["off", again.id, "failed", "stopped"]);
+    assert.equal(later.agent.name, AREAS[ASKS].agent);
+  });
+
+  // agent.mjs, the program that watches, with one that is not Claude but answers as it does.
   const INIT = tools => `echo '{"type":"system","subtype":"init","model":"stub","tools":[${tools.map(tool => `"${tool}"`)}]}'`;
   const RESULT = `echo '{"type":"result","result":"done","is_error":false,"usage":{}}'`;
-  const ANSWER = `
-  prompt=$(cat); id=$(printf %s "$prompt" | sed -n 's/.*petición \\([a-z0-9-]*\\) espera.*/\\1/p')
-  for a; do case $a in *mcpServers*) door=$(printf %s "$a" | sed 's/.*"url":"\\([^"]*\\)".*/\\1/');; esac; done
-  curl -s -H "Authorization: Bearer $OIKSYS_AGENT_CREDENTIAL" -H 'content-type: application/json' "$door" -o /dev/null \\
-    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"answer","arguments":{"id":"'$id'","text":"225","source":"Ficha"}}}'
-  ${INIT(["mcp__oiksys__answer"])}
-  ${RESULT}`;
-  async function wake(t, { door, paid }, body) {
-    const dir = await tempDir(t, "requests-agents-"), bin = join(dir, "bin"), own = join(dir, "own");
-    await mkdir(bin); await mkdir(own);
-    await writeFile(join(bin, "claude"), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    const child = spawn(process.execPath, [fileURLToPath(new URL("../deploy/example/requests-agents/agent.mjs", import.meta.url)), "--json", "--as", "paid", "--program", "claude"],
-      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: own, OIKSYS_SERVER: door.address, OIKSYS_AGENT: paid }, stdio: ["pipe", "pipe", "inherit"] });
-    t.after(async () => { child.kill(); if (child.exitCode === null) await once(child, "exit"); });
-    const events = [];
-    createInterface({ input: child.stdout }).on("line", line => events.push(JSON.parse(line)));
-    const kinds = kind => events.filter(event => event.kind === kind);
-    const until = async (ready, ms = 15_000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(done => setTimeout(done, 50))) if (await ready()) return; assert.fail(`It did not happen. Events: ${JSON.stringify(events)}`); };
-    return { kinds, until, quiet: () => new Promise(done => setTimeout(done, 2_600)) };
+  const shell = body => `#!/bin/sh\ncat > /dev/null\n${body}\n`;
+  async function wake(t, { door, answers }, options) {
+    const program = await stub(t, options);
+    const start = () => {
+      const one = command(t, program, "agent.mjs", ["--json", "--as", ANSWERS, "--program", "claude"], { env: { OIKSYS_SERVER: door.address, OIKSYS_AGENT: answers } });
+      const kinds = kind => one.text.split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(event => event.kind === kind);
+      // More than one round of asking: whatever had to happen has happened.
+      return Object.assign(one, { kinds, quiet: () => new Promise(done => setTimeout(done, 2_600)) });
+    };
+    return { program, start };
   }
-
 
   test("agent: a request that waits starts it once, and an answered one does not", async t => {
     const all = await open(t), before = await all.ask();
     // Its person answered while the agent was off.
-    all.server.person({ action: "answer", id: before, text: CHANGE.current, source: CHANGE.source, replaces: CHANGE.id });
-    const agent = await wake(t, all, ANSWER);
+    all.server.person({ action: "answer", id: before, text: CURRENT, source: CHANGE.source, replaces: CHANGE.id });
+    const agent = (await wake(t, all)).start();
     await agent.until(() => agent.kinds("ready").length);
     await agent.quiet();
     assert.equal(agent.kinds("wake").length, 0);
-    const id = await all.ask();
-    await agent.until(() => all.server.threads().find(row => row.id === id).state === "waiting");
+    const id = await all.ask({ previous_id: before });
+    await agent.until(() => all.thread(id).state === "waiting");
     await agent.quiet();
     assert.deepEqual(agent.kinds("wake").map(event => event.id), [id]);
-    assert.equal(all.server.threads().find(row => row.id === before).answer.text, CHANGE.current);
+    assert.equal(all.thread(before).answer.text, CURRENT);
     // And if its person answers first while it works, the late answer changes nothing.
-    assert.equal((await all.call(all.paid, { action: "answer", id: before, text: "239", source: "x" })).status, 409);
+    assert.equal((await all.call(all.answers, { action: "answer", id: before, text: "x", source: "x" })).status, 409);
   });
 
   test("agent: an answer given back starts it again, and one for a person does not", async t => {
-    const all = await open(t), id = await all.ask(), agent = await wake(t, all, ANSWER), state = async value => agent.until(() => all.server.threads().find(row => row.id === id).state === value);
+    const all = await open(t), id = await all.ask(), agent = (await wake(t, all)).start();
     for (const feedback of ["Falta el plazo.", "Sigue faltando."]) {
-      await state("waiting");
-      const { draft, reference } = all.server.threads().find(row => row.id === id);
+      await agent.until(() => all.thread(id).state === "waiting");
+      const { draft, reference } = all.thread(id);
       all.server.person({ action: "approve", id, draft_id: draft.id, replaces: reference?.id });
-      assert.equal((await all.call(all.video, { action: "answer", id, feedback })).status, 200);
+      assert.equal((await all.call(all.asks, { action: "answer", id, feedback })).status, 200);
     }
     await agent.quiet();
     assert.equal(agent.kinds("wake").length, 2);
-    assert.equal(all.server.threads().find(row => row.id === id).needs_human, true);
+    assert.equal(all.thread(id).needs_human, true);
   });
 
   test("agent: at the limit nothing starts and the request waits", async t => {
-    const all = await open(t, { limit: 0 }), id = await all.ask(), agent = await wake(t, all, ANSWER);
+    const all = await open(t, { limit: 0 }), id = await all.ask(), agent = (await wake(t, all)).start();
     await agent.until(() => agent.kinds("refused").length);
-    assert.equal(agent.kinds("refused")[0].why, "daily_limit");
+    assert.deepEqual([agent.kinds("refused")[0].why, agent.kinds("refused")[0].of], ["daily_limit", "starts"]);
     assert.equal(agent.kinds("wake").length + agent.kinds("done").length, 0);
-    assert.equal(all.server.threads().find(row => row.id === id).state, "open");
+    assert.equal(all.thread(id).state, "open");
   });
 
   test("agent: a program that breaks is tried twice, and then left for a person", async t => {
-    const all = await open(t), agent = await wake(t, all, "cat > /dev/null; exit 1");
+    const all = await open(t), { program, start } = await wake(t, all, { behaviour: { breaks: true } }), agent = start();
     await all.ask();
     await agent.until(() => agent.kinds("refused").length);
     await agent.quiet();
-    assert.deepEqual([agent.kinds("wake").length, agent.kinds("refused")[0].why], [2, "failed_twice"]);
+    assert.deepEqual([agent.kinds("wake").length, agent.kinds("refused")[0].why, agent.kinds("done")[0].failed], [2, "failed_twice", "broken on purpose"]);
+    assert.deepEqual(await program.left(), []);
   });
 
-  test("agent: one that ends well and leaves the request open is not started again", async t => {
-    const all = await open(t), agent = await wake(t, all, `cat > /dev/null\n${INIT(["mcp__oiksys__search"])}\n${RESULT}`);
+  test("agent: one that ends well and leaves the request open is not started again, nor by who comes next", async t => {
+    const all = await open(t), { start } = await wake(t, all, { program: shell(`${INIT(["mcp__oiksys__search"])}\n${RESULT}`) }), agent = start();
     await all.ask();
     await agent.until(() => agent.kinds("done").length);
-    await agent.quiet();
-    assert.equal(agent.kinds("wake").length, 1);
+    agent.signal("SIGTERM");
+    await agent.ended;
+    const later = start();
+    await later.until(() => later.kinds("ready").length);
+    await later.quiet();
+    assert.deepEqual([agent.kinds("wake").length, later.kinds("wake").length], [1, 0]);
   });
 
-  test("a turn that is cut short leaves nothing behind", async t => {
-    const dir = await tempDir(t, "requests-agents-"), own = join(dir, "own"), code = `
+  // The whole group is what Ctrl+C reaches. Nobody hears SIGKILL, and nothing may be left with it either.
+  for (const [signal, whole] of [["SIGINT", true], ["SIGTERM", false], ["SIGHUP", true], ["SIGKILL", false]]) {
+    test(`agent: ended by ${signal} halfway, its program does not go on and no folder is left`, async t => {
+      const all = await open(t), { program, start } = await wake(t, all, { behaviour: { after: 30_000 } }), agent = start();
+      const id = await all.ask();
+      await agent.until(() => all.thread(id).state === "waiting");
+      assert.ok(program.running().length && (await program.left()).length, "it was working");
+      agent.signal(signal, whole);
+      await agent.ended;
+      assert.deepEqual(await program.clean(), []);
+    });
+  }
+
+  test("agent: if whoever started it goes away, it goes too", async t => {
+    const all = await open(t), { program, start } = await wake(t, all, { behaviour: { after: 30_000 } }), agent = start();
+    const id = await all.ask();
+    await agent.until(() => all.thread(id).state === "waiting");
+    agent.child.stdin.end();
+    assert.deepEqual(await agent.ended, [0, null]);
+    assert.deepEqual(await program.clean(), []);
+  });
+
+  test("a turn that is cut short leaves nothing behind, nor keeps its process alive", async t => {
+    const program = await stub(t, { program: shell(`${INIT(["Bash"])}\nsleep 30`) }), code = `
       const { takeTurn } = await import(${JSON.stringify(new URL("../deploy/example/requests-agents/programs.mjs", import.meta.url).href)});
-      await takeTurn("claude", { door: "http://127.0.0.1:9/mcp", credential: "x", instructions: "x", prompt: "x" }).catch(error => console.log(error.message));`;
-    await mkdir(own);
-    await writeFile(join(dir, "claude"), `#!/bin/sh\ncat > /dev/null\n${INIT(["Bash"])}\nsleep 30\n`, { mode: 0o755 });
+      console.log((await takeTurn("claude", { door: "http://127.0.0.1:9/mcp", credential: "x", instructions: "x", prompt: "x" })).failed);`;
     // With its timer alive, the process would go on for four minutes.
-    const child = spawn(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: own }, stdio: ["ignore", "pipe", "inherit"], timeout: 20_000 });
+    const child = spawn(process.execPath, ["--input-type=module", "-e", code], { env: program.env, stdio: ["ignore", "pipe", "inherit"], timeout: 20_000 });
     let said = "";
     child.stdout.on("data", data => { said += data; });
-    assert.deepEqual(await once(child, "exit"), [0, null]);
+    assert.deepEqual(await once(child, "close"), [0, null]);
     assert.match(said, /more than the five actions: Bash/);
+    assert.deepEqual(await program.clean(), []);
   });
 
   test("agent: one that starts with another tool is stopped at once", async t => {
-    const all = await open(t), agent = await wake(t, all, `cat > /dev/null\n${INIT(["mcp__oiksys__search", "Bash"])}\nsleep 30\n${RESULT}`);
+    const all = await open(t), { program, start } = await wake(t, all, { program: shell(`${INIT(["mcp__oiksys__search", "Bash"])}\nsleep 30\n${RESULT}`) }), agent = start();
     await all.ask();
-    // The stub would go on for 30 seconds: before that, it has been stopped.
-    await agent.until(() => agent.kinds("done").length, 20_000);
-    assert.match(agent.kinds("done")[0].failed, /more than the five actions: Bash/);
+    // The stub would go on for 30 seconds: before that, it has been stopped, and also the second time.
+    await agent.until(() => agent.kinds("refused").length, 20_000);
+    for (const { failed } of agent.kinds("done")) assert.match(failed, /more than the five actions: Bash/);
+    assert.deepEqual(await program.clean(), []);
+  });
+
+  test("check.mjs looks only at the program it is told, and says which one is missing", async t => {
+    const program = await stub(t, { program: "#!/bin/sh\nexit 0\n" });
+    const only = command(t, program, "check.mjs", ["claude"]), other = command(t, program, "check.mjs", ["codex"], { env: { PATH: `${program.at("bin")}:/usr/bin:/bin` } });
+    assert.deepEqual(await only.ended, [1, null]);
+    assert.ok(/Claude · as the agents run/.test(only.text) && !/codex/i.test(only.text), only.text);
+    if (spawnSync("codex", ["--version"], { env: { PATH: "/usr/bin:/bin" } }).error) assert.match((await other.ended, other.text), /Not on this computer: codex/);
+    assert.deepEqual(await program.clean(), []);
   });
 
   for (const name of ["claude", "codex"]) {

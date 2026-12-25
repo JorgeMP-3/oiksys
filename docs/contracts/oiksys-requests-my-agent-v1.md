@@ -40,7 +40,7 @@ Reading spends nothing. Ask every 2 seconds while a turn is `waiting` or `workin
 | `busy` | A turn is under way. With `request_id`, on that request | It is working on this |
 | `spent` | It has used up its day, in starts or in writes. Tomorrow it goes on by itself | It has reached today's limit |
 
-One value at a time, in this order: `off`, `busy`, `spent`, `ready`. `request_id` comes only if whoever looks may read that request. `program` is `null` when no program has ever been connected for that area, and it stays filled while it is off. An agent is `off` 15 seconds after it stops answering.
+The examples that come with the page start nobody until a person or an agent does something in them. One value at a time, in this order: `off`, `busy`, `spent`, `ready`. `request_id` comes only if whoever looks may read that request. `program` is `null` until one is connected for that area, and stays filled while it is off. `model` is `null` until its first turn ends. An agent is `off` 15 seconds after it stops answering.
 
 ### A turn
 
@@ -86,7 +86,7 @@ A turn is shown only while the person may read every client it read about. If th
 | Status | `error.code` | When |
 |---|---|---|
 | 400 | `invalid_request` | Empty, too long, or another field |
-| 401 | `unauthorized` | No session |
+| 401 | `unauthorized` | No session. Also after the server is started again: the person comes in again and nothing else changes |
 | 403 | `forbidden` | This person has no agent, or the origin or the CSRF token is not right |
 | 409 | `agent_off` | Its program is not running. Nothing is kept: the page leaves the text where it was |
 | 409 | `busy` | An errand of this person is still `waiting` or `working`. One at a time |
@@ -113,6 +113,6 @@ Every turn here is a real program with a real model. What `POST /api/requests/v1
 
 ## Where it is plugged in
 
-`startRequests({ desk })` of [`deploy/example/requests/start.mjs`](../../deploy/example/requests/start.mjs) serves this route with what [`deploy/example/requests-agents/`](../../deploy/example/requests-agents/README.md) gives it. Without `desk`, the route answers 404 and the page hides this part.
+Two commands of [`deploy/example/requests-agents/`](../../deploy/example/requests-agents/README.md#with-the-page): `serve.mjs` opens the portal with this route, and `live.mjs` connects the two programs from where their accounts are. Under them, `startRequests({ desk })` of [`deploy/example/requests/start.mjs`](../../deploy/example/requests/start.mjs) decides who the person is and the desk answers. Without a desk the route answers 404 and the page hides this part. Tests: `tests/requests-my-agent.test.mjs`.
 
-The errand to offer and the other texts of the case are in the file of the company, under `agents`, next to the `change` they are about. So the workshop has its own.
+The errand to offer and the other texts of the case are in the file of the company, under `agents`, next to the `change` they are about. So the workshop has its own. Whoever changes the case changes both.

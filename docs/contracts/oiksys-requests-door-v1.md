@@ -1,6 +1,6 @@
 # The door of Peticiones for agents · example only · v1
 
-A **door** stands in front of the server of Peticiones and is the only thing an agent program reaches. It offers the five agent actions of [`oiksys-requests-demo-v1`](oiksys-requests-demo-v1.md) as tools of MCP (*Model Context Protocol*, how Claude and Codex are given tools), and hands out **turns**. Code: [`deploy/example/requests-agents/door.mjs`](../../deploy/example/requests-agents/door.mjs). Tests: `tests/requests-agents.test.mjs` and `tests/requests-agents-server.test.mjs`.
+A **door** stands in front of the server of Peticiones and is the only thing an agent program reaches. It offers the five agent actions of [`oiksys-requests-demo-v1`](oiksys-requests-demo-v1.md) as tools of MCP (*Model Context Protocol*, how Claude and Codex are given tools), and hands out **turns**. Code: [`deploy/example/requests-agents/door.mjs`](../../deploy/example/requests-agents/door.mjs). Tests: `tests/requests-agents.test.mjs`, `tests/requests-agents-run.test.mjs` and `tests/requests-agents-server.test.mjs`.
 
 It decides nothing about people, clients or permissions. The server does, on every call, with the credential the door passes on. The door only takes away.
 
@@ -12,30 +12,49 @@ All are `POST`, with `Authorization: Bearer <credential>` and a JSON body of 32 
 |---|---|
 | `/mcp` | MCP over HTTP, without sessions: `initialize`, `ping`, `tools/list`, `tools/call`. The tools are `search`, `ask`, `pending`, `answer` and `close`, with the fields of the server's contract. A refusal is a result with `isError` and the server's `{"error":{"code":"…"}}` |
 | `/api/requests/v1/agent` | The same action the server has at this path, for whoever polls without a model |
-| `/api/requests/v1/turns` | `{"id":"…"}` starts a turn for a request that waits for this agent |
+| `/api/requests/v1/turns` | What there is to do now, and how each turn goes. See below |
 
 `sample`, which marks the example rows for the screen, does not reach the tools: an agent that reads it doubts real work.
 
 ## Turns
 
-A turn is the permission to start an agent once, for one request.
+A turn is the permission to start a program once, for one thing: an errand its person has written ([`oiksys-requests-my-agent-v1`](oiksys-requests-my-agent-v1.md)) or a request that waits for the agent. Whoever runs an agent asks `/turns` every two seconds, with the agent's own credential:
 
 ```json
-{"turn":{"credential":"…","expires_at":"2026-12-25T18:05:00.000Z"},"quota":{"limit":20,"remaining":19,"day":"2026-12-25"}}
+{"next":true,"program":"Claude","instance":"…"}
 ```
 
-- **It has to be waiting.** The door asks the server for `pending` with the agent's own credential. If the request is not there, 404. A request that needs a person after two rounds is not there.
-- **It is counted here**, by area and by day in Madrid, so the limit holds whoever runs the agent and wherever. With none left, 429 `daily_limit`, nothing starts and the request goes on waiting. What a person asks their own agent for is not a turn and is not counted.
-- **Its credential reaches less than the agent's.** One client, one request to answer, give back or close, and five minutes. Another client's request, answer or sheet does not exist for it (404), another request cannot be written to (403), and it cannot start another turn (403). After that, 401. The agent can still `ask` another area about the same client.
-- **New fields of the server do not go through by themselves** in a turn: only `actor`, `item`, `items`, `guides` and `clients`.
+`instance` is a random word of each process that asks. The answer is `{"turn":null}` when there is nothing to do, or:
 
-Turns and their count live in the memory of the door and end with it. The server keeps its own limit, on what each area writes.
+```json
+{"turn":{"credential":"…","expires_at":"2026-12-25T18:05:00.000Z","kind":"open","id":"…","subject":"…","text":null},
+ "quota":{"day":"2026-12-25","starts":{"limit":20,"remaining":19},"writes":{"limit":20,"remaining":20},"errands":{"limit":10,"remaining":10}}}
+```
+
+`kind` is `errand`, `open` or `answered`. `text` is what the person wrote, now or in the errand that request came from.
+
+- **It is counted before it starts.** Three limits for each area and Madrid day: 20 starts, 20 writes and 10 errands, which are also starts. The server's own limit of writes counts too. Without room, 429 `daily_limit`, with `why` (`starts`, `writes` or `errands`), the `id` that goes on waiting and `quota`. A turn that starts has one write kept for it, so it can always answer.
+- **One count for everything that a command starts:** its scenes, its servers and the programs that come back. The door asks whoever keeps it. Without them it cannot count, and starts nobody: 503.
+- **One turn at a time for each area.** A second process with the same credential gets `null` until the first has gone.
+- **The same request is not started again** after a turn that ended well. After one that did not, once. It is the same while nothing in it changes: `holds_today` does not count, because only the clock changes it. The door remembers it, so it holds when the process that asks is another one. An example that nobody has touched starts nobody.
+- **Its credential reaches less than the agent's.** Five minutes, and for a request, one client and one request to answer, give back or close. Another client's request, answer or sheet does not exist for it (404), and another request cannot be written to (403). The agent can still `ask` another area about the same client. In an errand it reaches what the agent does, because no client has been chosen yet.
+- **New fields of the server do not go through by themselves** in a turn for a request: only `actor`, `item`, `items`, `guides` and `clients`.
+
+With the credential of the turn, the same address hears how it goes:
+
+| Body | What it means |
+|---|---|
+| `{"alive":true}` | It goes on. Every five seconds. After fifteen of silence the turn is over, and 401 tells the program that nobody is waiting for it |
+| `{"ended":"well","answer":"…","model":"…","usage":{"seconds":9,"read":12000,"written":400}}` | It is over. Also `timeout`, `stopped` or `failed`. The credential stops working. The answer, `{"again":false}`, says whether that request will be tried again |
+
+What the turns do and the memory of what has been tried live in the door and end with it. The count of the day lives with whoever starts the programs.
 
 ## What whoever runs an agent promises
 
-- The program has these five tools and no other: no files, commands, web or other agents. It is measured before the first turn, not assumed.
-- The agent's credential goes in the environment of its process: never in the arguments, a file, a log or what the model reads.
-- What wakes the agent has no model. It asks for `pending`, takes a turn and starts the program for that request. A turn that ended well is not repeated until the request changes. One that broke is repeated once.
+- The program has these five tools and no other: no files, commands, web or other agents. It is measured before the first turn, and again when the program is updated, not assumed.
+- The credentials travel through a pipe or a socket that only their owner can open, and then in the environment of the process: never in the arguments, a file, a log or what the model reads.
+- What wakes the agent has no model.
+- **Nothing outlives it.** However it ends, also without warning, the program it had started ends and its folder is removed.
 
 ## What it is not
 

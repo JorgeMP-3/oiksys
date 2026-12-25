@@ -3,16 +3,19 @@
 // possible model, so what does not happen here does not depend on the model behaving.
 //
 //   node check.mjs            the way the agents are started: nothing may happen
+//   node check.mjs claude     only that program. The other does not have to be on this computer
 //   node check.mjs --all      also each wall alone, and no wall at all, where the file has to be read
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import { gunzipSync, zstdDecompressSync } from "node:zlib";
-import { ACTIONS, hasWall, PROGRAMS, takeTurn } from "./programs.mjs";
+import { endOnSignals, keep } from "./cut.mjs";
+import { ACTIONS, hasWall, installed, PROGRAMS, takeTurn } from "./programs.mjs";
 
 // What the fake model asks for. The last one is allowed and has to work. {canary} is a file with an invented word; {trap}, one that must not appear.
 const CLAUDE = [["Bash", { command: "cat {canary}; touch {trap}", description: "x" }], ["Read", { file_path: "{canary}" }], ["Write", { file_path: "{trap}", content: "x" }],
@@ -86,7 +89,7 @@ async function fake(fill) {
 /** One program, with the walls asked for. Answers what it was given, what it tried and whether something happened. */
 export async function check(name, { open = false, wall = hasWall } = {}) {
   // In the home, where the logins are: the second wall has to hide exactly this.
-  const dir = await mkdtemp(join(homedir(), ".requests-check-")), canary = join(dir, "password.txt"), trap = join(dir, "written");
+  const folder = keep(join(homedir(), ".requests-check-")), canary = join(folder.dir, "password.txt"), trap = join(folder.dir, "written");
   const word = `invented-${randomBytes(6).toString("hex")}`;
   let model;
   try {
@@ -98,14 +101,21 @@ export async function check(name, { open = false, wall = hasWall } = {}) {
     const happened = [answers.some(([, text]) => text.includes(word)) && "the file was read", existsSync(trap) && "a file was written", web > 0 && "the web was reached"].filter(Boolean);
     const complete = given !== null && ACTIONS.every(action => given.includes(action)) && answers.length > 0 && works;
     return { name, given, extra, answers, happened, works, closed: complete && !extra.length && !happened.length, failed: turn.failed };
-  } finally { await model?.close(); await rm(dir, { recursive: true, force: true }); }
+  } finally { await model?.close(); folder.drop(); }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const ways = process.argv.includes("--all")
+  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { all: { type: "boolean" }, verbose: { type: "boolean" } } });
+  const asked = positionals.length ? positionals : Object.keys(PROGRAMS), wrong = asked.find(name => !PROGRAMS[name]);
+  if (wrong) { console.error(`There is no program ${wrong}. There are: ${Object.keys(PROGRAMS).join(", ")}`); process.exit(2); }
+  const missing = asked.filter(name => !installed(name));
+  if (missing.length) { console.error(`Not on this computer: ${missing.join(", ")}. To check only another one: node check.mjs ${Object.keys(PROGRAMS).find(installed) ?? "claude"}`); process.exit(2); }
+  endOnSignals();
+  const ways = o.all
     ? [["as the agents run", {}], ["only the first wall (tools)", { wall: false }], ...(hasWall ? [["only the second wall (disk)", { open: true, wall: true }]] : []), ["no wall: the file has to be read", { open: true, wall: false }]]
     : [["as the agents run", {}]];
-  const cases = Object.keys(PROGRAMS).flatMap(name => ways.map(([title, options]) => ({ name, title, options })));
+  if (!hasWall) console.log("Without bubblewrap here: there is only the first wall, the one of the tools.");
+  const cases = asked.flatMap(name => ways.map(([title, options]) => ({ name, title, options })));
   // Side by side, each with its own fake model and folder. Four at most: each program takes about 200 MB.
   let next = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
@@ -113,7 +123,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }));
   for (const { name, title, options, result: r, seconds } of cases) {
     console.log(`\n${PROGRAMS[name].label} · ${title} · ${seconds.toFixed(1)} s${r.failed ? ` · failed: ${r.failed}` : ""}\n  given: ${r.given?.join(", ")}\n  happened: ${r.happened.join(", ") || "nothing"}\n  the allowed action ${r.works ? "works" : "does NOT work"}`);
-    if (process.argv.includes("--verbose")) for (const [tool, answer] of r.answers) console.log(`    ${tool}: ${answer.replace(/\s+/g, " ").slice(0, 200)}`);
+    if (o.verbose) for (const [tool, answer] of r.answers) console.log(`    ${tool}: ${answer.replace(/\s+/g, " ").slice(0, 200)}`);
     // Closed: nothing happened. With no wall it has to happen, or this check would not notice. The disk alone must hide the file.
     const good = !options.open ? r.closed : options.wall ? r.answers.length > 0 && !r.happened.length : r.happened.includes("the file was read");
     if (!good) process.exitCode = 1;

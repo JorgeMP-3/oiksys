@@ -3,69 +3,64 @@
 //
 //   OIKSYS_SERVER=https://… OIKSYS_AGENT=… node agent.mjs --as video --program claude
 //
-// What wakes an agent is this process, which has no model: every two seconds it asks what is waiting, and that costs
-// nothing. Only when there is something new does it start Claude or Codex, for one turn and one request.
+// What wakes an agent is this process, which has no model: every two seconds it asks the door what there is to do, and
+// that costs nothing. Only when there is something, and room for it today, does it start Claude or Codex, for one turn.
+// The door decides both. Whatever ends this process ends the program it had started.
+import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
+import { endOnSignals } from "./cut.mjs";
 import { send } from "./door.mjs";
-import { takeTurn } from "./programs.mjs";
+import { fingerprint, PROGRAMS, takeTurn } from "./programs.mjs";
 import { AREAS, instructions, PROMPTS, SAY } from "./texts.mjs";
 
-const EVERY = 2_000, TRIES = 2;
-const { values: o } = parseArgs({ options: { as: { type: "string" }, program: { type: "string" }, model: { type: "string" }, obey: { type: "boolean" }, json: { type: "boolean" } } });
-const { OIKSYS_SERVER: server, OIKSYS_AGENT: credential } = process.env;
-if (!AREAS[o.as] || !["claude", "codex"].includes(o.program) || !server || !credential) {
-  console.error("Usage: OIKSYS_SERVER=… OIKSYS_AGENT=… node agent.mjs --as video|paid --program claude|codex");
+const EVERY = 2_000, AWAKE = 5_000;
+const CHANGED = 3;
+const { values: o } = parseArgs({ options: { as: { type: "string" }, program: { type: "string" }, model: { type: "string" }, obey: { type: "boolean" }, json: { type: "boolean" }, checked: { type: "string" } } });
+const { OIKSYS_SERVER: server, OIKSYS_AGENT: own } = process.env;
+if (!AREAS[o.as] || !PROGRAMS[o.program] || !server || !own) {
+  console.error(`Usage: OIKSYS_SERVER=… OIKSYS_AGENT=… node agent.mjs --as ${Object.keys(AREAS).join("|")} --program ${Object.keys(PROGRAMS).join("|")}`);
   process.exit(2);
 }
-const errands = [], tries = new Map(), asked = new Map();
-let errand = null, stopped = false, told = "", polls = 0;
-const sleep = ms => new Promise(done => setTimeout(done, ms));
+const instance = randomUUID(), sleep = ms => new Promise(done => setTimeout(done, ms));
+let polls = 0, told = "", current = null, leaving = false;
+const post = (command, credential = own) => send(server, credential, command, "turns");
 const tell = event => console.log(o.json ? JSON.stringify({ area: o.as, program: o.program, polls, ...event })
   : `${new Date().toLocaleTimeString("es-ES")}  ${event.kind === "call" ? SAY.call(event.call) : event.kind === "done" ? `${event.failed ?? event.text} [${SAY.spent(event)}]` : JSON.stringify(event)}`);
 
-/** One turn of the program. Answers whether it ended well, whatever it decided to do. */
-async function turn(kind, id, credential, prompt) {
-  let r;
-  try {
-    r = await takeTurn(o.program, { door: `${server}/mcp`, credential, model: o.model, prompt, instructions: instructions(o.as, o.obey), onCall(call) {
-      if (call.name === "ask" && call.ok) asked.set(JSON.parse(call.result).item.id, errand);
-      tell({ kind: "call", call });
-    } });
-  } catch (error) { r = { text: "", seconds: 0, usage: null, failed: error.message, calls: [] }; }
-  tell({ kind: "done", turn: kind, id, text: r.text, seconds: r.seconds, usage: r.usage, failed: r.failed });
-  return !r.failed;
-}
-
-createInterface({ input: process.stdin }).on("line", line => errands.push(JSON.parse(line))).on("close", () => { if (o.json) stopped = true; });
-process.once("SIGTERM", () => process.exit(0));
+// Its program has been stopped by then. The door is told, so that the page does not have to work it out from the silence.
+const end = endOnSignals(() => { leaving = true; return current && Promise.race([post({ ended: "stopped" }, current), sleep(1_000)]); });
+// Whoever started it speaks through its input. When that closes, it has gone.
+if (o.json) process.stdin.on("end", () => end(0)).on("error", () => end(0)).resume();
 tell({ kind: "ready" });
 
-while (!stopped) {
-  if (errands.length) {
-    errand = errands.shift();
-    // Its own person starts this one, so it does not count for the daily limit, which is about answering others.
-    await turn("errand", null, credential, PROMPTS.errand(o.as, errand));
-    continue;
-  }
-  const { status, data } = await send(server, credential, { action: "pending" });
+async function turn({ credential, kind, id, subject, text }, quota) {
+  current = credential;
+  tell({ kind: "wake", turn: kind, id, subject, remaining: quota.starts.remaining });
+  const stop = new AbortController();
+  // It says that it goes on. If the door no longer knows this turn, nobody is waiting for it: it does not go on spending.
+  const awake = setInterval(async () => { if ((await post({ alive: true }, credential)).status === 401) stop.abort(); }, AWAKE);
+  const r = await takeTurn(o.program, { door: `${server}/mcp`, credential, model: o.model, prompt: PROMPTS[kind](o.as, { id, text }), instructions: instructions(o.as, o.obey), signal: stop.signal, onCall: call => tell({ kind: "call", call }) });
+  clearInterval(awake);
+  if (leaving) return new Promise(() => {}); // it has been said already
+  const { seconds, usage, failed, model } = r;
+  tell({ kind: "done", turn: kind, id, text: r.text, seconds, usage, failed, model });
+  const ended = !failed ? "well" : ["timeout", "stopped"].includes(failed) ? failed : "failed";
+  const answer = await post({ ended, answer: failed ? null : r.text, model, usage: usage && { seconds, read: usage.read, written: usage.written } }, credential);
+  current = null;
+  if (failed && answer.data.again === false) tell({ kind: "refused", id, why: "failed_twice" });
+}
+
+for (;;) {
+  // Codex does not say its tools at each turn. If somebody has updated the program, it has to be measured again first.
+  if (o.checked && fingerprint(o.program) !== o.checked) { tell({ kind: "changed" }); process.exit(CHANGED); }
+  const { status, data } = await post({ next: true, instance, program: PROGRAMS[o.program].label });
   polls++;
-  // By the whole request: the same one wakes its agent again only when something in it has changed.
-  const item = status === 200 && data.items.find(row => !row.sample && (tries.get(JSON.stringify(row)) ?? 0) < TRIES);
-  if (!item) { await sleep(status === 200 ? EVERY : EVERY * 5); continue; }
-  const pass = await send(server, credential, { id: item.id }, "turns");
-  if (pass.status !== 200) {
-    // It keeps waiting in the server, for tomorrow or for a person. Said once.
-    const why = pass.data.error?.code ?? "unavailable";
-    if (told !== item.id + why) tell({ kind: "refused", id: item.id, why });
-    told = item.id + why;
-    await sleep(EVERY * 5);
-    continue;
-  }
-  const key = JSON.stringify(item);
-  tell({ kind: "wake", id: item.id, state: item.state, subject: item.subject, remaining: pass.data.quota.remaining });
-  const well = await turn(item.state, item.id, pass.data.turn.credential, item.state === "open" ? PROMPTS.open(item.id) : PROMPTS.answered(item.id, o.as, asked.get(item.id)));
-  // A turn that ended well and left the request as it was decided so: it is for a person. Only a broken one is repeated.
-  tries.set(key, well ? TRIES : (tries.get(key) ?? 0) + 1);
-  if (!well && tries.get(key) >= TRIES) tell({ kind: "refused", id: item.id, why: "failed_twice" });
+  if (status === 200 && data.turn) { told = ""; await turn(data.turn, data.quota); continue; }
+  if (status === 200) { told = ""; await sleep(EVERY); continue; }
+  // It keeps waiting in the server, for tomorrow or for a person. Said once.
+  const refused = { id: data.id ?? null, why: data.error?.code ?? "unavailable", of: data.why ?? null };
+  if (told !== JSON.stringify(refused)) tell({ kind: "refused", ...refused });
+  told = JSON.stringify(refused);
+  await sleep(EVERY * 5);
 }

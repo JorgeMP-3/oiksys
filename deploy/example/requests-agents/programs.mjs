@@ -6,11 +6,12 @@
 //      but its own. This one holds even if an update of the program brings a new tool.
 // check.mjs measures both. Neither depends on the instructions the agent reads.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, realpathSync, rmSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync, realpathSync, statSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
+import { keep } from "./cut.mjs";
 
 export const ACTIONS = ["search", "ask", "pending", "answer", "close"];
 const CREDENTIAL = "OIKSYS_AGENT_CREDENTIAL";
@@ -20,6 +21,14 @@ const TIMEOUT = 240_000;
 
 const find = name => (process.env.PATH ?? "").split(delimiter).map(dir => join(dir, name)).find(existsSync);
 
+/** Whether the program is on this computer. */
+export const installed = name => Boolean(find(name));
+/** Which copy of the program is installed now. It changes when it is updated, and then check.mjs has to be repeated. */
+export function fingerprint(name) {
+  const path = realpathSync(find(name)), own = name === "codex" ? join(path, "../../package.json") : path, { mtimeMs, size } = statSync(own);
+  return `${path} ${mtimeMs} ${size}`;
+}
+
 /** Each program: where its own login is, how it starts closed, and how its events are read. */
 export const PROGRAMS = {
   claude: {
@@ -27,7 +36,8 @@ export const PROGRAMS = {
     // On a Mac the login is in the Keychain and this folder holds only settings.
     own: () => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"),
     ownVariable: "CLAUDE_CONFIG_DIR",
-    needs: () => [realpathSync(find("claude"))],
+    // With npm it is a script, and needs Node.
+    needs: () => [realpathSync(find("claude")), realpathSync(process.execPath)],
     // What its model may be given besides the actions. A reserved word of its API, which does nothing.
     harmless: ["DeferredToolPlaceholder"],
     async prepare({ door, instructions, model, open }) {
@@ -65,7 +75,7 @@ export const PROGRAMS = {
     needs: () => [join(realpathSync(find("codex")), "../.."), realpathSync(process.execPath)],
     // They read what the MCP server publishes, and this one publishes nothing. The last asks a user who is not there.
     harmless: ["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource", "request_user_input"],
-    async prepare({ door, instructions, model, open, dir, inside }) {
+    async prepare({ door, instructions, model, open, dir, inside, turn }) {
       const set = values => Object.entries(values).flatMap(([key, value]) => ["-c", `${key}=${JSON.stringify(value)}`]);
       const base = [realpathSync(find("codex")), "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--strict-config",
         "--ignore-user-config", "--ignore-rules", "--color", "never",
@@ -83,10 +93,12 @@ export const PROGRAMS = {
       await writeFile(join(dir, "instructions.md"), instructions);
       const off = ["shell_tool", "unified_exec", "view_image", "image_generation", "multi_agent", "goals", "hooks", "sleep_tool", "tool_suggest", "apps",
         "plugins", "computer_use", "browser_use", "in_app_browser", "skill_mcp_dependency_install", "workspace_dependencies"];
+      // Its events do not say which model answers. This is the one it is asked for.
+      turn.model = model ?? models.toSorted((a, b) => a.priority - b.priority)[0].slug;
       return [...base, "-s", "read-only", "--web-search", "disabled", "--no-subagents", "--no-read-memories", ...off.flatMap(name => ["--disable", name]),
         ...set({ model_catalog_json: `${inside}/models.json`, model_instructions_file: `${inside}/instructions.md`, "skills.include_instructions": false,
           include_permissions_instructions: false, include_environment_context: false, project_doc_max_bytes: 0 }),
-        "-m", model ?? models.toSorted((a, b) => a.priority - b.priority)[0].slug, "-"];
+        "-m", turn.model, "-"];
     },
     fake: () => ({}),
     fakeArguments: address => ["-c", `openai_base_url=${JSON.stringify(address)}`],
@@ -117,36 +129,39 @@ function walled(own, needs, dir, command) {
 }
 
 /**
- * One turn, from start to end. `onCall` hears each action as it happens.
+ * One turn, from start to end. `onCall` hears each action as it happens. `signal` stops it. Whatever happens to this
+ * process, the program does not go on and its folder is not left (cut.mjs).
  * Answers { given, calls, text, usage, seconds, failed, model }. `given` is null where the program does not say it (Codex).
  */
-export async function takeTurn(name, { door, credential, instructions, prompt, model, fakeModel, open = false, wall = hasWall, onCall = () => {} }) {
-  const program = PROGRAMS[name], dir = await mkdtemp(join(tmpdir(), "requests-turn-"));
-  let over = () => {};
+export async function takeTurn(name, { door, credential, instructions, prompt, model, fakeModel, open = false, wall = hasWall, signal, onCall = () => {} }) {
+  if (!installed(name)) throw new Error(`${PROGRAMS[name].label} is not installed here`);
+  const program = PROGRAMS[name], folder = keep(join(tmpdir(), "requests-turn-")), { dir } = folder, began = Date.now();
+  const turn = { given: null, calls: [], text: "", usage: null, failed: null, model: model ?? null };
+  let timer, child;
+  const stop = why => { turn.failed = why; folder.stop(); }, aborted = () => stop("stopped");
   try {
     const inside = wall ? "/work" : dir;
-    let command = [...await program.prepare({ door, instructions, model, open, dir, inside })];
+    let command = [...await program.prepare({ door, instructions, model, open, dir, inside, turn })];
     if (fakeModel && program.fakeArguments) command.splice(2, 0, ...program.fakeArguments(fakeModel));
     // Nothing else of this process goes in: the environment of a session here carries the keys of Orca.
     const env = { PATH: [join(realpathSync(process.execPath), ".."), "/usr/bin", "/bin"].join(delimiter), LANG: "C.UTF-8", HOME: wall ? "/work" : homedir(),
       [CREDENTIAL]: credential, ...(process.env[program.ownVariable] || wall ? { [program.ownVariable]: program.own() } : {}), ...(fakeModel ? program.fake(fakeModel) : {}) };
     if (wall) command = walled(program.own(), program.needs(), dir, command);
-    const turn = { given: null, calls: [], text: "", usage: null, failed: null, model: null }, began = Date.now();
-    const child = spawn(command[0], command.slice(1), { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
-    const stop = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { /* it had already ended */ } };
-    const timer = setTimeout(() => { turn.failed = "timeout"; stop(); }, TIMEOUT);
-    const leave = () => { stop(); rmSync(dir, { recursive: true, force: true }); };
-    process.once("exit", leave);
-    // However it ends: a timer left behind would kill, minutes later, whatever has that process number by then.
-    over = () => { clearTimeout(timer); process.off("exit", leave); };
+    if (signal?.aborted) throw new Error("stopped");
+    child = spawn(command[0], command.slice(1), { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
+    if (child.pid) folder.group(child.pid);
+    timer = setTimeout(() => stop("timeout"), TIMEOUT);
+    signal?.addEventListener("abort", aborted);
     let errors = "", told = 0;
     child.stderr.on("data", data => { errors = (errors + data).slice(-2000); });
     child.stdin.on("error", () => {});
     child.stdin.end(prompt);
     const closed = new Promise((done, fail) => { child.on("error", fail); child.on("close", done); });
+    closed.catch(() => {});
     for await (const line of createInterface({ input: child.stdout })) {
       let event;
       try { event = JSON.parse(line); } catch { continue; }
+      if (turn.failed === "timeout" || turn.failed === "stopped") continue;
       program.read(event, turn);
       const extra = open || !turn.given ? [] : turn.given.filter(tool => !ACTIONS.includes(tool) && !program.harmless.includes(tool));
       if (extra.length) { stop(); throw new Error(`${program.label} started with more than the five actions: ${extra.join(", ")}`); }
@@ -154,6 +169,10 @@ export async function takeTurn(name, { door, credential, instructions, prompt, m
     }
     const code = await closed;
     if (code !== 0 && !turn.failed) turn.failed = errors.trim().split("\n").at(-1) || `ended with ${code}`;
-    return { ...turn, seconds: (Date.now() - began) / 1000 };
-  } finally { over(); await rm(dir, { recursive: true, force: true }); }
+  } catch (error) { turn.failed = error.message; } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", aborted);
+    folder.drop();
+  }
+  return { ...turn, seconds: (Date.now() - began) / 1000 };
 }
