@@ -22,10 +22,10 @@ test("fixed internal origins and private external owner UUIDs at boot",async t=>
   // Inicio's hourly timing line (C1b): on unless the variable says 0.
   assert.equal(config.homeTiming,true); assert.equal((await loadConfig({...env,OIKSYS_BFF_HOME_TIMING:"1"})).homeTiming,true);
   assert.equal((await loadConfig({...env,OIKSYS_BFF_HOME_TIMING:"0"})).homeTiming,false);
-  await assert.rejects(()=>loadConfig({...env,OIKSYS_SLOT:"c"}),/Ranura/);
+  await assert.rejects(()=>loadConfig({...env,OIKSYS_SLOT:"c"}),/OIKSYS_SLOT/);
   for(const extra of [{OIKSYS_PG_PASSWORD_FILE:undefined},{OIKSYS_PG_HOST:"oiksys-db;drop"},{OIKSYS_PG_PORT:"0"},{OIKSYS_PG_DATABASE:"bff;x"},{OIKSYS_PG_USER:"Bff Admin"}])
     await assert.rejects(()=>loadConfig({...env,...extra}));
-  await chmod(env.OIKSYS_PG_PASSWORD_FILE,0o644); await assert.rejects(()=>loadConfig(env),/privado/); await chmod(env.OIKSYS_PG_PASSWORD_FILE,0o600);
+  await chmod(env.OIKSYS_PG_PASSWORD_FILE,0o644); await assert.rejects(()=>loadConfig(env),/only its owner/); await chmod(env.OIKSYS_PG_PASSWORD_FILE,0o600);
   assert.equal((await loadConfig({...env,OIKSYS_WEBS_DIR:"/srv/custom-webs"})).websDir,"/srv/custom-webs");
   for(const name of ["OIKSYS_PUBLIC_ORIGIN","OIKSYS_OAUTH_PUBLIC_ORIGIN","OIKSYS_OAUTH_ISSUER","OIKSYS_OAUTH_INTERNAL_ORIGIN","OIKSYS_OAUTH_CLIENT_ID","OIKSYS_OAUTH_RESOURCE","OIKSYS_OAUTH_SCOPE"])
     await assert.rejects(()=>loadConfig({...env,[name]:"https://elsewhere.invalid"}));
@@ -61,8 +61,8 @@ test("every renamed setting is read under its new name, and nothing else in the 
 test("external secrets reject symlink, shared inode and readable group modes",async t=>{
   const {env,dir}=await external(t), alias=join(dir,"alias");
   await symlink(env.OIKSYS_TOKEN_KEY_FILE,alias); await assert.rejects(()=>loadConfig({...env,OIKSYS_TOKEN_KEY_FILE:alias}));
-  await rm(alias);await link(env.OIKSYS_TOKEN_KEY_FILE,alias);await assert.rejects(()=>loadConfig({...env,OIKSYS_OWNER_IDS_FILE:alias}),/inode/);
-  await chmod(env.OIKSYS_TOKEN_KEY_FILE,0o640); await assert.rejects(()=>loadConfig(env),/privado/);
+  await rm(alias);await link(env.OIKSYS_TOKEN_KEY_FILE,alias);await assert.rejects(()=>loadConfig({...env,OIKSYS_OWNER_IDS_FILE:alias}),/different file/);
+  await chmod(env.OIKSYS_TOKEN_KEY_FILE,0o640); await assert.rejects(()=>loadConfig(env),/only its owner/);
 });
 test("own login (#153): off without its secret; with it, a configurable issuer and its own secret",async t=>{
   const {env,dir}=await external(t), secret=join(dir,"oidc");
@@ -74,8 +74,8 @@ test("own login (#153): off without its secret; with it, a configurable issuer a
   const other=(await loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"https://login.oiksys.example/application/o/oiksys-app/",OIKSYS_OIDC_INTERNAL_ORIGIN:"http://192.0.2.60"})).oidc.client;
   assert.equal(other.issuer,"https://login.oiksys.example/application/o/oiksys-app/");assert.equal(other.internalOrigin,"http://192.0.2.60");
   await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"http://id.oiksys.example/application/o/oiksys-app/"}),/Issuer/);
-  await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:env.OIKSYS_OAUTH_CLIENT_SECRET_FILE}),/inode/);
-  await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret}),/privado/);
+  await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:env.OIKSYS_OAUTH_CLIENT_SECRET_FILE}),/different file/);
+  await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret}),/only its owner/);
 });
 test("permissions (#255): with no file there is no service API; with it, private, valid and only with the identity of modules",async t=>{
   const dir=await tempDir(t,"nexo-permisos-"), file=join(dir,"servicios"), identity={isInternalRequest:()=>true};
@@ -83,8 +83,8 @@ test("permissions (#255): with no file there is no service API; with it, private
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"a".repeat(64),apps:["*"]}}),{mode:0o600});
   const env={OIKSYS_PERMISOS_SERVICES_FILE:file};
   assert.deepEqual([...(await loadPermisosConfig(env,identity)).services.keys()],["mcp"]);
-  await assert.rejects(()=>loadPermisosConfig(env,undefined),/identidad/);
-  await chmod(file,0o644); await assert.rejects(()=>loadPermisosConfig(env,identity),/privado/); await chmod(file,0o600);
+  await assert.rejects(()=>loadPermisosConfig(env,undefined),/identity of the modules/);
+  await chmod(file,0o644); await assert.rejects(()=>loadPermisosConfig(env,identity),/only its owner/); await chmod(file,0o600);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermisosConfig(env,identity));
 });
 test("removed applications leave no credentials in either internal API and never block active services", async t => {
@@ -138,15 +138,15 @@ test('the gate requires the own login and a private token different from the OID
   const { env, dir } = await external(t), oidc = join(dir, 'oidc'), token = join(dir, 'altas');
   await writeFile(oidc, 'o'.repeat(48), { mode: 0o600 });
   await writeFile(token, 't'.repeat(48), { mode: 0o600 });
-  await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /sin login propio/);
+  await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /needs the own login/);
   // The address of the login is the installation's: without it the BFF does not start.
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /OIKSYS_BFF_IAM_ORIGIN/);
   env.OIKSYS_BFF_IAM_ORIGIN = 'http://192.0.2.59:8082';
   const config = await loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token });
   assert.equal(config.puertaAltas.origin, 'http://192.0.2.59:8082');
-  await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: oidc }), /inode/);
+  await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: oidc }), /different file/);
   await chmod(token, 0o644);
-  await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /privado/);
+  await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /only its owner/);
 });
 
 test('catalogue: flag off by default and only admits 0 or 1', async t => {
