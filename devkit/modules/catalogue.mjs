@@ -1,14 +1,14 @@
-// The portal and a standalone kit must agree on names. Only the portal consumes the
-// permission, identity and presentation metadata. Keep the legacy orders stable.
+// A standalone kit and the portal share permission names, actions, client scopes and routes.
+// Presentation order and eligibility for agent access belong to the portal.
 export const BUILT_INS = [
-  { id: "plane", label: "Plane", perClient: true, agent: true, tile: "plane" },
-  { id: "anuncios", label: "Anuncios", perClient: true, agent: true, page: 1, tile: "anuncios" },
-  { id: "crm", label: "CRM", perClient: true, agent: true, page: 4, tile: "crm" },
-  { id: "tableros", label: "Tableros", perClient: true, agent: true, page: 2, tile: "tableros" },
-  { id: "equipo", page: 3, tile: "administracion" },
-  { id: "issues", page: 5 },
-  { id: "correo", tile: "correo" },
-  { id: "mcp", label: "Agentes (MCP)", tile: "mcp" },
+  { id: "plane", label: "Plane", perClient: true },
+  { id: "anuncios", label: "Anuncios", perClient: true, page: true },
+  { id: "crm", label: "CRM", perClient: true, page: true },
+  { id: "tableros", label: "Tableros", perClient: true, page: true },
+  { id: "equipo", page: true },
+  { id: "issues", page: true },
+  { id: "correo" },
+  { id: "mcp", label: "Agentes (MCP)" },
   { id: "reception", actionOwner: true, label: "Recepción" },
   { id: "agente", actionOwner: true, path: "agentes", label: "Agentes", actions: ["usar", "contexto", "crear", "administrar"] },
 ];
