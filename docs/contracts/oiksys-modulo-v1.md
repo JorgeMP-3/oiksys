@@ -24,16 +24,7 @@ The common required fields in the table below still apply with these specific ru
   nonempty lower-case alphanumeric, hyphen or underscore segments, at most 200 characters overall.
   `timeout_s` is an integer from 1 through 60.
 - `acceso` is required. `por_cliente` is boolean and `acciones` maps 1–32 action IDs
-  (`^[a-z][a-z0-9-]{0,31}# `oiksys-modulo.v1` for tools and installation applications
-
-Each tool has an `oiksys-modulo.json` in its root that says what it is, who answers for it and what it asks for. The
-kit's `devkit comprobar`, whoever reviews it and the portal read it. **Asking for something grants nothing:**
-permissions are given to each person in Administración and checked by the API that answers.
-
-What a tool may read is in [`oiksys-capacidades.v1`](oiksys-capacidades-v1.md). The kit that makes and checks one is
-[`devkit/`](../../devkit/README.md).
-
-) to Spanish labels of 1–60 characters. Object prototype names are reserved.
+  (`^[a-z][a-z0-9-]{0,31}$`) to Spanish labels of 1–60 characters. Object prototype names are reserved.
 - `interfaz` is required. `menu` (boolean) declares a page. False means API only. Optional `inicio`
   and `cliente` are endpoints under the same API prefix for rows in Inicio and a client block.
   The latter requires client scope. Optional `busqueda` lists distinct action IDs for search. These
@@ -125,7 +116,7 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 
 - `persona`: of whoever is asking. Nobody else reads or changes it.
 - `herramienta`: of everyone who may use the tool.
-- `cliente`: each row has a `cl_…`, and only who sees that client in `clientes_de` (`anuncios`, `crm` or `tableros`)
+- `cliente`: each row has a `cl_…`, and only who sees that client in `clientes_de` (`anuncios`, `crm`, `tableros` or an installed per-client application with `leer`)
   reads it. The server asks `GET /internal/identity/v1/me` on each request. A client the person does not see is 404.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the
