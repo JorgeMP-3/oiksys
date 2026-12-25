@@ -149,7 +149,7 @@ test("in a browser, every page: nothing of the person stays, and the way back le
       const again = page.getByRole("link", { name: F.again, exact: true });
       await again.waitFor();
       assert.deepEqual([await lines(), await again.getAttribute("href"), await again.evaluate((node) => node === document.activeElement)], [LEFT, path, true], path);
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("[data-ok-menu] *, [data-ok-menu-foot] *, #ok-main iframe, #ok-main input")].length), 0, path);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("[data-ok-menu] *, [data-ok-menu-foot] *, #ok-main iframe, #ok-main input, [data-ok-search], dialog")].length), 0, path);
       const [button, body] = await again.evaluate((node) => [node, document.body].map((one) => getComputedStyle(one)).map((style) => [style.backgroundColor, style.fontFamily]));
       assert.ok(button[0] !== "rgba(0, 0, 0, 0)" && /^"OK Archivo"/.test(body[1]), `${path}: the notice has lost its look`);
       return again;
@@ -170,6 +170,32 @@ test("in a browser, every page: nothing of the person stays, and the way back le
       now.over = true;
       await search();
       await ended(here);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  await t.test("what was typed in the search and every dialog, open or closed, leave the document", async () => {
+    const { context, page, errors, open, ended } = await visit(WIDE);
+    for (const path of ["/next/", "/__modulo/", "/__modulo-v1/"]) {
+      now.over = false;
+      await open(path);
+      await page.locator("[data-ok-search-input]").fill("sur");
+      await page.locator("[data-ok-search-list] a").first().waitFor();
+      // The nodes are kept here to see that they are out, and that a module that still has them can use them.
+      await page.evaluate(() => {
+        const [read, open] = ["Grupo Sur", "Grupo Norte"].map((text) => Object.assign(document.createElement("dialog"), { textContent: text }));
+        document.body.append(read, open);
+        open.showModal();
+        window.kept = [document.querySelector("[data-ok-search]"), read, open];
+      });
+      now.over = true;
+      await page.evaluate(() => { import("/_frame/v1/session.js").then(({ ask }) => ask("/api/bff/v1/my-clients")); });
+      await ended(path);
+      assert.deepEqual(await page.evaluate(() => window.kept.map((node) => node.isConnected)), [false, false, false], path);
+      await page.keyboard.press("/");
+      await page.keyboard.press("Control+k");
+      await ended(path);
     }
     assert.deepEqual(errors, []);
     await context.close();

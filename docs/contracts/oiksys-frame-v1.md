@@ -81,10 +81,10 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 
 One rule for every page with the frame, by `mount.js` or by the bridge, once the page knows who the person is.
 
-- **What ends it.** A 401 of the portal to any request made with `ask`, as all those of the frame are. After a 401 of a module, `GET /auth/session` is asked, and only its 401 ends the session. Any other status, or no answer, never ends it: it is the failure of whoever asked.
-- **What stays on screen.** The mark, «Tu sesión ha terminado» and «Entrar de nuevo», with the focus. The menu, the name of the person, the search, an open dialog and **the content of the module** are taken out of the document.
+- **What ends it.** A 401 of the portal to a request made with `ask`. The reads of the frame and of its pages use it; the health of the modules and signing out do not. After a 401 of a module, `GET /auth/session` is asked, and only its 401 ends the session. Any other status, or no answer, never ends it: it is the failure of whoever asked.
+- **What stays on screen.** The mark, «Tu sesión ha terminado» and «Entrar de nuevo», with the focus. Taken out of the document, not only hidden: the menu, the name of the person, the search box with what was typed and found, every dialog, open or closed, and **the content of the module**. The title of the page goes back to the one it opened with.
 - **What was on its way** gives no answer and no failure, and `ask` sends nothing else.
-- **The way back** is the same address. Its query and fragment wait in this tab, in `ok:place` of `sessionStorage`, and `pre.js` puts them back once. Without storage, the page opens without them.
+- **The way back** is the same address. Its query and fragment wait in this tab, in `ok:place` of `sessionStorage`, and `pre.js` puts them back once. Without storage, the page opens without them, and Inicio always does.
 
 A module takes part with the requests it makes itself:
 
@@ -95,7 +95,7 @@ const response = await ask("/api/<module>/…");   // the arguments and the answ
 
 - By default, `credentials` is `same-origin` and `cache` is `no-store`.
 - After the end, the promise never settles: do not wait for it to clean up. `document` receives `oiksys:session-ended` just before the page is cleared, for whoever keeps something personal elsewhere.
-- A module that uses `fetch` treats its own 401. The frame finds out by its own requests.
+- A module that uses `fetch` treats its own 401. The frame finds out by the next request made with `ask`.
 
 ## Themes and modes
 
