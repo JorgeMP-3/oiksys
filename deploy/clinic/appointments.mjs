@@ -1,5 +1,6 @@
 // The example's upstream. Nothing here is loaded by the portal's manifest reader.
 import { readFile } from "node:fs/promises";
+import { glyph } from "../../src/frame-person.mjs";
 import { brandLockup } from "../../src/render-frame.mjs";
 import { workDocument } from "../../src/render-layout.mjs";
 import { esc } from "../../src/render.mjs";
@@ -9,7 +10,8 @@ import { addDays, book } from "./book.mjs";
 import t from "./appointments.es.mjs";
 
 const dateLabel = (day, options) => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "Europe/Madrid", ...options });
-const full = day => dateLabel(day, { weekday: "long", day: "numeric", month: "long" });
+const capital = text => text[0].toUpperCase() + text.slice(1);
+const full = day => capital(dateLabel(day, { weekday: "long", day: "numeric", month: "long" }));
 const short = day => dateLabel(day, { day: "numeric", month: "short" });
 const validDay = date => /^20\d\d-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && addDays(date, 0) === date;
 const summary = item => item ? `${short(item.date)} · ${item.time} · ${item.reason}` : t.absent;
@@ -39,9 +41,10 @@ function visit(item, selected) {
   const { client, id, date, time, reason, vet, preparation, species, age, note } = item;
   return `<li class="visit"${selected === id ? ' aria-current="true"' : ""}>
     <time datetime="${date}T${time}">${time}</time>
-    <div><a class="ok-link" href="/next/clientes/?cliente=${encodeURIComponent(client.id)}">${esc(client.name)}</a>
-      <small>${esc(species)} · ${esc(age)}</small></div>
-    <div><b>${esc(reason)}</b>${preparation ? ` <span class="ok-badge">${esc(preparation)}</span>` : ""}<small>${esc(vet)}</small></div>
+    <a class="visit-name" href="/next/clientes/?cliente=${encodeURIComponent(client.id)}">${esc(client.name)}</a>
+    <span class="visit-why">${esc(reason)}</span>
+    <small>${esc(species)}, ${esc(age)} · ${esc(vet)}</small>
+    ${preparation ? `<span class="ok-badge is-accent">${esc(preparation)}</span>` : ""}
     ${note ? `<p><span>${t.note}</span> ${esc(note)}</p>` : ""}
   </li>`;
 }
@@ -56,15 +59,15 @@ function document(app, lockup, schedule, query, patient) {
   const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
   const on = day => visits.filter(item => item.date === day);
   const link = (day, all = weekly) => "?" + new URLSearchParams({ fecha: day, ...(all && { vista: "semana" }), ...(patient && { client: patient.id }) });
-  const button = (offset, label) => `<a class="ok-btn is-sm" href="${esc(link(offset ? addDays(date, offset) : today))}">${label}</a>`;
+  const move = (offset, label, mark) => `<a class="ok-btn is-icon is-quiet" href="${esc(link(addDays(date, offset)))}" aria-label="${label}">${glyph(mark)}</a>`;
   const days = weekly ? week : [date];
   const heading = weekly ? `${short(monday)} – ${short(week.at(-1))}` : full(date);
-  const main = `<div class="consultation">
+  const main = `<div class="ok-app-root consultation">
     ${patient ? `<p class="patient-filter"><b>${esc(patient.name)}</b> <a class="ok-link" href="${app.manifest.ruta}">${t.all}</a></p>` : ""}
-    <div class="date-bar">
-      <h2 class="ok-h2">${heading}</h2>
-      <nav aria-label="${t.dates}">${button(-step, t.previous)}${button(0, t.today)}${button(step, t.next)}</nav>
-    </div>
+    <nav class="date-bar" aria-label="${t.dates}">
+      ${move(-step, t.previous(weekly), "back")}<h2>${heading}</h2>${move(step, t.next(weekly), "forward")}
+      ${days.includes(today) ? "" : `<a class="ok-btn" href="${esc(link(today))}">${t.today}</a>`}
+    </nav>
     <nav class="date-strip" aria-label="${t.week}">${week.map(day => `<a href="${esc(link(day, false))}" aria-label="${full(day)}, ${t.count(on(day).length)}"${day === date && !weekly ? ' aria-current="date"' : ""}>
       <span>${dateLabel(day, { weekday: "short" })}</span><b>${Number(day.slice(-2))}</b><small>${on(day).length || "·"}</small></a>`).join("")}</nav>
     ${days.map(day => {
