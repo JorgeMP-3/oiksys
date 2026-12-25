@@ -502,7 +502,7 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 | **2. Any company** | Roles, sections, areas and names from the installation: **done**, in `integration` ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)). What is new is an ordered `menu` in each role, where `clients` and the tools can be, and refusing at the start a list that names what does not exist | Section 2 |
 | | The list of what a person may open, made by the server with the levels of that moment | [Section 2](#what-may-go-in-a-persons-menu) |
 | | What is installed, said by the server. [#14](https://github.com/JorgeMP-3/oiksys/pull/14) says it of Plane, mail and passwords | Not guessing it from an error |
-| | A permission to see a client that does not belong to an application: **in #14**, `clientes · leer`, only for a company without Plane | Clientes is for every company |
+| | [Directory read access](contracts/oiksys-permisos-v1.md#client-directory) (`clientes · leer`) for companies with or without Plane | Clientes is for every company |
 | | Views without Plane. #14 does not offer them | So that there too each person can arrange their menu. Until then it is that of the role |
 | **3. Installed** | A real Plane, to approve for real. HTTPS, to put it on the screen of an iPhone | The proposal does not need it |
 | **5. One file per application** | That the file can say its three places: which address gives its rows of Inicio, which one its block of a client, and its entry. And its actions | Otherwise each application is written into the frame |

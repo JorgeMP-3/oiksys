@@ -188,8 +188,17 @@ export function frameManifest({ site, lockup }) {
  * (it is also served without a session and with the frame off), the product's mark, what happened and the way
  * back. outside.js points that way to the frame's Inicio for a browser that is using the new frame.
  */
-export function notFoundPage({ site, lockup }) {
-  const t = T.notFound, { theme, logo } = installation(site);
+export function notFoundPage(common) {
+  return outsidePage(common, T.notFound);
+}
+
+export function accessDeniedPage(common) {
+  const { denied, home } = T.standIn;
+  return outsidePage(common, { title: denied.generic, heading: denied.generic, text: denied.text, home });
+}
+
+function outsidePage({ site, lockup }, t) {
+  const { theme, logo } = installation(site);
   return `${head({ title: t.title, theme, logo, script: "/_frame/v1/outside.js" })}
 <body class="ok">
 <main class="ok-outside">

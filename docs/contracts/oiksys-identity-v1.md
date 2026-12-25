@@ -230,6 +230,10 @@ owner to authorize using `clientes`.
 
 When `installation.plane` is omitted, the own OIDC login must be open. The BFF enforces local membership and panel client scopes. A verified issuer and subject must resolve to an active, previously linked account. Successful login may add a display name to the directory. It never grants team membership. Administrators still need MFA. Setup of the first owner is an [offline operation](../without-plane.md#first-sign-in) on a fresh directory, outside the authentication routes.
 
+An emergency sign-in uses the same live membership as a regular request. Issuing a link, redeeming it and using
+the resulting session each require an active team administrator. The command only reads the current membership mode.
+It never changes the installation or falls back to the old guest flag when local membership is required.
+
 The current `local_membership` row is authoritative on each request. Only `team` can use team permissions. `client` is a guest. A missing row keeps the guest landing page and gives no module assertion, role grants, tools or client data, even for an owner identifier. The permissions API keeps its unknown value for that person. A missing or unreadable local membership mode fails closed. An old Plane identity or project list is never a fallback in this mode.
 
 `/auth/session` keeps `user.plane_role: null`, `user.projects: []`, `plane_connected: false` and `plane_connectable: false`. See the [installation flags](oiksys-frame-v1.md#installations-with-optional-services). A configured Plane that is unreachable or has no link for a particular person retains its original v1 semantics. Local accounts can be invited or deactivated with the existing administration APIs. Plane-specific identity orders are unavailable here.

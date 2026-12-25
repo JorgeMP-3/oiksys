@@ -17,9 +17,9 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadCatalogue, routePattern } from "../catalogue/catalogue.mjs";
+import { ACTIONS, BUILT_INS } from "../modules/catalogue.mjs";
 import { CLIENTS } from "./data.mjs";
 import { installedModules } from "../installation.mjs";
-import { BUILT_INS, ACTIONS } from "../modules/catalogue.mjs";
 import { ApiError, can, HANDLERS as ADS } from "./ads.mjs";
 import { ISS, createSigner } from "./identity.mjs";
 import { commentOwner } from "./comment-action.mjs";
@@ -42,8 +42,12 @@ const MODULES = {
   "bff.my-clients": ({ person, search }) => {
     if ([...search].length) throw new ApiError(400, "invalid_request");
     const linked = planeLinked(person);
-    const clients = CLIENTS.filter(c => linked && person.clients.includes(c.alias) || can(person, "anuncios", "leer", c) || can(person, "crm", "leer", c))
-      .map(c => ({ id: idOf(c), name: c.name, plane_project_id: linked && person.clients.includes(c.alias) ? c.id : null }))
+    const clients = CLIENTS.flatMap(c => {
+      const member = linked && person.clients.includes(c.alias);
+      const throughApp = member || can(person, "anuncios", "leer", c) || can(person, "crm", "leer", c);
+      if (!throughApp && !can(person, "clientes", "leer", c)) return [];
+      return [{ id: idOf(c), name: c.name, plane_project_id: member ? c.id : null, ...(!throughApp ? { directory_only: true } : {}) }];
+    })
       .sort((a, b) => a.name.toLocaleLowerCase("es").localeCompare(b.name.toLocaleLowerCase("es")) || a.id.localeCompare(b.id));
     return { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: linked, clients };
   },
@@ -63,7 +67,9 @@ const MODULES = {
     const apps = permissionApps().filter(app => !app.roles || app.roles.includes(person.role))
       .map(({ id, perClient: per_client = false, actions = ACTIONS, label, labels }) => ({
         id, per_client, ...(labels ? { label, action_labels: labels } : {}),
-        actions: Object.fromEntries(actions.map((action) => {
+        // Installed applications have their own actions. Built-ins keep the three historical scope fields.
+        actions: Object.fromEntries((labels ? actions : ACTIONS).map((action) => {
+          if (!actions.includes(action)) return [action, { all: false, clients: [] }];
           const scope = person.permissions?.[id]?.[action];
           if (!per_client) return [action, { all: scope === "*", clients: [] }];
           return [action, { all: scope === "*", clients: CLIENTS.filter((c) => can(person, id, action, c)).map(idOf).sort() }];

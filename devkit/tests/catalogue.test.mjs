@@ -85,4 +85,7 @@ test("self-reads (acceso: propio) carry no permission; persona still needs one",
     assert.equal(validateCatalogue(withChange("bff.my-tools", change)).length, 1, JSON.stringify(change));
   assert.match(validateCatalogue(withChange("bff.my-tools", { acceso: "persona" }))[0], /app:action/);
   assert.match(validateCatalogue(withChange("bff.clientes", { permisos: [] }))[0], /app:action/);
+  assert.deepEqual(validateCatalogue(withChange("bff.clientes", { permisos: ["clientes:leer"] })), []);
+  for (const action of ["editar", "borrar"])
+    assert.match(validateCatalogue(withChange("bff.clientes", { permisos: [`clientes:${action}`] }))[0], /app:action/);
 });

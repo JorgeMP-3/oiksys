@@ -2,32 +2,17 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { generateKeyPairSync } from "node:crypto";
-import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { chromium } from "playwright-core";
 import { application, availableName, discover } from "../devkit/modules/application.mjs";
+import { manifest, put } from "../test-support/appointment-application.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const example = JSON.parse(await readFile("deploy/example/roles.json"));
 const policy = { roles: ["admin", "paid"], agents: true };
 const matrix = { ...example, applications: { cita: policy } };
-const manifest = {
-  schema: "oiksys-modulo.v1", nombre: "cita", titulo: "Citas", descripcion: "Las citas del día.",
-  tipo: "aplicacion", ruta: "/citas/", version: "1.0.0", dueno: { nombre: "Persona", correo: "persona@example.invalid" },
-  capacidades: [], permisos: [], datos_propios: null, publicacion: { nivel: "general" },
-  servidor: { salud: "/api/citas/salud", protegida: "/api/citas/v1/lista", timeout_s: 5 },
-  acceso: { por_cliente: true, acciones: { leer: "Leer", confirmar: "Confirmar" } },
-  interfaz: { menu: true, inicio: "/api/citas/v1/inicio", cliente: "/api/citas/v1/cliente", busqueda: ["confirmar"] },
-};
-
-async function put(dir, name, value) {
-  const folder = join(dir, "modules", name);
-  await mkdir(folder, { recursive: true });
-  const file = join(folder, "oiksys-modulo.json");
-  await writeFile(file, JSON.stringify(value));
-  return file;
-}
 
 test("only the installation admits applications, with isolated diagnostics for bad or conflicting files", async t => {
   const dir = await tempDir(t, "applications-"), messages = [];
@@ -68,6 +53,29 @@ test("only the installation admits applications, with isolated diagnostics for b
     assert.throws(() => application({ ...manifest, ...bad }));
   for (const roles of [["client"], ["unknown"], ["admin", "admin"], true])
     assert.deepEqual(discover(dir, { ...matrix, applications: { cita: { roles } } }, m => messages.push(m)), []);
+});
+
+test("the simulator keeps directory scopes separate from the actions and roles of a manifest", async t => {
+  const dir = await tempDir(t, "simulated-application-");
+  await writeFile(join(dir, "roles.json"), JSON.stringify(matrix));
+  await put(dir, "cita", manifest);
+  process.env.OIKSYS_INSTALLATION_DIR = dir;
+  t.after(() => { delete process.env.OIKSYS_INSTALLATION_DIR; });
+  const { start } = await import("../devkit/simulator/server.mjs");
+  const sim = await start({ port: 0, silent: true });
+  t.after(() => sim.close());
+  const permissions = async person => {
+    const response = await fetch(sim.url + "/api/bff/v1/my-permissions", { headers: { cookie: "oiksys_sim_persona=" + person } });
+    assert.equal(response.status, 200);
+    return (await response.json()).apps;
+  };
+  const eligible = await permissions("ana");
+  const app = eligible.find(app => app.id === "cita");
+  assert.deepEqual(app.action_labels, manifest.acceso.acciones);
+  assert.deepEqual(Object.keys(app.actions), ["leer", "confirmar"]);
+  const directory = await permissions("ines");
+  assert.equal(directory.some(app => app.id === "cita"), false);
+  assert.equal(directory.find(app => app.id === "clientes").actions.leer.clients.length, 1);
 });
 
 test("one folder adds and removes a real menu entry, scoped grants, health and a signed audience", { timeout: 120000 }, async t => {
@@ -121,11 +129,18 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const agent = "ag_aaaaaaaaaaaaaaaaaaaa";
   await store.setAgent(agent, "Prueba", "active");
   const grant = { kind: "persona", user_id: ANA, app: "cita", action: "leer", clients: [clients[0]] };
+  // Both clients come solely from directory grants. Neither belongs to the application yet.
+  assert.equal((await write([{ ...grant, app: "clientes", clients }])).status, 200);
+  const directory = async () => (await (await f.pedir("/api/bff/v1/my-clients", ana)).json()).clients;
+  const listed = clients.map(id => ({ id, name: "Cliente", plane_project_id: null, directory_only: true }));
+  assert.deepEqual(await directory(), listed);
+  assert.equal((await verify(ana)).status, 403);
   assert.equal((await write([{ ...grant, action: "borrar" }])).status, 400);
   assert.equal((await write([grant, { ...grant, user_id: BEA }, { ...grant, user_id: OWNER, action: "confirmar", clients: "*" },
     { kind: "agente", agent_id: agent, app: "cita", action: "leer", clients: [clients[0]] }])).status, 200);
   assert.equal((await store.checkAgent(agent, "cita", "leer", clients[0])).permitido, true);
   assert.equal((await store.check(ANA, "cita", "leer", clients[1])).permitido, false);
+  assert.equal((await store.check(ANA, "cita", "confirmar", clients[0])).permitido, false);
   assert.equal((await store.check(BEA, "cita", "leer", clients[0])).permitido, false);
   const own = await (await f.pedir("/api/bff/v1/my-permissions", ana)).json();
   const excluded = await (await f.pedir("/api/bff/v1/my-permissions", bea)).json();
@@ -159,6 +174,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.equal((await write([{ ...grant, clients: [] }])).status, 200);
   assert.equal((await verify(ana)).status, 403);
   assert.equal((await me()).status, 403);
+  assert.deepEqual(await directory(), listed);
   const restart = () => promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
     import { APPS, RESERVED_NAMES, ROUTES, IDENTITY_MODULES } from "./src/modules.mjs";

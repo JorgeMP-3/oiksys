@@ -657,12 +657,14 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
   page's failure with «Reintentar». An empty list is a state («Todavía no ves ningún cliente»), not an error: it
   says who to ask for a client that is missing, as every denial does («Who administers»), and its lede does not
   promise ads («Los clientes que puedes ver en alguna aplicación.»).
-  With `plane_membership_known: false` (the BFF could not apply Plane membership) the list is exact for Anuncios and
-  the CRM but a client seen only through Plane may be missing: one line above it, not an error — the frame's
+  With `plane_membership_known: false` (the BFF could not apply Plane membership) the list includes direct directory,
+  Anuncios and CRM grants but a client seen only through Plane may be missing: one line above it, not an error — the frame's
   missing link when the session says `plane_connected: false` («Sin tu cuenta de Plane puede faltar algún cliente»,
   with «Conectar con Plane» when the session says `plane_connectable`: it is the only place of the page that says
   it), else «Plane no responde ahora: puede faltar algún cliente». Without the field (an older BFF) or with `true`,
   nothing.
+- **Directory-only entries.** With `directory_only: true`, the page shows the name and registry reference.
+  It skips application requests for that client. A list made entirely of directory entries requests no figures.
 - **The list** is a table sorted by name, each name a link to its page, with the Ads figures of the last 30 days
   for the clients the person reads in Anuncios, read exactly as Inicio reads them (`GET /api/anuncios/v1/clients`,
   then the batch `GET /clients/totals?period=last_30_days`, one read per client only when the batch answers 404 or
@@ -1004,6 +1006,13 @@ hands the page to `bridge.js` when this browser carries the mark of the new fram
   «Grabado con la interfaz anterior. Dónde está ahora cada cosa: La interfaz nueva», with the link to the written
   guide. Today's `/guias/` ignores the mark. A video recorded again loses it.
 - The bridge is temporary. A module that links `mount.js` does not use it, and it is removed with `oiksys-shell.v1`.
+
+### Saved addresses
+
+A signed-in user denied access to the local administration panel or Webs receives the frame's static
+403 page with a link back to Inicio. A missing Webs installation serves the 404 page. These responses
+are private and uncached. They do not load a team menu or the protected page.
+The Webs checks also apply to `/webs/` and the page's `index.html` address.
 
 ### The stand-in pages
 

@@ -18,7 +18,7 @@ import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-she
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles } from "./guides.mjs";
@@ -271,6 +271,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     if (!pages[today] || !sheets[key]) throw new Error(`pages.js: ${key} has no page of today at /${today}`);
     pages[`next/${today}`] = sheets[key]();
   }
+  pages["403.html"] = accessDeniedPage(common);
   for (const section of matrix.sections.filter(s => s.status === "module"))
     pages[`_shell/no-disponible/${section.id}/index.html`] = unavailablePage({ section, site });
   for (const id of Object.keys(IDENTITY_MODULES)) {
