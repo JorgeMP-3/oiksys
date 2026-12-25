@@ -221,7 +221,7 @@ test("Inicio: the texts are only in es.js and the mounts use the models", async 
   assert.match(frame, /if \(shows\("org\.work"\)\) mountOrg\(/);
   // The editor of «Mi vista» ticks the shortcuts in the list of the menu, and only if the view shows that block.
   const views = await read("public/_frame/v1/views.js");
-  assert.match(views, /row\.title, key === "menu" && row\.quick && d\.inicio\.includes\("quick\.access"\) && el\("span", \{ class: "ok-hint", text: e\.quick \}\)/);
-  assert.match(ES.views.editor.menuHint, /seis primeras después de Inicio son tus «Accesos rápidos»/);
+  assert.match(views, /row\.title, !written && key === "menu" && row\.quick && d\.inicio\.includes\("quick\.access"\) && el\("span", \{ class: "ok-hint", text: e\.quick \}\)/);
+  assert.match(ES.views.editor.menuHint, /Se ven las seis primeras, y las cuatro primeras en la barra del teléfono/);
   assert.ok(!views.includes(`"${ES.views.editor.quick}"`));
 });

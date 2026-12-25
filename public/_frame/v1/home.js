@@ -1,0 +1,42 @@
+// OikSys frame v1 · Inicio: it reads the sources, keeps what the person does (home-state.js) and gives it to whoever
+// draws it (home-view.js). Which sources there are, the server says it in the page.
+import { data, session, read, send, band, returned, startFrame, PAGES } from "./work-frame.js";
+import { createHome } from "./home-state.js";
+import { countOf } from "./home-model.js";
+import { homeReads } from "./home-reads.js";
+import { connectHref } from "./plane-link.js";
+import { mountHome } from "./home-view.js";
+import { pageOfFragment } from "./menu-model.js";
+
+// A link of the previous home named its section behind a fragment (/#plan…): it goes to the page of that section.
+const moved = pageOfFragment(location.hash, PAGES);
+if (moved) location.replace(moved);
+startFrame({ own: () => home.found() });
+// The application installed on a phone opens here: its service worker keeps the styles, scripts and icons that carry a
+// fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
+if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
+const may = (what) => (data.can ?? []).includes(what);
+const { sources } = homeReads({ data, read, pages: PAGES });
+const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
+const home = createHome({ sources, send, address });
+
+const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
+const show = () => {
+  const { view, open, together } = home.state(), lists = home.lists(), mine = countOf(lists);
+  top.view(view, together ? { mine, arrived: lists.arrived.length } : {});
+  top.open(Boolean(open));
+};
+home.subscribe(show);
+show();
+addEventListener("popstate", home.moved);
+addEventListener("online", home.back);
+home.start();
+// Whether they can connect their account by themselves, only the session knows.
+const NOTES = { choose_role: async () => {
+  // Whoever has already said which one waits for it to be confirmed: they are not asked again.
+  const { profile } = await read("/api/profile").catch(() => ({})), role = profile?.proposed_role && (await import("../../profile-model.js")).ROLES[profile.proposed_role];
+  return role ? { id: "role_said", what: role } : { id: "choose_role", href: PAGES.perfil };
+}, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
+const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
+const shown = mountHome(document.querySelector("[data-ok-home]"), { home, data, read, notes: notes.filter(Boolean) });
+returned((sure) => Promise.all([home.fresh(sure), shown.again()]));

@@ -89,8 +89,8 @@ async function setup(t, events) {
       if (response) await route.fulfill(response); else await route.abort("failed");
     });
     const page = await context.newPage(); page.setDefaultTimeout(30_000); page.on("pageerror", error => errors.push(error.message));
-    await page.goto(PUBLIC_ORIGIN + "/next/");
-    await page.locator("[data-ok-notices][aria-busy=\"false\"]").waitFor({ state: "attached" });
+    await page.goto(PUBLIC_ORIGIN + "/next/?ver=llegado");
+    await page.locator(".ok-row, .ok-none, .ok-problem").first().waitFor();
     return { page, errors, avisos: notices };
   }
   return { server, entregar: deliver, persona: person, inicio: home, norte: north, sur: south };
@@ -101,29 +101,27 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   const ana = await person(P1), bea = await person(P2);
   assert.deepEqual([await deliver(north), await deliver(north)], [200, 200]);
 
-  const anaView = await home(ana), block = anaView.page.locator("[data-ok-client-notices]");
-  await block.waitFor({ state: "visible" });
-  assert.equal(await block.locator("h2").textContent(), "Avisos de tus clientes");
-  const links = block.locator("a.ok-item-title");
-  assert.equal(await links.count(), 1, "grouped: one client and one kind");
-  assert.equal(await links.first().getAttribute("href"), "/crm/");
-  const text = await block.locator("li").first().innerText();
-  assert.match(text, /Óptica Nortelia · Resultados del CRM actualizados \(2\)/);
-  assert.match(text, /En CRM · (Hoy|Ayer), \d{2}:\d{2}/);
-  assert.doesNotMatch(text, /Hotel del Sur/);
+  const anaView = await home(ana), block = anaView.page.locator('[data-key^="clients:"]');
+  await block.first().waitFor({ state: "visible" });
+  assert.equal(await block.count(), 1, "grouped: one client and one kind");
+  assert.equal(await block.locator('a[href="/crm/"]').count(), 1);
+  const text = await block.innerText();
+  assert.match(text, /Resultados del CRM actualizados \(2\)/);
+  assert.match(text, /Óptica Nortelia/);
+  assert.match(text, /\d{2}:\d{2}|ayer/);
+  assert.doesNotMatch(await anaView.page.locator("[data-ok-home]").innerText(), /Hotel del Sur/);
   // A screenshot to review the design (outside the repository): EVENTOS_UI_CAPTURAS=<directory>.
   if (process.env.EVENTOS_UI_CAPTURAS) { await block.scrollIntoViewIfNeeded(); await anaView.page.screenshot({ path: join(process.env.EVENTOS_UI_CAPTURAS, "inicio-ana.png") }); }
   // On the phone, the same block, without going out of the screen.
   const phone = await home(ana, 390);
-  await phone.page.locator("[data-ok-client-notices]").waitFor({ state: "visible" });
+  await phone.page.locator('[data-key^="clients:"]').waitFor({ state: "visible" });
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "without overflowing at 390 px");
   assert.deepEqual([...anaView.errors, ...phone.errors], []);
 
   const beaView = await home(bea);
   for (let i = 0; i < 50 && !beaView.avisos.length; i++) await beaView.page.waitForTimeout(100);
   await beaView.page.waitForTimeout(300);
-  assert.equal(await beaView.page.locator("[data-ok-client-notices]").isHidden(), true, "no notices, no block");
-  assert.equal(await beaView.page.locator("[data-ok-client-notices-list] li").count(), 0);
+  assert.equal(await beaView.page.locator('[data-key^="clients:"]').count(), 0, "no notices, no rows");
   assert.deepEqual(beaView.avisos, ["/api/inicio/avisos"]);
   assert.deepEqual(beaView.errors, []);
 });
@@ -134,7 +132,7 @@ test("Inicio with Eventos off: the block does not exist for anybody and nothing 
   assert.equal(await deliver(north), 404);
   const { page, errors, avisos: notices } = await home(ana);
   await page.waitForTimeout(300);
-  assert.equal(await page.locator("[data-ok-client-notices]").isHidden(), true);
+  assert.equal(await page.locator('[data-key^="clients:"]').count(), 0);
   assert.deepEqual(notices, [], "without the capability in the session, Inicio does not ask for the notices");
   assert.deepEqual(errors, []);
 });
