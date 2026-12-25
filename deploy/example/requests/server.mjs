@@ -1,7 +1,7 @@
 import { allowedClients } from "../../../src/clientes.mjs";
 import { equalSecret, randomToken } from "../../../src/session-store.mjs";
 import { demoOrigin } from "../../demo.mjs";
-import { actor, names, people, seed } from "./fixtures.mjs";
+import { actor, names, people, roles, seed } from "./fixtures.mjs";
 import { createBoard, deny, missing, Rejection, validate } from "./board.mjs";
 
 const root = "/api/requests/v1/";
@@ -9,7 +9,8 @@ const agentPath = root + "agent";
 
 async function scopeFor(store, tx, who) {
   const id = who.person_id, person = await store.person(id, tx);
-  if (person?.member_type !== "team") deny();
+  // A move to another team invalidates the demo assignment, including its adapter.
+  if (person?.member_type !== "team" || person.role !== roles[who.area]) deny();
   await store.comprobarCatalogo(id, tx);
   const clients = await tx.query(`SELECT c.id, c.name, c.state,
     ARRAY(SELECT project_id::text FROM oiksys_plane_owners WHERE client_id=c.id) AS plane_history
@@ -86,14 +87,15 @@ export function createExtension() {
         if (simulate) who.simulated = true;
         command = get ? (detail ? { action: "search", id: detail[1] } : { action: "board" }) : validate(input, simulate);
       }
-      return store.snapshot(async tx => {
-        const scope = await scopeFor(store, tx, who);
+      const scope = await store.snapshot(async tx => {
+        const current = await scopeFor(store, tx, who);
         if (command.action === "ask") {
           const destination = await scopeFor(store, tx, actor(command.to));
           if (!destination.grants.approve.includes(command.client_id)) missing();
         }
-        return run(scope, command);
+        return current;
       });
+      return run(scope, command);
     }
 
     return async (req, res) => {

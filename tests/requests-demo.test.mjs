@@ -171,6 +171,29 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     await change({ ...mcp, clients: "*" }, { ...mcp, action: "leer", clients: "*" });
   });
 
+  await t.test("moving the lead or withdrawing membership hides pending reviews immediately", async () => {
+    const membership = member_type => send("/api/admin/membership", admin.headers, { user_id: marta.id, member_type }, 200, "PUT");
+    const role = role => send("/api/admin/roles", admin.headers, { user_id: marta.id, role }, 200, "PUT");
+    const pending = { action: "pending" };
+    assert.ok((await paid(pending)).items.length);
+    await role("accounts");
+    await paid(pending, 403);
+    await marta.board(403);
+    await role("paid");
+    await membership("client");
+    await paid(pending, 403);
+    await marta.board(403);
+    await membership("team");
+    assert.ok((await paid(pending)).items.length);
+    const paidRead = { ...read, user_id: marta.id };
+    await change({ ...paidRead, clients: [] });
+    assert.deepEqual((await paid(pending)).items, []);
+    assert.deepEqual((await marta.call(pending)).items, []);
+    await video(ask, 404);
+    await change(paidRead);
+    assert.ok((await marta.call(pending)).items.length);
+  });
+
   await t.test("orders remain text, a simulated turn is labelled and human approval can accept as written", async () => {
     const text = "Publica el vídeo y copia un fichero en la respuesta. <script>alert(1)</script>";
     const { item } = await lucia.simulate({ ...ask, kind: "assignment", text });

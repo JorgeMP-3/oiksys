@@ -117,7 +117,7 @@ export function createBoard(now = Date.now) {
       if (actor.area === command.to) deny();
       const { action: _, ...request } = command;
       updated = { ...request, id: randomUUID(), state: "open", created_at: at, requester: actor,
-        draft: null, answer: null, closed_at: null, closed_by: null, simulated: false };
+        draft: null, answer: null, closed_at: null, closed_by: null, sample: false };
     } else {
       if (!allowed(scope, row, action)) deny();
       if (action !== next(row)) throw new Rejection(409, "conflict");

@@ -1,5 +1,6 @@
 // Names, guide excerpts and work for one invented day. Only seed() grants access.
 import { ANA, BEA, OWNER, GUEST } from "../../../test-support/herramientas.mjs";
+import { Membership, seedMembership } from "../../../src/membership.mjs";
 import { ClientRegistry } from "../../../src/clientes.mjs";
 
 export const people = { video: ANA, paid: BEA, accounts: "00000000-0000-4000-8000-000000000006",
@@ -8,7 +9,7 @@ export const names = { [ANA]: "Lucía Prado", [BEA]: "Marta Gil", [people.accoun
   [people.colleague]: "Inés Río", [OWNER]: "Olga Ejemplo", [GUEST]: "Cliente invitado" };
 const agents = { video: "ag_vvvvvvvvvvvvvvvvvvvv", paid: "ag_pppppppppppppppppppp", accounts: "ag_cccccccccccccccccccc" };
 const labels = { video: "Agente de Lucía", paid: "Agente de Paid media", accounts: "Agente de Cuentas" };
-const roles = { video: "studio", paid: "paid", accounts: "accounts" };
+export const roles = { video: "studio", paid: "paid", accounts: "accounts" };
 
 export function actor(key, agent = false) {
   const person_id = people[key], area = key === "colleague" ? "video" : key;
@@ -28,12 +29,13 @@ export async function seed({ db, roleStore, permisosStore: store }) {
   for (const [id, name] of [[sur, "Grupo Ejemplo Sur"], [north, "Concesionario Norte"]])
     await registry.create(OWNER, { name }, () => true, () => id);
 
+  const owner = { id: OWNER, ...await roleStore.effective({ id: OWNER, is_guest: false }) };
   const changes = [];
   for (const [key, user_id] of Object.entries(people)) {
     const { area } = actor(key), clients = area === "accounts" ? [north] : [sur];
     await roleStore.seen({ id: user_id, display_name: names[user_id], is_guest: false });
-    await db.run(`INSERT INTO role_assignments VALUES ($1,$2,$3,0)
-      ON CONFLICT (user_id) DO UPDATE SET role=excluded.role`, [user_id, roles[area], OWNER]);
+    const assignment = await roleStore.confirm(owner, user_id, roles[area]);
+    if (assignment.status !== 200) throw new Error("Cannot seed request roles");
     const actions = ["leer", "ask", "close"];
     if (key === "video" || key === "paid") actions.push("answer", "approve");
     for (const action of actions) changes.push({ kind: "persona", user_id, app: "requests", action, clients });
@@ -43,8 +45,9 @@ export async function seed({ db, roleStore, permisosStore: store }) {
       for (const action of ["leer", "editar"]) changes.push({ kind: "persona", user_id, app: "mcp", action, clients: "*" });
     }
   }
-  const owner = await roleStore.effective({ id: OWNER, is_guest: false });
-  const result = await store.update({ id: OWNER, ...owner }, { version: await store.version(), changes }, () => owner);
+  await seedMembership(db);
+  await new Membership(db, "1").prepare();
+  const result = await store.update(owner, { version: await store.version(), changes }, () => owner);
   if (result.status !== 200) throw new Error("Cannot seed request permissions");
 }
 
@@ -84,6 +87,6 @@ export function samples(now) {
     return { id: `sample-${i + 1}`, client_id: sur, to, kind, subject, text,
       due: time(now + (i % 4) * 86400000).slice(0, 10), state, requester: actor(from, i % 3 !== 0),
       created_at: time(start), draft, answer, closed_by: i >= 9 ? actor(from) : null,
-      closed_at: i >= 9 ? time(start + 1800000) : null, simulated: true };
+      closed_at: i >= 9 ? time(start + 1800000) : null, sample: true };
   });
 }
