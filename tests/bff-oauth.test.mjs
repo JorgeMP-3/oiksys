@@ -1321,6 +1321,20 @@ test("CSP: public reports limited, normalized and visible only for administratio
   assert.equal((await (await f.authenticated(owner.cookie, admin)).json()).recientes.length, 100);
 });
 
+test("CSP: the report of Safari, the modern form under the older type, is counted like the others", async t => {
+  const f = await fixture(t), owner = await f.login();
+  const post = body => f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": "application/csp-report" }, body: JSON.stringify(body) });
+  const body = { documentURL: "https://oiksys.example/aplicaciones/usuario-privado?token=secreto", effectiveDirective: "script-src-elem", blockedURL: "https://cdn.example.test/ruta?token=secreto", sample: "secreto" };
+  const report = { type: "csp-violation", url: body.documentURL, body };
+  assert.equal((await post(report)).status, 200);
+  assert.equal((await post({ "csp-report": { "document-uri": body.documentURL, "effective-directive": body.effectiveDirective, "blocked-uri": body.blockedURL } })).status, 200);
+  const data = await (await f.authenticated(owner.cookie, "/api/admin/csp-informes")).json();
+  assert.deepEqual(data.agregados, [{ directiva: "script-src-elem", origen_bloqueado: "https://cdn.example.test", pagina: "https://oiksys.example/aplicaciones/", documento: "shell", total: 2 }]);
+  assert.doesNotMatch(JSON.stringify(data), /secreto|privado/);
+  for (const wrong of [{ ...report, type: "deprecation" }, { type: "csp-violation" }, { ...report, body: { ...body, effectiveDirective: "invented" } }, { ...report, body: { ...body, documentURL: "https://elsewhere.example/" } }, body, null, []])
+    assert.equal((await post(wrong)).status, 400, JSON.stringify(wrong));
+});
+
 test("CSP: after 413, 415 or 429 the BFF cuts the connection and does not go on reading a body in parts", async t => {
   const { connect } = await import("node:net");
   const f = await fixture(t), port = f.server.address().port, REPORT = "application/csp-report";

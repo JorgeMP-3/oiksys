@@ -85,8 +85,9 @@ export function colectorCsp(now = Date.now) {
         req.on("aborted", () => reject(new OAuthError(400, "invalid_request")));
       });
       let value; try { value = JSON.parse(bytes.toString("utf8")); } catch { throw new OAuthError(400, "invalid_json"); }
-      const modern = type === "application/reports+json";
-      const reports = modern ? (Array.isArray(value) ? value.filter(v => v?.type === "csp-violation").map(v => v.body) : []) : [value?.["csp-report"]];
+      // Safari sends one report in the modern form under the older type, so there the form is told by its content.
+      const list = type === "application/reports+json", modern = list || value?.type === "csp-violation";
+      const reports = list ? (Array.isArray(value) ? value.filter(v => v?.type === "csp-violation").map(v => v.body) : []) : [modern ? value.body : value?.["csp-report"]];
       const items = reports.map(v => normalizar(v, modern));
       if (!items.length || items.some(v => !v)) throw new OAuthError(400, "invalid_report");
       for (const item of items) {
