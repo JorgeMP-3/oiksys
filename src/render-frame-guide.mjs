@@ -66,7 +66,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   const names = { ...guideMenu(matrix), tray: f.entries.tray, clients: f.entries.clients, help: f.groups.help,
     profile: f.profile, look: T.profile.look, logout: f.logout,
     role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: f.help.incidencias,
-    tools: f.groups.tools, prefs: T.profile.prefs, views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, secondFactor: T.profile.secondFactor.title,
+    tools: f.groups.tools, prefs: T.profile.prefs, views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, whoSees: T.whoSees.title, stored: T.stored.title, secondFactor: T.profile.secondFactor.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };
   if (names.found === T.search.hint) throw new Error("interface guide: the hint of the search box no longer starts with «Buscar »");
