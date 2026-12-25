@@ -1,0 +1,22 @@
+{
+  "areas": {
+    "carpentry": { "name": "Carpintería", "role": "carpentry", "lead": "empleado", "agent": "Agente de Mateo", "agent_id": "ag_mmmmmmmmmmmmmmmmmmmm" },
+    "office": { "name": "Oficina", "role": "admin", "lead": "dueno", "agent": "Agente de Oficina", "agent_id": "ag_oooooooooooooooooooo" }
+  },
+  "people": {
+    "empleado": { "id": "00000000-0000-4000-8000-000000000002", "name": "Mateo Lino", "area": "carpentry", "client": "bookshop" },
+    "dueno": { "id": "00000000-0000-4000-8000-000000000001", "name": "Lucía Roble", "area": "office", "client": "bookshop" },
+    "colleague": { "id": "00000000-0000-4000-8000-000000000007", "name": "Olivia Pino", "area": "carpentry", "client": "bookshop" }
+  },
+  "clients": { "bookshop": { "name": "Librería Papel de Río" } },
+  "change": {
+    "id": "balda-ventana", "client": "bookshop", "from": "carpentry", "to": "office", "previousRequester": "colleague",
+    "subject": "Medida de la balda de la ventana",
+    "question": "¿Cuánto mide la balda de la ventana de la librería?",
+    "previous": "La balda debe medir 120 cm.",
+    "previousSource": "Plano de la librería · revisión 1",
+    "followUp": "Aún no hemos cortado la madera. ¿Sigue valiendo la medida de 120 cm para la balda de la ventana?",
+    "current": "La clienta ha cambiado la medida a 115 cm. Revisad la lista antes de cortar.",
+    "source": "Plano de la librería · revisión 2"
+  }
+}

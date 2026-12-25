@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { guides, samples } from "./fixtures.mjs";
 
 export class Rejection extends Error {
   constructor(status, code, extra = {}) {
@@ -24,14 +23,20 @@ export function validate(data, agent) {
   };
   const id = () => string(data.id, 80);
   const reply = () => ({ text: string(data.text, 4000), source: string(data.source, 300) });
+  const replacement = () => {
+    if (data.replaces === undefined) return {};
+    if (agent) deny();
+    return { replaces: string(data.replaces, 80) };
+  };
   const { action, to, kind, due } = data;
   switch (action) {
     case "ask":
-      only("client_id", "to", "kind", "subject", "text", "due");
-      if (!["video", "paid"].includes(to) || !["question", "assignment", "problem"].includes(kind)) invalid();
+      only("client_id", "to", "kind", "subject", "text", "due", "previous_id");
+      if (!["question", "assignment", "problem"].includes(kind)) invalid();
       if (due !== undefined && (typeof due !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(due)
         || !Number.isFinite(Date.parse(due)) || new Date(due).toISOString().slice(0, 10) !== due)) invalid();
-      return { action, client_id: string(data.client_id, 80), to, kind, due: due ?? null,
+      return { action, client_id: string(data.client_id, 80), to: string(to, 80), kind, due: due ?? null,
+        previous_id: data.previous_id === undefined ? null : string(data.previous_id, 80),
         subject: string(data.subject, 160), text: string(data.text, 4000) };
     case "search":
       if (data.id !== undefined) { only("id"); return { action, id: id() }; }
@@ -42,15 +47,19 @@ export function validate(data, agent) {
       only();
       return { action };
     case "answer":
-      only("id", "text", "source");
-      return { action, id: id(), ...reply() };
+      only("id", "text", "source", "replaces");
+      return { action, id: id(), ...replacement(), ...reply() };
+    case "acknowledge":
+      if (agent) deny();
+      only("id");
+      return { action, id: id() };
     case "close":
       only("id");
       return { action, id: id() };
     case "approve":
       if (agent) deny();
-      only("id", "text", "source");
-      return { action, id: id(), ...(data.text === undefined && data.source === undefined ? {} : reply()) };
+      only("id", "text", "source", "replaces");
+      return { action, id: id(), ...replacement(), ...(data.text === undefined && data.source === undefined ? {} : reply()) };
     default: invalid();
   }
 }
@@ -66,26 +75,47 @@ function next(row) {
 function allowed({ actor, grants }, row, action) {
   if (!grants[action]?.includes(row.client_id)) return false;
   switch (action) {
-    case "answer": return row.to === actor.area;
+    case "answer": return row.to === actor.area && (actor.agent || grants.approve.includes(row.client_id));
     case "approve": return row.to === actor.area && !actor.agent;
     case "close": return row.requester.person_id === actor.person_id;
     default: return false;
   }
 }
 
-// Keep the author of the proposal visible even if the reviewer replaces it.
-// Never send rejected text to the requester or the next reader.
-function view(scope, row) {
-  const review = allowed(scope, row, "approve") || scope.actor.id === row.draft?.author.id;
-  return { ...row, draft_by: row.draft?.author ?? null, draft: review ? row.draft : null,
-    next_action: allowed(scope, row, next(row)) ? next(row) : null };
+const summary = row => ({ id: row.id, subject: row.subject, answer: row.answer });
+function conflict() { throw new Rejection(409, "conflict"); }
+
+// A receipt is per person, including deliveries to their agent. Keep that
+// audience across revisions, even after they acknowledge an earlier change.
+function receipts() {
+  const readers = new Map(), outstanding = new Map();
+  return {
+    delivered(row, person) {
+      if (!row.answer || row.replaced_by) return;
+      if (!readers.has(row.id)) readers.set(row.id, new Set());
+      readers.get(row.id).add(person);
+    },
+    replace(old, updated) {
+      const people = new Set(readers.get(old.id));
+      people.add(old.requester.person_id);
+      readers.set(updated.id, people);
+      outstanding.delete(old.id);
+      outstanding.set(updated.id, new Set(people));
+    },
+    pending(id, person) { return outstanding.get(id)?.has(person) === true; },
+    acknowledge(id, person) {
+      if (!outstanding.get(id)?.delete(person)) conflict();
+    },
+  };
 }
 
-// One demo process, same lifetime as the example database. All transitions
-// and charges are synchronous after the live permission read.
-export function createBoard(now = Date.now) {
-  const rows = new Map(samples(now()).map(row => [row.id, row]));
+// A single example process owns the threads. No awaits between checking
+// the current revision, replacing it, issuing notices and charging quota.
+export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
+  const rows = new Map(initial.map(row => [row.id, row])), notices = receipts();
   const usage = new Map();
+  const directory = Object.entries(areas).map(([id, area]) => ({ id, name: area.name }));
+
   return function run(scope, command) {
     const { actor, clients, grants } = scope;
     const { action, id, client_id } = command;
@@ -95,37 +125,76 @@ export function createBoard(now = Date.now) {
     const quota = { day: today, limit, remaining };
     const result = { actor, quota };
     const visible = row => grants.leer.includes(row.client_id);
-    const row = id ? rows.get(id) : null;
-    if (id && (!row || !visible(row))) missing();
+    function find(key) {
+      const row = rows.get(key);
+      if (!row || !visible(row)) missing();
+      return row;
+    }
+    function previous(key, client, to) {
+      const old = find(key);
+      if (old.client_id !== client || old.to !== to) missing();
+      if (old.state !== "closed" || old.replaced_by) conflict();
+      return old;
+    }
+    function view(row) {
+      const review = allowed(scope, row, "approve") || actor.id === row.draft?.author.id;
+      let current = row;
+      while (current.replaced_by) current = find(current.replaced_by);
+      notices.delivered(current, actor.person_id);
+      return { ...row, draft_by: row.draft?.author ?? null, draft: review ? row.draft : null,
+        current: current === row ? null : summary(current),
+        next_action: allowed(scope, row, next(row)) ? next(row) : null };
+    }
 
-    if (action === "search" && id) return { ...result, item: view(scope, row) };
+    const row = id ? find(id) : null;
+    if (action === "search" && id) return { ...result, item: view(row) };
     if (["search", "pending", "board"].includes(action)) {
       const match = fields => normalize(fields.join(" ")).includes(normalize(command.q ?? ""));
       const selected = row => visible(row) && (!client_id || row.client_id === client_id);
-      let items = [...rows.values()].filter(selected);
-      if (action === "search") items = items.filter(r => r.state === "closed"
-        && match([r.subject, r.text, r.answer.text, r.answer.source]));
-      if (action === "pending") items = items.filter(r => allowed(scope, r, next(r)));
-      items.sort((a, b) => latest(b).localeCompare(latest(a)));
-      return { ...result, clients, grants, items: items.map(r => view(scope, r)),
+      const active = [...rows.values()].filter(r => selected(r) && !r.replaced_by);
+      active.sort((a, b) => latest(b).localeCompare(latest(a)));
+      let items = active;
+      // A replacement takes effect on human approval. Closure can come later.
+      if (action === "search") items = active.filter(r => (r.state === "closed" || r.replaces)
+        && match([r.subject, r.text, r.answer.text, r.answer.source, r.replaces?.subject, r.replaces?.answer.text]));
+      if (action === "pending") items = active.filter(r => allowed(scope, r, next(r)));
+      const changes = action === "search" ? [] : active.filter(r => notices.pending(r.id, actor.person_id)).map(view);
+      return { ...result, clients, grants, areas: directory, items: items.map(view), changes,
         guides: guides.filter(g => selected(g) && match([g.source, g.text])) };
     }
 
     let updated;
     if (action === "ask") {
-      if (!grants.leer.includes(client_id) || !grants.ask.includes(client_id)) missing();
+      if (!grants.ask.includes(client_id)) missing();
       if (actor.area === command.to) deny();
+      if (command.previous_id) previous(command.previous_id, client_id, command.to);
       const { action: _, ...request } = command;
       updated = { ...request, id: randomUUID(), state: "open", created_at: at, requester: actor,
         draft: null, answer: null, closed_at: null, closed_by: null, sample: false };
+    } else if (action === "acknowledge") {
+      if (actor.agent) deny();
+      notices.acknowledge(id, actor.person_id);
+      return { ...result, item: view(row) };
     } else {
       if (!allowed(scope, row, action)) deny();
-      if (action !== next(row)) throw new Rejection(409, "conflict");
-      const reply = { author: actor, created_at: at, text: command.text ?? row.draft?.text,
-        source: command.source ?? row.draft?.source };
-      if (action === "answer") updated = { ...row, state: "waiting", draft: reply };
-      if (action === "approve") updated = { ...row, state: "answered", answer: reply };
+      if (action !== next(row)) conflict();
+      if (action !== "close" && row.previous_id) previous(row.previous_id, row.client_id, row.to);
       if (action === "close") updated = { ...row, state: "closed", closed_at: at, closed_by: actor };
+      else {
+        const reply = { author: actor, created_at: at, text: command.text ?? row.draft.text,
+          source: command.source ?? row.draft.source };
+        if (actor.agent) updated = { ...row, state: "waiting", draft: reply };
+        else {
+          updated = { ...row, state: "answered", answer: reply };
+          if (command.replaces) {
+            if (row.previous_id && command.replaces !== row.previous_id) conflict();
+            const old = previous(command.replaces, row.client_id, row.to);
+            updated.replaces = summary(old);
+            rows.set(old.id, { ...old, replaced_by: updated.id });
+            notices.replace(old, updated);
+          }
+        }
+      }
     }
     if (actor.agent) {
       if (!remaining) throw new Rejection(429, "daily_limit", { quota });
@@ -133,6 +202,6 @@ export function createBoard(now = Date.now) {
       usage.set(actor.area, quota);
     }
     rows.set(updated.id, updated);
-    return { ...result, item: view(scope, updated) };
+    return { ...result, item: view(updated) };
   };
 }

@@ -1,92 +1,81 @@
-// Names, guide excerpts and work for one invented day. Only seed() grants access.
-import { ANA, BEA, OWNER, GUEST } from "../../../test-support/herramientas.mjs";
+// The installation supplies the roster, areas, leads and sample work. Only
+// the portal's permission and membership stores decide access after seeding.
+import { OWNER, GUEST } from "../../../test-support/herramientas.mjs";
 import { Membership, seedMembership } from "../../../src/membership.mjs";
 import { ClientRegistry } from "../../../src/clientes.mjs";
 
-export const people = { video: ANA, paid: BEA, accounts: "00000000-0000-4000-8000-000000000006",
-  colleague: "00000000-0000-4000-8000-000000000007" };
-export const names = { [ANA]: "Lucía Prado", [BEA]: "Marta Gil", [people.accounts]: "Hugo Sáez",
-  [people.colleague]: "Inés Río", [OWNER]: "Olga Ejemplo", [GUEST]: "Cliente invitado" };
-const agents = { video: "ag_vvvvvvvvvvvvvvvvvvvv", paid: "ag_pppppppppppppppppppp", accounts: "ag_cccccccccccccccccccc" };
-const labels = { video: "Agente de Lucía", paid: "Agente de Paid media", accounts: "Agente de Cuentas" };
-export const roles = { video: "studio", paid: "paid", accounts: "accounts" };
-
-export function actor(key, agent = false) {
-  const person_id = people[key], area = key === "colleague" ? "video" : key;
-  return { id: agent ? agents[key] : person_id, name: agent ? labels[key] : names[person_id], area, agent, person_id };
+export function roster({ people, areas, ownerName, guestName }) {
+  function actor(key, agent = false) {
+    const { id: person_id, name, area } = people[key], team = areas[area];
+    if (agent && team.lead !== key) throw new Error("Missing agent assignment");
+    return { id: agent ? team.agent_id : person_id, name: agent ? team.agent : name, area, agent, person_id };
+  }
+  const lead = (area, agent = false) => actor(areas[area].lead, agent);
+  const names = { [OWNER]: ownerName, [GUEST]: guestName };
+  const ids = {};
+  for (const [key, { id, name }] of Object.entries(people)) {
+    ids[key] = id;
+    names[id] = name;
+  }
+  return { actor, lead, names, ids };
 }
 
-const sur = "cl_00000000000000000000000001", north = "cl_00000000000000000000000002";
-export const guides = [
-  { client_id: sur, source: "Ficha de invierno · Vídeo vertical · §2",
-    text: "Para la campaña de invierno de Grupo Ejemplo Sur, preparar vídeos de 15 segundos en 9:16. Mostrar la oferta en los primeros 3 segundos." },
-  { client_id: north, source: "Manual de marca Norte · §3",
-    text: "En las piezas de taller, usar el logotipo azul sobre fondo blanco." },
-];
-
-export async function seed({ db, roleStore, permisosStore: store }) {
+export async function seed({ db, roleStore, permisosStore: store }, { people, areas, clients }) {
   const registry = new ClientRegistry(db);
-  for (const [id, name] of [[sur, "Grupo Ejemplo Sur"], [north, "Concesionario Norte"]])
-    await registry.create(OWNER, { name }, () => true, () => id);
+  const known = (await registry.list()).clients;
+  for (const client of Object.values(clients)) {
+    if (client.id) await registry.create(OWNER, { name: client.name }, () => true, () => client.id);
+    else {
+      const match = known.filter(c => c.name === client.name);
+      if (match.length !== 1) throw new Error("Missing or ambiguous example client");
+      client.id = match[0].id;
+    }
+  }
 
   const owner = { id: OWNER, ...await roleStore.effective({ id: OWNER, is_guest: false }) };
   const changes = [];
-  for (const [key, user_id] of Object.entries(people)) {
-    const { area } = actor(key), clients = area === "accounts" ? [north] : [sur];
-    await roleStore.seen({ id: user_id, display_name: names[user_id], is_guest: false });
-    const assignment = await roleStore.confirm(owner, user_id, roles[area]);
+  const legacy = await roleStore.membership.current() !== "1";
+  for (const [key, { id: user_id, area, name, client }] of Object.entries(people)) {
+    const team = areas[area], scope = [clients[client].id];
+    if (legacy) await roleStore.seen({ id: user_id, display_name: name, is_guest: false });
+    const assignment = await roleStore.confirm(owner, user_id, team.role);
     if (assignment.status !== 200) throw new Error("Cannot seed request roles");
     const actions = ["leer", "ask", "close"];
-    if (key === "video" || key === "paid") actions.push("answer", "approve");
-    for (const action of actions) changes.push({ kind: "persona", user_id, app: "requests", action, clients });
-    if (agents[key]) {
-      await store.setAgent(agents[key], labels[key], "active");
-      changes.push({ kind: "agente", agent_id: agents[key], app: "requests", action: "leer", clients });
+    if (key === team.lead) actions.push("answer", "approve");
+    for (const action of actions) changes.push({ kind: "persona", user_id, app: "requests", action, clients: scope });
+    if (key === team.lead && team.agent_id) {
+      await store.setAgent(team.agent_id, team.agent, "active");
+      changes.push({ kind: "agente", agent_id: team.agent_id, app: "requests", action: "leer", clients: scope });
       for (const action of ["leer", "editar"]) changes.push({ kind: "persona", user_id, app: "mcp", action, clients: "*" });
     }
   }
-  await seedMembership(db);
-  await new Membership(db, "1").prepare();
+  if (legacy) {
+    await seedMembership(db);
+    await new Membership(db, "1").prepare();
+  }
   const result = await store.update(owner, { version: await store.version(), changes }, () => owner);
   if (result.status !== 200) throw new Error("Cannot seed request permissions");
 }
 
-// kind, subject, context, optional draft and source. Times are relative to startup.
-const work = [
-  ["question", "¿Qué oferta destacamos en el cierre?", "Estoy montando la última cartela del carrusel."],
-  ["assignment", "Preparar una portada sin precio", "Para la versión sin promoción del anuncio de taller."],
-  ["problem", "Se corta la línea legal", "En el móvil la última línea queda debajo del botón."],
-  ["question", "¿Podemos usar la foto de la feria?", "Nos falta una imagen para la cabecera.",
-    "Sí, solo en la cabecera de la web hasta enero.", "Cesión de imágenes · Feria · p. 2"],
-  ["assignment", "Adaptar el vídeo al formato cuadrado", "Hace falta una versión para el catálogo.",
-    "La prueba cuadrada ya está en la carpeta de revisión.", "Catálogo · Prueba 04"],
-  ["problem", "La ficha de la oferta no abre", "El enlace de la pieza del lunes devuelve un error.",
-    "El destino correcto figura en la segunda fila de la hoja.", "Plan de medios · Destinos · fila 2"],
-  ["question", "¿Cuál es el color de la campaña?", "Para el marco de las fotos de equipo.",
-    "Usamos azul oscuro sobre blanco.", "Guía de marca · Paleta de invierno"],
-  ["assignment", "Separar las pistas de voz y música", "Hay que preparar una versión sin locución.",
-    "Hay dos pistas independientes en el proyecto.", "Proyecto de radio · Mezcla 03"],
-  ["problem", "El mapa apunta al taller antiguo", "La vista previa muestra otra calle.",
-    "La segunda versión de la ficha ya incluye la sede nueva.", "Directorio de sedes · revisión 2"],
-  ["question", "¿Dónde colocamos el precio?", "Para la pieza vertical de financiación.",
-    "Encima del botón, con el plazo debajo en la misma cartela.", "Guía de financiación · Ejemplo B"],
-  ["assignment", "Guardar una copia sin rótulos", "Para que el equipo pueda reutilizar las tomas.",
-    "La copia limpia está en el archivo de diciembre.", "Archivo de vídeo · Diciembre · máster 2"],
-  ["problem", "No se lee el teléfono", "En pantallas pequeñas se pierde el contraste.",
-    "La plantilla clara ya incluye una banda oscura detrás del número.", "Plantillas · Contacto · v3"],
-];
-
-export function samples(now) {
+export function samples({ change, work = [], guides = [], clients }, { actor, lead }, now) {
   const time = ms => new Date(ms).toISOString();
-  return work.map(([kind, subject, text, reply, source], i) => {
+  const client_id = clients[change.client].id;
+  const rows = work.map(([kind, subject, text, reply, source], i) => {
     const state = ["open", "waiting", "answered", "closed"][Math.floor(i / 3)];
-    const to = i % 2 ? "video" : "paid", from = to === "video" ? "paid" : "video";
+    const [from, to] = i % 2 ? [change.to, change.from] : [change.from, change.to];
     const start = now - (i + 1) * 3600000;
-    const draft = reply ? { text: reply, source, author: actor(to, true), created_at: time(start + 300000) } : null;
-    const answer = i >= 6 ? { text: reply, source, author: actor(to), created_at: time(start + 900000) } : null;
-    return { id: `sample-${i + 1}`, client_id: sur, to, kind, subject, text,
-      due: time(now + (i % 4) * 86400000).slice(0, 10), state, requester: actor(from, i % 3 !== 0),
-      created_at: time(start), draft, answer, closed_by: i >= 9 ? actor(from) : null,
+    const draft = reply ? { text: reply, source, author: lead(to, true), created_at: time(start + 300000) } : null;
+    const answer = i >= 6 ? { text: reply, source, author: lead(to), created_at: time(start + 900000) } : null;
+    return { id: `sample-${i + 1}`, client_id, to, kind, subject, text,
+      due: time(now + (i % 4) * 86400000).slice(0, 10), state, requester: lead(from, i % 3 !== 0),
+      created_at: time(start), draft, answer, closed_by: i >= 9 ? lead(from) : null,
       closed_at: i >= 9 ? time(start + 1800000) : null, sample: true };
   });
+  const start = now - 7 * 86400000, requester = actor(change.previousRequester);
+  rows.push({ id: change.id, client_id, to: change.to, kind: "question", subject: change.subject,
+    text: change.question, due: null, state: "closed", requester, created_at: time(start), draft: null,
+    answer: { text: change.previous, source: change.previousSource, author: lead(change.to), created_at: time(start + 900000) },
+    closed_by: requester, closed_at: time(start + 1800000), sample: true });
+  return { rows, guides: [{ client_id, source: change.source, text: change.current, created_at: time(now) },
+    ...guides.map(({ client, ...g }) => ({ client_id: clients[client].id, ...g }))] };
 }
