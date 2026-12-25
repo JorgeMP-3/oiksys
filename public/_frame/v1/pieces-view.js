@@ -46,7 +46,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     const { filters: own, people } = state, mine = own.who === "1", all = projects() ?? [], extra = (own.kind !== "all" ? 1 : 0) + (own.from ? 1 : 0), person = !["0", "1"].includes(own.who);
     const everyone = [...people].filter(([id]) => id !== pieces.me).sort((x, y) => x[1].localeCompare(y[1], "es"));
     if (person && !people.has(own.who)) everyone.push([own.who, P.someone]);
-    const choose = (name, value, options, change) => html`<label class=${compact ? nothing : "pz-choose"} ?data-on=${value !== options[0][0]}><span class=${compact ? nothing : "ok-sr"}>${name}</span><select @change=${(event) => change(event.target.value)}>${options.map(([id, text]) => html`<option value=${id} .selected=${id === value}>${text}</option>`)}</select>${compact ? nothing : icon("down")}</label>`;
+    const choose = (name, value, options, change) => html`<label class=${compact ? nothing : "pz-choose"} ?data-on=${value !== options[0][0]}><span class=${compact ? nothing : "ok-sr"}>${name}</span><select aria-label=${name} @change=${(event) => change(event.target.value)}>${options.map(([id, text]) => html`<option value=${id} .selected=${id === value}>${text}</option>`)}</select>${compact ? nothing : icon("down")}</label>`;
     return html`<div class="pz-filters" role="group" aria-label=${P.filters}>
       ${sees.studio ? html`<button class="pz-mine" type="button" aria-pressed=${String(mine)} @click=${() => pieces.filter({ who: mine ? "0" : "1" })}>${P.mine}</button>
       ${choose(P.who, own.who, [["0", P.everybody], ["1", P.me], ...everyone], (who) => pieces.filter({ who }))}` : nothing}
