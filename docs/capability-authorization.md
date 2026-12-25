@@ -41,7 +41,7 @@ All need **administrator**, and every write **administrator, again**.
 |---|---|---|
 | `GET /api/admin/access`, `PUT /api/admin/access` | | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | | scope, `bff-oauth` |
-| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Nobody gives themselves a permission, neither their own nor through their role. An owner may, and the role «admin» may change its own template | scope, `permissions`, `permissions-tools` |
+| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Owners can change their own grants. Others cannot edit their own exceptions or role template, except that `admin` can widen its own template to every client. See [access decisions](plan.md#access-decisions) | scope, `permissions`, `permissions-tools` |
 | `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clients`, `bff-oauth` |
 | `GET /api/admin/roles`, `PUT /api/admin/roles` | Only an owner changes the role of an owner | scope, `bff-oauth` |
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
@@ -102,7 +102,7 @@ The event `oiksys.cliente.cambiado` is not a door: it leaves through the last on
 
 ## Outside the catalogue
 
-They serve the portal's own pages, so they are not offered to tools or agents.
+They serve the portal's own pages, so they are not offered to tools or agents. The Webs visibility rule below applies to the portal list. Anyone who has a published preview address can open it.
 
 | Route | Check | Proved in |
 |---|---|---|
@@ -133,7 +133,7 @@ They serve the portal's own pages, so they are not offered to tools or agents.
 
 ## What these checks do not cover
 
-- **A permission can also be asked with the identifier of a Plane project,** and not only with the client's `cl_…`. A project that belongs to a client answers as that client; one that belongs to nobody is accepted only for a person who has every client. It opens no client to anybody who did not have it. `tests/capability-scope.test.mjs` keeps it marked as a finding.
+- **Permissions can accept Plane project UUIDs** outside `clientes`. Under the [registry contract](contracts/oiksys-client-registry-v1.md#bridge-of-permissions), an unlinked UUID matches itself or a wildcard. See `tests/capability-scope.test.mjs` and the [migration plan](plan.md#upkeep).
 - **The sections that come from Plane are not checked client by client.** The portal checks the section, and Plane decides what each person sees.
 - **A write in Webs checks the person when it begins, not again when it is saved.** Whoever is signed out while their request is on its way can still finish that one.
 - **What Webs publishes is public** to whoever has the address. Linking it to a client hides it from the list, not from the address.

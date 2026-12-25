@@ -4,7 +4,7 @@
 
 1. Start the portal and pass the tests as [README.md](README.md) says. If something there does not work, that is the first thing to fix.
 2. Read [how it is built](docs/architecture.md): what each piece does and what the names mean.
-3. For anything larger than a correction, open an issue first with what will be seen and how it will be checked. [Next steps](docs/next-steps.md) has the changes already agreed or proposed.
+3. For anything larger than a correction, open an issue first with what will be seen and how it will be checked. Check [the plan](docs/plan.md) for priorities and decisions still with the owner.
 
 ## How a change is made
 

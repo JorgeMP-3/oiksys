@@ -1,8 +1,8 @@
 # The plan of the interface
 
-Written on 2026-12-25. It says which screens OikSys will have, what each one does, what is behind each button, and how to build it. It is for whoever builds **the proposal** the owner is going to try, and then the application. **Nothing here is built, and nothing beyond the proposal is built until the owner says yes to it.**
+This design study records the interface proposed on 25 December 2026. Its descriptions of existing screens and dependencies refer to the examples examined that day. The owner decides which changes to adopt after trying the prototype.
 
-It is stage 4 of [the general plan](plan.md). It rests on [the research](interface-research.md) (why) and on [the comparison of technical bases](interface-foundation.md) (with what), and does not repeat them.
+See [the product plan](plan.md#compare-the-screens) for current priorities and alternatives. A screen in this study does not commit the product to importing an application. The [research](interface-research.md) explains the choices and the [technical comparison](interface-foundation.md) weighs implementation options.
 
 **In short**
 
@@ -75,7 +75,7 @@ The first point also corrects something. Today the browser takes the levels from
 | Anuncios, CRM, Tableros, Webs, Administración | Their section in `roles.json` |
 | Incidencias | `issuesEnabled`, in `site.json` |
 | The tools of the team | Their catalogue |
-| Recepción, agents | Nowhere yet: today the page finds out from a 404. Their signal comes with them, in stage 6 |
+| Recepción, agents | Only if selected and installed, with an explicit signal from the server |
 
 ### What each role sees
 
@@ -96,7 +96,7 @@ The order matters: the first four are also the bar of the phone, and from the se
 
 - **Todo and Ayuda are for the whole team**, always in the same place: below the six. Administración shows only to who administers (`can_manage_roles`), as today: in the agency, the three roles of the table. Mi perfil and «Salir» are under the person's name.
 - **The table is a starting point of each installation, not a rule of the program.** It goes in the installation's `roles.json`, as an ordered list `menu` in each role ([dependency](#7-what-it-needs-from-the-other-stages)). A list never gives access: an entry the person may not see, or that is not installed, is skipped. The names of the entries are also the company's (`menuLabels`, in [#11](https://github.com/JorgeMP-3/oiksys/pull/11)): Piezas and Plan are those of the agency.
-- **People can still arrange their own**, with [`oiksys-views.v1`](contracts/oiksys-views-v1.md), which is built and off by default. The order it promises stays: the person's view, the one of their role, the one of the installation, and the built-in one. Four things of the contract change: the built-in one shows the `menu` of the role instead of everything; what a view does not list goes to Todo instead of staying in its area; `clients` becomes an entry that can be ordered; and the blocks of Inicio go, because Inicio becomes one list. Without Plane the session does not offer views (#14), so there the menu is that of the role.
+- **People can still arrange their own**, with [`oiksys-views.v1`](contracts/oiksys-views-v1.md), enabled by default and offered to team members in installations with Plane. The order it promises stays: the person's view, the one of their role, the one of the installation, and the built-in one. Four things of the contract change: the built-in one shows the `menu` of the role instead of everything; what a view does not list goes to Todo instead of staying in its area; `clients` becomes an entry that can be ordered; and the blocks of Inicio go, because Inicio becomes one list. Without Plane the session does not offer views (#14), so there the menu is that of the role.
 
 ### Where each of the 22 ends
 
@@ -158,7 +158,7 @@ What a company adds later, made by whoever, does not ask for a new screen. It sh
 2. **A block in the page of a client**, if it knows something about that client.
 3. **An entry in Todo**, and in the menu of the roles the company says.
 
-Its actions also go in the search box (`⌘K`). This is what has to be easy to declare in stage 5, and it is why nothing that comes later (Recepción, agents, a CRM) makes the map wrong.
+Its actions also go in the search box (`⌘K`). An optional application should be able to declare these places without changing the map.
 
 ## 3. The actions and what is behind them
 
@@ -241,7 +241,7 @@ Two things about writing are **assumed and not checked**, because the additions 
 | **Plan** | «Abrir en Plane» | No main one | **Today** | Creating campaigns stays in Plane |
 | **Resultados** | Period and project, applied when chosen. «Imprimir» | No main one | **Today** | `frame.css` already prepares the paper |
 | **Webs** | «Añadir web», «Publicar versión», «Comparar», «Decidir» | Yes | **Today** | `/api/webs`, by permission |
-| **Todo** | Open. «Crear una herramienta» | Yes, outline | **Today** | It opens the kit's guide. Publishing without copying files is stage 5 |
+| **Todo** | Open. «Crear una herramienta» | Yes, outline | **Today** | It opens the kit's guide. See the [tool publisher](../deploy/herramientas/README.md) |
 | **Ayuda** | «Contar un problema» | Yes | With its application | `POST /api/issues/create`. It shows only if Incidencias is installed and there is a project where this person may create one (`createRepos`). Its administration, only for whoever has it there |
 | **Administración** | «Invitar» | Yes | **Today** | If the company connects its accounts to send invitations, and the person signed in with a second factor. Roles, permissions, clients and the record of changes, too |
 | **Mi perfil** | Save each block | One per block | **Today** | |
@@ -275,7 +275,7 @@ The first only reads, so it does not wait for anybody to decide whether OikSys w
 
 With at most nine entries the menu does not need to scroll, so there is no position to remember.
 
-**The title and the actions, declared.** Each page says its title, main action, other actions, views and filters. The frame draws the band, and the page only answers to its actions. It is one list of actions for the button, the row, `⌘K` and the list of keys, each with its permission. A tool will declare the same in stage 5.
+**The title and the actions, declared.** Each page says its title, main action, other actions, views and filters. The frame draws the band, and the page only answers to its actions. It is one list of actions for the button, the row, `⌘K` and the list of keys, each with its permission. A tool could declare the same actions.
 
 **One look.** The kit, which the tools go on using, needs the colours, type, corners and sizes of the frame. Those of `public/_shell/v1/shell.css`, where the kit takes them, already are, and `src/frame-first-paint.css` gives them the theme the person chose. Sizes and touch heights are missing. It is done once, with the tools ([piece 4](#6-the-construction)).
 
@@ -370,7 +370,7 @@ What the owner opens on a Mac and on an iPhone. It is **the real application wit
 | Piece | In the agency | In the workshop |
 |---|---|---|
 | **The frame** | OikSys and the company under it, the menu of the role, Todo, Ayuda, search, the bar of the phone, light and dark | The same, with three entries |
-| **Inicio** | What waits, with tasks, pieces to review, notices and a signal. The panel to approve a piece | Its to-dos. «Ha llegado» is empty and says so: agents come in stage 6 |
+| **Inicio** | What waits, with tasks, pieces to review, notices and a signal. The panel to approve a piece | Its to-dos. «Ha llegado» stays empty unless a source is connected |
 | **Clientes** | List and page of a client, with Anuncios, CRM, Piezas, Plan and Webs | List and page of a client, with its to-dos and «Lista de cortes» |
 | **Todo** | The whole list, simple | The same |
 
@@ -431,7 +431,7 @@ A thin bar, only in the example, lets the owner change these things in place. Ea
 
 Each option that is not chosen is deleted, with the bar.
 
-**The logo is not among them.** The owner has been asked apart, with the picture of [#9](https://github.com/JorgeMP-3/oiksys/pull/9), and the proposal has the form they answer. Until then, the one that is installed: the mark beside the name (`BRAND_FORM` in `src/render-frame.mjs`).
+**The owner chose the identity.** Put the OikSys logo and name at top left and the company beneath.
 
 ### On what it is built
 
@@ -442,7 +442,7 @@ Each option that is not chosen is deleted, with the bar.
   - the to-dos of the workshop, and the image of a piece;
   - **the same clients to read and to write.** Today the list of the example is fixed and its identifiers (`cl_sur`) are not valid for the registry, so a client of the list cannot be renamed and a new one does not appear in it. They have to be the clients of the registry, and the list still gives each person only theirs;
   - each role as a session of its own. Today `?rol=` changes the role after the server has answered, so it would not prove a menu the server writes.
-- **It waits for** the branch `JorgeMP-3/one-interface` and [#14](https://github.com/JorgeMP-3/oiksys/pull/14), which touch the same files. The logo ([#9](https://github.com/JorgeMP-3/oiksys/pull/9)) and the roles of the installation ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)) are already in `integration`. The rows, the menu and the list of actions are files without a screen and can start before.
+- **Use the shared design** and the roles and services declared by each installation. Check the proposal with and without Plane.
 
 ### When it is ready to be shown
 
@@ -457,7 +457,7 @@ If the owner says yes. Each piece can be used the day it is joined, and leaves t
 
 | # | Piece | What a person can do at the end | Needs | Which old page goes with it |
 |---:|---|---|---|---|
-| 0 | **The proposal** | Work in the frame, Inicio, Clientes and Todo, without the buttons that need something new. The [technical base](#what-decided-it) is decided here | Section 7, stages 1 and 2 | Bandeja |
+| 0 | **The proposal** | Work in the frame, Inicio, Clientes and Todo, without the buttons that need something new. The [technical base](#what-decided-it) is decided here | Section 7, design and installation settings | Bandeja |
 | 1 | **Ayuda and Todo, complete** | Find everything in the new place, also from an old address | 0 | Aplicaciones, Galería. Guías, Noticias and «Cómo se conecta» are now parts of Ayuda |
 | 2 | **Search that does things, and keys** | Do any action from `⌘K`, and switch off the keys that type | 0 | – |
 | 3 | **Administración and Mi perfil** | Let somebody in and give them a permission from a phone | 0 | – |
@@ -479,14 +479,14 @@ On the side of the server, at the same time, because it touches other files:
 | B | «Más tarde». First for the rows that have an identifier | New in OikSys | 0 |
 | B2 | The identifier and the version of the tasks and notices of Plane | New to read from Plane | B, C, E |
 | C | «Hecho» and «Asignar» on a task | New to write in Plane | 0 |
-| D | The to-do list, as the first application of stage 5 | New in OikSys | 0, in the workshop |
+| D | A proposed optional to-do list | New in OikSys | 0, in the workshop |
 | E | «Pedir cambios» and «Visto» on Plane's notices | New to write in Plane | 0, 5 |
 
 A and B2 only read and do not wait for [decision 2](#8-what-the-owner-decides-and-what-is-least-certain). C and E do.
 
 **A button is added to a page when its piece is joined, not before.** Until then the row has «Abrir».
 
-D is worth being the first application made with one file: it is small, a company without Plane needs it, and it proves that something that is not Plane can fill Inicio.
+If selected, D could test whether a small application can supply Inicio without Plane.
 
 ### Checks that are the same for every piece
 
@@ -509,17 +509,17 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 
 ## 7. What it needs from the other stages
 
-| Stage | What | Why |
+| Dependency | What | Why |
 |---|---|---|
-| **1. One product** | The previous interface goes before the frame is touched: **done**. The tools take their `--ox-*` values from `/_shell/v1/shell.css`: that source has to stay until piece 4 | The same files |
-| **2. Any company** | Roles, sections, areas and names from the installation: **done**, in `integration` ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)). What is new is an ordered `menu` in each role, where `clients` and the tools can be, and refusing at the start a list that names what does not exist | Section 2 |
+| **Design** | The previous interface goes before the frame is touched: **done**. The tools take their `--ox-*` values from `/_shell/v1/shell.css`: that source has to stay until piece 4 | The same files |
+| **Installation settings** | Roles, sections, areas and names from the installation: **done**, in `integration` ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)). What is new is an ordered `menu` in each role, where `clients` and the tools can be, and refusing at the start a list that names what does not exist | Section 2 |
 | | The list of what a person may open, made by the server with the levels of that moment | [Section 2](#what-may-go-in-a-persons-menu) |
 | | What is installed, said by the server. [#14](https://github.com/JorgeMP-3/oiksys/pull/14) says it of Plane, mail and passwords | Not guessing it from an error |
 | | [Directory read access](contracts/oiksys-permisos-v1.md#client-directory) (`clientes · leer`) for companies with or without Plane | Clientes is for every company |
 | | Views without Plane. #14 does not offer them | So that there too each person can arrange their menu. Until then it is that of the role |
-| **3. Installed** | A real Plane, to approve for real. HTTPS, to put it on the screen of an iPhone | The proposal does not need it |
-| **5. One file per application** | That the file can say its three places: which address gives its rows of Inicio, which one its block of a client, and its entry. And its actions | Otherwise each application is written into the frame |
-| **6. The applications** | Recepción, agents and Incidencias, for «Clasificar», «Visto» and «Contar un problema», each with its signal that it is installed | Without them, those rows do not exist |
+| **Live services** | A real Plane, to approve for real. HTTPS, to put it on the screen of an iPhone | The proposal does not need it |
+| **Manifest** | The [application contract](contracts/oiksys-modulo-v1.md#installation-applications) reserves entries for Inicio, client pages and search. Consuming them in the frame is a separate change | Avoid hard-coding every integration |
+| **Optional services** | Show «Clasificar», «Visto» and «Contar un problema» only with an authorised service behind each action | The [product decision](plan.md#applications-and-integrations) determines which services to support |
 | Outside this repository | The additions to Plane: to read, for A and B2; to write, for C and E | They are asked for apart |
 
 ## 8. What the owner decides, and what is least certain

@@ -29,7 +29,8 @@ def connect_fixture(monkeypatch, tmp_path):
         return object()
     monkeypatch.setattr(connect, 'permitted', allowed)
     request = secrets.token_urlsafe(32)
-    data = {'client_name': 'Asistente sintético', 'redirect_uri': 'https://client.invalid/callback', 'state': 'estado'}
+    data = {'client_name': 'Asistente sintético', 'client_host': 'client.invalid', 'verified': False,
+            'redirect_uri': 'https://client.invalid/callback', 'state': 'estado'}
     with Session(_engine) as db:
         db.add(PendingAuthorization(id=tokens.digest(request), request_data=json.dumps(data), expires_at=int(time.time()) + 900))
         db.commit()

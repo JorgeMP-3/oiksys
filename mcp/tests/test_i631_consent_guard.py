@@ -114,6 +114,7 @@ def test_mcp_and_crm_ceilings_deny_before_panel(monkeypatch):
     async def scenario():
         settings = get_settings()
         monkeypatch.setattr(settings, 'consent_areas_v2_enabled', True)
+        monkeypatch.setattr(settings, 'oiksys_crm_providers', '{"crm-north": {"manual_only": true}}')
         bridge = PlaneMCP()
         monkeypatch.setattr(bridge, 'current_call', lambda: CALL)
         called = []
