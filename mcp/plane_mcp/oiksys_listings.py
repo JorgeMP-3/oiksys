@@ -145,6 +145,10 @@ async def catalog(server, name, arguments, call, photo, scope, registry, denied)
 MULTI = {'mi_dia', 'list_my_changes', 'search_work_items', 'get_work_item_by_identifier', 'list_relations',
          'list_notifications', 'get_unread_notification_counts'}
 CLICKUP = {'list_clickup_hierarchy', 'list_clickup_tasks', 'get_clickup_task', 'list_clickup_task_comments'}
+CLICKUP_IMPORT = {'preview_clickup_import', 'import_clickup_task'}
+# The same for every refusal, so that it does not tell whether a campaign or a client exists.
+CLICKUP_HINT = ('If this should be within your reach, ask whoever administers the installation to check your permissions '
+                'and the client links of the ClickUp archive.')
 
 
 def allowed_project(photo, registry, denied, app, value):

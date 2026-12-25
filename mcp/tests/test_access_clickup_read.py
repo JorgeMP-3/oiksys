@@ -15,6 +15,7 @@ from plane_mcp.config import get_settings
 from plane_mcp.identity import AgentCall
 from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.oiksys_identity import Person
+from plane_mcp.oiksys_listings import CLICKUP_HINT
 from plane_mcp.oiksys_permissions import PermissionClient
 from plane_mcp.clickup_core.source import ClickUp
 from plane_mcp.tools import clickup
@@ -77,7 +78,7 @@ class World:
 
     def refuses(self, name, **arguments):
         before = len(self.source.requests)
-        with pytest.raises(ToolError, match='^Unable to read listing$'):
+        with pytest.raises(ToolError, match='^Unable to read listing. ' + CLICKUP_HINT + '$'):
             self.call(name, **arguments)
         assert not any(path.endswith('/comment') for path, _ in self.source.requests[before:])
 
@@ -165,6 +166,14 @@ def test_a_link_to_a_client_that_does_not_exist_reads_nothing_of_it(world, linke
 def test_without_the_registry_nothing_is_read(world):
     world.portal.registry_status = 503
     for name, arguments in (('list_clickup_tasks', {'team_id': '1'}), ('get_clickup_task', {'task': 'public'})):
-        with pytest.raises(ToolError, match='^Permission denied$'):
+        with pytest.raises(ToolError, match='^Permission denied. ' + CLICKUP_HINT + '$'):
             world.call(name, **arguments)
     assert not world.source.requests
+
+
+def test_a_refused_import_says_the_same_and_who_to_ask(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(get_settings(), 'clickup_state_dir', str(tmp_path))
+    with pytest.raises(ToolError, match='Permission denied. ' + CLICKUP_HINT + '$'):
+        world.call('preview_clickup_import', task='private', project_id=P)
+    # Refused for whose it is, once its place is known and before its comments are read.
+    assert [path for path, _ in world.source.requests] == ['/task/private', '/list/22', '/space/12']

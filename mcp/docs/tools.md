@@ -77,7 +77,7 @@ Anuncios serves the ad tools enabled in `ANUNCIOS_TOOLS`. An unknown name preven
 
 | Tools | Worth knowing |
 |---|---|
-| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. `list_clickup_tasks` goes on with `next_page` **and** `next_offset`, and an empty part can have more after it. Importing twice does not duplicate. [Who reads and imports what](#whose-a-clickup-campaign-is) |
+| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. The first three go on with `next_cursor` and the same arguments, until it is `null`; the comments, with `next_start` **and** `next_start_id`. Importing twice does not duplicate. [Who reads and imports what](#whose-a-clickup-campaign-is) |
 | `list_client_changes` | What changed for the person's clients, up to 7 days back. It exists only with `PLANE_MCP_EVENTOS_ENABLED` |
 | `get_project_status` | The status of the project itself, from the file that `tools/project-status/generate.py` writes |
 
@@ -101,13 +101,40 @@ destination and does not change whose the campaign is. The connector's credentia
 is refused. No refusal tells whether a client exists. The service that keeps Plane in step with ClickUp acts for no
 person and does not go through here.
 
-**When ClickUp and the registry use different names,** whoever administers the installation links them by ID, in the
-private file of `PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE` (mode 0600, outside a clone, read on every call). A link
-counts more than the name, so it also tells apart two clients called the same:
+A refusal is the same whatever the reason, and says to ask whoever administers the installation.
 
-```json
-{ "clients": { "<ID of the ClickUp space or folder>": "cl_…" } }
-```
+### Before turning the ClickUp archive on
 
-The ID is in the address of the space (`/v/s/<ID>`) or the folder (`/v/f/<ID>`). Until it is linked nobody reads it, so
-before turning the ClickUp archive on, compare its spaces and folders with the registry.
+Compare the spaces of ClickUp, and the folders inside «Producción Audiovisual», with the registry of clients. This also
+goes for an installation that already had it on: until now a Plane project called like the space was enough.
+
+| What stops being seen | What to do |
+|---|---|
+| A space or folder with another name than its client in the registry, even if a Plane project is called like it | Link it, as below |
+| The one of a client that is not in the registry | Add the client to the registry. If the names differ, link it too |
+| The one of a client without a Plane project, or whose project the person cannot reach | Create the project, or let the person in. Until then it can only be imported, into another project |
+
+An import without `project_id` looks for a project called like the space or folder. Without one it answers
+`project_mapping_required`: repeat it with the `project_id` of the destination.
+
+**To link by ID,** which counts more than the name and also tells apart two clients called the same:
+
+1. Write the file on the server, outside any clone. The ID is in the address of the space (`/v/s/<ID>`) or the folder
+   (`/v/f/<ID>`), and `cl_…` is the client in the registry:
+
+   ```json
+   { "clients": { "<ID of the ClickUp space or folder>": "cl_…" } }
+   ```
+2. Give it to the container's user, and to nobody else:
+
+   ```sh
+   chown 10001 /etc/oiksys/plane-mcp/clickup.json && chmod 0400 /etc/oiksys/plane-mcp/clickup.json
+   ```
+3. Tell the connector where **it** sees the file, in the `.env` beside `compose.yaml`, and start it again with `up.sh`:
+
+   ```sh
+   PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE=/run/secrets/plane-mcp/clickup.json
+   ```
+
+The file is read on every call, so a later change needs no restart. If the setting names a file that is missing, wrong
+or readable by others, every ClickUp tool refuses. To check it, `list_clickup_hierarchy` shows what each person reaches.

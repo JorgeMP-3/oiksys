@@ -511,6 +511,9 @@ class CompactMCPServer(MCPServer):
                 result_status = 'denied'
                 if name == 'get_work_item_by_identifier':
                     raise ToolError('Unable to read listing') from None
+            if (name in oiksys_listings.CLICKUP | oiksys_listings.CLICKUP_IMPORT
+                    and str(exc).endswith(('Permission denied', 'Unable to read listing'))):  # the SDK writes in front
+                raise ToolError(f'{exc}. {oiksys_listings.CLICKUP_HINT}') from None
             raise
         finally:
             if scope_token is not None:

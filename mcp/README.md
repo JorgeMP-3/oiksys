@@ -56,16 +56,29 @@ with an invalid one. The required ones:
 | `PLANE_MCP_OIKSYS_BFF_URL`, `PLANE_MCP_OIKSYS_BFF_TOKEN_FILE` | The portal's internal address and the credential to ask it for permissions. Without them every tool is denied |
 | `FORWARDED_ALLOW_IPS` | The reverse proxy, the only one whose client address is believed |
 
-Optional parts stay closed until they are configured: the portal's own sign-in (`PLANE_MCP_NEXO_CLIENT_SECRET_FILE`,
-`PLANE_MCP_ISSUES_CLIENT_SECRET_FILE`), the ClickUp archive (`PLANE_MCP_CLICKUP_TOKEN_FILE`; before turning it on, see
-[whose a campaign is](docs/tools.md#whose-a-clickup-campaign-is)), ad tools served by
-Anuncios (`ANUNCIOS_*`), CRM operations (`PLANE_MCP_OIKSYS_CRM_TOKEN_FILE`), events (`PLANE_MCP_EVENTOS_*`),
-capabilities (`OIKSYS_MCP_CAPACIDADES`) and agents with their own identity (`PLANE_MCP_AGENTS_V2_ENABLED`,
-`PLANE_MCP_AGENT_*`).
+Optional parts stay closed until they are configured:
 
-[`deploy/compose.yaml`](deploy/compose.yaml) runs it next to Plane. Its addresses go in a `.env` beside it, and the
-secrets are files in `/etc/oiksys/plane-mcp`, mode 0400 and owned by user 10001. Start it with
-`sh deploy/up.sh sha256:<image id>`: it only accepts the exact ID of a loaded image and checks what ends up running.
+| Part | Settings | Files with a fixed name |
+|---|---|---|
+| The portal's own sign-in, and the one of Issues | `PLANE_MCP_NEXO_CLIENT_SECRET_FILE`, `PLANE_MCP_ISSUES_CLIENT_SECRET_FILE` | |
+| The ClickUp archive. [Before turning it on](docs/tools.md#before-turning-the-clickup-archive-on) | `PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE` | `clickup-token` |
+| [Ad tools](#anuncios) served by Anuncios | `ANUNCIOS_TOOLS`, `ANUNCIOS_SERVICE_URL`, `ANUNCIOS_SERVICE_TOKEN_FILE` | |
+| CRM operations | `PLANE_MCP_OIKSYS_CRM_TOKEN_FILE` | |
+| Events | `PLANE_MCP_EVENTOS_ENABLED`, `PLANE_MCP_EVENTOS_SECRETOS_FILE`, `PLANE_MCP_EVENTOS_ORIGENES` | |
+| Capabilities | `OIKSYS_MCP_CAPACIDADES` | |
+| Agents with their own identity | `PLANE_MCP_AGENTS_V2_ENABLED`, `PLANE_MCP_AGENT_PLANE_USER_ID` | `agent-bridge-token`, `agent-bridge-keys.json`, `agentes-service-token`, `agent-plane-bot-token` |
+
+[`deploy/compose.yaml`](deploy/compose.yaml) runs it next to Plane:
+
+- **Settings** go in a `.env` beside it. The optional ones and the two of the portal have the names above. The
+  addresses are `MCP_PUBLIC_URL`, `PLANE_PUBLIC_URL` and `OIKSYS_INSTALLATION_DIR`, and `MCP_PROXY_IPS` for the reverse
+  proxy. Compose sets the other required ones by itself. A setting that `compose.yaml` does not name stays in `.env`
+  and never reaches the connector.
+- **Secrets** are files in `/etc/oiksys/plane-mcp`, mode 0400 and owned by user 10001, who also has to be able to enter
+  the directory. The container sees it as `/run/secrets/plane-mcp`, and that is the path to write in a setting that ends
+  in `_FILE`.
+- **Start it** with `sh deploy/up.sh sha256:<image id>`: it only accepts the exact ID of a loaded image and checks what
+  ends up running. Repeat it after changing `.env`.
 
 State is one SQLite file in the `/state` volume: connections, encrypted credentials and the record of changes. Copy
 it with the service stopped, `-wal` and `-shm` included. Columns are added at start and an older image can still read

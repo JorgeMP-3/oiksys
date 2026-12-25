@@ -98,6 +98,7 @@ None is urgent. The first two are good first tasks.
 | Consider automating local test runs on each change | Keep tests in local containers. Queue full runs and browsers with `box turn` |
 | A test of the search that depends on the speed of the machine | It meets the limit of one second of the search itself when three whole runs coincide |
 | The connector keeps its state in one file, so two copies cannot run at a time | It matters only if one is not enough |
+| Review the service that copies ClickUp into Plane, `mcp/plane_mcp/clickup_core/sync.py`, before anybody turns it on | It chooses the destination by the name of the project, which whoever manages the project can change. Nothing starts it today |
 
 ## The next round
 
