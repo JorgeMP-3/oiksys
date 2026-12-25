@@ -4,6 +4,9 @@
 .ok-work[data-ok-current="results"] .ok-views { overscroll-behavior-x: contain; }
 @media (max-width: 44.99rem) { .ok-work[data-ok-current="results"] .ok-views { gap: 1.25rem; } }
 
+/* With no client to look at there are no dates to choose: the band keeps its height. */
+.ok-work:has(.is-results > .ok-list-area > .ok-none) .ok-views > * { visibility: hidden; }
+
 /* Lines that are read, not a whole wide screen. */
 .ok-work .ok-panel.is-results > * { max-width: 55rem; }
 
