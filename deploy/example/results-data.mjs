@@ -111,9 +111,11 @@ const ADVERTS = [
 ];
 /** The adverts of a client, by its place in the example, with what each one spent and brought in those dates. */
 export function advertsOf(index, from, to) {
-  const all = FIGURES[index] && adsOf(index, FIGURES[index], from, to);
+  const all = FIGURES[index] && adsOf(index, FIGURES[index], from, to), taken = [0, 0];
+  // Rounded on what has been shared out up to each one, and not one by one: they add up to the total to the cent.
+  const part = (total, which, share, digits) => { const until = () => Math.round(total * taken[which] * digits), before = until(); taken[which] += share; return (until() - before) / digits; };
   return ADVERTS.filter((one) => one.client === index).map(({ share: [money, people], ...one }) => {
-    const spend = all.spend * money, leads = one.verdict === "sin_datos" ? null : Math.round(all.leads * people);
+    const spend = part(all.spend, 0, money, 100), brought = part(all.leads, 1, people, 1), leads = one.verdict === "sin_datos" ? null : brought;
     return { ...one, spend: spend.toFixed(2), leads, cpl: leads ? (spend / leads).toFixed(2) : null, impressions: Math.round(spend * 137) };
   });
 }

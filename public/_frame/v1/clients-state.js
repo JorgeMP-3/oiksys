@@ -63,11 +63,16 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     const answer = await reads.work[id]().then((rows) => ({ kind: "ready", rows }), (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
+  /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
+  function drop() {
+    const has = (id) => due.has(id);
+    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("later") ? { later: new Map() } : {}), ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
+  }
   async function readBeside(ids = BESIDE) {
     for (const id of ids) due.add(id);
-    if (!due.size || hidden()) return;
+    if (!due.size || hidden()) return drop();
     // All at once the first time: the lines do not come in one by one under the finger.
-    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return; due.delete(id); await readOne(id); } };
+    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return drop(); due.delete(id); await readOne(id); } };
     await Promise.all([next(), next()]);
     clearTimeout(limit);
     if (!hidden()) show();

@@ -241,8 +241,9 @@ not see gives the same 404, and the page only says that it no longer waits. It i
 to the tab, like the lists.
 After more than a minute away, what was still on its way ends before anything is read again: an answer of before never puts
 back what this person has lost. Of two answers to the same question, only the one asked for last counts. The line that says
-what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away or
-deleted keeps «Deshacer» without its name, and the server decides.
+what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away,
+deleted or finished in an application keeps «Deshacer» without its name, because nobody can tell whose it is now: the server
+or the application decides.
 
 `GET /api/work/v1/people` gives the team members who can receive work.
 
@@ -314,7 +315,8 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
 last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
-next page does not wait for them, and not while a client is open: then the list has only the names.
+next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
+there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
 
