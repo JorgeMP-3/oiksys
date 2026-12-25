@@ -68,7 +68,7 @@ export function fotoCatalogo() {
 
 // The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `raiz`: another folder of tools already published
 // (for example, by the kit); `catalogo`: another snapshot of the catalogue.
-export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame } = {}) {
+export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame, clientesPanel } = {}) {
   const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = built ?? join(directorio, "dist");
   if (!otraRaiz) await mkdir(raiz);
   if (construir) await build(dist, marca ? { marca } : {}); else if (!built) await mkdir(dist);
@@ -81,7 +81,7 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(raiz, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", buscador, newFrame, frameDefault,
+    ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", buscador, newFrame, frameDefault, clientesPanel,
     get views() { return typeof views === "function" ? views() : views; },
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
     db, now, renderFrame, permisoHerramienta: permiso ? async (personId, toolId, tx) => {

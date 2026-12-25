@@ -47,9 +47,11 @@ An installed role may specify `menu` as a list of distinct section IDs, `clients
 `home` and excludes future sections and the fixed foot. A bad name or unknown section stops startup. A valid tool
 name is resolved when the person opens the page, because publishing and retiring tools do not require a rebuild.
 Personal views refer to tools by stable ID. A reused tool name cannot revive a previous tool's place in a saved view.
-The server checks the current section levels without the legacy fallback to the build. Client applications also
-need an effective read grant for all clients or at least one active client. A team member without a role may use
-personal grants. The foot and the full catalogue are independent of the order.
+The server checks the current section levels without the legacy fallback to the build. For a client application
+it follows the scope of the module's `identity.v1` pass. With `OIKSYS_BFF_CLIENTES_PANEL=0` or `sombra`, there must be
+a current Plane project. With `1`, it takes the effective read grant for all clients or at least one active client.
+A personal decision prevails over a role grant, including when the role's section level is `none`. People without
+a role can also receive personal grants. The foot and the full catalogue are independent of the order.
 
 The optional reads (tools, active view) have a time limit of 1 second between them. Without them the menu comes out with the rest.
 
@@ -79,6 +81,9 @@ The optional reads (tools, active view) have a time limit of 1 second between th
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
+
+The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
+keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
 
 ## 2. The rows of Inicio
 

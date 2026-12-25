@@ -312,22 +312,28 @@ export class PermisosStore {
     }
   }
 
-  // The shell validates the name against the published registry; a failed read propagates to its caller.
-  async puedeUsarHerramienta(personaId, nombre, handle = this.db) {
-    if (!UUID.test(personaId ?? "") || !UUID.test(nombre ?? "")) return false;
-    if (handle === this.db) return this.snapshot(tx => this.puedeUsarHerramienta(personaId, nombre, tx));
+  // One snapshot for all tool grants. A personal decision (including false) takes precedence over the role.
+  async allowedTools(personaId, handle = this.db, tool = null) {
+    if (!UUID.test(personaId ?? "")) return new Set();
+    if (handle === this.db) return this.snapshot(tx => this.allowedTools(personaId, tx, tool));
     const person = await this.person(personaId, handle);
-    if (person?.member_type !== "team") return false;
-    const [own] = await handle.query("SELECT permitido FROM permisos_herramientas_persona WHERE user_id=$1 AND herramienta=$2", [personaId.toLowerCase(), nombre]);
-    if (own) {
-      if (typeof own.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
-      return own.permitido;
+    if (person?.member_type !== "team") return new Set();
+    const role = this.editable.some(r => r.id === person.role) ? person.role : null;
+    const rows = await handle.query(`SELECT DISTINCT ON (herramienta) herramienta, permitido FROM (
+      SELECT herramienta, permitido, true AS personal FROM permisos_herramientas_persona WHERE user_id=$1
+      UNION ALL
+      SELECT herramienta, permitido, false AS personal FROM permisos_herramientas_rol WHERE role=$2
+    ) grants WHERE $3::uuid IS NULL OR herramienta=$3 ORDER BY herramienta, personal DESC`, [personaId.toLowerCase(), role, tool]);
+    const allowed = new Set();
+    for (const row of rows) {
+      if (typeof row.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
+      if (row.permitido) allowed.add(row.herramienta);
     }
-    if (!this.editable.some(role => role.id === person.role)) return false;
-    const [role] = await handle.query("SELECT permitido FROM permisos_herramientas_rol WHERE role=$1 AND herramienta=$2", [person.role, nombre]);
-    if (!role) return false;
-    if (typeof role.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
-    return role.permitido;
+    return allowed;
+  }
+  async puedeUsarHerramienta(personaId, nombre, handle = this.db) {
+    if (typeof nombre !== "string" || !UUID.test(nombre)) return false;
+    return (await this.allowedTools(personaId, handle, nombre.toLowerCase())).has(nombre.toLowerCase());
   }
 
   // Lock of every write in permisos_*: the version is the number of rows of permisos_audit, and whoever compares it

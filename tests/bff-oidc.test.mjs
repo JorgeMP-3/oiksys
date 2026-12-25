@@ -808,6 +808,38 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
     "solo la auditoría del propio corte");
 });
 
+for (const down of ["red", "nexo"]) test("the first document keeps the connected sources during an outage: " + down, async t => {
+  const f = await fixture(t, { identity: true, configExtra: { newFrame: true, frameDefault: true, clientesPanel: "1" } });
+  await mkdir(join(f.config.dist, "next"));
+  await writeFile(join(f.config.dist, "next/index.html"), "<!--ok:menu--><!--ok:data-->");
+  await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  await f.db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);
+  await f.db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [PLANE, OWNER]);
+  if (down === "nexo") f.planeAs.expiresIn = 3600;
+  const cookie = f.sessionCookie(await (await f.login()).callback());
+  const get = path => f.request(path, { headers: { cookie } });
+  async function page() {
+    const response = await get("/next/");
+    assert.equal(response.status, 200);
+    return JSON.parse(/id="ok-data">([^<]+)</.exec(await response.text())[1]);
+  }
+  assert.ok((await page()).notes.includes("connect_plane"));
+  assert.equal((await f.connect(cookie)).status, 303);
+  const up = await page();
+  assert.deepEqual(up.sources, ["tasks", "signals", "notifications"]);
+  f.planeAs.down = down;
+  const unavailable = await page();
+  assert.equal((await (await get("/auth/session")).json()).plane_connected, true);
+  assert.equal(unavailable.person.id, PLANE);
+  assert.ok(!unavailable.notes.includes("connect_plane"));
+  assert.deepEqual(unavailable.sources, up.sources);
+  assert.equal((await get("/api/sections/plan")).status, 503);
+  assert.equal((await (await get("/api/bff/v1/my-clients")).json()).plane_membership_known, false);
+  f.planeAs.down = null;
+  assert.equal((await get("/api/sections/plan")).status, 200);
+  assert.deepEqual((await page()).sources, up.sources);
+});
+
 // With Plane completely down, OikSys goes on with its own identity (#226).
 for (const [down, label] of [["red", "sin red hacia plane-mcp (el refresco no sale)"], ["nexo", "plane-mcp vivo y /nexo/* 503 con el token vigente"]])
   test(`Plane down, ${label}: the connected session goes on with its OikSys person and only what belongs to Plane fails (#226)`, async t => {

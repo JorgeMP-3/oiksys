@@ -432,10 +432,11 @@ async function answer(req, res) {
  */
 export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "si", names } = {}) {
   const closers = [], t = { after: (fn) => closers.push(fn) };
+  const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
   f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: () => viewsMode === "si", marca: "OikSys",
-    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true,
+    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientesPanel: "1",
     permiso: (_id, _name, allowed) => publishedMode === "ok" && allowed(),
-    projects: id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [],
+    projects: personProjects,
     renderFrame: renderWork("agency", MATRIX, configure),
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
@@ -444,7 +445,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   transport = demoTransport("oiksys-example", person => f.sesion(person));
   const clients = await directory(f.server);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
-    configure, mode: sourceMode, extra: clientBlocks(clients), projects });
+    configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(answer, port, host, closers);
 }
 

@@ -37,7 +37,7 @@ export function personMenu({ matrix, user, see, readable, connected, workspace, 
       if (user.can_manage_roles !== true) continue;
     } else if (module) {
       const app = href.split("/")[1];
-      if (!MODULE_PAGES.includes(app) || (user.role && !see(id))) continue;
+      if (!MODULE_PAGES.includes(app)) continue;
       if (CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
     } else if (!see(id)) continue;
     const item = entry(id, sectionName(matrix, section), href, icon, description);

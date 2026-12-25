@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { generateKeyPairSync } from "node:crypto";
+import { createIdentitySigner } from "../src/identity/jwt.mjs";
+import { ClientRegistry } from "../src/clientes.mjs";
 import { bff, publicar, manifiesto, ANA, BEA, OWNER, GUEST } from "../test-support/herramientas.mjs";
 import { MATRIX, validateMatrix } from "../src/installation-roles.mjs";
 import { personMenu, preferences } from "../src/person-menu.mjs";
@@ -28,9 +31,62 @@ test("views and tools share one deadline and can fail independently", async () =
   assert.deepEqual(await preferences(fails, never, 10), { order: undefined, tools: [] });
 });
 
+for (const panel of ["0", "sombra", "1"]) test("the page follows the module's identity scope with client panel " + panel, async t => {
+  const project = { id: "11111111-1111-4111-8111-111111111111", name: "Uno", identifier: "UNO" };
+  const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "test" });
+  const f = await bff(t, { newFrame: true, signer, clientesPanel: panel, projects: () => [project] });
+  await mkdir(join(f.dist, "next"));
+  await writeFile(join(f.dist, "next/index.html"), template);
+  const { db } = f.server;
+  const client = await new ClientRegistry(db).create(OWNER, { name: "Uno", plane_project_id: project.id }, async () => true);
+  await db.run("UPDATE role_assignments SET role='agile' WHERE user_id=$1", [BEA]);
+  async function check(person, grant) {
+    const cookie = await f.sesion(person);
+    const html = await (await f.pedir("/next/", cookie)).text();
+    for (const [module, section] of [["anuncios", "ads"], ["tableros", "boards"], ["crm", "crm"]]) {
+      const pass = await f.pedir("/internal/auth/v1/verify", cookie, { headers: {
+        "x-oiksys-module": module, "x-forwarded-method": "GET", "x-forwarded-uri": "/" + module + "/",
+      } });
+      assert.equal(pass.status, 204);
+      const identity = await (await f.pedir("/internal/identity/v1/me", null, { headers: {
+        "x-oiksys-identity": pass.headers.get("x-oiksys-identity"),
+      } })).json();
+      const scope = panel === "1" ? identity.clientes : identity.clients;
+      assert.deepEqual(scope.map(c => c.id), panel !== "1" ? [project.id] : grant && section === "ads" ? [client.id] : []);
+      assert.equal(ids(html).includes(section), scope.length > 0, module);
+      if (section !== "boards") assert.equal(data(html).blocks.some(b => b.id === section), scope.length > 0);
+      if (person === ANA && section === "ads") assert.equal(links(html).includes("/anuncios/"), scope.length > 0);
+    }
+  }
+  await check(ANA, false);
+  await check(BEA, false);
+  await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer',$2,$3,0)", [BEA, JSON.stringify([client.id]), OWNER]);
+  await check(BEA, true);
+  await db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
+  await check(BEA, true);
+});
+
+test("the frame reads the grants for twenty published tools in one snapshot", async t => {
+  const f = await bff(t, { newFrame: true });
+  await mkdir(join(f.dist, "next"));
+  await writeFile(join(f.dist, "next/index.html"), template);
+  const names = Array.from({ length: 20 }, (_, i) => "tool-" + i).sort();
+  for (const name of names) await publicar(f.raiz, manifiesto(name));
+  const { db, permisosStore } = f.server;
+  await db.run("INSERT INTO permisos_herramientas_rol SELECT 'paid',id,true,$1,0 FROM tool_registry", [OWNER]);
+  const cookie = await f.sesion(ANA);
+  const snapshots = t.mock.method(permisosStore, "snapshot");
+  const tools = async () => data(await (await f.pedir("/next/", cookie)).text()).catalogue[2].items.map(t => t.id);
+  assert.deepEqual(await tools(), names.map(n => "tool:" + n));
+  assert.equal(snapshots.mock.callCount(), 1);
+  await db.run("INSERT INTO permisos_herramientas_persona SELECT $1,id,false,$2,0 FROM tool_registry WHERE name='tool-0'", [ANA, OWNER]);
+  assert.deepEqual(await tools(), names.slice(1).map(n => "tool:" + n));
+  assert.equal(snapshots.mock.callCount(), 2);
+});
+
 test("the first document uses this session and the current panel, even with a chosen view", async t => {
   const name = 'Ana </script><img src=x> & "';
-  const f = await bff(t, { newFrame: true, views: true, buscador: true, names: { [ANA]: name, [OWNER]: "Olga", [BEA]: "Bea" } });
+  const f = await bff(t, { newFrame: true, views: true, buscador: true, clientesPanel: "1", names: { [ANA]: name, [OWNER]: "Olga", [BEA]: "Bea" } });
   const { db } = f.server;
   for (const dir of ["next", "next/clientes", "tu-proyecto", "next/entrada"]) {
     await mkdir(join(f.dist, dir), { recursive: true });

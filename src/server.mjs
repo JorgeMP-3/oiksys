@@ -235,12 +235,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     ? (id, nombre) => permisos.puedeUsarHerramienta(id, nombre) : async () => false);
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
   // The internal view order needs stable IDs. Public tools omit them. Shared by the shell menu and bff.my-tools@1.
-  const usableTools = async (identity, session, includeId = false) => {
-    const visibles = [];
-    for (const m of await herramientas.publicadas())
-      if ((session.tokens.provider !== "sonda" || m.id === session.tokens.toolId) && await puedeUsar(identity, m, permisoDeHerramienta))
-        visibles.push({ ...(includeId ? { id: m.id } : {}), nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, ruta: m.ruta });
-    return visibles;
+  const usableTools = async (identity, session, includeId = false, tx) => {
+    const tools = (await herramientas.publicadas(tx)).filter(m => session.tokens.provider !== "sonda" || m.id === session.tokens.toolId);
+    if (!tools.length) return [];
+    const grants = permisoHerramienta ? null : await permisos.allowedTools(identity.id, tx);
+    const permission = (id, tool) => grants ? grants.has(tool) : permisoHerramienta(id, tool, tx);
+    const allowed = await Promise.all(tools.map(m => puedeUsar(identity, m, permission)));
+    return tools.filter((_, i) => allowed[i]).map(m => ({
+      ...(includeId ? { id: m.id } : {}), nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, ruta: m.ruta,
+    }));
   };
   // The capabilities that the box attends come from the same snapshot of the catalogue as /api/capacidades/v1 (#708).
   // With no readable snapshot, none; it is tried again on the next page.
@@ -699,12 +702,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     } catch { if (!res.headersSent) error(503, "unavailable"); else res.end(); }
     return true;
   }
+  // An outage prevents reading projects on this request. It does not remove a session's Plane credentials.
+  const planeConnected = session => SERVICES.plane && session.tokens.provider !== OIDC && session.tokens.provider !== "emergency";
   // Same signals as /auth/session. AccessStore.forRole has a legacy fallback to the installation seed.
   // Never apply that fallback to a personal document after an administrator may have closed a section.
   async function pageFor({ user, plane_connected, capabilities, search, views: useViews }) {
     if (user?.is_guest !== false || user.role === "client") return null;
     const levels = user.role ? (await sectionAccess.matrix())[user.role] ?? {} : null;
-    const readable = await permisos.readableModules(user.id).catch(() => new Set());
+    // Match the scope in identity.v1. In shadow mode modules still receive only the Plane project list.
+    const readable = config.clientesPanel === "1" ? await permisos.readableModules(user.id).catch(() => new Set())
+      : new Set(user.projects?.length ? CLIENT_MODULES : []);
     const webAccess = VISTA_HOST && roles.canSee(user, "webs", levels) && await webs.store.allowed("read", user).catch(() => false);
     const own = await preferences(
       () => herramientas ? usableTools(user, { tokens: {} }, true) : [],
@@ -713,7 +720,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
       events: config.eventos, gallery: Boolean(herramientas), ...own });
   }
-  const pageOf = session => pageFor({ user: session.user, plane_connected: session.planeIdentity === true,
+  const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.buscador,
     capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } });
   async function staticFile(req, res, path, team = false, session = null) {
@@ -1171,7 +1178,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         }
         if (path === "/auth/session" && req.method === "GET") return json(res, 200, { authenticated: true, user: identity, workspace: { slug: config.workspace }, csrf_token: session.csrf, client_access: clientAccess,
           ...(!SERVICES.plane || !SERVICES.correo || !SERVICES.vault ? { installed: SERVICES } : {}),
-          plane_connected: SERVICES.plane && session.tokens.provider !== OIDC && session.tokens.provider !== "emergency",
+          plane_connected: planeConnected(session),
           plane_connectable: SERVICES.plane && Boolean(identities) && !await connectRefusal(session),
           // The frame hides its «back to the usual one» link on this signal: with the switch on, that link only redirects back.
           ...(config.newFrame === true && config.frameDefault === true && !identity.is_guest ? { frame_default: true } : {}),
@@ -1632,15 +1639,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!methods.length) throw new OAuthError(404, "not_found");
           if (!methods.includes(req.method)) throw new OAuthError(405, "method_not_allowed");
           const toolsFor = async (person, tx) => {
-            const tools = [];
-            if (!herramientas) return tools;
+            if (!herramientas) return [];
             if (tx) await herramientas.registry.lock(tx);
-            for (const m of await herramientas.publicadas(tx))
-              if ((session.tokens.provider !== "sonda" || m.id === session.tokens.toolId)
-                  && await puedeUsar(person, m, (id, tool) => permisoHerramienta
-                    ? permisoHerramienta(id, tool, tx) : permisos.puedeUsarHerramienta(id, tool, tx)))
-                tools.push({ id: m.id, title: m.titulo, path: m.ruta });
-            return tools;
+            return (await usableTools(person, session, true, tx)).map(m => ({ id: m.id, title: m.titulo, path: m.ruta }));
           };
           const tools = req.method === "GET" ? await toolsFor(identity) : toolsFor;
           const authorized = tx => currentPerson(tx, roles, identity, session.id, now(),
