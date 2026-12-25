@@ -9,7 +9,7 @@ import test from "node:test";
 import { tempDir } from "../test-support/tmp.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { buildAll } = await import("../src/build.mjs");
+const { build } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
@@ -58,15 +58,14 @@ async function configFor(t) {
   await assert.rejects(loadConfig({ ...env, NEXO_OIDC_ENTRADA: "0" }), /Enable OIDC/);
   await assert.rejects(loadConfig({ ...env, NEXO_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
   const config = await loadConfig(env);
-  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel, config.frameDefault],
-    [undefined, null, "1", "1", true]);
+  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel],
+    [undefined, null, "1", "1"]);
   return config;
 }
 
 test("own login checks the directory, owner MFA, current classification and per-client permissions on every request", async t => {
   const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
-  // A production build served from dist/ must not ask the connector for a brand name.
-  await buildAll(join(config.dist, "published"));
+  await build(join(config.dist, "published"));
   config.dist = join(config.dist, "published");
   await map.firstOwner(issuer, "initial", owner);
   await assert.rejects(map.firstOwner(issuer, "other", randomUUID()), /directory_not_empty/);
