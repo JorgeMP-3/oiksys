@@ -782,7 +782,7 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
   await db.run("INSERT INTO identities VALUES ($1, 'Admin', false)", [PLANE]);
   await db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, $3)", [PLANE, OWNER, Date.now()]);
   const cookie = sessionCookie(await (await login()).callback());
-  if (name.startsWith("con Plane")) assert.equal((await connect(cookie)).status, 303);
+  if (name.startsWith("with Plane")) assert.equal((await connect(cookie)).status, 303);
   const { csrf_token, user } = await (await request("/auth/session", { headers: { cookie } })).json();
   assert.equal(user.can_manage_roles, true);
   const auditBefore = (await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n;
@@ -806,7 +806,7 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
   assert.equal(response.statusCode, 403, "the actor is checked again on writing");
   await write.nothing(f);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_client_audit"))[0].n, 0);
-  assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n, auditBefore + (name.startsWith("desactivan") || name.startsWith("retiran") ? 1 : 0),
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n, auditBefore + (name === "the person is deactivated" || name === "their link is withdrawn" ? 1 : 0),
     "only the audit of the cut itself");
 });
 
@@ -1156,7 +1156,7 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PU
   await db.run("INSERT INTO identities VALUES ($1, 'Admin', false)", [PLANE]);
   await db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, $3)", [PLANE, OWNER, Date.now()]);
   const cookie = sessionCookie(await (await login()).callback());
-  if (name.startsWith("con Plane")) assert.equal((await connect(cookie)).status, 303);
+  if (name.startsWith("with Plane")) assert.equal((await connect(cookie)).status, 303);
   const { csrf_token, user } = await (await request("/auth/session", { headers: { cookie } })).json();
   assert.equal(user.can_manage_roles, true);
   const [{ last_seen: seenBefore }] = await db.query("SELECT last_seen FROM oiksys_identities WHERE subject=$1", [SUB]);

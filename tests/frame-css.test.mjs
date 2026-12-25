@@ -376,7 +376,7 @@ function printProblems(sheet, tokenSheet) {
   }
   // Light: the print block sets tokens (one ground, no shadow, links as text), and every dark palette is screen-only.
   const ok = print.match(/(?:^|\})\s*\.ok \{([^}]*)\}/)?.[1] ?? "";
-  for (const declaration of ["--ok-bg: var(--ok-surface);", "--ok-surface-2: var(--ok-surface);", "--ok-shadow: none;", "--ok-link: var(--ok-fg);"]) if (!ok.includes(declaration)) problems.push(`falta ${declaration}`);
+  for (const declaration of ["--ok-bg: var(--ok-surface);", "--ok-surface-2: var(--ok-surface);", "--ok-shadow: none;", "--ok-link: var(--ok-fg);"]) if (!ok.includes(declaration)) problems.push(`missing: ${declaration}`);
   const plainTokens = tokenSheet.replace(/\/\*[\s\S]*?\*\//g, "");
   let level = 0, screen = [];
   for (const [i, ch] of [...plainTokens].entries()) {

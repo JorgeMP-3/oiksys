@@ -177,7 +177,7 @@ async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = 
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
     async choose(...numbers) { for (const n of numbers) { const input = view.choices()[n - 1]; input.checked = true; await input.fire("change"); } },
   };
-  if (!gate) await view.until(() => view.content(wait)?.querySelectorAll("li").length === rows, `las ${rows} filas de ${wait}`);
+  if (!gate) await view.until(() => view.content(wait)?.querySelectorAll("li").length === rows, `the ${rows} rows of ${wait}`);
   return view;
 }
 // A POST that waits until the test answers it.
