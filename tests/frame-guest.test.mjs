@@ -28,6 +28,11 @@ test("what a guest sees: their projects, the way to connect Plane, or why there 
   // Without the installation's Plane a project has a name and no address; without a workspace there is no session to draw.
   assert.equal(guestView(session({ projects: [{ id: P1, name: "Uno" }] })).projects[0].href, null);
   assert.throws(() => guestView({ ...session(), workspace: null }), /session_invalid/);
+  // In a company without Plane there is no workspace, nothing to connect and no project: whose account it is, or that it is closed.
+  const alone = (extra) => guestView(session({ projects: [{ id: P1, name: "Uno" }] }, { workspace: { slug: null }, installed: { plane: false, correo: false, vault: false }, ...extra }));
+  assert.deepEqual(alone({}), { kind: "alone", connect: null, failed: false, projects: [] });
+  assert.equal(alone({ client_access: false }).kind, "aloneClosed");
+  assert.throws(() => alone({ client_access: null }), { status: 502 });
 });
 
 test("a session or a permission that cannot be read shows no project", () => {

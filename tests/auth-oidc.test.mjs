@@ -1,4 +1,4 @@
-// OIDC client, flow and identity map (#153) against a synthetic identity provider in the same process: real RS256
+// OIDC client, flow and identity map against a synthetic identity provider in the same process: real RS256
 // signature.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import { startLogin, finishLogin } from "../src/auth-oidc/flow.mjs";
 import { IdentityMap, IdentityError } from "../src/auth-oidc/identity-map.mjs";
 
 const ISSUER = "https://id.oiksys.test/application/o/oiksys-app/";
-// resolve() also gives the generation of the link (#446); here only the person is compared.
+// resolve() also gives the generation of the link; here only the person is compared.
 const link = found => found && (assert.match(found.generation, /^[0-9a-f-]{36}$/), { id: found.id, plane_user_id: found.plane_user_id });
 const CALLBACK = "https://app.oiksys.test/auth/oidc/callback";
 const SECRET = "synthetic-" + "s".repeat(48);
@@ -74,7 +74,7 @@ test("there and back: PKCE S256, Basic and verified claims", async t => {
   assert.equal(url.searchParams.get("code_challenge"), createHash("sha256").update(flow.verifier).digest("base64url"));
   assert.equal(url.searchParams.get("scope"), "openid email profile");
   assert.equal(url.searchParams.get("redirect_uri"), CALLBACK);
-  assert.ok(!location.includes(flow.verifier), "el verifier no sale al navegador");
+  assert.ok(!location.includes(flow.verifier), "the verifier does not go out to the browser");
   const result = await finishLogin(client, flow, authorize(location));
   assert.deepEqual(result, { issuer: ISSUER, subject: SUB, email: "persona@ejemplo.test", email_verified: true, mfa: false, name: "Persona Sintética" });
 });
@@ -97,13 +97,13 @@ test("a false, repeated or expired callback, or one of another issuer, does not 
     new URLSearchParams([["code", good.get("code")], ["state", flow.state], ["state", flow.state]]),
     new URLSearchParams({ code: good.get("code"), state: flow.state, iss: "https://otro.test/" }),
   ];
-  // The same number of characters as the real state, more bytes: it used to give a RangeError (#156).
+  // The same number of characters as the real state, more bytes: comparing them must not throw a RangeError.
   variants.push(new URLSearchParams({ code: good.get("code"), state: "é".repeat(flow.state.length) }));
   for (const params of variants) await rejects(finishLogin(client, flow, params), "invalid_callback");
   await rejects(finishLogin(client, { ...flow, expires: Date.now() - 1 }, good), "invalid_callback");
   await rejects(finishLogin(client, null, good), "invalid_callback");
   await rejects(finishLogin(client, flow, new URLSearchParams({ error: "access_denied", state: flow.state })), "login_cancelled");
-  assert.equal(state.codes.size, 1, "ningún canje con un callback inválido");
+  assert.equal(state.codes.size, 1, "no exchange with an invalid callback");
 });
 
 test("ID token: signature, alg, issuer, audience, nonce and times fail closed", async t => {
@@ -112,16 +112,16 @@ test("ID token: signature, alg, issuer, audience, nonce and times fail closed", 
   const cases = [
     [{ claims: { iss: "https://id.oiksys.test/application/o/otro/" } }, "issuer"],
     [{ claims: { aud: "otro" } }, "audiencia"],
-    [{ claims: { aud: ["oiksys-app", "otro"] } }, "varias audiencias sin azp"],
-    [{ claims: { azp: "otro" } }, "azp ajeno"],
+    [{ claims: { aud: ["oiksys-app", "otro"] } }, "several audiences without azp"],
+    [{ claims: { azp: "otro" } }, "a foreign azp"],
     [{ claims: { nonce: "x".repeat(43) } }, "nonce"],
     [{ claims: { exp: now - 120 } }, "caducado"],
     [{ claims: { iat: now + 600 } }, "futuro"],
-    [{ claims: { iat: now - 3600, exp: now + 60 } }, "demasiado viejo"],
+    [{ claims: { iat: now - 3600, exp: now + 60 } }, "too old"],
     [{ claims: { sub: "" } }, "sin sub"],
-    [{ token: { key: rotated.privateKey } }, "firma con otra clave y el mismo kid"],
+    [{ token: { key: rotated.privateKey } }, "signed with another key under the same kid"],
     [{ token: { alg: "none" } }, "alg none"],
-    [{ token: { kid: "weak", key: weak.privateKey } }, "clave RSA de 1024 en el JWKS"],
+    [{ token: { kid: "weak", key: weak.privateKey } }, "a 1024-bit RSA key in the JWKS"],
   ];
   for (const [change, why] of cases) {
     state.claims = change.claims ?? {}; state.token = change.token ?? {};
@@ -137,7 +137,7 @@ test("key rotation: a new kid reloads the JWKS once, with no loops", async t => 
   assert.equal(state.jwksHits, 1);
   ({ flow, location } = startLogin(client));
   await finishLogin(client, flow, authorize(location));
-  assert.equal(state.jwksHits, 1, "JWKS en caché");
+  assert.equal(state.jwksHits, 1, "JWKS in the cache");
   const realNow = client.now;
   client.now = () => realNow() + 31_000;
   state.jwks = [jwk(rotated, "k2")]; state.token = { kid: "k2", key: rotated.privateKey };
@@ -147,7 +147,7 @@ test("key rotation: a new kid reloads the JWKS once, with no loops", async t => 
   state.token = { kid: "desconocido", key: rotated.privateKey };
   ({ flow, location } = startLogin(client));
   await rejects(finishLogin(client, flow, authorize(location)), "invalid_id_token");
-  assert.equal(state.jwksHits, 2, "un kid desconocido no fuerza otra recarga antes de 30 s");
+  assert.equal(state.jwksHits, 2, "an unknown kid does not force another reload before 30 s");
 });
 
 test("errors of the identity provider: an invalid code is not an outage, and no redirects", async t => {
@@ -208,7 +208,7 @@ test("map: whoever exists in Plane keeps their UUID; the link is idempotent and 
   const other = "00000000-0000-4000-8000-000000000002";
   await fails(() => m.linkPlaneUser(ISSUER, SUB, other, ADMIN), "identity_taken");
   await fails(() => m.linkPlaneUser(ISSUER, "otro-sub", PLANE, ADMIN), "user_has_identity");
-  assert.equal((await m.db.query("SELECT COUNT(*)::int AS n FROM oiksys_users"))[0].n, 1, "el fallo no deja una persona a medias");
+  assert.equal((await m.db.query("SELECT COUNT(*)::int AS n FROM oiksys_users"))[0].n, 1, "the failure does not leave a person half made");
   // Another identity provider (another issuer) can link the same person.
   assert.equal((await m.linkPlaneUser("https://otro.oiksys.test/", "x", PLANE, ADMIN)).created, true);
   await fails(() => m.linkPlaneUser(ISSUER, SUB, PLANE, "no-uuid"), "invalid_actor");
@@ -217,7 +217,7 @@ test("map: whoever exists in Plane keeps their UUID; the link is idempotent and 
 test("map: a new person without Plane, later link, deactivation and withdrawal audited", async t => {
   const m = await map(t);
   const { id } = await m.createUser(ISSUER, SUB, ADMIN);
-  assert.notEqual(id, SUB, "el user.id no es el sub del IdP");
+  assert.notEqual(id, SUB, "the user.id is not the sub of the identity provider");
   assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id, plane_user_id: null });
   await fails(() => m.createUser(ISSUER, SUB, ADMIN), "identity_taken");
   assert.equal(await m.linkPlane(id, PLANE, ADMIN), true);
@@ -225,26 +225,26 @@ test("map: a new person without Plane, later link, deactivation and withdrawal a
   await fails(() => m.linkPlane(id, "00000000-0000-4000-8000-000000000003", ADMIN), "user_conflict");
   await fails(() => m.linkPlaneUser("https://otro.oiksys.test/", "y", PLANE, ADMIN), "plane_user_taken");
   assert.equal(await m.setStatus(id, "disabled", ADMIN), true);
-  assert.equal(await m.resolve(ISSUER, SUB), null, "una baja no entra");
+  assert.equal(await m.resolve(ISSUER, SUB), null, "a deactivated person does not come in");
   assert.equal(await m.setStatus(id, "active", ADMIN), true);
   assert.equal(await m.unlink(ISSUER, SUB, ADMIN), true);
   assert.equal(await m.resolve(ISSUER, SUB), null);
   const actions = (await m.db.query("SELECT action FROM oiksys_identity_audit ORDER BY id")).map(r => r.action);
   assert.deepEqual(actions, ["user_created", "identity_linked", "plane_linked", "user_disabled", "user_active", "identity_unlinked"]);
-  await assert.rejects(m.db.query("DELETE FROM oiksys_identity_audit"), "la auditoría solo se añade");
+  await assert.rejects(m.db.query("DELETE FROM oiksys_identity_audit"), "the audit is only added to");
 });
 
 test("map: adopting records the run; repeating in the same one is idempotent and what came before is rejected", async t => {
   const m = await map(t), other = "00000000-0000-4000-8000-000000000002", RUN = "20261030T120000Z";
   assert.deepEqual(await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), { id: PLANE, adopted: true });
-  assert.deepEqual(await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), { id: PLANE, adopted: false }, "reintento tras respuesta perdida");
+  assert.deepEqual(await m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), { id: PLANE, adopted: false }, "a retry after a lost answer");
   await fails(() => m.adopt(ISSUER, SUB, PLANE, "otra-ejecucion", ADMIN), "preexisting");
   // Linked before by another way (another administrator, between the preflight and the POST): the adoption does not
   // make it its own.
   await m.linkPlaneUser(ISSUER, "previo", other, ADMIN);
   await fails(() => m.adopt(ISSUER, "previo", other, RUN, ADMIN), "preexisting");
   await fails(() => m.adopt(ISSUER, "nuevo-sub", other, RUN, ADMIN), "preexisting");
-  await fails(() => m.adopt(ISSUER, SUB, PLANE, "con espacios", ADMIN), "invalid_request");
+  await fails(() => m.adopt(ISSUER, SUB, PLANE, "with spaces", ADMIN), "invalid_request");
 });
 
 test("map: undoing the adoption only touches what that run created, all or nothing", async t => {
@@ -254,7 +254,7 @@ test("map: undoing the adoption only touches what that run created, all or nothi
   await m.linkPlaneUser(ISSUER, "previo", other, ADMIN);
   assert.equal((await m.linkPlaneUser(ISSUER, "previo", other, ADMIN)).created, false);
   await fails(() => m.undoAdoption(ISSUER, "previo", other, RUN, ADMIN), "not_adopted");
-  assert.deepEqual(link(await m.resolve(ISSUER, "previo")), { id: other, plane_user_id: other }, "el previo sigue");
+  assert.deepEqual(link(await m.resolve(ISSUER, "previo")), { id: other, plane_user_id: other }, "the earlier link stays");
   // Nor with another run, another sub or a person with another login.
   await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, "otra-ejecucion", ADMIN), "not_adopted");
   await fails(() => m.undoAdoption(ISSUER, "otro", PLANE, RUN, ADMIN), "not_adopted");
@@ -265,23 +265,23 @@ test("map: undoing the adoption only touches what that run created, all or nothi
   assert.equal(await m.administer("deshacer-adopcion", order, ADMIN, async () => true), true);
   assert.equal(await m.resolve(ISSUER, SUB), null);
   assert.equal((await m.db.query("SELECT status FROM oiksys_users WHERE id = $1", [PLANE]))[0].status, "disabled");
-  await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, RUN, ADMIN), "not_adopted", "repetir no hace nada");
+  await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, RUN, ADMIN), "not_adopted", "repeating does nothing");
   const actions = (await m.db.query("SELECT action FROM oiksys_identity_audit WHERE user_id = $1 ORDER BY id", [PLANE])).map(r => r.action);
   assert.deepEqual(actions, ["user_adopted", "identity_linked", "identity_linked", "identity_unlinked", "identity_unlinked", "user_disabled"]);
 });
 
-test("map: withdrawing with the person and generation that were read does not take the login from another person (#471)", async t => {
+test("map: withdrawing with the person and generation that were read does not take the login from another person", async t => {
   const m = await map(t), OWNER = "00000000-0000-4000-8000-000000000007", ok = async () => true;
   const read = async () => (await m.list()).find(r => r.issuer === ISSUER && r.subject === SUB);
   await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const seen = await read();
-  assert.match(seen.generation, /^[0-9a-f-]{36}$/, "la lista da la generación del vínculo");
+  assert.match(seen.generation, /^[0-9a-f-]{36}$/, "the list gives the generation of the link");
   const order = { issuer: ISSUER, subject: SUB, user_id: seen.id, generation: seen.generation };
   // Interleaving: another administrator withdraws that login and links it to an owner before the order arrives.
   await m.unlink(ISSUER, SUB, ADMIN);
   await m.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
-  assert.equal(await m.administer("retirar", order, ADMIN, ok), false, "la orden vieja no cambia nada");
-  assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: OWNER, plane_user_id: OWNER }, "la propietaria conserva su login");
+  assert.equal(await m.administer("retirar", order, ADMIN, ok), false, "the old order changes nothing");
+  assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: OWNER, plane_user_id: OWNER }, "the owner keeps their login");
   // Created again for the same person: another generation, so no either.
   await m.unlink(ISSUER, SUB, ADMIN);
   await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
@@ -292,7 +292,7 @@ test("map: withdrawing with the person and generation that were read does not ta
   assert.equal(await m.administer("retirar", { ...order, generation: now.generation }, ADMIN, ok), true);
   assert.equal(await m.resolve(ISSUER, SUB), null);
   const unlinked = (await m.db.query("SELECT user_id FROM oiksys_identity_audit WHERE action = 'identity_unlinked' ORDER BY id")).map(r => r.user_id);
-  assert.deepEqual(unlinked, [PLANE, OWNER, PLANE], "las dos retiradas a mano y la de la orden buena; ninguna de las viejas");
+  assert.deepEqual(unlinked, [PLANE, OWNER, PLANE], "the two withdrawn by hand and the one of the good order; none of the old ones");
   for (const bad of [{ user_id: "x" }, { generation: 7 }]) await fails(() => m.administer("retirar", { ...order, ...bad }, ADMIN, ok), "invalid_request");
 });
 
@@ -303,8 +303,8 @@ test("map: withdrawing the login invalidates the adoption; undoing does not touc
   await m.unlink(ISSUER, SUB, ADMIN);
   await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, RUN, ADMIN), "not_adopted");
-  assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: PLANE, plane_user_id: PLANE }, "el vínculo nuevo sigue y la persona, activa");
-  await fails(() => m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), "preexisting", "la adopción no revive");
+  assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: PLANE, plane_user_id: PLANE }, "the new link stays and the person is active");
+  await fails(() => m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), "preexisting", "the adoption does not come back to life");
 });
 
 test("map: an earlier BFF that withdraws and creates the link again (slot rollback) does not let the new one be undone", async t => {
@@ -315,7 +315,7 @@ test("map: an earlier BFF that withdraws and creates the link again (slot rollba
   await m.db.query("INSERT INTO oiksys_identities VALUES ($1, $2, $3, $4, NULL)", [ISSUER, SUB, PLANE, Date.now()]);
   await fails(() => m.undoAdoption(ISSUER, SUB, PLANE, RUN, ADMIN), "not_adopted");
   await fails(() => m.adopt(ISSUER, SUB, PLANE, RUN, ADMIN), "preexisting");
-  assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: PLANE, plane_user_id: PLANE }, "el vínculo recreado sigue");
+  assert.deepEqual(link(await m.resolve(ISSUER, SUB)), { id: PLANE, plane_user_id: PLANE }, "the link created again stays");
 });
 
 test("map: the origin belongs to one issuer and one active person; another issuer or a deactivation does not inherit it", async t => {

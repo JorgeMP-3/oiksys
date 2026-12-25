@@ -29,7 +29,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import update
 from sqlmodel import Session, select
 
-from plane_mcp import tokens, revocations, nexo_profile, issues_profile, first_party, marca
+from plane_mcp import tokens, revocations, nexo_profile, issues_profile, first_party, branding
 from plane_mcp.clients import (
     ClientError,
     client_identity,
@@ -87,7 +87,7 @@ async def protected_resource_metadata() -> dict:
         "authorization_servers": [tokens.issuer()],
         "scopes_supported": [tokens.SCOPE],
         "bearer_methods_supported": ["header"],
-        "resource_name": await marca.nombre(),
+        "resource_name": await branding.product_name(),
     }
 
 
@@ -129,8 +129,8 @@ def _oauth_error(error: str, description: str, status_code: int = 400) -> JSONRe
 
 
 def _nexo_client_error():
-    return JSONResponse({'error': 'invalid_client', 'error_description': f'{marca.actual()} confidential client authentication required'},
-        status_code=401, headers={**NO_STORE, 'WWW-Authenticate': f'Basic realm="{marca.actual()}"'})
+    return JSONResponse({'error': 'invalid_client', 'error_description': f'{branding.cached_name()} confidential client authentication required'},
+        status_code=401, headers={**NO_STORE, 'WWW-Authenticate': f'Basic realm="{branding.cached_name()}"'})
 
 
 def _client_ip(request: Request) -> str:
@@ -300,7 +300,7 @@ async def plane_callback(request: Request, state: str = Query(max_length=2048),
                 await service_call('revoke', {'token_id': exchanged['token_id']})
             except Exception:
                 logging.getLogger(__name__).warning('Nexo credential exchange rejected')
-            return error_page(f'Invalid {marca.actual()} authorization. Reconnect.')
+            return error_page(f'Invalid {branding.cached_name()} authorization. Reconnect.')
         with Session(_engine) as session:
             user = session.get(User, exchanged["user_id"]) or User(id=exchanged["user_id"])
             session.add(user)

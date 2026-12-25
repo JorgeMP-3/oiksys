@@ -11,7 +11,7 @@ import { parseSecretos } from "./eventos.mjs";
 import { OidcClient, ISSUER as OIDC_ISSUER, INTERNAL_ORIGIN as OIDC_INTERNAL_ORIGIN } from "./auth-oidc/client.mjs";
 import { PuertaAltas } from "./auth-oidc/puerta-altas.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
-import { INSTALLATION } from "./installation.mjs";
+import { INSTALLATION, SERVICES } from "./installation.mjs";
 
 // The new frame at /next/ (#946): off, the route does not exist. The switch (#952) makes the canonical addresses
 // lead to it, and only counts with the frame on: any other combination is "off".
@@ -166,7 +166,7 @@ export async function loadConfig(env = process.env) {
   const altasResend = env.OIKSYS_BFF_ALTAS_RESEND === "1";
   if (![undefined, '0', 'sombra', '1'].includes(env.OIKSYS_BFF_MIEMBRO_LOCAL)) throw new Error('Invalid OIKSYS_BFF_MIEMBRO_LOCAL');
   if (![undefined, "0", "sombra", "1"].includes(env.OIKSYS_BFF_CLIENTES_PANEL)) throw new Error("Invalid OIKSYS_BFF_CLIENTES_PANEL");
-  const clientesPanel = env.OIKSYS_BFF_CLIENTES_PANEL ?? "0";
+  const clientesPanel = SERVICES.plane ? env.OIKSYS_BFF_CLIENTES_PANEL ?? "0" : "1";
   if (![undefined, "0", "1"].includes(env.NEXO_FORMAT_APPROVALS_ENABLED)) throw new Error("Flag de aprobación inválido");
   const formatApprovalsEnabled = env.NEXO_FORMAT_APPROVALS_ENABLED === "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_CAPACIDADES)) throw new Error("OIKSYS_BFF_CAPACIDADES inválido");
@@ -175,7 +175,9 @@ export async function loadConfig(env = process.env) {
   const planeAutolink = env.OIKSYS_BFF_PLANE_AUTOLINK === "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_BUSCADOR)) throw new Error("Invalid OIKSYS_BFF_BUSCADOR");
   const buscador = env.OIKSYS_BFF_BUSCADOR !== "0";
-  const { newFrame, frameDefault } = frameSettings(env);
+  const { newFrame, frameDefault } = SERVICES.plane ? frameSettings(env) : { newFrame: true, frameDefault: true };
+  if (!SERVICES.plane && (planeAutolink || formatApprovalsEnabled || env.OIKSYS_BFF_PLANE_LINK_URL || env.OIKSYS_BFF_PLANE_LINK_TOKEN_FILE))
+    throw new Error("Plane integrations require installation.plane");
   // Person-defined views (oiksys-views.v1, #981). Off: /api/views/v1 does not exist and the frame uses its built-in view.
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_VIEWS)) throw new Error("Invalid OIKSYS_BFF_VIEWS");
   const views = env.OIKSYS_BFF_VIEWS !== "0";
@@ -184,24 +186,27 @@ export async function loadConfig(env = process.env) {
     NEXO_OAUTH_SCOPE: loginScope(formatApprovalsEnabled), NEXO_OAUTH_RESOURCE: RESOURCE })) {
     if (env[name] !== undefined && env[name] !== expected) throw new Error("Configuración fija inválida: " + name);
   }
-  const files = [env.NEXO_TOKEN_KEY_FILE, env.NEXO_OAUTH_CLIENT_SECRET_FILE, env.NEXO_OWNER_IDS_FILE];
-  if (files.some(path => !path) || new Set(files).size !== 3) throw new Error("Se requieren tres archivos externos distintos");
+  const files = [env.NEXO_TOKEN_KEY_FILE, env.NEXO_OWNER_IDS_FILE];
+  if (SERVICES.plane) files.push(env.NEXO_OAUTH_CLIENT_SECRET_FILE);
+  if (files.some(path => !path) || new Set(files).size !== files.length) throw new Error("Distinct private files required");
   const loaded = await Promise.all(files.map(privateFile));
-  if (new Set(loaded.map(file => file.identity)).size !== 3) throw new Error("Los externos no pueden compartir inode");
-  const key = loaded[0].data, secret = loaded[1].data.toString("utf8").trim();
-  const ownerIds = JSON.parse(loaded[2].data.toString("utf8"));
+  if (new Set(loaded.map(file => file.identity)).size !== files.length) throw new Error("Los externos no pueden compartir inode");
+  const key = loaded[0].data, secret = loaded[2]?.data.toString("utf8").trim();
+  const ownerIds = JSON.parse(loaded[1].data.toString("utf8"));
   if (key.length !== 32 || !Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Configuración externa inválida");
   const host = env.NEXO_HOST ?? "0.0.0.0", port = Number(env.NEXO_PORT ?? 8080);
-  const workspace = env.NEXO_WORKSPACE ?? INSTALLATION.workspace;
-  if (!Number.isInteger(port) || port < 1 || port > 65535 || !/^[\w-]+$/.test(workspace)) throw new Error("Listen/workspace inválido");
+  const workspace = SERVICES.plane ? env.NEXO_WORKSPACE ?? INSTALLATION.workspace : null;
+  if (!Number.isInteger(port) || port < 1 || port > 65535 || (SERVICES.plane && !/^[\w-]+$/.test(workspace))) throw new Error("Listen/workspace inválido");
   const identity = await loadIdentityConfig(env);
   if (![undefined, '', '0', '1'].includes(env.OIKSYS_MCP_CONNECT)) throw new Error('OIKSYS_MCP_CONNECT inválido');
   const mcpConnect = env.OIKSYS_MCP_CONNECT === '1';
   if (![undefined, '', '0', '1'].includes(env.OIKSYS_BFF_MCP_PERSON)) throw new Error('OIKSYS_BFF_MCP_PERSON invalid');
   const mcpPerson = env.OIKSYS_BFF_MCP_PERSON === '1';
+  if (mcpConnect && !INSTALLATION.mcp) throw new Error("MCP connect requires mcpUrl");
   if (mcpConnect && !identity) throw new Error('MCP connect necesita identidad');
   if (![undefined, "a", "b"].includes(env.NEXO_SLOT)) throw new Error("Ranura inválida");
   const oidc = await loadOidcConfig(env, loaded.map(file => file.identity));
+  if (!SERVICES.plane && !oidc?.entrada) throw new Error("Enable OIDC sign-in without Plane");
   let puertaAltas = null;
   if (env.OIKSYS_BFF_IAM_TOKEN_FILE) {
     if (!oidc) throw new Error("Puerta de altas sin login propio");
@@ -230,7 +235,7 @@ export async function loadConfig(env = process.env) {
   const herramientas = loadHerramientasConfig(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('OIKSYS_BFF_TOKEN_PERSONAL inválido');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, newFrame, frameDefault, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
+  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, newFrame, frameDefault, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.NEXO_SLOT ?? null, version: env.NEXO_VERSION ?? null,
     dist: env.NEXO_DIST_DIR ?? fileURLToPath(new URL("../dist/", import.meta.url)),
     matrix: MATRIX };

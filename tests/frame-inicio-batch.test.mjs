@@ -1,4 +1,4 @@
-// Inicio → «Tus clientes» (oiksys-frame.v1, #947): the totals of every client in one read
+// Inicio → «Tus clientes» (oiksys-frame.v1): the totals of every client in one read
 // (GET /api/anuncios/v1/clients/totals, oiksys-ads.clients-totals.v1), with one read per client only when the
 // Anuncios image has no batch read (404 or 405). The built script runs against a fake page.
 import assert from "node:assert/strict";
@@ -18,7 +18,7 @@ const TOTALS = { a: totals(100, 10), b: totals(50, 5), c: totals(30, 2) };
 const batch = (...clients) => ({ schema: "oiksys-ads.clients-totals.v1", clients });
 const entry = (id) => ({ client_id: id, totals: TOTALS[id] });
 
-test("el lote como respuestas sueltas: error es un cliente fallido, omitido no está, y lo que no es el contrato falla", () => {
+test("the batch as loose answers: an error is a failed client, an omitted one is not there, and what is not the contract fails", () => {
   const [A, B, C] = CLIENTS;
   const answer = batchAnswers([A, B, C], batch(entry("a"), { client_id: "b", error: { code: "unavailable" } }, { client_id: "x", totals: TOTALS.a }));
   assert.deepEqual(answer.open, [A, B]);
@@ -32,7 +32,7 @@ test("el lote como respuestas sueltas: error es un cliente fallido, omitido no e
   assert.deepEqual([404, 405, 400, 401, 403, 500, 503, undefined].map((status) => batchMissing({ status })), [true, true, false, false, false, false, false, false]);
 });
 
-test("Tus clientes en una página: una lectura con el lote; 404 y 405, cliente a cliente; 503, 401 y 403, el fallo del bloque", async (t) => {
+test("Tus clientes in a page: one read with the batch; 404 and 405, client by client; 503, 401 and 403, the failure of the block", async (t) => {
   const dist = await tempDir(t, "frame-inicio-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -58,13 +58,13 @@ test("Tus clientes en una página: una lectura con el lote; 404 y 405, cliente a
   }
   const whole = { a: [200, TOTALS.a], b: [200, TOTALS.b], c: [200, TOTALS.c] }, partial = { ...whole, b: [503, { error: "unavailable" }] };
 
-  await t.test("con el lote: dos peticiones para tres clientes, y el mismo resumen que las lecturas sueltas", async () => {
+  await t.test("with the batch: two requests for three clients, and the same summary as the loose reads", async () => {
     const page = await opened();
     assert.deepEqual(page.urls(), [`${API}/clients`, BATCH]);
     assert.deepEqual([page.asked[1].options.credentials, page.asked[1].options.cache, page.asked[1].options.method ?? "GET"], ["same-origin", "no-store", "GET"]);
     page.pending(BATCH).answer(200, batch(entry("a"), entry("b"), entry("c")));
     await settled();
-    assert.deepEqual(page.urls(), [`${API}/clients`, BATCH], "ninguna lectura suelta después de un lote que responde");
+    assert.deepEqual(page.urls(), [`${API}/clients`, BATCH], "no loose read after a batch that answers");
     assert.equal(page.lede.textContent, T.lede.clients(3));
     assert.match(page.host.textContent, /Leads17.*Inversión180,00\s€.*Cliente A.*Cliente B.*Cliente C/);
     // The last column: seen as a short heading (the whole one took four lines on a phone), heard whole and once.
@@ -79,7 +79,7 @@ test("Tus clientes en una página: una lectura con el lote; 404 y 405, cliente a
     assert.deepEqual(page.seen(), old.seen());
   });
 
-  await t.test("un cliente con error se nombra como fallido, igual que una lectura suelta que falla; uno omitido no está", async () => {
+  await t.test("a client with an error is named as failed, the same as a loose read that fails; an omitted one is not there", async () => {
     const page = await opened();
     page.pending(BATCH).answer(200, batch(entry("a"), { client_id: "b", error: { code: "unavailable" } }, entry("c")));
     await settled();
@@ -98,7 +98,7 @@ test("Tus clientes en una página: una lectura con el lote; 404 y 405, cliente a
     assert.match(fewer.host.textContent, /Leads12/);
   });
 
-  for (const status of [404, 405]) await t.test(`${status} en el lote: cliente a cliente, y no se vuelve a probar en esta carga de página`, async () => {
+  for (const status of [404, 405]) await t.test(`${status} in the batch: client by client, and it is not tried again in this page load`, async () => {
     const page = await opened();
     page.pending(BATCH).answer(status, {});
     await settled();
@@ -111,11 +111,11 @@ test("Tus clientes en una página: una lectura con el lote; 404 y 405, cliente a
     assert.equal(page.urls().length, 9);
   });
 
-  for (const [status, said] of [[503, T.states.down], [500, T.states.down], [400, T.states.down], [401, T.states.down], [403, T.states.denied]]) await t.test(`${status} en el lote: el fallo del bloque, sin lecturas sueltas ni cifras`, async () => {
+  for (const [status, said] of [[503, T.states.down], [500, T.states.down], [400, T.states.down], [401, T.states.down], [403, T.states.denied]]) await t.test(`${status} in the batch: the failure of the block, with no loose reads or figures`, async () => {
     const page = await opened();
     page.pending(BATCH).answer(status, { error: { code: "unavailable" } });
     await settled();
-    assert.equal(page.urls().length, 2, "un fallo que no es 404 ni 405 no se tapa con lecturas sueltas");
+    assert.equal(page.urls().length, 2, "a failure that is not 404 or 405 is not covered up with loose reads");
     assert.equal(page.host.textContent, said.join("") + (status === 403 ? "" : T.states.retry));
     assert.deepEqual([page.lede.textContent, page.fresh.hidden, page.host.getAttribute("aria-busy"), /\d/.test(page.host.textContent)], ["", true, "false", false]);
     if (status === 403) return assert.equal(page.retry(), undefined);
@@ -127,7 +127,7 @@ test("Tus clientes en una página: una lectura con el lote; 404 y 405, cliente a
     assert.deepEqual(page.urls().slice(2), [`${API}/clients`, BATCH]);
   });
 
-  await t.test("una respuesta que no es el contrato o una red caída son el fallo del bloque, nunca «sin clientes»", async () => {
+  await t.test("an answer that is not the contract or a network that is down are the failure of the block, never «sin clientes»", async () => {
     const page = await opened();
     page.pending(BATCH).answer(200, { clients: [] });
     await settled();

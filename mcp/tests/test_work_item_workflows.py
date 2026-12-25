@@ -1,4 +1,4 @@
-"""Public MCP work-item filters and copy/template workflows (#525, m2 cut 2)."""
+"""Public MCP work-item filters and copy/template workflows."""
 import httpx
 import json
 import pytest

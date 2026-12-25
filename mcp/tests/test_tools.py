@@ -298,7 +298,7 @@ def test_membership_unlink_requires_delete_consent_and_confirmation_and_keeps_th
     assert result['undoable'] is False
 
 
-@pytest.mark.parametrize('area,suffix',[('work','pages/item/archive/'),('work','work-items/item/archive/'),('analysis','analysis/item/vote/')])
+@pytest.mark.parametrize('area,suffix',[('work','pages/item/archive/'),('work','work-items/item/archive/'),('work','archived-cycles/item/unarchive/')])
 def test_module_declares_non_destructive_delete_but_still_needs_write_consent(client,simulated_plane,area,suffix):
     from plane_mcp.main import mcp
     from plane_mcp.models import OAuthToken

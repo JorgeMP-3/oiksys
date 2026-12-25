@@ -15,8 +15,10 @@ from sqlmodel import Session
 from plane_mcp.models import AgentConnection, AgentPolicy
 
 # The order in which the application shows them.
-AREAS = ("work", "structure", "analysis", "grapheus")
-RENAMED_AREAS = {}
+AREAS = ("work", "structure", "analysis")
+# First-party approval grants in SQLite and the Plane exchange use this field.
+# It has no meaning in agent permissions and must never be mapped to another area.
+LEGACY_APPROVAL_FIELD = "grapheus"
 LEVELS = ("none", "read", "write")
 DEFAULT_LEVEL = "write"
 DEFAULT_ALLOW_DELETE = False
@@ -48,7 +50,6 @@ def _parse(raw: str | None, *, modern: bool = False) -> dict[str, str]:
         if not isinstance(data, dict):
             data = {}
     if not modern:
-        data = {RENAMED_AREAS.get(k, k): v for k, v in data.items()}
         return {k: v for k, v in data.items() if k in AREAS and v in LEVELS}
 
     # An invalid explicit value denies instead of being treated as an absent override.
@@ -58,7 +59,7 @@ def _parse(raw: str | None, *, modern: bool = False) -> dict[str, str]:
 
     plane = minimum("work", "structure", "plane")
     ads = minimum("analysis", "anuncios")
-    result = {"grapheus": "none"}
+    result = {}
     if plane is not None:
         result.update(work=plane, structure=plane)
     if ads is not None:
@@ -104,7 +105,7 @@ def effective_permissions(session: Session, user_id: str, connection_id: str | N
               for area in AREAS}
     if modern:
         plane = min(levels["work"], levels["structure"], key=_RANK.__getitem__)
-        levels.update(work=plane, structure=plane, grapheus="none")
+        levels.update(work=plane, structure=plane)
     # Plane has no global AgentPolicy UI yet. In its absence, the explicit
     # native consent checkbox is authoritative; an unchecked checkbox still denies.
     policy = session.get(AgentPolicy, user_id)
@@ -157,7 +158,7 @@ def check(perms: Permissions, area: str, access: str) -> None:
     """Raises ``PermissionDenied`` if ``access`` (read, write or delete) does not fit in ``area``."""
     if access not in _NEEDED:
         raise PermissionDenied('Unknown consent action')
-    if area in perms.levels:
+    if area in AREAS and area in perms.levels:
         level = perms.levels[area]
     elif area in ('crm', 'tableros', 'mcp'):
         level = perms.extra.get(area, 'none')

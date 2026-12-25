@@ -10,6 +10,8 @@ const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item
 // routes and perimeter guards.
 const LINEAS_ROUTER = {
   "server": {
+    'if (!VISTA_HOST && (path === "/api/webs" || path.startsWith("/api/webs/"))) throw new OAuthError(404, "not_found");': "Webs installation guard before service ingestion.",
+    'if ((path === "/api/webs" || path.startsWith("/api/webs/")) && !see("webs")) throw new OAuthError(403, "forbidden");': "Webs role guard before authenticated reads and writes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",

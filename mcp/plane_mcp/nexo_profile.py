@@ -6,6 +6,7 @@ from urllib.parse import unquote
 
 from plane_mcp import tokens
 from plane_mcp.config import get_settings
+from plane_mcp.permissions import LEGACY_APPROVAL_FIELD
 from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.models import OAuthClient
 
@@ -63,9 +64,9 @@ def supported_scopes():
 
 
 def native_levels(scope):
-    levels = {area: 'read' for area in ('work', 'structure', 'analysis', 'grapheus')}
+    levels = {area: 'read' for area in ('work', 'structure', 'analysis', LEGACY_APPROVAL_FIELD)}
     if APPROVE_SCOPE in scope.split():
-        levels['grapheus'] = 'approve'
+        levels[LEGACY_APPROVAL_FIELD] = 'approve'
     return levels
 
 

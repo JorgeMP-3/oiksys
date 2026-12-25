@@ -180,7 +180,7 @@ if (roleHost) {
     const role = select("ok-role-role", r.role, ROLE_OPTIONS, state.role), department = select("ok-role-department", r.department, DEPARTMENT_OPTIONS, state.department);
     const save = el("button", { class: "ok-btn is-primary", type: "submit", text: r.save });
     const problem = el("p", { class: "ok-alert is-bad", role: "alert", text: r.failed, hidden: true });
-    const form = el("form", { class: "ok-form" }, el("div", { class: "ok-form-row" }, role.field, department.field), el("p", { class: "ok-hint", text: r.hint }), problem, el("p", {}, save));
+    const form = el("form", { class: "ok-form" }, el("div", { class: "ok-form-row" }, role.field, department.field), el("p", { class: "ok-hint", text: session.installed?.plane === false ? T.local.proposal : r.hint }), problem, el("p", {}, save));
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       // One save at a time: while it is on its way the button does nothing.

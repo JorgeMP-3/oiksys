@@ -1,4 +1,4 @@
-// A page small enough to run the built scripts of the new frame in Node, without a browser: only what those
+// A page small enough to run the built scripts of the frame in Node, without a browser: only what those
 // scripts use. An unknown selector throws, so a script that starts needing more fails loudly instead of passing.
 // Events are fired by hand (`dispatch`, `click`, `fill`); `fetch` records every request and answers what the
 // test says.

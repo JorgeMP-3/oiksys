@@ -1,4 +1,4 @@
-// bff.my-tools@1 (oiksys-app#749): the caller's usable tools, as a team self-read. Synthetic bundles and people.
+// bff.my-tools@1: the caller's usable tools, as a team self-read. Synthetic bundles and people.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ANA, BEA, GUEST, manifiesto, publicar, bff } from "../test-support/herramientas.mjs";
@@ -15,28 +15,28 @@ test("my tools: flag off is 404, no session 401, guests 403, parameters 400", as
 });
 
 test("my tools: each person sees only the tools they can use, with no person data, and 503 if the permission fails", async t => {
-  let falla = false;
-  const permitidos = new Set([`${ANA}:resumen`, `${ANA}:grupo-studio`, `${BEA}:otra`]);
-  const { raiz, pedir, sesion } = await bff(t, { permiso: async (id, nombre) => { if (falla) throw new Error("sin permisos"); return permitidos.has(`${id}:${nombre}`); } });
+  let failing = false;
+  const allowed = new Set([`${ANA}:resumen`, `${ANA}:grupo-studio`, `${BEA}:otra`]);
+  const { raiz, pedir, sesion } = await bff(t, { permiso: async (id, tool) => { if (failing) throw new Error("no permissions"); return allowed.has(`${id}:${tool}`); } });
   await publicar(raiz, manifiesto("resumen"));
   await publicar(raiz, manifiesto("otra"));
   await publicar(raiz, manifiesto("grupo-studio", { publicacion: { nivel: "grupo", roles: ["studio"] } }));
   await publicar(raiz, manifiesto("solo-mia", { publicacion: { nivel: "personal" } }));
   const [ana, bea] = [await sesion(ANA), await sesion(BEA)];
-  const respuesta = await pedir(PATH, ana);
-  assert.equal(respuesta.status, 200);
-  assert.equal(respuesta.headers.get("cache-control"), "private, no-store");
-  const mias = await respuesta.json();
-  assert.deepEqual(mias, { schema_version: "oiksys.bff-my-tools.v1", tools: [
+  const response = await pedir(PATH, ana);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const mine = await response.json();
+  assert.deepEqual(mine, { schema_version: "oiksys.bff-my-tools.v1", tools: [
     { name: "resumen", title: "Resumen de prueba", description: "Una herramienta sintética.", path: "/m/resumen/" }] }, "neither another role's nor a personal one");
-  const deBea = await (await pedir(PATH, bea)).json();
-  assert.deepEqual(deBea.tools.map(h => h.name), ["otra"]);
+  const ofBea = await (await pedir(PATH, bea)).json();
+  assert.deepEqual(ofBea.tools.map(h => h.name), ["otra"]);
   // The same list as the shell menu, in the new contract's shape.
   const menu = await (await pedir("/api/herramientas/v1", ana)).json();
-  assert.deepEqual(menu.herramientas.map(h => [h.nombre, h.ruta]), mias.tools.map(h => [h.name, h.path]));
-  for (const body of [mias, deBea]) assert.doesNotMatch(JSON.stringify(body), new RegExp(`${ANA}|${BEA}|@|correo|dueno|"id"`, "i"));
-  permitidos.delete(`${ANA}:resumen`);
+  assert.deepEqual(menu.herramientas.map(h => [h.nombre, h.ruta]), mine.tools.map(h => [h.name, h.path]));
+  for (const body of [mine, ofBea]) assert.doesNotMatch(JSON.stringify(body), new RegExp(`${ANA}|${BEA}|@|correo|dueno|"id"`, "i"));
+  allowed.delete(`${ANA}:resumen`);
   assert.deepEqual((await (await pedir(PATH, ana)).json()).tools, [], "revocation shows at once");
-  falla = true;
+  failing = true;
   assert.equal((await pedir(PATH, ana)).status, 503);
 });

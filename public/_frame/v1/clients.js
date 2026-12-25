@@ -37,6 +37,7 @@ const figure = (label, value, tag) => el("div", { class: "ok-metric" }, el("dt",
 
 if (root) {
   const $ = (name) => document.querySelector(`[data-ok-clients-${name}]`);
+  const local = session.installed?.plane === false;
   const title = $("title"), lede = $("lede"), crumb = $("crumb"), status = $("status"), body = $("body");
   const where = { plane: root.dataset.okPlane, workspace: session.workspace?.slug };
   // Said once per change, in the one status line of the page.
@@ -110,7 +111,7 @@ if (root) {
       : missing === "down" ? el("p", { class: "ok-meta", text: t.planeDown }) : null;
     if (!clients.length) {
       // No client, so no figures of Anuncios: the lede does not promise them.
-      lede.textContent = t.ledeNoAds;
+      lede.textContent = local ? T.local.clientsHelp : t.ledeNoAds;
       say(t.states.empty[0]);
       // Whom to ask for a client: today's sentence, then the names of who administers when they arrive.
       const sentence = el("p", { text: t.states.empty[1] });
@@ -190,7 +191,13 @@ if (root) {
       tableName,
       notice, tableHost, period].filter(Boolean));
     say(shown.length === clients.length ? t.count(clients.length) : t.shown(shown.length, clients.length));
-    load();
+    if (local) {
+      ads = { kind: "absent" };
+      lede.textContent = T.local.clientsHelp;
+      tableName.textContent = t.tableNameNoAds;
+      period.hidden = true;
+      table();
+    } else load();
   }
 
   // ── The page of one client ───────────────────────────────────────────────────────────────────────────────────────
@@ -199,6 +206,13 @@ if (root) {
     lede.textContent = t.ledeOne;
     crumb.hidden = false;
     document.title = t.clientTitle(client.name);
+    if (local) {
+      say("");
+      lede.textContent = T.local.activeClient;
+      body.replaceChildren(el("div", { class: "ok-card" }, el("h2", { class: "ok-h2", text: T.local.reference }),
+        el("p", { class: "ok-meta", text: client.id })));
+      return;
+    }
     const linkSlot = el("div"), grid = el("div", { class: "ok-grid is-pairs" }), month = currentMonth();
     let linked = false, gone = false;
     let adsAnswer = null, crmAnswer = null, redrawCRM = () => {};

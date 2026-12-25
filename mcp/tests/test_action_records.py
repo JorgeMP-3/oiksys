@@ -6,7 +6,6 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from mcp.server.mcpserver.exceptions import ToolError
 from plane_mcp.tools import cycles_modules, work_items
-from plane_mcp.tools import _m3
 from plane_mcp.presentation import output_dates
 from test_m2_tools import fake, invoke, action_rows, P, I, ROOT
 
@@ -117,7 +116,7 @@ def test_partial_membership_removal_remains_pending(fake, kind):
 
 
 @pytest.mark.parametrize('entry,status', [
-    ('mutation', 400), ('logged', 403), ('m3', 422), ('relation', 422),
+    ('mutation', 400), ('logged', 403), ('relation', 422),
     ('cycle', 404), ('estimate', 400),
 ])
 def test_every_write_helper_closes_a_rejected_action(fake, entry, status):
@@ -132,8 +131,6 @@ def test_every_write_helper_closes_a_rejected_action(fake, entry, status):
             invoke(fake, 'create_work_item', **args, fields={'name': 'Rejected item'})
         elif entry == 'logged':
             invoke(fake, 'archive_work_item', **args, work_item_id=I)
-        elif entry == 'm3':
-            asyncio.run(_m3.write(fake.bridge, ROOT + 'analysis/user/ads/', tool='test_m3', area='analysis'))
         elif entry == 'relation':
             invoke(fake, 'add_relation', **args, work_item_id=I, relation_type='relates_to', work_item_ids=[P])
         elif entry == 'cycle':

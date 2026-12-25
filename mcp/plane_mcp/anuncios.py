@@ -1,4 +1,4 @@
-"""Client of the Anuncios service for the analysis* reads.
+"""Anuncios client for ad reports and changes.
 
 The connector calls the proxy's internal listener (`/api/anuncios/servicio/v1`) with its `mcp` Bearer and, in
 `X-Oiksys-Actuante`, the person who has just passed its guard. Anuncios checks `anuncios · leer` for that client again:
@@ -14,7 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from plane_mcp.config import get_settings
 from plane_mcp.oiksys_permissions import _client_id, _uuid
 
-# The reads `oiksys-ads.v1` already serves. The other analysis* tools stay on Analysis.
+# The reads served by `oiksys-ads.v1`.
 READS = frozenset({
     'list_analysis_clients', 'get_winning_ads', 'list_analysis_history', 'get_analysis_ad', 'get_analysis_totals', 'get_analysis_series',
     'get_analysis_wall', 'get_analysis_heatmap', 'get_analysis_accuracy', 'get_analysis_ad_image',
@@ -26,19 +26,15 @@ READS = frozenset({
     'get_analysis_creative_patterns',
     'get_analysis_dealer_results', 'get_analysis_crm_gap_alert', 'get_analysis_ad_link',
 })
-# Writes with an acting person. Anuncios only accepts them with ANUNCIOS_SERVICIO_ESCRITURA on; while Analysis is the
-# reference, their switch here stays off.
+# Anuncios also requires ANUNCIOS_SERVICIO_ESCRITURA for these operations.
 WRITES = frozenset({
     'create_analysis_comment', 'update_analysis_comment', 'delete_analysis_comment', 'dismiss_analysis_proposal',
     # The shadow plan. Calculating it and reading it by its id both need `anuncios · editar`; it never writes to Meta.
     'apply_analysis_proposal', 'get_analysis_meta_write_preview', 'update_analysis_verdict_settings',
     'link_analysis_ad', 'unlink_analysis_ad',
 })
-# What writes to Meta stays on Analysis and cannot be switched on here: the gateway is the only writer. The two tools of
-# the shadow plan go together or not at all: with only the read, the previews Analysis still has queued would be looked
-# up in Anuncios (404) and their confirm_token never read; with only the calculation, its id could not be read.
+# Each calculated plan must be retrievable by its ID.
 SHADOW_PAIR = frozenset({'apply_analysis_proposal', 'get_analysis_meta_write_preview'})
-ANALYSIS_ONLY = frozenset({'preview_analysis_meta_write', 'confirm_analysis_meta_write', 'get_analysis_meta_write'})
 ROOT = '/api/anuncios/servicio/v1'
 PREFIX = ROOT + '/clients'
 MAX_JSON = 4_000_000
@@ -46,14 +42,11 @@ MAX_IMAGE = 1_000_000
 
 transport = None  # tests put the fake Anuncios here
 # The person who passed the connector's guard in this call. `call_tool` sets it and it only lives as long as the call.
-actuante = ContextVar('anuncios_actuante', default=None)
+acting_person = ContextVar('anuncios_acting_person', default=None)
 
 
 def parse_tools(raw):
     names = frozenset(part.strip() for part in (raw or '').split(',') if part.strip())
-    meta = names & ANALYSIS_ONLY
-    if meta:
-        raise ValueError('ANUNCIOS_TOOLS cannot turn on Meta writes, which stay in Analysis: ' + ', '.join(sorted(meta)))
     unknown = names - READS - WRITES
     if unknown:
         raise ValueError('ANUNCIOS_TOOLS names tools that Anuncios does not serve: ' + ', '.join(sorted(unknown)))
@@ -82,7 +75,7 @@ MESSAGES = {
     404: 'Not found in Anuncios (404): the client or ad does not exist, is not on the wall, or this person cannot read it.',
     409: 'The cursor no longer matches these filters (stale_cursor). Restart from the first page without cursor.',
 }
-# The codes of the creative patterns: the same as in Analysis, so that the agent knows what to change.
+# The codes of the creative patterns: so that the agent knows what to change.
 PATTERN_MESSAGES = {
     (400, 'invalid_business_line'): ('Anuncios has no recognized business line with that key for this client '
                                      '(invalid_business_line). No data was returned.'),
@@ -134,7 +127,7 @@ WRITE_MESSAGES = {
           'theirs, or the call did not come from the MCP. Nothing was written.'),
     404: 'Not found in Anuncios (404): the client, ad, comment or proposal does not exist or this person cannot see it. Nothing was written.',
     405: ('Anuncios does not accept this write (405): its MCP write channel is off. Nothing was written; '
-          'turn this tool off in ANUNCIOS_TOOLS so it writes to Analysis again.'),
+          'check the Anuncios write configuration.'),
 }
 
 
@@ -211,7 +204,7 @@ async def send(bridge, method, path, body=None):
 
 def _headers(path):
     """The connector's Bearer and the acting person of this call; the path is always relative to the service."""
-    person = actuante.get()
+    person = acting_person.get()
     if person is None or not getattr(person, 'user_id', None):
         raise ToolError('Permission denied')
     if path and (not path.startswith('/') or '..' in path or '//' in path):
@@ -243,9 +236,8 @@ async def get(bridge, path, params=None, *, image=False, root=False):
     data.
 
     `root`: the path hangs from the service and not from `/clients` (the wall of several clients, `/wall`)."""
-    # The same consent, by connection, as the Analysis read.
     bridge.check('analysis', 'read')
-    person = actuante.get()
+    person = acting_person.get()
     if person is None or not getattr(person, 'user_id', None):
         raise ToolError('Permission denied')
     if path and (not path.startswith('/') or '..' in path or '//' in path):
