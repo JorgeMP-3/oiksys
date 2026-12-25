@@ -5,7 +5,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { inflateSync } from "node:zlib";
-import { clientText } from "../../public/_frame/v1/client-words.js";
+import { clientText, originalCopy } from "../../public/_frame/v1/client-words.js";
 import { changedParts, coloursOf, isLong, LOGO, problemOf, tidy } from "../../public/_frame/v1/company-model.js";
 import PAGES from "../../public/_frame/v1/pages.js";
 import { writeFrame } from "../../src/frame-person.mjs";
@@ -61,7 +61,8 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   const now = () => scope.getStore()?.company ?? versions[0].company;
 
   // ── What leaves the server ──
-  const word = (text, { noun } = now()) => (noun ? clientText(text, noun) : text);
+  const original = originalCopy(FIRST.noun);
+  const word = (text, { noun } = now()) => noun === FIRST.noun ? text : clientText(original(text), noun);
   /** The words of a document of the build: what is between its tags, and what its labels say. Nothing of a person is there yet. */
   const words = (html) => html.replace(/<(script|style|svg)\b[\s\S]*?<\/\1>|<[^>]+>|[^<]+/g, (part, block) => (block ? part : part[0] !== "<" ? word(part)
     : part.replace(/\b(aria-label|placeholder|title|alt|content)="([^"]*)"/g, (_, name, value) => `${name}="${word(value)}"`)));
@@ -70,7 +71,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     : `<span class="ok-brand-company has-logo${isLong(logo) ? " is-long" : ""}" data-on="${logo.on}"><img src="${esc(logo.src)}" width="${logo.width}" height="${logo.height}" alt="${isLong(logo) ? esc(name) : ""}">${isLong(logo) ? "" : `<span>${esc(name)}</span>`}</span>`);
   function dress(html) {
     const company = now(), { name, logo } = company;
-    let out = (company.noun ? words(html) : html).replaceAll(esc(own.name), () => esc(name));
+    let out = (company.noun !== FIRST.noun ? words(html) : html).replaceAll(esc(own.name), () => esc(name));
     out = out.replace(/<span class="ok-brand-company">[^<]*<\/span>/g, () => brand(company));
     if (logo?.id !== "first") out = out.replace(/<svg class="ok-company-logo"[\s\S]*?<\/svg>/, () => (logo ? `<img class="ok-company-logo" data-on="${logo.on}" src="${esc(logo.src)}" alt="${esc(name)}">` : `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>`));
     return out.replace("</head>", () => `<link rel="stylesheet" href="/_frame/v1/company-brand.css">\n${company.colour ? `<link rel="stylesheet" href="${COLOURS}?c=${company.colour.slice(1)}">\n` : ""}</head>`);
@@ -129,7 +130,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const every = new Map(people.flatMap((person) => person.items).map((item) => [item.id, item]));
     const places = new Set(["home", "clients", ...matrix.sections.filter(({ id, status }) => status !== "soon" && id !== "administration").map(({ id }) => id), ...[...every.keys()].filter((id) => id.startsWith("tool:"))]);
     return { people: people.map(({ items, may, ...person }) => ({ ...person, may: may.filter((id) => places.has(id)) })),
-      entries: [...places].filter((id) => every.has(id)).map((id) => { const { label, icon, about } = every.get(id); return { id, label, icon, about: about ?? "", application: !["home", "clients"].includes(id), brings: SOURCES[id] ?? [] }; }) };
+      entries: [...places].filter((id) => every.has(id)).map((id) => { const { label, icon, about } = every.get(id); return { id, label: id.startsWith("tool:") ? label : original(label), icon, about: original(about ?? ""), application: !["home", "clients"].includes(id), brings: SOURCES[id] ?? [] }; }) };
   }
   const body = async () => { const { company, at, by, parts } = versions[0]; return { schema_version: "oiksys-company.v1", revision, company, last: at && { at, by, parts },
     versions: versions.slice(1).map((one, i) => ({ id: one.id, parts: changedParts(one.company, company), until: versions[i].at })), ...await open() }; };
@@ -148,7 +149,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const list = (value, among) => (Array.isArray(value) ? [...new Set(value)].filter((id) => among.has(id)) : null);
     const company = { name: tidy(sent.name), logo: logoOf(sent.logo), colour: sent.colour == null ? null : String(sent.colour).toLowerCase(),
       noun: sent.noun == null ? null : { singular: tidy(sent.noun.singular), plural: tidy(sent.noun.plural), gender: sent.noun.gender },
-      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known); return [id, { label: tidy(one.label), menu: menu && ["home", ...menu.filter((entry) => entry !== "home")] }]; })),
+      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known); return [id, { label: tidy(one.label), menu: menu && !menu.includes("home") ? ["home", ...menu] : menu }]; })),
       off: list(sent.off, applications) ?? [] };
     const problem = problemOf(company);
     if (problem && strict) throw refused(422, "company_invalid", problem);

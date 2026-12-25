@@ -24,7 +24,7 @@ const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export function mountCompany(place, { company, needs }) {
   // What is only of this screen: a word being corrected by hand, and the logo that is being read.
   const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: OWN, hex: null }, seen = { role: null, shown: null, looking: false, top: 0 }, look = createLook();
-  const draft = () => company.state().draft, word = (text, noun = draft().noun) => clientText(text, noun ?? undefined);
+  const draft = () => company.state().draft, word = (text, noun = draft().noun) => clientText(text, noun);
   const nameOf = (entry) => (entry.id.startsWith("tool:") ? entry.label : word(entry.label));
   const peopleOf = (id) => company.state().server.people.filter((person) => person.role === id);
   const labels = (people) => (people.length === company.state().server.people.length ? [T.applications.everyone] : people.map((person) => draft().roles[person.role].label));
