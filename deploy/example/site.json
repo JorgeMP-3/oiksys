@@ -8,7 +8,7 @@
   "installation": {
     "name": "Empresa Ejemplo",
     "logo": "/brand/company/logo.svg",
-    "theme": "company",
+    "theme": "oiksys",
     "origin": "https://oiksys.example",
     "login": "https://id.oiksys.example",
     "plane": "https://plane.oiksys.example",
