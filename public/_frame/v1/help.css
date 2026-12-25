@@ -32,11 +32,6 @@
 .ok-help-pair { display: flex; gap: 0.5rem; }
 
 .ok-said-when::first-letter { text-transform: uppercase; }
-/* A long text has air above its first line: in work.css the rule of every field takes it away. */
-.ok-work .ok-fill textarea { padding-block: 0.625rem; }
-
-/* A box to tick in a short form: work.css gives every field the whole width. */
-.ok-work .ok-fill .ok-pick input[type="checkbox"] { flex: none; width: 1.25rem; min-width: 0; min-height: 0; height: 1.25rem; padding: 0; accent-color: var(--ok-accent); }
 .ok-work .ok-panel .ok-fill :is(input:not([type="checkbox"]), select) { background: var(--ok-surface); }
 
 @media (max-width: 44.99rem) {

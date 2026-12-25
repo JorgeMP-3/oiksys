@@ -9,7 +9,7 @@ import A from "./es-admin.js";
 import { LEVELS, GROUPS, levelOf, permitChange, reasons, seen, thingOf, valueOf } from "./admin-model.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf } from "./admin-more.js";
 
 const p = A.permits, f = A.forms, GRAVE = new Set(["off", "cancelInvite", "unlink", "whatsappOff", "token"]);
@@ -96,9 +96,7 @@ export function mountAdmin(place, { admin, data }) {
 
   // ── The open one ──────────────────────────────────────────────────────────
   const close = () => admin.go({ view: state().view, open: null });
-  const panel = ({ kind, sign, title, actions = nothing, body, wide = false }) => html`<article class="ok-panel is-admin" ?data-do=${actions !== nothing} aria-labelledby="ok-admin-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
-      <h2 class="ok-panel-title" id="ok-admin-title" tabindex="-1">${title}</h2>${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}${body}</article>`;
+  const panel = (details) => detailPanel({ ...details, section: "admin", close });
   const day = (at) => (at ? longMoment(new Date(Number(at)).toISOString()) : "");
   function access(one) {
     const { invite } = one, s = A.statusAbout;

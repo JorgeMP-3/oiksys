@@ -44,7 +44,6 @@
 .adm-older { margin-inline: 0; }
 /* The buttons of a long question stay in sight, on a phone and on a computer. */
 .ok-ask:has(.adm-clients) .ok-ask-end { position: sticky; bottom: calc(-1.5rem - 1px); margin-inline: -0.25rem; padding: 0.75rem 0.25rem; background: var(--ok-raised); }
-.ok-work .ok-fill .ok-pick input[type="checkbox"] { flex: none; width: 1.125rem; min-width: 0; height: 1.125rem; min-height: 0; margin: 0; padding: 0; }
 .ok-work .ok-fill .ok-pick:has(small) { padding-block: 0.5rem; }
 .ok-work .ok-fill .ok-pick small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-panel .ok-fill .ok-pick small { display: block; }

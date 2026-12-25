@@ -46,6 +46,7 @@
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn .ok-ic { width: 1rem; height: 1rem; }
 .ok-work .ok-btn.is-quiet { color: var(--ok-fg-2); }
 .ok-work .ok-btn:disabled { opacity: 0.45; }
+.ok-work .ok-btn.is-icon.is-quiet:disabled { border-color: transparent; background: none; opacity: 0.35; }
 .ok-work .ok-btn.is-primary { font-weight: var(--ok-strong); }
 .ok-work .ok-btn:active { transform: none; }
 
@@ -435,10 +436,10 @@
 .ok-fill label { display: grid; gap: 0.375rem; min-width: 0; }
 .ok-fill label > span, .ok-fill legend { color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 500; }
 .ok-fill legend { margin-bottom: 0.5rem; }
-.ok-fill :is(input:not([type="radio"]), select, textarea) { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 400 1rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 400 1rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
 .ok-fill .ok-select { display: flex; }
 .ok-fill .ok-select select { padding-right: 2.25rem; }
-.ok-fill textarea { padding-block: 0.625rem; resize: vertical; }
+.ok-work .ok-fill textarea { padding-block: 0.625rem; resize: vertical; }
 .ok-fill [aria-invalid] { border-color: var(--ok-bad); }
 .ok-fill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .ok-fill-note { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
@@ -446,9 +447,9 @@
 .ok-fill fieldset { display: grid; }
 .ok-work .ok-fill .ok-pick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; border-top: 1px solid var(--ok-line); cursor: pointer; }
 .ok-work .ok-fill .ok-pick > span { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 400; }
-.ok-pick input { width: 1.125rem; height: 1.125rem; margin: 0; color-scheme: var(--ok-scheme); }
+.ok-pick input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; color-scheme: var(--ok-scheme); accent-color: var(--ok-accent); }
 @media (min-width: 60rem) and (pointer: fine) {
-  .ok-fill :is(input:not([type="radio"]), select, textarea) { min-height: var(--ok-h); font-size: var(--ok-t-body); }
+  .ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { min-height: var(--ok-h); font-size: var(--ok-t-body); }
   .ok-work .ok-fill .ok-pick { min-height: 2.5rem; }
 }
 

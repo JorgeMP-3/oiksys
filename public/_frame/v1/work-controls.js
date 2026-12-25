@@ -77,6 +77,33 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   box.showModal();
   return { draw, close };
 }
+/** A line opening a detail panel. A real destination keeps the browser's link behavior. */
+export function detailRow({ key, sign, title, href, open, toggle, context, when, does = nothing, busy = false, late = false }) {
+  const follow = (event) => { if (toggle && plain(event)) { event.preventDefault(); toggle(); } };
+  return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
+    <span class="ok-row-source">${icon(sign)}</span>
+    <a class="ok-row-main" href=${href} aria-current=${open ? "true" : nothing} @click=${follow}>
+      <b>${title}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
+    </a>
+    ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
+    <span class="ok-row-do">${does}</span>
+  </li>`;
+}
+
+/** Keep Escape available to the control being edited or played. */
+export function detailPanel({ section, kind, sign, title, actions = nothing, body, close }) {
+  const id = "ok-" + section + "-title";
+  function escape(event) {
+    if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea, video")) close();
+  }
+  return html`<article class="ok-panel is-${section}" ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
+    <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
+    <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>
+    ${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}
+    ${body}
+  </article>`;
+}
+
 /** The cross of an open item, where there is room for it: on a phone the band has the way back. */
 export const closeButton = (click) => html`<span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click })}</span>`;
 /** What is known of an open item, one line each: [name, value, late?]. What is not known has no line. */

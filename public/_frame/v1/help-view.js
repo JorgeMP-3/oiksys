@@ -9,7 +9,7 @@ import { blocks, accessOf, authorIn, inbox, nameOf } from "./issues-model.js";
 import { addressOf, byMonth, keyOf, kindName, matching, problemAt } from "./help-model.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, because, button, closeButton, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
 
 const p = T.problems, a = T.admin, f = T.form;
 // The line that says what has been done reads its reasons from the shared words.
@@ -27,16 +27,9 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   const ref = (item) => `${help.nameOf(item.repo)} #${item.number}`;
 
   // ── The list ──────────────────────────────────────────────────────────────
-  function row({ key, sign, title, context = [], when = "", does = nothing, busy = false }) {
-    const open = help.state().open === key, said = context.filter(Boolean);
-    return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
-      <span class="ok-row-source">${icon(sign)}</span>
-      <a class="ok-row-main" href=${at({ abrir: key })} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); go({ abrir: open ? null : key }); } }}>
-        <b>${title}</b>${said.length || when ? html`<span class="ok-row-context">${said.length ? html`<span>${said.join(" · ")}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
-      </a>
-      ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
-      <span class="ok-row-do">${does}</span>
-    </li>`;
+  function row({ key, context = [], ...rest }) {
+    const open = help.state().open === key;
+    return detailRow({ ...rest, key, open, href: at({ abrir: key }), context: context.filter(Boolean).join(" · "), toggle: () => go({ abrir: open ? null : key }) });
   }
   const group = (id, name, n, rows, about_ = "") => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}">${name}${n ? html` <span>${n}</span>` : nothing}</h2>${about_ ? html`<p class="ok-list-note">${about_}</p>` : nothing}<ul class="ok-rows">${rows}</ul></section>`;
   /** `?tipo=` comes from an address of before: it is kept, and it says so with the way back to everything. */
@@ -85,12 +78,8 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   const newsList = ({ kind }) => { const name = kindName(kind, [], news); return html`${only(name)}${byMonth(news, name ? kind : null).map((month) => group(month.key, month.name, 0, repeat(month.items, (item) => item.id, (item) => row({ key: item.id, sign: item.app ? "news" : "notice", title: item.title, context: [item.name ?? T.news.house], when: shortDay(item.date.slice(0, 10)) }))))}`; };
 
   // ── What is open ──────────────────────────────────────────────────────────
-  const panel = ({ kind, sign, title, does = nothing }, body) => html`<article class="ok-panel is-help" aria-labelledby="ok-help-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT|VIDEO)$/.test(event.target.tagName)) go(nowhere); }}>
-    <div class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(() => go(nowhere))}</div>
-    <h2 class="ok-panel-title" id="ok-help-title" tabindex="-1">${title}</h2>
-    ${does === nothing ? nothing : html`<div class="ok-panel-do">${does}</div>`}
-    ${body}
-  </article>`;
+  const panel = ({ kind, sign, title, does }, body) =>
+    detailPanel({ section: "help", kind, sign, title, actions: does, body, close: () => go(nowhere) });
   const missing = (said) => html`<article class="ok-panel">${empty(said, button({ label: T.all, click: () => go(nowhere) }))}</article>`;
 
   function guidePage(id) {

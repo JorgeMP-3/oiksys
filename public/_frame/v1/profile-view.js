@@ -9,7 +9,7 @@ import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile
 import { connectHref, planeProjectCount } from "./plane-link.js";
 import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, untilOf } from "./profile-rows.js";
 import { shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, focusRow, icon, label, linkButton, loading, menu as list, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, label, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
 const m = T.menu, c = T.can, k = T.keys, g = T.agent, r = T.post;
 Object.assign(W.needs, T.needs);
@@ -25,15 +25,9 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
 
   // ── The list ──────────────────────────────────────────────────────────────
   /** One thing: its name, what it is now, and what can be done without opening it. */
-  function row({ key, sign, title, now, href = null, does = nothing, late = false }) {
+  function row({ key, now, href, ...rest }) {
     const open = profile.state().open === key;
-    return html`<li class="ok-row" data-key=${key} ?data-open=${open}>
-      <span class="ok-row-source">${icon(sign)}</span>
-      <a class="ok-row-main" href=${href ?? at(key)} aria-current=${open ? "true" : nothing} @click=${(event) => { if (!href && plain(event)) { event.preventDefault(); go(open ? null : key); } }}>
-        <b>${title}</b><span class="ok-row-context"><span ?data-late=${late}>${now || "\u00a0"}</span></span>
-      </a>
-      <span class="ok-row-do">${does}</span>
-    </li>`;
+    return detailRow({ ...rest, key, open, href: href ?? at(key), context: now || "\u00a0", toggle: href ? null : () => go(open ? null : key) });
   }
   const set = (sign, title, name, options, now, choose) => html`<li class="ok-row is-set"><span class="ok-row-source">${icon(sign)}</span><b class="ok-set-name">${title}</b>
     <span class="ok-modes" role="group" aria-label=${name}>${options.map(([id, text, sign_]) => html`<button type="button" aria-pressed=${String(id === now)} @click=${() => choose(id)}>${sign_ ? icon(sign_) : nothing}${text}</button>`)}</span></li>`;
@@ -86,12 +80,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   const storedNow = (state) => (state.profile.kind === "ready" ? (chosen(state).length ? T.stored.some(chosen(state).length) : T.stored.nothing) : state.profile.kind === "down" ? T.unread : "");
 
   // ── What is open ──────────────────────────────────────────────────────────
-  const panel = ({ sign, title, does = nothing }, body) => html`<article class="ok-panel is-profile" aria-labelledby="ok-profile-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT)$/.test(event.target.tagName)) go(null); }}>
-    <div class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${T.title}</p>${closeButton(() => go(null))}</div>
-    <h2 class="ok-panel-title" id="ok-profile-title" tabindex="-1">${title}</h2>
-    ${does === nothing ? nothing : html`<div class="ok-panel-do">${does}</div>`}
-    ${body}
-  </article>`;
+  const panel = ({ sign, title, does }, body) =>
+    detailPanel({ section: "profile", kind: T.title, sign, title, actions: does, body, close: () => go(null) });
   const block = (title, body, id = title) => html`<section class="ok-block-of" aria-label=${id}><header><h3>${title}</h3></header>${body}</section>`;
   const wrong = (state, actions, texts, way = nothing) => (state.problem && actions.includes(state.problem.action) ? problemLine(texts[state.problem.kind] ?? texts.failed ?? texts.down, way) : nothing);
   const waits = html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;

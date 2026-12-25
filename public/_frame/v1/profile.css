@@ -18,7 +18,6 @@
 .ok-order li { display: flex; align-items: center; gap: 0.5rem; min-height: 2.875rem; border-bottom: 1px solid var(--ok-line); }
 .ok-order li > b { margin-right: auto; font-weight: 500; }
 .ok-order li > span { display: flex; }
-.ok-work .ok-order .ok-btn:disabled { border-color: transparent; background: none; opacity: 0.35; }
 .ok-order .is-up .ok-ic { transform: rotate(180deg); }
 .ok-order .ok-order-line { min-height: 2rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-block-of > .ok-order { border-top: 0; margin-top: -0.5rem; }
