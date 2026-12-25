@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export async function startRequests({ company = "agency", port = 4393, host = "127.0.0.1", dist = null } = {}) {
+export async function startRequests({ company = "agency", port = 4393, host = "127.0.0.1", dist = null, desk = null } = {}) {
   if (!["agency", "workshop"].includes(company)) throw new Error("Unknown example");
   const workshop = company === "workshop";
   const config = JSON.parse(await readFile(new URL(workshop ? "../../workshop/requests.json" : "agency.json", import.meta.url)));
@@ -28,7 +28,7 @@ export async function startRequests({ company = "agency", port = 4393, host = "1
     const { INSTALLATION_DIR } = await import("../../../src/installation.mjs");
     if (INSTALLATION_DIR !== dir) throw new Error("Start the requests demo in a fresh process");
     const { createExtension } = await import("./server.mjs");
-    const extension = createExtension(config);
+    const extension = createExtension(config, { desk });
     const startExample = workshop ? (await import("../../workshop/server.mjs")).startWorkshop
       : (await import("../server.mjs")).startExample;
     const portal = await startExample({ port, host, dist, extension, names: extension.names,

@@ -9,7 +9,7 @@ import { createBoard, deny, missing, Rejection, validate } from "./board.mjs";
 const directoryPaths = new Set(["/auth/session", "/api/bff/v1/clientes", "/api/bff/v1/my-clients",
   "/api/bff/v1/my-permissions", "/api/bff/v1/buscar"]);
 const root = "/api/requests/v1/";
-const agentPath = root + "agent";
+const agentPath = root + "agent", minePath = root + "my-agent";
 
 async function scopeFor(store, tx, who, { areas, people }) {
   const id = who.person_id, person = await store.person(id, tx);
@@ -58,7 +58,9 @@ function send(res, status, data) {
     "x-content-type-options": "nosniff" }).end(JSON.stringify(data));
 }
 
-export function createExtension(config) {
+// desk answers what a person asks their own agent for (oiksys-requests-my-agent-v1). Who that person is, and which
+// clients they may read now, is decided here. Without a desk that route does not exist.
+export function createExtension(config, { desk = null } = {}) {
   const { areas } = config;
   const team = roster(config), { actor, lead, names, ids: people } = team;
   const agents = Object.fromEntries(Object.entries(areas).filter(([, area]) => area.agent_id).map(([id]) => [id, randomToken()]));
@@ -79,8 +81,8 @@ export function createExtension(config) {
         // Never forward a bearer to the example's passwordless person switch,
         // other simulated services or the BFF, even alongside a valid cookie.
         if (req.headers.authorization !== undefined) deny();
-        const get = req.method === "GET", detail = /^\/api\/requests\/v1\/threads\/([a-z0-9-]{1,80})$/.exec(path);
-        if (get ? !(detail || path === root + "board") : ![root + "person", root + "simulate"].includes(path)) missing();
+        const get = req.method === "GET", mine = desk !== null && path === minePath, detail = /^\/api\/requests\/v1\/threads\/([a-z0-9-]{1,80})$/.exec(path);
+        if (!mine && (get ? !(detail || path === root + "board") : ![root + "person", root + "simulate"].includes(path))) missing();
         const input = get ? null : await body(req);
         const session = await fetch(f.base + "/auth/session", { redirect: "error",
           headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });
@@ -94,6 +96,10 @@ export function createExtension(config) {
         const { area } = actor(key);
         if (simulate && (areas[area].lead !== key || !Object.hasOwn(agents, area))) deny();
         who = actor(key, simulate);
+        if (mine) {
+          const { grants } = await store.snapshot(tx => scopeFor(store, tx, who, config));
+          return desk.page({ area: areas[area].lead === key && Object.hasOwn(agents, area) ? area : null, clients: grants.leer, command: get ? undefined : input });
+        }
         if (simulate) who.simulated = true;
         command = get ? (detail ? { action: "search", id: detail[1] } : { action: "board" }) : validate(input, simulate);
       }
