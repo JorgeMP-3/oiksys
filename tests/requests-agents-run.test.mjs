@@ -65,6 +65,16 @@ suite("the demonstration of the two agents", { concurrency: 4 }, () => {
     assert.equal(spent(one).length, 2, one.text);
   });
 
+  test("an account without room ends the scene, says until when and spends nothing of the day", async t => {
+    const { one } = await play(t, ["--only", "change", "--only", "obey"], { behaviour: { full: Math.floor(Date.now() / 1000) + 7_200 } });
+    const began = Date.now();
+    assert.deepEqual(await one.ended, [1, null], one.text);
+    assert.ok(Date.now() - began < 40_000);
+    for (const { agent } of [asker, answerer]) assert.match(one.text, new RegExp(`No ha terminado: La cuenta de «${agent}» no tiene sitio hasta el \\d+ de [a-z]+ a las \\d\\d:\\d\\d`));
+    assert.deepEqual([starts(one), spent(one).length], [2, 2], one.text);
+    for (const { label } of [asker, answerer]) assert.match(one.text, new RegExp(`${label}, entre todas las escenas: 0 de 20 arranques`));
+  });
+
   // Ctrl+C reaches the whole group. The other two reach only the command, and nobody hears the last.
   for (const [signal, whole] of [["SIGINT", true], ["SIGTERM", false], ["SIGKILL", false]]) {
     test(`ended by ${signal} halfway, nothing goes on, no scene starts and no folder is left`, async t => {

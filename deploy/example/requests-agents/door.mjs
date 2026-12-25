@@ -17,7 +17,7 @@ import { openDesk } from "./desk.mjs";
 import { ACTIONS } from "./programs.mjs";
 import { ANSWERS, ASKS, self } from "./texts.mjs";
 
-const TURN = 5 * 60_000, TRIES = 2, WRITES = ["ask", "answer", "close"], ENDS = ["well", "timeout", "stopped", "failed"];
+const TURN = 5 * 60_000, TRIES = 2, WRITES = ["ask", "answer", "close"], ENDS = ["well", "timeout", "stopped", "failed", "account_limit"];
 const text = (description, maxLength) => ({ type: "string", description, maxLength });
 const id = text("The id of the request", 80);
 const FIELDS = {
@@ -53,13 +53,14 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
   const live = turn => turn.record.state === "working" && turn.until >= now();
 
   function drop(own, turn) { if (turns.delete(own) && turn.kept) budget.free(turn.area, turn.kept); }
+  /** It was not a try of its program: somebody switched it off, or its account had no room. */
+  const untried = turn => { if (turn.key) tried.set(turn.key, tried.get(turn.key) - 1); };
   /** The turns whose agent has gone, or that have lasted too long. */
   function sweep(area) {
     desk.tidy(area);
     for (const [own, turn] of turns) if (turn.area === area && !live(turn)) {
       desk.end(turn.record, { code: turn.until < now() ? "timeout" : "stopped" });
-      // Whoever switched it off did it, not the program: it is not one of its tries.
-      if (turn.record.switched && turn.key) tried.set(turn.key, tried.get(turn.key) - 1);
+      if (turn.record.switched) untried(turn);
       drop(own, turn);
     }
   }
@@ -86,6 +87,7 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
     if (written && turn && !live(turn)) { budget.undo(written.area, written.day); return no(401, "unauthorized"); }
     const sent = send(server, turn?.credential ?? credential, turn && !whole && action === "search" && !command.id ? { ...command, client_id: turn.client } : command);
     const answer = await (written ? desk.hold(sent) : sent);
+    if (turn && answer.data.quota) desk.left(turn.area, answer.data.quota.remaining);
     // Only a clear no gives it back: with anything else, it may have been written.
     if (written && answer.status >= 400 && answer.status < 500) {
       const again = written.kept && turns.has(credential);
@@ -116,9 +118,10 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
     }
     desk.seen(area, { program: typeof program === "string" ? program.slice(0, 40) : null, left: data.quota.remaining });
     const errand = desk.waiting(area), key = row => `${round} ${area} ${unchanged(row)}`;
-    if (!desk.goes(area, round)) return nothing;
+    const pass = desk.pass(area, round);
+    if (!pass) return nothing;
     // An example that nobody has touched is there to be read, and starts nobody.
-    const row = errand ? null : data.items.find(one => !(one.sample && !one.updated_at) && (tried.get(key(one)) ?? 0) < TRIES);
+    const row = errand || desk.resting(area) ? null : data.items.find(one => !(one.sample && !one.updated_at) && (tried.get(key(one)) ?? 0) < TRIES);
     if (!errand && !row) return nothing;
     choosing.add(area);
     try {
@@ -127,17 +130,17 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
         if (errand) desk.end(errand, { code: "daily_limit" });
         return no(429, "daily_limit", { why, id: row?.id ?? null, quota });
       }
-      // Switched off, or started again, in the meantime. The start stays counted: if in doubt, less is left.
-      if (!desk.goes(area, round)) { budget.free(area, kept); return nothing; }
+      // In the meantime somebody has switched it, or started everything again, or the errand has ended. Nobody starts, so it is given back.
+      if (desk.pass(area, round) !== pass || (errand && errand.state !== "waiting")) { budget.free(area, kept); budget.back(area, kept, Boolean(errand)); return nothing; }
       const { turn: record, text } = desk.begin(area, errand, row), own = randomBytes(32).toString("base64url"), until = now() + TURN;
       if (row) tried.set(key(row), (tried.get(key(row)) ?? 0) + 1);
-      turns.set(own, { credential, instance, area, id: row?.id ?? null, client: row?.client_id ?? null, key: row && key(row), kept, until, record });
+      turns.set(own, { credential, instance, area, id: row?.id ?? null, client: row?.client_id ?? null, key: row && key(row), day: kept, kept, until, record });
       return { status: 200, data: { turn: { credential: own, expires_at: new Date(until).toISOString(), kind: record.kind, id: row?.id ?? null, subject: row?.subject ?? null, text, self: self(area) }, quota } };
     } catch { return no(503, "unavailable"); } finally { choosing.delete(area); }
   }
 
   /** What an agent says of its turn, with the credential of that turn: that it goes on, or how it ended. */
-  function report(own, turn, { alive, ended, answer, usage, model }) {
+  function report(own, turn, { alive, ended, answer, usage, model, back }) {
     if (!live(turn)) return no(401, "unauthorized");
     desk.seen(turn.area);
     if (alive === true) return { status: 200, data: {} };
@@ -145,6 +148,12 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
     const number = value => Number.isFinite(value) ? value : null, words = (value, length) => typeof value === "string" ? value.slice(0, length) : null;
     desk.end(turn.record, { code: ended === "well" ? null : ended, answer: words(answer, 8000), model: words(model, 80), usage: usage ? { seconds: number(usage.seconds), read: number(usage.read), written: number(usage.written) } : null });
     if (ended === "well" && turn.key) tried.set(turn.key, TRIES);
+    if (ended === "well") desk.rested(turn.area);
+    if (ended === "account_limit") {
+      desk.rest(turn.area, words(back, 40));
+      // It had not begun: neither its day nor its tries have spent anything. Halfway it has, and it counts as any other.
+      if (!turn.record.steps.length) { budget.back(turn.area, turn.day, turn.record.kind === "errand"); untried(turn); }
+    }
     if (ended === "stopped") desk.gone(turn.area);
     drop(own, turn);
     return { status: 200, data: { again: !turn.key || tried.get(turn.key) < TRIES } };

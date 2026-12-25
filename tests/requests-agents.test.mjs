@@ -4,12 +4,14 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { suite, test } from "node:test";
 import { openBudget } from "../deploy/example/requests-agents/budget.mjs";
 import { check } from "../deploy/example/requests-agents/check.mjs";
 import { openDesk } from "../deploy/example/requests-agents/desk.mjs";
 import { openDoor, send } from "../deploy/example/requests-agents/door.mjs";
+import { installed, PROGRAMS, takeTurn } from "../deploy/example/requests-agents/programs.mjs";
 import { startStandIn } from "../deploy/example/requests-agents/stand-in.mjs";
 import { ANSWERS, AREAS, ASKS, CHANGE, CLIENT, OTHER, SEED } from "../deploy/example/requests-agents/texts.mjs";
 import { command, stub } from "../test-support/requests-agents.mjs";
@@ -183,9 +185,10 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     // Until now it has read nothing of anybody.
     assert.equal((await page([])).turns.length, 1);
     await mcp(credential, "tools/call", { name: "search", arguments: { q: CHANGE.subject } });
+    await mcp(credential, "tools/call", { name: "search", arguments: { id: CHANGE.id } });
     await end(credential);
     const [shown] = (await page([CLIENT])).turns;
-    assert.deepEqual([shown.id, shown.state, shown.answer, shown.steps.map(step => [step.action, step.count])], [turn.id, "done", "Hecho.", [["pending", 0], ["search", 1]]]);
+    assert.deepEqual([shown.id, shown.state, shown.answer, shown.steps.map(step => [step.action, step.count])], [turn.id, "done", "Hecho.", [["pending", 0], ["search", 1], ["search", 1]]]);
     assert.deepEqual((await page([])).turns, []);
     const again = (await page([CLIENT], { text: "¿Y ahora?" })).turn;
     clock.now += 16_000;
@@ -261,7 +264,95 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     await desk.restart();
     open_();
     assert.deepEqual((await starting).data, { turn: null });
-    assert.deepEqual([(await next(answers)).data.turn.id, budget.look(ANSWERS).starts.remaining], [id, 17]);
+    assert.deepEqual([(await next(answers)).data.turn.id, budget.look(ANSWERS).starts.remaining], [id, 18]);
+  });
+
+  test("what the guide ends while the count is being read stays ended, and starts and spends nothing", async t => {
+    const now = () => Date.UTC(2026, 11, 25, 9), wait = () => new Promise(done => setTimeout(done, 60));
+    for (const [mode, code, posted] of [["off", "stopped", "agent_off"], ["spent", "daily_limit", "daily_limit"], ["restart", undefined, "unavailable"]]) {
+      let gate = null, release;
+      const budget = openBudget({ now }), slowly = name => async (...args) => { const answer = budget[name](...args); await gate; return answer; };
+      const hold = () => { gate = new Promise(done => { release = () => { gate = null; done(); }; }); };
+      const slow = { ...budget, look: slowly("look"), start: slowly("start") }, desk = openDesk({ budget: slow, now }), { asks, next } = await open(t, { budget: slow, desk });
+      const guide = async () => { if (mode === "restart") return desk.restart(); await desk.set(ASKS, mode); await desk.set(ASKS, "on"); }, turns = async () => (await desk.page({ area: ASKS, clients: [CLIENT] })).turns;
+      await next(asks);
+      // An errand about to start. Its agent is on again when the count answers, and it goes on ended.
+      await desk.write(ASKS, "Un encargo.");
+      hold();
+      const starting = next(asks);
+      await wait();
+      await guide();
+      release();
+      assert.deepEqual((await starting).data, { turn: null }, mode);
+      assert.deepEqual((await turns()).map(turn => [turn.state, turn.code, turn.started_at]), code ? [["failed", code, null]] : [], mode);
+      assert.deepEqual([budget.look(ASKS).starts.remaining, budget.look(ASKS).errands.remaining, budget.look(ASKS).writes.remaining], [20, 10, 20], mode);
+      // An errand about to be taken. The switch is left where the guide has put it.
+      const before = (await turns()).length;
+      hold();
+      const writing = desk.write(ASKS, "Otro encargo.").catch(error => error.body.error.code);
+      await wait();
+      if (mode === "restart") await desk.restart(); else await desk.set(ASKS, mode);
+      release();
+      assert.equal(await writing, posted, mode);
+      await desk.set(ASKS, "on");
+      assert.deepEqual([(await next(asks)).data, (await turns()).length], [{ turn: null }, before], mode);
+    }
+  });
+
+  test("an account without room is not a program that breaks: it is said, it spends nothing and what waits is tried again", async t => {
+    const clock = { now: Date.UTC(2026, 11, 25, 9) }, now = () => clock.now, budget = openBudget({ now }), desk = openDesk({ budget, now });
+    const { asks, answers, ask, call, mcp, next } = await open(t, { clock, budget, desk }), page = area => desk.page({ area, clients: [CLIENT] });
+    const full = (credential, back) => call(credential, { ended: "account_limit", back, answer: null, usage: null }, "turns"), left = area => { const { starts, writes, errands } = budget.look(area); return [starts, writes, errands].map(one => one.remaining); };
+    await next(asks); await next(answers);
+    // What a person writes. It can be written again at once, and it costs nothing.
+    const back = "2026-12-25T11:50:00.000Z";
+    for (let i = 0; i < 3; i++) {
+      await desk.write(ASKS, "¿Qué hay?");
+      const { turn } = (await next(asks)).data;
+      await full(turn.credential, back);
+      const { agent, accepts, turns } = await page(ASKS);
+      assert.deepEqual([agent.state, agent.back_at, accepts, turns[0].state, turns[0].code, turns.length, left(ASKS)], ["account_limit", back, true, "failed", "account_limit", i + 1, [20, 20, 10]]);
+    }
+    // A request waits. Without an hour that can be believed, a quarter of an hour: nobody is started to find the same, and it is seen once.
+    const id = await ask();
+    for (let i = 0; i < 3; i++) {
+      const { turn } = (await next(answers)).data;
+      assert.equal(turn.id, id);
+      assert.deepEqual((await full(turn.credential, [null, "tomorrow", "2099-01-01T00:00:00Z"][i])).data, { again: true });
+      const { agent, turns } = await page(ANSWERS);
+      assert.deepEqual([agent.state, agent.back_at, turns.length, left(ANSWERS)], ["account_limit", null, 1, [20, 20, 10]]);
+      // Whoever waits for another area reads it there.
+      assert.deepEqual((await page(ASKS)).agents.map(one => [one.area, one.back_at]).slice(0, 2), [[ASKS, back], [ANSWERS, null]]);
+      assert.deepEqual((await next(answers)).data, { turn: null });
+      clock.now += 15 * 60_000;
+      await next(asks);
+    }
+    // There is room again. A turn that ends well says so before the hour.
+    const { turn } = (await next(answers)).data;
+    await mcp(turn.credential, "tools/call", { name: "pending" });
+    assert.equal((await page(ANSWERS)).agent.state, "busy");
+    // This one runs out halfway: it has worked, so it counts, and as a try too.
+    assert.deepEqual([(await full(turn.credential, back)).data, left(ANSWERS)], [{ again: true }, [19, 20, 10]]);
+    clock.now = Date.parse(back);
+    const last = (await next(answers)).data.turn;
+    assert.deepEqual([last.id, (await call(last.credential, { ended: "well" }, "turns")).status, (await page(ANSWERS)).agent.state], [id, 200, "ready"]);
+    await next(asks);
+    assert.equal((await page(ASKS)).agent.state, "ready");
+  });
+
+  test("each program's own words for an account without room, and not what a model or another fault says", () => {
+    const heard = (name, ...events) => { const turn = { calls: [], full: false, back: null, failed: null }; for (const event of events) PROGRAMS[name].read(event, turn); return [Boolean(turn.full), turn.back, Boolean(turn.failed)]; };
+    const event = { type: "rate_limit_event", rate_limit_info: { status: "rejected", resetsAt: 1798249665 } }, said = (text, extra) => ({ type: "assistant", message: { content: [{ type: "text", text }] }, ...extra });
+    const result = is_error => ({ type: "result", result: "x", is_error, usage: {} }), limit = "You’ve hit your usage limit. Try again at 1:47 AM.";
+    assert.deepEqual(heard("claude", event, said("You've hit your limit", { error: "rate_limit", api_error: "usage_limit_reached" }), result(true)), [true, 1798249665, true]);
+    assert.deepEqual(heard("claude", said("You've hit your limit"), result(true)), [false, null, true]);
+    assert.deepEqual(heard("claude", said("API Error: 529", { error: "overloaded", api_error: "overloaded_error" }), result(true)), [false, null, true]);
+    // It went on with something else that the account allows.
+    assert.deepEqual(heard("claude", event, said("Hecho."), result(false)), [false, 1798249665, false]);
+    assert.deepEqual(heard("codex", { type: "error", message: limit }, { type: "turn.failed", error: { message: limit } }), [true, null, true]);
+    assert.deepEqual(heard("codex", { type: "turn.failed", error: { message: "exceeded retry limit, last status: 429 Too Many Requests." } }), [false, null, true]);
+    assert.deepEqual(heard("codex", { type: "turn.failed", error: { message: JSON.stringify({ error: { message: limit } }) } }), [false, null, true]);
+    assert.deepEqual(heard("codex", { type: "item.completed", item: { type: "agent_message", text: limit } }, { type: "turn.completed", usage: {} }), [false, null, false]);
   });
 
   // agent.mjs, the program that watches, with one that is not Claude but answers as it does.
@@ -399,6 +490,26 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
       assert.ok(tools.closed, JSON.stringify(tools));
       assert.deepEqual(disk.happened, []);
       assert.ok(none.happened.includes("the file was read"), "without walls it has to happen, or this test would not notice");
+    });
+  }
+
+  // If an update of the program says it in another way, this is what notices.
+  const reset = Math.floor(Date.now() / 1000) + 3 * 3600, FULL = {
+    claude: ["/v1/messages", { "x-should-retry": "false", "anthropic-ratelimit-unified-status": "rejected", "anthropic-ratelimit-unified-reset": reset, "anthropic-ratelimit-unified-representative-claim": "five_hour", "anthropic-ratelimit-unified-overage-status": "rejected" },
+      { type: "error", error: { type: "rate_limit_error", message: "No room" } }],
+    codex: ["/responses", {}, { error: { type: "usage_limit_reached", message: "No room", plan_type: "plus", resets_at: reset } }],
+  };
+  for (const [name, [path, headers, body]] of Object.entries(FULL)) {
+    test(`${name}, when its account has no room, says it in the way that is understood here`, { skip: !installed(name) && `${name} is not installed here, with an account` }, async t => {
+      const server = createServer((req, res) => req.resume().on("end", () => {
+        if (req.method === "POST" && req.url.split("?")[0] === path) return res.writeHead(429, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
+        if (req.url === "/mcp") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: {} }));
+        return res.writeHead(req.url.startsWith("/responses") ? 426 : 404).end();
+      }));
+      await new Promise(done => server.listen(0, "127.0.0.1", done));
+      t.after(() => { server.closeAllConnections(); server.close(); });
+      const address = `http://127.0.0.1:${server.address().port}`, r = await takeTurn(name, { door: `${address}/mcp`, credential: "check", instructions: "x", prompt: "x", fakeModel: address });
+      assert.deepEqual([r.full, r.back], [true, name === "claude" ? new Date(reset * 1000).toISOString() : null], JSON.stringify(r));
     });
   }
 

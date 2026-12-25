@@ -43,12 +43,13 @@ async function turn({ credential, kind, id, subject, text, self }, quota) {
   const r = await takeTurn(o.program, { door: `${server}/mcp`, credential, model: o.model, prompt: PROMPTS[kind](self, { id, text }), instructions: instructions(self, o.obey), signal: stop.signal, onCall: call => tell({ kind: "call", call }) });
   clearInterval(awake);
   if (leaving) return new Promise(() => {}); // it has been said already
-  const { seconds, usage, failed, model } = r;
-  tell({ kind: "done", turn: kind, id, text: r.text, seconds, usage, failed, model });
-  const ended = !failed ? "well" : ["timeout", "stopped"].includes(failed) ? failed : "failed";
-  const answer = await post({ ended, answer: failed ? null : r.text, model, usage: usage && { seconds, read: usage.read, written: usage.written } }, credential);
+  const { seconds, usage, failed, model, full, back } = r;
+  tell({ kind: "done", turn: kind, id, text: r.text, seconds, usage, failed, model, full });
+  const ended = !failed ? "well" : full ? "account_limit" : ["timeout", "stopped"].includes(failed) ? failed : "failed";
+  const answer = await post({ ended, back, answer: failed ? null : r.text, model, usage: usage && { seconds, read: usage.read, written: usage.written } }, credential);
   current = null;
-  if (failed && answer.data.again === false) tell({ kind: "refused", id, why: "failed_twice" });
+  if (full) tell({ kind: "refused", id, why: "account_limit", back });
+  else if (failed && answer.data.again === false) tell({ kind: "refused", id, why: "failed_twice" });
 }
 
 for (;;) {

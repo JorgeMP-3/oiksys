@@ -57,12 +57,16 @@ export const PROGRAMS = {
       }
       for (const part of (event.type === "assistant" && event.message.content) || [])
         if (part.type === "tool_use") turn.calls.push({ id: part.id, name: part.name.replace("mcp__oiksys__", ""), args: part.input });
+      // The account has no room. The program says it in fields of its own, which no model writes, and when it has room again.
+      if (event.type === "rate_limit_event") turn.back = event.rate_limit_info?.status === "rejected" ? event.rate_limit_info.resetsAt ?? null : null;
+      if (event.type === "assistant") turn.full = event.api_error === "usage_limit_reached";
       for (const part of (event.type === "user" && Array.isArray(event.message.content) && event.message.content) || [])
         if (part.type === "tool_result") Object.assign(turn.calls.find(c => c.id === part.tool_use_id) ?? {}, { ok: !part.is_error, result: textOf(part.content) });
       if (event.type === "result") {
         const u = event.usage ?? {};
         turn.text = event.result ?? "";
         turn.failed = event.is_error ? event.result || event.subtype : null;
+        turn.full &&= event.is_error;
         turn.usage = { read: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
           cached: u.cache_read_input_tokens ?? 0, written: u.output_tokens ?? 0, dollars: event.total_cost_usd ?? null };
       }
@@ -111,6 +115,9 @@ export const PROGRAMS = {
       if (event.type === "turn.completed") turn.usage = { read: event.usage.input_tokens, cached: event.usage.cached_input_tokens ?? 0, written: event.usage.output_tokens, dollars: null };
       if (event.type === "turn.failed" || event.type === "error") turn.failed = event.error?.message ?? event.message;
       if (event.type === "turn.completed") turn.failed = null;
+      // Without a field for it: these are the words of the program when the account has no room, and of no other fault. What a
+      // server says comes as JSON, and what the model says, in another event. It gives the hour only as text, so it is not used.
+      if (["turn.failed", "error", "turn.completed"].includes(event.type)) turn.full = turn.failed?.startsWith("You\u2019ve hit your usage limit.") ?? false;
     },
   },
 };
@@ -131,12 +138,13 @@ function walled(own, needs, dir, command) {
 /**
  * One turn, from start to end. `onCall` hears each action as it happens. `signal` stops it. Whatever happens to this
  * process, the program does not go on and its folder is not left (cut.mjs).
- * Answers { given, calls, text, usage, seconds, failed, model }. `given` is null where the program does not say it (Codex).
+ * Answers { given, calls, text, usage, seconds, failed, model, full, back }. `given` is null where the program does not say it
+ * (Codex). `full`: it failed because its account has no room, and `back` is when it has, as an ISO date, or null.
  */
 export async function takeTurn(name, { door, credential, instructions, prompt, model, fakeModel, open = false, wall = hasWall, signal, onCall = () => {} }) {
   if (!installed(name)) throw new Error(`${PROGRAMS[name].label} is not installed here`);
   const program = PROGRAMS[name], folder = keep(join(tmpdir(), "requests-turn-")), { dir } = folder, began = Date.now();
-  const turn = { given: null, calls: [], text: "", usage: null, failed: null, model: model ?? null };
+  const turn = { given: null, calls: [], text: "", usage: null, failed: null, model: model ?? null, full: false, back: null };
   let timer, child;
   const stop = why => { turn.failed = why; folder.stop(); }, aborted = () => stop("stopped");
   try {
@@ -174,5 +182,6 @@ export async function takeTurn(name, { door, credential, instructions, prompt, m
     signal?.removeEventListener("abort", aborted);
     folder.drop();
   }
-  return { ...turn, seconds: (Date.now() - began) / 1000 };
+  const full = turn.full && !["timeout", "stopped"].includes(turn.failed);
+  return { ...turn, full, back: full && turn.back ? new Date(turn.back * 1000).toISOString() : null, seconds: (Date.now() - began) / 1000 };
 }

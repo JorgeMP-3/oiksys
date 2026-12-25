@@ -13,6 +13,7 @@ const ENDED = "ha llegado al tope de hoy", WHY = {
   starts: `su área ${ENDED}: no le quedan arranques`, writes: `su área ${ENDED}: en el servidor no le queda ninguna escritura`, errands: `su persona ${ENDED}: no le quedan encargos`,
   daily_limit: `su área ${ENDED}`, failed_twice: "su programa ha fallado dos veces. Queda para una persona", agent_off: "está apagado",
 };
+const noRoom = (area, back) => `La cuenta de «${AREAS[area].agent}» no tiene sitio${back ? ` hasta el ${new Date(back).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" })}` : ", y no se sabe hasta cuándo"}`;
 /** The day's limit is not a fault: whoever waits stops waiting, and it is said. */
 export class DayOver extends Error {}
 
@@ -42,7 +43,8 @@ export function troupe({ programs, models = {}, print }) {
       began.set(area, { at: Date.now(), event });
       show("Aviso, sin modelo", `${event.turn === "errand" ? `«${AREAS[area].agent}» tiene un encargo de ${AREAS[area].name}.` : `Algo espera a «${AREAS[area].agent}»: ${event.subject}`}\nArranca ${PROGRAMS[programs[area]].label}. A su área le quedan ${event.remaining} arranques hoy.`);
     }
-    if (event.kind === "refused") show("Aviso, sin modelo", `Algo espera a «${AREAS[area].agent}», pero ${WHY[event.of] ?? WHY[event.why] ?? `el servidor no deja arrancar (${event.why})`}. No se arranca nada, y sigue esperando.`);
+    if (event.kind === "refused" && event.why === "account_limit") show("Aviso, sin modelo", `${noRoom(area, event.back)}. Lo que llegue espera. Si no había empezado, no cuenta para el día.`);
+    else if (event.kind === "refused") show("Aviso, sin modelo", `Algo espera a «${AREAS[area].agent}», pero ${WHY[event.of] ?? WHY[event.why] ?? `el servidor no deja arrancar (${event.why})`}. No se arranca nada, y sigue esperando.`);
     if (event.kind === "call") show(label(area), SAY.call(event.call));
     if (event.kind === "done") { began.delete(area); show(`${label(area)} termina`, `${event.failed ? `Ha fallado: ${event.failed}` : event.text}\n[${SAY.spent(event)}]`); }
   }
@@ -113,13 +115,14 @@ export function openStage({ programs, models, budget, container, print }) {
         const last = mine.findLast(event => ["wake", "done", "refused"].includes(event.kind));
         if (no && last === no) {
           if (no.why === "daily_limit") throw new DayOver(`«${AREAS[area].agent}» no puede seguir: ${WHY[no.of] ?? WHY.daily_limit}. La petición sigue esperando`);
+          if (no.why === "account_limit") throw new Error(noRoom(area, no.back));
           if (no.why === "failed_twice") throw new Error(`«${AREAS[area].agent}» ha fallado dos veces`);
         }
         if (!crew.running(area)) throw new Error(`«${AREAS[area].agent}» se ha apagado`);
       });
     },
-    /** The turn of an agent ends. One that breaks on a request is tried again, so it does not count yet. */
-    ended: (area, what, { from = 0, id = null } = {}) => stage.expect(area, what, () => events.slice(from).find(event => event.area === area && event.kind === "done" && event.id === id && (!id || !event.failed)), { from, id }),
+    /** The turn of an agent ends. One that breaks on a request is tried again, so it does not count yet. Without room in the account, the wait ends with what is said next. */
+    ended: (area, what, { from = 0, id = null } = {}) => stage.expect(area, what, () => events.slice(from).find(event => event.area === area && event.kind === "done" && event.id === id && !event.full && (!id || !event.failed)), { from, id }),
     /** Lets whoever is still working finish, so that what it spends is known. */
     async rest(seconds = 60) { for (const end = Date.now() + seconds * 1000; crew.working().length && Date.now() < end;) await sleep(250); },
     async close() {
