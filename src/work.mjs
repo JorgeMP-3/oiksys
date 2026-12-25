@@ -256,8 +256,8 @@ async function change(tx, team, me, { action, id }, body) {
   if (!access) return missing();
   if ((action === "edit" && !access.manage) || (action === "delete" && !access.erase)) return forbidden();
   if (row.revision !== body.revision) {
-    const by = team.get(row.changed_by)?.name;
-    return { status: 409, body: { error: { code: "changed", by }, item: {
+    const by = team.get(row.changed_by);
+    return { status: 409, body: { error: { code: "changed", ...(by && by.name !== by.id && { by: by.name }) }, item: {
       ...item(row, access), people: access.assignee ? [access.assignee] : [],
     } } };
   }

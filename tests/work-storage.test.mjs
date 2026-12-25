@@ -539,9 +539,12 @@ test("a field that does not exist and a malformed address are refused, and nothi
 });
 
 test("an address used as a name is not shown to colleagues", async t => {
-  const { db, as } = await setup(t);
+  const { db, as, create } = await setup(t);
   await db.run("UPDATE identities SET name='lucas@workshop.test' WHERE user_id=$1", [employee]);
   assert.equal((await as(owner, people)).people.find(row => row.id === employee).name, employee);
+  const { id } = await create(owner, { assignee_id: employee });
+  await as(employee, prefix(id) + "/done", { revision: 1, done: true });
+  assert.deepEqual((await as(owner, prefix(id) + "/done", { revision: 1, done: true }, 409)).error, { code: "changed" });
 });
 
 test("a change that waits for a long invitation is refused, unsaved and soon, and the lists still answer", {
