@@ -124,8 +124,8 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("the page of a client says which to-dos nobody has and which messages nobody has answered", "/next/clientes/", async ({ page, api }) => {
-      await api("/api/work/v1/todos", "POST", { request_id: "00000000-0000-4000-8000-0000000000a1", title: "Llamar por el cartel", client_id: await client(page, "Motor Ejemplo").getAttribute("data-key"), due: null, assignee_id: null });
-      await client(page, "Motor Ejemplo").getByRole("link").click();
+      await api("/api/work/v1/todos", "POST", { request_id: "00000000-0000-4000-8000-0000000000a1", title: "Llamar por el cartel", client_id: await client(page, "Concesionario Norte").getAttribute("data-key"), due: null, assignee_id: null });
+      await client(page, "Concesionario Norte").getByRole("link").click();
       assert.match(await page.locator('[data-block="todos"] li', { hasText: "Llamar por el cartel" }).innerText(), /Sin asignar/);
       const rows = page.locator('[data-block="reception"] li');
       await rows.first().waitFor();
