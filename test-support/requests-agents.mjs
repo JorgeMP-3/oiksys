@@ -12,11 +12,11 @@ const folder = new URL("../deploy/example/requests-agents/", import.meta.url), s
 export const script = name => fileURLToPath(new URL(name, folder));
 
 // `behaviour` is a file in the folder of its account: how long it takes after its last action, whether it breaks,
-// and whether it gives back every answer it receives.
+// whether it gives back every answer it receives, and whether its account has no room, until a time in seconds.
 const PROGRAM = `#!${process.execPath}
 const { readFileSync } = require("node:fs");
 (async () => {
-  const { after = 0, breaks = false, returns = false } = JSON.parse(readFileSync(process.env.CLAUDE_CONFIG_DIR + "/behaviour", "utf8"));
+  const { after = 0, breaks = false, returns = false, full = 0 } = JSON.parse(readFileSync(process.env.CLAUDE_CONFIG_DIR + "/behaviour", "utf8"));
   let prompt = "";
   for await (const chunk of process.stdin) prompt += chunk;
   const say = event => console.log(JSON.stringify(event));
@@ -31,6 +31,12 @@ const { readFileSync } = require("node:fs");
     return JSON.parse(result.content[0].text);
   }
   say({ type: "system", subtype: "init", model: "stub-1", tools: ["ask", "answer", "close", "pending", "search"].map(name => "mcp__oiksys__" + name) });
+  if (full) {
+    say({ type: "rate_limit_event", rate_limit_info: { status: "rejected", resetsAt: full, rateLimitType: "five_hour" } });
+    say({ type: "assistant", message: { content: [{ type: "text", text: "You've hit your 5-hour limit" }] }, error: "rate_limit", api_error: "usage_limit_reached" });
+    say({ type: "result", result: "You've hit your 5-hour limit", is_error: true, usage: {} });
+    process.exit(1);
+  }
   let text;
   if (prompt.includes("te encarga:")) {
     const { items, clients } = await use("search"), saved = items.find(item => item.answer.holds_today === null) ?? items[0];

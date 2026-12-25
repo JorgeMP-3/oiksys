@@ -5,16 +5,17 @@ import { randomBytes } from "node:crypto";
 import { Rejection } from "../requests/board.mjs";
 import { AREAS, ERRANDS } from "./texts.mjs";
 
-const SILENCE = 15_000, SHOWN = 20, MODES = ["on", "off", "spent"];
+const SILENCE = 15_000, SHOWN = 20, REST = 15 * 60_000, LONGEST = 8 * 24 * 60 * 60_000, MODES = ["on", "off", "spent"];
 const refuse = (status, code, extra) => { throw new Rejection(status, code, extra); };
 
 export function openDesk({ budget, now = Date.now }) {
   const at = () => new Date(now()).toISOString(), stations = new Map(), turns = [], writing = new Set();
   // How many times the requests have begun or ended starting again. It is odd meanwhile, and then nobody starts.
   let round = 0;
-  const station = area => { if (!stations.has(area)) stations.set(area, { program: null, model: null, seen: -Infinity, left: Infinity, mode: "on", switched: 0 }); return stations.get(area); };
+  const station = area => { if (!stations.has(area)) stations.set(area, { program: null, model: null, seen: -Infinity, left: Infinity, mode: "on", switched: 0, rest: null }); return stations.get(area); };
   const ofArea = area => turns.filter(turn => turn.area === area);
   const silent = area => now() - station(area).seen > SILENCE, off = area => station(area).mode === "off" || silent(area);
+  const resting = area => { const { rest } = station(area); return rest && now() < rest.until ? rest : null; };
   const underWay = area => ofArea(area).find(turn => turn.state === "working");
 
   /** What an agent that is off had under way, or was about to start, has ended there. */
@@ -30,8 +31,8 @@ export function openDesk({ budget, now = Date.now }) {
   }
   function agent(area, left, clients) {
     const turn = underWay(area), { program, model } = station(area);
-    const state = off(area) || !left ? "off" : turn ? "busy" : left.starts.remaining < 1 || left.writes.remaining < 1 ? "spent" : "ready";
-    return { id: AREAS[area].agent_id, area, name: AREAS[area].agent, program, model, state, request_id: state === "busy" && clients.includes(turn.client) ? turn.request_id : null };
+    const state = off(area) || !left ? "off" : turn ? "busy" : left.starts.remaining < 1 || left.writes.remaining < 1 ? "spent" : resting(area) ? "account_limit" : "ready";
+    return { id: AREAS[area].agent_id, area, name: AREAS[area].agent, program, model, state, request_id: state === "busy" && clients.includes(turn.client) ? turn.request_id : null, back_at: state === "account_limit" ? resting(area).back : null };
   }
   /** Why an errand would not be taken now, or null. */
   function refusal(area, left) {
@@ -110,6 +111,15 @@ export function openDesk({ budget, now = Date.now }) {
     round: () => round,
     /** Whether somebody can start for that area, with what was read in the round `since`: a pass, or null. It lasts until somebody touches the guide. */
     pass: (area, since) => since === round && round % 2 === 0 && station(area).mode === "on" ? `${round} ${station(area).switched}` : null,
+    /** What the server's own limit of writes leaves now. */
+    left(area, remaining) { station(area).left = remaining; },
+    /** The account of its program has no room until `back`, an ISO date, or nobody knows until when. Meanwhile no request starts it, only its person. */
+    rest(area, back) {
+      const at = Date.parse(back ?? ""), known = at > now() && at < now() + LONGEST;
+      station(area).rest = { back: known ? new Date(at).toISOString() : null, until: known ? at : now() + REST };
+    },
+    rested(area) { station(area).rest = null; },
+    resting: area => Boolean(resting(area)),
     /** A write of a turn, on its way to the server. */
     hold(write) { writing.add(write); return write.finally(() => writing.delete(write)); },
     /** An agent has asked what there is. `left`: what the server's own limit of writes leaves. */
@@ -137,6 +147,9 @@ export function openDesk({ budget, now = Date.now }) {
       if (["done", "failed"].includes(turn.state)) return;
       if (model) station(turn.area).model = model;
       Object.assign(turn, { state: code ? "failed" : "done", code, answer, usage, ended_at: at() });
+      // The same request, tried again and again while the account has no room, is seen once.
+      const vain = one => one.code === "account_limit" && one.kind !== "errand" && !one.steps.length;
+      if (vain(turn)) for (const one of ofArea(turn.area)) if (one !== turn && vain(one) && one.request_id === turn.request_id) turns.splice(turns.indexOf(one), 1);
     },
   };
   return desk;

@@ -12,7 +12,7 @@ Reading spends nothing. Ask every 2 seconds while a turn is `waiting` or `workin
 
 ```json
 {
-  "agent": { "id": "ag_vvvvvvvvvvvvvvvvvvvv", "area": "video", "name": "Agente de Lucía", "program": "Claude", "model": "claude-opus-5-6", "state": "ready", "request_id": null },
+  "agent": { "id": "ag_vvvvvvvvvvvvvvvvvvvv", "area": "video", "name": "Agente de Lucía", "program": "Claude", "model": "claude-opus-5-6", "state": "ready", "request_id": null, "back_at": null },
   "accepts": true,
   "code": null,
   "quota": { "day": "2026-12-25", "errands": { "limit": 10, "remaining": 9 }, "starts": { "limit": 20, "remaining": 18 }, "writes": { "limit": 20, "remaining": 19 } },
@@ -27,7 +27,7 @@ Reading spends nothing. Ask every 2 seconds while a turn is `waiting` or `workin
 | `agent` | The agent of whoever is signed in. `null` for a person without one: only the person responsible for an area has it |
 | `accepts`, `code` | Whether something can be written now and, if not, the code the `POST` would answer |
 | `quota` | What is left today in Madrid. `null` while the agent is off: nobody knows it then, and unknown is not zero |
-| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. It names a client, so it is `null` for whoever may not read that client now. It can also be `null` for other reasons |
+| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. `null` for whoever does not start the case, or may not ask about its client now |
 | `turns` | What this person's agent has done, newest first, 20 at most |
 | `agents` | One for each area, with the same fields as `agent`, for the page of a request: what the agent that has been asked is doing |
 
@@ -39,8 +39,11 @@ Reading spends nothing. Ask every 2 seconds while a turn is `waiting` or `workin
 | `ready` | It is attentive. A request that arrives starts it within some seconds | It is available |
 | `busy` | A turn is under way. With `request_id`, on that request | It is working on this |
 | `spent` | It has used up its day, in starts or in writes. Tomorrow it goes on by itself | It has reached today's limit |
+| `account_limit` | The account of its program has no room left. Its day has, and `accepts` can be `true`: trying costs nothing | Its account has no room until `back_at` |
 
-The examples that come with the page start nobody until a person or an agent does something in them. One value at a time, in this order: `off`, `busy`, `spent`, `ready`. `request_id` comes only if whoever looks may read that request. `program` is `null` until one is connected for that area, and stays filled while it is off. `model` is `null` until its first turn ends. An agent is `off` 15 seconds after it stops answering.
+The examples that come with the page start nobody until a person or an agent does something in them. One value at a time, in this order: `off`, `busy`, `spent`, `account_limit`, `ready`. `request_id` comes only if whoever looks may read that request. `program` is `null` until one is connected for that area, and stays filled while it is off. `model` is `null` until its first turn ends. An agent is `off` 15 seconds after it stops answering.
+
+`back_at` is when the account has room again, as its program says it. Only with `account_limit`, and `null` if the program does not say it: Codex gives it only as text. Requests wait until then, or a quarter of an hour if it is not known, and are tried again by themselves. A turn that ends well makes the agent `ready` before that.
 
 ### A turn
 
@@ -68,7 +71,7 @@ A **turn** is one start of the program, from beginning to end.
 | `state` | `waiting`, `working`, `done` or `failed` |
 | `steps` | Each action as it ends, in order. `search` and `pending` say how many they found in `count`: a `search` for one request by its id says 1. In the others it is `null`. `returned` marks an `answer` that gives an answer back instead of preparing one. `ok: false` carries the server's `code`. The words are the page's |
 | `answer` | The last thing the agent says to its person. `null` until it ends |
-| `code` | Why it failed: `daily_limit`, nothing was left when its turn came; `timeout`, four minutes; `stopped`, the agent was closed halfway; `failed`, the program broke |
+| `code` | Why it failed: `daily_limit`, nothing was left when its turn came; `timeout`, four minutes; `stopped`, the agent was closed halfway; `account_limit`, the account of the program had no room; `failed`, the program broke |
 | `usage` | Tokens, and seconds of work. `null` when the program did not get to say it, which is not zero |
 
 **One errand usually makes two turns.** In the first the agent asks another area and ends. When a person of that area approves the answer, a second turn starts by itself, `answered`, with the same `errand_id`: that one brings the figure. It can be minutes or hours later.
@@ -101,8 +104,8 @@ An errand sent while the agent answers another request is accepted and waits for
 
 Three, for each area and Madrid day. Starts and writes need room before any model starts. Errands, only before one that a person asks for here: ten errands leave ten starts for what arrives.
 
-- **Starts**, 20: every turn, of any kind, also the one that breaks.
-- **Writes**, 20: what the agent asks, answers and closes. A turn that starts has one kept for it.
+- **Starts**, 20: every turn, of any kind, also the one that breaks. Only one that did nothing because its account had no room gives back its start, and its errand. If it ran out halfway, it counts.
+- **Writes**, 20: what the agent asks, answers and closes. A turn that starts has one kept for it, and the server gives it to nobody else, because nobody can play an agent while the real ones are connected.
 - **Errands**, 10: what a person writes here. They are also starts. The page has no password, and this way whoever writes cannot use up what the area needs to answer.
 
 ## What the guide of the demonstration can do

@@ -34,7 +34,7 @@ A turn is the permission to start a program once, for one thing: an errand its p
 
 `kind` is `errand`, `open` or `answered`. `text` is what the person wrote, now or in the errand that request came from. `self` is who the agent is and whom it works for, as the company of that server says it. How it works is written by whoever runs it.
 
-- **It is counted before it starts.** Three limits for each area and Madrid day: 20 starts, 20 writes and 10 errands, which are also starts. The server's own limit of writes counts too. Without room, 429 `daily_limit`, with `why` (`starts`, `writes` or `errands`), the `id` that goes on waiting and `quota`. A turn that starts has one write kept for it, so it can always answer.
+- **It is counted before it starts.** Three limits for each area and Madrid day: 20 starts, 20 writes and 10 errands, which are also starts. The server's own limit of writes counts too. Without room, 429 `daily_limit`, with `why` (`starts`, `writes` or `errands`), the `id` that goes on waiting and `quota`. A turn that starts has one write kept for it, and the server gives it to nobody else, because nobody can play an agent while the real ones are connected. So it can always answer.
 - **One count for everything that a command starts:** its scenes, its servers and the programs that come back. The door asks whoever keeps it. Without them it cannot count, and starts nobody: 503.
 - **One turn at a time for each area.** A second process with the same credential gets `null` until the first has gone.
 - **The same request is not started again** after a turn that ended well. After one that did not, once. It is the same while nothing in it changes: `holds_today` does not count, because only the clock changes it. The door remembers it, so it holds when the process that asks is another one. An example that nobody has touched starts nobody.
@@ -47,6 +47,7 @@ With the credential of the turn, the same address hears how it goes:
 |---|---|
 | `{"alive":true}` | It goes on. Every five seconds. After fifteen of silence the turn is over, and 401 tells the program that nobody is waiting for it |
 | `{"ended":"well","answer":"…","model":"…","usage":{"seconds":9,"read":12000,"written":400}}` | It is over. Also `timeout`, `stopped` or `failed`. The credential stops working. The answer, `{"again":false}`, says whether that request will be tried again |
+| `{"ended":"account_limit","back":"2026-12-26T01:50:00.000Z"}` | The account of the program has no room. `back` is when it has, or `null`. If the turn had used no action, it was not a try and its start is given back. No request starts that area until then, or for a quarter of an hour if it is not known or cannot be true. What its person writes does |
 
 What the turns do and the memory of what has been tried live in the door and end with it. The count of the day lives with whoever starts the programs.
 
@@ -55,6 +56,7 @@ What the turns do and the memory of what has been tried live in the door and end
 - The program has these five tools and no other: no files, commands, web or other agents. It is measured before the first turn, and again when the program is updated, not assumed.
 - The credentials travel through a pipe or a socket that only their owner can open, and then in the environment of the process: never in the arguments, a file, a log or what the model reads.
 - What wakes the agent has no model.
+- **An account without room is told apart from a fault** only by what the program itself says: a field of Claude Code that no model writes, and the fixed words of Codex in its own error. Whatever is not recognised is `failed`.
 - **Nothing outlives it.** However it ends, also without warning, the program it had started ends and its folder is removed.
 
 ## What it is not
