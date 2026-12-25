@@ -116,7 +116,7 @@ test("people and writes use the intersection of live clients, even with no role 
   }
   const item = await create(owner, { client_id: a, due: "2028-02-29", assignee_id: employee });
   assert.deepEqual(item, { id: item.id, revision: 1, title: "Lijar", note: "", done: false, due: "2028-02-29",
-    client: { id: a, name: "Mesa" }, assignee: { id: employee, name: "Lucas" }, can: ["done", "assign"] });
+    client: { id: a, name: "Mesa" }, assignee: { id: employee, name: "Lucas" }, can: ["done", "assign", "edit", "delete"] });
   assert.deepEqual(await items(employee), [item]);
   assert.deepEqual(await items(owner), []);
   assert.deepEqual(await items(owner, a), [item]);
@@ -177,8 +177,10 @@ test("two servers race to assign and finish, the loser sees the latest visible r
     const conflict = pair.find(r => r.status === 409).body;
     assert.equal(conflict.error.code, "changed");
     assert.equal(conflict.error.by, pair[0].status === 200 ? "Clara" : "Lucas");
-    assert.deepEqual(conflict.item, { title: "Lijar", revision: body.revision + 1, due: null,
-      people: [{ id: employee, name: "Lucas" }] });
+    assert.equal(conflict.item.revision, body.revision + 1);
+    assert.equal(conflict.item.title, "Lijar");
+    assert.equal(conflict.item.done, action === "done");
+    assert.deepEqual(conflict.item.people, [{ id: employee, name: "Lucas" }]);
     assert.equal(pair.find(r => r.status === 200).body.revision, conflict.item.revision);
   }
   assert.deepEqual(await items(employee), []);
@@ -241,4 +243,101 @@ test("Later is personal, durable across servers, reversible and expires at local
   assert.deepEqual((await as(employee, later)).items, []);
   assert.equal((await db.query("SELECT * FROM work_later")).length, 1);
   assert.deepEqual(await items(employee), [item]);
+});
+
+test("creation is idempotent per person and attempt, including a lost reply, retries and deletion", async t => {
+  const { as, a, db, create, items, request } = await setup(t);
+  const body = { title: "Lijar", note: "Con cuidado.\nA mano.", client_id: a, assignee_id: employee, request_id: randomUUID() };
+  const pair = await Promise.all([0, 1].map(index => request(owner, todos, body, { index })));
+  assert.equal(pair[0].status, 201);
+  assert.deepEqual(pair[0], pair[1]);
+  const { id } = pair[0].body.item;
+  assert.equal((await create(owner, body)).id, id);
+  await as(owner, todos, { ...body, request_id: "bad" }, 422);
+  await as(owner, todos, { ...body, note: "Not the same" }, 422);
+  assert.equal((await items(employee)).length, 1);
+  assert.equal((await as(employee, todos)).notices.length, 1);
+  assert.notEqual((await create(employee, body)).id, id);
+  await as(employee, prefix(id) + "/later", { until: tomorrow });
+  await as(owner, prefix(id) + "/delete", { revision: 1 });
+  await as(employee, prefix(id) + "/delete", { revision: 1 }, 404);
+  await as(owner, todos, body, 404);
+  assert.deepEqual((await as(employee, later)).items, []);
+  assert.deepEqual((await as(employee, todos)).notices, []);
+  assert.equal((await db.query("SELECT id FROM work_todos")).length, 1);
+  assert.equal((await db.query("SELECT user_id FROM work_later")).length, 0);
+});
+
+test("edit checks both clients and the recipient before changing anything, and delete cannot overtake an edit", async t => {
+  const { as, create, items, a, b, scope } = await setup(t);
+  const { id } = await create(owner, { client_id: a, assignee_id: employee });
+  const edit = prefix(id) + "/edit", remove = prefix(id) + "/delete";
+  for (const change of [{}, { title: "" }, { note: "x".repeat(2001) }, { due: "2026-02-29" }]) {
+    await as(owner, edit, { revision: 1, ...change }, 422);
+  }
+  await as(employee, edit, { revision: 1, client_id: b }, 404);
+  await as(employee, edit, { revision: 1, client_id: null }, 403);
+  await as(other, edit, { revision: 1, client_id: b }, 404);
+  const rejection = await as(owner, edit, { revision: 1, client_id: b }, 403);
+  assert.equal(rejection.error.code, "recipient_unavailable");
+  assert.equal((await items(employee))[0].revision, 1);
+  await scope(other, [a, b]);
+  const [view] = await items(other, a);
+  assert.deepEqual(view.can, ["done", "assign"]);
+  await as(other, remove, { revision: 1 }, 403);
+  await as(other, edit, { revision: 1, title: "Changed" }, 403);
+  const fields = { title: "Pulir", note: "Antes de pintar", due: "2027-01-21", client_id: b, assignee_id: other };
+  const { item } = await as(owner, edit, { revision: 1, ...fields });
+  assert.equal(item.revision, 2);
+  assert.equal(item.note, fields.note);
+  assert.equal(item.title, fields.title);
+  assert.equal(item.due, fields.due);
+  assert.equal(item.client.id, b);
+  assert.equal(item.assignee.id, other);
+  assert.deepEqual(await items(employee, a), []);
+  await as(employee, remove, { revision: 1 }, 404);
+  assert.equal((await as(owner, remove, { revision: 1 }, 409)).item.note, fields.note);
+  assert.deepEqual(await items(other), [item]);
+  await as(other, edit, { revision: 2, due: null });
+  await as(owner, remove, { revision: 3 });
+  assert.deepEqual(await items(other), []);
+});
+
+test("sent items and current notices follow assignment, completion, undo and client revocation", async t => {
+  const { as, items, create, a, scope } = await setup(t);
+  const sent = todos + "?sent=1", notices = async id => (await as(id, todos)).notices;
+  const { id } = await create(owner, { client_id: a });
+  await as(owner, prefix(id) + "/assign", { revision: 1, person_id: employee });
+  assert.deepEqual(await items(owner), []);
+  assert.deepEqual((await as(owner, sent)).items.map(item => item.id), [id]);
+  assert.deepEqual((await as(employee, sent)).items, []);
+  await as(owner, sent + "&client=" + a, undefined, 422);
+  const [assigned] = await notices(employee);
+  assert.equal(assigned.from.id, owner);
+  assert.equal(assigned.item.id, id);
+  assert.equal(assigned.kind, "assigned");
+  assert.deepEqual(assigned.can, ["seen"]);
+  const seen = id => "/api/work/v1/todo-notices/" + id + "/seen";
+  await as(owner, seen(assigned.id), { seen: true }, 404);
+  await as(employee, seen(assigned.id), { seen: true });
+  assert.equal((await notices(employee))[0].seen, true);
+  await as(employee, seen(assigned.id), { seen: false });
+  assert.equal((await notices(employee))[0].seen, false);
+  await as(employee, prefix(id) + "/done", { revision: 2, done: true });
+  assert.deepEqual(await notices(employee), []);
+  await as(employee, seen(assigned.id), { seen: true }, 404);
+  const [finished] = await notices(owner);
+  assert.equal(finished.kind, "completed");
+  assert.equal(finished.from.id, employee);
+  assert.equal((await as(owner, sent)).items[0].done, true);
+  await scope(owner, []);
+  assert.deepEqual(await notices(owner), []);
+  assert.deepEqual((await as(owner, sent)).items, []);
+  await as(owner, seen(finished.id), { seen: true }, 404);
+  await scope(owner, "*");
+  await as(employee, prefix(id) + "/done", { revision: 3, done: false });
+  assert.deepEqual(await notices(owner), []);
+  await as(owner, prefix(id) + "/assign", { revision: 4, person_id: null });
+  assert.deepEqual((await as(owner, sent)).items, []);
+  assert.equal((await items(owner))[0].assignee, null);
 });

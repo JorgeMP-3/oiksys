@@ -110,9 +110,11 @@ Only the personal marks exist with Plane. Tested in `work-storage` and `work-lat
 |---|---|
 | `GET /api/work/v1/later`, `POST /api/work/v1/{source}/{id}/later` | Own keys only. A local to-do must still be in the caller's open work |
 | `GET /api/work/v1/people` | Active recipients and only shared, active clients |
-| `GET /api/work/v1/todos` | Personal queue, or a requested client visible to the caller |
+| `GET /api/work/v1/todos` | Personal queue and notices, sent work, or a requested client visible to the caller |
 | `POST /api/work/v1/todos` | Caller and recipient can both open the client, if any |
 | `POST /api/work/v1/todos/{id}/done`, `POST /api/work/v1/todos/{id}/assign` | Current access and revision of the row. Assignment also checks the recipient |
+| `POST /api/work/v1/todos/{id}/edit`, `POST /api/work/v1/todos/{id}/delete` | Current manager of the item, with access and the right revision. Changes of client check both scopes |
+| `POST /api/work/v1/todo-notices/{id}/seen` | Only the intended recipient with continuing access to the item |
 
 ## Outside the catalogue
 
