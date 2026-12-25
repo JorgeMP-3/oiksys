@@ -23,7 +23,7 @@ const order = {
 test("agency sessions, registry, work, restricted previews and browser-specific failures", { timeout: 120000 }, async t => {
   const demo = await startExample({ port: 0, frame: "defecto" });
   t.after(demo.close);
-  const accounts = {}, users = new Set();
+  const accounts = {}, users = new Map();
   for (const [role, labels] of Object.entries(order)) {
     const a = accounts[role] = await account(demo.address, role);
     const { html, data } = await a.page();
@@ -34,15 +34,39 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
     assert.equal(data.can.includes("clients"), ["management", "admin", "administration"].includes(role));
     assert.equal(data.can.includes("approve"), a.session.capabilities.format_approvals);
     assert.equal(data.catalogue.flatMap(group => group.items).some(item => item.id === "administration"), data.can.includes("clients"));
-    assert.equal((await a.json(list)).clients.length, count[role], role);
+    const clients = (await a.json(list)).clients.map(client => client.id);
+    assert.equal(clients.length, count[role], role);
     await a.checkLinks({ html, data });
-    users.add(data.person.id);
+    users.set(data.person.id, clients);
   }
   assert.equal(users.size, Object.keys(order).length);
   const guest = await account(demo.address, "client");
   await checkGuest(guest);
   await guest.json(tasks, undefined, 403);
   const { admin, paid, agile } = accounts;
+  for (const person of Object.values(accounts)) {
+    const visible = users.get(person.session.user.id);
+    const { people } = await person.json(work + "/people");
+    assert.deepEqual(new Set(people.map(p => p.id)), new Set(users.keys()));
+    for (const recipient of people)
+      assert.deepEqual(recipient.client_ids, visible.filter(id => users.get(recipient.id).includes(id)));
+  }
+  const { people } = await admin.json(work + "/people");
+  let offered = 0, hidden = 0;
+  for (const task of (await admin.json(tasks)).items) for (const person of people) {
+    if (person.id === admin.session.user.id) continue;
+    const path = work + "/tasks/" + task.id + "/assign";
+    const body = { revision: task.revision, person_id: person.id };
+    if (person.client_ids.includes(task.client.id)) {
+      await admin.json(path, body);
+      await admin.json("/demo/restart", {});
+      offered++;
+    } else {
+      assert.equal((await admin.json(path, body, 403)).error.code, "recipient_unavailable");
+      hidden++;
+    }
+  }
+  assert.deepEqual([offered, hidden], [25, 10]);
   const { view } = await paid.json("/api/views/v1", { name: "Mine", menu: ["home", "clients"] }, 201);
   await paid.json("/api/views/v1/active", { view_id: view.id }, 200, "PUT");
   const menu = async () => /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec((await paid.page()).html)[1];
@@ -99,9 +123,19 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   const agents = "/api/agentes/v2/notices";
   await json(agents + "/" + (await json(agents)).notices[0].id + "/read", {});
   assert.equal((await json(agents)).unread, 0);
+  const original = (await json(tasks)).items.find(item => item.id === "t2");
   for (const code of [403, 409, 503]) {
     await request("/next/?guardar=" + code);
-    await json(work + "/tasks/t2/done", { done: true, revision: 1 }, code);
+    const result = await json(work + "/tasks/t2/done", { done: true, revision: 1 }, code);
+    if (code === 409) {
+      const current = (await json(tasks)).items.find(item => item.id === "t2");
+      assert.equal(result.error.by, "Luis Pardo");
+      assert.equal(Date.parse(result.item.due) - Date.parse(original.date), 86400_000);
+      assert.deepEqual(result.item, { title: current.title, due: current.date, revision: 2,
+        people: current.assignees.map(p => ({ id: p.id, name: p.display_name })) });
+      assert.equal(current.revision, result.item.revision);
+      await paid.json(work + "/tasks/t2/done", { done: true, revision: 1 }, 404);
+    }
     await paid.json(work + "/tasks/t1/later", { until: null });
   }
   await request("/next/?guardar=perdido");

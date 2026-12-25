@@ -54,7 +54,13 @@ async function restoreClients(server, original, owner) {
 export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, projects, configure = page => page, mode = () => null }) {
   const demo = workDemo({ company, clients, ids });
   const people = Object.values(ids);
-  const member = async id => (await server.permisosStore.person(id))?.member_type === "team";
+  // Both the picker and a later write use the same directory as the recipient's own page.
+  async function recipientScope(id) {
+    if ((await server.permisosStore.person(id))?.member_type !== "team") return null;
+    const target = { id, projects: projects?.(id) };
+    const scope = await myClients(server.permisosStore, target, Boolean(projects));
+    return new Set(scope.clients.map(client => client.id));
+  }
   return async (req, res, url) => {
     const strip = req.method === "GET" && await choicesFile(url.pathname);
     if (strip) return res.writeHead(200, { "content-type": strip.type, "cache-control": "no-cache" }).end(strip.body);
@@ -92,9 +98,8 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (simulate) {
       if (failure === "perdido") { res.destroy(); return true; }
       if (failure === "409" && registry) return json(409, { error: { code: "version_conflict" }, version: (body?.version ?? 0) + 1 });
-      if (failure === "409") return json(409, { error: { code: "changed", by: company === "agency" ? "Luis Pardo" : "Mateo Lino" } });
       if (failure === "403") return error(403, "forbidden");
-      return error(503, "unavailable");
+      if (failure !== "409") return error(503, "unavailable");
     }
     if (registry) return error(422, "invalid_request");
     const page = configure(workPage(company, await server.pageFor(session))), { data } = page;
@@ -103,18 +108,17 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (extra?.handles(path)) return extra.answer({ path, url, req, json, error, visible, entries, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
-    const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results") };
+    const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results"),
+      conflict: simulate && failure === "409" };
     if (path === "/api/work/v1/people" && !write) {
-      context.team = new Set();
-      for (const id of people) if (await member(id)) context.team.add(id);
+      context.team = new Map(await Promise.all(people.map(async id => [id, await recipientScope(id)])));
     }
     // Never move a task to someone who would have no way to see it, including after a grant was withdrawn.
     const recipient = path.endsWith("/assign") ? body?.person_id : path === "/api/work/v1/todos" ? body?.assignee_id : null;
     if (write && recipient != null) {
-      if (!people.includes(recipient) || !await member(recipient)) return error(422, "invalid_request");
-      const target = { id: recipient, projects: projects?.(recipient) };
-      const scope = await myClients(server.permisosStore, target, Boolean(projects));
-      context.recipientClients = new Set(scope.clients.map(client => client.id));
+      if (!people.includes(recipient)) return error(422, "invalid_request");
+      context.recipientClients = await recipientScope(recipient);
+      if (!context.recipientClients) return error(403, "recipient_unavailable");
     }
     const state = mode(path);
     if (state === "403") return error(403, "forbidden");

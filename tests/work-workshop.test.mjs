@@ -32,10 +32,34 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   const todos = "/api/work/v1/todos", later = "/api/work/v1/later", list = "/api/bff/v1/my-clients";
   const registry = "/api/admin/client-registry";
   const [shared] = (await worker.json(list)).clients;
-  const privateClient = (await manager.json(list)).clients.find(c => c.id !== shared.id);
-  assert.equal((await manager.json("/api/work/v1/people")).people.length, 2);
-  await manager.json(todos + "/d2/assign", { revision: 1, person_id: worker.session.user.id }, 403);
-  await manager.json(todos, { title: "Lijar", client_id: privateClient.id, assignee_id: worker.session.user.id }, 403);
+  const clients = (await manager.json(list)).clients, privateClient = clients.find(c => c.id !== shared.id);
+  const recipients = "/api/work/v1/people", mateo = worker.session.user.id;
+  const { people } = await manager.json(recipients);
+  assert.equal(people.length, 2);
+  assert.deepEqual(people.find(p => p.id === mateo).client_ids, [shared.id]);
+  assert.deepEqual(people.find(p => p.id !== mateo).client_ids, clients.map(c => c.id));
+  for (const person of (await worker.json(recipients)).people) assert.deepEqual(person.client_ids, [shared.id]);
+  for (const todo of (await manager.json(todos)).items) {
+    const status = todo.client ? 403 : 200;
+    const answer = await manager.json(todos + "/" + todo.id + "/assign", { revision: 1, person_id: mateo }, status);
+    if (status === 403) assert.equal(answer.error.code, "recipient_unavailable");
+  }
+  for (const client of [null, ...clients]) {
+    const status = !client || client.id === shared.id ? 201 : 403;
+    const answer = await manager.json(todos, { title: "Lijar", client_id: client?.id, assignee_id: mateo }, status);
+    if (status === 403) assert.equal(answer.error.code, "recipient_unavailable");
+  }
+  const grants = "/api/admin/permisos";
+  async function change(clients) {
+    const { version } = await manager.json(grants);
+    await manager.json(grants, { version, changes: [{ kind: "persona", user_id: mateo, app: "clientes", action: "leer", clients }] }, 200, "PUT");
+  }
+  await change([]);
+  assert.deepEqual((await manager.json(recipients)).people.find(p => p.id === mateo).client_ids, []);
+  const stale = await manager.json(todos, { title: "Lijar", client_id: shared.id, assignee_id: mateo }, 403);
+  assert.equal(stale.error.code, "recipient_unavailable");
+  await change(null);
+  await manager.json("/demo/restart", {});
   const own = (await worker.json(todos)).items;
   assert.deepEqual(own.map(item => item.id), ["d3"]);
   assert.deepEqual((await manager.json(todos)).items.map(item => item.id), ["d1", "d2", "d4"]);

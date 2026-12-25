@@ -77,7 +77,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
   }
   restart();
   const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now());
-  const day = (offset) => (typeof offset === "number" ? new Date(Date.parse(today() + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
+  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? today()) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
   const ago = (hours) => new Date(now().getTime() - hours * 3600_000).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
@@ -119,8 +119,14 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     if (route && !sources.includes(route)) return missing();
     if (route && !may(route)) return forbidden();
     if (method === "GET") {
-      if (path === "/api/work/v1/people") return [200, work({ people: Array.from(people, ([id, name]) => ({ id, name }))
-        .filter(person => !context.team || context.team.has(person.id)) })];
+      if (path === "/api/work/v1/people") {
+        const recipients = [];
+        for (const [id, name] of people) {
+          const scope = context.team ? context.team.get(id) : directory;
+          if (scope) recipients.push({ id, name, client_ids: [...directory.keys()].filter(client => scope.has(client)) });
+        }
+        return [200, work({ people: recipients })];
+      }
       if (path === "/api/work/v1/later") return [200, work({ items: [...later.values()].filter(item =>
         item.until > today() && may(item.source) && find(item.source, item.id)) })];
       if (route === "todos") {
@@ -176,10 +182,22 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       return null;
     }
     if (method !== "POST") return null;
+    const other = company === "agency" ? ids.luis : ids.mateo;
+    function conflict(one) {
+      const owner = one.who ?? one.author;
+      const by = one.changedBy ?? (context.conflict ? other : null);
+      return [409, { error: { code: "changed", by: people.get(by) },
+        item: { title: one.title ?? one.name ?? one.piece, due: day(one.due), revision: one.revision,
+          people: owner ? [{ id: owner, name: people.get(owner) }] : [] } }];
+    }
     if (path === "/api/sections/studio/format-approvals") {
       if (!sources.includes("pieces")) return missing();
       if (!may("pieces") || !approve) return forbidden();
       try { approvalRequest(body, "demo"); } catch { return invalid(); }
+      if (context.conflict) {
+        const one = find("pieces", body.items[0].execution_id);
+        return one ? conflict(one) : missing();
+      }
       return [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map(item => {
         const { execution_id } = item, one = find("pieces", execution_id);
         const no = (code, status) => ({ execution_id, status: "failed", error: { code, status } });
@@ -195,9 +213,10 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (!title || title.length > 200 || (body.due != null && !validDay(body.due))
         || (body.assignee_id != null && !people.has(body.assignee_id))) return invalid();
       if (body.client_id != null && !directory.has(body.client_id)) return missing();
-      if (!canReceive(body.client_id)) return forbidden();
+      if (!canReceive(body.client_id)) return error(403, "recipient_unavailable");
       const one = { id: randomUUID(), title, creator: me, client: body.client_id ?? null,
         due: body.due ?? null, who: body.assignee_id ?? null, revision: 1 };
+      if (context.conflict) return conflict(one);
       world.todos.push(one);
       return [201, work({ item: todo(one) })];
     }
@@ -213,6 +232,8 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       && item.revision === body?.revision + 1 && visibleToMe(item));
     const one = find(source, id) ?? (action === "assign" && ["tasks", "todos"].includes(source) && moved());
     if (!one) return missing();
+    const versioned = ["tasks", "todos"].includes(source) && ["done", "assign"].includes(action);
+    if (context.conflict && !versioned) return conflict(one);
     const key = source + ":" + id;
     if (action === "later") {
       if (body?.until === null) later.delete(key);
@@ -225,27 +246,29 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (typeof body?.seen !== "boolean") return invalid();
       seen.set(key, body.seen);
     } else {
-      const conflict = () => [409, { error: { code: "changed", by: people.get(one.changedBy) },
-        item: { title: one.title ?? one.name, due: day(one.due), revision: one.revision,
-          people: one.who ? [{ id: one.who, name: people.get(one.who) }] : [] } }];
-      if (["tasks", "todos"].includes(source) && ["done", "assign"].includes(action)) {
+      if (versioned) {
         if (!Number.isInteger(body?.revision)) return invalid();
-        if (body.revision !== one.revision) return conflict();
-        if (action === "done" && typeof body.done === "boolean") one.done = body.done;
-        else if (action === "assign" && people.has(body.person_id)) {
-          if (!canReceive(one.client)) return forbidden();
-          one.who = body.person_id;
+        if (body.revision !== one.revision) return conflict(one);
+        if (action === "done" ? typeof body.done !== "boolean" : !people.has(body.person_id)) return invalid();
+        if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
+        if (context.conflict) {
+          // A competing edit changes the date. The requested action is never applied.
+          one.due = day(1, day(one.due));
+          one.revision++;
+          one.changedBy = other;
+          return conflict(one);
         }
-        else return invalid();
+        if (action === "done") one.done = body.done;
+        else one.who = body.person_id;
       } else if (source === "reception" && action === "classify") {
         if (!directory.has(body?.client_id)) return missing();
-        if (one.client || one.done) return conflict();
+        if (one.client || one.done) return conflict(one);
         one.client = body.client_id;
         one.done = true;
       } else if (source === "pieces" && action === "changes") {
         if (!approve || one.author === me) return forbidden();
         if (typeof body?.text !== "string" || !body.text.trim() || body.text.length > 2000) return invalid();
-        if (one.state !== "review" || !current(one, body.approval)) return conflict();
+        if (one.state !== "review" || !current(one, body.approval)) return conflict(one);
         one.state = "doing";
         one.note = body.text;
       } else return invalid();

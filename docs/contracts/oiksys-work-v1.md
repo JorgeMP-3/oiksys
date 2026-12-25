@@ -123,7 +123,17 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 `GET /api/work/v1/later` gives what this person put off: `{ "items": [{ "source": "tasks", "id": "…", "until": "2026-12-28" }] }`.
 The day is that of the installation's time zone. A row comes back alone on that day, and the server does not delete it.
 
-`GET /api/work/v1/people` gives who a task can be given to: `{ "people": [{ "id": "…", "name": "…" }] }`.
+`GET /api/work/v1/people` gives the team members who can receive work.
+
+```json
+{ "schema_version": "oiksys-work.v1", "people": [{ "id": "…", "name": "…", "client_ids": ["cl_…"] }] }
+```
+
+`client_ids` contains only the active clients that both people can see in `my-clients`. For a task or to-do
+with a client, «Asignar» and «Nuevo pendiente» offer only people whose list includes that client. A missing
+or malformed list qualifies for no client. Without a client, everyone in the response may receive it.
+Changing client clears an ineligible choice and leaves the work unassigned until someone is selected.
+The server checks the recipient again when the person saves.
 
 ## 3. What a button asks for
 
@@ -151,6 +161,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 |---|---|---|
 | `401` | | The session has ended |
 | `403` | `{ "error": { "code": "forbidden" } }` | «Ya no tienes permiso para esto». What was written stays, to be copied |
+| `403` | `{ "error": { "code": "recipient_unavailable" } }` | «Esa persona no puede recibir tareas de este cliente. Elige a otra.» |
 | `404` | `not_found` | It is no longer there. Also what the person may not know that exists |
 | `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien» |
 | `422` | `invalid_request` | It was not saved |
@@ -185,6 +196,8 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
 - **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.
 - **To see each failure:** `?guardar=403`, `409`, `503` or `perdido` (the answer never comes) makes the next writes of that browser fail so, until `?guardar=ok`.
+  A simulated conflict on a current task or to-do moves its due date one day forward and returns that revised row.
+  The attempted action is left unapplied. The client registry keeps its own version conflict format.
 - **«Volver a empezar»:** `POST /demo/restart`, only in the examples, with the session CSRF header. It resets the shared
   work and all personal marks. It restores the original active clients and archives any additions through the registry,
   retaining registry history, IDs and version checks. It leaves access settings and browser switches alone.
