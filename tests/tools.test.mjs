@@ -520,6 +520,19 @@ test("BFF with the flag and with no grant of the panel: nobody sees or opens any
   assert.equal((await pedir("/m/resumen/", ana)).status, 404);
 });
 
+test("a person who opens a tool that is not there, or not theirs, gets the page of the portal, the same for both", async t => {
+  const { raiz: root, sesion, pedir } = await bff(t, { construir: true });
+  await publicar(root, manifiesto());
+  const ana = await sesion(ANA), navigate = { headers: { accept: "text/html", "sec-fetch-mode": "navigate" } };
+  const open = async path => { const answer = await pedir(path, ana, navigate); return [answer.status, answer.headers.get("content-type"), await answer.text()]; };
+  const notTheirs = await open("/m/resumen/"), missing = await open("/m/no-existe/");
+  assert.deepEqual(notTheirs, missing);
+  assert.deepEqual(missing.slice(0, 2), [404, "text/html; charset=utf-8"]);
+  assert.match(missing[2], /Esta página no existe/);
+  // A file of the tool is not something a person opens: the plain text, as before.
+  assert.deepEqual(await open("/m/no-existe/assets/app.js"), [404, "text/plain; charset=utf-8", "No encontrado"]);
+});
+
 test("a bundle switch during authorization never serves a different document", async t => {
   let root;
   const f = await bff(t, { permiso: async () => { await activarVersion(root, "resumen", "0.2.0"); return true; } });

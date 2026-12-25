@@ -55,7 +55,8 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 | Answer | When |
 |---|---|
 | 400 `{"error": {"code": "invalid_invitation", "field"?}}` | `field` is `nombre`, `correo` or `role` |
-| 403 `{"error": "forbidden"}` | They do not administer, or signed in without the second factor |
+| 403 `{"error": "forbidden"}` | They do not administer |
+| 403 `{"error": {"code": "mfa_required"}}` | They administer, and signed in without the second factor |
 | 403 `{"error": {"code": "forbidden"}}` | They no longer administer when it is saved |
 | 409 `{"error": {"code": "email_taken"}}` | That address has an invitation that was neither cancelled nor refused, or belongs to somebody who signed in |
 | 409 `{"error": {"code": "invalid_state"}}` | The invitation is not in a state that allows it |
