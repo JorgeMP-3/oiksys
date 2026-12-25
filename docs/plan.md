@@ -28,7 +28,7 @@ Each stage ends in something a person can do. Inside a stage, the pieces can go 
 
 ### 1. One product, without leftovers
 
-1. **One interface.** The previous one goes, page by page, once it is checked that the new one covers it. `public/_shell/v1` stays while tools and modules load it.
+1. **One interface and one design.** The previous interface goes, once it is checked that the new one covers it, and with it the earlier design: the octopus and the yellows and oranges. OikSys has one design, the blue one. A test fails if the other comes back in the portal, the kit, the example or the connector. `public/_shell/v1` stays, in blue, while tools and modules load it.
 2. **One build and one name.** `dist/nexo` goes. Settings called `NEXO_…` are read as `OIKSYS_…`; the old name works for one version.
 3. **Nothing retired.** Grapheus, Analysis and GSAP go, in the portal and in the connector.
 4. **English everywhere but on screen.** On 24 December, 521 of the 1,379 test names of the portal were in Spanish, and some 700 lines in 240 files pointed at an issue of a repository that nobody outside can read.
@@ -127,7 +127,7 @@ A **piece** is what one agent writes and another reviews: here, between half an 
 | Idea | What a person gains | Cost | When |
 |---|---|---|---|
 | **A. Requests between people and their agents** | A person's agent asks the area that knows, instead of its owner carrying the message. The answer stays for whoever needs it next | A demonstration with invented data, 3 pieces. The real thing, 6 to 8: where requests are kept, the page, five actions for agents, and who may see each one | The demonstration, any day after stage 1. The real one, after stages 3 and 5 |
-| **B. Rules for applications made outside** | An application says its licence, where its source is, how it erases the data of a person, and for how many days a deletion can be taken back | 1 piece now. Later it would break applications already made, because contracts only admit additions | With stage 5, before publishing the format |
+| **B. Rules for applications made outside** | An application says its licence, where its source is, how it erases the data of a person, and for how many days a deletion can be taken back | 1 piece now. Later it needs a second version of the format, and applications already made would have to be changed | With stage 5, before publishing the format |
 | **C. A confirmation the agent cannot give itself** | Before something that cannot be undone, the person sees the exact change in the portal and accepts or refuses | 2 pieces | Before agents work with real data |
 | **D. Backups that prove they can be restored** | Administración says «last copy today, restored and checked on Sunday», and an update does not start if its copy fails | 2 pieces, and storage outside the server, which costs money | After stage 3 |
 | **E. A page that says what is wrong** | «Mail does not go out», with what to do. On the first day it is the installation guide | 1 piece | After stage 3 |
@@ -182,7 +182,7 @@ So there are operators and judges, but as jobs that end. A permanent judge was d
 Three limits, and the lowest one counts:
 
 1. **Files.** Two authors never write in the same files. Where it cannot be avoided (`src/server.mjs`), each keeps to its part and takes `integration` often. Several agents on one goal, a **fleet**, only when the work splits by folders and something outside the agents says what is right: translating the tests, one agent for each quarter of them, is the clear case here.
-2. **Memory.** An agent takes 0.2 GB and its container almost nothing at rest. What fills the machine is what they run: an open example portal, 0.8 GB, because its database runs inside it; a whole test run, up to 3.5 GB more. On 25 December six runs coincided with nine open portals, the containers reached 22 GB of 26, and the machine stopped answering for three minutes. Since then all containers together may use 17.4 GB, and the other 8 are always for the agents and the system. Whole runs take turns, all their parts included, and each agent has one portal open at most.
+2. **Memory.** An agent takes 0.2 GB and its container almost nothing at rest. What fills the machine is what they run: an open example portal, 0.45 GB, because its database runs inside it; a browser, 0.5 GB; a whole test run, up to 3.5 GB. On 25 December six runs coincided with nine open portals, the containers reached 22 GB of 26, and the machine stopped answering for three minutes. Since then all containers together may use 17.4 GB, and the other 8 are always for the agents and the system. Whole runs and browsers take turns, two at a time, and each agent has one portal open at most.
 3. **Attention.** Five results open at a time is as much as the coordinator can check by using them.
 
 In practice: **four or five authors and two reviewers**.
@@ -190,7 +190,7 @@ In practice: **four or five authors and two reviewers**.
 ### The way of a change
 
 1. The task says the request in the owner's words, the result, what the agent cannot know and the real limits. Not the steps.
-2. The author delivers a pull request against `integration`, with the last line of `pnpm test`, what was tried by hand and what nobody tried.
+2. The author delivers a pull request against `integration`, with the tests of the files it touched, what was tried by hand and what nobody tried. The coordinator runs the whole suite once for everybody, on the open changes joined together: eight agents running it each on their own is what filled the machine.
 3. The reviewer answers `READY` or `NOT READY` for one exact commit, showing each fault happening. Only a fault that can be shown holds it back.
 4. The coordinator uses it and joins it as one commit of `integration`, so that it can be taken out alone.
 5. After each join that changes what is seen, an operator walks the whole demonstration.
@@ -219,7 +219,7 @@ In practice: **four or five authors and two reviewers**.
 | Whether what is in `integration` goes into `main` | Yes, after opening the demonstration | The next round, which starts from `main` |
 | Where the first real installation goes, and who enters first | A machine of its own in the company's server; the owner and two or three people with different roles; no client data for the first two weeks | The end of stage 3, and with it the order of stages 5 and 6 |
 | Which of the [ideas](#what-could-be-added) are built | B, C, D and the demonstration of A | Only each one of them |
-| The design of the interface, and the logo | They are shown apart, each with its own demonstration | Stage 4 |
+| How the interface is arranged, and the logo of the corner | They are shown apart, each with its own demonstration. The design is decided: the blue one | Stage 4 |
 | Whose name goes next to the licences | One name, person or company, for every part | Stage 7 |
 | When the repository is opened | When the first installation has held real work for a month | Stage 7, last point |
 | Whether the commands of the kit have English names too (`create` besides `crear`) | No. Whoever types them reads Spanish, and it would be a second set of names to keep | Nothing |
