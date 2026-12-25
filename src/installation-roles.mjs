@@ -1,6 +1,6 @@
 // Read once, in the same installation as site.json. Older installations shipped without a matrix.
 import { readFileSync } from "node:fs";
-import { installationFile } from "./installation.mjs";
+import { installationFile, INSTALLATION, SERVICES } from "./installation.mjs";
 
 const identifier = value => typeof value === "string" && /^[a-z][a-z0-9_-]{0,40}$/.test(value)
   && !Object.hasOwn(Object.prototype, value) && value !== "workspace_admin";
@@ -49,7 +49,18 @@ export function loadMatrix(file = installationFile("roles.json")) {
   return validateMatrix(JSON.parse(source));
 }
 
-export const MATRIX = loadMatrix();
+// Plane-backed sections cannot be re-enabled by a stale assignment or a saved override.
+export function installedMatrix(matrix, services) {
+  if (services.plane && services.correo && services.vault) return matrix;
+  const absent = new Set(services.plane ? [] : ["plan", "results", "studio", "paid"]);
+  if (!INSTALLATION.vista) absent.add("webs");
+  const sections = matrix.sections.filter(s => !absent.has(s.id)).map(({ preferences, ...s }) =>
+    preferences && services.correo ? { ...s, preferences } : s);
+  const roles = matrix.roles.map(role => ({ ...role, access: Object.fromEntries(Object.entries(role.access).filter(([id]) => !absent.has(id))) }));
+  const areas = matrix.areas?.map(area => ({ ...area, entries: area.entries.filter(id => !absent.has(id)) }));
+  return { ...matrix, sections, roles, areas, ...(!services.plane ? { note: "" } : {}) };
+}
+export const MATRIX = installedMatrix(loadMatrix(), SERVICES);
 export const PROFILE_OPTIONS = {
   roles: Object.fromEntries(MATRIX.roles.filter(r => r.id !== "client").map(r => [r.id, r.label])),
   departments: Object.fromEntries(MATRIX.departments.map(id => [id, MATRIX.departmentLabels?.[id] ?? MATRIX.roles.find(r => r.id === id).label])),

@@ -1,6 +1,8 @@
 // Settings of the platform through oiksys.config.v1 (#205). The Administration panel gathers these and those of each
 // module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
 // their file and are not changed from the panel, so that there is always somebody to administer.
+import T from "../public/_frame/v1/es.js";
+import { SERVICES } from "./installation.mjs";
 import { MATRIX } from "./installation-roles.mjs";
 export const SCHEMA = "oiksys.config.v1";
 export const DEFAULT_ADMIN_ROLES = MATRIX.administrators ?? [];
@@ -13,10 +15,11 @@ export function descriptor(matrix) {
     { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
     { key: "personas.incluir_clientes", type: "boolean", label: "Clientes en el directorio", default: false, group: "clientes",
-      help: "Si los clientes invitados de Plane aparecen en la lista de personas." },
+      help: SERVICES.plane ? "Si los clientes invitados de Plane aparecen en la lista de personas." : T.local.directorySetting },
     // Clients apart (#205, oiksys#133). With false, a guest does not see their data in OikSys; Plane does not change.
     { key: "clientes.pueden_entrar", type: "boolean", label: "Los clientes pueden entrar", default: true, group: "clientes",
-      help: "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia." },
+      help: SERVICES.plane ? "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia." : T.local.guestSetting },
+    ...(!SERVICES.plane ? [] : [
     // A single button (#506): it is switched on in the release that opens the own sign-in (#416) and switched off from
     // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con
     // Plane».
@@ -28,6 +31,7 @@ export function descriptor(matrix) {
       help: "Jev ve la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },
     { key: "jev.fotogramas", type: "boolean", label: "Fotogramas de los vídeos", default: false, group: "jev",
       help: "Jev ve fotogramas de cada vídeo. Necesita las imágenes y tiene su propio techo de gasto. Vale desde la pasada siguiente." },
+    ]),
   ];
 }
 

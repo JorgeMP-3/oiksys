@@ -1,6 +1,19 @@
 // OikSys frame v1 · interface strings, Spanish. One place for the server-rendered pages and for the scripts.
 // {marca} is the visible product name; the build puts it in (src/marca.mjs).
 export default {
+  local: {
+    greeting: name => name ? `Hola, ${name}` : "Inicio",
+    proposal: "Puedes proponer tu función y tu departamento. Los permisos los decide quien administra.",
+    start: "Inicio",
+    clientsHelp: "Clientes a los que tienes acceso.",
+    activeClient: "Cliente activo", reference: "Referencia del cliente",
+    directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
+    guestSetting: "Si las personas invitadas pueden entrar. Con «no», ven «Tu acceso no está activo».",
+    guest: "Acceso de invitado", guestText: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta.",
+    closed: "Tu acceso no está activo", closedText: "Pide a quien administra que revise tu acceso.",
+    admin: "Administración", adminHelp: "Personas, roles, permisos y ajustes del equipo.",
+    adminTabs: "Secciones de administración",
+  },
   // The guest page /tu-proyecto/ (public/client.js).
   guestPage: {
     // With clients off, who has never entered through Plane and is not a known client finishes signing in (#1436).

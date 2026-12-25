@@ -11,6 +11,8 @@ import { ACCESS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL
   LEVEL, accessChanges, accessOutcome, configOutcome, describe, FIXED_NOTE, ownRowLocked, parseAccess, parseAudit, parseClients, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody, roleMessage, roleOutcome } from "./admin-model.js?v=asset-cache-1411";
 
 const main = document.querySelector("[data-panel]");
+const local = main?.hasAttribute("data-local");
+const localSession = local ? (await import("/_frame/v1/page.js")).session : null;
 // The frame's phone form of a table of figures (`phoneRows` of /_frame/v1/dom.js): on a phone each row is a block
 // and nothing scrolls sideways. The module does not depend on it: with a frame that has no such helper, or none at
 // all, the table stays a table that scrolls in its box.
@@ -124,8 +126,8 @@ let generation = 0;
 async function accounts(section, me, notice = "", pending = false) {
   const mine = ++generation;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
-  section.replaceChildren(el("h2", "ok-h2", "Altas y bajas"),
-    el("p", "adm-help", `El rol decide qué secciones ve cada persona. Una baja corta el acceso a ${MARCA} y pide también la baja en Plane cuando hay vínculo.`), status);
+  section.replaceChildren(el("h2", "ok-h2", local ? ES.local.team : "Altas y bajas"),
+    el("p", "adm-help", local ? ES.local.help : `El rol decide qué secciones ve cada persona. Una baja corta el acceso a ${MARCA} y pide también la baja en Plane cuando hay vínculo.`), status);
   if (pending) {
     // It is enabled when this reading ends, well or badly: two readings do not overlap from here.
     const check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true; check.dataset.check = "";
@@ -133,7 +135,7 @@ async function accounts(section, me, notice = "", pending = false) {
     status.after(check);
   }
   const ready = () => { const check = section.querySelector("[data-check]"); if (check) check.disabled = false; };
-  const [roles, ids, matrix, mfa, bajas, adopted] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL), call("/api/admin/mfa"), call(BAJAS_URL), call(ADOPTED_ENROLLMENTS_URL)]);
+  const [roles, ids, matrix, mfa, bajas, adopted] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL), call("/api/admin/mfa"), local ? null : call(BAJAS_URL), local ? null : call(ADOPTED_ENROLLMENTS_URL)]);
   if (mine !== generation) return;
   let users, options;
   try {
@@ -142,9 +144,9 @@ async function accounts(section, me, notice = "", pending = false) {
   } catch (error) { section.dataset.state = "error"; status.textContent = roleMessage(error.status ?? 503); ready(); return; }
   let people = null;
   try { if (ids.status === 200) people = parseIdentities(ids.body); } catch {}
-  let pendingBajas = null, adoptedPeople = null;
-  try { if (bajas.status === 200) pendingBajas = parseBajas(bajas.body); } catch {}
-  try { if (adopted.status === 200) adoptedPeople = parseAdoptedEnrollments(adopted.body); } catch {}
+  let pendingBajas = local ? new Map() : null, adoptedPeople = null;
+  try { if (bajas?.status === 200) pendingBajas = parseBajas(bajas.body); } catch {}
+  try { if (adopted?.status === 200) adoptedPeople = parseAdoptedEnrollments(adopted.body); } catch {}
   if (!people && !notice) status.textContent = accountMessage(ids.status === 404 ? 404 : 503);
   section.dataset.state = "ready";
   const rows = accountRows(users, people, actor(me, pending));
@@ -155,7 +157,7 @@ async function accounts(section, me, notice = "", pending = false) {
   // is uncertain, the new table comes out with no actions until a check asked for by hand.
   const lock = () => section.querySelectorAll("button, select").forEach(node => { node.disabled = true; });
   const reload = result => { window.dispatchEvent(new Event("equipo:bajas-cambiadas")); return accounts(section, me, result.message, !result.settled); };
-  await invitations(section, me, options, pending, lock, reload, () => mine === generation);
+  if (!local || localSession?.capabilities?.invitations) await invitations(section, me, options, pending, lock, reload, () => mine === generation);
   if (mine !== generation) return;
   for (const row of rows) {
     const tr = el("tr"); tr.dataset.status = row.status;
@@ -177,7 +179,7 @@ async function accounts(section, me, notice = "", pending = false) {
     });
     roleBox.append(select, save); roleCell.append(roleBox);
     const actionCell = el("td", "adm-acts");
-    if (mfa.status === 200 && Array.isArray(mfa.body?.required_people)) {
+    if ((!local || localSession?.capabilities?.invitations) && mfa.status === 200 && Array.isArray(mfa.body?.required_people)) {
       const required = mfa.body.required_people.includes(row.id);
       const label = required ? "Dejar factor según rol" : "Exigir segundo factor";
       const button = el("button", "ok-btn is-sm", label); button.type = "button";
@@ -199,7 +201,7 @@ async function accounts(section, me, notice = "", pending = false) {
       button.type = "button";
       button.disabled = pending || !pendingBajas || (row.action === "desactivar" && Boolean(blocking));
       button.addEventListener("click", async () => {
-        if (!await ask(confirmText(row, row.action), label)) return;
+        if (!await ask(local ? ES.local.confirm(row.name, row.action) : confirmText(row, row.action), label)) return;
         lock(); status.textContent = "Enviando…";
         let intention = null;
         if (row.action === "activar" && blocking) {
@@ -207,7 +209,7 @@ async function accounts(section, me, notice = "", pending = false) {
           if (cancelled.status !== 200 || !["cancelada", "hecha"].includes(cancelled.body?.baja?.estado))
             return reload({ settled: false, message: "La baja en Plane sigue sin confirmar; compruébala antes de reactivar." });
         }
-        if (row.action === "desactivar") {
+        if (!local && row.action === "desactivar") {
           const prepared = await call(BAJAS_URL, { method: "POST", body: { user_id: row.id }, csrf: me.csrf });
           let parsed;
           try { parsed = parseBajas({ schema_version: "oiksys-team.bajas.v1", bajas: [prepared.body?.baja] }).get(row.id)?.[0]; } catch {}
@@ -244,7 +246,7 @@ async function accounts(section, me, notice = "", pending = false) {
       actionCell.append(retry);
     }
     if (!pendingBajas) actionCell.append(el("p", "adm-state-note", "No se pueden consultar las bajas pendientes."));
-    if (row.loginAction) {
+    if (!local && row.loginAction) {
       const label = row.loginAction === "enlazar" ? "Enlazar login" : "Retirar login", button = el("button", "ok-btn is-sm", label);
       button.type = "button"; button.setAttribute("aria-label", `${label} de ${row.name}`);
       button.addEventListener("click", async () => {
@@ -265,8 +267,9 @@ async function accounts(section, me, notice = "", pending = false) {
     tr.append(name, roleCell, stateCell, actionCell);
     body.append(tr);
   }
+  if (local) phoneRows?.(table);
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table); section.append(wrap);
-  if (adopted.status !== 404) {
+  if (adopted && adopted.status !== 404) {
     const box = el("div", "adm-block");
     box.append(el("h3", undefined, "Altas de cuentas adoptadas"));
     if (!adoptedPeople) box.append(el("p", "adm-state-note", "No se pueden consultar las altas adoptadas."));
@@ -295,7 +298,7 @@ async function accounts(section, me, notice = "", pending = false) {
     section.append(box);
   }
   await membershipControls(section, me, pending, lock, reload, () => mine === generation);
-  await whatsappControls(section, me, pending, lock, reload, () => mine === generation);
+  if (!local) await whatsappControls(section, me, pending, lock, reload, () => mine === generation);
   ready();
 }
 
@@ -444,7 +447,7 @@ async function clients(section, me, notice = "", pending = false) {
   const mine = ++clientsGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Clientes"),
-    el("p", "adm-help", `Los clientes invitados en Plane, aparte del equipo. Aquí se decide si entran en ${MARCA}; sus proyectos se comparten en Plane.`), status);
+    el("p", "adm-help", local ? ES.local.clients : `Los clientes invitados en Plane, aparte del equipo. Aquí se decide si entran en ${MARCA}; sus proyectos se comparten en Plane.`), status);
   let check = null;
   if (pending) {
     check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true;
@@ -468,7 +471,7 @@ async function clients(section, me, notice = "", pending = false) {
       if (setting.help) box.append(el("p", "adm-help", setting.help));
       section.append(box);
     }
-    section.append(el("p", "adm-help", CUT_NOW));
+    if (!local) section.append(el("p", "adm-help", CUT_NOW));
     save.addEventListener("click", async () => {
       for (const node of [save, ...inputs]) node.disabled = true;
       status.textContent = "Guardando…";
@@ -538,7 +541,7 @@ async function access(section, me, notice = "", pending = false) {
     body.append(tr);
   }
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table);
-  section.append(el("p", "adm-help", FIXED_NOTE));
+  section.append(el("p", "adm-help", local ? ES.local.fixed : FIXED_NOTE));
   if (me && !me.owner && me.role !== "admin") section.append(el("p", "adm-help", "La fila de tu propio rol solo la cambia un administrador."));
   section.append(wrap);
   save.addEventListener("click", async () => {
@@ -581,6 +584,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   let projects;
   try { if (registry.status !== 200) throw new Error(); projects = parseRegistryClients(registry.body); }
   catch { status.textContent = "El registro de clientes no está disponible ahora. Vuelve a cargar para editar permisos."; return; }
+  if (local) read.apps = read.apps.filter(app => app.id !== "plane");
   const names = new Map(projects.map(p => [p.id, p.name]));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));
   const draft = structuredClone({ templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
@@ -891,6 +895,14 @@ function edges() {
 
 async function start() {
   edges(); new MutationObserver(edges).observe(main, { childList: true, subtree: true });
+  if (local) {
+    tabs();
+    const me = parseMe(localSession);
+    await Promise.all([accounts(main.querySelector("[data-accounts]"), me), clients(main.querySelector("[data-clients]"), me),
+      access(main.querySelector("[data-access]"), me), permisos(main.querySelector("[data-permisos]"), me, localSession),
+      audit(main.querySelector("[data-audit]"))]);
+    return;
+  }
   const section = el("section", "ok-card adm-block adm-accounts"); section.dataset.accounts = "";
   const clientSection = el("section", "ok-card adm-block adm-clients"); clientSection.dataset.clients = "";
   const auditSection = el("section", "ok-card adm-block adm-audit"); auditSection.dataset.audit = "";

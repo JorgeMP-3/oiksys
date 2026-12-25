@@ -161,7 +161,7 @@ async function people() {
   loadState(cell, "ready");
 }
 
-window.addEventListener("equipo:bajas-cambiadas", () => { people(); });
+if (!root?.hasAttribute("data-local")) window.addEventListener("equipo:bajas-cambiadas", () => { people(); });
 
 // Adoption (#205): the orders go to the BFF with the session of whoever administers, one by one and after confirming.
 const names = new Map();
@@ -224,4 +224,8 @@ async function start() {
   await Promise.all([people(), ...OWNERS.map(owner => { const card = el("section", "ok-card adm-block"); card.dataset.owner = owner.id; blocks.append(card); return block(owner, card); })]);
   root.removeAttribute("aria-busy");
 }
-start();
+if (root?.hasAttribute("data-local")) {
+  const { session: current } = await import("/_frame/v1/page.js");
+  csrf = current?.csrf_token;
+  if (csrf) await block(OWNERS[0], blocks);
+} else start();

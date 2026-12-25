@@ -251,3 +251,7 @@ is enabled; `editar` and `borrar` return `agent_action_not_enabled`.
 Services can read `GET /internal/permisos/v1/agentes/<agent_id>` filtered to their apps. `comprobar` accepts exactly
 one of `persona` and `agente`; an active agent is checked against its own grants and the same client registry bridge.
 Unknown, deleted and paused agents deny. Agent grant audit rows have scope `agente`.
+
+## Local membership and role removal
+
+For a company without Plane, the [local classification](oiksys-identity-v1.md#own-accounts-in-an-installation-without-plane) governs team access for both the portal and the connector. A role removed from the installation cannot authorize a tool through a persisted role grant. Explicit grants and revocations for a person are checked independently, after confirming current team membership.

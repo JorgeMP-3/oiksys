@@ -1134,3 +1134,18 @@ and always render the three areas, including their explicit empty states. Each a
 
 Deployment order: BFF image, grouped interface release; no migration or interruption required by this
 change. Rollback: restore the previous BFF image. cc1 reviews and merges; this PR does not deploy.
+
+## Installations with optional services
+
+`GET /auth/session` may add `installed: {plane: boolean, correo: boolean, vault: boolean}`. The BFF takes these values from `site.json` at startup. The object is omitted for a fully configured installation, preserving the original v1 response. Its absence keeps the original menu and link rules. A network failure, missing session or denied request never changes these flags.
+
+| State | Evidence | Behaviour |
+|---|---|---|
+| Absent | `installed.plane === false` | No Plane navigation, credentials, project queries, missing-link notices or retry controls. Plane sign-in, project sections and my-pieces return 404 |
+| Denied | A current permission check refuses the person | Keep the restricted section out of navigation. The protected call denies access |
+| Disconnected | Plane is installed and the BFF reports `plane_connected: false` or `409 plane_link_required` | Offer the connection only when the BFF allows it |
+| Temporarily unavailable | A configured source fails or returns 503 | The source remains installed. Data is unknown, and a retry is possible |
+
+Without Plane, `GET /auth/metodos` returns `{"plane":false,"propio":true,"unico":true}`. The frame is the default even when the legacy frame flags are unset. Inicio shows the team's available shortcuts and [their clients](oiksys-bff-my-clients-v1.md). Clientes uses that same list to resolve a client reference. A guest receives a separate page with sign-out and no internal reads. The BFF serves the administration page at `/equipo/` when it is a section of the installation. The page and all writes require the current session’s management capability. The additive `capabilities.invitations` boolean in this mode indicates whether the invitation gateway is configured.
+
+With an incomplete service set, the frame omits the combined application guides and connection catalogue. The remaining links come from the installed sections, current session and permitted tools. A missing `correoUrl` suppresses mail preferences. A missing `vaultUrl` removes password manager instructions. No link is inferred from an error.

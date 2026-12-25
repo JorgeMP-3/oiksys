@@ -37,7 +37,7 @@
 .ok .ok-sheet.is-bare { padding: var(--ok-sp-5) clamp(var(--ok-sp-2), 2vw, var(--ok-sp-5)) var(--ok-sp-6); border-color: transparent; background: none; box-shadow: none; }
 .ok .ok-btn.ok-menu-btn { display: none; }
 /* The person in the top bar: only where the rail is a drawer (below), so the profile is always one touch away. */
-.ok .ok-top-me { display: none; }
+.ok .ok-top-me, .ok .ok-top-company { display: none; }
 
 /* ── 1. Navigation rail and drawer ────────────────────────────────────── */
 .ok .ok-rail { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--ok-sp-1); height: 100vh; height: 100dvh; padding: var(--ok-sp-4) var(--ok-sp-3) var(--ok-sp-3); overflow-y: auto; overscroll-behavior: contain; }
@@ -656,6 +656,7 @@
      under the drawer and its scrim (40 and 39). */
   .ok .ok-top { position: sticky; top: 0; z-index: 30; flex-wrap: wrap; gap: var(--ok-sp-2); padding-block: var(--ok-sp-2); background: var(--ok-bg); }
   .ok .ok-top-grow { justify-content: flex-start; }
+  .ok .ok-top-company { display: block; min-width: 0; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 1.125rem / 1.25 var(--ok-font-head); }
   /* The search is a button at the end of the bar; open, its input lies over the bar and the list under it. */
   .ok .ok-search-box { position: static; flex: none; }
   /* It goes to the end, next to the person, unless the preview line shows: then the bar keeps the order of the

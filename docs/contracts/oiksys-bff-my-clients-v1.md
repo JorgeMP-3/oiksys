@@ -25,9 +25,10 @@ for the list of «Clientes» and the page of one client in the new frame
 - **`plane_membership_known`** says whether rule 3 could be applied in this answer: `true` when the request's identity
   came from Plane (the caller's `projects` are the real ones); `false` when it did not: a session without Plane
   credentials, or a connected session answered with the OikSys identity because Plane did not respond (its
-  `projects` are then empty). With `false` the list is still exact for rules 1 and 2, and a client the caller only
-  sees through Plane is missing: the answer is 200 and the page says that some client may be missing, never that
-  the list is complete.
+  `projects` are then empty). With `false` the list is still exact for rules 1 and 2. Where Plane is installed,
+  a client visible only through Plane may be missing and the page warns the caller. When the session explicitly
+  declares `installed.plane: false`, only rules 1 and 2 apply. The page shows the list without a missing-link
+  warning and makes no project reads. The flag alone never indicates which services are installed.
 - **It carries no figures and grants nothing.** No totals, no permission levels, no people, no state other than being
   active, no history of the link. The page asks each owner (Anuncios, Plane) for its block, and each owner checks the
   permission again; this read is never used to decide access.

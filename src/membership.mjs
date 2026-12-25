@@ -1,3 +1,5 @@
+import { SERVICES } from "./installation.mjs";
+
 // The legacy boolean is retained independently from the local classification.
 export class Membership {
   constructor(db, mode = '0', report = counts => console.warn(JSON.stringify({ event: 'membership_shadow', ...counts }))) {
@@ -10,7 +12,7 @@ export class Membership {
 
   async current(handle = this.db) {
     const [row] = await handle.query('SELECT mode FROM local_membership_mode WHERE id=1');
-    if (!row || !['0', 'sombra', '1'].includes(row.mode)) throw new Error('membership_mode_unavailable');
+    if (!row || !['0', 'sombra', '1'].includes(row.mode) || (!SERVICES.plane && row.mode !== '1')) throw new Error('membership_mode_unavailable');
     return row.mode;
   }
 
