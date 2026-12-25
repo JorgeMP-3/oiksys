@@ -263,12 +263,12 @@ test("Por clasificar: the channel, who from, where it is and the next page; with
 test("Por clasificar from the module Recepción: proposal, link only to /reception/#rcp_… in the same tab", () => {
   const labels = ES.inicio.inbox.labels, id = "rcp_" + "a".repeat(26);
   const block = receptionBlock({ schema_version: "oiksys.reception.summary.v1", pending_total: 2, next_cursor: "c2", items: [
-    { id, channel: "mail", last_message_at: "2026-11-10T09:30:00+00:00", title: "Oferta", sender_display: "Ventas", forwarded: true, client_name: "Motor Norte", unassigned: false, href: `/reception/#${id}` },
+    { id, channel: "mail", last_message_at: "2026-11-10T09:30:00+00:00", title: "Oferta", sender_display: "Ventas", forwarded: true, client_name: "Óptica Norte", unassigned: false, href: `/reception/#${id}` },
     { id, channel: "whatsapp", title: "", sender_display: "", forwarded: false, client_name: null, unassigned: true, href: "https://evil.example/reception/#x" }] }, { labels });
   assert.deepEqual([block.kind, block.total, block.next], ["ready", 2, "c2"]);
   const [first, second] = block.items;
   assert.deepEqual([first.channel, first.title, first.from, first.place, first.unassigned, first.href, first.local, first.when.iso],
-    [labels.channels.mail, "Oferta", `Ventas · ${labels.forwarded}`, labels.proposed("Motor Norte"), false, `/reception/#${id}`, true, "2026-11-10T09:30:00+00:00"]);
+    [labels.channels.mail, "Oferta", `Ventas · ${labels.forwarded}`, labels.proposed("Óptica Norte"), false, `/reception/#${id}`, true, "2026-11-10T09:30:00+00:00"]);
   assert.deepEqual([second.channel, second.title, second.from, second.place, second.unassigned, second.href, second.when], [labels.channels.whatsapp, labels.noSubject, "", labels.noClient, true, null, null]);
   assert.deepEqual(receptionBlock({ schema_version: "oiksys.reception.summary.v1", items: [], next_cursor: null }, { labels }), { kind: "ready", total: null, next: null, items: [] });
   assert.deepEqual(receptionBlock({ schema_version: "nexo-recepcion.v1", items: [] }, { labels }), { kind: "down" });
@@ -574,14 +574,14 @@ test("the report: why it could not be read and how its rows are named", () => {
   assert.equal(reportFailure({ status: 409, code: "read_limit" }), "too-big");
   // A 409 for another reason, a network failure or a 5xx are not «too large»: it is not retried by weeks.
   for (const error of [{ status: 409 }, { status: 409, code: "conflict" }, { status: 503 }, new TypeError("fetch failed"), undefined]) assert.equal(reportFailure(error), "down");
-  const labels = { noBrand: "Sin marca", noVehicle: "Sin clasificar", noModel: "Sin modelo" };
+  const labels = { noBrand: "Sin marca", noVehicle: "Sin clasificar", noModel: "Sin producto" };
   const total = { current: 10, previous: 8 }, web = { current: 6, previous: 5 }, meta = { current: 4, previous: 3 };
   const rows = reportRows({ table: { rows: [{ brand: "Eluna", vehicle: "Nuevo", channels: { total, web }, meta }, { brand: null, vehicle: null, channels: { total } }] },
     models: { rows: [{ brand: "Eluna", model: null, vehicle: "Nuevo", channels: { total } }] } }, labels);
   assert.deepEqual(rows.brands, [{ label: "Eluna · Nuevo", comparison: total }, { label: "Sin marca · Sin clasificar", comparison: total }]);
   // The total is not repeated as a channel, and Meta goes with the channels of its row.
   assert.deepEqual(rows.channels, [{ label: "Eluna · Nuevo · web", comparison: web }, { label: "Eluna · Nuevo · Meta", comparison: meta }]);
-  assert.deepEqual(rows.models, [{ label: "Eluna · Sin modelo · Nuevo", comparison: total }]);
+  assert.deepEqual(rows.models, [{ label: "Eluna · Sin producto · Nuevo", comparison: total }]);
   // A reading with no table does not break the page.
   for (const segment of [undefined, {}, { table: {} }, { table: { rows: "x" }, models: { rows: null } }]) assert.deepEqual(reportRows(segment, labels), { brands: [], channels: [], models: [] });
 });
@@ -621,7 +621,7 @@ test("Planificador: the empty board that plan.js fills in, with the installation
   assert.match(html, /<div data-ok-plan data-ok-plane="https:\/\/plane\.oiksys\.example">/);
   // Each gap that the script fills exists once.
   for (const part of ["lede", "months", "refresh", "type", "dealer", "shows", "kpis", "cycles", "brands", "models", "status", "board"]) assert.equal(html.split(`data-ok-plan-${part}`).length, 2, part);
-  assert.match(html, /<label for="ok-plan-dealer">Concesionario<\/label><span class="ok-select"><select id="ok-plan-dealer" data-ok-plan-dealer>/);
+  assert.match(html, /<label for="ok-plan-dealer">Cliente<\/label><span class="ok-select"><select id="ok-plan-dealer" data-ok-plan-dealer>/);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   // With no address of Plane in the installation, the pieces stay as text: none is invented.
   assert.match(plannerPage({ site: { installation: { plane: "http://plane.example" } }, lockup: "" }), /data-ok-plane=""/);
@@ -664,9 +664,9 @@ test("the lists of a department: what is missing is not empty, and each row says
   for (const [status, kind] of [[403, "denied"], [500, "down"], [undefined, "down"]]) assert.equal(sectionFailure({ status }), kind);
 
   const labels = ES.dept.labels, link = (href) => (typeof href === "string" && href.startsWith("/demo/") ? "https://plane.example" + href : null);
-  const piece = rowOf("ready", { work_item: { name: "VN Lumen", href: "/demo/browse/A-1/" }, project: { identifier: "PRU" }, due_date: "2026-11-14", phase: "producing", kind: "video",
+  const piece = rowOf("ready", { work_item: { name: "Escapada Salina", href: "/demo/browse/A-1/" }, project: { identifier: "PRU" }, due_date: "2026-11-14", phase: "producing", kind: "video",
     assignees: [{ display_name: "Ana" }, { display_name: "Bea" }], reviewers: [{ display_name: "Carlos" }], delivery: { href: "/demo/browse/A-1/entrega" } }, link, labels);
-  assert.equal(piece.name, "VN Lumen");
+  assert.equal(piece.name, "Escapada Salina");
   assert.equal(piece.href, "https://plane.example/demo/browse/A-1/");
   assert.equal(piece.date.iso, "2026-11-14");
   assert.deepEqual(piece.facts, ["PRU", "En producción", "Vídeo", "Ana, Bea", "Revisan: Carlos"]);

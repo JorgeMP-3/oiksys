@@ -18,7 +18,7 @@ const matrix = await read("../content/roles.json"), PLUGINS = (await read("../te
 const site = { installation: { name: "Empresa Ejemplo", theme: "company", plane: "https://plane.example" } };
 const NOTICES = { schema_version: "oiksys.bff.avisos.v1", hay_mas: false, avisos: [
   { app: "anuncios", titulo: "Anuncio nuevo en Meta", cliente: { id: "cl_1", nombre: "Grupo <b>Sur</b>" }, cuantos: 3, ultimo_en: "2026-11-02T10:00:00.000Z", detalle: { con_encargo: false }, enlace: "/anuncios/?cliente=cl_1" },
-  { app: "crm", titulo: "Resultados del CRM actualizados", cliente: { id: "cl_2", nombre: "Taller Norte" }, cuantos: 1, ultimo_en: "no es una fecha", detalle: {}, enlace: "/crm/" },
+  { app: "crm", titulo: "Resultados del CRM actualizados", cliente: { id: "cl_2", nombre: "Vivero Norte" }, cuantos: 1, ultimo_en: "no es una fecha", detalle: {}, enlace: "/crm/" },
   { app: "nadie", titulo: "x", cliente: { nombre: "x" }, enlace: "/x/" },
   { app: "crm", titulo: "x", cliente: { nombre: "x" }, enlace: "//evil.example/" }] };
 
@@ -26,7 +26,7 @@ test("the notices of the person's clients: only known applications and links of 
   const rows = clientNotices(NOTICES, new Date("2026-11-20T10:00:00Z"));
   assert.deepEqual(rows.map(({ href, client, text, when }) => [href, client, text, when?.iso ?? null]), [
     ["/anuncios/?cliente=cl_1", "Grupo <b>Sur</b>", "Anuncio nuevo en Meta (3), sin pieza vinculada", "2026-11-02T10:00:00.000Z"],
-    ["/crm/", "Taller Norte", "Resultados del CRM actualizados", null]]);
+    ["/crm/", "Vivero Norte", "Resultados del CRM actualizados", null]]);
   for (const body of [null, {}, { schema_version: "oiksys.bff.avisos.v2", avisos: NOTICES.avisos }, { ...NOTICES, avisos: "x" }]) assert.deepEqual(clientNotices(body), []);
 });
 

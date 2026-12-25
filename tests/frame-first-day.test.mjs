@@ -188,7 +188,7 @@ test("First day in a page: what is seen and what is removed", async (t) => {
     const linked = await opened("report.js", person(), results);
     assert.equal(linked.host.textContent, ES.results.noProjects.join(""));
     assert.equal(linked.form.hidden, true);
-    const projects = await opened("report.js", person({ user: { projects: [{ id: "p1", name: "Grupo Ejemplo Sur" }] } }), results);
+    const projects = await opened("report.js", person({ user: { projects: [{ id: "p1", name: "Hotel Cala Surna" }] } }), results);
     assert.equal(projects.form.hidden, false);
   });
 });
