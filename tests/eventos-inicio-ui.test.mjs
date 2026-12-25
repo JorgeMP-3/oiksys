@@ -105,7 +105,7 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   await block.waitFor({ state: "visible" });
   assert.equal(await block.locator("h2").textContent(), "Avisos de tus clientes");
   const links = block.locator("a.ok-item-title");
-  assert.equal(await links.count(), 1, "agrupado: un cliente y un tipo");
+  assert.equal(await links.count(), 1, "grouped: one client and one kind");
   assert.equal(await links.first().getAttribute("href"), "/crm/");
   const text = await block.locator("li").first().innerText();
   assert.match(text, /Concesionario Norte · Resultados del CRM actualizados \(2\)/);
@@ -116,13 +116,13 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   // On the phone, the same block, without going out of the screen.
   const phone = await home(ana, 390);
   await phone.page.locator("[data-ok-client-notices]").waitFor({ state: "visible" });
-  assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sin desbordar en 390 px");
+  assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "without overflowing at 390 px");
   assert.deepEqual([...anaView.errors, ...phone.errors], []);
 
   const beaView = await home(bea);
   for (let i = 0; i < 50 && !beaView.avisos.length; i++) await beaView.page.waitForTimeout(100);
   await beaView.page.waitForTimeout(300);
-  assert.equal(await beaView.page.locator("[data-ok-client-notices]").isHidden(), true, "sin avisos, sin bloque");
+  assert.equal(await beaView.page.locator("[data-ok-client-notices]").isHidden(), true, "no notices, no block");
   assert.equal(await beaView.page.locator("[data-ok-client-notices-list] li").count(), 0);
   assert.deepEqual(beaView.avisos, ["/api/inicio/avisos"]);
   assert.deepEqual(beaView.errors, []);
@@ -135,6 +135,6 @@ test("Inicio with Eventos off: the block does not exist for anybody and nothing 
   const { page, errors, avisos: notices } = await home(ana);
   await page.waitForTimeout(300);
   assert.equal(await page.locator("[data-ok-client-notices]").isHidden(), true);
-  assert.deepEqual(notices, [], "sin la capacidad en la sesión, el Inicio no pide los avisos");
+  assert.deepEqual(notices, [], "without the capability in the session, Inicio does not ask for the notices");
   assert.deepEqual(errors, []);
 });

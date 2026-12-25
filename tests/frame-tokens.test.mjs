@@ -64,7 +64,7 @@ const PAIRS = [
 ];
 
 test("the four palettes define the same colours", () => {
-  assert.ok(COLOURS.length >= 28, `solo ${COLOURS.length} colours`);
+  assert.ok(COLOURS.length >= 28, `only ${COLOURS.length} colours`);
   for (const [name, palette] of Object.entries(PALETTES)) {
     for (const token of COLOURS) assert.ok(isColour(palette[token] ?? ""), `${name}: ${token} = ${palette[token]}`);
   }

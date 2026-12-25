@@ -897,7 +897,7 @@ test("platform settings (oiksys.config.v1): Administración administers; version
   assert.equal(stale.status,409); assert.equal((await stale.json()).version,1,"it does not overwrite another person's change");
   for (const values of [{"no.existe":true},{"personas.incluir_clientes":"sí"},{"administran.roles":["client"]},{"administran.roles":["admin","admin"]},{}])
     assert.equal((await send(owner,"/api/admin/config","PUT",{version:1,values})).status,400,JSON.stringify(values));
-  assert.equal((await f.authenticated(member.cookie,"/api/admin/config",{method:"PUT",headers:{origin:PUBLIC_ORIGIN,"content-type":"application/json"},body:JSON.stringify({version:1,values:{"personas.incluir_clientes":false}})})).status,403,"sin CSRF");
+  assert.equal((await f.authenticated(member.cookie,"/api/admin/config",{method:"PUT",headers:{origin:PUBLIC_ORIGIN,"content-type":"application/json"},body:JSON.stringify({version:1,values:{"personas.incluir_clientes":false}})})).status,403,"without CSRF");
   // Removing Administración leaves it without the panel on the next request; the owners go on.
   assert.equal((await send(member,"/api/admin/config","PUT",{version:1,values:{"administran.roles":["admin"]}})).status,200);
   assert.equal((await me(member)).can_manage_roles,false);
@@ -1074,7 +1074,7 @@ test("audit (oiksys.audit.v1): read-only, only for whoever administers, with no 
   for(const q of ["?limit=0","?limit=201","?limit=x","?before=1:otro:2","?x=1","?limit=1&limit=2","?before=1:rol:9999999999999999999","?before=9999999999999999:rol:1"])
     assert.equal((await f.authenticated(owner.cookie,"/api/admin/audit"+q)).status,400,q);
   assert.equal((await write("/api/admin/audit","POST",{})).status,405);
-  assert.deepEqual((await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries.length,3,"leer no escribe");
+  assert.deepEqual((await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries.length,3,"reading does not write");
 });
 
 test("access by role and section (oiksys.access.v1): only sections of the BFF, with version and audit, and canSee uses it",async t=>{
@@ -1135,7 +1135,7 @@ test("permissions (oiksys.permisos.v1): the panel reads and writes with CSRF, it
   assert.equal(read.schema_version,"oiksys.permisos.v1"); assert.equal(read.version,0);
   assert.deepEqual(read.templates,{}); assert.deepEqual(read.exceptions,{});
   const change={kind:"persona",user_id:MEMBER,app:"anuncios",action:"leer",clients:"*"};
-  assert.equal((await put(owner.cookie,"otro",{version:0,changes:[change]})).status,403,"sin CSRF");
+  assert.equal((await put(owner.cookie,"otro",{version:0,changes:[change]})).status,403,"without CSRF");
   assert.equal((await put(owner.cookie,csrf,{version:0,changes:[change]},"https://otro.example")).status,403,"another Origin");
   assert.deepEqual(await (await put(owner.cookie,csrf,{version:0,changes:[change]})).json(),{version:1});
   assert.equal(await f.server.permisosStore.check(MEMBER,"anuncios","leer").then(r=>r.permitido),true);
@@ -1254,7 +1254,7 @@ test("register of clients (oiksys.client-registry.v1): the panel edits it and a 
   assert.equal((await f.authenticated(member.cookie,"/api/admin/client-registry")).status,403);
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/client-registry?x=1")).status,400);
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/client-registry",{method:"DELETE",headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":csrf}})).status,405);
-  assert.equal((await f.authenticated(owner.cookie,"/api/admin/client-registry",{method:"POST",headers:{origin:PUBLIC_ORIGIN},body:"{}"})).status,403,"sin CSRF");
+  assert.equal((await f.authenticated(owner.cookie,"/api/admin/client-registry",{method:"POST",headers:{origin:PUBLIC_ORIGIN},body:"{}"})).status,403,"without CSRF");
   const created=await write(owner.cookie,"POST","/api/admin/client-registry",{name:"Concesionario A",plane_project_id:P});
   assert.equal(created.status,201);
   const client=await created.json();

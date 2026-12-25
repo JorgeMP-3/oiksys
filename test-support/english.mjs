@@ -18,7 +18,7 @@ const NEUTRAL = list("a me no");
 
 const plain = (word) => word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 // Quoted text, code between backticks, addresses, routes, settings and dotted names are not prose.
-const prose = (text) => text.replace(/«[^»]*»|“[^”]*”|"[^"\n]*"|`[^`]*`/g, " ").replace(/\S*[/_@=:<>{}$#.][\w/_@=:<>{}$#*.-]+\S*/g, " ");
+const prose = (text) => text.replace(/«[^»]*»|“[^”]*”|"[^"\n]*"|`[^`]*`/g, " ").replace(/\S*[/_@=:<>{}$#.][\w/_@=:<>{}$#*.…-]+\S*/g, " ");
 
 /** The Spanish words of a sentence when they are at least as many as the English ones; none otherwise. */
 export function spanishText(text, allowed = new Set()) {
@@ -72,7 +72,7 @@ function script(file, source, kind, found) {
   const tests = new Set(tree.statements.filter((n) => ts.isImportDeclaration(n) && n.moduleSpecifier.text === "node:test")
     .flatMap((n) => [n.importClause?.name, ...(n.importClause?.namedBindings?.elements ?? []).map((x) => x.name)]).filter(Boolean).map((x) => x.text));
   const words = (node) => ts.isStringLiteralLike(node) ? node.text
-    : ts.isTemplateExpression(node) ? node.head.text + node.templateSpans.map((span) => ` … ${span.literal.text}`).join("") : null;
+    : ts.isTemplateExpression(node) ? node.head.text + node.templateSpans.map((span) => `…${span.literal.text}`).join("") : null;
   const call = (node) => {
     const target = node.expression, method = ts.isPropertyAccessExpression(target) ? target.name.text : null;
     const root = method ? target.expression.getText() : ts.isIdentifier(target) ? target.text : "";

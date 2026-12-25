@@ -21,6 +21,8 @@ const ALLOWED = {
 // What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
 const PENDING = [
   "deploy/", "devkit/", "example/", "mcp/", "modulos/", "public/", "src/",
+  // Open in other branches: the proposal of the interface and the corner of the brand.
+  "test-support/frame-muestra/", "test-support/herramientas.mjs", "tests/frame-incidencias.test.mjs",
 ];
 // Not ours, or made by a program.
 const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.git)(\/|$)/;
@@ -76,7 +78,7 @@ test("the reader finds each kind of piece, and leaves out the names chosen in an
     "// two",
     "const { cliente, tipo: kind } = leer(/\\/\\/ no comment/), url = `https://a.test/${cliente}`; // three",
     "test(`it reads ${kind}`, () => { assert.equal(cliente, 1, 'the message'); say('Volver'); });",
-  ].join("\n")), ["1 file a", "1 name test", "1 name make", "2 comment one\n two", "4 name kind", "4 name url", "4 comment three", "5 test it reads  …", "5 message the message"]);
+  ].join("\n")), ["1 file a", "1 name test", "1 name make", "2 comment one\n two", "4 name kind", "4 name url", "4 comment three", "5 test it reads …", "5 message the message"]);
   assert.deepEqual(kinds("a.tsx", "/** doc */\nexport function Panel({ marca }: Props) { return <p title=\"//x\">// no {/* yes */}</p>; }"),
     ["1 file a", "1 comment * doc", "2 name Panel", "2 comment yes"]);
   assert.deepEqual(kinds("a.py", '"""One."""\nlimit = 1  # two\ndef go(x):\n    pass'),

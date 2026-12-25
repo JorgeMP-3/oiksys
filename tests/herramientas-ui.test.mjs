@@ -70,8 +70,8 @@ async function open(t, allowed) {
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const puerto = env.server.address().port;
-  async function como(id) {
+  const port = env.server.address().port;
+  async function as(id) {
     const cookie = await env.sesion(id);
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
     await context.addCookies([{ name: "__Host-nexo", value: cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
@@ -94,12 +94,12 @@ async function open(t, allowed) {
       // puts them the same as the browser (navigation of a child frame → iframe and its site; of the tab → document,
       // none).
       if (request.isNavigationRequest() && !headers["sec-fetch-dest"]) {
-        const padre = request.frame().parentFrame();
-        headers["sec-fetch-dest"] = padre ? "iframe" : "document";
-        headers["sec-fetch-site"] = !padre ? "none" : new URL(padre.url()).origin === url.origin ? "same-origin" : "cross-site";
+        const parent = request.frame().parentFrame();
+        headers["sec-fetch-dest"] = parent ? "iframe" : "document";
+        headers["sec-fetch-site"] = !parent ? "none" : new URL(parent.url()).origin === url.origin ? "same-origin" : "cross-site";
       }
       const response = await new Promise((resolve, reject) => {
-        const req = httpRequest({ hostname: "127.0.0.1", port: puerto, path: url.pathname + url.search, method: request.method(), headers }, res => {
+        const req = httpRequest({ hostname: "127.0.0.1", port: port, path: url.pathname + url.search, method: request.method(), headers }, res => {
           const chunks = []; res.on("data", c => chunks.push(c)); res.on("end", () => resolve({ status: res.statusCode,
             headers: Object.fromEntries(Object.entries(res.headers).filter(([k]) => !["connection", "transfer-encoding", "keep-alive"].includes(k)).map(([k, v]) => [k, Array.isArray(v) ? v.join("\n") : String(v)])), body: Buffer.concat(chunks) }));
         }); req.on("error", reject); req.end(request.postDataBuffer());
@@ -112,12 +112,12 @@ async function open(t, allowed) {
     const errors = []; page.on("pageerror", e => { if (!/serviceWorker.*sandboxed/.test(e.message)) errors.push(e.message); });
     return { page, registro: seen, errores: errors };
   }
-  return { como };
+  return { como: as };
 }
 
 test("box: the tool does not see the session, does not go out to the network and reads through the relay only what it declares", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
-  const { como } = await open(t, new Set([`${ANA}:prueba`]));
-  const { page, registro: seen, errores: errors } = await como(ANA);
+  const { como: as } = await open(t, new Set([`${ANA}:prueba`]));
+  const { page, registro: seen, errores: errors } = await as(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   // The usual menu brings its link, in the group «Herramientas», marked as open.
   const enlace = page.locator('[data-ok-menu] ul[aria-labelledby="ok-g-tools"] a[href="/m/prueba/"]');
@@ -126,9 +126,9 @@ test("box: the tool does not see the session, does not go out to the network and
   assert.equal(await enlace.getAttribute("aria-current"), "page");
   assert.equal((await enlace.innerText()).trim(), "Herramienta de prueba");
 
-  const marco = page.frameLocator("iframe[data-caja]");
-  await marco.locator("body[data-resultado]").waitFor({ state: "attached" });
-  const r = JSON.parse(await marco.locator("body").getAttribute("data-resultado"));
+  const frame = page.frameLocator("iframe[data-caja]");
+  await frame.locator("body[data-resultado]").waitFor({ state: "attached" });
+  const r = JSON.parse(await frame.locator("body").getAttribute("data-resultado"));
   assert.equal(r.cookie, "bloqueado:SecurityError", "no cookies: the opaque origin cannot even read them");
   assert.equal(r.origen, "null", "opaque origin");
   assert.match(String(r.storage), /^bloqueado:SecurityError$/);
@@ -152,9 +152,9 @@ test("box: the tool does not see the session, does not go out to the network and
   assert.deepEqual(seen.anuncios, [{ ruta: "/api/anuncios/v1/clients/cl_1/totals?since=2026-11-01", metodo: "GET", cookie: true }]);
   // What the frame asks for by itself goes with no cookie (the document may carry it: the page of the shell asks for
   // it).
-  const delMarco = seen.herramienta.filter(p => p.ruta !== "/m/prueba/index.html");
-  assert.deepEqual(delMarco.map(p => p.ruta).sort(), ["/m/prueba/assets/app-AbCd1234.css", "/m/prueba/assets/app-AbCd1234.js"], "nor the script of the child frames");
-  assert.ok(delMarco.every(p => p.cookie === null), JSON.stringify(delMarco));
+  const ofTheFrame = seen.herramienta.filter(p => p.ruta !== "/m/prueba/index.html");
+  assert.deepEqual(ofTheFrame.map(p => p.ruta).sort(), ["/m/prueba/assets/app-AbCd1234.css", "/m/prueba/assets/app-AbCd1234.js"], "nor the script of the child frames");
+  assert.ok(ofTheFrame.every(p => p.cookie === null), JSON.stringify(ofTheFrame));
   assert.deepEqual(seen.externas, [], "nothing left OikSys");
 
   // Navigating outside with data: the CSP of the page of the shell does not let the frame go to another site, and the
@@ -167,22 +167,22 @@ test("box: the tool does not see the session, does not go out to the network and
 });
 
 test("box: whoever has no permission neither sees it in the menu nor opens it; opened outside the frame, it has no session either", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
-  const { como } = await open(t, new Set([`${ANA}:prueba`]));
-  const bea = await como(BEA);
+  const { como: as } = await open(t, new Set([`${ANA}:prueba`]));
+  const bea = await as(BEA);
   await bea.page.goto(PUBLIC_ORIGIN + "/next/");
   await bea.page.locator("[data-ok-menu]:not([aria-busy])").waitFor();
   for (let i = 0; i < 50 && !bea.registro.menu; i++) await bea.page.waitForTimeout(100);
   await bea.page.waitForTimeout(300);
-  assert.equal(bea.registro.menu, 1, "el marco pidió el menú");
+  assert.equal(bea.registro.menu, 1, "the frame asked for the menu");
   assert.equal(await bea.page.locator('[data-ok-menu] a[href^="/m/"]').count(), 0);
-  const directa = await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/");
-  assert.equal(directa.status(), 404);
+  const direct = await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/");
+  assert.equal(direct.status(), 404);
   assert.equal((await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/index.html")).status(), 404);
 
   // Ana does see it in the menu. Opened loose in a tab, the document of the tool does not exist (it does
   // not run outside the box: neither a script nor a meta refresh that takes it away), and an SVG of the bundle is
   // inert.
-  const ana = await como(ANA);
+  const ana = await as(ANA);
   await ana.page.goto(PUBLIC_ORIGIN + "/next/");
   await ana.page.locator('[data-ok-menu] a[href="/m/prueba/"]').waitFor();
   ana.registro.anuncios.length = 0; // what Inicio asked for does not count
@@ -201,8 +201,8 @@ test("box: whoever has no permission neither sees it in the menu nor opens it; o
 });
 
 test("box: a document with a declarative shadow root is not served, so its child frame never comes to exist", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
-  const { como } = await open(t, new Set([`${ANA}:sombra`]));
-  const { page, registro: seen } = await como(ANA);
+  const { como: as } = await open(t, new Set([`${ANA}:sombra`]));
+  const { page, registro: seen } = await as(ANA);
   const doc = page.waitForResponse(r => new URL(r.url()).pathname === "/m/sombra/index.html");
   await page.goto(PUBLIC_ORIGIN + "/m/sombra/");
   const status = (await doc).status();
@@ -214,21 +214,21 @@ test("box: a document with a declarative shadow root is not served, so its child
 
 test("box: with the permission withdrawn while the box is open, the next read is never asked for and the box closes", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
   const allowed = new Set([`${ANA}:prueba`]);
-  const { como } = await open(t, allowed);
-  const { page, registro: seen, errores: errors } = await como(ANA);
+  const { como: as } = await open(t, allowed);
+  const { page, registro: seen, errores: errors } = await as(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
-  const marco = page.frameLocator("iframe[data-caja]");
-  await marco.locator("body[data-resultado]").waitFor({ state: "attached" });
+  const frame = page.frameLocator("iframe[data-caja]");
+  await frame.locator("body[data-resultado]").waitFor({ state: "attached" });
   const another = () => page.evaluate(() => document.querySelector("iframe[data-caja]").contentWindow.postMessage("otra", "*"));
   await another();
-  await marco.locator("body[data-otra]").waitFor({ state: "attached" });
-  assert.equal(JSON.parse(await marco.locator("body").getAttribute("data-otra")).ok, true, "with permission, through the same port, it goes out");
-  const antes = seen.anuncios.length;
+  await frame.locator("body[data-otra]").waitFor({ state: "attached" });
+  assert.equal(JSON.parse(await frame.locator("body").getAttribute("data-otra")).ok, true, "with permission, through the same port, it goes out");
+  const before = seen.anuncios.length;
   allowed.delete(`${ANA}:prueba`);
   await another();
   await page.locator("[data-caja-cerrada]").waitFor({ state: "visible" });
   assert.equal(await page.locator("iframe[data-caja]").count(), 0, "the box closes");
-  assert.equal(seen.anuncios.length, antes, "the read did not reach Anuncios");
+  assert.equal(seen.anuncios.length, before, "the read did not reach Anuncios");
   assert.equal((await page.goto(PUBLIC_ORIGIN + "/m/prueba/")).status(), 404);
   assert.deepEqual(errors, []);
 });

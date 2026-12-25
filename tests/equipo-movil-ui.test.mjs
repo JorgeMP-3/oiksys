@@ -1,8 +1,6 @@
 // Administración on the phone: the tabs of the panel are the frame's (.ok-tabs), on one line that scrolls with
-// its thin bar, at 390 and 768, in light and dark; in Personas, the table scrolls in its box with the name fixed. Since
-// oiksys-app#1287 the page is «A page of a module» of the frame: the built shell serves /_frame/v1/, and the edge mark
-// that chrome.js of the v1 shell put on the tab list is gone with it. The module comes from modulos/equipo/web, as
-// behind the proxy. An administrator's session and synthetic APIs.
+// its thin bar, at 390 and 768, in light and dark; in Personas, the table scrolls in its box with the name fixed. The
+// page is «A page of a module» of the frame: the built shell serves /_frame/v1/,
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -12,7 +10,7 @@ import { build } from "../test-support/build.mjs";
 import { createPortalServer } from "../src/serve.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { emptyProfile } from "../public/profile-model.js";
-import { medirDesborde } from "../test-support/movil.mjs";
+import { measureOverflow } from "../test-support/phone-overflow.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const web = new URL("../modulos/equipo/web/", import.meta.url);
@@ -108,10 +106,10 @@ test("Administración on the phone: the 9 tabs on one line that scrolls, in Pers
     await page.locator(ready).waitFor();
     await page.waitForTimeout(300);
     assert.equal(await page.getByRole("tab", { selected: true }).textContent(), vista, `${at}: chosen tab`);
-    const m = await page.evaluate(medirDesborde);
-    assert.ok(m.scrollW <= width, `${at}: the page measures ${m.scrollW}px of width`);
-    assert.deepEqual(m.fuera, [], `${at}: it goes out on the right`);
-    assert.deepEqual(m.partidas, [], `${at}: tabs on several lines`);
+    const m = await page.evaluate(measureOverflow);
+    assert.ok(m.scrollWidth <= width, `${at}: the page measures ${m.scrollWidth}px of width`);
+    assert.deepEqual(m.outside, [], `${at}: it goes out on the right`);
+    assert.deepEqual(m.wrapped, [], `${at}: tabs on several lines`);
     const s = await tabState(page);
     assert.ok(s.ox, `${at}: .ok-tabs with .ok-tab buttons of role=tab`); assert.equal(s.count, 9, at);
     assert.equal(s.overflowX, "auto", `${at}: the list scrolls`);

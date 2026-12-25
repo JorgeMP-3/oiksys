@@ -70,7 +70,7 @@ async function fixture(t) {
   return {server,pageFor,writes,archive,identities};
 }
 
-test("Webs real: alta, tar.gz, visores, comparación, conflicto y decisión auditada",{skip:!browserModule},async t=>{
+test("real Webs: upload, tar.gz, viewers, comparison, conflict and audited decision",{skip:!browserModule},async t=>{
   const f=await fixture(t),{page,session,errors}=await f.pageFor();const ui=page.locator("[data-ok-webs]");
   await ui.getByRole("button",{name:"Añadir web",exact:true}).click();
   await ui.getByLabel("Nombre",{exact:true}).fill('<img src=x onerror="throw 1"> Web sintética');

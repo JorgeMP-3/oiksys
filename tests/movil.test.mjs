@@ -25,7 +25,7 @@ test("the manifest carries the name of the product, opens at /movil/ and its ico
   for (const page of ["next/index.html", "next/guias/movil/index.html"]) assert.match(await readFile(join(dist, page), "utf8"), /<link rel="manifest" href="\/manifest\.webmanifest">/, page);
 });
 
-test("la CSP admite el worker y el manifiesto del propio origen", async t => {
+test("the CSP allows the worker and the manifest of its own origin", async t => {
   const server = createPortalServer({ dist });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(() => new Promise(resolve => server.close(resolve)));

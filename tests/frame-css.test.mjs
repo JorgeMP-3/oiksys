@@ -40,7 +40,7 @@ const outsideRoot = (source) => selectorsOf(source).filter((selector) => !/^:roo
 
 test("each rule lives under the ancestor .ok: a page that does not ask for it does not change", async () => {
   const frame = await readFile(join(root, "public/_frame/v1/frame.css"), "utf8");
-  assert.ok(selectorsOf(frame).length > 150, `solo ${selectorsOf(frame).length} selectors`);
+  assert.ok(selectorsOf(frame).length > 150, `only ${selectorsOf(frame).length} selectors`);
   assert.deepEqual(outsideFrame(frame), []);
   for (const page of ["entry.css", "webs.css"]) {
     const sheet = await readFile(join(root, "public/_frame/v1", page), "utf8");

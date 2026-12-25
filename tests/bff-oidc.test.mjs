@@ -830,10 +830,10 @@ for (const [down, label] of [["network", "no network to plane-mcp (the refresh d
     const asserted = await verify(request, cookie);
     assert.equal(asserted.status, 204, "the modules receive an identity");
     const value = await (await me(request, asserted.headers.get("x-oiksys-identity"))).json();
-    assert.deepEqual([value.user.id, value.user.member_type, value.clients], [PLANE, "team", []], "sin Plane, sin clientes");
-    assert.equal((await request("/api/sections/today", { headers: { cookie } })).status, 503, "lo de Plane, 503 por sección");
+    assert.deepEqual([value.user.id, value.user.member_type, value.clients], [PLANE, "team", []], "without Plane, no clients");
+    assert.equal((await request("/api/sections/today", { headers: { cookie } })).status, 503, "what belongs to Plane, 503 by section");
     assert.equal((await request("/next/", { headers: { cookie } })).status, 200);
-    assert.equal(await count("sessions"), 1, "la sesión no se cierra");
+    assert.equal(await count("sessions"), 1, "the session is not closed");
     assert.equal(await count("revocations"), 0);
     // Plane returns: everything as before, in the same session.
     planeAs.down = null;
@@ -994,7 +994,7 @@ test("clients switched off: an OIDC guest neither reads private files nor connec
   const session = await (await request("/auth/session", { headers: { cookie } })).json();
   assert.equal(session.client_access, false);
   assert.equal(session.plane_connectable, false, "the page offers no connection it would refuse");
-  assert.equal((await request("/next/", { headers: { cookie } })).status, 200, "la página del aviso sigue");
+  assert.equal((await request("/next/", { headers: { cookie } })).status, 200, "the page of the notice stays");
 });
 
 for (const mode of ["0", "sombra"]) test(`never entered Plane (${mode}): who has never entered Plane is not a known client: with autolink off and clients off, Conectar works and Plane says team`, async t => {
@@ -1862,7 +1862,7 @@ test('invitations and adopted resends refuse an administrator whose session prov
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM ${table}`))[0].n, 0, table);
 });
 
-// #1433 and #1437: the proxy stops waiting for BFF response headers after 5 s and the IAM gate takes ~7 s, so the
+// The proxy stops waiting for BFF response headers after 5 s and the IAM gate takes ~7 s, so the
 // route answers once the request is durable, the worker's IAM call blocks no other write, and it sends exactly once.
 test('adopted resend answers 202 before IAM answers, does not block during a send, and sends once', async t => {
   const { request, login, map, sessionCookie, db, instance } = await fixture(t);
@@ -2030,11 +2030,11 @@ for (const replacement of [false, true]) test(`MCP handoff rejects an OIDC ancho
 });
 
 // Agentes (/agentes/, Hermes's panel, /api/agentes) asks holders of agente · administrar for the second factor.
-const withAgentes = () => ({ configExtra: { identity: { isInternalRequest: async () => true,
+const withAgents = () => ({ configExtra: { identity: { isInternalRequest: async () => true,
   signer: createIdentitySigner({ privateKey: keys.privateKey, kid: "test-key", modules: { ...IDENTITY_MODULES, agente: ["team"] } }) } } });
-const agentes = (request, cookie, uri = "/api/agentes/v2/agents") => request("/internal/auth/v1/verify", { headers: { cookie,
+const agentsGate = (request, cookie, uri = "/api/agentes/v2/agents") => request("/internal/auth/v1/verify", { headers: { cookie,
   "x-oiksys-module": "agente", "x-forwarded-method": "GET", "x-forwarded-uri": uri } });
-const hermes = (request, cookie) => agentes(request, cookie, "/agentes/hermes/equipo/");
+const hermes = (request, cookie) => agentsGate(request, cookie, "/agentes/hermes/equipo/");
 async function planeOnly(f) {
   f.planeAs.on = true;
   const start = await f.request("/auth/login");
@@ -2044,7 +2044,7 @@ async function planeOnly(f) {
   return f.sessionCookie(await f.request("/auth/callback?" + new URLSearchParams({ code, state: location.searchParams.get("state"),
     iss: "https://mcp.oiksys.example" }), { headers: { cookie: flow } }));
 }
-async function agentesPerson(f) {
+async function agentsPerson(f) {
   await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await f.db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);
   await f.db.run("INSERT INTO role_assignments VALUES ($1, 'studio', $2, $3)", [PLANE, OWNER, Date.now()]);
@@ -2058,44 +2058,44 @@ async function agentesPerson(f) {
 }
 
 test("agente · administrar: Agentes asks for the second factor whatever the session is; the rest is still open", async t => {
-  const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, connect } = f;
-  const { own, template } = await agentesPerson(f);
+  const f = await fixture(t, withAgents()), { request, login, claims, sessionCookie, connect } = f;
+  const { own, template } = await agentsPerson(f);
   claims.amr = ["pwd"];
   const weak = sessionCookie(await (await login()).callback());
   const status = async (check, cookie) => (await check(request, cookie)).status;
   const session = async cookie => (await request("/auth/session", { headers: { cookie } })).status;
-  assert.equal(await status(agentes, weak), 204, "without the permission, Agentes opens");
+  assert.equal(await status(agentsGate, weak), 204, "without the permission, Agentes opens");
   // Hermes's panel asks for the factor whatever the grant says right now: no race with its own permission gate.
   assert.equal(await status(hermes, weak), 403);
   // Only the canonical form of an Agentes path is accepted: the proxy would route these to Hermes too.
   for (const uri of ["/agentes/HERMES/equipo/", "/agentes/%68ermes/equipo/", "/agentes//hermes/equipo/", "/agentes/Hermes", "/api/agentes/%76%32/agents",
     "/agentes/x//../hermes/equipo/", "/agentes/x/../hermes/equipo/", "/agentes/./hermes/"])
-    assert.equal((await agentes(request, weak, uri)).status, 400, uri);
+    assert.equal((await agentsGate(request, weak, uri)).status, 400, uri);
   // Person exception only: Agentes closes, the session and the other modules stay open.
   await own("*");
-  assert.equal(await status(agentes, weak), 403);
+  assert.equal(await status(agentsGate, weak), 403);
   assert.equal(await session(weak), 200);
   assert.equal(await status(verify, weak), 204);
   // Signing in without the factor gets the notice, as for an administrator.
   assert.equal((await (await login()).callback()).headers.get("location"), "/?aviso=segundo-factor");
   // An exception [] over a granting role template removes it; the template alone grants it.
   await template("studio", "*"); await own([]);
-  assert.equal(await status(agentes, weak), 204);
+  assert.equal(await status(agentsGate, weak), 204);
   await own(null);
-  assert.equal(await status(agentes, weak), 403);
+  assert.equal(await status(agentsGate, weak), 403);
   // With the factor it passes, also once Plane is connected.
   claims.amr = ["pwd", "mfa"];
   const strong = sessionCookie(await (await login()).callback());
-  assert.equal(await status(agentes, strong), 204);
+  assert.equal(await status(agentsGate, strong), 204);
   assert.equal(await status(hermes, strong), 204);
   assert.equal((await connect(strong)).status, 303);
-  assert.equal(await status(agentes, strong), 204);
+  assert.equal(await status(agentsGate, strong), 204);
   assert.equal(await status(hermes, strong), 204);
   // A Plane-only session carries no proof of the factor.
   const plane = await planeOnly(f);
   assert.equal(await session(plane), 200);
   assert.equal(await status(verify, plane), 204);
-  assert.equal(await status(agentes, plane), 403);
+  assert.equal(await status(agentsGate, plane), 403);
   assert.equal(await status(hermes, plane), 403);
   // A guest holds nothing, whatever is left in the tables.
   await f.db.run("UPDATE identities SET is_guest=true WHERE user_id=$1", [PLANE]);
@@ -2106,12 +2106,12 @@ test("agente · administrar: Agentes asks for the second factor whatever the ses
 });
 
 test("agente · administrar: a cached assertion of Agentes does not survive the grant, with Plane connected", async t => {
-  const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, connect, db } = f;
-  const { own, template } = await agentesPerson(f);
+  const f = await fixture(t, withAgents()), { request, login, claims, sessionCookie, connect, db } = f;
+  const { own, template } = await agentsPerson(f);
   claims.amr = ["pwd"];
   const cookie = sessionCookie(await (await login()).callback());
   assert.equal((await connect(cookie)).status, 303);
-  const cached = async () => { const response = await agentes(request, cookie); return [response.status, response.headers.get("x-oiksys-identity")]; };
+  const cached = async () => { const response = await agentsGate(request, cookie); return [response.status, response.headers.get("x-oiksys-identity")]; };
   const [first, token] = await cached();
   assert.equal(first, 204);
   assert.deepEqual(await cached(), [204, token], "the second verify is a cache hit");
@@ -2131,19 +2131,19 @@ test("agente · administrar: a cached assertion of Agentes does not survive the 
 });
 
 test("agente · administrar: if asking for the permissions fails, only Agentes closes", async t => {
-  const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, hold } = f;
-  await agentesPerson(f);
+  const f = await fixture(t, withAgents()), { request, login, claims, sessionCookie, hold } = f;
+  await agentsPerson(f);
   claims.amr = ["pwd"];
   const cookie = sessionCookie(await (await login()).callback());
   // The permissions lookup runs in its own snapshot transaction: every transaction fails from here on.
   hold.txStall = () => Promise.reject(new Error("permissions down"));
   assert.equal((await request("/auth/session", { headers: { cookie } })).status, 200);
   assert.equal((await verify(request, cookie)).status, 204, "other modules stay open");
-  assert.equal((await agentes(request, cookie)).status, 503, "Agentes stays closed");
+  assert.equal((await agentsGate(request, cookie)).status, 503, "Agentes stays closed");
   // On Hermes the factor is missing anyway; without a readable grant the refusal stays generic.
   assert.deepEqual(await refusal(await hermes(request, cookie)), [403, "forbidden", "private, no-store"]);
   hold.txStall = () => null;
-  assert.equal((await agentes(request, cookie)).status, 204);
+  assert.equal((await agentsGate(request, cookie)).status, 204);
 });
 
 // Only for Hermes: the holder learns that their own factor is what is missing,
@@ -2166,20 +2166,20 @@ async function factorPage(response) {
   return html;
 }
 test("agente · administrar: without the factor, the holder sees the reason only in Hermes; everywhere else the refusal is the generic one", async t => {
-  const f = await fixture(t, withAgentes()), { request, login, claims, sessionCookie, db } = f;
-  const { own } = await agentesPerson(f);
+  const f = await fixture(t, withAgents()), { request, login, claims, sessionCookie, db } = f;
+  const { own } = await agentsPerson(f);
   claims.amr = ["pwd"];
   const weak = sessionCookie(await (await login()).callback());
   const missing = [403, "second_factor_required", "private, no-store"], generic = [403, "forbidden", "private, no-store"];
   // Without the grant: ordinary Agentes opens, Hermes keeps its generic refusal, also on a page.
-  assert.deepEqual(await refusal(await agentes(request, weak)), [204, null, "private, no-store"]);
+  assert.deepEqual(await refusal(await agentsGate(request, weak)), [204, null, "private, no-store"]);
   assert.deepEqual(await refusal(await hermes(request, weak)), generic);
   assert.deepEqual(await refusal(await navigate(request, weak, "/agentes/hermes/equipo/")), generic);
   // A path refused before the gate stays 400.
-  assert.deepEqual(await refusal(await agentes(request, weak, "/agentes//hermes/equipo/")), [400, "invalid_request", "private, no-store"]);
+  assert.deepEqual(await refusal(await agentsGate(request, weak, "/agentes//hermes/equipo/")), [400, "invalid_request", "private, no-store"]);
   await own("*");
   // The holder on ordinary Agentes: the generic refusal, on the API and on a page (the reason is shown on Hermes only).
-  for (const response of [await agentes(request, weak), await navigate(request, weak, "/agentes/"), await navigate(request, weak, "/agentes/x")])
+  for (const response of [await agentsGate(request, weak), await navigate(request, weak, "/agentes/"), await navigate(request, weak, "/agentes/x")])
     assert.deepEqual(await refusal(response), generic);
   // On Hermes: the code for a request that is not a navigation, the page for a navigation.
   assert.deepEqual(await refusal(await hermes(request, weak)), missing);
@@ -2190,7 +2190,7 @@ test("agente · administrar: without the factor, the holder sees the reason only
   // The same holder with the factor passes everywhere; the reason belongs to the weak session only.
   claims.amr = ["pwd", "mfa"];
   const strong = sessionCookie(await (await login()).callback());
-  assert.deepEqual(await refusal(await agentes(request, strong)), [204, null, "private, no-store"]);
+  assert.deepEqual(await refusal(await agentsGate(request, strong)), [204, null, "private, no-store"]);
   assert.deepEqual(await refusal(await hermes(request, strong)), [204, null, "private, no-store"]);
   assert.equal((await navigate(request, strong, "/agentes/hermes/equipo/")).status, 204);
   assert.deepEqual(await refusal(await hermes(request, weak)), missing);
@@ -2198,7 +2198,7 @@ test("agente · administrar: without the factor, the holder sees the reason only
   assert.equal((await verify(request, weak)).status, 204);
   // /me with an assertion issued before the grant: still the generic refusal (the module reads it, not the browser).
   await own(null);
-  const token = (await agentes(request, weak)).headers.get("x-oiksys-identity");
+  const token = (await agentsGate(request, weak)).headers.get("x-oiksys-identity");
   await own("*");
   const me = await request("/internal/identity/v1/me", { headers: { "x-oiksys-identity": token } });
   assert.deepEqual(await refusal(me), generic);
@@ -2206,17 +2206,17 @@ test("agente · administrar: without the factor, the holder sees the reason only
   await db.run("UPDATE identities SET is_guest=true WHERE user_id=$1", [PLANE]);
   claims.amr = ["pwd"];
   const guest = sessionCookie(await (await login()).callback());
-  assert.deepEqual(await refusal(await agentes(request, guest)), generic);
+  assert.deepEqual(await refusal(await agentsGate(request, guest)), generic);
   assert.deepEqual(await refusal(await hermes(request, guest)), generic);
   assert.deepEqual(await refusal(await navigate(request, guest, "/agentes/hermes/equipo/")), generic);
 });
 
 test("agente · administrar: a session only of Plane of the holder sees the reason in Hermes", async t => {
-  const f = await fixture(t, withAgentes()), { request } = f;
-  const { own } = await agentesPerson(f);
+  const f = await fixture(t, withAgents()), { request } = f;
+  const { own } = await agentsPerson(f);
   await own("*");
   const plane = await planeOnly(f);
-  assert.deepEqual(await refusal(await agentes(request, plane)), [403, "forbidden", "private, no-store"]);
+  assert.deepEqual(await refusal(await agentsGate(request, plane)), [403, "forbidden", "private, no-store"]);
   assert.deepEqual(await refusal(await hermes(request, plane)), [403, "second_factor_required", "private, no-store"]);
   await factorPage(await navigate(request, plane, "/agentes/hermes/equipo/"));
 });
@@ -2224,7 +2224,7 @@ test("agente · administrar: a session only of Plane of the holder sees the reas
 test("without agente · administrar, the session and the connection with Plane go on, with and without MFA", async t => {
   for (const amr of [["pwd"], ["pwd", "mfa"]]) {
     const label = amr.join("+");
-    const { request, login, map, db, claims, sessionCookie, connect } = await fixture(t, withAgentes());
+    const { request, login, map, db, claims, sessionCookie, connect } = await fixture(t, withAgents());
     await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
     await db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);
     await db.run("INSERT INTO role_assignments VALUES ($1, 'studio', $2, $3)", [PLANE, OWNER, Date.now()]);
@@ -2244,7 +2244,7 @@ test("without agente · administrar, the session and the connection with Plane g
     assert.equal(body.plane_connected, false, label);
     assert.equal(body.plane_connectable, true, label + ": «Conectar Plane» is offered");
     assert.equal((await verify(request, cookie)).status, 204, label);
-    assert.equal((await agentes(request, cookie)).status, 204, label + ": Agentes, without «administrar»");
+    assert.equal((await agentsGate(request, cookie)).status, 204, label + ": Agentes, without «administrar»");
     assert.equal((await connect(cookie)).status, 303, label + ": connecting Plane");
     const after = await request("/auth/session", { headers: { cookie } });
     assert.equal(after.status, 200, label);

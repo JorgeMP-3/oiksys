@@ -28,10 +28,10 @@ test("each page under /next/: one h1, levels with no jumps, one main, a language
   for (const [address, html] of pages) {
     assert.match(html, /<html[^>]*\slang="es"/, address);
     const levels = [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => [Number(m[1]), text(m[2])]);
-    assert.equal(levels.filter(([level]) => level === 1).length, 1, `${address}: un h1`);
+    assert.equal(levels.filter(([level]) => level === 1).length, 1, `${address}: one h1`);
     assert.equal(levels[0][0], 1, `${address}: the first heading is the h1`);
-    levels.reduce((before, [level, name]) => { assert.ok(level <= before + 1, `${address}: de h${before} a h${level} en «${name}»`); return level; }, 0);
-    assert.equal(html.split(/<main\b/).length - 1, 1, `${address}: un main`);
+    levels.reduce((before, [level, name]) => { assert.ok(level <= before + 1, `${address}: from h${before} to h${level} in «${name}»`); return level; }, 0);
+    assert.equal(html.split(/<main\b/).length - 1, 1, `${address}: one main`);
     // A heading's name is its title: links go beside it, never inside it next to other text (Inicio's blocks). A
     // heading that is one link as a whole (the title of an item) is that link's name.
     for (const [heading] of html.matchAll(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1>/g))
@@ -121,16 +121,16 @@ test("the sheet of an application says that it is a sheet: its name alone is als
 
 test("what the scripts paint: tables with a name in a box that is a group, Plan del mes with no jump from h1 to h3 and a single notice when the read of the notices fails", async () => {
   const source = async (name) => readFile(new URL(`../public/_frame/v1/${name}`, import.meta.url), "utf8");
-  const [inicio, profile, report, plan] = await Promise.all(["inicio.js", "profile.js", "report.js", "plan.js"].map(source));
+  const [homeScript, profile, report, plan] = await Promise.all(["inicio.js", "profile.js", "report.js", "plan.js"].map(source));
   // Inicio's clients table has its own name: its heading also holds the period and two links.
   // The box is tableBox of dom.js: a group with the table's name, a keyboard stop while it can scroll.
-  assert.match(inicio, /tableBox\(\{ "aria-label": t\.tableName \},\s*phoneRows\(el\("table", \{ class: "ok-table", "aria-label": t\.tableName \}/);
+  assert.match(homeScript, /tableBox\(\{ "aria-label": t\.tableName \},\s*phoneRows\(el\("table", \{ class: "ok-table", "aria-label": t\.tableName \}/);
   assert.match(await source("dom.js"), /el\("div", \{ class: "ok-table-wrap", role: "group", \.\.\.attrs \}, table\)/);
-  assert.doesNotMatch(inicio, /"aria-labelledby": "ok-s-clients"/);
+  assert.doesNotMatch(homeScript, /"aria-labelledby": "ok-s-clients"/);
   assert.match(profile, /tableBox\(\{ "aria-labelledby": "ok-permissions-caption" \}, phoneRows\(el\("table", \{ class: "ok-table", "aria-labelledby": "ok-permissions-caption" \}/);
   assert.match(profile, /el\("caption", \{ id: "ok-permissions-caption", text: p\.tableTitle \}/);
   assert.ok(report.includes('el("div", { class: "ok-table-wrap", tabindex: "0", role: "group", "aria-label": caption },\n    el("table", { class: "ok-table is-dense" }, el("caption"'));
-  for (const script of [inicio, profile, report]) assert.doesNotMatch(script, /ok-table-wrap[^)]*role: "region"/);
+  for (const script of [homeScript, profile, report]) assert.doesNotMatch(script, /ok-table-wrap[^)]*role: "region"/);
   // Herramientas: the page has no heading between its title and the list of tools, so a tool's name is a second
   // level, like «Crea la tuya» under it: a third level there would skip one.
   const tools = await source("tools.js");
@@ -143,11 +143,11 @@ test("what the scripts paint: tables with a name in a box that is a group, Plan 
   assert.doesNotMatch(plan, /el\("h[4-6]"|el\("h3", \{ class: "ok-h2"/);
   // One reading feeds the whole strip of notices: when it fails, one line takes the place of the strip, so there is
   // one live region and never one per notice. The line can still be told not to announce itself (`said`).
-  const notices = inicio.slice(inicio.indexOf("export function mountNotices("), inicio.indexOf("export function mountQuick("));
+  const notices = homeScript.slice(homeScript.indexOf("export function mountNotices("), homeScript.indexOf("export function mountQuick("));
   assert.match(notices, /if \(need\) return host\.replaceChildren\(planeLinkLine\(need\)\);/);
   assert.match(notices, /if \(block\.kind === "down"\) return host\.replaceChildren\(retryLine\(n\.down, load\)\);/);
   assert.equal(notices.match(/planeLinkLine\(|retryLine\(/g).length, 2);
   assert.doesNotMatch(notices, /role: "(status|alert)"|aria-live/);
   assert.match(await source("plane-link.js"), /export function planeLinkLine\(need, said = true\)[\s\S]*?role: said \? "status" : null/);
-  assert.match(inicio, /role: said \? "status" : null/);
+  assert.match(homeScript, /role: said \? "status" : null/);
 });

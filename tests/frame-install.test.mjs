@@ -9,7 +9,7 @@ import { bff, ANA } from "../test-support/herramientas.mjs";
 
 const LINK = '<link rel="manifest" href="/manifest.webmanifest">';
 
-test("cada documento del marco enlaza el manifest de la aplicación, una vez, y el BFF lo sirve", async (t) => {
+test("every document of the frame links the manifest of the application, once, and the BFF serves it", async (t) => {
   const on = await bff(t, { construir: true });
   const root = join(on.dist, "next"), documents = [];
   for (const entry of await readdir(root, { withFileTypes: true, recursive: true }))
