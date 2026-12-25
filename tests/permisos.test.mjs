@@ -433,6 +433,51 @@ test('agent service routes isolate scopes and check active subjects', async t =>
   assert.equal(Object.hasOwn(snap.permisos, 'agente'), false);
 });
 
+test("directory grants use active client IDs and agree across the panel, tools and connector", async t => {
+  const { db, store, put } = await setup(t);
+  const registry = new ClientRegistry(db), create = name => registry.create(OWNER, { name }, async () => true);
+  const a = await registry.create(OWNER, { name: "First", plane_project_id: C1 }, async () => true);
+  const b = await create("Second"), retired = await create("Former");
+  await registry.update(OWNER, retired.id, { version: retired.version, state: "archived" }, async () => true);
+  const { get, tokens } = await service(t, store);
+  const { myPermissions } = await import("../src/my-permissions.mjs");
+  const directory = { app: "clientes", action: "leer" };
+  const role = { ...directory, kind: "rol", role: "paid", clients: [a.id] };
+  const override = { ...directory, kind: "persona", user_id: OTHER, clients: [b.id] };
+  const panel = (await store.read(owner)).body;
+  assert.deepEqual(panel.apps.find(app => app.id === "clientes"), { id: "clientes", label: "Clientes", por_cliente: true });
+  assert.deepEqual(panel.app_actions.clientes, ["leer"]);
+  for (const change of [{ clients: [C1] }, { action: "editar" }, { action: "borrar" }])
+    assert.equal((await put(owner, 0, [{ ...role, ...change }])).status, 400);
+  assert.equal((await put(owner, 0, [role, override])).status, 200);
+  const api = (path, token = tokens.mcp) => get("/internal/permisos/v1/" + path, token);
+  const query = persona => new URLSearchParams({ persona, app: "clientes", accion: "leer" });
+  for (const [id, granted] of [[PAID, a.id], [OTHER, b.id], [GUEST, null]]) {
+    const expected = granted ? [granted] : [];
+    const result = await api("clientes?" + query(id));
+    assert.equal(result.status, 200);
+    assert.deepEqual((await result.json()).clientes, expected);
+    if (granted) {
+      const tools = await myPermissions(store, id);
+      assert.deepEqual(tools.apps.find(app => app.id === "clientes").actions.leer.clients, expected);
+    }
+    for (const client of [a, b]) {
+      const check = await api("comprobar?" + query(id) + "&cliente=" + client.id);
+      assert.equal(check.status, 200);
+      assert.equal((await check.json()).permitido, client.id === granted);
+    }
+  }
+  assert.equal((await api("clientes?" + query(PAID), tokens.anuncios)).status, 403);
+  assert.equal((await api("comprobar?" + query(PAID) + "&cliente=" + C1)).status, 400);
+  assert.equal((await api("comprobar?persona=" + PAID + "&app=clientes&accion=editar")).status, 400);
+  assert.equal((await put(owner, 2, [{ ...role, clients: "*" }])).status, 200);
+  for (const id of [C1, retired.id, "cl_00000000000000000000000000"])
+    assert.equal((await store.check(PAID, "clientes", "leer", id)).permitido, false);
+  assert.deepEqual((await store.clients(PAID, "clientes", "leer")).clientes, [a.id, b.id].sort());
+  assert.equal((await put(owner, 3, [{ ...override, user_id: PAID, clients: [] }])).status, 200);
+  assert.equal((await store.check(PAID, "clientes", "leer", a.id)).permitido, false);
+});
+
 test("with Plane, two people see exactly their own client in the portal and through the connector", async t => {
   const { db, store } = await setup(t);
   const registry = new ClientRegistry(db);

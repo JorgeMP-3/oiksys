@@ -1,4 +1,5 @@
 import { forgetPerson } from "./views.mjs";
+import { SERVICES } from "./installation.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { IdentityMap } from "./auth-oidc/identity-map.mjs";
@@ -59,8 +60,10 @@ export class Invitations {
     check(typeof nombre === "string" && nombre.trim().length > 0 && nombre.trim().length <= 150
       && !/[\x00-\x1f]/.test(nombre), 400, "invalid_invitation", "nombre");
     check(typeof correo === "string" && correo.length <= 254 && EMAIL.test(correo), 400, "invalid_invitation", "correo");
-    check(this.roles.matrix.roles.some(r => r.id === role && role !== "client"), 400, "invalid_invitation", "role");
+    const guest = role === "client";
+    check(this.roles.matrix.roles.some(r => r.id === role) && (!guest || !SERVICES.plane), 400, "invalid_invitation", "role");
     const planeRequested = Object.hasOwn(body, "plane");
+    check(!planeRequested || SERVICES.plane, 409, "plane_unavailable");
     // Only Equipo can read the actor's eligible candidates. Keep UUID assignment closed until the BFF can verify it.
     check(!planeRequested || (body.plane && typeof body.plane === "object" && !Array.isArray(body.plane)
       && Object.keys(body.plane).length === 0), 409, "plane_unavailable");
@@ -72,15 +75,19 @@ export class Invitations {
         WHERE lower(v.email)=lower($1) AND v.state<>'cancelled' AND (v.state<>'rejected' OR u.status='active')
         UNION ALL SELECT 1 FROM oiksys_identities WHERE lower(email)=lower($1) LIMIT 1`, [correo])).length, 409, "email_taken");
       await tx.run("INSERT INTO oiksys_users (id, plane_user_id, status, created) VALUES ($1,NULL,'active',$2)", [userId, now]);
-      await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,false)", [userId, nombre.trim()]);
-      // The membership seed imports unclassified legacy rows. Once imported, new invitations classify themselves.
-      if ((await tx.query("SELECT 1 FROM local_membership_seed UNION ALL SELECT 1 FROM local_membership_mode WHERE mode='1'")).length) {
-        await tx.run("INSERT INTO local_membership (user_id,member_type) VALUES ($1,'team')", [userId]);
-        await tx.run("INSERT INTO local_membership_audit (actor_id,user_id,new_type,changed_at) VALUES ($1,$2,'team',$3)",
-          [actor.id, userId, now]);
+      await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,$3)", [userId, nombre.trim(), guest]);
+      // Local guest access starts in this transaction, before the invitation can be delivered.
+      if (!SERVICES.plane) check(await this.roles.membership?.current(tx) === "1", 503, "membership_unavailable");
+      if (!SERVICES.plane || (await tx.query("SELECT 1 FROM local_membership_seed UNION ALL SELECT 1 FROM local_membership_mode WHERE mode='1'")).length) {
+        const type = guest ? "client" : "team";
+        await tx.run("INSERT INTO local_membership (user_id,member_type) VALUES ($1,$2)", [userId, type]);
+        await tx.run("INSERT INTO local_membership_audit (actor_id,user_id,new_type,changed_at) VALUES ($1,$2,$3,$4)",
+          [actor.id, userId, type, now]);
       }
-      await tx.run("INSERT INTO role_assignments (user_id,role,confirmed_by,updated_at) VALUES ($1,$2,$3,$4)", [userId, role, actor.id, now]);
-      await tx.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,NULL,$3,$4)", [actor.id, userId, role, now]);
+      if (!guest) {
+        await tx.run("INSERT INTO role_assignments (user_id,role,confirmed_by,updated_at) VALUES ($1,$2,$3,$4)", [userId, role, actor.id, now]);
+        await tx.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,NULL,$3,$4)", [actor.id, userId, role, now]);
+      }
       await tx.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,plane_requested)
         VALUES ($1,$2,$3,$4,$5,$6,'pending',$1,$7,$7,$7,$8)`, [id, userId, nombre.trim(), correo, role, actor.id, now, planeRequested]);
       await this.audit(tx, actor.id, id, "created");

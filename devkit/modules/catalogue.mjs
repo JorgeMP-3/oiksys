@@ -11,6 +11,7 @@ export const BUILT_INS = [
   { id: "mcp", label: "Agentes (MCP)" },
   { id: "reception", actionOwner: true, label: "Recepción" },
   { id: "agente", actionOwner: true, path: "agentes", label: "Agentes", actions: ["usar", "contexto", "crear", "administrar"] },
+  { id: "clientes", label: "Clientes", perClient: true, actions: ["leer"] },
 ];
 
 export const ACTIONS = ["leer", "editar", "borrar"];

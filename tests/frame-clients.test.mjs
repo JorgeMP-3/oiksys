@@ -277,6 +277,19 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.equal(page.find((node) => node.textContent === T.noAnswer && node.tagName === "SPAN")[0].getAttribute("class"), "ok-meta");
   });
 
+  await t.test("a directory-only client opens its reference without asking any application", async () => {
+    const direct = mine({ id: "cl_norte", name: "Norte", plane_project_id: null, directory_only: true });
+    const list = await opened();
+    await list.answer(MINE, 200, direct);
+    assert.deepEqual(list.urls(), [MINE]);
+    assert.deepEqual(list.links(), [["/next/clientes/?cliente=cl_norte", "Norte"]]);
+    const client = await opened("?cliente=cl_norte");
+    await client.answer(MINE, 200, direct);
+    assert.deepEqual(client.urls(), [MINE]);
+    assert.equal(client.h1(), "Norte");
+    assert.equal(client.body.textContent, ES.local.reference + "cl_norte");
+  });
+
   await t.test("the list: Anuncios denies, or does not answer", async () => {
     const denied = await opened();
     await denied.answer(MINE, 200, MY);

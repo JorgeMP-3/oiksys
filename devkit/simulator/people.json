@@ -27,6 +27,14 @@
       "permissions": {}
     },
     {
+      "alias": "ines",
+      "id": "00000000-0000-4000-8000-00000000a005",
+      "member_type": "team",
+      "role": null,
+      "clients": [],
+      "permissions": { "clientes": { "leer": ["sur"] } }
+    },
+    {
       "alias": "invitado",
       "id": "00000000-0000-4000-8000-00000000a004",
       "member_type": "client",

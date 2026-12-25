@@ -157,7 +157,11 @@ async function accounts(section, me, notice = "", pending = false) {
   // is uncertain, the new table comes out with no actions until a check asked for by hand.
   const lock = () => section.querySelectorAll("button, select").forEach(node => { node.disabled = true; });
   const reload = result => { window.dispatchEvent(new Event("equipo:bajas-cambiadas")); return accounts(section, me, result.message, !result.settled); };
-  if (!local || localSession?.capabilities?.invitations) await invitations(section, me, options, pending, lock, reload, () => mine === generation);
+  if (!local || localSession?.capabilities?.invitations) {
+    // The guest role is available only at invitation time, never as a role assigned to a team member.
+    const guest = local && matrix.body.roles.find(role => role?.id === "client" && typeof role.label === "string");
+    await invitations(section, me, guest ? [...options, guest] : options, pending, lock, reload, () => mine === generation);
+  }
   if (mine !== generation) return;
   for (const row of rows) {
     const tr = el("tr"); tr.dataset.status = row.status;
@@ -564,7 +568,7 @@ async function access(section, me, notice = "", pending = false) {
 // clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
 // uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: "Todos los clientes", some: "Algunos clientes" };
-const APP_NOTE = { mcp: "Lo que su agente puede hacer por el MCP, además de lo que dé cada aplicación. Sin esto, su agente no hace nada." };
+const APP_NOTE = { mcp: ES.connectorPermission, clientes: local ? null : ES.directoryPermission };
 let permisosGeneration = 0;
 const permisosView = { mode: "rol", role: null, person: null, agent: null };
 async function permisos(section, me, session, notice = "", pending = false) {
@@ -590,7 +594,8 @@ async function permisos(section, me, session, notice = "", pending = false) {
   try { if (registry.status !== 200) throw new Error(); projects = parseRegistryClients(registry.body); }
   catch { status.textContent = "El registro de clientes no está disponible ahora. Vuelve a cargar para editar permisos."; return; }
   if (local) {
-    const installed = new Set(main.dataset.apps.split(" "));
+    // Built-in entries come from the page. The live catalogue also includes applications without a menu or grants.
+    const installed = new Set([...main.dataset.apps.split(" "), ...Object.keys(result.body.action_labels ?? {})]);
     // Keep an existing exception or template editable, even when its module has since been removed.
     const configured = id => [read.templates, read.exceptions, read.agent_grants].some(tree =>
       Object.values(tree).some(row => Object.hasOwn(row, id)));
