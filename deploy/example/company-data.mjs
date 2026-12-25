@@ -4,11 +4,13 @@
 // writes here. The files of the build do not change. What a real server needs for this: docs/contracts/oiksys-company-v1.md.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { clientText, originalCopy } from "../../public/_frame/v1/client-words.js";
 import { changedParts, coloursOf, isLong, LOGO, problemOf, tidy } from "../../public/_frame/v1/company-model.js";
 import PAGES from "../../public/_frame/v1/pages.js";
 import { writeFrame } from "../../src/frame-person.mjs";
+import { installationFile } from "../../src/installation.mjs";
 import { demoOrigin } from "../demo.mjs";
 import { presentWork, workPage } from "../work-routes.mjs";
 
@@ -45,6 +47,13 @@ export function cleanPng(bytes) {
   return { png: Buffer.concat(kept), width: head.width, height: head.height };
 }
 
+/** What the installation already brings: its logo, an SVG with the size it says, and the colour its own theme gives to what is pressed. */
+function firstLogo(src) {
+  const [, width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(readFileSync(installationFile("public" + src), "utf8")) ?? [null, 160, 40];
+  return { id: "first", src, width: Number(width), height: Number(height), on: "light" };
+}
+const firstColour = () => /--ok-accent:\s*(#[0-9a-f]{6})\b/i.exec(readFileSync(installationFile("theme.css"), "utf8"))?.[1].toLowerCase() ?? null;
+
 /**
  * @template Person
  * @param {{ kind: "agency" | "workshop" | "clinic", site: object, matrix: object, server: object, base: string, transport: object, accounts: Record<string, Person>,
@@ -52,7 +61,7 @@ export function cleanPng(bytes) {
  */
 export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure, links = html => html }) {
   const own = site.installation, roles = matrix.roles.filter(({ id }) => id !== "client" && accounts[id]), logos = new Map(), drafts = new Map(), scope = new AsyncLocalStorage(), tokens = new Map();
-  const FIRST = Object.freeze({ name: own.name, logo: own.logo ? { id: "first", src: own.logo, width: 196, height: 40, on: "light" } : null, colour: null, noun: own.clientNoun ?? null,
+  const FIRST = Object.freeze({ name: own.name, logo: own.logo ? firstLogo(own.logo) : null, colour: own.theme === "company" ? firstColour() : null, noun: own.clientNoun ?? null,
     roles: Object.fromEntries(roles.map(({ id, label, menu }) => [id, { label, menu: menu ?? null }])), off: [] });
   let revision, versions;
   const restart = () => { revision = 1; versions = [{ id: 1, company: FIRST, at: null, by: null, parts: [] }]; drafts.clear(); };
@@ -70,11 +79,13 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   const brand = ({ name, logo }) => (!logo || logo.id === "first" ? `<span class="ok-brand-company">${esc(name)}</span>`
     : `<span class="ok-brand-company has-logo${isLong(logo) ? " is-long" : ""}" data-on="${logo.on}"><img src="${esc(logo.src)}" width="${logo.width}" height="${logo.height}" alt="${isLong(logo) ? esc(name) : ""}">${isLong(logo) ? "" : `<span>${esc(name)}</span>`}</span>`);
   function dress(html) {
-    const company = now(), { name, logo } = company;
+    const company = now(), { name, logo } = company, chosen = company.colour !== FIRST.colour;
     let out = (company.noun !== FIRST.noun ? words(html) : html).replaceAll(esc(own.name), () => esc(name));
     out = out.replace(/<span class="ok-brand-company">[^<]*<\/span>/g, () => brand(company));
     if (logo?.id !== "first") out = out.replace(/<svg class="ok-company-logo"[\s\S]*?<\/svg>/, () => (logo ? `<img class="ok-company-logo" data-on="${logo.on}" src="${esc(logo.src)}" alt="${esc(name)}">` : `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>`));
-    return out.replace("</head>", () => `<link rel="stylesheet" href="/_frame/v1/company-brand.css">\n${company.colour ? `<link rel="stylesheet" href="${COLOURS}?c=${company.colour.slice(1)}">\n` : ""}</head>`);
+    // The theme an installation brings is whole, grounds included: with another colour, what is under it is the look of OikSys.
+    if (chosen) out = out.replace('data-ok-theme-default="company"', 'data-ok-theme-default="oiksys"');
+    return out.replace("</head>", () => `<link rel="stylesheet" href="/_frame/v1/company-brand.css">\n${chosen && company.colour ? `<link rel="stylesheet" href="${COLOURS}?c=${company.colour.slice(1)}">\n` : ""}</head>`);
   }
   /** The menu of a person: the entries of their role, among those they may open, without the applications that are off. */
   function dressPage(page) {
@@ -149,7 +160,9 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const list = (value, among) => (Array.isArray(value) ? [...new Set(value)].filter((id) => among.has(id)) : null);
     const company = { name: tidy(sent.name), logo: logoOf(sent.logo), colour: sent.colour == null ? null : String(sent.colour).toLowerCase(),
       noun: sent.noun == null ? null : { singular: tidy(sent.noun.singular), plural: tidy(sent.noun.plural), gender: sent.noun.gender },
-      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known); return [id, { label: tidy(one.label), menu: menu && !menu.includes("home") ? ["home", ...menu] : menu }]; })),
+      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known), before = versions[0].company.roles[id].menu;
+        // A menu nobody has touched stays as the installation wrote it.
+        return [id, { label: tidy(one.label), menu: JSON.stringify(one.menu) === JSON.stringify(before) ? before : menu && ["home", ...menu.filter((entry) => entry !== "home")] }]; })),
       off: list(sent.off, applications) ?? [] };
     const problem = problemOf(company);
     if (problem && strict) throw refused(422, "company_invalid", problem);

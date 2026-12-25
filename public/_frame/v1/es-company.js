@@ -16,7 +16,7 @@ export default {
   problems: { conflict: (who) => `${who || "Alguien"} ha guardado otros cambios antes. Los tuyos siguen aquí: revísalos y vuelve a guardar.`, kept: "Sí se había guardado.", lost: "No se llegó a guardar.", check: "Comprobar" },
 
   name: { label: "Nombre", missing: "Escribe el nombre de la empresa.", long: "Como mucho, 60 letras.", invalid: "Tiene que empezar por una letra o un número, y sin < > { } ni comillas dobles." },
-  logo: { label: "Logotipo", none: "Sin logotipo", add: "Subir un logotipo", change: "Cambiar", remove: "Quitar", reading: "Preparando la imagen…", light: "Sobre claro", dark: "Sobre oscuro", drop: "PNG, JPG, SVG o WebP. También puedes soltarlo aquí.",
+  logo: { label: "Logotipo", none: "Sin logotipo", add: "Subir un logotipo", change: "Cambiar", remove: "Quitar", reading: "Preparando la imagen…", light: "Sobre claro", dark: "Sobre oscuro", drop: "PNG, JPG, SVG o WebP.",
     problems: { type: "No se ha podido abrir como imagen. Prueba con un PNG o un JPG.", empty: "La imagen está vacía o es de un solo color.", heavy: "No se ha podido dejar en un tamaño razonable. Prueba con otra más sencilla." },
     on: { light: "En oscuro lleva un fondo blanco: sus colores no se verían.", dark: "En claro lleva un fondo negro: sus colores no se verían.", any: "" } },
   colour: { label: "Color", own: "El de OikSys", ours: "El de la empresa", pick: "Elegir un color", hex: "Código del color", logo: "Del logotipo", reach: "Va en el botón principal, en los enlaces y en donde estás. El logotipo de OikSys sigue igual.",

@@ -23,7 +23,7 @@ const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function mountCompany(place, { company, needs }) {
   // What is only of this screen: a word being corrected by hand, and the logo that is being read.
-  const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: OWN, hex: null }, seen = { role: null, shown: null, looking: false, top: 0 }, look = createLook();
+  const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: null, hex: null }, seen = { role: null, shown: null, looking: false, top: 0 }, look = createLook();
   const draft = () => company.state().draft, word = (text, noun = draft().noun) => clientText(text, noun);
   const nameOf = (entry) => (entry.id.startsWith("tool:") ? entry.label : word(entry.label));
   const peopleOf = (id) => company.state().server.people.filter((person) => person.role === id);
@@ -65,7 +65,7 @@ export function mountCompany(place, { company, needs }) {
     return html`<fieldset class="ok-part">
       <legend>${T.colour.label}</legend>
       <label class="ok-pick"><input type="radio" name="colour" .checked=${!now} @change=${() => { ui.hex = null; company.change({ colour: null }); }}><span>${T.colour.own}</span></label>
-      <label class="ok-pick"><input type="radio" name="colour" .checked=${Boolean(now)} @change=${() => choose(ui.colours[0] ?? ui.ours)}><span>${T.colour.ours}</span></label>
+      <label class="ok-pick"><input type="radio" name="colour" .checked=${Boolean(now)} @change=${() => choose(ui.colours[0] ?? ui.ours ?? company.state().server.company.colour ?? OWN)}><span>${T.colour.ours}</span></label>
       ${!now ? nothing : html`<div class="ok-colours">
           <input type="color" aria-label=${T.colour.pick} .value=${now} @input=${(event) => choose(event.target.value)}>
           <input type="text" class="ok-hex" aria-label=${T.colour.hex} maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" .value=${ui.hex ?? now} aria-invalid=${bad ? "true" : nothing} @input=${(event) => write(event.target.value)}>
