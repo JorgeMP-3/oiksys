@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { LEVELS, GROUPS, levelOf, permitChange, reasons, roleScopes, seen, thingOf, valueOf } from "./admin-model.js";
-import { problemText, wayOut } from "./work-actions.js";
+import { problemText, simulated, wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf } from "./admin-more.js";
@@ -118,7 +118,7 @@ export function mountAdmin(place, { admin, data }) {
   function person(one) {
     const may = admin.may(one), wants = admin.asks(one), role = () => admin.ask("role", { person: one, role: one.proposed ?? one.role ?? "" }), go = (action, more = {}) => () => admin.ask(action, { person: one, ...more }), item = (id, action, more) => ({ id, label: A.menu[id], run: go(action ?? id, more) });
     const items = [may.role && wants !== "role" && { id: "role", label: A.menu.role, run: role }, may.resend && wants !== null && item("resend"), may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
-      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), may.off && { ...item("until"), needs: "until" }, one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
+      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), simulated("until") && may.off && { ...item("until"), needs: "until" }, one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
     const give = (variant) => (may.permit ? button({ label: p.give, variant, click: () => admin.pick(null, { target: one, give: true }) }) : nothing);
     // The main button is what this person lacks; when nothing is missing, it is giving a permission.
     const [firstAction, second] = wants === "role" && may.role ? [button({ label: A.asks.role, variant: "primary", click: role }), give()] : wants === "unknown" ? [button({ label: A.menu.type2, variant: "primary", click: go("type", { type: null }) }), nothing] : one.status === "failed" ? [may.retry ? button({ label: A.menu.retry, variant: "primary", click: go("retry") }) : nothing, give()]
@@ -187,7 +187,7 @@ export function mountAdmin(place, { admin, data }) {
     const own = state().form;
     if (!own) return nothing;
     const { yes, grave } = wordsOf(own);
-    if (own.action === "until") return html`<p class="ok-fill-note"><b>${label(true, T.needs.title)}.</b></p><div class="ok-ask-end">${button({ label: T.close, click: shut })}</div>`;
+    if (own.action === "until") return html`<p class="ok-fill-note"><b>${label("until", T.needs.title)}.</b></p><div class="ok-ask-end">${button({ label: T.close, click: shut })}</div>`;
     return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); admin.save(); }}>${BODIES[own.action]?.(own) ?? nothing}
       ${own.problem ? trouble(own.problem) : nothing}
       ${askEnd(shut, html`<button class="ok-btn ${grave ? "is-grave" : "is-primary"}" type="submit" ?disabled=${own.saving || own.problem?.kind === "unknown"}>${yes}</button>`)}</form>`;

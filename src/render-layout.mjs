@@ -85,7 +85,7 @@ ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${heading}</h1>` : `<p class=
  * @param {object} o
  * @param {string} o.current  the entry of the menu it belongs to
  * @param {string} o.title  the name of the page: the only text of its band
- * @param {{ id: string, label: string, href: string }[]} [o.views]  the second band, only where there are views
+ * @param {{ id: string, label: string, href: string, hidden?: boolean }[]} [o.views]  the second band, only where there are views; `hidden` until the page says that this company has it
  * @param {{ id: string, label: string, icon?: string }} [o.action]  the main action; hidden until the page says this person has it
  * @param {boolean} [o.fresh]  false on a page that has not changed yet: the band says so
  * @param {string} o.main  the content, already escaped; of a page that has not changed, its whole <main>
@@ -98,7 +98,7 @@ export function workDocument({ site, lockup, current, title, script, styles, mai
 ${rail}
 <div class="ok-page">
 ${top}
-${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}">${views.map(({ id, label, href }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
+${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}"${views.filter((view) => !view.hidden).length < 2 ? " hidden" : ""}>${views.map(({ id, label, href, hidden }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${hidden ? " hidden" : ""}${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
 ${fresh ? `<main class="ok-stage" id="ok-main" tabindex="-1">
 ${main}
 </main>` : `<div class="ok-stage is-old"><aside class="ok-old-note" aria-label="${esc(t.notice)}">${esc(t.unchanged)}</aside>

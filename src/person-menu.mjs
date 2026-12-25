@@ -20,7 +20,7 @@ export async function preferences(tools, order, ms = 1000) {
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, company = false, tools, order }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map();
@@ -57,7 +57,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
   pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
   if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
-  if (user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
+  if (company && user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
   for (const tool of tools) {

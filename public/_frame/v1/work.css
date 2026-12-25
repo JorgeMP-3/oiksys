@@ -55,6 +55,7 @@
 
 .ok-views { position: sticky; z-index: 11; top: var(--ok-head); display: flex; gap: 1.5rem; height: var(--ok-views-h); padding: 0 var(--ok-gutter); overflow-x: auto; border-bottom: 1px solid var(--ok-line); background: var(--ok-surface); scrollbar-width: none; }
 .ok-views a { position: relative; display: flex; justify-content: center; margin: 0 -0.625rem; padding: 0 0.625rem; flex-shrink: 0; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
+:is(.ok-views, .ok-views a)[hidden] { display: none; }
 .ok-views a:hover { color: var(--ok-fg); }
 .ok-views a[aria-current] { color: var(--ok-fg); }
 .ok-views a[aria-current]::after { content: ""; position: absolute; inset: auto 0.625rem 0; height: 2px; background: var(--ok-accent); }
@@ -284,7 +285,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 @media (min-width: 45rem) and (max-width: 59.99rem) {
   /* On a tablet the page scrolls with the list: what opens stays in sight beside it, with its own scroll. */
-  .ok-work:not(:has(.ok-views)) { --ok-views-h: 0px; }
+  .ok-work:not(:has(.ok-views:not([hidden]))) { --ok-views-h: 0px; }
   .ok-split[data-side] > .ok-panel { position: sticky; top: calc(var(--ok-head) + var(--ok-views-h)); align-self: start; height: calc(100dvh - var(--ok-head) - var(--ok-views-h) - var(--ok-bar-h)); overflow-y: auto; }
 }
 @media (min-width: 60rem) {

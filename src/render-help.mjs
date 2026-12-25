@@ -34,14 +34,14 @@ export const newsAttribute = (items, apps) => `data-ok-news-list="${esc(JSON.str
  */
 export function helpPage({ site, lockup, guides = null, news = { items: [] }, apps = [] }) {
   const items = news.example ? [] : news.items;
-  // Without Incidencias, telling a problem is something OikSys does not do yet: the proposal shows it, and says so.
   const sheets = apps.filter(app => PAGES["app-" + app.id]).map(app => ({
     id: "app-" + app.id, group: "aplicaciones", title: app.name, about: app.tagline.replace(/\.$/, ""), steps: app.steps, href: PAGES["app-" + app.id],
   }));
   const about = { guides: guides ? [...guidesOf(guides), ...written(), ...sheets] : [], tools: guides ? { ...guides.tools, aplicaciones: F.apps.title } : {}, projects: site.issueProjects ?? {}, issues: site.issuesEnabled === true,
     keys: SERVICES.plane, connections: Boolean(guides), phone: guides ? PAGES["guia-movil"] : null, team: INSTALLATION.name };
+  // Without Incidencias, telling a problem is something OikSys does not do yet: help.js shows it only where it is simulated.
   const views = [["guides", "?"], ["problems", "?ver=problemas"], ...(items.length ? [["news", "?ver=novedades"]] : [])];
   return workDocument({ site, lockup, current: "help", title: H.title, script: "/_frame/v1/help.js", styles: ["/_frame/v1/help.css"],
-    views: views.map(([id, href]) => ({ id, label: H.views[id], href })), action: { id: "tell", label: H.tell },
+    views: views.map(([id, href]) => ({ id, label: H.views[id], href, hidden: id === "problems" && !about.issues })), action: { id: "tell", label: H.tell },
     main: `<div class="ok-app-root" data-ok-help="${esc(JSON.stringify(about))}" ${newsAttribute(items, apps)}></div>\n${newsBodies(items)}` });
 }

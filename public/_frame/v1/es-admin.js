@@ -93,7 +93,7 @@ export default catalogue({
 
   // ── Ajustes ──
   settings: {
-    company: ["Tu empresa", "Su nombre, su marca, sus palabras, sus puestos y sus aplicaciones."], companyNeeds: "La página se está haciendo aparte. Cuando esté, se abre desde aquí.",
+    company: ["Tu empresa", "Su nombre, su marca, sus palabras, sus puestos y sus aplicaciones."],
     admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Quien es titular del portal administra siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
     guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Lectura de Jev", "Qué mira Jev cada mañana y cada tarde, y cuánto lleva gastado."],
     tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos."], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace."],

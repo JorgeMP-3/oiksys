@@ -69,7 +69,8 @@ test("nobody changes their own permissions unless they own the portal", () => {
 
 test("the settings of a company are the ones it has", () => {
   const config = { settings: [{ key: "administran.roles", type: "roles", value: ["admin"] }] };
-  assert.deepEqual(topicsOf({ config, tokens: false, local: true, agents: false }).map((one) => one.id), ["company", "admins"]);
+  assert.deepEqual(topicsOf({ config, tokens: false, local: true, agents: false }).map((one) => one.id), ["admins"], "a page that this server does not have is not named");
+  assert.deepEqual(topicsOf({ config, tokens: false, local: true, agents: false, company: "/next/empresa/" })[0], { id: "company", settings: [], href: "/next/empresa/" });
   assert.deepEqual(settingChanges(config.settings, { "administran.roles": ["admin"] }), {});
 });
 

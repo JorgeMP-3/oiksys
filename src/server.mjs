@@ -57,6 +57,7 @@ import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
 import { consentHandoffAssertion } from "./mcp-consent-handoff.mjs";
 import { createConsentBindingService } from "./mcp-consent-service.mjs";
+import PAGES from "../public/_frame/v1/pages.js";
 import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectorioService } from "./directorio.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
@@ -729,10 +730,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const webAccess = VISTA_HOST && roles.canSee(user, "webs", levels) && await webs.store.allowed("read", user).catch(() => false);
     const own = await preferences(
       () => herramientas ? usableTools(user, { tokens: {} }, true) : [],
-      () => useViews && SERVICES.plane ? views.menuOrder(user) : undefined);
+      () => useViews ? views.menuOrder(user) : undefined);
     return personMenu({ matrix: config.matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.eventos, gallery: Boolean(herramientas), ...own });
+      events: config.eventos, gallery: Boolean(herramientas), company: config.company === true, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.buscador,
@@ -1819,6 +1820,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (portalPage) {
         if ((clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
           return await errorPage(req, res, 403);
+        // «Tu empresa» needs a server that keeps what a company changes (oiksys-company.v1). This one does not yet.
+        if (config.company !== true && frame?.file === PAGES.company + "index.html") return await errorPage(req, res, 404);
         if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
           if (!VISTA_HOST) return await errorPage(req, res, 404);
           if (session.user.is_guest || !roles.canSee(session.user, "webs")) return await errorPage(req, res, 403);

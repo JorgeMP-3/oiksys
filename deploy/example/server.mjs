@@ -395,7 +395,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
     projects: personProjects,
-    renderFrame: companyFrame("agency", page => company.configure(page)), services: adminServices,
+    renderFrame: companyFrame("agency", page => company.configure(page)), services: { ...adminServices, company: true },
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   started = Date.now();
