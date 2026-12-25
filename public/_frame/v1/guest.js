@@ -1,4 +1,4 @@
-// OikSys frame v1 · the page of a guest (docs/contracts/oiksys-frame-v1.md, «The page of a guest»): the client of a
+// OikSys frame v1 · the page of a guest: the client of a
 // project. It reads the session and nothing else: the projects Plane lets them see, the way to connect Plane when it is
 // missing, and the way out. No data of the team is asked for here.
 import T from "./es.js";

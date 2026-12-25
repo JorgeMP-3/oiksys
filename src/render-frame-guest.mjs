@@ -1,4 +1,4 @@
-// The page of a guest inside the new frame (docs/contracts/oiksys-frame-v1.md, «The page of a guest»): the client of
+// The page of a guest inside the new frame: the client of
 // a project who signs in with their own account. It is the only page the BFF serves to that person, at whatever address
 // they ask for, so it carries no rail, no search and no link to a page of the team. What depends on the person arrives
 // through /_frame/v1/guest.js. No inline styles or scripts (CSP), and no text outside public/_frame/v1/es.js.

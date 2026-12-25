@@ -19,5 +19,5 @@ export function galleryOf(value) {
   return { kind: "ready", tools };
 }
 
-/** Why the list could not be read: "ended" (no session), "off" (the installation serves no team tools) or "down". */
-export const galleryFailure = (error) => (error?.status === 401 ? "ended" : error?.status === 404 ? "off" : "down");
+/** Why the list could not be read: "off" (the installation serves no team tools) or "down". */
+export const galleryFailure = (error) => (error?.status === 404 ? "off" : "down");

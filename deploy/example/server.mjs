@@ -325,7 +325,7 @@ async function answer(req, res) {
   if (url.searchParams.has("plan")) planMode = url.searchParams.get("plan");
   // The notices of the departments (nexo-avisos.v1). ?avisos=ok|vacio|503.
   if (url.searchParams.has("avisos")) noticesMode = url.searchParams.get("avisos");
-  // The person's account without its Plane link (oiksys-frame.v1, «Plane section connection»): every read of Plane says so.
+  // The person's account without its Plane link (oiksys-frame.v1, «What the server says»): every read of Plane says so.
   if (linkMode !== "ok" && req.method === "GET" && url.pathname.startsWith("/api/sections/"))
     return res.writeHead(409, { "content-type": "application/json", "cache-control": "private, no-store" })
       .end(JSON.stringify({ error: { code: "plane_link_required", ...(linkMode === "falta" ? { connect: "/auth/plane/connect" } : {}) } }));

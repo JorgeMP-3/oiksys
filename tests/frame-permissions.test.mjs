@@ -7,7 +7,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { profilePage } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import { PERMISSION_APPS, permissionRows, permissionScope, permissionsView, toolsBlock } from "../public/_frame/v1/profile-model.js";
 
@@ -45,13 +45,12 @@ test("the rows: the applications by name, in the order of the page; an answer th
     assert.equal(permissionRows(body), null);
 });
 
-test("the section: 401 is the end of the session, 403 hides it, and what is not read is not «No»", () => {
+test("the section: 403 hides it, and what is not read is not «No»", () => {
   const reads = { permissions: ok(PERMISSIONS), tools: ok(TOOLS), clients: ok(CLIENTS) };
   const ready = permissionsView(reads);
   assert.deepEqual([ready.kind, ready.namesUnread, ready.tools.kind, ready.tools.items.map((tool) => tool.title)], ["ready", false, "ready", ["Resumen", "sola"]]);
   for (const status of [503, 500, 400, 404, 0]) assert.deepEqual(permissionsView({ ...reads, permissions: failed(status) }), { kind: "down" });
   assert.deepEqual(permissionsView({ ...reads, permissions: ok({ apps: [] }) }), { kind: "down" });
-  for (const which of ["permissions", "tools", "clients"]) assert.deepEqual(permissionsView({ ...reads, [which]: failed(401) }), { kind: "ended" });
   assert.deepEqual(permissionsView({ ...reads, permissions: failed(403) }), { kind: "hidden" });
   // Without the names the counts stay; it is said only when there is a count to name.
   const unnamed = permissionsView({ ...reads, clients: failed(503) });
@@ -70,7 +69,7 @@ test("the markup: the section goes after «Tu rol», with its sentence and no na
   assert.doesNotMatch(html, /\sstyle=|<style/);
 });
 
-test("Lo que puedes ver y hacer in a page: the table, the names on demand, the tools, and every failure said", async (t) => {
+test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, the tools, and every failure said", async (t) => {
   const dist = await tempDir(t, "frame-permissions-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -128,10 +127,10 @@ test("Lo que puedes ver y hacer in a page: the table, the names on demand, the t
     assert.deepEqual((await opened({ ...whole, permissions: [200, { apps: [] }] })).alerts(), [P.down + F.retry]);
   });
 
-  await t.test("session over: a 401 from any of the three reads says so, with no table", async () => {
+  await t.test("session over: a 401 from any of the three reads ends the page", async () => {
     for (const which of ["permissions", "tools", "clients"]) {
       const page = await opened({ ...whole, [which]: [401, { error: { code: "invalid_token" } }] });
-      assert.deepEqual([page.alerts(), page.rows(), page.links()], [[F.noSession + F.again], [], [["/next/", F.again]]], which);
+      assert.deepEqual([page.ended(), page.rows(), page.links()], [signIn(), [], []], which);
     }
     // A guest (403) has no panel permissions: the section is not shown.
     const guest = await opened({ ...whole, permissions: [403, { error: { code: "forbidden" } }] });

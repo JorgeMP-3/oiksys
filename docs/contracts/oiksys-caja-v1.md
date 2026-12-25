@@ -57,7 +57,6 @@ read, 503.
   report-uri /api/bff/v1/csp-informes
   ```
 
-
 - Every other file of the tool carries `default-src 'none'; sandbox`, so that opened by itself it does nothing, and all
   carry `X-Content-Type-Options: nosniff`. Files that are not documents carry `Access-Control-Allow-Origin: *`, because
   the frame has an opaque origin.
@@ -68,7 +67,7 @@ read, 503.
 
 ## The page
 
-`GET /m/<nombre>/` is a page of the portal like any other: the frame [written for the person](oiksys-frame-v1.md#the-frame-written-by-the-server),
+`GET /m/<nombre>/` is a page of the portal like any other: the frame [written for the person](oiksys-work-v1.md#the-frame-around-it),
 with their menu and the title of the tool, and the box below it, as wide and as high as what is left.
 
 - It is `private, no-store`, because it has the name and the menu of a person. Without permission it is 404, with no frame.

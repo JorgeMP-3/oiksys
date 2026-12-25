@@ -17,6 +17,7 @@ import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles, videosManifest } from "./guides.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
+import { currentSettings } from "./settings.mjs";
 import { architectureModel } from "./architecture.mjs";
 import { architectureText } from "./render-architecture.mjs";
 import { connectClickupFramePage, connectCorreoFramePage, connectHubPage, connectPlaneFramePage, connectionsPage } from "./render-frame-connect.mjs";
@@ -62,7 +63,7 @@ export function versionAssets(html, versions) {
   return out;
 }
 
-export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = process.env.NEXO_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public") } = {}) {
+export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = currentSettings().OIKSYS_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public") } = {}) {
   // The installation's addresses in the prose too, from the same site.json.
   const contentText = (text) => installationText(withNames(text)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
   // Validate before deleting dist: a missing or invalid input cancels the whole build.

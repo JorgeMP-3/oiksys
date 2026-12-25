@@ -72,7 +72,7 @@ test("every frame document preloads exactly the static graph of its entry script
   const home = [...(await readFile(join(dist, "next/index.html"), "utf8")).matchAll(LINK)].map(([, href]) => href);
   const named = (name) => home.filter((href) => href.split("?")[0] === name);
   for (const name of ["/_frame/v1/work-frame.js", "/_frame/v1/es-work.js", "/_frame/v1/pages.js", "/_frame/v1/dom.js", "/_frame/v1/home-model.js", "/_frame/v1/home-state.js", "/_frame/v1/home-view.js", "/_frame/v1/lib/lit-html.js"]) {
-    assert.equal(named(name).length, 1, `Inicio preloads ${name}`);
+    assert.equal(named(name).length, 1, `«Inicio» preloads ${name}`);
     assert.match(named(name)[0], /\?v=[0-9a-f]{16}$/, `${name} carries its hash`);
   }
   for (const name of ["/_frame/v1/search.js", "/_frame/v1/search-model.js", "/_frame/v1/shell.js"])

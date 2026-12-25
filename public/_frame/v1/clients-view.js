@@ -167,8 +167,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one) {
     const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:");
-    // A 401 that arrives here is of that module alone: `read` (work-frame.js) has seen that the session is open.
-    const kind = answer?.kind === "ended" ? "down" : answer?.kind ?? "loading";
+    const kind = answer?.kind ?? "loading";
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
     if (["omit", "link"].includes(kind) || !fits(block, one)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);

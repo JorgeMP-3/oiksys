@@ -20,7 +20,7 @@ const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const OWNER="00000000-0000-4000-8000-000000000001", MEMBER="00000000-0000-4000-8000-000000000002";
 const owner={id:OWNER,is_owner:true,is_guest:false,plane_role:20,projects:[]};
 
-test("Webs: URLs del visor fijadas a web y versión, incluidas páginas internas",()=>{
+test("Webs: URLs of the viewer fixed to a website and a version, inside pages included",()=>{
   const web={slug:"demo"},version={label:"v1",preview_url:"https://vista.oiksys.example/demo/v1/"};
   assert.equal(previewUrl(web,version,"/contacto"),version.preview_url+"contacto");
   for(const url of ["https://evil.test/demo/v1/","https://vista.oiksys.example.evil.test/demo/v1/","https://user@vista.oiksys.example/demo/v1/",version.preview_url+"?x=1",version.preview_url+"../v2/"])
@@ -50,7 +50,7 @@ async function fixture(t) {
     const errors=[];
     await context.route("**/*",async route=>{
       const request=route.request(),url=new URL(request.url());
-      assert.ok([PUBLIC_ORIGIN,"https://vista.oiksys.example"].includes(url.origin),"sin red externa");
+      assert.ok([PUBLIC_ORIGIN,"https://vista.oiksys.example"].includes(url.origin),"no outside network");
       const headers={...await request.allHeaders(),host:url.host};delete headers[":authority"];
       const body=request.postDataBuffer();
       if(!["GET","HEAD"].includes(request.method()))writes.push({path:url.pathname,method:request.method(),headers,body});
@@ -70,7 +70,7 @@ async function fixture(t) {
   return {server,pageFor,writes,archive,identities};
 }
 
-test("Webs real: alta, tar.gz, visores, comparación, conflicto y decisión auditada",{skip:!browserModule},async t=>{
+test("real Webs: upload, tar.gz, viewers, comparison, conflict and audited decision",{skip:!browserModule},async t=>{
   const f=await fixture(t),{page,session,errors}=await f.pageFor();const ui=page.locator("[data-ok-webs]");
   await ui.getByRole("button",{name:"Añadir web",exact:true}).click();
   await ui.getByLabel("Nombre",{exact:true}).fill('<img src=x onerror="throw 1"> Web sintética');
@@ -81,7 +81,7 @@ test("Webs real: alta, tar.gz, visores, comparación, conflicto y decisión audi
   const secretHandle=await secret.elementHandle();
   await ui.getByRole("button",{name:"Ya la he guardado",exact:true}).click();
   await ui.getByText("Aún no hay versiones.",{exact:false}).waitFor();assert.equal(await secretHandle.evaluate(input=>input.value),"");
-  assert.equal(await ui.locator("img").count(),0,"nombre hostil se presenta como texto");
+  assert.equal(await ui.locator("img").count(),0,"a hostile name is shown as text");
   for(const label of ["v1","v2"]){
     await ui.getByRole("button",{name:"Publicar versión",exact:true}).click();
     await ui.getByLabel("Etiqueta inmutable",{exact:true}).fill(label);
@@ -99,7 +99,7 @@ test("Webs real: alta, tar.gz, visores, comparación, conflicto y decisión audi
   for(const frame of await ui.locator("iframe").all()){await frame.contentFrame().getByRole("heading",{name:"Contacto sintético",exact:true}).waitFor();assert.equal(await frame.getAttribute("width"),"375");}
   await ui.getByRole("button",{name:"Ver y decidir v1",exact:true}).click();
   await ui.getByRole("heading",{name:"Aprobar o descartar",exact:true}).waitFor();
-  for(const width of [1536,1280])await t.test(`visor individual ajustado a ${width}×720`,async()=>{
+  for(const width of [1536,1280])await t.test(`a single viewer adjusted to ${width}×720`,async()=>{
     await page.setViewportSize({width,height:720});
     await ui.locator("iframe").contentFrame().getByRole("heading",{name:"Prototipo sintético",exact:true}).waitFor();
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -114,7 +114,7 @@ test("Webs real: alta, tar.gz, visores, comparación, conflicto y decisión audi
     for(const box of bounds.elements){
       assert.ok(box.width>0&&box.left>=bounds.area.left-1&&box.right<=bounds.area.right+1&&box.right<=width,JSON.stringify({viewport:width,...box,area:bounds.area}));
     }
-    assert.equal(await ui.locator("iframe").contentFrame().locator("html").evaluate(()=>innerWidth),1440,"el prototipo conserva su viewport de escritorio");
+    assert.equal(await ui.locator("iframe").contentFrame().locator("html").evaluate(()=>innerWidth),1440,"the prototype keeps its desktop viewport");
     if(process.env.WEBS_SCREENSHOTS)await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,`webs-visor-${width}x720.png`),fullPage:true});
     await ui.getByLabel("Vista",{exact:true}).selectOption("mobile");
     await ui.getByRole("button",{name:"Ver página",exact:true}).click();
@@ -140,7 +140,7 @@ test("Webs real: alta, tar.gz, visores, comparación, conflicto y decisión audi
   const decision=f.writes.findLast(r=>r.path.endsWith("/decisions"));assert.deepEqual(JSON.parse(decision.body),{state:"descartada",expected_state:"aprobada",comment:"Comentario UI <script>throw 1</script>"});
 });
 
-test("Webs real: permisos owner, aviso configurable, tokens y limpieza tras 401",{skip:!browserModule},async t=>{
+test("Webs, the real one: owner's permissions, notice that can be set, tokens and cleaning after a 401",{skip:!browserModule},async t=>{
   const f=await fixture(t);await f.server.websStore.create({slug:"demo",name:"Sitio sintético",source:{type:"upload"}},owner);
   await f.server.websStore.addVersion(await f.server.websStore.get("demo"),"seed",{type:"upload",ref:""},{size:100,sha256:"0".repeat(64)});
   const {page,errors,access_token}=await f.pageFor(),ui=page.locator("[data-ok-webs]");
@@ -162,7 +162,7 @@ test("Webs real: permisos owner, aviso configurable, tokens y limpieza tras 401"
   const secret=ui.locator("[data-webs-secret]");await secret.waitFor();const handle=await secret.elementHandle();
   f.identities.delete(access_token);await ui.getByRole("button",{name:"Ya la he guardado",exact:true}).click();
   // The session that ended: the page says it, with the way back in, and no key stays behind.
-  await ui.getByRole("alert").filter({hasText:"Tu sesión"}).waitFor();assert.equal(await handle.evaluate(input=>input.value),"");assert.equal(await ui.locator("iframe, input, textarea").count(),0);
+  await page.locator("#ok-main").getByRole("alert").filter({hasText:"Tu sesión"}).waitFor();assert.equal(await handle.evaluate(input=>input.value),"");assert.equal(await page.locator("#ok-main").locator("iframe, input, textarea").count(),0);
   assert.deepEqual(errors,[]);
   const member=await f.pageFor(MEMBER,15);const read=member.page.locator("[data-ok-webs]");
   await read.getByRole("button",{name:"Ver versiones",exact:true}).waitFor();

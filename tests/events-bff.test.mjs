@@ -117,7 +117,7 @@ test("flag: off (by default), no file is read; on, it requires an identity and i
   assert.equal(await loadEventosConfig({}, null), null);
   assert.equal(await loadEventosConfig({ OIKSYS_BFF_EVENTOS: "0", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: "/no/existe" }, null), null);
   await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "si" }, {}));
-  await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /identidad/);
+  await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /identity of the modules/);
   await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, {}));
 });
 
@@ -329,12 +329,12 @@ test("Inicio: each person sees only the clients they may read, checked on readin
 // From end to end over HTTP, with the whole server of the BFF: a synthetic Eventos delivers through the internal
 // listener and each person asks for their Inicio with their session. Off, neither the route nor Inicio nor the
 // capability exist.
-async function bff(t, eventos) {
+async function bff(t, settings) {
   const base = await people(t), keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: "synthetic" });
   const tokens = new Map();
   const server = createBffServer({ key: randomBytes(32), secret: "synthetic-" + "s".repeat(40), ownerIds: [OWNER], matrix, workspace: "demo",
-    dist: await tempDir(t, "eventos-bff-"), identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos }, {
+    dist: await tempDir(t, "eventos-bff-"), identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos: settings }, {
     db: base.db, now: () => NOW, fetchImpl: async (target, options) => {
       assert.equal(target, INTERNAL_ORIGIN + "/nexo/me?workspace=demo");
       const id = tokens.get(options.headers.authorization.slice(7));

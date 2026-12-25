@@ -6,8 +6,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ES from "../public/_frame/v1/es.js";
-import PAGES from "../public/_frame/v1/pages.js";
-import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
+import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
+import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
+import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
+import { FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { clientsPage } from "../src/render-frame.mjs";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
@@ -42,7 +45,7 @@ test("my-clients: by name, only well-formed clients, a Plane project only when i
   assert.deepEqual(myClientsOf(mine({ id: "cl_b", name: "árbol", plane_project_id: "x" }, { id: "cl_a", name: "Árbol" }, { id: "nope", name: "X" }, { id: "cl_c", name: " " }, null)).map((c) => [c.id, c.plane]), [["cl_a", null], ["cl_b", null]]);
   assert.deepEqual(myClientsOf(mine()), []);
   for (const body of [null, {}, { clients: [] }, { schema_version: "oiksys.bff-clientes.v1", clients: [] }, mine(...[]).clients]) assert.throws(() => myClientsOf(body), { status: 502 });
-  assert.deepEqual([401, 403, 404, 503, 502, undefined].map((status) => listFailure({ status })), ["ended", "denied", "down", "down", "down", "down"]);
+  assert.deepEqual([401, 403, 404, 503, 502, undefined].map((status) => listFailure({ status })), ["down", "denied", "down", "down", "down", "down"]);
   // Plane membership not applied: a line, never an error; the missing link when the session has none, else Plane down.
   // Without the field (an older BFF) or with true: nothing.
   for (const [known, connected, notice] of [[undefined, true, null], [true, false, null], ["false", false, null], [false, true, "down"], [false, undefined, "down"], [false, false, "link"]])
@@ -65,12 +68,40 @@ test("Anuncios and the list: matched by oiksys_id, or by id when that is an OikS
   assert.deepEqual([[no(403)], [no(403), no(403)], [no(403), no(404)], [no(403), yes], [no(503)], []].map(everyDenied), [true, true, false, false, false, false]);
 });
 
-test("the contract says where a client found by the search box goes, and «Ver todos» of Inicio", async () => {
-  const contract = await (await import("node:fs/promises")).readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
-  const section = (title) => contract.slice(contract.indexOf(`\n## ${title}\n`), contract.indexOf("\n## ", contract.indexOf(`\n## ${title}\n`) + 4));
-  assert.match(section("Search"), /`\/next\/clientes\/\?cliente=<cl_>`, `clientPageOf`/);
-  assert.match(section("Clientes"), /«Ver todos» to the list/);
-  assert.match(section("Print"), /`\[data-ok-clients-crumb\]`,\s+`\[data-ok-client-open\]`/);
+test("the addresses the contract lets a module link are pages of the portal, and what follows them is read by those pages", async () => {
+  const contract = await readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
+  const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
+  assert.deepEqual(linked, [
+    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
+    [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
+    [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "#mi-vista"],
+  ]);
+  // What each row says after its address, as the page reads it.
+  const row = (page, rest) => contract.split("\n").find((line) => line.startsWith(`| \`${page}${rest}`));
+  const says = (line, words) => { for (const word of words) assert.ok(line.includes(`\`${word}`), `${word} · ${line}`); };
+  assert.equal(clientPageOf("cl_sur", PAGES.clients), linked[0].join("").replace("<cl_…>", "cl_sur"));
+  says(row(PAGES.clients, "?cliente"), ["periodo", ...CLIENT_PERIODS]);
+  assert.equal(listFilterOf("?buscar=sur"), "sur");
+  assert.ok(row(PAGES.clients, "?buscar").includes(`${FILTER_MAX} characters`));
+  assert.deepEqual(filtersOf(`?persona=${P1}&proyecto=${P2}&tipo=video&desde=2026-01-02&hasta=2026-01-03`),
+    { who: P1, project_id: P2, kind: "video", from: "2026-01-02", to: "2026-01-03" });
+  assert.deepEqual([opening("?mias=1").who, opening("?vista=rendimiento").view], ["1", "performance"]);
+  says(row(PAGES.studio, "?persona"), ["mias=1", "proyecto=", "tipo=design", "video", "desde", "hasta", "vista=rendimiento"]);
+  const plan = planState(`${PAGES.plan}?vista=areas&month=2026-01&brand=x&model=y&dealer=z&type=vo&show=undecided`);
+  assert.deepEqual(plan, { month: "2026-01", view: "areas", brand: "x", model: "y", filters: { type: "vo", dealer: "z", show: "undecided" } });
+  assert.equal(planAddress(PAGES.plan, planState(PAGES.plan, "2026-01"), { campaign: P1 }), `${PAGES.plan}?month=2026-01#campaign-${P1}`);
+  says(row(PAGES.plan, "?vista"), ["month=", "brand", "model", "dealer", "type=vn", "vo", "show=alerts", "live", "pending", "undecided", "#campaign-"]);
+  assert.equal(trayView(TRAY_ALL_QUERY), "all");
+  says(row(PAGES.tray, TRAY_ALL_QUERY), SECTIONS.map(({ anchor }) => `#${anchor}\``));
+  const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
+  assert.ok((await source("public/_frame/v1/webs.js")).includes('new URLSearchParams(location.search).get("web")'));
+  assert.ok((await source("public/webs.js")).includes('new URLSearchParams(location.search).get("webs") === "admin"'));
+  const issues = await source("public/_frame/v1/issues.js"), fragment = issues.match(/const link = \/(.+)\/\.exec\(location\.hash\)/)?.[1];
+  assert.match("#ver=empresa/portal/7", new RegExp(fragment));
+  for (const part of ["#admin", "#crear"]) { says(row(PAGES.incidencias, "#ver"), [part]); assert.ok(issues.includes(`location.hash === "${part}"`)); }
+  assert.ok((await source("public/_frame/v1/page.js")).includes('const KIND = "tipo"'));
+  assert.ok((await source("src/render-frame.mjs")).includes('id="mi-vista"'));
+  assert.ok((await source("src/render-frame-connect.mjs")).includes('id="app-${esc(app.id)}"'));
 });
 
 test("the figure columns and the dates of a period: only from what the answers bring", () => {
@@ -88,9 +119,9 @@ test("the filter: every word starts a word of the name, without accents or case"
 });
 
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {
-  assert.deepEqual([[{ status: 403 }], [{ status: 404 }], [{ status: 409, code: "plane_link_required" }], [{ status: 401 }], [{ status: 401 }, { bff: true }], [{ status: 409, code: "read_limit" }], [{ status: 503 }], [new TypeError("network")]]
-    .map(([error, o]) => blockFailure(error, o)), ["omit", "omit", "link", "down", "ended", "big", "down", "down"]);
-  // Anuncios
+  assert.deepEqual([[{ status: 403 }], [{ status: 404 }], [{ status: 409, code: "plane_link_required" }], [{ status: 401 }], [{ status: 409, code: "read_limit" }], [{ status: 503 }], [new TypeError("network")]]
+    .map(([error]) => blockFailure(error)), ["omit", "omit", "link", "down", "big", "down", "down"]);
+  // The figures of Anuncios.
   assert.deepEqual(adsBlockOf({ groups: [] }), { kind: "empty" });
   assert.deepEqual(adsBlockOf(null), { kind: "down" });
   for (const metric of ["spend", "leads"]) { const unread = totals(100, 10); unread.groups[0].current[metric] = null; assert.deepEqual(adsBlockOf(unread), { kind: "down" }); }
@@ -112,7 +143,7 @@ test("each block: what a failure of its owner does, and what it shows for each a
   const link = (href) => (href === "/demo/1/" ? "https://plane.example/demo/1/" : null);
   const studio = studioBlockOf({ schema_version: "nexo-estudio.v2", pending: [1, 2, 3, 4, 5, 6, 7].map(piece), to_review: [piece(8)], next_cursor: { to_review: "c" } }, link, "Sin nombre");
   assert.deepEqual([studio.kind, studio.pending.items.length, studio.pending.extra, studio.pending.more, studio.review.extra, studio.review.more], ["ready", 5, 2, false, 0, true]);
-  assert.deepEqual(studio.pending.items.slice(0, 2), [{ name: "P1", href: "https://plane.example/demo/1/" }, { name: "P2", href: null }]);
+  assert.deepEqual(studio.pending.items.slice(0, 2), [{ name: "P1", href: "https://plane.example/demo/1/", key: null, due: null, who: "" }, { name: "P2", href: null, key: null, due: null, who: "" }]);
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [] }, link, "x").kind, "empty");
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: { state: "unavailable" }, to_review: { state: "unavailable" } }, link, "x").kind, "down");
   assert.equal(studioBlockOf({ schema_version: "nexo-paid.v1" }, link, "x").kind, "down");

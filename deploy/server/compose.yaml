@@ -104,16 +104,14 @@ services:
     image: oiksys-local:${REVISION}
     pull_policy: never
     environment:
-      NEXO_PG_HOST: postgres
-      NEXO_PG_PASSWORD_FILE: /run/secrets/bff
-      NEXO_TOKEN_KEY_FILE: /run/secrets/sessions
-      NEXO_OWNER_IDS_FILE: /run/secrets/owners
-      NEXO_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc
-      NEXO_OIDC_ENTRADA: "1"
-      NEXO_OIDC_INTERNAL_ORIGIN: http://proxy:8081
-      NEXO_VERSION: ${REVISION}
-      OIKSYS_BFF_NEW_FRAME: "1"
-      OIKSYS_BFF_FRAME_DEFAULT: "1"
+      OIKSYS_PG_HOST: postgres
+      OIKSYS_PG_PASSWORD_FILE: /run/secrets/bff
+      OIKSYS_TOKEN_KEY_FILE: /run/secrets/sessions
+      OIKSYS_OWNER_IDS_FILE: /run/secrets/owners
+      OIKSYS_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc
+      OIKSYS_OIDC_ENTRADA: "1"
+      OIKSYS_OIDC_INTERNAL_ORIGIN: http://proxy:8081
+      OIKSYS_VERSION: ${REVISION}
       OIKSYS_BFF_MIEMBRO_LOCAL: "1"
       OIKSYS_BFF_IAM_TOKEN_FILE: /run/secrets/door
       OIKSYS_BFF_IAM_ORIGIN: http://invitations:8082

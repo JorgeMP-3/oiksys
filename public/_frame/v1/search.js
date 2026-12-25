@@ -1,10 +1,11 @@
-// OikSys frame v1 · the search box of the top bar (docs/contracts/oiksys-frame-v1.md, «Search»): the pages the
+// OikSys frame v1 · the search box of the top bar: the pages the
 // person can open, found here without the network and shown first, then clients and tools the person may see,
 // from GET /api/bff/v1/buscar (oiksys-busqueda.v1). shell.js asks for this file the
 // first time the person uses the box, so a page that is only read never requests it. The box follows the WAI-ARIA
 // combobox pattern: focus stays in the input and the result in hand is its aria-activedescendant.
 import T from "./es.js";
 import { el, read } from "./dom.js";
+import { ask } from "./session.js";
 import PAGES from "./pages.js";
 import { PAGES_GROUP, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "./search-model.js";
 
@@ -13,13 +14,12 @@ const t = T.search;
 /**
  * Gives life to the box the build left in the top bar.
  * @param {Element} box  the [data-ok-search] element
- * @param {{ ended?: () => void, from?: Element | null, menu?: Promise<object>, groups?: object }} [o]  ended: what the
- *   frame does when the BFF answers 401; from: where the focus was before it came to the box, to give it back on
+ * @param {{ from?: Element | null, menu?: Promise<object>, groups?: object, sheets?: boolean, own?: () => object[] }} [o]  from: where the focus was before it came to the box, to give it back on
  *   Escape; menu: this person's menu, once known (menuReady of shell.js); groups: the titles of the menu's groups;
  *   own: what the page itself has on screen, found before anything else;
  *   sheets: false where the installation has no sheets nor guides, so none of them is found.
  */
-export function startSearch(box, { ended, from = null, menu = null, groups = {}, sheets = true, own = () => [] } = {}) {
+export function startSearch(box, { from = null, menu = null, groups = {}, sheets = true, own = () => [] } = {}) {
   const part = (name) => box.querySelector(`[data-ok-search-${name}]`);
   const input = part("input"), panel = part("panel"), note = part("note"), list = part("list"), opener = part("open");
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
@@ -117,19 +117,18 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
   }
 
   // `again`: this is the one retry of a query the BFF answered 429 to.
-  async function ask(query, again = false) {
+  async function look(query, again = false) {
     const mine = flight = new AbortController(), late = setTimeout(() => mine.abort(), TIMEOUT);
     timer = 0;
     try {
-      const response = await fetch(searchUrl(query), { credentials: "same-origin", cache: "no-store", signal: mine.signal });
+      const response = await ask(searchUrl(query), { signal: mine.signal });
       // A newer key or a closed box took this request back: its answer is not shown.
       if (flight !== mine) return;
-      if (response.status === 401) { close(); return void ended?.(); }
       // Too many searches at once (429) is not a failure to show: the results on screen stay and the query is
       // asked once more after Retry-After. A key meanwhile takes this wait back, as it does any other.
       if (response.status === 429) {
         eager = false;
-        if (!again) { timer = setTimeout(() => ask(query, true), retryDelay(response.headers?.get("Retry-After"))); return; }
+        if (!again) { timer = setTimeout(() => look(query, true), retryDelay(response.headers?.get("Retry-After"))); return; }
         // Again 429: one quiet line, and the list that was there, which is not the answer to what the box holds.
         shown = null;
         return say(t.busy);
@@ -167,7 +166,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
     // cannot see the list. With nothing on screen it says the search is on its way.
     if (here.length) say(t.searching, true);
     else if (!options.length) say(t.searching);
-    timer = setTimeout(() => ask(query), WAIT);
+    timer = setTimeout(() => look(query), WAIT);
   }
   // The focus is in the box: show what there is, or ask if the text is not the one the list answers.
   function focused() {

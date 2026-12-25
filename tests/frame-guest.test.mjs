@@ -1,4 +1,4 @@
-// The page of a guest in the new frame (oiksys-frame.v1, «The page of a guest»): what it shows for each session, that
+// The page of a guest in the new frame: what it shows for each session, that
 // the BFF serves it at any address and to nobody else, and a real browser that sees only that.
 import assert from "node:assert/strict";
 import test from "node:test";

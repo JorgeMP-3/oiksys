@@ -1,4 +1,4 @@
-// oiksys#612 row 39: the core does not hard-code any company. Every public address the BFF uses comes from the
+// The core does not hard-code any company. Every public address the BFF uses comes from the
 // installation's site.json. (a) The example installation's settings give exactly its addresses; (b) another
 // installation's settings reach every place, and the example's addresses stop being accepted.
 import { test } from "node:test";
@@ -37,10 +37,10 @@ import { profilePage } from "./src/render-frame.mjs";
 import { installationScript } from "./src/installation.mjs";
 
 const dir = process.argv[2];
-const env = { NEXO_TOKEN_KEY_FILE: join(dir, "key"), NEXO_OAUTH_CLIENT_SECRET_FILE: join(dir, "secret"),
-  NEXO_OWNER_IDS_FILE: join(dir, "owners"), NEXO_PG_PASSWORD_FILE: join(dir, "pg") };
-await Promise.all([[env.NEXO_TOKEN_KEY_FILE, Buffer.alloc(32, 7)], [env.NEXO_OAUTH_CLIENT_SECRET_FILE, "synthetic-" + "s".repeat(40)],
-  [env.NEXO_OWNER_IDS_FILE, JSON.stringify(["00000000-0000-4000-8000-000000000001"])], [env.NEXO_PG_PASSWORD_FILE, "synthetic"]]
+const env = { OIKSYS_TOKEN_KEY_FILE: join(dir, "key"), OIKSYS_OAUTH_CLIENT_SECRET_FILE: join(dir, "secret"),
+  OIKSYS_OWNER_IDS_FILE: join(dir, "owners"), OIKSYS_PG_PASSWORD_FILE: join(dir, "pg") };
+await Promise.all([[env.OIKSYS_TOKEN_KEY_FILE, Buffer.alloc(32, 7)], [env.OIKSYS_OAUTH_CLIENT_SECRET_FILE, "synthetic-" + "s".repeat(40)],
+  [env.OIKSYS_OWNER_IDS_FILE, JSON.stringify(["00000000-0000-4000-8000-000000000001"])], [env.OIKSYS_PG_PASSWORD_FILE, "synthetic"]]
   .map(([path, value]) => writeFile(path, value, { mode: 0o600 })));
 const config = await loadConfig(env);
 
@@ -199,8 +199,8 @@ test("an installation address that is not an exact https origin stops the start,
     "https://agents.example:443/mcp", "https://*.example/mcp", "https://agents.example/a/../mcp"])
     assert.throws(() => installationAddresses({ ...base, mcpUrl }), /Invalid installation mcpUrl/, String(mcpUrl));
   assert.equal(installationAddresses(base).mcp, "https://agents.example");
-  for (const correoUrl of [undefined, "https://mail.example/", "http://mail.example", "https://*.example"])
-    assert.throws(() => installationAddresses({ ...base, correoUrl }), /Invalid installation correoUrl/, String(correoUrl));
+  for (const mailUrl of [undefined, "https://mail.example/", "http://mail.example", "https://*.example"])
+    assert.throws(() => installationAddresses({ ...base, correoUrl: mailUrl }), /Invalid installation correoUrl/, String(mailUrl));
   assert.throws(() => installationAddresses({}), /origin/);
 });
 

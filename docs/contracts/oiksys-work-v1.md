@@ -89,6 +89,35 @@ The id is `ok-data` and the type, `application/json`: the browser never runs it.
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
 
+### The frame around it
+
+A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
+`<body class="ok ok-work">`. On each request `src/server.mjs` gets what this person may open (`src/person-menu.mjs`) and
+`writeFrame` (`src/frame-person.mjs`) fills the marks.
+
+- **It is of one person.** The answer is always the whole document, `Cache-Control: private, no-store`, also to a
+  conditional or a range request. A guest never gets it.
+- **Nothing of it is asked again.** The menu, the name and Todo are on screen before any script. The scripts start what is
+  pressed (`work-frame.js`), and a page that has not changed yet goes on calling `startFrame()` of `shell.js`, which on a
+  written page draws neither the menu nor the person.
+- **The end of the session** is the rule of [`oiksys-frame.v1`](oiksys-frame-v1.md#the-end-of-the-session), and `session.js` is the
+  only one that applies it. A written page empties itself whole and loads again: the server answers with the sign-in, which
+  says why, and signing in leads back to the same address with its query. What was half written waits in the tab. After a
+  401 of a module with the session open, only the part that failed says so.
+- **Signing out** empties what was half written in the tab, and a page the browser kept is asked again before it is seen.
+  When it cannot be done, the button says so and can be pressed again.
+- **Who is signed in in this browser** is in `localStorage`, in `ok:person`: each written page puts the identifier of its
+  person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
+  there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
+  without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
+- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
+  sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
+  ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
+  a guest does the same.
+- **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
+- **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
+  server. The person, the session and the permissions stay the same.
+
 ## 2. The rows of Inicio
 
 Each source is read apart and fails alone. A row can have a button only with these three things in its item:

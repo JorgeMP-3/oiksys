@@ -28,9 +28,9 @@ function menuEntries(issues) {
   return [...seen.values()];
 }
 
-test("la guía pide una sesión y no está en pages.js", async (t) => {
+test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.equal(INTERFACE_GUIDE, "/next/guias/interfaz/");
-  assert.ok(!Object.values(PAGES).includes(INTERFACE_GUIDE), "no es una entrada del menú ni entra en la tabla del cambio");
+  assert.ok(!Object.values(PAGES).includes(INTERFACE_GUIDE), "it is not an entry of the menu nor in the table of the change");
   assert.deepEqual(frameRoute("/next/guias/interfaz", { live: true }), { location: INTERFACE_GUIDE });
   const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
@@ -42,14 +42,14 @@ test("la guía pide una sesión y no está en pages.js", async (t) => {
   assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
   assert.match(html, /<title>La interfaz nueva · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
-  assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "ni puente, ni estilos en línea, ni marcadores sin poner");
+  assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
 
   // The first of the written guides of the frame's Guías, and only there.
   const guides = await (await on.pedir("/next/guias/", cookie)).text();
   const written = [...guides.slice(guides.indexOf('id="escritas"')).matchAll(/<a class="ok-item-title" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
   // «Tu primer día» goes first (tests/frame-first-day-guide.test.mjs), this one right after it.
   assert.deepEqual(written[1], [INTERFACE_GUIDE, "La interfaz nueva"]);
-  assert.deepEqual(written.filter(([href]) => !href.startsWith("/next/")), [], "ninguna guía escrita lleva al marco de siempre");
+  assert.deepEqual(written.filter(([href]) => !href.startsWith("/next/")), [], "no written guide leads to the earlier frame");
   // A video recorded with the interface of before (content/guides.json, old_interface) says so under its text and
   // leads to this guide: the tour of the app, Incidencias and the three of Webs. The others say nothing.
   const note = `<p class="ok-meta">Grabado con la interfaz anterior. Dónde está ahora cada cosa: <a class="ok-link" href="${INTERFACE_GUIDE}">La interfaz nueva</a>.</p>`;
@@ -59,12 +59,12 @@ test("la guía pide una sesión y no está en pages.js", async (t) => {
   assert.equal(guides.split(note).length - 1, 5);
 });
 
-test("la tabla «Antes → Ahora» lleva cada entrada del menú del marco, con su nombre y su dirección", () => {
+test("the table «Antes → Ahora» has every entry of the menu of the frame, with its name and its address", () => {
   const html = mainOf(interfaceGuidePage({ site, lockup: "", matrix }));
   const entries = menuEntries(true);
   assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "aplicaciones", "boards", "clients", "conexiones", "crm", "guias", "home", "incidencias", "noticias", "paid", "plan", "plane", "results", "studio", "tray", "webs"]);
   // A row that opens outside (Plane) opens beside, as the menu opens it, and says so.
-  for (const item of entries) assert.ok(html.includes(`<a class="ok-link" href="${item.href}"${item.out ? ' target="_blank" rel="noopener"' : ""}>${item.label}</a>${item.out ? " (se abre en otra pestaña)" : ""}</td></tr>`), `falta en la guía: ${item.id} (${item.label})`);
+  for (const item of entries) assert.ok(html.includes(`<a class="ok-link" href="${item.href}"${item.out ? ' target="_blank" rel="noopener"' : ""}>${item.label}</a>${item.out ? " (se abre en otra pestaña)" : ""}</td></tr>`), `missing in the guide: ${item.id} (${item.label})`);
   assert.deepEqual(entries.filter((item) => item.out).map((item) => item.id), ["plane"]);
   // Nothing else is a row of the menu, and each says where the v1 rail had it.
   const rows = interfaceRows({ matrix, site });
@@ -72,7 +72,7 @@ test("la tabla «Antes → Ahora» lleva cada entrada del menú del marco, con s
   const row = (id) => rows.find((r) => r.id === id);
   // Clientes is new: the frame's own entry, and the guide says it did not exist before.
   assert.deepEqual(row("clients"), { id: "clients", before: ["No existía"], place: "Arriba del menú", label: "Clientes", href: "/next/clientes/" });
-  // So is Bandeja, right after Inicio.
+  // So is «Bandeja», right after «Inicio».
   assert.deepEqual(row("tray"), { id: "tray", before: ["No existía"], place: "Arriba del menú", label: "Bandeja", href: "/next/bandeja/" });
   assert.deepEqual(rows.map((r) => r.id).slice(0, 4), ["home", "tray", "plan", "clients"]);
   assert.deepEqual(row("plan"), { id: "plan", before: ["General", "Planificador"], place: "Arriba del menú", label: "Plan", href: "/next/planificador/" });
@@ -91,7 +91,7 @@ test("la tabla «Antes → Ahora» lleva cada entrada del menú del marco, con s
   assert.ok(html.includes("› «Aspecto»</td>") && html.includes("› «Sesión»</td>"));
 });
 
-test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el buscador y a quién avisar", async () => {
+test("the guide says what there is: sections, names of the menu and of Mi perfil, the search box and who to tell", async () => {
   const html = mainOf(interfaceGuidePage({ site, lockup: "", matrix })), text = html.replace(/<[^>]+>/g, "");
   assert.equal([...html.matchAll(/<h2 class="ok-h2" id="ok-s-[a-z]+">([^<]+)<\/h2>/g)].map((m) => m[1]).join(" | "),
     "Qué cambia | Qué hay en Mi perfil | Dónde está cada cosa | Si no puedes entrar en algo | En el móvil | Con el teclado | Si algo no está donde esperas");
@@ -111,21 +111,21 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   assert.ok(html.includes("Estudio y Paid Media agrupan sus aplicaciones. Arriba quedan Inicio, Bandeja, Plan y Clientes; al pie, Administración, si administras. Si tienes herramientas del equipo, salen en «Herramientas»."));
   assert.equal(T.frame.groups.tools, "Herramientas");
   const withFoot = matrix.roles.filter((role) => menuFor({ matrix, user: { id: "1", role: role.id, can_manage_roles: ["admin", "management", "administration"].includes(role.id) }, issues: true, labels: { ...T.frame.entries, ...T.frame.help }, pages: PAGES, plane: "" }).foot.length > 0);
-  assert.ok(withFoot.length > 0 && withFoot.length < matrix.roles.length, "Administración está al pie solo para algunos roles");
+  assert.ok(withFoot.length > 0 && withFoot.length < matrix.roles.length, "«Administración» is at the foot only for some roles");
   assert.ok(html.includes("En tu menú solo sale lo que tu rol incluye."));
   assert.ok(html.includes("Anuncios, CRM, Tableros y Administración llevan ahora el mismo menú"));
-  assert.doesNotMatch(html, /\{(?!marca\})[a-z]+\}/, "ningún nombre sin poner ({marca} lo pone el build)");
+  assert.doesNotMatch(html, /\{(?!marca\})[a-z]+\}/, "no name left without a value ({marca} is put by the build)");
 
   // Mi perfil: the guide names its sections as the page does, and in the page's order.
   const profile = await readFile(join(root, "src/render-frame.mjs"), "utf8");
   const order = ["ok-s-role", "ok-s-permissions", "whoSeesWhat(matrix, {", "ok-s-look", "ok-s-app-prefs", "ok-s-views", "ok-s-agent", "ok-s-view-as", "ok-s-second", "ok-s-stored", "ok-s-session"].map((id) => profile.indexOf(id.startsWith("ok-") ? `id="${id}"` : `\n\${${id}`));
-  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "el orden de los apartados de Mi perfil");
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "the order of the sections of Mi perfil");
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"'));
   const sections = [T.role.title, T.permissions.title, T.whoSees.title, T.profile.look, T.profile.apps, T.views.title, T.agent.title, T.profile.viewAs.title, T.profile.secondFactor.title, T.stored.title, T.profile.session];
   assert.deepEqual([...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), sections);
   assert.deepEqual(sections, ["Tu rol", "Lo que puedes ver y hacer", "Quién ve qué", "Aspecto", "Preferencias de las aplicaciones", "Mi vista", "Mi agente", "Ver como", "Segundo factor", "Lo que {marca} guarda de tu perfil", "Sesión"]);
   // Every section of the page is in the guide: a new one there fails here.
-  assert.equal((profile.slice(profile.indexOf('id="ok-s-role"'), profile.indexOf('id="ok-s-session"')).match(/<h2 class="ok-h2" id="ok-s-/g) ?? []).length + 3, sections.length, "el primero y el último quedan fuera del corte, y «Quién ve qué» lo escribe whoSeesWhat");
+  assert.equal((profile.slice(profile.indexOf('id="ok-s-role"'), profile.indexOf('id="ok-s-session"')).match(/<h2 class="ok-h2" id="ok-s-/g) ?? []).length + 3, sections.length, "the first and the last are left out of the slice, and «Quién ve qué» is written by whoSeesWhat");
   // Mi vista is in the page only where Views are on (OIKSYS_BFF_VIEWS; the page keeps it hidden until then), and
   // the guide's row follows the same signal of the session; what it says is what the section says.
   assert.match(profile, /id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
@@ -146,7 +146,7 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   const blocks = ["ok-s-notices", "ok-s-work", "ok-s-notifications", "ok-s-org", "ok-s-clients", "ok-s-inbox"].map((id) => profile.indexOf(`id="${id}"`));
   assert.ok(blocks.every((at, i) => at > 0 && (i === 0 || at > blocks[i - 1])));
   const said = ["los avisos de lo que espera", "lo que te toca hoy", "tus notificaciones", "el trabajo abierto de tu organización", "cómo van tus clientes en los últimos 30 días", "por correo y WhatsApp y está por clasificar"].map((words) => text.indexOf(words));
-  assert.ok(said.every((at, i) => at > 0 && (i === 0 || at > said[i - 1])), "Inicio, en el orden de la página");
+  assert.ok(said.every((at, i) => at > 0 && (i === 0 || at > said[i - 1])), "«Inicio», in the order of the page");
   assert.match(T.inicio.period, /^últimos 30 días/);
   // Two names for mail (Plane says email, the Reception module mail): the guide names the channels, not the keys.
   assert.deepEqual([...new Set(Object.values(T.inicio.inbox.labels.channels))], ["Correo", "WhatsApp"]);
@@ -177,8 +177,8 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   // Nothing the release does not have, and no word of the workshop.
   // Clientes is in this release: the guide names it, as an entry of the menu and among what changes.
   // Mi vista is named only in its own row, which is hidden until the session says Views are on.
-  assert.doesNotMatch(always, /Mi vista|\bVistas?\b/, "páginas que esta entrega no lleva");
-  assert.doesNotMatch(text, /marco|puente|\.m?js|\.css|frame|shell|OikSys|Nexo/i, "ni jerga, ni ficheros, ni el nombre escrito a mano");
+  assert.doesNotMatch(always, /Mi vista|\bVistas?\b/, "pages that this delivery does not have");
+  assert.doesNotMatch(text, /marco|puente|\.m?js|\.css|frame|shell|OikSys|Nexo/i, "no jargon, no files and no name written by hand");
   assert.ok(html.includes(`<p>Dínoslo en <a class="ok-link" href="${PAGES.incidencias}">Incidencias</a>: cuéntanos`));
   // An installation without Incidencias: no row and no link to it.
   const bare = mainOf(interfaceGuidePage({ site: { ...site, issuesEnabled: false }, lockup: "", matrix }));
@@ -188,11 +188,11 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   assert.equal(interfaceRows({ matrix, site: { issuesEnabled: true } }).some((r) => r.id === "plane"), false);
 });
 
-test("cada «ahora» de la tabla existe: es una página del menú o de pages.js, y las direcciones de antes sin página propia tienen su fila", () => {
+test("every «ahora» of the table exists: it is a page of the menu or of pages.js, and the earlier addresses with no page of their own have their row", () => {
   const html = mainOf(interfaceGuidePage({ site, lockup: "", matrix }));
   const table = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
   const rows = [...table.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<a class="ok-link" href="([^"]+)"(?: target="_blank" rel="noopener")?>([^<]+)<\/a>([^<]*)<\/td><\/tr>/g)].map((m) => ({ before: m[1], href: m[3], label: m[4] }));
-  assert.equal(rows.length, (table.match(/<tr>/g) ?? []).length, "cada fila tiene su «antes» y su enlace");
+  assert.equal(rows.length, (table.match(/<tr>/g) ?? []).length, "every row has its «antes» and its link");
   assert.equal(rows.length, interfaceRows({ matrix, site }).length + T.interfaceGuide.extra.length + Object.keys(ALIASES).length);
   // Every «now» that is a page of the frame is in pages.js; the rest are the modules of the menu and Plane.
   const pages = new Set(Object.values(PAGES)), modules = new Set(matrix.sections.filter((s) => s.status === "module").map((s) => s.href));
@@ -205,14 +205,14 @@ test("cada «ahora» de la tabla existe: es una página del menú o de pages.js,
   assert.deepEqual(alias.map((row) => [row.path, row.href]), Object.entries(ALIASES).map(([path, key]) => [path, PAGES[key]]));
   assert.deepEqual(alias.map((row) => [row.path, row.label]), [["/shell/", "Inicio"], ["/bienvenida/", "Guías"], ["/movil/", "Inicio"], ["/tu-proyecto/", "Inicio"]]);
   for (const row of alias) assert.ok(table.includes(`<tr><td>${row.before}</td><td><a class="ok-link" href="${row.href}">${row.label}</a></td></tr>`), row.path);
-  assert.deepEqual(Object.keys(T.interfaceGuide.aliases).sort(), Object.keys(ALIASES).sort(), "ni una dirección sin fila ni una fila sin dirección");
+  assert.deepEqual(Object.keys(T.interfaceGuide.aliases).sort(), Object.keys(ALIASES).sort(), "no address without a row and no row without an address");
   // No address is shown as such to the reader: the table speaks of places, not of paths.
   assert.doesNotMatch(table.replace(/<[^>]+>/g, ""), /\/[a-z]+\//);
   // Every page of the menu that had a canonical address before is a row (the sheets, guides and connectors hang from those).
   for (const key of ["noticias", "guias", "aplicaciones", "conexiones", "incidencias", "home"]) assert.ok(rows.some((row) => row.href === PAGES[key]) && Object.hasOwn(CANONICAL, key), key);
 });
 
-test("una sección nueva que el menú aún no coloca sale en la guía donde el menú la pone: arriba", () => {
+test("a new section that the menu does not place yet comes out in the guide where the menu puts it: at the top", () => {
   const extra = { ...matrix, sections: [...matrix.sections, { id: "nueva", label: "Nueva", group: "equipo", status: "module", href: "/nueva/" }] };
   const row = interfaceRows({ matrix: extra, site }).find((r) => r.id === "nueva");
   assert.deepEqual(row && [row.place, row.label, row.href], [T.interfaceGuide.top, "Nueva", "/nueva/"]);

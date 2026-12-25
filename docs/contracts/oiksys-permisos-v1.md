@@ -185,8 +185,8 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
 
 The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
 `If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector
-denies everything. **A service keeps an answer 15 seconds at most.**
-If the portal does not answer, or answers something it does not understand, it denies: it never uses an old one.
+rejects the answer about everything a person or an agent may do. **A service keeps an answer 15 seconds at most.** If the
+portal does not answer, or answers something it does not understand, it denies: it never uses an old one.
 
 | Answer | When |
 |---|---|

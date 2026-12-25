@@ -1,4 +1,4 @@
-// The look of the new frame reaches a team tool by the name of its frame (oiksys-caja.v1, «The look of the frame»):
+// The look of the frame reaches a team tool by the name of its frame (oiksys-caja.v1, «The look of the frame»):
 // the box's script names the frame with the mark, the theme and the mode the page already carries, and nothing else.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -27,7 +27,7 @@ async function box(dataset) {
   return written;
 }
 
-test("la caja nombra el marco de la herramienta con la marca, el tema y el modo de la página, y solo con la marca", async () => {
+test("the box names the tool's frame with the mark, the theme and the mode of the page, and only with the mark", async () => {
   // A frame takes its name when it is made, so the named frame is a copy of the one of the markup (same attributes,
   // the same sandbox), with its name and its address before it enters the page: it loads once.
   const same = { "data-caja": "", "data-src": "/m/ejemplo/index.html", sandbox: "allow-scripts", referrerpolicy: "no-referrer", title: "Ejemplo" };
@@ -79,7 +79,7 @@ function documentWith(pre, { storage = "closed", framed = true, name = "", store
   return { dataset, sandbox, listeners, observers };
 }
 
-test("dentro de la caja, el pre.js servido toma el aspecto del nombre del marco: solo sin almacenamiento, enmarcado y con la forma exacta", async (t) => {
+test("inside the box, the pre.js that is served takes the look from the name of the frame: only without storage, framed and in the exact form", async (t) => {
   const { pre, framePre } = await served(t);
   const [, fallback] = framePre.match(/okThemeDefault \|\|= "([a-z]+)";/), themes = JSON.parse(framePre.match(/const THEMES = (\[[^\]]*\]);/)[1]);
   // The themes the name may say are the frame's own list.
@@ -98,7 +98,7 @@ test("dentro de la caja, el pre.js servido toma el aspecto del nombre del marco:
     tool.sandbox.oiksysTheme.set({});
     assert.deepEqual([tool.dataset.okLook, tool.dataset.okTheme, tool.dataset.okMode], ["next", theme, mode]);
   }
-  // Any other name: the tool is as today. Nothing written, no object, no listener.
+  // Any other name: the tool does not change. Nothing written, no object, no listener.
   const today = { nexoJs: "" };
   for (const name of ["", "la-herramienta", "ok:frame=next", "ok:frame=next;theme=oiksys", "ok:frame=next;theme=otro;mode=dark", "ok:frame=next;theme=oiksys;mode=auto", "ok:frame=v1;theme=oiksys;mode=dark",
     "ok:frame=next;theme=oiksys;mode=dark;persona=1", " ok:frame=next;theme=oiksys;mode=dark", "ok:frame=next;theme=oiksys;mode=dark\n", "OK:FRAME=NEXT;THEME=OIKSYS;MODE=DARK", "ok:frame=next;mode=dark;theme=oiksys", "undefined"]) {
@@ -116,7 +116,7 @@ test("dentro de la caja, el pre.js servido toma el aspecto del nombre del marco:
   assert.deepEqual({ ...kept.dataset }, { ...own, okTheme: "oiksys", okMode: "dark", theme: "dark", okSearchBar: "1" });
 });
 
-test("el bloque de primer pintado casa con el aspecto y no con la marca: el hueco del raíl sigue siendo de la marca", async (t) => {
+test("the first-paint block matches with the look and not with the mark: the gap of the rail still belongs to the mark", async (t) => {
   const { f } = await served(t);
   const { START, selectors } = await import("../src/frame-first-paint.mjs");
   const css = await (await f.pedir("/_shell/v1/shell.css")).text(), source = css.slice(0, css.indexOf(START)), block = css.slice(css.indexOf(START));
@@ -132,13 +132,13 @@ test("el bloque de primer pintado casa con el aspecto y no con la marca: el huec
   for (const font of fonts) { const answer = await f.pedir(font); assert.deepEqual([answer.status, answer.headers.get("access-control-allow-origin")], [200, "*"], font); }
 });
 
-test("la política de la herramienta admite las fuentes del marco y nada más de /_frame/; la regla solo abre a otro origen los .woff2 de sus dos carpetas", async (t) => {
+test("the tool's policy admits the fonts of the frame and nothing else of /_frame/; the rule only opens to another origin the .woff2 of its two folders", async (t) => {
   const { cspHerramienta } = await import("../src/herramientas.mjs");
   const origin = "https://oiksys.example", policy = cspHerramienta(origin, "ejemplo");
   const directives = Object.fromEntries(policy.split(";").map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
   assert.deepEqual(directives["font-src"], [`${origin}/m/ejemplo/`, `${origin}/brand/`, `${origin}/_frame/v1/fonts/`, "data:"]);
   for (const [name, values] of Object.entries(directives)) if (name !== "font-src") assert.ok(!values.some((value) => value.includes("/_frame")), name);
-  assert.equal(policy.split("/_frame").length, 2, "una sola mención de /_frame/, la carpeta de fuentes");
+  assert.equal(policy.split("/_frame").length, 2, "a single mention of /_frame/, the folder of fonts");
   assert.deepEqual([directives["connect-src"], directives["frame-src"], directives.sandbox], [["'none'"], ["'none'"], ["allow-scripts"]]);
   // The fonts the block names are in that folder (the block is built from tokens.css: no build needed to know them).
   const { markedTokens } = await import("../src/frame-first-paint.mjs"), { OPEN_FONT } = await import("../src/herramientas.mjs");
@@ -165,7 +165,7 @@ test("la política de la herramienta admite las fuentes del marco y nada más de
 // The same rule through the BFF, without a build: a static folder with two fonts and the files beside them. Every
 // answer that carries the permission is one of the fonts, byte for byte; no traversal, encoding or query gives it
 // to anything else. Raw HTTP, because fetch normalises some of these targets before sending them.
-test("el BFF, sin construir nada: solo las fuentes llevan el permiso de otro origen, tampoco con rutas que intentan salir de la carpeta", async (t) => {
+test("the BFF, without building anything: only the fonts carry the permission of another origin, also with paths that try to leave the folder", async (t) => {
   const { createBffServer } = await import("../src/server.mjs"), { tempDir } = await import("../test-support/tmp.mjs");
   const { mkdir, writeFile } = await import("node:fs/promises"), { request } = await import("node:http"), { once } = await import("node:events");
   const dist = await tempDir(t, "tool-fonts-"), matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
