@@ -27,7 +27,7 @@ Reading spends nothing. Ask every 2 seconds while a turn is `waiting` or `workin
 | `agent` | The agent of whoever is signed in. `null` for a person without one: only the person responsible for an area has it |
 | `accepts`, `code` | Whether something can be written now and, if not, the code the `POST` would answer |
 | `quota` | What is left today in Madrid. `null` while the agent is off: nobody knows it then, and unknown is not zero |
-| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. Can be `null` |
+| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. `null` for whoever does not start the case, or may not ask about its client now |
 | `turns` | What this person's agent has done, newest first, 20 at most |
 | `agents` | One for each area, with the same fields as `agent`, for the page of a request: what the agent that has been asked is doing |
 
@@ -119,7 +119,7 @@ Turns live in the memory of the server. When it is restarted the list comes back
 
 ## What is real
 
-Every turn here is a real program with a real model. What `POST /api/requests/v1/simulate` does is not, never appears in `turns`, and the page labels it. Whoever writes is told that all of it is invented and to keep it so, because the text reaches the company of the model.
+Every turn here is a real program with a real model. `POST /api/requests/v1/simulate`, which plays an agent without one, answers `403 forbidden` while these are connected. Whoever writes is told that all of it is invented and to keep it so, because the text reaches the company of the model.
 
 ## Where it is plugged in
 

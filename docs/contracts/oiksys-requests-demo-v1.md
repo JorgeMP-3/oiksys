@@ -142,7 +142,7 @@ parameters on the following routes, except `client`.
 | GET /api/requests/v1/board | Current visible threads and notices, in list format |
 | GET /api/requests/v1/threads/{id} | One visible thread or 404 |
 | POST /api/requests/v1/person | Five actions plus `approve` and `acknowledge`. The responsible human sees open work and reviews. A human `answer` is final immediately |
-| POST /api/requests/v1/simulate | Perform one of the five actions as the signed-in person's own agent. No credential returned. The server marks the actor with `simulated: true` and charges the same quota |
+| POST /api/requests/v1/simulate | Perform one of the five actions as the signed-in person's own agent. No credential returned. The server marks the actor with `simulated: true` and charges the same quota. `403 forbidden` while real agents are connected: the last write of the day may be the one a turn has kept for its answer |
 | GET /api/requests/v1/home | The rows of this person for Inicio, as in [`oiksys-work-v1`](oiksys-work-v1.md#installed-applications): what they have to answer, approve or close (`task`), an answer that has changed (`notice`, with «Visto») and what they wait for (`waiting`) |
 | POST /api/requests/v1/home | `{id, revision, done}`, the completion of that notice. The same write as `acknowledge`, with the same permission: a client that is no longer theirs gives 404 |
 | GET /api/requests/v1/client?client={id} | The block for the page of that client: how many requests are open and the last four answers in force. 404 without the client |

@@ -134,7 +134,8 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       if (name === "demo") return control(input);
       if (!key) deny();
       const { area } = actor(key), simulate = name === "simulate";
-      if (simulate && (areas[area].lead !== key || !Object.hasOwn(agents, area))) deny();
+      // With real agents connected, the last write of a day may be the one a turn has kept for its answer: nobody plays them.
+      if (simulate && (areas[area].lead !== key || !Object.hasOwn(agents, area) || (desk && desk.acted !== true))) deny();
       const who = actor(key, simulate);
       if (simulate) who.simulated = true;
       if (name === "my-agent") return mine(key, who, input);
@@ -164,8 +165,9 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       if (!desk) missing();
       const { grants } = await scoped(who, { action: "board" }), own = areas[who.area].lead === key && Object.hasOwn(agents, who.area) ? who.area : null;
       const answer = await desk.page({ area: own, clients: grants.leer, command: input });
-      // The errand to offer starts the case, so it is only of whoever starts it.
-      return input !== undefined || own === config.change.from ? answer : { ...answer, example: null };
+      if (input !== undefined) return answer;
+      // The errand to offer starts the case and names its client: only for whoever starts it, while they may ask about that client.
+      return own === config.change.from && grants.ask.includes(run.client) ? answer : { ...answer, example: null };
     }
 
     /** What the agents are doing, for the guide: it says nothing of any request. */
