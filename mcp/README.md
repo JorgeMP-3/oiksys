@@ -57,7 +57,8 @@ with an invalid one. The required ones:
 | `FORWARDED_ALLOW_IPS` | The reverse proxy, the only one whose client address is believed |
 
 Optional parts stay closed until they are configured: the portal's own sign-in (`PLANE_MCP_NEXO_CLIENT_SECRET_FILE`,
-`PLANE_MCP_ISSUES_CLIENT_SECRET_FILE`), the ClickUp archive (`PLANE_MCP_CLICKUP_TOKEN_FILE`), ad tools served by
+`PLANE_MCP_ISSUES_CLIENT_SECRET_FILE`), the ClickUp archive (`PLANE_MCP_CLICKUP_TOKEN_FILE`; before turning it on, see
+[whose a campaign is](docs/tools.md#whose-a-clickup-campaign-is)), ad tools served by
 Anuncios (`ANUNCIOS_*`), CRM operations (`PLANE_MCP_OIKSYS_CRM_TOKEN_FILE`), events (`PLANE_MCP_EVENTOS_*`),
 capabilities (`OIKSYS_MCP_CAPACIDADES`) and agents with their own identity (`PLANE_MCP_AGENTS_V2_ENABLED`,
 `PLANE_MCP_AGENT_*`).

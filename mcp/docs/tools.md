@@ -77,28 +77,37 @@ Anuncios serves the ad tools enabled in `ANUNCIOS_TOOLS`. An unknown name preven
 
 | Tools | Worth knowing |
 |---|---|
-| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. `list_clickup_tasks` goes on with `next_page` **and** `next_offset`, and an empty part can have more after it. Importing twice does not duplicate. [Who can import](#who-can-import-from-clickup) |
+| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. `list_clickup_tasks` goes on with `next_page` **and** `next_offset`, and an empty part can have more after it. Importing twice does not duplicate. [Who reads and imports what](#whose-a-clickup-campaign-is) |
 | `list_client_changes` | What changed for the person's clients, up to 7 days back. It exists only with `PLANE_MCP_EVENTOS_ENABLED` |
 | `get_project_status` | The status of the project itself, from the file that `tools/project-status/generate.py` writes |
 
-## Who can import from ClickUp
+## Whose a ClickUp campaign is
 
-ClickUp is read with one credential for the whole company, so `preview_clickup_import` and `import_clickup_task` check
-the person twice: that they may read or edit the destination project, and that they may read the client the campaign
-belongs to. `project_id` chooses the destination and changes nothing in the second check.
+ClickUp is read with one credential for the whole company, so the connector decides what each person may take out of
+it. A campaign belongs to the client of its space or, inside «Producción Audiovisual», of its folder. **The portal's
+[registry of clients](../../docs/contracts/oiksys-client-registry-v1.md) says which one it is:** the client with the
+same name, without counting capitals, accents, signs or «Grupo» in front. The name of a Plane project decides nothing,
+because whoever manages one can change it. Each subtask is checked on its own.
 
-The client is the name of the ClickUp space or, inside «Producción Audiovisual», of the folder. The name is compared
-with the Plane projects the person sees and with every client in the portal's registry. To read it, the connector's
-credential needs [`client_registry: "read"`](../../docs/contracts/oiksys-permisos-v1.md) in the portal; without it every
-import is refused.
+| The space or folder | To read it | To import it |
+|---|---|---|
+| Is of one client | `plane · leer` on it, and its Plane project within the person's reach | `plane · leer` on it |
+| Has the name of several | `plane · leer` on all of them, and the project of at least one | `plane · leer` on all of them |
+| Is of no known client | Nobody | `plane · leer` and `plane · editar`, both on all clients: `"*"`, not a list with every one |
 
-| The campaign and each of its subtasks | Needs |
-|---|---|
-| Has the name of one or more clients or projects | `plane · leer` on all of them |
-| Has the name of none | `plane · leer` and `plane · editar`, both on all clients: `"*"`, not a list with every one |
-
-Otherwise the answer is `Permission denied`, also when the registry does not answer. Without `project_id`, a campaign
-that matches no visible project is `project_mapping_required`, as before. Both are the same for a client the person must
-not know about and for one that does not exist. If a campaign of one's own is refused, the client's name in the
-registry is usually different from the one in ClickUp. The service that keeps Plane in step with ClickUp acts for no
+An import also needs to edit the destination project, or to read it for the preview. `project_id` chooses the
+destination and does not change whose the campaign is. The connector's credential needs
+[`client_registry: "read"`](../../docs/contracts/oiksys-permisos-v1.md) in the portal: without the registry everything
+is refused. No refusal tells whether a client exists. The service that keeps Plane in step with ClickUp acts for no
 person and does not go through here.
+
+**When ClickUp and the registry use different names,** whoever administers the installation links them by ID, in the
+private file of `PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE` (mode 0600, outside a clone, read on every call). A link
+counts more than the name, so it also tells apart two clients called the same:
+
+```json
+{ "clients": { "<ID of the ClickUp space or folder>": "cl_…" } }
+```
+
+The ID is in the address of the space (`/v/s/<ID>`) or the folder (`/v/f/<ID>`). Until it is linked nobody reads it, so
+before turning the ClickUp archive on, compare its spaces and folders with the registry.

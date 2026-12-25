@@ -8,6 +8,7 @@ from mcp_types import CallToolResult, TextContent
 from plane_mcp.config import get_settings
 from plane_mcp.oiksys_permissions import _uuid
 from plane_mcp import anuncios
+from plane_mcp.clickup_core.clients import owners
 
 CATALOGS = {'list_projects': 'plane', 'list_project_favorites': 'plane', 'list_analysis_clients': 'anuncios'}
 PERSONAL = 'whoami'
@@ -154,6 +155,19 @@ def allowed_project(photo, registry, denied, app, value):
         denied.add(project)
         return False
     return registry.allows(photo.scopes.get(app, {}).get('leer'), project)
+
+
+def clickup_projects(photo, registry, denied, links, place, visible):
+    """The Plane projects of the clients a ClickUp space or folder belongs to, one for each client; none if the person
+    may not read every one of those clients. ``visible`` are the projects the person sees in Plane."""
+    clients, found = owners(place, registry, links), []
+    if not all(registry.allows(photo.scopes.get('plane', {}).get('leer'), client) for client in clients):
+        return []
+    for client in clients:
+        own = [p for p in visible if registry.owners.get(p) == client and allowed_project(photo, registry, denied, 'plane', p)]
+        if own:
+            found.append(registry.current[client] if registry.current.get(client) in own else own[0])
+    return found
 
 
 def project_of(row):

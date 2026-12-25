@@ -321,19 +321,37 @@ def test_favorites_filter_by_project_id_and_hide_pagination():
     assert P3 not in json.dumps(output.model_dump()) and 'hidden-item' not in json.dumps(output.model_dump())
 
 
-def test_clickup_filters_at_resolution_and_denies_missing_links(monkeypatch):
-    from plane_mcp.clickup_core import reading
-    from plane_mcp.clickup_core.transport import ImportFailure
-    obj = reading.Reader.__new__(reading.Reader)
-    obj.plane, obj.projects, obj.admin, obj.resolved = None, [], True, {}
-    obj.project_allowed = lambda value: value == P1
-    def resolve(plane, space, folder, projects):
-        if space['id'] == 'missing': raise ImportFailure('project_mapping_required')
-        return ({'id': P1 if space['id'] == 'visible' else P3}, None)
-    monkeypatch.setattr(reading, 'resolve_project', resolve)
-    assert obj.project({'id': 'visible'}) == P1
-    assert obj.project({'id': 'hidden-item'}) is False
-    assert obj.project({'id': 'missing'}) is False
+def clickup_clients(photo, *, links={}, visible=(P1, P2, P3), **registered):
+    """The projects of a ClickUp space called «Grupo Norte» for the registry of these tests, with these names."""
+    clients = [{**client, 'name': registered.get(key, key)} for key, client in zip('ab', registry_clients())]
+    denied = set()
+    return listings.clickup_projects(photo, registry(clients), denied, links, {'id': 's1', 'name': 'Grupo Norte'}, visible), denied
+
+
+def registry_clients():
+    return [{'id': A, 'plane_history': [P1], 'plane': {'project_id': P2}}, {'id': B, 'plane_history': [P3], 'plane': None}]
+
+
+def test_a_clickup_place_gives_the_projects_of_its_client():
+    both = PermissionSnapshot('"photo"', {'plane': {'leer': frozenset([A, B])}})
+    only_a = PermissionSnapshot('"photo"', {'plane': {'leer': frozenset([A])}})
+    assert clickup_clients(only_a, a='NÓRTE')[0] == [P2]  # the current project, before the ones it had
+    assert clickup_clients(only_a, a='Norte', visible=(P1, P3))[0] == [P1]
+    assert clickup_clients(only_a, a='Norte', visible=(P3,))[0] == []
+    assert clickup_clients(only_a, b='Norte')[0] == []
+    assert clickup_clients(only_a, a='Norte', b='Norte')[0] == []
+    assert clickup_clients(both, a='Norte', b='Norte')[0] == [P2, P3]
+    assert clickup_clients(both)[0] == []  # of no known client
+    assert clickup_clients(only_a, links={'s1': A})[0] == [P2]
+    assert clickup_clients(only_a, a='Norte', links={'s1': B})[0] == []
+
+
+def test_a_project_of_two_clients_is_denied_and_recorded():
+    clients = [{'id': A, 'name': 'Norte', 'plane_history': [P1], 'plane': None},
+               {'id': B, 'name': 'Sur', 'plane_history': [P1], 'plane': None}]
+    photo, denied = PermissionSnapshot('"photo"', {'plane': {'leer': '*'}}), set()
+    place = {'id': 's1', 'name': 'Norte'}
+    assert listings.clickup_projects(photo, registry(clients), denied, {}, place, [P1]) == [] and denied == {P1}
 
 
 def test_opaque_clickup_cursor_hides_empty_pages():

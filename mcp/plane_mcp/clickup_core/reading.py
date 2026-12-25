@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from plane_mcp.plane import PlaneError
-from .single import resolve_project, task_id
+from .single import client_place, task_id
 from .transport import ImportFailure
 from .privacy import sanitize, attachment
 
@@ -34,36 +34,42 @@ def date_filters(**values):
 
 
 class Reader:
-    def __init__(self, source, plane, user_id, *, allow_unmapped_admin=True, project_allowed=None):
-        self.source, self.plane = source, plane
-        self.project_allowed = project_allowed
+    def __init__(self, source, plane, user_id, *, projects_of):
+        """``projects_of(place, visible projects)``: the projects of the clients of a ClickUp space or folder that this
+        person may read, or none if they may not (``oiksys_listings.clickup_projects``)."""
+        self.source, self.plane, self.projects_of = source, plane, projects_of
         # Read through OAuth every invocation, including when ClickUp hits cache.
         members = list(plane.rows('/members/resolve/'))
         own = [m for m in members if str(m.get('id')) == user_id]
         if len(own) != 1:
             raise ImportFailure('clickup_access_denied')
-        self.admin = allow_unmapped_admin and own[0].get('role') == 20
-        self.projects = list(plane.rows('/projects/'))
+        self.visible = [str(p['id']) for p in plane.rows('/projects/')]
         self.resolved = {}
 
     def project(self, space, folder=None):
+        """The Plane project of the client this belongs to; None if it can be of several and the person may read them
+        all; False if they may not read it."""
         key = (str(space['id']), str((folder or {}).get('id', '')))
         if key not in self.resolved:
-            try:
-                project, _ = resolve_project(self.plane, space, folder, projects=self.projects)
-                self.resolved[key] = str(project['id'])
-            except ImportFailure as exc:
-                if exc.code not in ('project_mapping_required', 'client_folder_required'):
-                    raise
-                # Audiovisual root cannot bypass a client's folder mapping.
-                self.resolved[key] = None if self.admin and exc.code == 'project_mapping_required' else False
-            except PlaneError as exc:
-                if exc.status_code not in (403, 404):
-                    raise
-                self.resolved[key] = False
-            if self.project_allowed is not None and not self.project_allowed(self.resolved[key]):
-                self.resolved[key] = False
+            readable = [pid for pid in self.candidates(space, folder) if self.readable(pid)]
+            self.resolved[key] = False if not readable else readable[0] if len(readable) == 1 else None
         return self.resolved[key]
+
+    def candidates(self, space, folder):
+        try:
+            place = client_place(space, folder)
+        except ImportFailure:
+            return []  # The audiovisual space is of no client: each of its folders is.
+        return self.projects_of(place, self.visible)
+
+    def readable(self, pid):
+        try:
+            self.plane.http.get(self.plane.root + f'/projects/{pid}/')
+        except PlaneError as exc:
+            if exc.status_code not in (403, 404):
+                raise
+            return False
+        return True
 
     def hierarchy(self, team_id):
         nodes, lists = [], {}
