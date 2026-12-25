@@ -1095,7 +1095,8 @@ export default catalogue({
     tableName: "Tus clientes y sus anuncios de los últimos 30 días",
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads frente al periodo anterior", changeShort: "Cambio en leads" },
     totals: { leads: "Leads", spend: "Inversión", cpl: "Coste por lead" },
-    more: (shown, total) => phrase`${total} clientes; aquí, ${agree("los", "las")} ${shown} con más gasto.`,
+    more: (shown, total) => shown === 1 ? phrase`${total} clientes; aquí, ${agree("el", "la")} de más gasto.`
+      : phrase`${total} clientes; aquí, ${agree("los", "las")} ${shown} con más gasto.`,
     synthetic: "Datos de ejemplo.",
     better: "mejor",
     worse: "peor",

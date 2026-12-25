@@ -25,3 +25,6 @@ application, routes, keys and permissions retain their original meaning.
 
 This is a vocabulary setting for the interface. It does not change the schema, the IDs of clients
 or the access an application requires. Independent applications supply their own wording.
+
+Run `OIKSYS_WORDS_PREVIEW=/tmp/words.md node --test tests/installation-vocabulary.test.mjs`
+for a Markdown table of all affected phrases with “paciente” and “comunidad” side by side.

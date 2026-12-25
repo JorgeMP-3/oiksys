@@ -1,5 +1,7 @@
 # OikSys frame · `oiksys-frame.v1`
 
+The [installation vocabulary](installation-vocabulary.md) determines the directory noun in the frame and local panel.
+
 The interface of the portal: tokens, two themes, fonts and components that the
 portal publishes at runtime under `/_frame/v1/`. A page links them; it does not bundle them, so a compatible change
 reaches every page on reload without rebuilding a module.
