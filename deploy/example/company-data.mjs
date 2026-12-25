@@ -157,7 +157,9 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const list = (value, among) => (Array.isArray(value) ? [...new Set(value)].filter((id) => among.has(id)) : null);
     const company = { name: tidy(sent.name), logo: logoOf(sent.logo), colour: sent.colour == null ? null : String(sent.colour).toLowerCase(),
       noun: sent.noun == null ? null : { singular: tidy(sent.noun.singular), plural: tidy(sent.noun.plural), gender: sent.noun.gender },
-      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known); return [id, { label: tidy(one.label), menu: menu && ["home", ...menu.filter((entry) => entry !== "home")] }]; })),
+      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known), before = versions[0].company.roles[id].menu;
+        // A menu nobody has touched stays as the installation wrote it.
+        return [id, { label: tidy(one.label), menu: JSON.stringify(one.menu) === JSON.stringify(before) ? before : menu && ["home", ...menu.filter((entry) => entry !== "home")] }]; })),
       off: list(sent.off, applications) ?? [] };
     const problem = problemOf(company);
     if (problem && strict) throw refused(422, "company_invalid", problem);
