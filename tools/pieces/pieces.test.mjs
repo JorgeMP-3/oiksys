@@ -84,11 +84,13 @@ test("the same lines changed on both sides are settled by hand, once, and no bra
   assert.equal(git("rev-list", "--count", "integration..piece-a"), "2", "its commits are still two");
 });
 
-test("a piece that asks for a file of a later one stops the cut", (t) => {
+test("a piece that asks for a file, or for a name, of a later one stops the cut", (t) => {
   const at = repository(t), { git, commit, cut } = at;
   git("checkout", "-q", "piece-a");
   commit("A part that is not of this piece", { "a/more.js": 'import "../b/two.js";\n' });
-  assert.deepEqual(cut(at.first).asks, ["a: a/more.js asks for b/two.js, that is of another piece"]);
+  assert.deepEqual(cut(at.first).asks, ["a: a/more.js asks for b/two.js, and it is not there"]);
+  commit("It asks for a name", { "a/more.js": 'import { one, other as mine } from "./one.js";\n' });
+  assert.deepEqual(cut(at.first).asks, ["a: a/more.js asks a/one.js for «other», and it is not there"]);
 });
 
 test("a piece that has been joined is left out, and the rest is made over the new base", (t) => {

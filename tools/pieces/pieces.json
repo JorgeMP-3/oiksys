@@ -3,6 +3,45 @@
   "base": "origin/integration",
   "pieces": [
     {
+      "id": "names", "branch": "JorgeMP-3/piece-names-of-the-example",
+      "title": "The clients of the example, of several trades and not car dealers: a change of names, alone and first",
+      "own": [
+        "content/what-lives-where.md",
+        "deploy/example/capabilities.json",
+        "devkit/OIKSYS.md",
+        "devkit/simulator/es.mjs",
+        "devkit/tests/simulator.test.mjs",
+        "docs/contracts/oiksys-client-registry-v1.md",
+        "docs/next-steps.md",
+        "docs/plan.md",
+        "example/src/App.spec.tsx",
+        "public/_frame/v1/tray-model.js",
+        "public/es.js",
+        "public/planner-model.js",
+        "src/render-frame-sheets.mjs",
+        "src/sections.mjs",
+        "test-support/fixtures/oiksys-ads-movil.json",
+        "test-support/frame-muestra/index.html",
+        "test-support/frame-tool/index.html",
+        "tests/clients.test.mjs",
+        "tests/events-bff.test.mjs",
+        "tests/fixtures/planificador/noviembre.json",
+        "tests/frame-contract-sections.test.mjs",
+        "tests/frame-css.test.mjs",
+        "tests/frame-phone-rows.test.mjs",
+        "tests/frame-pieces-model.test.mjs",
+        "tests/home-ads.test.mjs",
+        "tests/jev.test.mjs",
+        "tests/permissions-bridge.test.mjs",
+        "tests/permissions-clients.test.mjs",
+        "tests/planner-model.test.mjs",
+        "tests/team-admin-model.test.mjs",
+        "tests/team-admin-ui.test.mjs",
+        "tests/team-phone-ui.test.mjs",
+        "tests/work-routes.test.mjs"
+      ]
+    },
+    {
       "id": "0", "branch": "JorgeMP-3/piece-0-frame-inicio-clientes",
       "title": "The frame, Inicio, Clientes and Menú",
       "own": [
@@ -18,7 +57,7 @@
         "example/src/Clients.tsx",
         "src/{frame-libraries,tools,views}.mjs",
         "test-support/{demo-session,frame-page,previous-look,work-browser,work-pages,written-pages}.mjs",
-        "tests/{clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-dev-modules,frame-guest,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,modules,person-menu,previous-look,service-worker-ui,team-action-dialog,tools-ui,views,without-plane,work-bars,work-clients,work-frame}.test.mjs"
+        "tests/{clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-dev-modules,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,modules,person-menu,previous-look,service-worker-ui,team-action-dialog,tools-ui,views,without-plane,work-clients,work-frame}.test.mjs"
       ]
     },
     {
@@ -85,7 +124,7 @@
         "public/_shell/v1/shell.js",
         "public/herramientas/{caja,rele}.js",
         "docs/contracts/{oiksys-caja-v1,oiksys-shell-v1}.md",
-        "tests/{b2-support,frame-brand,frame-bridge,frame-chrome,frame-contract,standalone-application,static-cache,tool-frame-look,work-modules}.test.mjs"
+        "tests/{b2-support,frame-brand,frame-bridge,frame-chrome,frame-contract,static-cache,tool-frame-look,work-modules}.test.mjs"
       ]
     },
     {
@@ -143,7 +182,7 @@
         "public/webs.js",
         "src/{render-frame-guest,render-webs-page}.mjs",
         "deploy/example/{webs-data,webs-sites}.mjs",
-        "tests/{frame-webs-writes,webs-example,webs-ui}.test.mjs"
+        "tests/{frame-webs-writes,webs-example}.test.mjs"
       ]
     },
     {
@@ -186,7 +225,7 @@
     "public/_frame/v1/pages.js": "0 1 13",
     "public/_frame/v1/work-actions.js": "0 9 11 5",
     "public/_frame/v1/work-controls.js": "0 1 9 3",
-    "public/_frame/v1/work-frame.js": "0 2 4 13",
+    "public/_frame/v1/work-frame.js": "0 1 2 4 13",
     "public/_frame/v1/work.css": "0 1 9 3 4 5 6 12",
     "src/build.mjs": "0 1 10 3 4 5 6 7 13",
     "src/frame-asset-versions.mjs": "0 4 5",
@@ -207,6 +246,7 @@
     "tests/bff-oidc.test.mjs": "0 5",
     "tests/frame-clients.test.mjs": "0 1 3 5 6 7",
     "tests/frame-entry.test.mjs": "0 1 3 4 5 6 7 13",
+    "tests/frame-guest.test.mjs": "0 1 7",
     "tests/frame-pages.test.mjs": "0 1 13",
     "tests/frame-semantics.test.mjs": "0 1 3 4 5 6",
     "tests/home-model.test.mjs": "0 9 11 5",
@@ -215,6 +255,9 @@
     "tests/installed-application.test.mjs": "0 3 11",
     "tests/openapi-bff.test.mjs": "0 3",
     "tests/pages.test.mjs": "1 3",
+    "tests/standalone-application.test.mjs": "0 3",
+    "tests/webs-ui.test.mjs": "0 7",
+    "tests/work-bars.test.mjs": "0 5 6",
     "tests/work-home.test.mjs": "0 9 5",
     "tests/work-tool.test.mjs": "0 12",
     "tests/work-workshop.test.mjs": "0 9 12",

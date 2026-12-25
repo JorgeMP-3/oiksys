@@ -3,7 +3,7 @@
 // branches: the working tree is not touched. How it is used and why it is made like this: README.md, beside this file.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync } from "node:fs";
-import { dirname, join, matchesGlob } from "node:path";
+import { basename, dirname, join, matchesGlob } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -193,22 +193,39 @@ export function splitter(cwd, manifest) {
       });
       made.push({ piece: step.piece, tip, was: step.tip, on });
     }
-    const asks = made.flatMap(({ piece, tip: made, on }) => missing(made, on, now.proposal).map((what) => `${piece.id}: ${what}, that is of another piece`));
+    const asks = made.flatMap(({ piece, tip: made, on }) => missing(made, on, now.proposal).map((what) => `${piece.id}: ${what}, and it is not there`));
     return { made, clashes, unowned: [...unowned], asks, from, under };
   }
 
-  /** What a changed file of a tree asks for and is not there: a part of another piece that came in with a merge. */
+  /**
+   * What a changed file of a tree asks for and is not there, a file or one of the names it gives: a part of another piece.
+   * The test without a browser does not see it, and the page that asks for it does not start.
+   */
   function missing(tree, before, proposal) {
-    const all = files(tree), was = files(before), out = [];
-    for (const [path, entry] of all) {
-      if (!/\.m?js$/.test(path) || was.get(path) === entry) continue;
-      const source = git(["cat-file", "blob", entry.split(" ")[1]]).out;
-      for (const [, name] of source.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*"(\.{1,2}\/[^"]+\.m?js)"/g)) {
+    const all = files(tree), was = files(before), out = new Set(), read = new Map();
+    const sourceOf = (path) => read.get(path) ?? read.set(path, git(["cat-file", "blob", all.get(path).split(" ")[1]]).out).get(path);
+    const changed = new Set([...all.keys()].filter((path) => /\.m?js$/.test(path) && was.get(path) !== all.get(path)));
+    if (!changed.size) return [];
+    // Also who was there before and asks a changed file for something.
+    const ask = git(["grep", "-lF", ...[...new Set([...changed].map((path) => basename(path)))].flatMap((name) => ["-e", `/${name}"`]), tree, "--", "*.js", "*.mjs"], { ok: [0, 1] }).out.split("\n").filter(Boolean).map((line) => line.slice(tree.length + 1));
+    for (const path of new Set([...changed, ...ask])) {
+      const own = changed.has(path), source = sourceOf(path);
+      if (own) for (const [, name] of source.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*"(\.{1,2}\/[^"]+\.m?js)"/g)) {
         const asked = join(dirname(path), name);
-        if (!all.has(asked) && proposal.has(asked)) out.push(`${path} asks for ${asked}`);
+        if (!all.has(asked) && proposal.has(asked)) out.add(`${path} asks for ${asked}`);
+      }
+      for (const [, names, name] of source.matchAll(/(?:^|[;\n])\s*import\s+(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*"(\.{1,2}\/[^"]+\.m?js)"/g)) {
+        const asked = join(dirname(path), name);
+        if (!all.has(asked)) continue;
+        const given = sourceOf(asked);
+        if (/\bexport\s*\*/.test(given)) continue;
+        for (const one of names.replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((part) => part.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
+          const word = one.replaceAll("$", "\\$");
+          if (!new RegExp(`\\bexport\\b[^;]*?(?<![\\w$.])${word}(?![\\w$])`).test(given)) out.add(`${path} asks ${asked} for «${one}»`);
+        }
       }
     }
-    return [...new Set(out)];
+    return [...out];
   }
 
   /** The branch of a piece that has none: the one before it, with its own files whole. The shared ones are cut by hand. */

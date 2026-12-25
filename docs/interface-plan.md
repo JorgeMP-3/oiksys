@@ -480,6 +480,8 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 
 **0, 1, 10, 9, 2, 3 and 4 serve every company.** So do 11 and 13, once they have a server. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
 
+**A change that goes first, and alone: the clients of the example.** After `df3826a` the proposal changed the invented car dealers for a hotel, an optician, a bakery and a school (`4f1a3d7`, 76 files, as many lines added as taken away). Most of those files are already in `integration` and are of no piece. In `integration` it is a change of names that is read in minutes. Inside the pieces it would touch almost all of them. Once it is there, the pieces take it from below.
+
 **Before a page goes**, somebody goes through [what hangs from it](#what-hangs-from-them) as each role, as a person with only one of its permissions, and from its old addresses. The signals of Inicio that lead to Resumen today change on the same day as Resumen.
 
 **A button is added to a page when its piece is joined, not before.** Until then the row has «Abrir».
@@ -512,7 +514,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 
 | Before | Now | Why |
 |---|---|---|
-| Eight pieces | Thirteen | The screens brought things that were in no piece: the company's words (10), what an application puts in the pages (11), the examples (12) and «Tu empresa» (13) |
+| Eight pieces | Thirteen, and a change of names before them | The screens brought things that were in no piece: the company's words (10), what an application puts in the pages (11), the examples (12) and «Tu empresa» (13) |
 | 0 included «Más tarde», «Hecho» and the rest, simulated | 0 has only what a server answers today | «Más tarde» and the to-dos touch 30 files and need their server: they are piece 9 |
 | 0 was pull request 22 | They are not the same | [Below](#piece-0-and-pull-request-22) |
 | 1 was «Ayuda and Todo, complete» | Menú is complete in 0 | The server writes it whole for each person, so there was nothing to add later |
@@ -569,6 +571,8 @@ It goes after piece 4 and before 11. It touches no file of the interface, so it 
 | The proposal waits for a `can` in each piece to offer «Revisar», and Plane does not send it: in a real company nobody could approve. Piece 0 asks for the permission the server already knows | `pieceRows`, in `home-model.js` | 5 and S4 |
 | «Tu empresa» is offered in installations that have no server for it | `src/person-menu.mjs` | 13. Done in `installed` (`49f0bc9`) |
 | The 200 rows that Inicio takes from an application were chosen without measuring | `home-model.js` | 11 |
+| When the server is slow, a page may come without the tools, and it does not say so. On coming back to the tab it reads that the page is now different, and loads itself again. 60 requests at once give two different pages | `preferences` in `src/person-menu.mjs`, `renew` in `work-frame.js` | 0 |
+| The pictures of the example weigh 4.7 MB since `4f1a3d7`. They were 0.3 MB, at the same size in pixels | `deploy/pieces` | 5 |
 
 ### Piece 0 and pull request 22
 
