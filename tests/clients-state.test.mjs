@@ -385,3 +385,42 @@ test("the list says what waits for this person from every source, and that somet
   await clients.readWork();
   assert.deepEqual([said()[0], clients.workDown()], [[["mine", "t2"]], false]);
 });
+
+test("what waits for the list to be back does not keep what it said, whatever the source answers then", async () => {
+  let down = false;
+  const pieces = async () => { if (down) throw Object.assign(new Error("down"), { status: 503 }); return [{ key: "pieces:a", source: "pieces", client: { id: ID(1), name: "Uno" }, title: "Luna llega a las 09:15", action: "approve" }]; };
+  const { clients } = setup({ work: { pieces } }), said = () => clients.workOf(ID(1)).map((row) => row.title);
+  await clients.start();
+  assert.deepEqual(said(), ["Luna llega a las 09:15"]);
+  clients.open(ID(1));
+  down = true;
+  await clients.fresh();
+  clients.open(null);
+  assert.deepEqual(said(), ["Luna llega a las 09:15"], "a moment later it is still there while it is read again");
+  await tick();
+  clients.open(ID(1));
+  await clients.fresh(true);
+  assert.deepEqual(said(), [], "after a long while, with the client still open");
+  clients.open(null);
+  assert.deepEqual(said(), [], "when the list is back, before anything answers");
+  await tick();
+  assert.deepEqual([said(), clients.state().work.pieces.kind], [[], "down"]);
+});
+test("with a client open nothing is asked for what goes beside the names, and the list asks for it two at a time", async () => {
+  const asked = [], waits = [], ask = (id) => () => { asked.push(id); return new Promise((done) => waits.push(() => done([]))); };
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: ask("tasks"), pieces: ask("pieces"), todos: ask("todos") }, later: () => ask("later")().then(() => new Map()) });
+  await clients.start();
+  await clients.fresh();
+  assert.deepEqual(asked, [], "a client is open");
+  clients.open(null);
+  await tick();
+  assert.deepEqual(asked, ["later", "tasks"]);
+  // Another client is opened before the rest: what is left waits for the list to be back, and what was read is not asked again.
+  clients.open(ID(2));
+  for (const answer of waits.splice(0)) answer();
+  await tick();
+  assert.deepEqual(asked, ["later", "tasks"]);
+  clients.open(null);
+  await tick();
+  assert.deepEqual(asked, ["later", "tasks", "pieces", "todos"]);
+});
