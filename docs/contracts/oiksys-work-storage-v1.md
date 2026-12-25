@@ -88,11 +88,18 @@ assignee defaults to `null`. The due date is a day, including a past day. A row 
   An archive never converts client work to private work. If nobody has permission, it waits for an eligible reader.
 - **Only the creator deletes, and the latest sender once the creator's account has been deactivated.** Whoever
   receives work can finish it, give it back or pass it on, so nothing vanishes unknown to whoever asked for it.
-  `can` has `delete` only for them.
-- The creator, latest sender and person responsible (including a recovery reader) may edit. The new client must be
-  visible to the editor and the chosen recipient. If the current recipient cannot receive it, explicitly choose
-  another or clear the assignment. Nobody but the creator may remove the client, or move the work to one that its
-  creator cannot see: 403 `forbidden`. A client change tells the recipient again.
+  `can` has `delete` only for those allowed to delete. In both `assign` and `edit`, the sender changes only when
+  someone passes the work to a different person. Taking it yourself, clearing the assignment or repeating the
+  current assignment keeps the previous sender, who will be told when someone else finishes it.
+- The creator, latest sender and person responsible (including a recovery reader) may edit.
+  **Only the creator may add a client to private work or remove the client to make it private again.**
+  Adding a client shares the whole item, including its note, with everyone who can read work for that client.
+  Other editors get 403 `forbidden` for either change, even if the creator has left.
+- The editor and the chosen recipient must see the new client. If the current recipient cannot receive it,
+  explicitly choose another or clear the assignment. For moves between clients, the creator must also be
+  able to see the destination unless their account has been deactivated. A move that would hide the work from
+  the creator gets 403 `forbidden`, even if they are temporarily a guest, lack Inicio or have lost the old client.
+  A client change tells the recipient again.
 - Omitted fields keep their values. An assignee who has lost access is not in the row, so an edit that sends
   `assignee_id: null` as it came, with the same client, keeps the assignment. `assign` with `null` removes it.
 
