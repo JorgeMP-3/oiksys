@@ -7,6 +7,7 @@ import pytest
 
 from plane_mcp import plane
 from plane_mcp.config import get_settings
+from plane_mcp.permissions import LEGACY_APPROVAL_FIELD
 from test_oauth import BASE, _pkce, _rpc, _tokens, _register, _authorize_params
 
 INTERNAL = 'http://plane-mcp:8000'
@@ -38,16 +39,16 @@ def nexo_enabled(monkeypatch):
             if data['code'] in pending:
                 grant = pending.pop(data['code'])
                 assert grant['state'] == data['state']
-                levels = {area: 'read' for area in ('work', 'structure', 'analysis', 'grapheus')}
+                levels = {area: 'read' for area in ('work', 'structure', 'analysis', LEGACY_APPROVAL_FIELD)}
                 if 'nexo.approve' in grant.get('scope', '').split():
-                    levels['grapheus'] = 'approve'
+                    levels[LEGACY_APPROVAL_FIELD] = 'approve'
                 issued_levels.update(levels)
                 return httpx.Response(200, json={'user_id': PERSON, 'token': 'synthetic-native-nexo',
                     'token_id': 'native-nexo-id', 'purpose': 'nexo',
                     'levels': levels,
                     'allow_delete': False})
         if request.url.path == '/auth/mcp/nexo/check/':
-            return httpx.Response(200, json={'user_id': PERSON, 'can_approve': issued_levels.get('grapheus') == 'approve'})
+            return httpx.Response(200, json={'user_id': PERSON, 'can_approve': issued_levels.get(LEGACY_APPROVAL_FIELD) == 'approve'})
         if request.url.path == '/auth/mcp/nexo/section/':
             data = json.loads(request.content)
             assert request.headers['authorization'].startswith('Bearer ')
@@ -276,7 +277,7 @@ def test_native_errors_are_bounded_and_never_reflect_credentials(client, nexo_en
       'ready_to_publish': [], 'stats': [], 'alerts': {'state': 'unavailable', 'reason': 'flag_disabled'},
       'offer_alerts': [{'work_item': {'id': PERSON, 'name': 'Oferta vencida'},
                         'state': 'vencida', 'valid_until': '2026-10-01', 'active_ads': 12,
-                        'ads': [{'id': 'native-ad', 'name': 'Anuncio', 'href': '/demo/analysis/'}]}],
+                        'ads': [{'id': 'native-ad', 'name': 'Anuncio', 'href': '/anuncios/'}]}],
       'next_cursor': {'ready_to_publish': None, 'stats': None, 'alerts': None, 'offer_alerts': 'next-offers'}}),
     ('recepcion', {'project_ids': '22222222-2222-4222-8222-222222222222', 'cursor_items': 'opaque-items'},
      {'schema_version': 'nexo-recepcion.v1', 'generated_at': '2026-10-21T00:00:00Z', 'workspace_slug': 'demo',

@@ -1,4 +1,4 @@
-import { APPS, actionsFor } from './permisos.mjs';
+import { APPS, ACTIONS } from './permisos.mjs';
 import { INSTALLED } from './modules.mjs';
 
 export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
@@ -15,7 +15,7 @@ export async function myPermissions(permisos, userId) {
       const installed = INSTALLED.get(app.id);
       if (installed && !installed.roles.includes(person?.role)) continue;
       const actions = {};
-      for (const action of actionsFor(app.id)) {
+      for (const action of installed?.actions ?? ACTIONS) {
         if (app.por_cliente) {
           const { todos, clientes } = await permisos.clients(userId, app.id, action, tx);
           if (typeof todos !== 'boolean' || !Array.isArray(clientes)

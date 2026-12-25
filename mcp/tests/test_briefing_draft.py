@@ -1,4 +1,4 @@
-"""Briefing draft (#1083) is previewed before applying, with CAS and native undo."""
+"""Briefing draft is previewed before applying, with CAS and native undo."""
 import copy
 import json
 

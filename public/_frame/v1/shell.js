@@ -176,7 +176,7 @@ async function loadMenu(session) {
   let tools = [];
   if (session.capabilities?.herramientas) tools = await read("/api/herramientas/v1", { timeout: 10_000 }).then((r) => r?.herramientas ?? [], () => []);
   const plane = host.dataset.okPlane, workspace = session.workspace?.slug;
-  const menu = menuFor({ matrix, user, tools, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
+  const menu = menuFor({ matrix, user, tools, installed: session.installed, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
     plane: plane && workspace ? `${plane}/${encodeURIComponent(workspace)}/` : "", readable: await grants,
     gallery: session.capabilities?.herramientas === true });
   ownMenu = menu;
@@ -195,21 +195,21 @@ async function loadMenu(session) {
  *   it is not asked twice; and a signal that takes back the page-wide listeners (bridge.js, when this rejects).
  * @returns the session of the person, or null when there is none to work with (the page then shows why).
  */
-export async function startFrame({ session: known, signal } = {}) {
+export async function startFrame({ session: known, signal, guestPage = false } = {}) {
   wire(signal);
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
-  // Clients keep today's page: the new frame is for the team until their view is ported.
-  if (user.is_guest) { location.replace("/"); return null; }
-  remember(true);
+  // The guest page shares the frame but never leaves the team navigation mark in a shared browser.
+  if (Boolean(user.is_guest) !== guestPage) { location.replace("/"); return null; }
+  remember(!guestPage);
   // What belongs to the time both frames live side by side (the preview line of the top bar, the way to today's
   // preferences in Mi perfil) comes hidden in the markup, so the default state never flashes it.
-  if (!frameIsDefault(session)) for (const node of document.querySelectorAll("[data-ok-old]")) node.hidden = false;
+  if (!guestPage && !frameIsDefault(session)) for (const node of document.querySelectorAll("[data-ok-old]")) node.hidden = false;
   // What a page says only where something is on for this session (the written guide: the search box, Mi vista).
   for (const [name, on] of [["search", session.search === true], ["views", session.views === true]]) if (on) for (const node of document.querySelectorAll(`[data-ok-if="${name}"]`)) node.hidden = false;
   // Search is on only when the session says so (oiksys-busqueda.v1 is behind a flag of the BFF).
-  if (session.search === true) showSearch();
+  if (!guestPage && session.search === true) showSearch();
 
   const name = user.display_name || user.name || "";
   $("[data-ok-name]").textContent = name;
@@ -227,6 +227,19 @@ export async function startFrame({ session: known, signal } = {}) {
     location.assign(HOME);
   });
 
+  if (guestPage) {
+    // No directory, tools, projects or team navigation on an invitation.
+    document.querySelector("[data-ok-menu]").replaceChildren();
+    document.querySelector("[data-ok-menu]").removeAttribute("aria-busy");
+    document.querySelector("[data-ok-role]").textContent = T.local.guest;
+    for (const link of document.querySelectorAll("[data-ok-me], [data-ok-top-me]")) {
+      link.removeAttribute("href");
+      link.removeAttribute("title");
+    }
+    document.querySelector("[data-ok-top-me] .ok-sr").textContent = T.local.guest;
+    document.querySelector("[data-ok-rail-open]").hidden = true;
+    return session;
+  }
   // Asked beside the role matrix, so the menu does not wait for one after the other.
   viewsOn = session.views === true;
   activeView();

@@ -8,7 +8,7 @@ html, body.ox { background: transparent; color: var(--ox-fg); font-family: var(-
 .widget { padding: 12px; }
 /* On a phone (360 px) every pixel of width counts so that the tables do not scroll. */
 @media (max-width: 419.98px) { .widget { padding: 12px 8px; } }
-.widget-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+.widget-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 /* Free text from Plane: a word without spaces breaks before it widens the table. Without a layer, it wins over the
    utilities. */
-.corta { white-space: normal; overflow-wrap: anywhere; }
+.break-anywhere { white-space: normal; overflow-wrap: anywhere; }

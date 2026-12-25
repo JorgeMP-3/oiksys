@@ -1,4 +1,4 @@
-"""Analysis projections: shared provenance, native values, complete page identities."""
+"""Ad projections: shared provenance, native values, complete page identities."""
 import json
 from typing import get_args
 
@@ -13,9 +13,9 @@ METRICS = ("spend", "leads", "cpl", "ctr")
 
 
 class Report:
-    def __init__(self, value, params=None, workspace_slug=None):
+    def __init__(self, value, params=None, registry=None):
         self.value, self.params = value, params or {}
-        self.workspace_slug = workspace_slug
+        self.registry = registry
         self.shared = {key: [] for key in ("contexts", "windows", "definitions")}
         self.indices = {key: {} for key in self.shared}
         self.truncated = []
@@ -75,10 +75,7 @@ class Report:
                 name = key.split(".", 1)[1]
                 result.setdefault("ai", {})[name] = self.text((row.get("ai") or {}).get(name), f"results[{number}].{key}", 64 if name == "action" else 160)
             elif key == "ad_url":
-                result[key] = review_ad_url(self.workspace_slug, row.get("project_id") or self.value.get("project_id"), row.get("id"), self.params)
-            elif key == "grapheus":
-                piece = (row.get("work_item") or {}).get("grapheus")
-                result[key] = {k: piece.get(k) for k in ("state", "updated_at", "url")} if piece else None
+                result[key] = review_ad_url(self.registry, row.get("project_id") or self.value.get("project_id"), row.get("id"), self.params)
             elif key == "project_id":
                 result[key] = row.get(key) or self.value.get(key)
             elif key == "brand":
@@ -237,11 +234,11 @@ def effective_detail(value):
         **({"groups": [group(item) for item in value["groups"]]} if "groups" in value else {})}
 
 
-def project_report(value, kind, *, fields=None, params=None, detail=False, workspace_slug=None):
+def project_report(value, kind, *, fields=None, params=None, detail=False, registry=None):
     value = public_readings(value)
     if detail or (kind == "ad" and fields is None):
         return compact(effective_detail(value), detail)
-    report = Report(value, params, workspace_slug)
+    report = Report(value, params, registry)
     result = {k: value[k] for k in ("schema", "mode", "project_id", "project_ids", "project_name", "count", "group_count", "next_cursor", "has_more", "changed", "mixed_timezones", "by") if k in value}
     if kind == "ad":
         result["ad"] = report.ad(value.get("ad") or {}, fields, 0)
@@ -276,19 +273,13 @@ def project_report(value, kind, *, fields=None, params=None, detail=False, works
     return result
 
 
-async def read_report(bridge, path, kind, *, params=None, fields=None, detail=False, workspace_slug=None, fetch=None):
+async def read_report(bridge, kind, *, fetch, params=None, fields=None, detail=False):
     if detail and fields is not None:
         raise ToolError("fields selects compact columns; do not combine it with detail=true.")
     allowed = get_args(MetricField if kind in {"series", "dealer"} else AdField)
     if fields is not None and not set(fields) <= set(allowed):
         raise ToolError("fields contains columns that are not available in this view.")
-    if kind == "wall" and fields is not None and "attention" in fields:
-        params = dict(params or {})
-        includes = [part for part in str(params.get("include") or "").split(",") if part]
-        if "attention_history" not in includes:
-            includes.append("attention_history")
-        params["include"] = ",".join(includes)
-    # `fetch`: the same read served by Anuncios, already in the native Analysis shape.
-    value = await fetch(params) if fetch is not None else await bridge.api(path, params, area="analysis")
+    value = await fetch(params)
+    registry = await bridge.registry_for_listing() if "ad_url" in (fields or ()) else None
     return project_report(value, kind,
-                          params=params, fields=fields, detail=detail, workspace_slug=workspace_slug)
+                          params=params, fields=fields, detail=detail, registry=registry)

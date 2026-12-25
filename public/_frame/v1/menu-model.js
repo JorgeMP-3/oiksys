@@ -74,7 +74,7 @@ const inOrder = (items, order) => order.map((id) => items.find((item) => item.id
  * @returns {{ top: Item[], areas: { id: string, items: Item[] }[], tools: Item[], foot: Item[], help: Item[] }}
  *   with Item = { id, label, href, icon, out? }; an area without a visible entry is not returned.
  */
-export function menuFor({ matrix, user, tools = [], issues = false, labels = {}, pages = { home: "/next/" }, plane = "", readable = NONE, gallery = false }) {
+export function menuFor({ matrix, user, tools = [], issues = false, labels = {}, pages = { home: "/next/" }, plane = "", readable = NONE, gallery = false, installed = {} }) {
   const seen = (matrix?.sections ?? []).filter((section) => sectionVisible(matrix, user, user?.role, section.id, readable))
     .map((section) => ({ id: section.id, label: sectionName(matrix, section), href: hrefOf(section, pages), icon: section.icon ?? "" }));
   const areas = menuAreas(matrix);
@@ -86,7 +86,7 @@ export function menuFor({ matrix, user, tools = [], issues = false, labels = {},
   const top = inOrder(seen, TOP);
   // Bandeja is the frame's own too, and the second entry: right after Inicio, for whoever sees Inicio. It carries
   // no number: that would cost its reads on every page.
-  if (pages.tray && top[0]?.id === "home") top.splice(1, 0, { id: "tray", label: labels.tray ?? "Bandeja", href: pages.tray, icon: "tray" });
+  if (installed.plane !== false && pages.tray && top[0]?.id === "home") top.splice(1, 0, { id: "tray", label: labels.tray ?? "Bandeja", href: pages.tray, icon: "tray" });
   const menu = { top: [...top, ...clients, ...seen.filter((item) => !placed.has(item.id))], areas: [], tools: [], foot: inOrder(seen, FOOT), help: [] };
   if (!areas.length && external && seen.length) menu.top.push(external);
   for (const area of areas) {
@@ -101,7 +101,8 @@ export function menuFor({ matrix, user, tools = [], issues = false, labels = {},
     if (typeof tool?.ruta !== "string" || !TOOL_ROUTE.test(tool.ruta) || typeof tool.titulo !== "string") continue;
     menu.tools.push({ id: `m:${tool.nombre}`, label: tool.titulo, href: tool.ruta, icon: "apps" });
   }
-  menu.help = HELP.filter(([id]) => id !== "incidencias" || issues)
+  const help = Object.values(installed).includes(false) ? HELP.filter(([id]) => ["noticias", "incidencias"].includes(id)) : HELP;
+  menu.help = help.filter(([id]) => id !== "incidencias" || issues)
     .map(([id, href, icon]) => ({ id, label: labels[id] ?? id, href: pages[id] ?? href, icon }));
   return menu;
 }

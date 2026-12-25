@@ -5,7 +5,7 @@ import { cellChoice, choiceValue, cellKey, effectiveScope, parsePermisos, parseR
 import { bajaMessage, parseBajas, LOGIN_ISSUER, linkBody, loginConfirmText, loginOutcome, parseSubject, shortSub, unlinkBody } from "../modulos/equipo/web/admin-model.js";
 import { ISSUER } from "../src/auth-oidc/client.mjs";
 import { CUT_NOW, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
-  roleOutcome }
+  roleMessage, roleOutcome }
   from "../modulos/equipo/web/admin-model.js";
 
 const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
@@ -120,6 +120,14 @@ test("admin (#205): what is sent and what is said", () => {
   assert.match(accountMessage(0), /No sé si se ha hecho/, "sin respuesta no se afirma que falló");
   assert.match(accountMessage(404), /no está activo/);
   assert.match(accountMessage(403), /No se ha cambiado nada/);
+});
+
+test("a failed refresh preserves a confirmed change and never claims the write was undone", () => {
+  for (const status of [0, 400, 401, 403, 503]) {
+    const message = roleMessage(status, "Clasificación actualizada.");
+    assert.match(message, /^Clasificación actualizada\. .+/);
+    assert.doesNotMatch(message, /No se ha cambiado nada/);
+  }
 });
 
 test("deactivations: only shows open intentions and tells apart closing and an uncertain result", () => {

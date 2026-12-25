@@ -1,6 +1,8 @@
 import { APPLICATIONS } from "./installation-roles.mjs";
 import { BUILT_INS as SHARED, RESERVED, CLIENT_MODULES as CLIENTS, ACTION_OWNERS as OWNERS } from "../devkit/modules/catalogue.mjs";
 export { ACTIONS } from "../devkit/modules/catalogue.mjs";
+import { SERVICES } from "./installation.mjs";
+import T from "../public/_frame/v1/es.js";
 
 // Portal-only policy and historical display and identity orders.
 const portal = {
@@ -13,7 +15,11 @@ const portal = {
   correo: { tile: 6 },
   mcp: { tile: 7 },
 };
-const BUILT_INS = SHARED.map(m => ({ ...m, ...portal[m.id] }));
+const BUILT_INS = [
+  // A standalone company can share a directory entry without granting any business application's data.
+  ...(SERVICES.plane ? [] : [{ id: "clientes", label: T.clients.title, perClient: true, actions: ["leer"] }]),
+  ...SHARED.map(m => ({ ...m, ...portal[m.id] })),
+];
 
 export const INSTALLED = new Map(APPLICATIONS.map(app => [app.id, app]));
 const modules = [...BUILT_INS, ...APPLICATIONS];

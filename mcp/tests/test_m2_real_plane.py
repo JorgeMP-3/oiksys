@@ -93,7 +93,7 @@ def test_foreign_attachments_are_denied_over_real_http(real_plane, tool):
     fixture = real_plane.fixture
     args = {key: fixture[key] for key in ("workspace_slug", "project_id")}
     args["work_item_id"] = fixture["attachment_work_item_id"]
-    # The #525 overlay also protects the native attachment list, including pending
+    # The overlay also protects the native attachment list, including pending
     # assets. The owner control below proves the real attachment exists.
     path = f'/api/v1/workspaces/{args["workspace_slug"]}/projects/{args["project_id"]}/work-items/{args["work_item_id"]}/'
     headers = {"X-Api-Key": real_plane.identity["native_token"]}

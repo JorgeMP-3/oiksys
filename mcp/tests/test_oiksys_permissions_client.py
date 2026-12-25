@@ -10,7 +10,7 @@ CLIENT = '22222222-2222-4222-8222-222222222222'
 CLIENT_OIKSYS = 'cl_0123456789abcdefghjkmnpqrs'
 
 
-def test_resolucion_caché_revalidacion_y_fallo_cerrado():
+def test_resolution_cache_revalidation_and_closed_failure():
     async def scenario():
         now = [0.0]
         calls = []
@@ -50,7 +50,7 @@ def test_resolucion_caché_revalidacion_y_fallo_cerrado():
     asyncio.run(scenario())
 
 
-def test_no_hay_permiso_con_entrada_o_respuesta_invalida():
+def test_invalid_input_or_response_denies():
     async def scenario():
         responses = iter([
             httpx.Response(200, json={'schema_version': 'oiksys.permisos.v1', 'permitido': 'true', 'fuente': 'rol'}),
@@ -79,7 +79,7 @@ def test_no_hay_permiso_con_entrada_o_respuesta_invalida():
     asyncio.run(scenario())
 
 
-def test_respuesta_que_tarda_15_segundos_no_autoriza():
+def test_delayed_response_cannot_authorize_after_fifteen_seconds():
     async def scenario():
         now = [0.0]
 
@@ -93,7 +93,7 @@ def test_respuesta_que_tarda_15_segundos_no_autoriza():
     asyncio.run(scenario())
 
 
-def test_nueva_generacion_del_vinculo_no_reutiliza_permiso_anterior():
+def test_new_link_generation_drops_cached_permission():
     async def scenario():
         calls = []
         def respond(request):
@@ -109,7 +109,7 @@ def test_nueva_generacion_del_vinculo_no_reutiliza_permiso_anterior():
     asyncio.run(scenario())
 
 
-def test_permiso_agente_y_aplicacion_deben_coincidir():
+def test_agent_and_application_permissions_must_match():
     async def scenario():
         calls = []
         grants = {'mcp': False, 'plane': True}
@@ -134,7 +134,7 @@ def test_permiso_agente_y_aplicacion_deben_coincidir():
     asyncio.run(scenario())
 
 
-def test_cliente_oiksys_se_consulta_sin_confundirlo_con_el_proyecto():
+def test_lookup_uses_oiksys_client_id_instead_of_project_id():
     async def scenario():
         requests = []
         def respond(request):

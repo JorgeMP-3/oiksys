@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
-from plane_mcp import marca, nexo_profile, plane, tokens
+from plane_mcp import branding, nexo_profile, plane, tokens
 from plane_mcp.config import decrypt, get_settings
 from plane_mcp.db import _engine, take_limit
 from plane_mcp.models import AgentConnection, OAuthCode
@@ -45,7 +45,7 @@ def access_context(value, *, approve=False):
 @router.get('/.well-known/oauth-protected-resource/nexo')
 async def metadata():
     return {'resource': nexo_profile.resource_url(), 'authorization_servers': [tokens.issuer()],
-            'scopes_supported': nexo_profile.supported_scopes(), 'bearer_methods_supported': ['header'], 'resource_name': await marca.nombre()}
+            'scopes_supported': nexo_profile.supported_scopes(), 'bearer_methods_supported': ['header'], 'resource_name': await branding.product_name()}
 
 
 @router.get('/nexo/me')

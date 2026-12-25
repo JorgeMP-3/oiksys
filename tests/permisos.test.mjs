@@ -432,3 +432,27 @@ test('agent service routes isolate scopes and check active subjects', async t =>
   const snap = await (await get(`/internal/permisos/v1/personas/${PAID}`, tokens.mcp)).json();
   assert.equal(Object.hasOwn(snap.permisos, 'agente'), false);
 });
+
+test("with Plane, two people see exactly their own client in the portal and through the connector", async t => {
+  const { db, store } = await setup(t);
+  const registry = new ClientRegistry(db);
+  const { myClients } = await import("../src/my-clients.mjs");
+  const { get, tokens } = await service(t, store);
+  const pairs = [[PAID, C1], [OTHER, C2]];
+  const clients = [];
+  for (const [id, project] of pairs) {
+    const client = await registry.create(OWNER, { name: "Shop " + (clients.length + 1), plane_project_id: project }, async () => true);
+    clients.push(client);
+    await db.run("INSERT INTO permisos_persona VALUES ($1,'plane','leer',$2,$3,0)", [id, JSON.stringify([client.id]), OWNER]);
+  }
+  for (const [index, [persona, project]] of pairs.entries()) {
+    const visible = await myClients(store, { id: persona, projects: [{ id: project }] }, true);
+    assert.deepEqual(visible.clients.map(row => row.id), [clients[index].id]);
+    for (const [other, client] of clients.entries()) for (const cliente of [client.id, client.plane.project_id]) {
+      const query = new URLSearchParams({ persona, cliente, app: "plane", accion: "leer" });
+      const response = await get("/internal/permisos/v1/comprobar?" + query, tokens.mcp);
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).permitido, other === index);
+    }
+  }
+});

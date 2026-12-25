@@ -4,4 +4,4 @@ import { build } from 'vite';
 import { WIDGETS } from './vite.widgets.config.mjs';
 
 await rm('dist-widgets', { recursive: true, force: true });
-for (const nombre of Object.keys(WIDGETS)) await build({ configFile: 'vite.widgets.config.mjs', mode: nombre });
+for (const name of Object.keys(WIDGETS)) await build({ configFile: 'vite.widgets.config.mjs', mode: name });

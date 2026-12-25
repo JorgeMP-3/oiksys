@@ -12,11 +12,11 @@ from plane_mcp.db import init_db
 from plane_mcp.oauth import router
 from plane_mcp.connect import router as connect_router, active as connect_active, error as connect_error
 from plane_mcp.mcp_server import PlaneMCP
-from plane_mcp import revocations, marca, project_status, delegated_plane, agent_principal
+from plane_mcp import revocations, branding, project_status, delegated_plane, agent_principal
 from plane_mcp.nexo import router as nexo_router
 from plane_mcp.issues import router as issues_router
 from plane_mcp.config import get_settings
-from plane_mcp.eventos import router as eventos_router
+from plane_mcp.events import router as event_router
 
 mcp = PlaneMCP()
 
@@ -144,7 +144,7 @@ app.mount("/oauth/connect/assets", ConnectAssets(directory=Path(__file__).parent
 app.include_router(issues_router)
 app.include_router(nexo_router)
 if get_settings().eventos_enabled:  # when off, the route does not exist
-    app.include_router(eventos_router)
+    app.include_router(event_router)
 app.router.routes.append(Route('/mcp', endpoint=mcp, methods=['GET', 'POST', 'DELETE']))
 
 
@@ -154,6 +154,6 @@ def health():
 
 
 @app.get('/marca')
-async def marca_visible():
+async def visible_brand():
     # The portal BFF only talks to plane-mcp:8000, so it reads Plane's visible name here.
-    return JSONResponse({'nombre': await marca.nombre()}, headers={'Cache-Control': f'public, max-age={marca.TTL}'})
+    return JSONResponse({'nombre': await branding.product_name()}, headers={'Cache-Control': f'public, max-age={branding.TTL}'})
