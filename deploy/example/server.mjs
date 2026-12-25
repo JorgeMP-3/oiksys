@@ -22,11 +22,11 @@ import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
-import { renderWork, workRoutes } from "../work-routes.mjs";
+import { workRoutes } from "../work-routes.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
-import { companyDemo, laterPage } from "./company-data.mjs";
+import { companyDemo, companyFrame } from "./company-data.mjs";
 import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
@@ -388,7 +388,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
     projects: personProjects,
-    renderFrame: (html, page, module) => module ? moduleFrame(html, page, module) : laterPage(html, page), services: adminServices,
+    renderFrame: companyFrame("agency", page => company.configure(page)), services: adminServices,
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
@@ -403,7 +403,6 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts,
     session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure,
     links: (text, origin) => withOwnPlane(webs.page(text, origin), origin) });
-  const moduleFrame = renderWork("agency", MATRIX, company.configure);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(company.around(answer), port, host, closers);

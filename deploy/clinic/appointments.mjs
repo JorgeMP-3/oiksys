@@ -4,9 +4,7 @@ import { brandLockup } from "../../src/render-frame.mjs";
 import { workDocument } from "../../src/render-layout.mjs";
 import { esc } from "../../src/render.mjs";
 import { SITE } from "../../src/installation.mjs";
-import { MATRIX } from "../../src/installation-roles.mjs";
 import { CSP } from "../../src/serve.mjs";
-import { presentWork } from "../work-routes.mjs";
 import { addDays, book } from "./book.mjs";
 import t from "./appointments.es.mjs";
 
@@ -79,7 +77,7 @@ function document(app, lockup, schedule, query, patient) {
     script: "/consultation.js", styles: ["/consultation.css"] });
 }
 
-export async function appointments(app, permissions, clients) {
+export async function appointments(app, permissions, clients, present) {
   const mark = file => readFile(new URL("../../public/_frame/v1/brand/" + file, import.meta.url), "utf8");
   const lockup = brandLockup({ site: SITE, mark: await mark("oiksys-mark-small.svg"), wordmark: await mark("oiksys-wordmark.svg") });
   const { ruta, interfaz } = app.manifest;
@@ -104,7 +102,7 @@ export async function appointments(app, permissions, clients) {
       if (path === app.protected) return json(200, schedule);
       const html = document(app, lockup, schedule, url.searchParams, patient);
       return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store",
-        "content-security-policy": CSP }).end(presentWork("clinic", MATRIX, html, page));
+        "content-security-policy": CSP }).end(present(html, page));
     },
   };
 }

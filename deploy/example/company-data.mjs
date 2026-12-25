@@ -10,7 +10,7 @@ import { changedParts, coloursOf, isLong, LOGO, problemOf, tidy } from "../../pu
 import PAGES from "../../public/_frame/v1/pages.js";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { demoOrigin } from "../demo.mjs";
-import { renderWork, workPage } from "../work-routes.mjs";
+import { presentWork, workPage } from "../work-routes.mjs";
 
 const API = "/api/company/v1", LOGOS = "/brand/company/", COLOURS = LOGOS + "colours.css", PAGE = "/next/empresa/", MARK = "\u0000page:";
 const VERSIONS = 20, DRAFTS = 60, BODY = 600_000;
@@ -46,8 +46,9 @@ export function cleanPng(bytes) {
 }
 
 /**
- * @param {{ kind: "agency" | "workshop", site: object, matrix: object, server: object, base: string, transport: object, accounts: Record<string, string>,
- *   session: (person: string) => Promise<string>, configure: (page: object) => object }} o
+ * @template Person
+ * @param {{ kind: "agency" | "workshop" | "clinic", site: object, matrix: object, server: object, base: string, transport: object, accounts: Record<string, Person>,
+ *   session: (person: Person) => Promise<string>, configure: (page: object) => object, links?: (html: string, origin: string) => string }} o
  */
 export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure, links = html => html }) {
   const own = site.installation, roles = matrix.roles.filter(({ id }) => id !== "client" && accounts[id]), logos = new Map(), drafts = new Map(), scope = new AsyncLocalStorage(), tokens = new Map();
@@ -84,17 +85,19 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     page.menu = role && JSON.stringify(role.menu) !== JSON.stringify(first.menu) ? role.menu.map((id) => all.get(id)).filter(Boolean) : stays(page.menu);
     page.foot = page.foot.map(said);
     if (role) person.role = role.label;
-    data.blocks = data.blocks.filter(({ id }) => !off.has(id)).map((block) => (block.id.startsWith("tool:") ? block : { ...block, label: word(block.label) }));
+    data.blocks = data.blocks.filter(({ id }) => !off.has(id) && !off.has(id.replace(/^app:/, ""))).map((block) => (block.id.startsWith("tool:") ? block : { ...block, label: word(block.label) }));
     const gone = company.off.flatMap((id) => SOURCES[id] ?? []);
-    data.sources = data.sources.filter((id) => !gone.includes(id));
+    data.sources = data.sources.filter((id) => !gone.includes(id) && !off.has(id.replace(/^app:/, "")));
     if (gone.includes("pieces")) data.can = data.can.filter((id) => id !== "approve");
     return page;
   }
   /** The document of the person, with everything of the company in it. A preview has no strip of the proposal over it. */
-  function writeOwn(html, page, preview) {
-    const own = (one) => dressPage(configure(one)), named = matrix.roles.map((role) => (now().roles[role.id] ? { ...role, label: now().roles[role.id].label } : role));
-    return preview ? writeFrame(html, own(workPage(kind, page))) : renderWork(kind, { ...matrix, roles: named }, own)(html, page);
+  function present(html, page) {
+    if (scope.getStore()?.preview) return writeFrame(html, page);
+    const roles = matrix.roles.map(role => now().roles[role.id] ? { ...role, label: now().roles[role.id].label } : role);
+    return presentWork(kind, { ...matrix, roles }, html, page);
   }
+  const writeOwn = (html, page) => present(html, dressPage(configure(workPage(kind, page))));
   const addressOf = (id) => (id.startsWith("tool:") ? `/m/${id.slice(5)}/` : matrix.sections.find((section) => section.id === id && section.status === "module")?.href ?? PAGES[id]);
   const colours = ({ colour }) => (colour ? Object.entries(coloursOf(colour)).map(([mode, values]) => `:root[data-ok-theme][data-ok-mode="${mode}"] { ${Object.entries(values).map(([name, value]) => `--ok-${name}: ${value};`).join(" ")} }`).map((rule, i) => (i ? `@media screen { ${rule} }` : rule)).join("\n") : "");
   /**
@@ -191,7 +194,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     let from = url;
     if (!url.searchParams.has("vista")) { try { from = new URL(req.headers.referer); } catch { return null; } if (from.host !== req.headers.host) return null; }
     const asked = from.searchParams.get("vista"), [draft, role] = asked?.split(".") ?? [];
-    return drafts.has(draft) && Object.hasOwn(accounts, role) ? { asked, company: drafts.get(draft), person: accounts[role] } : null;
+    return drafts.has(draft) && Object.hasOwn(FIRST.roles, role) ? { asked, company: drafts.get(draft), person: accounts[role] } : null;
   }
   const json = (res, status, value) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(value));
 
@@ -213,7 +216,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       req.headers.cookie = transport.cookieOf(await tokenOf(preview.person));
     }
     if (Object.hasOwn(FILES, path)) delete req.headers["if-none-match"];
-    return scope.run({ company: preview?.company ?? versions[0].company }, () => {
+    return scope.run({ preview, company: preview?.company ?? versions[0].company }, () => {
       if (path === COLOURS) return res.writeHead(200, { "content-type": "text/css", "cache-control": "no-store" }).end(colours(now()));
       // An application that is off is not there for anybody, also by its address.
       if (now().off.some((id) => path.startsWith(addressOf(id)))) return res.writeHead(302, { location: PAGES.all, "cache-control": "no-store" }).end();
@@ -231,7 +234,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
         else if (html && bytes) {
           const [text, page] = String(bytes).split(MARK);
           // What is inside the box of a tool is the tool's.
-          bytes = page ? links(writeOwn(dress(text), JSON.parse(page), preview), demoOrigin(req)) : path.startsWith("/m/") ? text : dress(text);
+          bytes = page ? links(writeOwn(dress(text), JSON.parse(page)), demoOrigin(req)) : path.startsWith("/m/") ? text : dress(text);
           bytes = keyed(bytes);
           headers["cache-control"] = "private, no-store";
           if (preview && policy) Object.assign(headers, { "content-security-policy": policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"), "referrer-policy": "same-origin" });
@@ -245,7 +248,9 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       return answer(req, res);
     });
   };
-  return { around, configure: (page) => dressPage(configure(page)) };
+  return { around, present, configure: (page) => dressPage(configure(page)) };
 }
 /** What the server that writes the pages leaves here for later: the document and what this person may open. */
-export const laterPage = (html, page) => html + MARK + JSON.stringify(page);
+export const companyFrame = (kind, configure) => (html, page, module) => module
+  ? writeFrame(html, configure(workPage(kind, page)), module)
+  : html + MARK + JSON.stringify(page);

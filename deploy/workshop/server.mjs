@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
-import { renderWork, workRoutes } from "../work-routes.mjs";
+import { companyDemo, companyFrame } from "../example/company-data.mjs";
+import { workRoutes } from "../work-routes.mjs";
 import { helpDesk } from "../example/help-data.mjs";
 import { localDesks } from "../example/local-desks.mjs";
 import { menuDesk } from "../example/profile-data.mjs";
@@ -13,7 +14,7 @@ import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
 import { ClientRegistry } from "../../src/clientes.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
-import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
+import { INSTALLATION, SERVICES, SITE } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
@@ -75,29 +76,31 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     buscador: true, herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
-  }, { db, renderFrame: renderWork("workshop", MATRIX, menus.configure), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
+  }, { db, renderFrame: companyFrame("workshop", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const base = "http://127.0.0.1:" + server.address().port;
-  const transport = demoTransport("oiksys-workshop", async person => {
+  const session = async person => {
     const { id, name } = person;
     const subject = Object.keys(people).find(key => people[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
-  });
+  };
+  const transport = demoTransport("oiksys-workshop", session);
   await workshopAdmin(server);
   const problems = helpDesk("workshop", { lucia: people.dueno, mateo: people.empleado });
   const desks = localDesks({ transport, base, menus, problems });
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
-  const work = workRoutes({ company: "workshop", server, base, transport, clients, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
-  return listenDemo(async (req, res) => {
+  const company = companyDemo({ kind: "workshop", site: SITE, matrix: MATRIX, server, base, transport, accounts: roles, session, configure: menus.configure });
+  const work = workRoutes({ company: "workshop", server, base, transport, clients, configure: company.configure, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
+  return listenDemo(company.around(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
     if (await work(req, res, url) || await desks(req, res, url)) return;
     const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
-  }, port, host, closers);
+  }), port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
