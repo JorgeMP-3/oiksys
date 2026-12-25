@@ -10,7 +10,7 @@ const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });
 // What each action needs that OikSys does not have today, by the source of the row (es-work.js → needs). None: it works.
 const NEEDS = {
   done: { tasks: "plane", todos: "todos" }, assign: { tasks: "plane", todos: "todos" }, seen: { notifications: "plane", agents: "agents", reception: "reception" },
-  later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" },
+  later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" }, unapprove: { any: "undo" },
 };
 export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[action]?.any ?? null;
 
@@ -24,13 +24,16 @@ const REQUESTS = {
   back: (row) => [`${own(row)}/later`, { until: null }],
   classify: (row, { client }) => [`${own(row)}/classify`, { client_id: client }],
   changes: (row, { text }) => [`${own(row)}/changes`, { text, approval: row.approval }],
-  approve: (row, { request }) => ["/api/sections/studio/format-approvals", { request_id: request, items: [row.approval] }],
+  // `approval`: of what the person had in front, when the row may have been read again meanwhile. The server compares it.
+  approve: (row, { request, approval = row.approval }) => ["/api/sections/studio/format-approvals", { request_id: request, items: [approval] }],
+  unapprove: (row) => [`${own(row)}/undo`, {}],
 };
 // Which of them take the row off the list, and which can be taken back afterwards.
 export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve"]);
-export const undoable = (action, row) => ["done", "later"].includes(action) || action === "classify" || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
+// An approval, only when the server says until when: it may have gone out already.
+export const undoable = (action, row, body) => ["done", "later"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
 /** The action that takes back another one, as [action, input]. */
-export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
+export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
 
 /** Why it was not done, from the status and the code of the answer. */
 export function problemOf(status, body) {
@@ -59,7 +62,7 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
   const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
   let answer;
   try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
-  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : problemOf(answer.status, answer.body);
+  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : action === "unapprove" && answer.status === 409 ? { kind: "taken" } : problemOf(answer.status, answer.body);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 

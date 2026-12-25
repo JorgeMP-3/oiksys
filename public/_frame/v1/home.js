@@ -17,9 +17,11 @@ startFrame({ own: () => home.found() });
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 const may = (what) => (data.can ?? []).includes(what);
 const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
+let sheet = null;
 const READS = {
   tasks: async () => taskRows(await read("/api/sections/plan"), { link }),
-  pieces: async () => pieceRows(await read("/api/sections/studio"), { link, approves: may("approve") }),
+  // What is known of a piece before approving it comes with the pieces: without that source, nothing of Piezas is loaded.
+  pieces: async () => { const [value, own] = await Promise.all([read("/api/sections/studio"), import("./piece-sheet.js")]); sheet = own; return pieceRows(value, { link, approves: may("approve") }); },
   reception: async (from) => receptionRows(await read("/api/reception/v1/summary" + (from ? "?cursor=" + encodeURIComponent(from) : ""))),
   signals: async () => signalRows(await read("/api/sections/paid"), { results: PAGES.results, pieces: PAGES.pieces ?? PAGES.studio }),
   notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
@@ -54,4 +56,4 @@ const NOTES = { choose_role: async () => {
   return role ? { id: "role_said", what: role } : { id: "choose_role", href: PAGES.perfil };
 }, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
-mountHome(document.querySelector("[data-ok-home]"), { home, data, read, notes: notes.filter(Boolean) });
+mountHome(document.querySelector("[data-ok-home]"), { home, data, read, sheet: () => sheet, notes: notes.filter(Boolean) });
