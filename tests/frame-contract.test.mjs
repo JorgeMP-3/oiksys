@@ -30,7 +30,13 @@ function checkSession(value, isGuest, search = !isGuest) {
 }
 
 function checkMatrix(body) {
-  keys(body, ['version', 'note', 'sections', 'departments', 'roles']);
+  keys(body, ['version', 'note', 'sections', 'departments', 'roles', 'administrators', 'departmentLabels', 'areas']);
+  assert.deepEqual(body.administrators, ['admin', 'management', 'administration']);
+  assert.deepEqual(body.departmentLabels, { agile: 'Agile', management: 'Gerencia' });
+  assert.deepEqual(body.areas, [
+    { id: 'studio', label: 'Estudio', entries: ['studio', 'webs'] },
+    { id: 'paid', label: 'Paid Media', entries: ['paid', 'ads', 'boards', 'results', 'crm'] },
+  ]);
   types(body, { version: 'number', note: 'string' });
   assert.ok(Array.isArray(body.sections)); assert.ok(Array.isArray(body.roles)); assert.ok(Array.isArray(body.departments));
   assert.ok(body.departments.every(value => typeof value === 'string'));
