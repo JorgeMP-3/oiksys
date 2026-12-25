@@ -1,11 +1,13 @@
 // OikSys frame v1 · the Spanish text of Administración. The words of every screen (Cerrar, Cancelar, Reintentar…) are in
 // es-work.js. A role is a «puesto», what somebody may do is a «permiso», and nobody has to know any other word. The word
 // «cliente» is written whole wherever it is meant: a company that calls them something else changes it in one place.
+import { catalogue } from "./client-words.js";
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 const first = (names, max) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max} más` : list(names));
 
-export default {
+export default catalogue({
   title: "Administración", invite: "Invitar", views: { people: "Personas", roles: "Puestos", record: "Registro", settings: "Ajustes" }, list, first,
   denied: ["Esta página es de quien administra", "Tu cuenta no administra el portal. Pídeselo a quien lo hace."], down: ["No se ha podido cargar Administración", "Suele volver en unos minutos."],
   missing: (names) => `No responde ${list(names)}. Lo demás está al día.`,
@@ -119,4 +121,4 @@ export default {
     other: (who, action, whom) => `${who}: ${action}${whom ? ` (${whom})` : ""}`,
     quiet: ["sent", "resent", "cancelled", "enrollment_factor_optional_by_role"],
   },
-};
+});
