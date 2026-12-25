@@ -6,7 +6,7 @@ const blank = ([length, count]) => !length && !count;
 
 // Text fields keep the comma even on an English keyboard. Sum integer millimetres,
 // including every cut, before converting to metres.
-function calculate() {
+function calculate(focus = document.activeElement) {
   let sum = 0, index = 0;
   for (const row of rows.children) {
     const [length, count] = row.querySelectorAll("input");
@@ -17,13 +17,18 @@ function calculate() {
     const empty = !cm && !pieces;
     row.setAttribute("aria-label", row.dataset.name + " " + ++index);
     const part = validLength && validCount ? mm * Number(pieces) : NaN;
-    sum += part;
-    length.setAttribute("aria-invalid", !empty && !validLength);
-    count.setAttribute("aria-invalid", !empty && !validCount);
+    if (!empty) sum += part;
+    // Let the person move from one box to the other before asking for a missing number.
+    const editing = focus === length || focus === count;
+    const badLength = !empty && !validLength && (cm !== "" || !editing);
+    const badCount = !empty && !validCount && (pieces !== "" || !editing);
+    length.setAttribute("aria-invalid", badLength);
+    count.setAttribute("aria-invalid", badCount);
     const error = row.querySelector(".error");
-    if (empty) error.textContent = rows.childElementCount > 1 ? row.dataset.empty : "";
-    else if (!validLength && cm || !cm && validCount) error.textContent = length.dataset.error;
-    else error.textContent = validCount ? "" : count.dataset.error;
+    if (badLength && cm) error.textContent = length.dataset.error;
+    else if (badCount && pieces) error.textContent = count.dataset.error;
+    else if (badLength) error.textContent = length.dataset.missing;
+    else error.textContent = badCount ? count.dataset.missing : "";
     row.querySelector(".subtotal").textContent = Number.isFinite(part) ? metres.format(part / 1000) : "—";
   }
   total.value = Number.isFinite(sum) && sum > 0 ? metres.format(sum / 1000) : "—";
@@ -155,4 +160,5 @@ add.addEventListener("click", () => {
 retry.addEventListener("click", ask);
 window.addEventListener("online", () => { if (!retry.hidden) ask(); });
 form.addEventListener("input", changed);
+form.addEventListener("focusout", event => calculate(event.relatedTarget));
 form.addEventListener("submit", event => event.preventDefault());
