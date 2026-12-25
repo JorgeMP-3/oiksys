@@ -5,8 +5,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, model_validator
-from plane_mcp.tools._crm_import_schema import Closed
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+
+class Closed(BaseModel):
+    model_config = ConfigDict(extra='forbid', hide_input_in_errors=True)
+
+
+Revision = Annotated[int, Field(strict=True, ge=0)]
 
 Client = Annotated[str, Field(strict=True, pattern=r'^cl_[0-9a-hjkmnp-tv-z]{26}$')]
 CanonicalUUID = Annotated[str, Field(strict=True, pattern=r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')]

@@ -12,18 +12,18 @@ from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver.exceptions import ResourceError
 from mcp.server.mcpserver.resources import FunctionResource
 
-from plane_mcp import marca
+from plane_mcp import branding
 
 WIDGETS = Path(__file__).parent / 'widgets'
-MARCA = '__OIKSYS_MARCA__'
-PIEZAS = 'ui://oiksys/piezas.html'
+BRAND_PLACEHOLDER = '__OIKSYS_MARCA__'
+WORK_ITEMS = 'ui://oiksys/piezas.html'
 ANUNCIOS = 'ui://oiksys/anuncios.html'
-RESULTADOS = 'ui://oiksys/resultados.html'
+RESULTS = 'ui://oiksys/resultados.html'
 # Tools whose result a widget presents; the result itself does not change.
 TOOLS = {
-    'whats_happening': PIEZAS,
+    'whats_happening': WORK_ITEMS,
     'get_analysis_wall': ANUNCIOS,
-    'get_analysis_dealer_results': RESULTADOS,
+    'get_analysis_dealer_results': RESULTS,
 }
 
 
@@ -39,16 +39,16 @@ def _reader(filename):
             html = (WIDGETS / filename).read_text(encoding='utf-8')
         except OSError:
             raise ResourceError('Widget unavailable') from None
-        if html.count(MARCA) < 1:
+        if html.count(BRAND_PLACEHOLDER) < 1:
             raise ResourceError('Widget unavailable')
-        return html.replace(MARCA, escape(await marca.nombre(), quote=True))
+        return html.replace(BRAND_PLACEHOLDER, escape(await branding.product_name(), quote=True))
     return read
 
 
 def extension():
     apps = Apps()
     apps.add_resource(FunctionResource(
-        uri=PIEZAS, name='piezas', title='Piezas de Plane',
+        uri=WORK_ITEMS, name='piezas', title='Piezas de Plane',
         description='Tabla de piezas con su estado y responsables, solo con lo que devuelve la herramienta.',
         mime_type=APP_MIME_TYPE, meta={'ui': {'prefersBorder': True}}, fn=_reader('piezas.html')))
     apps.add_resource(FunctionResource(
@@ -56,7 +56,7 @@ def extension():
         description='Tabla de anuncios con gasto, leads, CPL y veredicto, solo con lo que devuelve la herramienta.',
         mime_type=APP_MIME_TYPE, meta={'ui': {'prefersBorder': True}}, fn=_reader('anuncios.html')))
     apps.add_resource(FunctionResource(
-        uri=RESULTADOS, name='resultados', title='Resultados del cliente',
+        uri=RESULTS, name='resultados', title='Resultados del cliente',
         description='Pedidos y leads, gasto y CPL de Meta del mes y del anterior, solo con lo que devuelve la herramienta.',
         mime_type=APP_MIME_TYPE, meta={'ui': {'prefersBorder': True}}, fn=_reader('resultados.html')))
     return apps

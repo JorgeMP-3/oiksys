@@ -11,17 +11,6 @@ POLICIES.update({'list_my_changes': ('mcp', 'leer'), 'mi_dia': ('mcp', 'leer'), 
                  'list_client_changes': ('mcp', 'leer')})
 
 for name in (
-    'apply_crm_import',
-    'preview_crm_import',
-    'preview_crm_mapping',
-    'update_crm_mapping',
-): POLICIES[name] = ('crm', 'editar')
-
-for name in (
-    'get_crm_mapping',
-): POLICIES[name] = ('crm', 'leer')
-
-for name in (
     'delete_work_item_attachment',
     'remove_cycle_items',
     'remove_module_items',
@@ -209,11 +198,6 @@ PROJECT_SCOPED = frozenset({
     'delete_cycle',
     'delete_module',
     'delete_project',
-    'get_crm_mapping',
-    'preview_crm_mapping',
-    'update_crm_mapping',
-    'preview_crm_import',
-    'apply_crm_import',
 })
 
 # Every tool that receives a project is listed explicitly. Being here does not enable it: those without POLICIES are
@@ -227,7 +211,6 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'add_project_member',
     'add_relation',
     'apply_analysis_proposal',
-    'apply_crm_import',
     'apply_work_item_step_template',
     'archive_cycle',
     'archive_module',
@@ -236,22 +219,13 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'assign_work_item_step',
     'attach_work_item_file',
     'bulk_archive_work_items',
-    'cancel_grapheus_delivery',
-    'check_grapheus_candidate',
     'check_offer',
     'clone_month_campaign',
-    'command_grapheus_briefing',
-    'command_grapheus_conversation',
-    'command_grapheus_resource',
-    'command_grapheus_resource_kit',
     'complete_attachment_upload',
-    'confirm_analysis_meta_write',
-    'correct_grapheus_master',
     'create_analysis_comment',
     'create_cycle',
     'create_estimate',
     'create_estimate_points',
-    'create_grapheus_resource_kit',
     'create_intake_item',
     'create_label',
     'create_module',
@@ -261,8 +235,6 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'create_work_item',
     'create_work_item_step',
     'create_work_item_with_subitems',
-    'decide_grapheus_master',
-    'decide_grapheus_resource_tagging',
     'decide_work_item_video_review',
     'delete_analysis_comment',
     'delete_comment',
@@ -281,8 +253,6 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'delete_work_item_attachment',
     'delete_work_item_step',
     'dismiss_analysis_proposal',
-    'download_grapheus_resource',
-    'download_grapheus_resource_kit',
     'duplicate_work_item',
     'extract_offer_from_attachment',
     'filter_work_items',
@@ -295,7 +265,6 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'get_analysis_dealer_results',
     'get_analysis_heatmap',
     'get_analysis_ingestion_health',
-    'get_analysis_meta_write',
     'get_analysis_meta_write_preview',
     'get_analysis_series',
     'get_analysis_totals',
@@ -303,31 +272,13 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'get_analysis_wall',
     'get_analysis_wall_readings',
     'get_analysis_wall_series',
-    'get_crm_mapping',
     'get_cycle',
     'get_estimate',
-    'get_grapheus_artifact_reference',
-    'get_grapheus_briefing',
-    'get_grapheus_campaign_pack',
-    'get_grapheus_context_updates',
-    'get_grapheus_conversation',
-    'get_grapheus_corrections',
-    'get_grapheus_delivery',
-    'get_grapheus_execution',
-    'get_grapheus_formats',
-    'get_grapheus_http_execution',
-    'get_grapheus_latest_execution',
-    'get_grapheus_project_settings',
-    'get_grapheus_resource',
-    'get_grapheus_resource_default',
-    'get_grapheus_resource_inspection',
-    'get_grapheus_resource_kit',
     'get_intake_item',
     'get_module',
     'get_offer_legal',
     'get_offer_sheet',
     'get_page',
-    'get_piece_guide',
     'get_project',
     'get_view',
     'get_winning_ads',
@@ -340,7 +291,6 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'get_work_item_video_source',
     'import_clickup_task',
     'import_offer_from_description',
-    'inspect_creative',
     'link_analysis_ad',
     'list_analysis_ads',
     'list_analysis_comments',
@@ -353,13 +303,6 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'list_cycle_work_items',
     'list_cycles',
     'list_estimate_points',
-    'list_grapheus_deliveries',
-    'list_grapheus_events',
-    'list_grapheus_messages',
-    'list_grapheus_project_settings_history',
-    'list_grapheus_resource_defaults',
-    'list_grapheus_resource_kits',
-    'list_grapheus_resources',
     'list_intake_items',
     'list_labels',
     'list_links',
@@ -377,38 +320,23 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'list_work_items',
     'prepare_attachment_upload',
     'prepare_briefing_draft',
-    'prepare_grapheus_external_master_upload',
-    'prepare_grapheus_proposal',
     'prepare_work_item_video_source_upload',
     'prepare_work_item_video_upload',
-    'preview_analysis_meta_write',
     'preview_clickup_import',
-    'preview_crm_import',
-    'preview_crm_mapping',
-    'register_grapheus_resource',
     'remove_cycle_items',
     'remove_module_items',
     'remove_project_member',
     'remove_relation',
     'rename_work_item_step',
     'reorder_work_item_steps',
-    'retry_grapheus_format',
-    'save_grapheus_briefing',
     'search_work_items',
-    'send_grapheus_message',
-    'set_grapheus_project_runner',
     'set_work_item_audiovisual',
     'set_work_item_cover',
     'set_work_item_estimate',
     'set_work_item_order_type',
     'set_work_item_step_state',
-    'start_grapheus_http_tracer',
-    'submit_grapheus_correction',
-    'submit_grapheus_external_master',
-    'submit_grapheus_formats',
     'submit_work_item_video_for_review',
     'subscribe_work_item',
-    'suggest_resources',
     'transfer_cycle_items',
     'unarchive_cycle',
     'unarchive_module',
@@ -419,11 +347,9 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
     'update_analysis_comment',
     'update_analysis_verdict_settings',
     'update_comment',
-    'update_crm_mapping',
     'update_cycle',
     'update_estimate',
     'update_estimate_point',
-    'update_grapheus_project_settings',
     'update_intake_item',
     'update_label',
     'update_link',
@@ -442,10 +368,7 @@ PROJECT_SCOPED = PROJECT_SCOPED | frozenset({
 
 for name in ('duplicate_work_item', 'clone_month_campaign', 'update_month_campaign_offers'):
     POLICIES[name] = ('plane', 'editar')
-for name in ('inspect_creative', 'get_piece_guide', 'suggest_resources'):
-    POLICIES[name] = ('plane', 'leer')
 
-# Agreed split: Analysis and Meta belong to anuncios.
 MODULE_POLICIES = {}
 
 for name in (
@@ -471,7 +394,6 @@ for name in (
     'get_analysis_ad_link',
     'get_analysis_verdict_settings',
     'list_analysis_comments',
-    'get_analysis_meta_write',
 ): MODULE_POLICIES[name] = ('anuncios', 'leer')
 
 for name in (
@@ -481,8 +403,6 @@ for name in (
     'create_analysis_comment',
     'update_analysis_comment',
     'apply_analysis_proposal',
-    'preview_analysis_meta_write',
-    'confirm_analysis_meta_write',
     # Reading a preview or a shadow plan by its id needs the same as calculating it.
     'get_analysis_meta_write_preview',
 ): MODULE_POLICIES[name] = ('anuncios', 'editar')
@@ -498,64 +418,9 @@ POLICIES.update(MODULE_POLICIES)
 ANALYSIS_PROJECT_SCOPED = frozenset(MODULE_POLICIES) - {'list_analysis_clients', 'get_analysis_accuracy', 'get_analysis_workspace_wall'}
 PROJECT_SCOPED = PROJECT_SCOPED | ANALYSIS_PROJECT_SCOPED
 
-# Grapheus is frozen and permisos.v1 does not define a permission for it.
-DISABLED_TOOLS = frozenset({
-    'cancel_grapheus_delivery',
-    'check_grapheus_candidate',
-    'command_grapheus_briefing',
-    'command_grapheus_conversation',
-    'command_grapheus_resource',
-    'command_grapheus_resource_kit',
-    'correct_grapheus_master',
-    'create_grapheus_resource_kit',
-    'decide_grapheus_master',
-    'decide_grapheus_resource_tagging',
-    'download_grapheus_resource',
-    'download_grapheus_resource_kit',
-    'get_grapheus_artifact_reference',
-    'get_grapheus_briefing',
-    'get_grapheus_campaign_pack',
-    'get_grapheus_context_updates',
-    'get_grapheus_conversation',
-    'get_grapheus_corrections',
-    'get_grapheus_delivery',
-    'get_grapheus_execution',
-    'get_grapheus_formats',
-    'get_grapheus_http_execution',
-    'get_grapheus_latest_execution',
-    'get_grapheus_project_settings',
-    'get_grapheus_resource',
-    'get_grapheus_resource_default',
-    'get_grapheus_resource_inspection',
-    'get_grapheus_resource_kit',
-    'get_grapheus_workspace_execution',
-    'list_grapheus_deliveries',
-    'list_grapheus_events',
-    'list_grapheus_executions',
-    'list_grapheus_messages',
-    'list_grapheus_project_settings_history',
-    'list_grapheus_prompt_snapshots',
-    'list_grapheus_resource_defaults',
-    'list_grapheus_resource_kits',
-    'list_grapheus_resources',
-    'list_grapheus_runners',
-    'prepare_grapheus_external_master_upload',
-    'prepare_grapheus_proposal',
-    'register_grapheus_resource',
-    'retry_grapheus_format',
-    'save_grapheus_briefing',
-    'send_grapheus_message',
-    'set_grapheus_project_runner',
-    'start_grapheus_http_tracer',
-    'submit_grapheus_correction',
-    'submit_grapheus_external_master',
-    'submit_grapheus_formats',
-    'update_grapheus_project_settings',
-})
 DYNAMIC_TOOLS = frozenset({'undo_change', 'get_project_status'})
 
-# The Anuncios routes are alternatives to Analysis, switched on with ANUNCIOS_TOOLS.
-CAPABILITIES = {name: () for name in set(POLICIES) | DISABLED_TOOLS | DYNAMIC_TOOLS}
+CAPABILITIES = {name: () for name in set(POLICIES) | DYNAMIC_TOOLS}
 CAPABILITIES.update({
     'list_analysis_clients': ('clientes.listar@1',),
     'get_analysis_ad': ('anuncios.anuncio@1',),
@@ -586,5 +451,3 @@ CAPABILITIES.update({
     'preview_crm_capture': ('crm.post-servicio-v1-imports-preview@1',),
     'apply_crm_capture': ('crm.get-servicio-v1-sources@1', 'crm.post-servicio-v1-imports-apply@1'),
 })
-
-# get_crm_mapping, preview_crm_mapping, update_crm_mapping, preview_crm_import and apply_crm_import still call Analysis.

@@ -88,7 +88,7 @@ def test_95_mb_plus_one_has_clear_error_and_never_reserves(video):
     assert TypeAdapter(video_review.VideoSize).validate_python(95_000_000) == 95_000_000
 
 
-from test_m3_tools import native
+from plane_fixture import native
 from test_oauth import _register, _tokens, _rpc
 
 

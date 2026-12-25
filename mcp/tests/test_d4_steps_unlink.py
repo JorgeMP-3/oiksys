@@ -11,15 +11,15 @@ from mcp.server.mcpserver.exceptions import ToolError
 from plane_mcp import actions, plane
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentPolicy
-from plane_mcp.tools import steps, work_items, cycles_modules, analysis
+from plane_mcp.tools import steps, work_items, cycles_modules
 from test_m2_tools import fake, invoke, action_rows, P, I, E, ITEM, ROOT
 
 
-CASES = ['delete_work_item_step', 'remove_relation', 'remove_cycle_items', 'remove_module_items', 'unlink_analysis_ad']
+CASES = ['delete_work_item_step', 'remove_relation', 'remove_cycle_items', 'remove_module_items']
 
 
 def setup_tool(fake, name, missing=False):
-    for module in (steps, work_items, cycles_modules, analysis):
+    for module in (steps, work_items, cycles_modules):
         module.register(fake.registry, fake.bridge)
     args = dict(workspace_slug='demo', project_id=P)
     if name == 'delete_work_item_step':
@@ -35,10 +35,6 @@ def setup_tool(fake, name, missing=False):
         args.update({kind + '_id': I, 'work_item_ids': [E, P]})
         path = ROOT + f'{kind}s/{I}/{kind}-issues/'
         fake.collections[path] = [] if missing else [{'id': I, 'issue': E}]
-    else:
-        args.update(ad_id=E, expected_revision=2, request_id=I)
-        path = ROOT + f'analysis/user/ads/{E}/link/'
-        fake.records[path] = {'work_item': None if missing else {'id': I}, 'link_revision': 2, 'link_state': 'unlinked' if missing else 'linked'}
     return args, path
 
 
@@ -154,15 +150,3 @@ def test_membership_preview_follows_native_pages_and_rejects_incomplete_paginati
     with pytest.raises(ToolError, match='pagination incomplete'):
         invoke(fake, name, **args)
     assert not action_rows()
-
-
-def test_analysis_confirmation_keeps_the_native_revision_and_association_fields(fake, monkeypatch):
-    args, path = setup_tool(fake, 'unlink_analysis_ad')
-    before = {'current_revision': 2, 'work_item': {'id': I, 'name': 'Piece'}, 'link_state': 'linked'}
-    after = {'current_revision': 3, 'work_item': None, 'link_state': 'unlinked'}
-    monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request:
-        httpx.Response(200, json=before if request.method == 'GET' else after)))
-    preview = invoke(fake, 'unlink_analysis_ad', **args)
-    assert preview['preview']['target'] == before
-    result = invoke(fake, 'unlink_analysis_ad', **args, confirm_token=preview['confirm_token'])
-    assert result['result'] == after and result['previous']['work_item']['id'] == I

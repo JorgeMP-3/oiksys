@@ -12,9 +12,7 @@ from pydantic import Field, ValidationError
 from mcp_types import ToolAnnotations
 
 from plane_mcp.mcp_server import READ, WRITE, crm_person
-from plane_mcp.tools._crm_import_schema import Closed
-from plane_mcp.tools._crm_mapping_schema import Revision
-from plane_mcp.tools._crm_service_schema import Client, CanonicalUUID, Source, Coverage, Row, Flag
+from plane_mcp.tools._crm_service_schema import Closed, Revision, Client, CanonicalUUID, Source, Coverage, Row, Flag
 
 Confirmation = Annotated[str, Field(strict=True, min_length=16, max_length=4096, pattern=r'^[A-Za-z0-9_-]+$')]
 ObservedAt = Annotated[str, Field(strict=True, pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$')]
