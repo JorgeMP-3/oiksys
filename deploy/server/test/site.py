@@ -125,7 +125,7 @@ class Installation(unittest.TestCase):
 
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
-        with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS unavailable.*oiksys-proxy-1"):
+        with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS.*oiksys-proxy-1.*oiksys stop.*oiksys start"):
             self.ops["check_https"]({"LAB": "0", "PORTAL": self.args.portal, "LOGIN": self.args.login}, timeout=0)
 
     def test_start_recovers_even_between_release_renames(self):

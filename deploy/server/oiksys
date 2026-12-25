@@ -20,16 +20,17 @@ import tempfile
 import time
 import uuid
 
-STATE = Path("/var/lib/oiksys")
-REPO = Path(__file__).resolve().parents[2]
-SITE = STATE / "site"
-RELEASE = STATE / "release"
-SETTINGS = STATE / "settings.json"
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+SERVER = Path(__file__).resolve().parent
+sys.path.insert(0, str(SERVER))
 sys.dont_write_bytecode = True
 import cold
 
-TEXT = json.loads(Path(__file__).with_name("iam").joinpath("es.json").read_text())
+STATE = Path("/var/lib/oiksys")
+REPO = SERVER.parents[1]
+SITE = STATE / "site"
+RELEASE = STATE / "release"
+SETTINGS = STATE / "settings.json"
+TEXT = json.loads((SERVER / "iam/es.json").read_text())
 HOST = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
 
 
@@ -172,9 +173,10 @@ def setup(args, initial_revision=None):
         shutil.rmtree(staging)
     staging.mkdir(mode=0o700)
     site = staging / "site"
-    write_json(staging / "settings.json", dict(PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
-                             TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
-                             SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner))
+    write_json(staging / "settings.json", dict(
+        PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
+        TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
+        SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner))
     folder = staging / "secrets"
     folder.mkdir()
 
@@ -209,7 +211,13 @@ def setup(args, initial_revision=None):
 
     if initial_revision:
         (staging / "installing").write_text(initial_revision)
+    for directory, _, files in os.walk(staging, topdown=False):
+        for file in files:
+            with (Path(directory) / file).open("rb") as stream:
+                os.fsync(stream.fileno())
+        flush_directory(directory)
     staging.rename(STATE)
+    flush_directory(STATE.parent)
 
 
 def install(args):
@@ -247,6 +255,7 @@ def first_start(marker):
             shutil.rmtree(staging)
         stage(staging, marker.read_text())
         staging.rename(RELEASE)
+        flush_directory(STATE)
     # The upstream entrypoint skips initialization once PG_VERSION exists,
     # even if init.sql never ran. Publish the cluster only after a clean stop.
     database = STATE / "postgres"
@@ -260,6 +269,7 @@ def first_start(marker):
         compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres", initializing=True)
         compose("down", initializing=True)
         staging.rename(database)
+        flush_directory(STATE)
 
 
 def build(destination=RELEASE):
@@ -305,8 +315,7 @@ def check_https(config, timeout=90):
             finally:
                 conn.close()
             if time.monotonic() >= deadline:
-                raise OperatorError(f"HTTPS unavailable for {name}. Check DNS, ports 80/443 and "
-                                    "docker logs oiksys-proxy-1, then run oiksys start.")
+                raise OperatorError(TEXT["httpsUnavailable"].format(name=name))
             time.sleep(2)
 
 

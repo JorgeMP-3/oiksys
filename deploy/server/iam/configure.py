@@ -34,10 +34,12 @@ SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "emai
 # submission once, before authentication, including retries in an open plan.
 ATTEMPTS = 10
 WINDOW = 60
+LIMIT_EVENT = "company_login_limit"
 ALLOW_LOGIN = f"""
 from datetime import timedelta
 from django.db import transaction
 from django.utils.timezone import now
+from authentik.events.models import Event
 from authentik.policies.reputation.models import Reputation
 if request.http_request.method != "POST":
     return True
@@ -50,6 +52,8 @@ with transaction.atomic():
         counter.expires = instant + timedelta(seconds={WINDOW})
     counter.score += 1
     counter.save(update_fields=["score", "expires", "updated"])
+    if counter.score == {ATTEMPTS} + 1:
+        Event.new("{LIMIT_EVENT}", app="oiksys").save()
     return counter.score <= {ATTEMPTS}
 """
 # A failed stage policy skips that stage. Only a password authenticated by the

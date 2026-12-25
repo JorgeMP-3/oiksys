@@ -183,6 +183,7 @@ async function checkPasswordPolicy() {
   const status = cli("status");
   assert.ok(status.includes("Direcciones que han superado el límite: 1"));
   assert.match(status, /Accesos fallidos registrados en 24 h: [1-9]/);
+  assert.ok(status.includes("Veces que se ha superado el límite en 24 h: 1"));
   assert.ok(!status.includes(settings.FIRST_ADMIN));
   // Keep the high count on another network. The owner can still sign in from here.
   counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=''`);
