@@ -138,3 +138,13 @@ Threads, quotas and credentials last for one server process. Restarting
 clears them. The real registry and permissions live in the example's
 disposable PostgreSQL database. The example's unrelated simulated feeds,
 global search, notifications and client pickers do not contain this board.
+
+## Change scenario for adapters
+
+The [agency fixture](../../deploy/example/requests/agency.json) supplies
+`change` and the lead and client names. Use `search` with `q: "Brisa Line"`
+to get the old closed thread `brisa-line`. Ask as `video` with the optional
+`previous_id` set to that ID, same client and destination `paid`. This is a
+reference only. Paid reads the revised source from `pending.guides` and
+calls `answer` as before. Only the human lead submits `replaces: "brisa-line"`
+with `approve` or a direct human `answer`. An agent cannot supersede a reply.

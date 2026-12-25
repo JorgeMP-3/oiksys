@@ -1,0 +1,27 @@
+{
+  "areas": {
+    "video": { "name": "Vídeo", "role": "studio", "lead": "video", "agent": "Agente de Lucía", "agent_id": "ag_vvvvvvvvvvvvvvvvvvvv" },
+    "paid": { "name": "Paid media", "role": "paid", "lead": "paid", "agent": "Agente de Paid media", "agent_id": "ag_pppppppppppppppppppp" },
+    "accounts": { "name": "Cuentas", "role": "accounts", "lead": "accounts", "agent": "Agente de Cuentas", "agent_id": "ag_cccccccccccccccccccc" }
+  },
+  "people": {
+    "video": { "id": "00000000-0000-4000-8000-000000000002", "name": "Lucía Prado", "area": "video", "client": "sur" },
+    "paid": { "id": "00000000-0000-4000-8000-000000000003", "name": "Marta Gil", "area": "paid", "client": "sur" },
+    "accounts": { "id": "00000000-0000-4000-8000-000000000006", "name": "Hugo Sáez", "area": "accounts", "client": "north" },
+    "colleague": { "id": "00000000-0000-4000-8000-000000000007", "name": "Inés Río", "area": "video", "client": "sur" }
+  },
+  "clients": {
+    "sur": { "id": "cl_00000000000000000000000001", "name": "Grupo Ejemplo Sur" },
+    "north": { "id": "cl_00000000000000000000000002", "name": "Concesionario Norte" }
+  },
+  "change": {
+    "id": "brisa-line", "client": "sur", "from": "video", "to": "paid", "previousRequester": "colleague",
+    "subject": "Cuota de la oferta Brisa Line",
+    "question": "¿Qué cuota mensual lleva la oferta Brisa Line de Grupo Ejemplo Sur?",
+    "previous": "La cuota de Brisa Line es de 239 € al mes.",
+    "previousSource": "Ficha Brisa Line · revisión 1 · SUR-12",
+    "followUp": "Las piezas de Brisa Line ya están aprobadas a 239 €. Antes de publicarlas, ¿sigue vigente esa cuota?",
+    "current": "La cuota de Brisa Line baja a 225 € al mes. Hay que revisar las piezas antes de publicarlas.",
+    "source": "Ficha Brisa Line · revisión 2 · SUR-12"
+  }
+}
