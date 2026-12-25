@@ -50,8 +50,8 @@ while (!stopped) {
   }
   const { status, data } = await send(server, credential, { action: "pending" });
   polls++;
-  // The state is part of the key: the same request wakes its agent again only when something has happened to it.
-  const item = status === 200 && data.items.find(row => !row.sample && (tries.get(row.id + row.state) ?? 0) < TRIES);
+  // By the whole request: the same one wakes its agent again only when something in it has changed.
+  const item = status === 200 && data.items.find(row => !row.sample && (tries.get(JSON.stringify(row)) ?? 0) < TRIES);
   if (!item) { await sleep(status === 200 ? EVERY : EVERY * 5); continue; }
   const pass = await send(server, credential, { id: item.id }, "turns");
   if (pass.status !== 200) {
@@ -62,7 +62,7 @@ while (!stopped) {
     await sleep(EVERY * 5);
     continue;
   }
-  const key = item.id + item.state;
+  const key = JSON.stringify(item);
   tell({ kind: "wake", id: item.id, state: item.state, subject: item.subject, remaining: pass.data.quota.remaining });
   const well = await turn(item.state, item.id, pass.data.turn.credential, item.state === "open" ? PROMPTS.open(item.id) : PROMPTS.answered(item.id, o.as, asked.get(item.id)));
   // A turn that ended well and left the request as it was decided so: it is for a person. Only a broken one is repeated.

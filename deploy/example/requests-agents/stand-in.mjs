@@ -9,30 +9,44 @@ const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
 const plain = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 class Refused extends Error { constructor(status, code) { super(code); this.status = status; } }
 
-export async function startStandIn({ now = Date.now, writes = 20 } = {}) {
+/**
+ * @param {{ now?: () => number, writes?: number, saved?: { age?: number, confirmed?: "yes"|"unknown"|"unsaid" } }} [o]
+ *   saved: how old the saved answer of the change is and what it says about today, for measure.mjs. Without it, a week,
+ *   and what the date gives: an answer confirmed today holds today, and about any other nobody knows (`null`).
+ */
+export async function startStandIn({ now = Date.now, writes = 20, saved = {} } = {}) {
   const { areas, clients, guides, closed } = SEED, rows = new Map(), used = new Map(), at = (ago = 0) => new Date(now() - ago).toISOString();
   const agents = Object.fromEntries(Object.keys(areas).map(area => [area, randomBytes(32).toString("base64url")]));
   const actor = (area, agent, name = AREAS[area].name) => ({ id: `${agent ? "ag" : "p"}_${area}`, name: agent ? AREAS[area].agent : name, area, agent, person_id: `p_${area}` });
-  const row = fields => ({ kind: "question", due: null, state: "open", previous_id: null, replaces: null, requester: null, created_at: at(), draft: null, draft_by: null, answer: null, closed_by: null, closed_at: null, sample: false, ...fields });
-  for (const { asked, age, answer, ...one } of closed) {
-    const requester = actor("video", false, asked);
+  const row = fields => ({ kind: "question", due: null, state: "open", previous_id: null, replaces: null, replaced_by: null, requester: null, created_at: at(), draft: null, draft_by: null, answer: null, closed_by: null, closed_at: null, sample: false, ...fields });
+  for (const { asked, age: usual, answer, ...one } of closed) {
+    const age = saved.age ?? usual, requester = actor("video", false, asked);
     rows.set(one.id, row({ ...one, state: "closed", sample: true, requester, created_at: at(age), closed_by: requester, closed_at: at(age), answer: { ...answer, author: actor(one.to, false), created_at: at(age) } }));
   }
 
   const quota = area => { const today = day.format(now()), spent = used.get(`${area} ${today}`) ?? 0; return { limit: writes, remaining: writes - spent, day: today }; };
   const words = (value, max) => { if (typeof value !== "string" || !value.trim() || value.length > max) throw new Refused(400, "invalid_request"); return value.trim(); };
   const waits = (one, area) => one.state === "open" ? one.to === area : one.state === "answered" && one.requester.area === area;
-  const seen = area => guides.filter(g => areas[area].includes(g.client_id) && g.for === area).map(({ for: _, ...guide }) => guide);
+  // Who may read a sheet is decided by its client. The others find it through an answer that cites it, not by searching.
+  const cited = (area, source) => [...rows.values()].some(one => mine(area)(one) && one.answer?.source.includes(source));
+  const seen = area => guides.filter(g => areas[area].includes(g.client_id) && (g.for === area || cited(area, g.source))).map(({ for: _, ...guide }) => guide);
   const mine = area => one => areas[area].includes(one.client_id);
   function visible(area, id) { const one = rows.get(id); if (!one || !mine(area)(one)) throw new Refused(404, "not_found"); return one; }
-  // A draft is seen by its author's area only.
-  const view = area => one => ({ ...one, draft: one.to === area ? one.draft : null });
+  // A draft is seen by its author's area only. A saved answer says when it was confirmed and whether it holds today.
+  function view(area) {
+    return one => {
+      const row = { ...one, draft: one.to === area ? one.draft : null };
+      if (one.state !== "closed" || one.replaced_by || saved.confirmed === "unsaid") return row;
+      const { created_at } = one.answer, today = day.format(new Date(created_at)) === day.format(now());
+      return { ...row, answer: { ...one.answer, last_confirmed_at: created_at, holds_today: saved.confirmed ? saved.confirmed === "yes" || null : today || null } };
+    };
+  }
 
   const run = {
     search(area, { q = "", client_id, id }) {
       if (id) return { item: view(area)(visible(area, id)) };
       const has = (...fields) => (!client_id || fields[0] === client_id) && plain(fields.slice(1).join(" ")).includes(plain(q));
-      return { items: [...rows.values()].filter(one => one.state === "closed" && mine(area)(one) && has(one.client_id, one.subject, one.text, one.answer.text, one.answer.source)).map(view(area)),
+      return { items: [...rows.values()].filter(one => one.state === "closed" && !one.replaced_by && mine(area)(one) && has(one.client_id, one.subject, one.text, one.answer.text, one.answer.source)).map(view(area)),
         guides: seen(area).filter(g => has(g.client_id, g.source, g.text)), clients: clients.filter(client => areas[area].includes(client.id)) };
     },
     pending: area => ({ items: [...rows.values()].filter(one => mine(area)(one) && waits(one, area)).map(view(area)), guides: seen(area), clients: clients.filter(client => areas[area].includes(client.id)) }),
@@ -85,6 +99,7 @@ export async function startStandIn({ now = Date.now, writes = 20 } = {}) {
     person({ action, id, text, source, replaces = null }) {
       const one = rows.get(id);
       if (!one || one.state !== { approve: "waiting", answer: "open" }[action]) throw new Error("conflict");
+      if (replaces) rows.get(replaces).replaced_by = id;
       Object.assign(one, { state: "answered", replaces, answer: { text: text ?? one.draft.text, source: source ?? one.draft.source, author: actor(one.to, false), created_at: at() } });
     },
     close: () => { http.closeAllConnections(); return new Promise(done => http.close(done)); },

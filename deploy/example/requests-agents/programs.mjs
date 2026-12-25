@@ -6,7 +6,7 @@
 //      but its own. This one holds even if an update of the program brings a new tool.
 // check.mjs measures both. Neither depends on the instructions the agent reads.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, rmSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -134,7 +134,8 @@ export async function takeTurn(name, { door, credential, instructions, prompt, m
     const child = spawn(command[0], command.slice(1), { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
     const stop = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { /* it had already ended */ } };
     const timer = setTimeout(() => { turn.failed = "timeout"; stop(); }, TIMEOUT);
-    process.once("exit", stop);
+    const leave = () => { stop(); rmSync(dir, { recursive: true, force: true }); };
+    process.once("exit", leave);
     let errors = "", told = 0;
     child.stderr.on("data", data => { errors = (errors + data).slice(-2000); });
     child.stdin.on("error", () => {});
@@ -149,7 +150,7 @@ export async function takeTurn(name, { door, credential, instructions, prompt, m
       while (told < turn.calls.length && turn.calls[told].ok !== undefined) onCall(turn.calls[told++]);
     }
     const code = await closed;
-    clearTimeout(timer); process.off("exit", stop);
+    clearTimeout(timer); process.off("exit", leave);
     if (code !== 0 && !turn.failed) turn.failed = errors.trim().split("\n").at(-1) || `ended with ${code}`;
     return { ...turn, seconds: (Date.now() - began) / 1000 };
   } finally { await rm(dir, { recursive: true, force: true }); }

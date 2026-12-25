@@ -73,14 +73,8 @@ export async function openDoor({ server, limit = 20, host = "127.0.0.1", port = 
     return { status: 200, data: { turn: { credential: own, expires_at: new Date(until).toISOString() }, quota: quota(area) } };
   }
 
-  /**
-   * What the model reads. A saved answer says what held on its day, and a model takes it as good unless the answer
-   * itself says that nobody has confirmed it since: with these two fields, Claude asked before publishing 4 times of 4,
-   * and without them 0 of 4. Their place is the server. `sample` is for the screen, and made it doubt the data.
-   */
-  const told = ({ sample: _, ...row }) => row.state === "closed" && row.answer && !row.replaced_by
-    ? { ...row, answer: { ...row.answer, last_confirmed_at: row.answer.created_at, holds_today: null } } : row;
-  const readable = data => ({ ...data, ...(data.item && { item: told(data.item) }), ...(data.items && { items: data.items.map(told) }) });
+  // `sample` is for the screen: an agent that reads it doubts real work.
+  const readable = data => ({ ...data, ...(data.item && { item: { ...data.item, sample: undefined } }), ...(data.items && { items: data.items.map(row => ({ ...row, sample: undefined })) }) });
 
   async function mcp(credential, { method, params = {} }) {
     if (method === "initialize") return { result: { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "oiksys-requests", version: "1" } } };
