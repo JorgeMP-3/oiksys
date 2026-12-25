@@ -10,6 +10,7 @@ import { MATRIX, validateMatrix } from "../src/installation-roles.mjs";
 import { personMenu, preferences } from "../src/person-menu.mjs";
 import { frameManifest } from "../src/render-frame.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import { writeFrame } from "../src/frame-person.mjs";
 import ICONS from "../src/work-icons.mjs";
 import { HELP } from "../public/_frame/v1/menu-model.js";
 
@@ -43,6 +44,21 @@ test("every icon the frame asks for has its own drawing", async () => {
   assert.deepEqual([...asked].filter(name => !ICONS[name]), []);
   const pages = ["clients", "tray", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
   assert.equal(new Set(pages).size, pages.length);
+});
+
+test("a page that is in no list of the menu is under «Menú», on a computer and on a phone", () => {
+  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [one("home"), one("clients")], foot: [one("all"), one("help")] };
+  const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:menu--><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
+  assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/", "/clients/"], ["/help/", "/all/"], ["/all/", "/all/"]]);
+});
+
+test("Paid Media alone gives both destinations, only the paid feed and no creative actions", () => {
+  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => id === "paid", readable: new Set(), connected: true, workspace: "demo", gallery: true, tools: [] });
+  const entries = new Map(page.data.catalogue.flatMap(group => group.items.map(item => [item.id, item])));
+  for (const id of ["studio", "results"]) assert.deepEqual(entries.get(id).reads, ["paid"]);
+  for (const id of ["paid", "tray", "tools", "conexiones", "aplicaciones"]) assert.ok(!entries.has(id));
+  assert.ok(!page.data.sources.includes("pieces") && !page.data.can.includes("approve"));
+  assert.ok(!page.data.blocks.some(block => block.id === "studio"));
 });
 
 test("Todo lists first what a person uses, and last the administration and their account", () => {
@@ -156,6 +172,11 @@ test("the first document uses this session and the current panel, even with a ch
   assert.equal(module.search, true);
   assert.ok(module.catalogue.some(group => group.items.some(item => item.id === "tool:propia")));
   await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
+  const publication = data(await open(ana));
+  assert.deepEqual(publication.catalogue.flatMap(group => group.items).find(item => item.id === "studio").reads, ["paid"]);
+  assert.ok(!publication.blocks.some(block => block.id === "studio"));
+  assert.equal((await f.pedir("/api/sections/studio", ana)).status, 403);
+  await write(admin, "/api/admin/access", "PUT", { version: 1, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
   const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });
@@ -176,7 +197,7 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/paid-media/", "/next/webs/"]);
+  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/webs/", "/next/clientes/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
   const { permissions } = await f.server.websStore.settings();
   permissions.read = { all_internal: false, roles: [], user_ids: [] };

@@ -173,7 +173,7 @@ function pending() { let release; const promise = new Promise((resolve) => { rel
 const profile = (t, dist, options) => open(t, dist, { ...options, body: profileBody(), script: "profile.js" });
 async function ready(page) { await page.until(() => /Tus vistas/.test(page.text()), "the list of views"); await page.settle(); return page; }
 
-test("Mi vista and the Inicio of the view, running the built scripts", async (t) => {
+test("Mi vista and the Inicio of the view, running the built scripts", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
   const dist = await tempDir(t, "frame-views-dist-");
   await build(dist);
   // The fake pages have the hooks of the real ones.

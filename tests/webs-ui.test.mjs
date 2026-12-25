@@ -13,7 +13,7 @@ import { createBffServer } from "../src/server.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { handleProfile } from "../src/profile.mjs";
 import { PUBLIC_ORIGIN, INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
-import { previewUrl } from "../public/webs.js";
+import { previewUrl } from "../public/_frame/v1/webs-model.js";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
@@ -59,8 +59,8 @@ async function fixture(t) {
       });
       await route.fulfill(response);
     });
-    const page=await context.newPage();page.setDefaultTimeout(30_000);page.on("pageerror",error=>errors.push(error.message));
-    await page.goto(PUBLIC_ORIGIN+"/next/webs/");await page.getByRole("heading",{name:"Tus webs",exact:true}).waitFor();
+    const page=await context.newPage();page.setDefaultTimeout(10_000);page.on("pageerror",error=>errors.push(error.message));
+    await page.goto(PUBLIC_ORIGIN+"/next/webs/");await page.locator(".ok-list-area:not([aria-busy])").waitFor();
     return {page,context,session,access_token,errors};
   }
   const source=join(directory,"source");await mkdir(source);
@@ -70,115 +70,150 @@ async function fixture(t) {
   return {server,pageFor,writes,archive,identities};
 }
 
-test("Webs real: alta, tar.gz, visores, comparación, conflicto y decisión auditada",{skip:!browserModule},async t=>{
-  const f=await fixture(t),{page,session,errors}=await f.pageFor();const ui=page.locator("[data-ok-webs]");
-  await ui.getByRole("button",{name:"Añadir web",exact:true}).click();
-  await ui.getByLabel("Nombre",{exact:true}).fill('<img src=x onerror="throw 1"> Web sintética');
-  await ui.getByLabel("Identificador del enlace",{exact:true}).fill("demo");
-  await ui.getByLabel("Origen",{exact:true}).selectOption("upload");
-  await ui.getByRole("button",{name:"Crear web",exact:true}).click();
-  const secret=ui.locator("[data-webs-secret]");await secret.waitFor();assert.equal(await secret.getAttribute("type"),"password");
-  const secretHandle=await secret.elementHandle();
-  await ui.getByRole("button",{name:"Ya la he guardado",exact:true}).click();
-  await ui.getByText("Aún no hay versiones.",{exact:false}).waitFor();assert.equal(await secretHandle.evaluate(input=>input.value),"");
-  assert.equal(await ui.locator("img").count(),0,"nombre hostil se presenta como texto");
-  for(const label of ["v1","v2"]){
-    await ui.getByRole("button",{name:"Publicar versión",exact:true}).click();
-    await ui.getByLabel("Etiqueta inmutable",{exact:true}).fill(label);
-    await ui.getByLabel("Archivo tar.gz",{exact:true}).setInputFiles({name:"site.tar.gz",mimeType:"application/gzip",buffer:f.archive});
-    await ui.getByRole("button",{name:"Publicar versión",exact:true}).click();
-    await ui.getByRole("heading",{name:label,exact:true}).waitFor();
+const button = (where, name) => where.getByRole("button", { name, exact: true });
+const dialog = (page) => page.locator("dialog[open]");
+const panel = (page) => page.locator(".ok-web-panel");
+async function more(page, name) {
+  await button(panel(page), "Más acciones").click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+test("Webs in the real frame: create, upload, compare, handle a conflict, audit a decision", { skip: !browserModule }, async t => {
+  const f = await fixture(t), { page, session, errors } = await f.pageFor(), form = dialog(page), ui = panel(page);
+  await button(page, "Nueva web").click();
+  await form.getByLabel("Nombre de la web").fill('<img src=x onerror="throw 1"> Web sintética');
+  await form.getByLabel("Dirección", { exact: true }).fill("demo");
+  await button(form, "Crear web").click();
+  const field = form.locator("[data-webs-secret]");
+  await field.waitFor();
+  assert.equal(await field.getAttribute("type"), "password");
+  const handle = await field.elementHandle();
+  await button(form, "Ya la he guardado").click();
+  await field.waitFor({ state: "detached" });
+  assert.ok(await handle.evaluate(input => !input.value));
+  await ui.getByText("Aún no hay ninguna versión").waitFor();
+  assert.equal(await ui.locator("img").count(), 0);
+  for (const label of ["v1", "v2"]) {
+    if (label === "v1") await button(ui, "Subir versión").click();
+    else await more(page, "Subir versión");
+    assert.equal(await form.getByLabel("Nombre de la versión").inputValue(), label);
+    await form.getByLabel("Elegir archivo").setInputFiles({ name: "site.tar.gz", mimeType: "application/gzip", buffer: f.archive });
+    await button(form, "Subir").click();
+    await ui.locator(".ok-web-summary b").filter({ hasText: label }).waitFor();
   }
-  for(const label of ["v1","v2"])await ui.getByRole("checkbox",{name:"Comparar "+label,exact:true}).check();
-  await ui.getByRole("button",{name:"Comparar dos versiones",exact:true}).click();
-  for(const frame of await ui.locator("iframe").all())await frame.contentFrame().getByRole("heading",{name:"Prototipo sintético",exact:true}).waitFor();
-  assert.equal(await ui.locator("iframe").count(),2);
-  if(process.env.WEBS_SCREENSHOTS)await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,"webs-comparador-1440-light.png"),fullPage:true});
-  await ui.getByLabel("Vista",{exact:true}).selectOption("mobile");await ui.getByLabel("Página dentro de esta versión",{exact:true}).fill("contacto");
-  await ui.getByRole("button",{name:"Ver página",exact:true}).click();
-  for(const frame of await ui.locator("iframe").all()){await frame.contentFrame().getByRole("heading",{name:"Contacto sintético",exact:true}).waitFor();assert.equal(await frame.getAttribute("width"),"375");}
-  await ui.getByRole("button",{name:"Ver y decidir v1",exact:true}).click();
-  await ui.getByRole("heading",{name:"Aprobar o descartar",exact:true}).waitFor();
-  for(const width of [1536,1280])await t.test(`visor individual ajustado a ${width}×720`,async()=>{
-    await page.setViewportSize({width,height:720});
-    await ui.locator("iframe").contentFrame().getByRole("heading",{name:"Prototipo sintético",exact:true}).waitFor();
-    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-    const bounds=await ui.evaluate(host=>{
-      const area=host.getBoundingClientRect();
-      return {pageWidth:document.documentElement.scrollWidth,viewport:innerWidth,area:{left:area.left,right:area.right},elements:
-        [...host.querySelectorAll(".webs-toolbar,.webs-viewer,.webs-viewport,iframe,.webs-toolbar select,.webs-toolbar input,.webs-toolbar button,.webs-viewer button")].map(el=>{
-          const rect=el.getBoundingClientRect();return {name:el.className||el.tagName,left:rect.left,right:rect.right,width:rect.width};
-        })};
+  await button(ui.locator(".ok-web-controls"), "Comparar").click();
+  assert.equal(await ui.locator("iframe").count(), 2);
+  for (const frame of await ui.locator("iframe").all()) await frame.contentFrame().getByRole("heading", { name: "Prototipo sintético" }).waitFor();
+  if (process.env.WEBS_SCREENSHOTS) await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,"webs-comparador-1440-light.png")});
+  await button(ui, "Teléfono").click();
+  await more(page, "Ir a otra página");
+  await form.getByLabel("Página de la web").fill("contacto");
+  await button(form, "Ir").click();
+  for (const frame of await ui.locator("iframe").all()) {
+    await frame.contentFrame().getByRole("heading", { name: "Contacto sintético" }).waitFor();
+    assert.equal(await frame.getAttribute("width"), "390");
+  }
+  await button(ui.locator(".ok-web-frames"), "Ver").click();
+  await button(ui, "Dejar de comparar").click();
+  assert.equal(await ui.locator(".ok-web-summary b").textContent(), "v1");
+  await button(ui, "Ordenador").click();
+  for (const width of [1536, 1280]) await t.test("the desktop viewport fits at " + width, async () => {
+    await page.setViewportSize({ width, height: 720 });
+    const frame = ui.locator("iframe");
+    await page.waitForFunction(() => {
+      const area = document.querySelector(".ok-web-viewport").getBoundingClientRect(), scaled = document.querySelector("iframe").getBoundingClientRect();
+      return area.width > 0 && Math.abs(area.width - scaled.width) < 1 && scaled.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
     });
-    assert.ok(bounds.pageWidth<=width,JSON.stringify(bounds));
-    for(const box of bounds.elements){
-      assert.ok(box.width>0&&box.left>=bounds.area.left-1&&box.right<=bounds.area.right+1&&box.right<=width,JSON.stringify({viewport:width,...box,area:bounds.area}));
-    }
-    assert.equal(await ui.locator("iframe").contentFrame().locator("html").evaluate(()=>innerWidth),1440,"el prototipo conserva su viewport de escritorio");
-    if(process.env.WEBS_SCREENSHOTS)await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,`webs-visor-${width}x720.png`),fullPage:true});
-    await ui.getByLabel("Vista",{exact:true}).selectOption("mobile");
-    await ui.getByRole("button",{name:"Ver página",exact:true}).click();
-    await ui.locator("iframe").contentFrame().getByRole("heading",{name:"Prototipo sintético",exact:true}).waitFor();
-    assert.equal(await ui.locator("iframe").getAttribute("width"),"375");
-    await ui.getByLabel("Vista",{exact:true}).selectOption("desktop");
-    await ui.getByRole("button",{name:"Ver página",exact:true}).click();
+    assert.equal(await frame.contentFrame().locator("html").evaluate(() => innerWidth), 1440);
+    await button(ui, "Teléfono").click();
+    assert.equal(await frame.getAttribute("width"), "390");
+    await button(ui, "Ordenador").click();
   });
-  await page.setViewportSize({width:1440,height:900});
-  await ui.getByRole("button",{name:"Confirmar decisión",exact:true}).click();
-  assert.equal((await f.server.websStore.decisions(await f.server.websStore.version(await f.server.websStore.get("demo"),"v1"))).length,0);
-  await ui.getByLabel("Comentario obligatorio",{exact:true}).fill("Comentario UI <script>throw 1</script>");
-  await f.server.websStore.decide(await f.server.websStore.get("demo"),"v1",{state:"aprobada",expected_state:"propuesta",comment:"Otra revisión sintética"},owner);
-  await ui.getByRole("button",{name:"Confirmar decisión",exact:true}).click();
-  await ui.getByText("Otra persona cambió el estado.",{exact:false}).waitFor();
-  assert.equal(await ui.getByLabel("Comentario obligatorio",{exact:true}).inputValue(),"Comentario UI <script>throw 1</script>");
-  assert.equal(await ui.getByLabel("Decisión",{exact:true}).inputValue(),"descartada");
-  await ui.getByRole("button",{name:"Confirmar decisión",exact:true}).click();await ui.getByText("Decisión registrada.",{exact:true}).waitFor();
-  const v=await f.server.websStore.version(await f.server.websStore.get("demo"),"v1");assert.equal(v.state,"descartada");assert.equal((await f.server.websStore.decisions(v)).length,2);
-  assert.equal(await ui.locator("script").count(),0);assert.deepEqual(errors,[]);
-  if(process.env.WEBS_SCREENSHOTS)await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,"webs-decision-1440-light.png"),fullPage:true});
-  const upload=f.writes.find(r=>r.path.endsWith("/ingest"));assert.equal(upload.headers["content-type"],"application/gzip");assert.equal(upload.headers["x-csrf-token"],session.csrf);assert.equal(upload.headers.origin,PUBLIC_ORIGIN);
-  const decision=f.writes.findLast(r=>r.path.endsWith("/decisions"));assert.deepEqual(JSON.parse(decision.body),{state:"descartada",expected_state:"aprobada",comment:"Comentario UI <script>throw 1</script>"});
+  const site = await f.server.websStore.get("demo"), version = await f.server.websStore.version(site, "v1");
+  await button(ui, "Descartar").click();
+  await button(form, "Descartar").click();
+  assert.equal((await f.server.websStore.decisions(version)).length, 0);
+  const draft = "Comentario UI <script>throw 1</script>";
+  await form.locator("textarea").fill(draft);
+  await f.server.websStore.decide(site, "v1", { state: "aprobada", expected_state: "propuesta", comment: "Otra revisión sintética" }, owner);
+  await button(form, "Descartar").click();
+  await form.getByText("Alguien ha decidido antes", { exact: false }).waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), draft);
+  await button(form, "Descartar").click();
+  await ui.locator(".ok-said-text").filter({ hasText: draft }).waitFor();
+  assert.equal((await f.server.websStore.version(site, "v1")).state, "descartada");
+  assert.equal((await f.server.websStore.decisions(version)).length, 2);
+  assert.equal(await ui.locator("script").count(), 0);
+  assert.deepEqual(errors, []);
+  const upload = f.writes.find(r => r.path.endsWith("/ingest"));
+  assert.equal(upload.headers["content-type"], "application/gzip");
+  for (const request of f.writes.filter(r => r.path.startsWith("/api/webs"))) {
+    assert.ok(request.headers["x-csrf-token"] === session.csrf);
+    assert.equal(request.headers.origin, PUBLIC_ORIGIN);
+  }
+  assert.deepEqual(JSON.parse(f.writes.findLast(r => r.path.endsWith("/decisions")).body), { state: "descartada", expected_state: "aprobada", comment: draft });
 });
 
-test("Webs real: permisos owner, aviso configurable, tokens y limpieza tras 401",{skip:!browserModule},async t=>{
-  const f=await fixture(t);await f.server.websStore.create({slug:"demo",name:"Sitio sintético",source:{type:"upload"}},owner);
-  await f.server.websStore.addVersion(await f.server.websStore.get("demo"),"seed",{type:"upload",ref:""},{size:100,sha256:"0".repeat(64)});
-  const {page,errors,access_token}=await f.pageFor(),ui=page.locator("[data-ok-webs]");
-  await ui.getByRole("button",{name:"Administrar Webs",exact:true}).click();
-  const limit=ui.getByLabel("Avisar al superar",{exact:false});await limit.waitFor();
-  const settings=await f.server.websStore.administration(owner);
-  await f.server.websStore.configure({expected_revision:settings.revision,permissions:settings.permissions,storage_warning_bytes:1,comment:"Umbral externo sintético"},owner);
-  await limit.fill("6.5");await ui.getByLabel("Comentario obligatorio del cambio",{exact:true}).fill("Cambio concurrente desde UI");
-  await ui.getByRole("button",{name:"Guardar permisos y aviso",exact:true}).click();await ui.getByText("Otra persona cambió la configuración.",{exact:false}).waitFor();
-  assert.equal((await f.server.websStore.administration(owner)).storage_warning_bytes,1);
-  await ui.getByText("Se ha superado el aviso de almacenamiento.",{exact:false}).waitFor();
-  await limit.fill("6.5");await ui.getByLabel("Comentario obligatorio del cambio",{exact:true}).fill("Ajuste sintético del aviso");
-  await ui.getByRole("button",{name:"Guardar permisos y aviso",exact:true}).click();await ui.getByText("Permisos y aviso guardados.",{exact:false}).waitFor();
-  assert.equal((await f.server.websStore.administration(owner)).storage_warning_bytes,6500000000);
-  assert.equal((await f.server.websStore.administration(owner)).audit[0].comment,"Ajuste sintético del aviso");
-  if(process.env.WEBS_SCREENSHOTS)await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,"webs-admin-1440-light.png"),fullPage:true});
-  await ui.getByRole("button",{name:"← Volver",exact:true}).click();await ui.getByRole("button",{name:"Ver versiones",exact:true}).click();
-  await ui.getByRole("button",{name:"Gestionar clave de publicación",exact:true}).click();await ui.getByRole("button",{name:"Generar clave e invalidar la anterior",exact:true}).click();
-  const secret=ui.locator("[data-webs-secret]");await secret.waitFor();const handle=await secret.elementHandle();
-  f.identities.delete(access_token);await ui.getByRole("button",{name:"Ya la he guardado",exact:true}).click();
-  // The session that ended: the page says it, with the way back in, and no key stays behind.
-  await ui.getByRole("alert").filter({hasText:"Tu sesión"}).waitFor();assert.equal(await handle.evaluate(input=>input.value),"");assert.equal(await ui.locator("iframe, input, textarea").count(),0);
-  assert.deepEqual(errors,[]);
-  const member=await f.pageFor(MEMBER,15);const read=member.page.locator("[data-ok-webs]");
-  await read.getByRole("button",{name:"Ver versiones",exact:true}).waitFor();
-  for(const name of ["Administrar Webs","Añadir web","Publicar versión"])assert.equal(await read.getByRole("button",{name,exact:true}).count(),0);
-  const workspaceAdmin=await f.pageFor(MEMBER,20),manager=workspaceAdmin.page.locator("[data-ok-webs]");
-  await manager.getByRole("button",{name:"Añadir web",exact:true}).waitFor();assert.equal(await manager.getByRole("button",{name:"Administrar Webs",exact:true}).count(),0);
+test("Webs permissions, admin conflicts, keys and an expired session", { skip: !browserModule }, async t => {
+  const f = await fixture(t);
+  await f.server.websStore.create({ slug: "demo", name: "Sitio sintético", source: { type: "upload" } }, owner);
+  const { page, errors, access_token, session } = await f.pageFor(), ui = panel(page);
+  await page.getByRole("link", { name: "Permisos y espacio" }).click();
+  const warning = ui.getByLabel("Avisar al superar");
+  await warning.waitFor();
+  const settings = await f.server.websStore.administration(owner);
+  await f.server.websStore.configure({ expected_revision: settings.revision, permissions: settings.permissions, storage_warning_bytes: 1, comment: "Umbral externo sintético" }, owner);
+  await warning.fill("6.5");
+  await ui.getByLabel("Por qué lo cambias").fill("Cambio concurrente desde UI");
+  await button(ui, "Guardar permisos").click();
+  await ui.getByText("Alguien lo ha cambiado antes", { exact: false }).waitFor();
+  assert.equal((await f.server.websStore.administration(owner)).storage_warning_bytes, 1);
+  await warning.fill("6.5");
+  await ui.getByLabel("Por qué lo cambias").fill("Ajuste sintético del aviso");
+  await button(ui, "Guardar permisos").click();
+  await page.getByText("Permisos guardados").waitFor();
+  const after = await f.server.websStore.administration(owner);
+  assert.equal(after.storage_warning_bytes, 6500000000);
+  assert.equal(after.audit[0].comment, "Ajuste sintético del aviso");
+  await page.locator(".ok-row-main").first().click();
+  await more(page, "Clave de publicación");
+  await button(dialog(page), "Generar clave").click();
+  const key = page.locator("[data-webs-secret]");
+  await key.waitFor();
+  const handle = await key.elementHandle();
+  await button(dialog(page), "Ya la he guardado").click();
+  await key.waitFor({ state: "detached" });
+  assert.ok(await handle.evaluate(input => !input.value));
+  await more(page, "Clave de publicación");
+  await dialog(page).locator("select").selectOption("DELETE");
+  await button(dialog(page), "Anular la clave").click();
+  await page.getByText("Clave anulada").waitFor();
+  for (const method of ["POST", "DELETE", "PUT"]) assert.ok(f.writes.some(r => r.method === method && r.path.startsWith("/api/webs/") && r.headers["x-csrf-token"] === session.csrf));
+  await more(page, "Clave de publicación");
+  f.identities.delete(access_token);
+  await button(dialog(page), "Generar clave").click();
+  await page.locator("[data-ok-webs]").waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-webs-secret]").count(), 0);
+  assert.deepEqual(errors, []);
+  const member = await f.pageFor(MEMBER, 15);
+  await member.page.locator(".ok-row-main").first().click();
+  for (const name of ["Nueva web", "Subir versión", "Más acciones", "Aprobar"]) assert.equal(await button(member.page, name).count(), 0);
+  assert.equal(await member.page.getByRole("link", { name: "Permisos y espacio" }).count(), 0);
+  const manager = await f.pageFor(MEMBER, 20);
+  await button(manager.page, "Nueva web").waitFor();
+  assert.equal(await manager.page.getByRole("link", { name: "Permisos y espacio" }).count(), 0);
 });
 
-test("Webs real: claro/oscuro, móvil/escritorio",{skip:!browserModule},async t=>{
-  const f=await fixture(t);await f.server.websStore.create({slug:"demo",name:"Sitio sintético",source:{type:"upload"}},owner);
-  for(const width of [1440,375])for(const theme of ["light","dark"]){
-    const {page,context,errors}=await f.pageFor(OWNER,20,width,theme),ui=page.locator("[data-ok-webs]");
-    await ui.getByRole("button",{name:"Ver versiones",exact:true}).click();await ui.getByRole("button",{name:"Publicar versión",exact:true}).click();
-    await ui.getByLabel("Archivo tar.gz",{exact:true}).waitFor();
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    if(process.env.WEBS_SCREENSHOTS){await mkdir(process.env.WEBS_SCREENSHOTS,{recursive:true});await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,`webs-publicar-${width}-${theme}.png`),fullPage:true});}
-    assert.deepEqual(errors,[]);await context.close();
+test("Webs upload fits light and dark on a phone and a computer", { skip: !browserModule }, async t => {
+  const f = await fixture(t);
+  await f.server.websStore.create({ slug: "demo", name: "Sitio sintético", source: { type: "upload" } }, owner);
+  for (const width of [1440, 390]) for (const theme of ["light", "dark"]) {
+    const { page, context, errors } = await f.pageFor(OWNER, 20, width, theme);
+    await button(page, "Subir versión").click();
+    await dialog(page).getByLabel("Elegir archivo").waitFor({ state: "attached" });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth));
+    if (process.env.WEBS_SCREENSHOTS) await page.screenshot({ path: join(process.env.WEBS_SCREENSHOTS, `webs-publicar-${width}-${theme}.png`) });
+    assert.deepEqual(errors, []);
+    await context.close();
   }
 });

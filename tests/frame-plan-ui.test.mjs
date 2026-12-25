@@ -1,96 +1,132 @@
-// Runs on the pinned browser. Synthetic reads.
+// The Plan of the example agency through its real BFF and the frame written for each person.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { join, extname } from "node:path";
-import test from "node:test";
-import { build } from "../test-support/build.mjs";
-import { tempDir } from "../test-support/tmp.mjs";
+import { after, before, describe, test } from "node:test";
+import { startExample } from "../deploy/example/server.mjs";
+import { BEA } from "../test-support/herramientas.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { account } from "../test-support/work-pages.mjs";
+import { currentMonth, shiftMonth } from "../public/planner-model.js";
 
-const browserModule = process.env.PROFILE_BROWSER_MODULE;
-test("Plan: real-browser switch, deep links, themes and 360px without horizontal scroll", { skip: !browserModule && "needs the pinned browser", timeout: 120_000 }, async (t) => {
-  const { chromium } = await import(browserModule);
-  const dist = await tempDir(t, "plan-browser-");
-  await build(dist);
-  const fixture = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url)));
-  const asked = [], errors = [], mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png" };
-  const server = createServer(async (req, res) => {
-    const url = new URL(req.url, "http://localhost");
-    const json = (body) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
-    if (url.pathname.startsWith("/api/") || url.pathname === "/auth/session") asked.push([req.method, url.pathname]);
-    if (url.pathname === "/auth/session") return json({ user: { id: "1", display_name: "Ana", role: "accounts", is_guest: false, projects: [] }, capabilities: {}, csrf_token: "synthetic", workspace: { slug: "ejemplo" }, frame_default: true });
-    if (url.pathname === "/api/sections/planner") return json(fixture);
-    if (url.pathname === "/api/bff/v1/my-clients") return json({ schema_version: "oiksys.bff-my-clients.v1", clients: fixture.projects.map(({ project }, i) => ({ id: `cl_test${i}`, name: project.name, plane_project_id: project.id })) });
-    try {
-      const path = join(dist, url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
-      const content = await readFile(path);
-      res.writeHead(200, { "content-type": mime[extname(path)] || "application/octet-stream" }).end(content);
-    } catch { res.writeHead(404).end(); }
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const browser = await chromium.launch({ headless: true });
-  t.after(() => browser.close());
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  t.after(() => context.close());
-  await context.addInitScript(() => { localStorage.setItem("ok:theme", "company"); localStorage.setItem("ok:mode", "light"); });
-  const page = await context.newPage(), base = `http://127.0.0.1:${server.address().port}`;
-  page.on("pageerror", (error) => errors.push(error.message));
-  const ready = async () => { await page.locator("[data-ok-plan-board] .ok-card").first().waitFor(); await page.evaluate(() => document.fonts.ready); };
-  const open = async (query) => { await page.goto(base + "/next/planificador/?month=2026-11" + query); await ready(); };
-  const capture = async (name) => {
-    if (process.env.PLAN_CAPTURES === "1") process.stdout.write(`PLAN_PNG ${name} ${(await page.screenshot({ fullPage: true })).toString("base64")}\n`);
-  };
-  await open("");
-  assert.equal(await page.locator("h1").textContent(), "Plan");
-  assert.deepEqual(await page.locator(".ok-plan-chain").first().locator(":scope > li > b").allTextContents(), ["Oferta", "Pieza", "Anuncios", "Resultados"]);
-  assert.ok(await page.getByText("Parada aquí", { exact: true }).count());
-  const desktopSteps = await page.locator(".ok-plan-chain").first().locator(":scope > li").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top));
-  assert.ok(desktopSteps.every((top) => Math.abs(top - desktopSteps[0]) < 1), "four steps in one desktop row");
-  assert.equal(await page.locator(".ok-plan-heading > [data-ok-plan-views].ok-seg").count(), 1);
-  assert.doesNotMatch(await page.locator("[data-ok-plan]").textContent(), /pieza raíz|piezas hijas|lectura/i);
-  await capture("mes-claro-1440.png");
-  await page.evaluate(() => oiksysTheme.set({ mode: "dark" }));
-  await capture("mes-oscuro-1440.png");
-  await page.evaluate(() => oiksysTheme.set({ mode: "light" }));
+const path = "/next/planificador/";
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true, person: BEA }); });
+after(() => demo?.close());
 
-  // The month is already in the address; changing any filter persists it before following a view link.
-  await page.locator("[data-ok-plan-type] button").filter({ hasText: /^VN$/ }).click();
-  await page.locator("[data-ok-plan-views] a").filter({ hasText: "Por área" }).click();
-  await ready();
-  const switched = new URL(page.url());
-  assert.equal(switched.searchParams.get("vista"), "areas");
-  assert.equal(switched.searchParams.get("type"), "vn");
-  assert.equal(switched.searchParams.get("brand"), "Aldora");
-  assert.equal(switched.searchParams.get("month"), "2026-11");
-  await page.locator(".ok-plan-area a").first().click();
-  await ready();
-  const target = new URL(page.url()).hash;
-  assert.match(target, /^#campaign-/);
-  assert.equal(await page.evaluate(() => document.activeElement.id), target.slice(1));
-  assert.equal(await page.locator(target).getAttribute("data-ok-held"), null);
-
-  await open("&vista=areas");
-  assert.deepEqual(await page.locator("[data-ok-plan-board] h2").allTextContents(), ["Cuentas", "Estudio", "Paid Media"]);
-  await capture("areas-claro-1440.png");
-  await open("&vista=personas");
-  assert.equal(await page.locator("[data-ok-plan-people]").isVisible(), true);
-  await capture("personas-sin-lectura-1440.png");
-
-  await page.setViewportSize({ width: 360, height: 800 });
-  for (const theme of ["company", "oiksys"]) for (const mode of ["light", "dark"]) for (const view of ["mes", "areas"]) {
-    await open(view === "areas" ? "&vista=areas" : "");
-    await page.evaluate(({ theme, mode }) => oiksysTheme.set({ theme, mode }), { theme, mode });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${theme}/${mode}/${view}: overflow`);
-    if (view === "mes") {
-      const tops = await page.locator(".ok-plan-chain").first().locator(":scope > li").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top));
-      assert.equal(tops[0], tops[1]); assert.equal(tops[2], tops[3]); assert.ok(tops[2] > tops[0], "two pairs on mobile");
+test("the planner endpoint requires the entry and returns only projects visible to the session", async () => {
+  for (const role of ["accounts", "studio", "admin", "management", "paid", "agile", "administration", "sin", "client"]) {
+    const person = await account(demo.address, role);
+    const allowed = ["accounts", "studio", "admin", "management", "paid"].includes(role);
+    const response = await person.request("/api/sections/planner?month=" + currentMonth());
+    if (!allowed) {
+      assert.ok([403, 404].includes(response.status), role + " " + response.status);
+      continue;
     }
-    assert.equal(await page.locator("[data-ok-plan] [tabindex]").evaluateAll((nodes) => nodes.some((n) => Number(n.getAttribute("tabindex")) > 0)), false);
-    if (theme === "ejemplo" && mode === "light" && view === "mes") await capture("mes-claro-360.png");
+    assert.equal(response.status, 200, role);
+    const { projects, current, previous } = await response.json();
+    const own = (await person.json("/api/bff/v1/my-clients")).clients.map((client) => client.plane_project_id).filter(Boolean);
+    assert.deepEqual(projects.map(({ project }) => project.id).sort(), own.sort());
+    assert.ok([...current, ...previous].every((row) => own.includes(row.project_id)));
+    assert.equal((await person.request("/api/sections/planner?project_id=missing")).status, 404);
   }
-  assert.deepEqual(errors, []);
-  assert.ok(asked.every(([method]) => method === "GET"));
-  assert.ok(asked.filter(([, path]) => path.startsWith("/api/sections/")).every(([, path]) => path === "/api/sections/planner"));
-  t.diagnostic("Empresa Ejemplo and OikSys, light/dark, Mes/Por área: 360px; no horizontal overflow, no page errors or writes.");
 });
+
+for (const { name, launch, context, wide } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-plan-row" }, use));
+
+    open("the delayed campaign opens from the keyboard, has four steps and gives focus back", async ({ page, focused, writes }) => {
+      const first = page.locator(".ok-row-main").first();
+      assert.match(await first.innerText(), /Vídeo de la nueva carta/);
+      assert.equal(await page.locator(".ok-plan-columns").isVisible(), wide);
+      assert.match(await page.locator(".ok-list-area").innerText(), /[Ss]in ciclo|no tiene ciclo/);
+      await first.focus();
+      const key = await focused();
+      await page.keyboard.press("ArrowDown");
+      assert.notEqual(await focused(), key);
+      await page.keyboard.press("k");
+      assert.equal(await focused(), key);
+      await page.keyboard.press("Enter");
+      const panel = page.locator(".ok-panel");
+      await panel.waitFor();
+      assert.equal(await focused(), "ok-panel-title");
+      assert.match(page.url(), /#campaign-/);
+      assert.deepEqual(await panel.locator("ol li b").allTextContents(), ["Oferta", "Textos legales", "Pieza principal", "Publicación"]);
+      assert.match(await panel.innerText(), /Tenía que salir el/);
+      assert.match(await panel.getByText("Abrir en Plane").getAttribute("href"), /\/demo\/browse\//);
+      assert.match(await panel.getByText("Piezas del cliente").getAttribute("href"), /\?proyecto=/);
+      await panel.locator(".ok-panel-kind a").waitFor();
+      assert.match(await panel.locator(".ok-panel-kind a").getAttribute("href"), /\?cliente=cl_/);
+      await panel.locator("summary").click();
+      assert.match(await panel.innerText(), /Aún no existe/);
+      for (const mode of ["dark", "light"]) {
+        await page.evaluate((mode) => oiksysTheme.set({ mode }), mode);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      }
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      assert.equal(await focused(), key);
+      assert.deepEqual(writes, []);
+    });
+
+    open("filters and area queues keep the month and a copied address reopens the chain", async ({ page }) => {
+      await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+      await page.locator("select[name=show]").selectOption("late");
+      await page.locator("select[name=project]").selectOption({ index: 1 });
+      await page.getByText("Aplicar filtros").click();
+      assert.equal(await page.locator(".ok-plan-row").count(), 1);
+      await page.locator("[data-ok-view=studio]").click();
+      assert.match(await page.locator(".ok-group").first().innerText(), /Terminar la pieza/);
+      await page.locator(".ok-row-main").click();
+      const url = new URL(page.url());
+      assert.equal(url.searchParams.get("vista"), "studio");
+      assert.equal(url.searchParams.get("show"), "late");
+      assert.ok(url.searchParams.has("proyecto"));
+      await page.reload();
+      await page.locator(".ok-plan-steps").waitFor();
+      await page.goBack();
+      await page.locator(".ok-panel").waitFor({ state: "detached" });
+      await page.getByText("Quitar filtros").click();
+      await page.locator("[data-ok-view=accounts]").click();
+      assert.match(await page.locator(".ok-list-area").innerText(), /Cerrar los textos legales/);
+      await page.locator("[data-ok-view=paid]").click();
+      assert.match(await page.locator(".ok-list-area").innerText(), /Parar los anuncios/);
+      await page.locator("[data-ok-view=month]").click();
+      await page.locator(".ok-row-main").filter({ hasText: "Reservas de grupo" }).first().click();
+      assert.equal(await page.locator(".ok-sources tbody tr").count(), 2);
+      if (wide) await page.keyboard.press("Escape"); else await page.locator("[data-ok-back]").click();
+      await page.locator(".ok-plan-month button").first().click();
+      await page.locator(".ok-plan-row").first().waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("month"), shiftMonth(currentMonth(), -1));
+      await page.getByText("Este mes", { exact: true }).click();
+      await page.locator(".ok-plan-row").first().waitFor();
+      assert.equal(new URL(page.url()).searchParams.has("month"), false);
+    });
+
+    if (wide) open("a read without the proposed fields never invents them, and a failed refresh replaces all data", async ({ page, origin }) => {
+      await page.route("**/api/sections/planner?*", async (route) => {
+        const value = await (await route.fetch()).json();
+        for (const row of value.current) { delete row.due_date; delete row.assignees; }
+        value.current[0].results = ["EUR", "USD"].map((currency) => ({ currency, leads: null, spend: "3.00", cpl: null }));
+        await route.fulfill({ json: value });
+      });
+      await page.goto(origin + path + "?vista=areas");
+      await page.locator("[data-ok-view=accounts][aria-current]").waitFor();
+      await page.locator("[data-ok-view=month]").click();
+      await page.locator(".ok-row-main").filter({ hasText: "Vídeo de la nueva carta" }).click();
+      assert.equal(await page.locator("[data-ok-plan] .ok-needs").count(), 0);
+      assert.match(await page.locator(".ok-sources").innerText(), /USD · grupo 2/);
+      assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /Sin fecha|Lleva la pieza/);
+      for (const [status, code, text] of [[503, "failed", "Reintentar"], [409, "plane_link_required", "Conectar"], [403, "forbidden", "No tienes acceso"]]) {
+        await page.route("**/api/sections/planner?*", (route) => route.fulfill({ status, json: { error: { code, connect: "/auth/plane/connect" } } }));
+        if (status === 503) await page.getByText("Actualizar", { exact: true }).click();
+        else await page.reload();
+        await page.locator(".ok-none").waitFor();
+        assert.equal(await page.locator(".ok-plan-row, .ok-panel").count(), 0);
+        assert.ok((await page.locator(".ok-none").innerText()).includes(text));
+      }
+    });
+  });
+}

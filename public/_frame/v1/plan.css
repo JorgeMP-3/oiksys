@@ -1,0 +1,87 @@
+/* Plan uses the frame's list and panel. Only a wide list has room for the four steps in columns. */
+.ok-plan-tools, .ok-plan-month, .ok-plan-selected, .ok-plan-risks { display: flex; align-items: center; }
+.ok-plan-tools, .ok-plan-selected { flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
+.ok-plan-month { margin-left: -0.5rem; }
+.ok-plan-month strong { min-width: 8.5rem; text-align: center; font-size: 1rem; font-weight: var(--ok-strong); }
+.ok-plan-filter { margin-left: auto; }
+.ok-plan-selected { padding-block: 0.25rem; justify-content: space-between; font-size: var(--ok-t-small); overflow-wrap: anywhere; }
+.ok-plan-risks, .ok-plan-columns, .ok-plan-step, .ok-plan-prior { display: none; }
+[data-risk="late"] { --risk: var(--ok-bad); }
+[data-risk="tight"] { --risk: var(--ok-warn); }
+.ok-plan-risk { min-height: var(--ok-h); padding: 0 0.75rem; background: none; border: 0; color: var(--risk); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.ok-plan-explain { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.ok-plan-risk:hover { background: var(--ok-surface-2); }
+.ok-plan-link { display: inline-flex; align-items: center; gap: 0.25rem; color: inherit; text-decoration: none; }
+.ok-plan-link:hover, .ok-about .ok-plan-link { text-decoration: underline; text-underline-offset: 0.18em; }
+.ok-plan-link:hover { color: var(--ok-link); }
+.ok-work .ok-plan-link .ok-ic { width: 0.875rem; height: 0.875rem; }
+.is-plan .ok-group { font-size: var(--ok-t-body); overflow-wrap: anywhere; }
+.ok-plan-sub { padding: 0.75rem var(--ok-gutter) 0.375rem; border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-3); font: 500 var(--ok-t-small) / 1.4 var(--ok-font); }
+.ok-row.ok-plan-row { grid-template-columns: minmax(0, 1fr); min-height: 3.5rem; }
+.ok-plan-row .ok-row-main { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; font-size: var(--ok-t-small); }
+.ok-plan-name { min-width: 0; overflow-wrap: anywhere; }
+.ok-plan-name small { display: flex; flex-wrap: wrap; gap: 0 0.5rem; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.4; }
+.ok-plan-name small > span + span::before { content: "·"; margin-right: 0.5rem; }
+.ok-plan-date { text-align: right; color: var(--risk, var(--ok-fg-2)); font-variant-numeric: tabular-nums; }
+.ok-plan-date small { display: block; font-size: var(--ok-t-caption); color: var(--risk, var(--ok-fg-3)); }
+.ok-plan-step { color: var(--ok-fg-3); }
+.ok-plan-step[data-mark="now"] { color: var(--ok-fg); }
+.ok-plan-step[data-mark="stop"], .ok-plan-steps [data-mark="stop"] > div:last-child { color: var(--ok-warn); }
+.ok-plan-step[data-mark="bad"], .ok-plan-steps [data-mark="bad"] > div:last-child { color: var(--ok-bad); }
+.ok-plan-prior { text-align: right; font-variant-numeric: tabular-nums; color: var(--ok-fg-3); }
+@container ok-list (min-width: 36rem) {
+  .ok-plan-risks { display: flex; margin-left: 1rem; }
+}
+@container ok-list (min-width: 60rem) {
+  .ok-plan-columns, .ok-plan-row .ok-row-main {
+    display: grid; align-items: center; gap: 0.875rem;
+    grid-template-columns: minmax(0, 2.3fr) 1.15fr 1fr 1.15fr 1.05fr 6.25rem 6.25rem;
+  }
+  .ok-plan-columns { position: sticky; z-index: 3; top: 0; background: var(--ok-surface); padding: 0.625rem var(--ok-gutter); border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+  .ok-plan-columns span:nth-last-child(-n+2) { text-align: right; }
+  .ok-plan-step, .ok-plan-prior { display: block; }
+  .ok-plan-name .ok-plan-hint { display: none; }
+  .ok-plan-name small:has(.ok-plan-hint:only-child) { display: none; }
+  .ok-plan-row .ok-plan-name b { -webkit-line-clamp: 2; }
+  .ok-row.ok-plan-row { min-height: 3rem; scroll-margin-top: 3rem; }
+}
+
+/* The four steps of the open campaign. The text is still there without the marks. */
+.is-plan .ok-panel > * { min-width: 0; }
+.ok-plan-why { line-height: 1.55; }
+.ok-plan-why strong { margin-right: 0.375rem; color: var(--risk, var(--ok-fg)); font-weight: var(--ok-strong); }
+.ok-plan-why p { color: var(--ok-fg-2); }
+.ok-plan-steps { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ok-line); }
+.ok-plan-steps li { display: grid; align-items: center; grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, 1.15fr); gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid var(--ok-line); overflow-wrap: anywhere; }
+.ok-plan-steps li > div:last-child { text-align: right; }
+.ok-plan-steps b { font-weight: 500; }
+.ok-plan-steps small { display: block; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-plan-mark { display: grid; place-items: center; color: var(--ok-fg-3); }
+.ok-plan-mark:empty::before { content: ""; width: 0.625rem; height: 0.625rem; border-radius: 50%; border: 1.5px solid currentColor; }
+[data-mark="now"] .ok-plan-mark { color: var(--ok-accent); }
+[data-mark="now"] .ok-plan-mark::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+[data-mark="done"] .ok-plan-mark { color: var(--ok-good); }
+[data-mark="bad"] .ok-plan-mark { color: var(--ok-bad); }
+[data-mark="stop"] .ok-plan-mark { color: var(--ok-warn); }
+
+@media (max-width: 44.99rem) {
+  [data-ok-current="plan"] .ok-views { gap: 1rem; }
+  .ok-plan-tools { padding-block: 0.375rem; }
+  .ok-plan-month strong { min-width: 0; font-size: var(--ok-t-body); }
+  .ok-plan-date small { display: none; }
+  .ok-plan-date { max-width: 6rem; }
+  .ok-plan-name small { display: grid; }
+  .ok-plan-name small > span + span::before { display: none; }
+  .ok-plan-row .ok-row-main { align-items: baseline; }
+  .is-plan .ok-panel-kind { flex-wrap: wrap; }
+  .is-plan .ok-sources :is(th, td) { padding-left: 0.5rem; font-size: var(--ok-t-small); }
+}
+@media (max-width: 59.99rem) {
+  .is-plan .ok-plan-link { min-height: 2.75rem; margin-block: -0.5rem; }
+  .ok-plan-row { scroll-margin-block: calc(var(--ok-band) + var(--ok-views-h)) var(--ok-bar-h); }
+}
+@media print {
+  .ok-plan-tools .ok-btn, .ok-plan-risks, .is-plan .ok-list-foot .ok-btn { display: none; }
+  .ok-work .is-plan, .ok-work .is-plan > .ok-list-area { display: block; height: auto; overflow: visible; }
+  .ok-plan-row { break-inside: avoid; }
+}

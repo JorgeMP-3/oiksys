@@ -115,7 +115,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   assert.equal((await (await get("/manifest.webmanifest", admin)).json()).start_url, "./next/");
   const adminPage = await get("/equipo/", admin);
   assert.equal(adminPage.status, 200);
-  assert.match(await adminPage.text(), /data-local/);
+  assert.match(await adminPage.text(), /data-ok-admin/);
   for (const [path, status] of [["/equipo/", 403], ["/webs/", 404], ["/next/webs/", 404]]) {
     const page = await fetch(base + path, { headers: { cookie: employee, accept: "text/html" } });
     assert.equal(page.status, status);
@@ -123,7 +123,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     const html = await page.text();
     assert.match(html, status === 403 ? /No tienes permiso para entrar aquí/ : /Esta página no existe/);
     assert.match(html, status === 403 ? /<main class="ok-outside">[\s\S]*<a class="ok-btn is-primary" href="\/">Volver a Inicio<\/a>/ : /<main class="ok-outside">[\s\S]*<a class="ok-btn is-primary" href="\/">Ir a Inicio<\/a>/);
-    assert.doesNotMatch(html, /data-ok-menu|data-local|\bPlane\b/);
+    assert.doesNotMatch(html, /data-ok-menu|data-ok-admin|\bPlane\b/);
   }
   assert.equal((await get("/api/admin/invitations", admin)).status, 404);
   assert.equal(who.capabilities.invitations, false);
@@ -135,9 +135,9 @@ test("own login checks the directory, owner MFA, current classification and per-
     const page = await get(path, employee), html = await page.text();
     if (path === "/equipo/" && page.status !== 200) { assert.equal(page.status, 403); continue; }
     assert.match(html, /<div class="ok-guest" data-ok-guest data-ok-plane="">/, path);
-    assert.doesNotMatch(html, /data-ok-menu|data-local|Plane/, path);
+    assert.doesNotMatch(html, /data-ok-menu|data-ok-admin|Plane/, path);
   }
-  assert.equal(guestView(guest).kind, "alone");
+  assert.equal(guestView(guest).kind, "pending", "nobody has confirmed them yet");
   // A standalone owner has no legacy team flag. The command and the redemption route must agree.
   assert.equal((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [owner]))[0].is_guest, true);
   const { code } = await issueForInstallation(db, config, owner);

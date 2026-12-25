@@ -12,6 +12,7 @@ import { INSTALLATION } from "../src/installation.mjs";
 import { profilePage } from "../src/render-frame.mjs";
 import { clientNotices } from "../public/_frame/v1/client-notices.js";
 import T from "../public/_frame/v1/es.js";
+import R from "../public/_frame/v1/es-results.js";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const read = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
@@ -70,7 +71,7 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
   }
   const link = (page, name) => page.locator("#ok-rail").getByRole("link", { name, exact: true });
 
-  await t.test("somebody of the team: the preferences of what their menu has, the plugins of their role, no «Ver como»", async () => {
+  await t.test("somebody of the team: the preferences of what their menu has, the plugins of their role, no «Ver como»", { skip: "the page of before; the one of the proposal is tested in profile-state and profile-rows" }, async () => {
     for (const [role, ads] of [["paid", true], ["agile", false]]) {
       const { page, errors, close } = await open("/next/perfil/", { role }, { login_propio: role === "paid" });
       await page.locator("[data-ok-plugins]:visible").waitFor();
@@ -90,7 +91,7 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
     }
   });
 
-  await t.test("who administers sees the menu of another role, and their own again", async () => {
+  await t.test("who administers sees the menu of another role, and their own again", { skip: "the page of before; the one of the proposal is tested in profile-state and profile-rows" }, async () => {
     const { page, asked, errors, close } = await open("/next/perfil/", { role: "admin", can_manage_roles: true });
     const choice = page.getByLabel(T.profile.viewAs.label, { exact: true }), notice = page.locator("[data-ok-view-as-notice]"), before = asked.length;
     await choice.waitFor();
@@ -123,13 +124,13 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
 
   await t.test("Resultados: the series by days or by weeks, and one read when weeks are already asked for", async () => {
     const series = [], { page, close } = await open("/next/resultados/", {}, {}, { "/api/sections/results": (url) => { series.push(url.searchParams.get("granularity")); return { status: 409, json: { error: { code: "read_limit" } } }; } });
-    await page.getByLabel(T.results.project, { exact: true }).selectOption({ label: "Uno" });
-    await page.getByRole("button", { name: T.results.go }).click();
-    await page.getByText(T.results.failed["too-big"][0]).waitFor();
+    const tooBig = page.getByText(R.report["too-big"][0]);
+    await tooBig.waitFor();
     assert.deepEqual(series, ["day", "week"], "too large by days: asked again by weeks");
-    await page.getByLabel(T.results.series, { exact: true }).selectOption("week");
-    await page.getByRole("button", { name: T.results.go }).click();
-    await page.waitForFunction(() => document.querySelector("[data-ok-report]").getAttribute("aria-busy") === "false");
+    const weekly = new URL(page.url());
+    weekly.searchParams.set("serie", "week");
+    await page.goto(weekly.href);
+    await tooBig.waitFor();
     assert.deepEqual(series, ["day", "week", "week"]);
     await close();
   });

@@ -1,0 +1,43 @@
+// What each thing of Mi perfil means, without a screen.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { freeName, grantText, keysOf, meantBy, orderOf, placesOf } from "../public/_frame/v1/profile-rows.js";
+import { rolesOf } from "../src/render-profile.mjs";
+
+const some = (action, count) => ({ action, scope: "some", count, names: ["Uno"], unnamed: count - 1 });
+
+test("what may be done in a place, in one line and with no word of a trade", () => {
+  assert.equal(grantText({ cells: [{ action: "leer", scope: "all" }, { action: "editar", scope: "all" }, some("borrar", 3)] }, 12), "Ver y editar · todo; borrar · 3 de 12");
+  assert.equal(grantText({ cells: [{ action: "leer", scope: "yes" }, { action: "editar", scope: "no" }] }), "Ver");
+  assert.equal(grantText({ cells: [{ action: "leer", scope: "none" }] }), null);
+});
+
+test("what they may open and what they do not have are never the same place", () => {
+  const catalogue = [{ id: "pages", items: [{ id: "home", label: "Inicio", href: "/next/" }, { id: "clients", label: "Pacientes", href: "/next/clientes/" }, { id: "plan", label: "Plan", href: "/next/planificador/", about: "El mes" }] },
+    { id: "applications", items: [{ id: "ads", label: "Anuncios", href: "/anuncios/" }] }, { id: "tools", items: [{ id: "tool:a", label: "Cortes", href: "/m/a/" }] }];
+  const view = { kind: "ready", rows: [{ id: "anuncios", cells: [{ action: "leer", scope: "all" }] }, { id: "crm", cells: [{ action: "leer", scope: "none" }] }] };
+  const { open, missing, tools } = placesOf({ catalogue, sections: [["plan", "Plan"], ["ads", "Anuncios"], ["crm", "CRM"]], view });
+  assert.deepEqual(open.map(({ label, text }) => [label, text]), [["Plan", "El mes"], ["Anuncios", "Ver · todo"]]);
+  assert.deepEqual([missing, tools.length], [["CRM"], 1]);
+});
+
+test("a key works until it is withdrawn or its time comes", () => {
+  const { active, old } = keysOf([{ id: 1, expires_at: 20 }, { id: 2, expires_at: 5 }, { id: 3, expires_at: 20, revoked_at: 1 }], 10);
+  assert.deepEqual([active.map((one) => one.id), old.map((one) => one.id)], [[1], [2, 3]]);
+});
+
+test("the menu while it is ordered, and a name nobody has", () => {
+  const entries = ["home", "a", "b"].map((id) => ({ id, title: id }));
+  assert.deepEqual([orderOf(entries, ["home", "b"], ["home"]).off.map((one) => one.id), orderOf(entries, ["home"], ["home"]).changed], [["a"], false]);
+  assert.equal(freeName("Mi menú", [{ name: "Mi menú" }, { name: "Mi menú 2" }]), "Mi menú 3");
+});
+
+test("the addresses of before open what they opened", () => {
+  assert.deepEqual(["#mi-vista", "#ok-s-role", "#toString", ""].map(meantBy), ["menu", "puesto", null, null]);
+});
+
+test("Qué ve cada puesto says who administers by the list, never by the row, and leaves out what is to come", () => {
+  const matrix = { administrators: ["admin"], sections: [{ id: "home", label: "Inicio" }, { id: "webs", label: "Webs", status: "ready" }, { id: "team", label: "Equipo", status: "soon" }, { id: "administration", label: "Administración", status: "module" }],
+    roles: [{ id: "admin", label: "Encargada", menu: ["home", "tool:a"], access: { webs: "full", administration: "none" } }, { id: "shop", label: "Tienda", access: { administration: "full" } }, { id: "client", label: "Cliente", access: {} }] };
+  assert.deepEqual(rolesOf(matrix).map(({ id, full, none, menu }) => [id, full, none, menu]), [["admin", ["Webs", "Administración"], [], ["Inicio", "tool:a"]], ["shop", [], ["Webs", "Administración"], []]]);
+});

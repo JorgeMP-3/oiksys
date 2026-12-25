@@ -1,8 +1,10 @@
 // What the two invented companies answer about the work of a person: the reads Inicio and Clientes are drawn from, and
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
-// and shared by whoever opens the example, dates are counted from today, and `restart()` leaves it as at the beginning.
+// and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
+import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
+import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -12,7 +14,12 @@ export const PEOPLE = {
   workshop: [["lucia", "Lucía Roble"], ["mateo", "Mateo Lino"]],
 };
 
-// `due` is counted in days from today and `ago` in hours before now, so the examples never look old.
+const video = {
+  title: "Vídeo testimonio de taller · el cliente pide cambiar la música",
+  note: "El cliente ha escrito después de recibir esta versión. Pide una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
+};
+
+// Count deadlines in days and past events in hours from the start of this example.
 const START = {
   agency: (client) => ({
     tasks: [
@@ -21,22 +28,24 @@ const START = {
       { id: "t3", title: "Entregar el carrusel de renting de Lumen", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última lleva los legales." },
       { id: "t4", title: "Preparar el informe del mes", client: client(3), due: 2, who: "olga", text: "Lo pide el cliente antes de la reunión." },
       { id: "t5", title: "Empezar el vídeo de entrega inmediata", client: client(0), due: 12, who: "olga", text: "El guion ya está aprobado." },
+      ...busyTasks(),
     ],
     pieces: [
       { n: 1, name: "Carrusel Brisa Line 239 €", format: "1080 × 1350", client: client(0), author: "marta", ago: 20, preview: { src: "/pieces/brisa-line.webp", width: 1080, height: 1350 }, note: "Primera versión, con la oferta de enero.", state: "review" },
-      { n: 2, name: "Vídeo testimonio de taller", format: "1080 × 1920", client: client(1), author: "marta", ago: 27, preview: { src: "/pieces/taller.webp", width: 1080, height: 1920 }, note: "Dura 18 segundos. Los subtítulos van incrustados.", state: "review" },
+      { n: 2, name: video.title, format: "1080 × 1920", client: client(1), author: "marta", ago: 27, preview: { src: "/pieces/taller.webp", width: 1080, height: 1920 }, note: video.note, state: "review" },
       { n: 3, name: "Banner de renting Lumen", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
       { n: 4, name: "Carrusel Nova de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
       { n: 5, name: "Vídeo de entrega inmediata", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
       { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", due: 9, state: "todo" },
+      ...morePieces(client),
     ],
     conversations: [
       { id: "rcp_1", channel: "whatsapp", title: "«Quiero la oferta del mes»", text: "Hola, buenos días. He visto el anuncio del Brisa y quiero la oferta del mes. ¿Sigue en pie si paso el sábado?", from: "Teléfono acabado en 123", client: null, ago: 2 },
-      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "cliente@ejemplo.invalid", client: client(1), ago: 28 },
+      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "cliente@ejemplo.invalid", client: client(1), ago: 26 },
     ],
     notices: [
       { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
-      { id: "n2", kind: "state", who: "luis", piece: "Vídeo testimonio de taller", value: "En revisión", client: client(1), text: "", ago: 4 },
+      { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. Avisa a Marta antes de dar el visto bueno.", ago: 4 },
       { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
     agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6, link: "/next/resultados/" }],
@@ -59,57 +68,63 @@ const START = {
 const validDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
-const PHASE = { doing: "producing", todo: "briefing" };
-
 // Each company shares its work. A request brings the signed-in person, today's visible clients and allowed sources.
 // Cast the short names in the fixtures to the very same IDs the session and the directory return.
-export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], now = () => new Date(), ids = {} }) {
-  const people = new Map(PEOPLE[company].map(([key, name]) => [ids[key] ?? key, name]));
+export function workDemo({ company, clients, fixtures, me: first, now = () => new Date(), ids = {} }) {
+  const people = new Map((fixtures?.people ?? PEOPLE[company]).map(([key, name]) => [ids[key] ?? key, name]));
+  first ??= people.keys().next().value;
   const person = id => people.has(id) ? { id, display_name: people.get(id) } : null;
   let world, personal;
   function restart() {
-    world = START[company](i => clients[i]?.id ?? null);
+    world = (fixtures?.start ?? START[company])(i => clients[i]?.id ?? null);
     personal = new Map();
     for (const kind of Object.values(world)) for (const item of kind ?? []) {
       item.revision = 1;
       for (const key of ["who", "author"]) if (item[key]) item[key] = ids[item[key]] ?? item[key];
+      if (item.changes) item.changes = { ...item.changes, by: ids[item.changes.by] ?? item.changes.by };
     }
   }
   restart();
-  const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now());
-  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? today()) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
-  const ago = (hours) => new Date(now().getTime() - hours * 3600_000).toISOString();
+  // Sample work stays put. The current day and the end of a snooze still follow the clock.
+  const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+  const start = now().getTime(), firstDay = madrid.format(start);
+  const today = () => madrid.format(now());
+  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
+  const ago = (hours) => new Date(start - hours * 3600_000).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
   const forbidden = () => error(403, "forbidden");
-  const sources = company === "workshop" ? ["todos"] : ["tasks", "pieces", "signals", "notifications", "reception", "agents"];
+  const sources = fixtures?.sources ?? (company === "workshop" ? ["todos"] : ["tasks", "pieces", "signals", "notifications", "reception", "agents"]);
   function answer(method, url, body, context = {}) {
     const { me = first, visible = clients, allowed = sources, approve = true, results = true } = context;
     const directory = new Map(visible.map(c => [c.id, c]));
     const client = id => directory.has(id) ? { id, name: directory.get(id).name } : null;
     const projectOf = id => directory.get(id)?.plane_project_id ?? directory.get(id)?.plane ?? null;
-    const may = source => allowed.includes(source);
+    // An offer and the adverts that go badly are both rows of the signals.
+    const of = source => (["offers", "ads"].includes(source) ? "signals" : source);
+    const may = source => allowed.includes(of(source));
     const canReceive = id => !id || !context.recipientClients || context.recipientClients.has(id);
     if (!personal.has(me)) personal.set(me, { later: new Map(), seen: new Map() });
     const { later, seen } = personal.get(me);
     const read = (source, one) => seen.get(source + ":" + one.id) ?? Boolean(one.read);
     const lists = { tasks: world.tasks, todos: world.todos, pieces: world.pieces, notifications: world.notices,
-      reception: world.conversations, agents: world.agents };
+      reception: world.conversations, agents: world.agents, offers: world.offers };
     const visibleToMe = one => !one.client || directory.has(one.client);
     const mine = (source, one) => visibleToMe(one) && (source !== "tasks" || one.who === me)
+      && (source !== "notifications" || one.who !== me)
       && (source !== "todos" || one.client || one.who === me || one.creator === me);
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
-    const find = (source, id) => rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
+    const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: client(one.client),
       assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign"] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
     const current = (one, value) => Object.entries(approval(one)).every(([key, expected]) => value?.[key] === expected);
-    const path = url.pathname, query = url.searchParams;
+    const path = url.pathname, query = url.searchParams, at = { client, clients: clients.map(c => directory.has(c.id) ? c.id : null), day, ago, link, person, projectOf, approval, id: name => ids[name] ?? name };
     if (path.startsWith("/pieces/")) {
-      const match = rows("pieces").find(one => one.preview?.src === path && one.state === "review");
-      return may("pieces") && match && method === "GET" ? [200, match.preview] : missing();
+      const match = rows("pieces").find(one => one.preview?.src === path && (may("pieces") || (may("signals") && one.state === "approved")));
+      return match && method === "GET" ? [200, match.preview] : missing();
     }
     const route = {
       "/api/sections/plan": "tasks", "/api/sections/studio": "pieces", "/api/sections/paid": "signals",
@@ -141,17 +156,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
           client: client(one.client), assignees: [person(one.who)], href: link("browse", one.id), urgent: false, scope: "own", source: { section: "hoy" },
         })) }];
       if (route === "pieces") {
-        const own = rows("pieces").filter(one => !query.has("project_id") || projectOf(one.client) === query.get("project_id"));
-        const piece = one => ({ work_item: { id: `p${one.n}`, name: one.name, href: link("browse", `p${one.n}`) },
-          project: { id: projectOf(one.client), name: client(one.client)?.name }, client: client(one.client),
-          format: one.format, due_date: day(one.due), assignees: [person(one.author)] });
-        return [200, { schema_version: "nexo-estudio.v1", performance: [], next_cursor: {},
-          pending: own.filter(one => PHASE[one.state]).map(one => ({ ...piece(one), phase: PHASE[one.state], kind: "design" })),
-          to_review: own.filter(one => one.state === "review").map(one => ({
-            ...piece(one), what: "format", note: one.note, author: person(one.author), since: ago(one.ago), preview: one.preview,
-            can: approve && one.author !== me ? ["approve", "changes"] : [],
-            ...(approve ? { approval: approval(one) } : {}), ...(one.author === me ? { blocked: "author" } : {}),
-          })) }];
+        return [200, studioAnswer({ rows: rows("pieces"), query, me, approve, at })];
       }
       if (route === "notifications") {
         const items = rows(route).map(one => ({ id: one.id, created_at: ago(one.ago), read: read(route, one), can: ["seen"],
@@ -163,7 +168,10 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
           unread: { total: unread.length, mentions: unread.filter(item => item.kind === "mention").length }, items }];
       }
       if (route === "reception") {
-        const items = rows(route).filter(one => !one.done && !read(route, one)).map(one => ({
+        const asked = query.get("client");
+        if (asked !== null && !directory.has(asked)) return missing();
+        // Of a client, every conversation; of the person, the ones that still wait for somebody.
+        const items = rows(route).filter(one => asked !== null ? one.client === asked : !one.done && !read(route, one)).map(one => ({
           id: one.id, channel: one.channel, title: one.title, text: one.text, sender_display: one.from, client: client(one.client),
           client_name: client(one.client)?.name ?? null, unassigned: !one.client, last_message_at: ago(one.ago), href: null,
           can: [one.client ? "seen" : "classify"],
@@ -175,14 +183,14 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
           title: one.title, body: one.body, read: read(route, one), created_at: ago(one.ago), link: results ? one.link : null }));
         return [200, { schema_version: "oiksys.agents.v2", unread: notices.filter(one => !one.read).length, notices }];
       }
-      if (route === "signals") return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: [] }, stats: { items: [] }, next_cursor: {},
+      if (route === "signals") return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: readyPieces({ rows: rows("pieces"), query, me, at }) }, stats: { items: [] }, next_cursor: {},
         alerts: { items: world.alerts.filter(visibleToMe).map(one => ({ ad: { name: one.ad }, client: client(one.client), verdict: "vigilar", value: one.value })) },
         offer_alerts: { items: world.offers.filter(visibleToMe).map(one => ({ work_item: { id: one.id, name: one.name },
           client: client(one.client), state: one.state, active_ads: one.ads.length, ads: one.ads.map(name => ({ name })) })) } }];
       return null;
     }
     if (method !== "POST") return null;
-    const other = company === "agency" ? ids.luis : ids.mateo;
+    const other = fixtures ? [...people.keys()].find(id => id !== me) : company === "agency" ? ids.luis : ids.mateo;
     function conflict(one) {
       const owner = one.who ?? one.author;
       const by = one.changedBy ?? (context.conflict ? other : null);
@@ -204,32 +212,36 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         if (!one) return no("not_found", 404);
         if (one.author === me) return no("author_cannot_approve", 403);
         if (one.state !== "review" || !current(one, item)) return no("changed", 409);
-        one.state = "approved";
-        return { execution_id, status: "approved", review_version: one.revision++ };
+        Object.assign(one, { state: "approved", approvedAt: now().toISOString(), approvedBy: me });
+        return { execution_id, status: "approved", review_version: one.revision++, undo_until: undoUntil(one, me) };
       }) }];
     }
     if (route === "todos") {
+      // The same send again, after an answer that was lost: what it had created, and not another one.
+      const again = typeof body?.request_id === "string" && world.todos.find(one => one.request === body.request_id && one.creator === me);
+      if (again) return [200, work({ item: todo(again) })];
       const title = typeof body?.title === "string" && body.title.trim();
       if (!title || title.length > 200 || (body.due != null && !validDay(body.due))
         || (body.assignee_id != null && !people.has(body.assignee_id))) return invalid();
       if (body.client_id != null && !directory.has(body.client_id)) return missing();
       if (!canReceive(body.client_id)) return error(403, "recipient_unavailable");
       const one = { id: randomUUID(), title, creator: me, client: body.client_id ?? null,
-        due: body.due ?? null, who: body.assignee_id ?? null, revision: 1 };
+        due: body.due ?? null, who: body.assignee_id ?? null, revision: 1, request: body.request_id ?? null };
       if (context.conflict) return conflict(one);
       world.todos.push(one);
       return [201, work({ item: todo(one) })];
     }
     const agent = /^\/api\/agentes\/v2\/notices\/([\w-]+)\/read$/.exec(path);
-    const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|classify|changes|later)$/.exec(path);
+    const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|classify|changes|undo|later)$/.exec(path);
     if (!agent && !match) return null;
     const [, source, id, action] = agent ? ["", "agents", agent[1], "read"] : match;
-    if (!sources.includes(source) || !Object.hasOwn(lists, source)) return missing();
+    const signal = action === "later" && of(source) === "signals";
+    if (!sources.includes(of(source)) || !(signal || Object.hasOwn(lists, source) && source !== "offers")) return missing();
     if (!may(source)) return forbidden();
     // Giving a task away removes it from my list. A second tab submitting my very same revision still gets
-    // the conflict, but only while I can see the client and the last change was mine.
+    // the conflict, and with the new one I can take it back, while I can see the client and the last change was mine.
     const moved = () => lists[source].find(item => item.id === id && item.changedBy === me
-      && item.revision === body?.revision + 1 && visibleToMe(item));
+      && [item.revision, item.revision - 1].includes(body?.revision) && visibleToMe(item));
     const one = find(source, id) ?? (action === "assign" && ["tasks", "todos"].includes(source) && moved());
     if (!one) return missing();
     const versioned = ["tasks", "todos"].includes(source) && ["done", "assign"].includes(action);
@@ -249,7 +261,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (versioned) {
         if (!Number.isInteger(body?.revision)) return invalid();
         if (body.revision !== one.revision) return conflict(one);
-        if (action === "done" ? typeof body.done !== "boolean" : !people.has(body.person_id)) return invalid();
+        if (action === "done" ? typeof body.done !== "boolean" : body.person_id !== null && !people.has(body.person_id)) return invalid();
         if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
         if (context.conflict) {
           // A competing edit changes the date. The requested action is never applied.
@@ -261,16 +273,26 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         if (action === "done") one.done = body.done;
         else one.who = body.person_id;
       } else if (source === "reception" && action === "classify") {
-        if (!directory.has(body?.client_id)) return missing();
-        if (one.client || one.done) return conflict(one);
-        one.client = body.client_id;
-        one.done = true;
+        // `null` takes it back, for whoever has just classified it.
+        if (body?.client_id === null) {
+          if (!one.done || one.changedBy !== me) return conflict(one);
+          one.client = null;
+          one.done = false;
+        } else {
+          if (!directory.has(body?.client_id)) return missing();
+          if (one.client || one.done) return conflict(one);
+          one.client = body.client_id;
+          one.done = true;
+        }
       } else if (source === "pieces" && action === "changes") {
         if (!approve || one.author === me) return forbidden();
         if (typeof body?.text !== "string" || !body.text.trim() || body.text.length > 2000) return invalid();
         if (one.state !== "review" || !current(one, body.approval)) return conflict(one);
         one.state = "doing";
-        one.note = body.text;
+        one.changes = { text: body.text, by: me, at: now().toISOString() };
+      } else if (source === "pieces" && action === "undo") {
+        if (one.state !== "approved" || !undoUntil(one, me)) return error(409, "taken");
+        one.state = "review";
       } else return invalid();
       one.revision++;
       one.changedBy = me;

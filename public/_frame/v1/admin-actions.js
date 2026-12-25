@@ -1,0 +1,96 @@
+// OikSys frame v1 · everything Administración can change: where each thing is asked for, what is sent, how it is taken
+// back and why it was not done. One list for the panel, the menus and the questions. No DOM and no text
+// (tests/admin-state.test.mjs). A request is sent once: when nobody knows whether it was saved, the person checks.
+import { changed, isUuid, permitBack, permitChange, settingChanges, thingOf, union, valueOf } from "./admin-model.js";
+import { problemOf } from "./work-actions.js";
+
+export const URLS = { roles: "/api/admin/roles", permits: "/api/admin/permisos", access: "/api/admin/access", config: "/api/admin/config", clients: "/api/admin/client-registry", matrix: "/roles.json", accounts: "/api/admin/identities",
+  factor: "/api/admin/mfa", invites: "/api/admin/invitations", membership: "/api/admin/membership", guests: "/api/admin/clients", whatsapp: "/api/admin/whatsapp-binding", adopted: "/api/admin/adopted-enrollments", departures: "/api/equipo/v1/bajas",
+  plane: "/api/equipo/v1/personas", record: "/api/admin/audit", tokens: "/api/admin/personal-tokens", jev: "/api/admin/jev" };
+const order = (orden, more) => [URLS.accounts, { orden, ...more }], invite = (what) => ({ person }) => [`${URLS.invites}/${encodeURIComponent(person.invite.id)}/${what}`, {}];
+const good = (answer) => answer?.status >= 200 && answer?.status < 300;
+const wrong = (code) => ({ status: 400, body: { error: { code } } });
+
+/** What a permission would be after this form. Giving adds to what there is: it never leaves somebody with less. */
+export function permitValues(permits, { target, thing: id, actions, scope, clients, give }) {
+  const thing = thingOf(permits, id), chosen = scope === "all" ? "*" : scope === "none" ? [] : clients;
+  return thing ? actions.map((action) => ({ thing, action, value: give ? union(valueOf(permits, target, thing, action).value, chosen) : chosen })) : [];
+}
+
+/** What stops being possible in Plane is asked in three steps, so an answer that is lost can be checked afterwards. */
+async function leave(send, { person, me, local }) {
+  const off = () => send(...order("desactivar", { user_id: person.id }));
+  if (local) return off();
+  const ready = await send(URLS.departures, { user_id: person.id });
+  if (!good(ready)) return ready;
+  if (ready.body?.baja?.estado !== "preparada" || ready.body.baja.actor !== me.id) return wrong("departure");
+  const done = await off();
+  if (!good(done) || typeof done.body?.resultado !== "boolean") return done;
+  const sent = await send(`${URLS.departures}/${ready.body.baja.id}/confirmar`, {}).catch(() => null);
+  return { ...done, note: good(sent) && sent.body?.baja?.estado === "hecha" ? null : "departure" };
+}
+async function comeBack(send, { person }) {
+  const open = person.departures.find((row) => person.blocked && ["preparada", "enviando", "desconocida", "no_aplicada", "rechazada"].includes(row.estado));
+  if (open) {
+    const stopped = await send(`${URLS.departures}/${open.id}/cancelar`, {});
+    if (!good(stopped) || !["cancelada", "hecha"].includes(stopped.body?.baja?.estado)) return good(stopped) ? wrong("departure") : stopped;
+  }
+  return send(...order("activar", { user_id: person.id }));
+}
+/** One order for each person of the plan, and it stops at the first that does not come out. */
+async function adopt(send, { links, back }) {
+  const results = [];
+  for (const link of links) {
+    const answer = await send(...order(back ? "deshacer-adopcion" : "adoptar", link)).catch(() => null), result = answer?.body?.resultado, ok = answer?.status === 200 && (back ? result === true : typeof result?.adopted === "boolean");
+    results.push({ link, ok, status: answer?.status ?? 0, code: answer?.body?.error?.code ?? null, again: ok && !back && result.adopted === false });
+    if (!ok) break;
+  }
+  return { status: 200, body: {}, results };
+}
+
+/**
+ * Each action. `ask`: [url, body, method], or `run` when it takes more than one request. `missing`: the field that is
+ * not filled in. `undo`: the action that takes it back, read before it is done, as [id, input].
+ */
+export const ACTIONS = {
+  invite: { ask: ({ name, email, role }) => [URLS.invites, { nombre: name.trim(), correo: email.trim().toLowerCase(), role }],
+    missing: ({ name, email, role }) => (!name?.trim() ? "name" : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email?.trim() ?? "") ? "email" : !role ? "role" : null) },
+  resend: { ask: invite("resend") }, retry: { ask: invite("retry") }, cancelInvite: { ask: invite("cancel") },
+  role: { ask: ({ person, role }) => [URLS.roles, { user_id: person.id, role }, "PUT"], missing: ({ person, role }) => (!role ? "role" : role === person.role ? "same" : null), undo: ({ person }) => (person.role ? ["role", { person: { ...person, role: null }, role: person.role }] : null) },
+  permit: {
+    ask: (form, { permits }) => [URLS.permits, { version: permits.version, changes: form.changes ?? permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ thing, action, value }) => permitChange(permits, form.target, thing, action, value)) }, "PUT"],
+    missing: (form, { permits }) => (form.changes ? null : !thingOf(permits, form.thing) ? "thing" : !form.actions.length ? "action" : form.scope === "some" && !form.clients.length ? "clients" : !permitValues(permits, form).some(({ thing, action, value }) => changed(permits, form.target, thing, action, value)) ? "same" : null),
+    undo: (form, { permits }) => { const own = thingOf(permits, form.thing), actions = form.changes ? form.actions : permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ action }) => action); return ["permit", { target: form.target, changes: actions.map((action) => permitBack(permits, form.target, own, action)) }]; } },
+  level: { ask: ({ role, section, level }, { access }) => [URLS.access, { version: access.version, changes: [{ role, section, level }] }, "PUT"], missing: ({ level, before }) => (level === before ? "same" : null), undo: ({ role, section, before }) => ["level", { role, section, level: before, before: null }] },
+  config: { ask: ({ values }, { config }) => [URLS.config, { version: config.version, values }, "PUT"], undo: ({ values }, { config }) => ["config", { values: Object.fromEntries(Object.keys(values).map((key) => [key, config.settings.find((one) => one.key === key).value])) }] },
+  factor: { ask: ({ person, required }) => [URLS.factor, { user_id: person.id, required }, "PUT"], undo: ({ person, required }) => ["factor", { person, required: !required }] },
+  type: { ask: ({ person, type }) => [URLS.membership, { user_id: person.id, member_type: type }, "PUT"], missing: ({ person, type }) => (!type ? "type" : type === person.type ? "same" : null) },
+  off: { run: leave }, on: { run: comeBack },
+  departure: { ask: ({ row, me }) => [`${URLS.departures}/${row.id}/${{ reactivada: "recuperada", verificar_bff: "comprobar" }[row.estado] ?? (row.estado === "preparada" && row.actor === me.id ? "confirmar" : "reintentar")}`, {}] },
+  link: { ask: ({ person, subject, issuer }) => order("enlazar", { issuer, subject: subject.trim().toLowerCase(), plane_user_id: person.id, nombre: person.name }), missing: ({ subject }) => (isUuid(subject?.trim().toLowerCase()) ? null : "subject") },
+  unlink: { ask: ({ person }) => order("retirar", { issuer: person.link.issuer, subject: person.link.subject, user_id: person.id, generation: person.link.generation }) },
+  whatsapp: { ask: ({ person, number }) => [URLS.whatsapp, { action: "enroll", person_id: person.id, sender: number.replaceAll(/[\s-]/g, "") }], missing: ({ number }) => (/^\+[1-9][0-9]{7,14}$/.test(number?.replaceAll(/[\s-]/g, "") ?? "") ? null : "number") },
+  whatsappOk: { ask: ({ person }) => [URLS.whatsapp, { action: "confirm", person_id: person.id, binding_id: person.whatsapp.binding_id, version: person.whatsapp.version }] },
+  whatsappOff: { ask: ({ person }) => [URLS.whatsapp, { action: "revoke", person_id: person.id }] },
+  adopted: { ask: ({ person, request }) => [`${URLS.adopted}/${encodeURIComponent(person.id)}/resend`, { request_id: request }] },
+  token: { ask: ({ token }) => [`${URLS.tokens}/${token.id}`, {}, "DELETE"] },
+  adopt: { run: adopt },
+};
+
+// An order that is accepted and changes nothing says so: the person had already changed.
+const useless = (id, body) => ["off", "on", "unlink"].includes(id) && body?.resultado === false;
+const CODES = { own_permissions: "own", own_role: "own", mfa_required: "secondFactor", email_taken: "taken", iam_unavailable: "login", identity_taken: "linked", user_has_identity: "linked", plane_user_taken: "linked", user_conflict: "linked", preexisting: "linked", departure: "departure" };
+/** Why it was not done. `body.error` is a code or an object with one: the routes write it in both ways. */
+export function whyNot(status, body) {
+  const code = typeof body?.error === "string" ? body.error : body?.error?.code;
+  if (CODES[code]) return { kind: CODES[code] };
+  return status === 400 ? { kind: "invalid", field: { nombre: "name", correo: "email", role: "role" }[body?.error?.field] ?? null } : problemOf(status, { error: { code } });
+}
+/** @returns {Promise<{ ok: true, body: any, note?: string | null, results?: object[] } | { ok: false, problem: { kind: string } }>} */
+export async function perform(send, id, input, state) {
+  const { ask, run } = ACTIONS[id];
+  let answer;
+  try { answer = await (run ? run(send, input) : send(...ask(input, state))); } catch { return { ok: false, problem: { kind: "unknown" } }; }
+  if (!good(answer)) return { ok: false, problem: whyNot(answer?.status, answer?.body) };
+  return useless(id, answer.body) ? { ok: false, problem: { kind: "already" } } : { ok: true, body: answer.body, note: answer.note ?? null, results: answer.results };
+}

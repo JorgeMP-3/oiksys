@@ -10,6 +10,8 @@ export default { home: "/next/", plan: "/next/planificador/", results: "/next/re
   clients: "/next/clientes/",
   // Everything the person may open, by groups.
   all: "/next/todo/",
+  // What a company makes its own: only who administers.
+  company: "/next/empresa/",
   // Bandeja (#1237): what is waiting for the person, from the sources Inicio reads. With ?ver=todo, by section.
   tray: "/next/bandeja/",
   // The gallery of the team tools the person may use, and how to make one (#1240). The frame's own, like Clientes.

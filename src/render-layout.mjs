@@ -38,7 +38,7 @@ const search = () => `<div class="ok-search-box" data-ok-search>
 <button class="ok-btn is-quiet is-icon ok-search-open" type="button" aria-expanded="false" data-ok-search-open>${glyph("search")}<span class="ok-sr">${esc(s.open)}</span></button>
 <div class="ok-search">
 ${glyph("search")}
-<input class="ok-search-input" type="text" role="combobox" aria-label="${esc(s.hint)}" placeholder="${esc(s.hint)}" aria-expanded="false" aria-controls="ok-search-list" aria-autocomplete="list" aria-keyshortcuts="Control+K Meta+K /" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" enterkeyhint="search" data-ok-search-input>
+<input class="ok-search-input" type="text" role="combobox" aria-label="${esc(s.hint)}" placeholder="${esc(t.search)}" aria-expanded="false" aria-controls="ok-search-list" aria-autocomplete="list" aria-keyshortcuts="Control+K Meta+K /" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" enterkeyhint="search" data-ok-search-input>
 <kbd aria-hidden="true" data-ok-search-keys>Ctrl K</kbd>
 <button class="ok-btn is-quiet is-icon is-sm ok-search-close" type="button" data-ok-search-close>${glyph("close")}<span class="ok-sr">${esc(s.close)}</span></button>
 </div>
@@ -75,7 +75,7 @@ ${person("top")}
 <header class="ok-band">
 <a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${heading}</span></a>
 ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${heading}</h1>` : `<p class="ok-band-title" aria-hidden="true">${heading}</p>`}<span class="ok-band-count" data-ok-count></span>
-<div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph("plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
+<div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph(action.icon ?? "plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
 </header>`;
   const bar = `<nav class="ok-bar" aria-label="${esc(t.tabs)}"><!--ok:tabs--></nav>`;
   return { rail, top, bar };
@@ -86,7 +86,7 @@ ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${heading}</h1>` : `<p class=
  * @param {string} o.current  the entry of the menu it belongs to
  * @param {string} o.title  the name of the page: the only text of its band
  * @param {{ id: string, label: string, href: string }[]} [o.views]  the second band, only where there are views
- * @param {{ id: string, label: string }} [o.action]  the main action; hidden until the page says this person has it
+ * @param {{ id: string, label: string, icon?: string }} [o.action]  the main action; hidden until the page says this person has it
  * @param {boolean} [o.fresh]  false on a page that has not changed yet: the band says so
  * @param {string} o.main  the content, already escaped; of a page that has not changed, its whole <main>
  */

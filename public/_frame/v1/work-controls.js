@@ -14,9 +14,9 @@ export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-h
 /** A label, underlined with dots when what it does needs something that does not exist yet. */
 export const label = (needs, text) => (needs ? html`<span class="ok-needs">${text}</span>` : text);
 
-/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, needs?: string | null, type?: string, disabled?: boolean, popup?: string }} o  `only`: the icon alone, with the label for who cannot see it */
-export const button = ({ label: name, click, variant, icon: sign, only = false, needs = null, type = "button", disabled = false, popup }) => html`<button
-  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${only ? name : nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
+/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, needs?: string | null, type?: string, disabled?: boolean, popup?: string, about?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row */
+export const button = ({ label: name, click, variant, icon: sign, only = false, needs = null, type = "button", disabled = false, popup, about }) => html`<button
+  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${about ? `${name}: ${about}` : only ? name : nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
   @click=${click}>${sign ? icon(sign) : nothing}${only ? nothing : label(needs, name)}</button>`;
 export const linkButton = ({ label: name, href, out = false, variant }) => html`<a class="ok-btn ${variant ? "is-" + variant : ""}" href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${name}</a>`;
 
@@ -28,6 +28,24 @@ export function walk(event) {
   if (!step || !own || event.altKey || event.ctrlKey || event.metaKey) return;
   const links = [...event.currentTarget.querySelectorAll(".ok-row-main")], next = links[links.indexOf(own) + step];
   if (next) { event.preventDefault(); next.focus(); }
+}
+/** The first arrow, before anything has the focus, enters the list. */
+export const enter = (place) => document.addEventListener("keydown", (event) => {
+  if (!["ArrowDown", "j"].includes(event.key) || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]") || !(document.activeElement === document.body || document.activeElement?.matches(".ok-band-title"))) return;
+  const first = place.querySelector(".ok-list-area .ok-row-main");
+  if (first) { event.preventDefault(); first.focus(); }
+});
+const SETTLE = 500;
+/**
+ * When a row leaves, the next one comes up under the finger: for half a second, a press there does nothing, so the second
+ * of two quick ones does not reach a row that nobody chose.
+ * @param {Element} place
+ * @returns {() => void}  to be called when a row leaves
+ */
+export function settling(place) {
+  let until = 0;
+  place.addEventListener("click", (event) => { if (event.timeStamp < until && event.detail && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } }, { capture: true });
+  return () => { until = performance.now() + SETTLE; };
 }
 /** To a row by its key, or to the title of the page when it is no longer there. */
 export function focusRow(key) {
@@ -59,6 +77,44 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   box.showModal();
   return { draw, close };
 }
+/** A line opening a detail panel. A real destination keeps the browser's link behavior. */
+export function detailRow({ key, sign, title, href, open, toggle, context, when, does = nothing, busy = false, late = false }) {
+  const follow = (event) => { if (toggle && plain(event)) { event.preventDefault(); toggle(); } };
+  return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
+    <span class="ok-row-source">${icon(sign)}</span>
+    <a class="ok-row-main" href=${href} aria-current=${open ? "true" : nothing} @click=${follow}>
+      <b>${title}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
+    </a>
+    ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
+    <span class="ok-row-do">${does}</span>
+  </li>`;
+}
+
+/** Keep Escape available to the control being edited or played. */
+export function detailPanel({ section, kind, sign, title, actions = nothing, body, close }) {
+  const id = "ok-" + section + "-title";
+  function escape(event) {
+    if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea, video")) close();
+  }
+  return html`<article class="ok-panel is-${section}" ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
+    <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
+    <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>
+    ${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}
+    ${body}
+  </article>`;
+}
+
+/** The cross of an open item, where there is room for it: on a phone the band has the way back. */
+export const closeButton = (click) => html`<span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click })}</span>`;
+/** What is known of an open item, one line each: [name, value, late?]. What is not known has no line. */
+export function facts(items) {
+  const known = items.filter(([, value]) => value);
+  return known.length ? html`<dl class="ok-about">${known.map(([name, value, late]) => html`<div><dt>${name}</dt><dd ?data-late=${late}>${value}</dd></div>`)}</dl>` : nothing;
+}
+/** Something said beside what it is about, and why when it is pressed. */
+export const because = (needs, name, why) => html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${why}</p></details>`;
+/** What somebody had written for something that is no longer theirs: to be copied, with one press that chooses it all. */
+export const kept = (text) => (text ? html`<span class="ok-kept">${T.written}<q>${text}</q></span>` : nothing);
 export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");
@@ -78,7 +134,7 @@ document.addEventListener("basecoat:popover", ({ detail: { source } }) => {
   queueMicrotask(() => {
     const from = opener.getBoundingClientRect(), { height, width } = list.getBoundingClientRect();
     list.style.top = `${from.bottom + height + 8 > innerHeight ? Math.max(8, from.top - height - 4) : from.bottom + 4}px`;
-    list.style.left = `${Math.min(innerWidth - width - 8, Math.max(8, from.right - width))}px`;
+    list.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, from.left))}px`;
   });
 });
 document.addEventListener("scroll", (event) => { for (const root of document.querySelectorAll(".dropdown-menu:has(> [aria-expanded='true'])")) if (!root.contains(event.target)) root.close(false); }, { capture: true, passive: true });
@@ -105,7 +161,7 @@ export const problemLine = (text, way = nothing, id = nothing) => html`<p class=
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */
 export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
-  <p><b>${name}</b><span>${done.title}</span></p>
+  <p><b>${name}</b>${done.title ? html`<span>${done.title}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${done.needs ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}

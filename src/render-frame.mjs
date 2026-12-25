@@ -375,7 +375,7 @@ function whoSeesWhat(matrix, { plane = true } = {}) {
   };
   return `<section class="ok-section" aria-labelledby="ok-s-who" data-ok-who-sees>
 <h2 class="ok-h2" id="ok-s-who">${esc(w.title)}</h2>
-<p class="ok-meta">${esc(w.text)}${plane ? ` ${esc(w.plane)}` : ""}</p>
+<p class="ok-meta">${plane ? `${esc(w.text)} ${esc(w.plane)}` : esc(w.local)}</p>
 <details class="ok-more"><summary>${esc(w.open)}</summary>
 <div class="ok-card"><div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-who"><table class="ok-table is-rows" role="table" aria-labelledby="ok-s-who">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">${esc(w.role)}</th>${sections.map((section) => `<th scope="col" role="columnheader">${esc(sectionName(matrix, section))}</th>`).join("")}</tr></thead>
@@ -602,6 +602,8 @@ export function toolsPage({ site, lockup }) {
 <section class="ok-section" aria-labelledby="ok-g-make" data-ok-gallery-make hidden>
 <h2 class="ok-h2" id="ok-g-make">${esc(t.make.title)} <span class="ok-meta">${esc(t.make.note)}</span></h2>
 <div class="ok-card ok-app-card">
+<p>${esc(t.make.askText)} <a class="ok-link" href="${PAGES.guias}#pedir">${esc(t.make.ask)}</a></p>
+<h3 class="ok-label">${esc(t.make.own)}</h3>
 <p>${esc(t.make.lede)}</p>
 <ol class="ok-prose">
 ${t.make.steps.map(([title, text]) => `<li><strong>${esc(title)}.</strong> ${esc(text)}</li>`).join("\n")}
@@ -610,19 +612,6 @@ ${kit ? `<div class="ok-app-actions"><a class="ok-btn is-sm" href="${esc(kit)}" 
 </div>
 </section>
 </div>` });
-}
-
-/**
- * Webs inside the frame: the page only brings the place; /webs.js fills it (list, versions, preview,
- * decisions, publish key and administration), through /_frame/v1/webs.js.
- * @param {{ site: object, lockup: string }} o
- */
-export function websPage({ site, lockup }) {
-  const t = T.webs;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "webs", script: "/_frame/v1/webs.js", styles: ["/_frame/v1/webs.css"], main: `<header class="ok-ph">
-<div class="ok-ph-main"><p class="ok-label">${esc(T.frame.groups.studio)}</p><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
-</header>
-<div class="ok-webs" data-ok-webs aria-busy="true"></div>` });
 }
 
 // The pages of a department: section of the BFF → its lists, in order.

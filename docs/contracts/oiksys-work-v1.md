@@ -1,6 +1,6 @@
 # What the application receives: `oiksys-work.v1`
 
-> **State: proposed.** It is what the pages of the [proposal](../interface-plan.md#5-the-proposal) read and write. The two
+> **State: proposed.** It is what the pages of the [proposal](../interface-plan.md#5-the-proposal) read and write. The three
 > example companies answer it. A real installation answers what already exists, and nothing else is offered to anybody.
 
 The pages of the application (the frame, Inicio, Clientes and Todo) decide nothing about permissions. The server says who
@@ -28,7 +28,7 @@ writeFrame(html, { person, menu, foot, search, data })
 
 | Field | What it is |
 |---|---|
-| `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
+| `person` | `{ name, role, roleId }`: the visible name, the label of the role or `""`, and its ID or `null` |
 | `menu` | The entries of this person **in their order**, already filtered. The page shows the first six, and the first four on the phone. The rest is in Todo |
 | `foot` | `all` (Todo), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
 | `search` | Whether the installation has the search box |
@@ -44,7 +44,7 @@ the order is applied: the active view of the person if the session offers views,
 `roles.json`. An order never adds an entry. Without a role, the order is that of the installation's file. A guest, or an
 account nobody has classified, does not get this page.
 
-An installed role may specify `menu` as a list of distinct section IDs, `clients` and `tool:<name>`. It includes
+An installed role may specify `menu` as a list of distinct section IDs, configured application IDs, `clients` and `tool:<name>`. It includes
 `home` and excludes future sections and the fixed foot. A bad name or unknown section stops startup. A valid tool
 name is resolved when the person opens the page, because publishing and retiring tools do not require a rebuild.
 Personal views refer to tools by stable ID. A reused tool name cannot revive a previous tool's place in a saved view.
@@ -86,6 +86,26 @@ The optional reads (tools, active view) have a time limit of 1 second between th
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
+### Installed applications
+
+A [manifest](oiksys-modulo-v1.md#installation-applications) with a page and a current per-client
+`leer` grant can contribute two optional reads. Each is independent. A missing grant, failed discovery
+or a missing endpoint leaves it out. Use the same portal origin and check each action and client again
+inside the application. No HTML or arbitrary link is accepted from a row.
+
+- `interfaz.inicio` becomes `home` on the application entry in the catalogue. When Inicio is available,
+  `sources` includes `app:<nombre>`. A GET to that address returns
+  `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
+  Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
+  `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
+- `interfaz.cliente` becomes `endpoint` on a block with ID `app:<nombre>`. A GET with `?client=<cl_…>`
+  returns `{schema_version: "oiksys-work.v1", client_id, items: [{label, text}]}`. Both fields are plain
+  strings. A mismatched client is an error. Empty items, 403 or 404 omit the block. The link opens
+  `ruta` with the same query. A directory-only entry may also have an independent grant from the
+  installation's module. The directory itself grants no access to the block.
+
+The [clinic](../../deploy/clinic/README.md) exercises both reads. Menu order never grants access.
+
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
 
@@ -105,12 +125,21 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 |---|---|---|---|
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`), the items of `hoy` | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
-| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Nothing |
+| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
-| `reception` | `GET /api/reception/v1/summary` | With its application | `text`. The older ones are asked for with `?cursor=` and its `next_cursor` |
+| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
 | `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
+
+**What Piezas adds to a piece** (new, answered only by the example; without each field the page does not mention it):
+
+- `version: { n, at, by }`: which version is the one read. `approval` still carries what the server compares.
+- `news: [{ kind: "message" | "change", by | from, text, at }]`: what has arrived after that version, or after the approval in
+  `ready_to_publish`: a message of the client, a change that somebody made in what was asked for.
+- `changes: { text, by, at }` in `pending`: what was asked to change. `preview` in the three lists.
+- `undo_until`, in each result of an approval and in `ready_to_publish` (with `execution_id` and `approved_by`): until when this
+  person can take it back. A server that cannot know whether the piece has already gone out does not send it.
 
 `preview.src` is an address **of the portal** (the CSP admits no other), that asks for the permission again.
 
@@ -136,7 +165,9 @@ The day is that of the installation's time zone. A row comes back alone on that 
 `client_ids` contains only the active clients that both people can see in `my-clients`. For a task or to-do
 with a client, «Asignar» and «Nuevo pendiente» offer only people whose list includes that client. A missing
 or malformed list qualifies for no client. Without a client, everyone in the response may receive it.
-Changing client clears an ineligible choice and leaves the work unassigned until someone is selected.
+If the client changes and the person already chosen cannot see it, they stay chosen, the page says so and does not send it:
+a to-do that ends with nobody is never saved without the person knowing. While the list has not been read, only the
+person themselves is offered.
 The server checks the recipient again when the person saves.
 
 ## 3. What a button asks for
@@ -147,17 +178,22 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | Button | Address | Body | Level today |
 |---|---|---|---|
 | «Hecho» | `/api/work/v1/<tasks or todos>/<id>/done` | `{ revision, done }`. `done: false` takes it back | New |
-| «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }` | New |
+| «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody. Whoever gave it may take it back with the new version | New |
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
-| «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }` | New |
+| «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |
+| «Deshacer», after an approval | `/api/work/v1/pieces/<execution id>/undo` | `{}`. 200 when it waits for review again; 409 `taken` when the time has gone by, somebody has picked it up or it was approved by another person | New |
 | «Aprobar» | `/api/sections/studio/format-approvals` | The one of today, with one item | Today |
-| «Nuevo pendiente» | `/api/work/v1/todos` | `{ title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty | New |
+| «Nuevo pendiente» | `/api/work/v1/todos` | `{ request_id, title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty | New |
 
 It went well: `200` and `{ "schema_version": "oiksys-work.v1", "id", "revision" }`, with the new version. Creating gives `201` and
 `{ "item": … }`, the same shape as in the list.
+
+**`request_id` says that two sends are the same one.** It is a UUID the page makes, and it does not change while the same to-do is
+tried again after a lost answer, also after a refresh. A server that has already saved it answers `200` with the item it created,
+and never a second one. Without `request_id` each send is another to-do.
 
 It did not. The permission is checked **again** on each request, whatever `can` said:
 
@@ -166,7 +202,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | `401` | | The session has ended |
 | `403` | `{ "error": { "code": "forbidden" } }` | «Ya no tienes permiso para esto». What was written stays, to be copied |
 | `403` | `{ "error": { "code": "recipient_unavailable" } }` | «Esa persona no puede recibir tareas de este cliente. Elige a otra.» |
-| `404` | `not_found` | It is no longer there. Also what the person may not know that exists |
+| `404` | `not_found` | It is read again. If it is no longer in the list, «Esto ya no está pendiente». Also what the person may not know that exists |
 | `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien» |
 | `422` | `invalid_request` | It was not saved |
 | `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |
@@ -180,14 +216,15 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` | Yes |
 | The figures and each block | The reads of today: Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` | Yes |
 | The to-dos of a client | `GET /api/work/v1/todos?client=<id>` | New |
+| The conversations of a client, only with Recepción installed | `GET /api/reception/v1/summary?client=<id>` | New |
 
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
 changed it, so the page says «Alguien».
 
-## 5. What the two example companies answer
+## 5. What the example companies answer
 
-`deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of both companies, the actions
+`deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of the examples, the actions
 above with their errors, and `restart()`, that leaves everything as at the beginning. An example server only has to call it before its own routes.
 
 | | Agency | Workshop |
@@ -196,6 +233,10 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 | `can` | By role: `approve` for who approves, `clients` for who administers, `later` for all | `todos`, `later`; `clients` for the manager |
 | `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
+
+The clinic supplies the same demo adapter with its own staff, to-dos and messages in `deploy/clinic/day.mjs`.
+Only management and reception see messages. All four roles get to-dos and the installed application's
+contributions within their individual scopes. The directory grants, clinical notes and visit grants are independent.
 
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
 - **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.

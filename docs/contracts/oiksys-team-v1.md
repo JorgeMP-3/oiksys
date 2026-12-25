@@ -2,7 +2,7 @@
 
 What Administración asks to match the people of OikSys with those of Plane, to remove somebody from both and to show
 its log. Sections 1 and 2 are answered by the service of the module Equipo, which exists only in an installation with
-Plane and **is not in this repository**: here are the pages that use it (`modulos/equipo/web/`), and they rely on this.
+Plane and **is not in this repository**: here are the pages that use it (`public/_frame/v1/admin*.js`), and they rely on this.
 Without Plane, Administración works with the portal alone.
 
 ## Who answers and how

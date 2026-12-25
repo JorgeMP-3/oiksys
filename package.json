@@ -20,11 +20,11 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
-    "basecoat-css": "1.4.5",
-    "lit-html": "3.3.1",
     "playwright-core": "1.62.1"
   },
   "dependencies": {
+    "basecoat-css": "1.4.5",
+    "lit-html": "3.3.1",
     "parse5": "7.3.0",
     "postgres": "3.4.9"
   }

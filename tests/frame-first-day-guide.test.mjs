@@ -43,8 +43,8 @@ test("the guide needs a session and is the first of the written ones in Guías",
   assert.deepEqual([...html.matchAll(/\{[a-zA-Z]+\}/g)].map((m) => m[0]), ["{who}"]);
 
   const guides = await (await on.pedir("/next/guias/", cookie)).text();
-  const written = [...guides.slice(guides.indexOf('id="escritas"')).matchAll(/<a class="ok-item-title" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(written[0], [FIRST_DAY_GUIDE, "Tu primer día"]);
+  const { guides: written } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+  assert.deepEqual(written.filter((one) => one.group === "first").map((one) => [one.href, one.title])[0], [FIRST_DAY_GUIDE, "Tu primer día"]);
 });
 
 test("the parts of the first day, in their order, with the names of the menu and of the pages", () => {

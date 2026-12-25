@@ -1,10 +1,11 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
-import { INSTALLATION, SERVICES, SITE } from "./installation.mjs";
+import { INSTALLATION, SITE } from "./installation.mjs";
 import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
-import { HELP, sectionName } from "../public/_frame/v1/menu-model.js";
+import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import H from "../public/_frame/v1/es-help.js";
 import about from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
@@ -26,11 +27,13 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const entry = (id, label, href, icon = id, description, out = false) => ({
     id, label, href, icon, out, about: about[id] ?? description ?? "",
   });
-  const full = SERVICES.plane && SERVICES.correo && SERVICES.vault;
+  // Piezas and Resultados both show part of Paid Media. A place in the menu does not grant their other reads.
+  const paid = matrix.sections.some(section => section.id === "paid" && section.status === "ready") && see("paid");
+  const studio = see("studio");
   const plane = INSTALLATION.plane, linked = Boolean(plane && connected);
   for (const section of matrix.sections) {
     const { id, status, description, icon } = section;
-    if (status === "soon") continue;
+    if (status === "soon" || id === "paid") continue;
     const module = status === "module", href = module ? section.href : PAGES[id];
     if (!href || (id === "webs" && !INSTALLATION.vista)) continue;
     if (id === "administration") {
@@ -40,8 +43,9 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
       const app = href.split("/")[1], own = [...INSTALLED.values()].find(one => (one.path ?? one.id) === app);
       if (!MODULE_PAGES.includes(app)) continue;
       if (own ? !granted.has(own.id) : CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
-    } else if (!see(id)) continue;
+    } else if (!see(id) && !(paid && ["studio", "results"].includes(id))) continue;
     const item = entry(id, sectionName(matrix, section), href, icon, description);
+    if (["studio", "results"].includes(id)) item.reads = [id, "paid"].filter(key => key === "paid" ? paid : see(key));
     if (module && section.health) item.health = section.health;
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);
@@ -50,12 +54,10 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   pages.push(clients);
   daily.push(clients);
   const home = see("home");
-  if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
-  if (gallery) pages.push(entry("tools", T.frame.entries.tools, PAGES.tools));
-  for (const [id, , icon] of HELP) {
-    if (id === "incidencias" ? !SITE.issuesEnabled : !full && id !== "noticias") continue;
-    pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
-  }
+  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
+  pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
+  if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
+  if (user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
   for (const tool of tools) {
@@ -68,18 +70,20 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id);
   const menu = (order ?? role?.menu)?.map(lookup).filter(Boolean) ?? [...index.values()];
   // Todo lists first what this person uses, in their order, and last who administers and their own account.
-  const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "perfil"];
+  const place = new Map(menu.map((item, i) => [item.id, i])), last = ["company", "administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
-  const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.help ?? (full ? PAGES.guias : PAGES.noticias))];
+  const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.guias)];
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);
 
   const sources = [], can = [], notes = [], blocks = [];
   if (linked) {
     if (home) sources.push("tasks");
-    if (index.has("studio") && approve) { sources.push("pieces"); can.push("approve"); }
-    if (index.has("paid")) sources.push("signals");
+    if (index.has("studio") && studio && approve) { sources.push("pieces"); can.push("approve"); }
+    // Recepción when it is installed; if not, the intake of Plane, which checks its own permission (home-model.js).
+    if (home) sources.push("reception");
+    if (paid) sources.push("signals");
     if (home) sources.push("notifications");
   } else if (plane) notes.push("connect_plane");
   if (events && home) sources.push("clients");
@@ -87,12 +91,23 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");
   for (const id of ["ads", "crm", "studio", "plan", "webs"]) {
-    if (!index.has(id) || (!linked && ["studio", "plan"].includes(id))) continue;
+    if (!index.has(id) || (id === "studio" && !studio) || (!linked && ["studio", "plan"].includes(id))) continue;
     const { label, href } = index.get(id);
     blocks.push({ id, label, href, simulated: false });
   }
+  // Only a live read grant enables a contribution. The module checks the specific client on each read.
+  for (const item of applications) {
+    const app = INSTALLED.get(item.id);
+    if (!app || !readable.has(item.id)) continue;
+    const { inicio, cliente } = app.manifest.interfaz, id = "app:" + item.id;
+    if (home && inicio) {
+      item.home = inicio;
+      sources.push(id);
+    }
+    if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente, simulated: false });
+  }
   const name = user.display_name ?? "";
-  return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
+  return { person: { name, role: role?.label ?? "", roleId: role?.id ?? null }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
       sources, can, notes, blocks, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }] } };
 }

@@ -4,6 +4,7 @@ import { myClients } from "../src/my-clients.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
 import { todoBlock } from "../src/person-menu.es.mjs";
+import W from "../public/_frame/v1/es-work.js";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
 import { choicesFile, withChoices } from "./choices/choices.mjs";
@@ -14,11 +15,12 @@ export function workPage(company, page) {
   data.can.push("later");
   if (company === "agency") {
     if (home) {
-      data.sources.push("reception", "agents");
+      data.sources = [...new Set([...data.sources, "reception", "agents"])];
       const order = ["tasks", "pieces", "reception", "signals", "notifications", "agents"];
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
+    if (home) data.blocks.push({ id: "reception", label: W.home.sources.reception, href: null, simulated: false });
   } else {
     if (home) { data.sources.push("todos"); data.can.push("todos"); }
     const tool = items.find(item => item.id === "tool:cortes");
@@ -30,11 +32,12 @@ export function workPage(company, page) {
 
 // Over the page already written goes the strip of the proposal. It offers every role but the guest's, whose page has no
 // strip to come back from.
+export const presentWork = (company, matrix, html, own) =>
+  withChoices(writeFrame(html, own), { current: own.person.role,
+    roles: [...matrix.roles.filter(role => role.id !== "client"), ...(company === "agency" ? [{ id: "sin", label: "" }] : [])] });
 export const renderWork = (company, matrix, configure = page => page) => (html, page, module) => {
   const own = configure(workPage(company, page));
-  if (module) return writeFrame(html, own, module);
-  return withChoices(writeFrame(html, own), { current: own.person.role,
-    roles: [...matrix.roles.filter(role => role.id !== "client"), ...(company === "agency" ? [{ id: "sin", label: "" }] : [])] });
+  return module ? writeFrame(html, own, module) : presentWork(company, matrix, html, own);
 };
 
 const isWork = path => /^\/api\/(work\/v1\/|sections\/(?:plan|paid|studio(?:\/format-approvals)?|notifications)$|reception\/v1\/summary$|agentes\/v2\/notices(?:\/[^/]+\/read)?$)/.test(path)
@@ -52,8 +55,8 @@ async function restoreClients(server, original, owner) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, projects, configure = page => page, mode = () => null }) {
-  const demo = workDemo({ company, clients, ids });
+export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
+  const demo = workDemo({ company, clients, ids, fixtures });
   const people = Object.values(ids);
   // Both the picker and a later write use the same directory as the recipient's own page.
   async function recipientScope(id) {
@@ -106,8 +109,8 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (registry) return error(422, "invalid_request");
     const page = configure(workPage(company, await server.pageFor(session))), { data } = page;
     const { clients: visible } = await myClients(server.permisosStore, session.user, session.plane_connected);
-    const entries = new Set(data.catalogue.flatMap(group => group.items.map(item => item.id)));
-    if (extra?.handles(path)) return extra.answer({ path, url, req, body, json, error, visible, entries, user: session.user });
+    const entries = new Set(data.catalogue.flatMap(group => group.items.flatMap(item => item.reads ?? [item.id])));
+    if (extra?.handles(path)) return extra.answer({ path, url, req, res, body, json, error, visible, entries, page, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
     const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results"),
@@ -128,6 +131,10 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (state === "401") return error(401, "authentication_required");
     const answer = demo.answer(req.method, url, body, context);
     if (!answer) return error(404, "not_found");
+    if (path === "/api/sections/paid" && answer[0] === 200 && extra?.paid) {
+      const report = extra.paid(visible, url.searchParams);
+      answer[1] = { ...report, ready_to_publish: answer[1].ready_to_publish };
+    }
     if (path.startsWith("/pieces/") && answer[0] === 200) {
       // The name comes only from the reviewed fixture, never from a path supplied by a browser.
       const bytes = await readFile(new URL("." + answer[1].src, import.meta.url));

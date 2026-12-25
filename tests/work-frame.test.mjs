@@ -46,8 +46,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("the search finds a page of the whole list and a client", "/next/", async ({ page }) => {
       await page.waitForSelector(".ok-row");
       await page.keyboard.press("/");
-      await page.keyboard.type("bandeja");
-      await page.getByRole("option", { name: /Bandeja/ }).waitFor();
+      await page.keyboard.type("ayuda");
+      await page.getByRole("option", { name: /Ayuda/ }).waitFor();
       await page.locator("[data-ok-search-input]").fill("motor");
       await page.getByRole("option", { name: /Motor Ejemplo/ }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Motor Ejemplo");
@@ -57,9 +57,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const input = page.getByRole("searchbox", { name: "Filtrar" });
       await input.fill("zzz");
       await page.getByText("Nada con ese nombre").waitFor();
-      await input.fill("guia");
+      await input.fill("ayuda");
       assert.ok(await page.locator(".ok-all li:visible").count() < 5);
-      await input.fill("clientes trabajo");
+      await input.fill("clientes pendientes");
       await input.press("Enter");
       await page.waitForURL(/\/next\/clientes\/$/);
     });
@@ -69,6 +69,13 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.getByRole("button", { name: "Oscuro" }).click();
       await page.reload();
       assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
+    });
+
+    open("the look of the company is chosen in Mi perfil, and it is marked", "/next/perfil/", async ({ page }) => {
+      const company = page.locator('main [data-ok-theme-set="company"]');
+      if (!await company.count()) return; // An installation without a look of its own.
+      await company.click();
+      assert.deepEqual([await page.evaluate(() => document.documentElement.dataset.okTheme), await company.getAttribute("aria-pressed")], ["company", "true"]);
     });
 
     open("signing out in Mi perfil is asked once, and when it fails it says so and can be tried again", "/next/perfil/", async ({ page, writes }) => {
@@ -101,6 +108,20 @@ for (const { name, launch, context } of browsers(["computer"])) {
         assert.equal(await page.locator("[data-key='tasks:t1']").count(), 0, "a row of the one before");
       }
       await page.goto(origin + "/next/?rol=admin");
+    });
+
+    for (const told of [true, false]) open(`when another person signs in, the pages that were open are theirs${told ? "" : ", also in a browser that does not tell the other tabs"}`, "/next/", async ({ page, origin }) => {
+      const mine = [page, await page.context().newPage(), await page.context().newPage(), await page.context().newPage()], paths = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/"], other = await page.context().newPage();
+      for (const [i, one] of mine.entries()) {
+        if (!told) await one.addInitScript(() => { delete globalThis.BroadcastChannel; });
+        await one.goto(origin + paths[i]);
+      }
+      await other.goto(origin + "/next/todo/?rol=accounts");
+      for (const [i, one] of mine.entries()) {
+        if (!told) await one.evaluate(() => dispatchEvent(new Event("focus")));
+        await one.waitForFunction(() => document.querySelector(".ok-who.is-side .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
+      }
+      await other.goto(origin + "/next/?rol=admin");
     });
 
     open("the page does not move while it loads", "/next/todo/", async ({ page, origin }) => {

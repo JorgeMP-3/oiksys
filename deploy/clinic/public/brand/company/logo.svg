@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 243 64">
+  <g fill="currentColor">
+    <path d="M32 29C22 29 10 46 17 51c4 3 10-1 15-1s11 4 15 1c7-5-5-22-15-22Z"/>
+    <path d="M22 28Q8 25 12 11Q26 14 22 28ZM32 24Q22 15 32 5Q42 15 32 24ZM42 28Q38 14 52 11Q56 25 42 28Z"/>
+    <text x="64" y="21" font-family="OK Mono, monospace" font-size="12" letter-spacing="3">VETERINARIA</text>
+    <text x="63" y="51" font-family="OK Archivo, sans-serif" font-weight="800" font-size="29">Tres Sauces</text>
+  </g>
+  <path d="M32 35v10m-5-5h10" stroke="#ee9fa1" stroke-width="3"/>
+</svg>

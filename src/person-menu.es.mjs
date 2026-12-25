@@ -1,16 +1,19 @@
 // Short descriptions in Todo. The description of a module or tool comes from its installation.
 export const todoBlock = "Pendientes";
 
-export default {
-  home: "Lo que te toca hacer y lo que ha llegado.",
-  clients: "Tus clientes y el trabajo de cada uno.",
-  tray: "Tareas y avisos agrupados por sección.",
-  tools: "Las herramientas del equipo y cómo crear una.",
-  plane: "Proyectos, tareas y conversaciones del equipo.",
-  aplicaciones: "Para qué sirve cada aplicación.",
-  guias: "Cómo usar el portal y sus aplicaciones.",
-  noticias: "Novedades del equipo y de sus aplicaciones.",
-  incidencias: "Cuenta un problema y consulta cómo va.",
-  conexiones: "Cómo se comunican las aplicaciones.",
-  perfil: "Tu cuenta, aspecto y preferencias.",
-};
+import { catalogue } from "../public/_frame/v1/client-words.js";
+
+export default catalogue({
+  home: "Tus tareas y avisos.",
+  clients: "Tus clientes y sus pendientes.",
+  plan: "Las campañas del mes.",
+  studio: "Revisa, aprueba y publica.",
+  results: "Cifras, alertas y ofertas.",
+  webs: "Sitios y publicaciones.",
+  administration: "Personas y permisos.",
+  plane: "Proyectos del equipo.",
+  guias: "Guías y novedades.",
+  incidencias: "Cuenta qué ha fallado.",
+  company: "Marca, palabras y puestos.",
+  perfil: "Tu cuenta y preferencias.",
+});

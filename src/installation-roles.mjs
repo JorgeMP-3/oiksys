@@ -33,7 +33,8 @@ export function validateMatrix(matrix) {
   }
   const destinations = new Set(["clients", ...matrix.sections.filter(s => s.status !== "soon" && s.id !== "administration").map(s => s.id)]);
   // Published tools change without a rebuild. Validate their names here and resolve them against the live registry.
-  const destination = id => typeof id === "string" && (destinations.has(id)
+  // An installed application's place is a preference. Discovery and live grants still decide whether it appears.
+  const destination = id => typeof id === "string" && (destinations.has(id) || (availableName(id) && Object.hasOwn(matrix.applications ?? {}, id))
     || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && availableName(id.slice(5))));
   for (const role of matrix.roles) {
     if (role.menu !== undefined && (!Array.isArray(role.menu) || !role.menu.every(destination)
@@ -62,7 +63,14 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
   const configured = Object.keys(matrix.applications ?? {}).filter(availableName);
   delete matrix.applications;
   // A static build can outlive every application and even the policy itself.
-  const base = applications.length ? structuredClone(matrix) : matrix;
+  const base = configured.length ? structuredClone(matrix) : matrix;
+  if (configured.length) {
+    // Neither the fallback snapshot nor an invalid or removed manifest leaves a dangling menu ID.
+    const installed = new Set(applications.filter(app => app.page).map(app => app.id));
+    const builtIn = id => !configured.includes(id) || matrix.sections.some(section => section.id === id);
+    for (const role of base.roles) if (role.menu) role.menu = role.menu.filter(builtIn);
+    for (const role of matrix.roles) if (role.menu) role.menu = role.menu.filter(id => builtIn(id) || installed.has(id));
+  }
   for (const app of applications) {
     if (!app.page) continue;
     matrix.sections.push({ id: app.id, label: app.label, group: "applications", status: "module", icon: "apps",

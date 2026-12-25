@@ -4,13 +4,14 @@ import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [] } = {}) {
+function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
-  const asked = [], sent = [], history = [];
-  const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
+  const asked = [], sent = [], history = [], kept = new Map();
+  const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } }, todos: { read: async () => block.todos() } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), beside: {},
-    reads: { clients: async () => ({ clients: list, missing: null }), figures: async () => new Map(), todos: async () => [], registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
-    send: async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; },
+    drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
+    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: async () => new Map(), todos: async () => [], registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
+    send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
 }
@@ -76,6 +77,197 @@ test("a new name goes with the version that was seen; if somebody was first, it 
   assert.deepEqual(sent.map(([method, , body]) => [method, body]), [["PATCH", { version: 3, name: "Primero" }], ["PATCH", { version: 4, name: "Primero" }]]);
   assert.equal(clients.state().form, null);
   assert.equal(clients.state().done.undo.name, "Otro");
+});
+
+test("the name that is written over is the one of now, even if the page was showing another", async () => {
+  const registry = [{ id: ID(1), name: "Uno de Otro", state: "active", version: 4 }];
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), registry });
+  await clients.start();
+  await clients.ask("rename");
+  const { form } = clients.state();
+  assert.deepEqual([form.name, form.problem.kind, form.version, clients.client().name], ["Uno de Otro", "renamed", 4, "Uno de Otro"]);
+  await clients.save();
+  assert.deepEqual([clients.state().form.problem.kind, sent.length], ["same", 0]);
+});
+
+test("a name that is already there is said before there are two, and after a lost answer it is the one just created", async () => {
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }, { id: ID(5), name: "Cinco", state: "archived", version: 2 }];
+  const { clients, sent, list } = setup({ registry, answers: [{ status: 201, body: { id: ID(6), name: "uno", version: 1 } }] });
+  await clients.start();
+  await clients.ask("create");
+  clients.type("uno ");
+  await clients.save();
+  assert.deepEqual([clients.state().form.problem.kind, clients.state().form.problem.archived, sent.length], ["repeated", false, 0]);
+  await clients.save();
+  assert.equal(sent.length, 1, "whoever presses again wants another one");
+  await clients.ask("create");
+  clients.type("Cinco");
+  await clients.save();
+  assert.equal(clients.state().form.problem.archived, true);
+  clients.type("Seis");
+  await clients.save();
+  assert.equal(clients.state().form.problem.kind, "unknown");
+  registry.push({ id: ID(7), name: "Seis", state: "active", version: 1 });
+  list([{ id: ID(7), name: "Seis", plane: null }]);
+  await clients.save();
+  assert.deepEqual([sent.length, clients.state().form, clients.client().name], [2, null, "Seis"], "it is not sent again");
+});
+
+test("when it is not known which clients there are, none is created", async () => {
+  let down = false;
+  const all = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], registry = { then: (yes, no) => (down ? no(new Error()) : yes(all)) };
+  const { clients, sent } = setup({ registry });
+  await clients.start();
+  await clients.ask("create");
+  clients.type("Seis");
+  await clients.save();
+  down = true;
+  await clients.save();
+  assert.deepEqual([sent.length, clients.state().form.problem.kind], [1, "unknown"]);
+});
+
+test("what was archived is seen when it is asked for, and comes back", async () => {
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }, { id: ID(5), name: "Cinco", state: "archived", version: 2 }];
+  const { clients, sent } = setup({ registry, answers: [{ status: 200, body: { id: ID(5), name: "Cinco", state: "active", version: 3 } }] });
+  await clients.start();
+  assert.equal(clients.state().archived, null);
+  await clients.archived(true);
+  assert.deepEqual(clients.state().archived.rows.map((one) => one.name), ["Cinco"]);
+  registry[1] = { ...registry[1], state: "active" };
+  await clients.recover(clients.state().archived.rows[0]);
+  assert.deepEqual([sent[0][2], clients.state().archived.rows, clients.state().done.action, clients.state().chosen.id], [{ version: 2, state: "active" }, [], "recover", ID(5)]);
+});
+
+test("from an address that is of no client, the way back is the list", async () => {
+  const { clients, query } = setup({ search: "?cliente=nadie" });
+  await clients.start();
+  assert.equal(clients.state().chosen.kind, "unknown");
+  clients.open(null);
+  assert.deepEqual([clients.state().chosen.kind, query()], ["list", ""]);
+});
+
+test("whoever loses a client while it is open is left with nothing of it", async () => {
+  const { clients, list } = setup({ search: "?cliente=" + ID(1), answers: [{ status: 403, body: {} }] });
+  await clients.start();
+  list([{ id: ID(2), name: "Dos", plane: null }]);
+  assert.equal((await clients.add("Medir", "me")).kind, "denied");
+  assert.deepEqual([clients.client(), clients.state().list.clients.map((one) => one.name)], [null, ["Dos"]]);
+});
+
+test("a no that cannot be checked leaves nothing of the client on screen, and what was written can still be copied", async () => {
+  for (const [status, kind] of [[403, "denied"], [503, "down"]]) {
+    const { clients, list } = setup({ search: "?cliente=" + ID(1), answers: [{ status: 403, body: {} }] });
+    await clients.start();
+    clients.draft("Medir");
+    list(Object.assign(new Error(), { status }));
+    assert.equal((await clients.add("Medir", "me")).kind, "denied");
+    assert.deepEqual([clients.state().list, clients.client(), clients.answer("ads"), clients.draftOf()], [{ kind, clients: [] }, null, null, "Medir"]);
+    list([{ id: ID(1), name: "Uno", plane: "p1" }]);
+    await clients.start();
+    assert.equal(clients.client().name, "Uno", "and it comes back when it can be read");
+  }
+});
+
+test("a to-do that nobody knows whether it was saved is looked at before it is sent again", async () => {
+  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", revision: 1, people: [] };
+  let rows = [row];
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: rows.length ? "ready" : "empty", rows }) } });
+  await clients.start();
+  await clients.finish(row);
+  await clients.finish(row);
+  assert.deepEqual([sent.length, clients.state().problems.get("todos:d1").kind], [1, "notSaved"]);
+  await clients.finish(row);
+  rows = [];
+  await clients.finish(row);
+  assert.deepEqual([sent.length, clients.state().problems.size, clients.state().done.action], [2, 0, "left"]);
+});
+
+test("a client taken from somebody who does nothing leaves when they come back to the tab", async () => {
+  const { clients, list, asked } = setup({ search: "?cliente=" + ID(1) });
+  await clients.start();
+  await tick();
+  clients.draft("Medir");
+  list([{ id: ID(2), name: "Dos", plane: null }]);
+  await Promise.all([clients.fresh(), clients.fresh()]);
+  assert.deepEqual([clients.client(), clients.state().list.clients.map((one) => one.name), clients.draftOf()], [null, ["Dos"], "Medir"]);
+  list([{ id: ID(1), name: "Uno", plane: "p1" }]);
+  const seen = [], stop = clients.subscribe(() => seen.push(clients.answer("ads")?.kind));
+  await clients.fresh();
+  stop();
+  assert.ok(seen.includes("loading"), "nothing of before was kept");
+  asked.length = 0;
+  list(Object.assign(new Error(), { status: 503 }));
+  await clients.fresh();
+  assert.deepEqual([clients.client().name, asked], ["Uno", []], "that it cannot be read just now is not a no");
+  list(Object.assign(new Error(), { status: 403 }));
+  await clients.fresh();
+  assert.deepEqual(clients.state().list, { kind: "denied", clients: [] });
+});
+
+test("the draft that goes is the one of the client it was saved for", async () => {
+  const waits = [], { clients } = setup({ search: "?cliente=" + ID(1), send: () => new Promise((resolve) => waits.push(resolve)) });
+  await clients.start();
+  clients.draft("Medir");
+  const adding = clients.add("Medir", "me");
+  assert.equal((await clients.add("Medir", "me")).kind, "twice");
+  clients.open(ID(2));
+  clients.draft("Medir");
+  assert.equal((await clients.add("Medir", "me")).kind, "busy", "another client's is another one");
+  waits.shift()({ status: 201, body: { item: { id: "d1", title: "Medir" } } });
+  assert.equal(await adding, null);
+  assert.equal(clients.draftOf(), "Medir");
+  clients.open(ID(1));
+  assert.equal(clients.draftOf(), "");
+});
+
+test("a form that was cancelled sends nothing more, and does not touch the next one", async () => {
+  const reading = [], waits = [], registry = { then: (yes) => reading.push(() => yes([])) };
+  const { clients, sent } = setup({ registry, send: async (url, body) => { sent.push(body); return new Promise((resolve) => waits.push(resolve)); } });
+  await clients.start();
+  await clients.ask("create");
+  clients.type("Tres");
+  const first = clients.save();
+  await tick();
+  clients.closeForm();
+  await clients.ask("create");
+  clients.type("Cuatro");
+  reading.shift()();
+  await first;
+  assert.deepEqual([sent, clients.state().form.name, clients.state().form.saving], [[], "Cuatro", false]);
+  // Cancelled when it had already gone: it was created, it is said, and the next form stays.
+  const second = clients.save();
+  await tick();
+  reading.shift()();
+  await tick();
+  clients.closeForm();
+  await clients.ask("create");
+  clients.type("Cinco");
+  waits.shift()({ status: 201, body: { id: ID(4), name: "Cuatro", version: 1 } });
+  await second;
+  assert.deepEqual([clients.state().form.name, clients.state().done.title, clients.state().chosen.kind], ["Cinco", "Cuatro", "list"]);
+});
+
+test("when the version cannot be read, it says so and can be read again; nothing is sent without it", async () => {
+  let down = true;
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], reads = { then: (yes, no) => (down ? no(new Error()) : yes(registry)) };
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), registry: reads });
+  await clients.start();
+  await clients.ask("rename");
+  clients.type("Primero");
+  assert.equal(clients.state().form.version, null);
+  down = false;
+  await clients.again();
+  assert.deepEqual([clients.state().form.name, clients.state().form.version, sent.length], ["Primero", 3, 0]);
+});
+
+test("taking something back twice asks for it once", async () => {
+  const ok = (version) => ({ status: 200, body: { id: ID(1), name: "Primero", version } }), { clients, sent } = setup({ search: "?cliente=" + ID(1), answers: [ok(4), ok(5), ok(6)] });
+  await clients.start();
+  await clients.ask("rename");
+  clients.type("Primero");
+  await clients.save();
+  await Promise.all([clients.undo(), clients.undo()]);
+  assert.equal(sent.length, 2);
 });
 
 test("without an answer it is not known whether it was saved, and it is not sent again by itself", async () => {

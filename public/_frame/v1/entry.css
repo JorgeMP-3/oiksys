@@ -28,3 +28,7 @@
   .ok .ok-entry-pieces { margin-top: var(--ok-sp-5); }
   .ok .ok-entry-door { justify-content: flex-start; padding-block: var(--ok-sp-6); }
 }
+/* On a phone the way in comes first: the name, the sentence and the button are seen without moving the page. */
+@media (max-width: 39.99rem) {
+  .ok .ok-entry :is(.ok-entry-disc, .ok-entry-lead, .ok-entry-pieces) { display: none; }
+}

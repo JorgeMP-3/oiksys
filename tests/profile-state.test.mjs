@@ -1,0 +1,145 @@
+// Mi perfil without a screen: what it reads, what it writes and what it says when it goes wrong.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createProfile } from "../public/_frame/v1/profile-state.js";
+
+const refusal = (status) => Object.assign(new Error("http_" + status), { status });
+const VIEW = { id: null, name: "", description: "", shared: false, menu: ["home", "clients", "tool:a"], inicio: [], revision: 0 };
+const ENTRIES = ["home", "clients", "tool:a", "studio"].map((id) => ({ id, title: id }));
+
+/** `answers`: what each address says, a body or a status. Every write is kept in `sent`. */
+function page({ search = "", about = {}, answers = {}, write = () => ({ status: 200, body: {} }) } = {}) {
+  const sent = [], reads = [], place = { search }, all = { "/api/profile": { profile: null }, "/api/bff/v1/my-clients": { clients: [] }, "/api/views/v1/active": { source: "builtin", view: VIEW }, "/api/views/v1/catalogue": { entries: ENTRIES, blocks: [] }, "/api/views/v1": { own: [], shared: [] },
+    "/api/bff/v1/personal-tokens": { tokens: [], tokens_next: null, audit: [], audit_next: null }, ...answers };
+  let menus = 0;
+  const profile = createProfile({ about: { local: false, guides: [], ...about }, session: async () => ({ user: { role: "paid" } }), menuChanged: () => { menus++; },
+    read: async (url) => { reads.push(url); const said = all[url]; if (said === undefined || typeof said === "number") throw refusal(said ?? 404); return typeof said === "function" ? said() : said; },
+    send: async (url, body, method = "POST") => { sent.push([method, url, body]); return write(method, url, body); },
+    address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } } });
+  return { profile, sent, reads, place, all, menus: () => menus };
+}
+
+test("each part opens in the address, and one that does not exist is the list", () => {
+  const { profile, place } = page({ search: "?ver=menu&x=1" });
+  assert.equal(profile.state().open, "menu");
+  profile.go(null);
+  assert.deepEqual([place.search, profile.state().open, profile.state().focus.key], ["?x=1", null, "menu"]);
+  assert.equal(page({ search: "?ver=otra" }).profile.state().open, null);
+});
+
+test("a company without Plane is not asked for what it does not have", async () => {
+  const { profile, reads } = page({ about: { local: true, guides: null } });
+  await profile.start();
+  assert.deepEqual(reads.filter((url) => /tokens|my-permissions|my-tools|whatsapp/.test(url)), []);
+  assert.equal(profile.state().keys.kind, "off");
+});
+
+test("what cannot be read is never a no", async () => {
+  const { profile } = page({ answers: { "/api/profile": 503, "/api/bff/v1/my-permissions": 503, "/api/bff/v1/my-clients": 503, "/api/bff/v1/personal-tokens": 503, "/api/views/v1": 503 } });
+  await profile.start();
+  const { profile: own, can, clients, keys, menu } = profile.state();
+  assert.deepEqual([own.kind, can.kind, clients.kind, keys.kind, menu.kind], ["down", "down", "down", "down", "down"]);
+});
+
+test("asking for a role writes the two keys and nothing else", async () => {
+  const { profile, sent } = page({ write: () => ({ status: 200, body: { profile: { proposed_role: "studio" } } }) });
+  assert.equal(await profile.askPost({ role: "studio", department: "" }, "Estudio"), true);
+  assert.deepEqual(sent, [["PATCH", "/api/profile", { proposed_role: "studio", proposed_department: null }]]);
+  assert.equal(profile.state().profile.value.proposed_role, "studio");
+});
+
+test("an older server without PATCH gets back the whole document, just read, and is not asked again", async () => {
+  const { profile, sent } = page({ answers: { "/api/profile": { profile: { apps: ["crm"], status: "complete" } } }, write: (method) => (method === "PATCH" ? { status: 405 } : { status: 200, body: { profile: {} } }) });
+  await profile.askPost({ role: "studio", department: "" });
+  await profile.askPost({ role: "paid", department: "" });
+  assert.deepEqual(sent.map(([method]) => method), ["PATCH", "PUT", "PUT"]);
+  assert.deepEqual([sent[1][2].apps, sent[1][2].proposed_role], [["crm"], "studio"]);
+});
+
+test("if that read fails nothing is written, and it says so", async () => {
+  const { profile, sent, all } = page({ write: () => ({ status: 405 }) });
+  all["/api/profile"] = 503;
+  assert.equal(await profile.askPost({ role: "studio", department: "" }), false);
+  assert.deepEqual([sent.map(([method]) => method), profile.state().problem.action], [["PATCH"], "post"]);
+});
+
+test("one write at a time", async () => {
+  let let_go;
+  const { profile, sent } = page({ write: () => new Promise((done) => { let_go = () => done({ status: 200, body: {} }); }) });
+  const first = profile.askPost({ role: "studio", department: "" });
+  assert.equal(await profile.forget(), false);
+  let_go();
+  assert.deepEqual([await first, sent.length], [true, 1]);
+});
+
+test("a key is shown once: it goes when the part is closed", async () => {
+  const { profile } = page({ search: "?ver=claves", write: () => ({ status: 201, body: { token: "a-new-key" } }) });
+  await profile.createKey();
+  assert.equal(profile.state().secret, "a-new-key");
+  profile.go(null);
+  assert.equal(profile.state().secret, null);
+  for (const [status, kind] of [[403, "again"], [409, "limit"], [503, "failed"]]) {
+    const other = page({ write: () => ({ status, body: null }) }).profile;
+    await other.createKey();
+    assert.deepEqual([other.state().problem.kind, other.state().secret], [kind, null]);
+  }
+});
+
+test("the menu of the role is not changed: the person gets one of their own", async () => {
+  const { profile, sent, menus } = page({ write: (method, url, body) => ({ status: 200, body: { view: { id: "v1", ...body } } }) });
+  await profile.start();
+  profile.step("tool:a", -1);
+  profile.put("studio", true);
+  assert.equal(await profile.saveMenu(), true);
+  assert.deepEqual([sent[0][0], sent[0][1], sent[0][2].menu, sent[0][2].shared], ["POST", "/api/views/v1", ["home", "tool:a", "clients", "studio"], false]);
+  assert.deepEqual(sent[1], ["PUT", "/api/views/v1/active", { view_id: "v1" }]);
+  assert.equal(menus(), 1);
+});
+
+test("a menu changed in another tab is not written over without saying it", async () => {
+  const own = { ...VIEW, id: "v1", name: "Mi menú", revision: 3 };
+  const { profile, sent } = page({ answers: { "/api/views/v1/active": { source: "chosen", view: own }, "/api/views/v1": { own: [own], shared: [] } },
+    write: (method, url, body) => (body.revision === 3 ? { status: 409, body: { error: { code: "revision_conflict" }, view: { ...own, revision: 4 } } } : { status: 200, body: { view: own } }) });
+  await profile.start();
+  profile.put("studio", true);
+  assert.equal(await profile.saveMenu(), false);
+  assert.deepEqual([profile.state().problem.kind, profile.state().menu.now, profile.state().menu.order.includes("studio")], ["conflict", 4, true]);
+  assert.equal(await profile.saveMenu(null, { over: 4 }), true);
+  assert.deepEqual(sent.map(([method, url, body]) => [method, url, body.revision]), [["PUT", "/api/views/v1/v1", 3], ["PUT", "/api/views/v1/v1", 4]]);
+});
+
+test("a refusal that is not a missing PATCH writes nothing else, and what was chosen is not taken for saved", async () => {
+  const { profile, sent } = page({ write: () => ({ status: 503, body: null }) });
+  await profile.start();
+  assert.equal(await profile.askPost({ role: "studio", department: "" }), false);
+  assert.deepEqual([sent.map(([method]) => method), profile.state().problem, profile.state().profile.value, profile.state().busy], [["PATCH"], { action: "post", kind: "failed" }, null, null]);
+});
+
+test("the permission of WhatsApp: one write with its link and its version, then it is read again; a failure keeps the button", async () => {
+  const link = (state) => ({ state, last_four: "4821", binding_id: "b1", version: 2 });
+  let now = link("verified"), status = 503;
+  const { profile, sent } = page({ answers: { "/api/whatsapp-binding": () => now }, write: () => { if (status === 200) now = link("opted_in"); return { status, body: {} }; } });
+  await profile.start();
+  assert.equal(await profile.whatsapp(profile.state().whatsapp), false);
+  assert.deepEqual([profile.state().problem.kind, profile.state().whatsapp.action], ["failed", "opt_in"]);
+  status = 200;
+  assert.equal(await profile.whatsapp(profile.state().whatsapp), true);
+  assert.deepEqual(sent[1], ["POST", "/api/whatsapp-binding", { action: "opt_in", binding_id: "b1", version: 2 }]);
+  assert.equal(profile.state().whatsapp.action, "revoke");
+  // With no link, or with one that cannot be read, there is nothing to press.
+  for (const answer of [{ state: "none" }, 503]) { const other = page({ answers: { "/api/whatsapp-binding": answer } }).profile; await other.start(); assert.equal(other.state().whatsapp, null); }
+});
+
+test("the saved menus: use one, go back to the one of the role, copy and delete, each with one write; a refusal says which", async () => {
+  const { profile, sent, menus } = page(), one = { ...VIEW, id: "v2", name: "La de Ana", revision: 5 };
+  await profile.start();
+  for (const work of [() => profile.useMenu("v2", one.name), () => profile.useMenu(null), () => profile.copyMenu(one), () => profile.removeMenu(one)]) assert.equal(await work(), true);
+  assert.deepEqual(sent, [["PUT", "/api/views/v1/active", { view_id: "v2" }], ["PUT", "/api/views/v1/active", { view_id: null }], ["POST", "/api/views/v1/v2/copy", {}], ["DELETE", "/api/views/v1/v2", undefined]]);
+  assert.equal(menus(), 4);
+  for (const [status, code, kind] of [[409, "name_exists", "name"], [409, "view_limit", "limit"], [409, "view_is_default", "default"], [400, "", "invalid"], [403, "", "forbidden"], [404, "", "gone"], [503, "", "down"]]) {
+    const other = page({ write: () => ({ status, body: { error: { code } } }) });
+    await other.profile.start();
+    assert.equal(await other.profile.changeMenu("rename", one, { name: "Otra" }), false);
+    assert.deepEqual([other.profile.state().problem.kind, other.menus()], [kind, 0]);
+  }
+});
