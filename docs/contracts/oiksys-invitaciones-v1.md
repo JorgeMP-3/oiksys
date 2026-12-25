@@ -12,6 +12,19 @@ in a fresh database. There is no association by email. Giving up an individual r
 change without relaxing the site's minimum. A link goes only to the SMTP recipient. Repeating an operation
 after a successful commit sends no second message.
 
+The standalone adapter also accepts two private, authenticated operations. Neither has a public route.
+
+- `logout` takes the verified OIDC subject and the signed session identifier (`sid`). It revokes that
+  Authentik session. A session from before the identifier was retained sends `null` and revokes that
+  person's Authentik sessions. The portal confirms a logout only after IAM confirms it. An IAM failure
+  returns 503 so the person can retry.
+- The server operator's `recover` command looks up one active identity by the original owner or
+  invitation address. The adapter checks both subject and stored address, revokes Authentik sessions
+  and replaces the password, TOTP devices and previous grants with a one-use 24-hour activation.
+  Delivery failure rolls back the IAM transaction. The portal removes the person's existing sessions.
+  The identity audit records `recovery_requested` and, on completion, `recovery_sent` with actor `host`
+  and the identity reference. It contains neither the recovery link nor the address.
+
 - `GET /api/admin/invitations`: `{schema_version: "oiksys.invitaciones.v1", invitations: [...]}` with `id`, `user_id`,
   `name`, `email`, `role`, `state`, `retryable`, `created` and `updated`. States: `pending`, `sent`, `completed`,
   `resend_pending`, `cancel_pending`, `cancelled`, `rejected`. `completed` means that the BFF has seen a sign-in with

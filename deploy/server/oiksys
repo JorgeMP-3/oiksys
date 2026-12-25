@@ -55,7 +55,10 @@ def setup(args):
         sys.exit("Invalid first administrator address.")
     if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
         sys.exit("Use a plain company name of up to 60 characters.")
-    logo = args.logo.read_text().strip()
+    try:
+        logo = args.logo.read_text().strip()
+    except (OSError, UnicodeError):
+        sys.exit("Cannot read the logo. Check the path, permissions and UTF-8 encoding.")
     if not logo.startswith("<svg ") or len(logo) > 250000:
         sys.exit("Supply a trusted, self-contained SVG beginning with <svg .")
     if args.lab:
@@ -259,6 +262,7 @@ def main():
     install.add_argument("--sender")
     for action in ("backup", "restore"):
         commands.add_parser(action).add_argument("archive", type=Path)
+    commands.add_parser("recover").add_argument("email")
     for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
@@ -285,6 +289,10 @@ def main():
         start()
     elif args.action == "resend":
         compose("run", "--rm", "--no-deps", "-T", "portal", "node", "bootstrap.mjs", "resend")
+    elif args.action == "recover":
+        os.environ["RECOVERY_ACCOUNT"] = args.email.lower()
+        compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "-e", "RECOVERY_ACCOUNT",
+                "portal", "node", "bootstrap.mjs", "recover")
     else:
         compose("stop" if args.action == "stop" else "ps")
 

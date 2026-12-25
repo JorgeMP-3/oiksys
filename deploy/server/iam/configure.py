@@ -33,9 +33,11 @@ VALID = """
 from django.utils.timezone import now
 user = request.context.get("pending_user")
 current = ak_user_by(pk=user.pk) if user else None
-if not current or not current.is_active or current.last_login:
+if not current or not current.is_active:
     return False
 grant = current.attributes.get("grant", {})
+if current.last_login and current.last_login.timestamp() > grant.get("recovery", 0):
+    return False
 return (grant.get("expires", 0) > now().timestamp()
         and grant.get("nonce") == request.context.get("grant")
         and bool(request.context.get("grant")))
@@ -91,7 +93,8 @@ def apply():
             field_key=key, label=TEXT[label], type="password", required=True, order=order))
         fields.append(field)
     prompt.fields.set(fields)
-    policy, _ = PasswordPolicy.objects.update_or_create(name="company-length", defaults=dict(length_min=12))
+    policy, _ = PasswordPolicy.objects.update_or_create(name="company-length", defaults=dict(
+        length_min=12, error_message=TEXT["tooShort"]))
     prompt.validation_policies.set([policy])
     totp = stage(AuthenticatorTOTPStage, "totp", digits=6)
     save = stage(UserWriteStage, "save", user_creation_mode="never_create")

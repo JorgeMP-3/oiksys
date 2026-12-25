@@ -1,4 +1,4 @@
-"""Private Authentik adapter for the four operations of PuertaAltas."""
+"""Private Authentik adapter for enrolment, sign-out and operator recovery."""
 from datetime import timedelta
 from email.message import EmailMessage
 from html import escape
@@ -23,10 +23,11 @@ from django.db.models import Q
 from django.test import RequestFactory
 from django.utils.timezone import now
 from authentik.brands.models import Brand
-from authentik.core.models import User
+from authentik.core.models import AuthenticatedSession, User
 from authentik.flows.models import FlowToken
 from authentik.flows.planner import FlowPlanner, PLAN_CONTEXT_PENDING_USER
 from authentik.flows.views.executor import QS_KEY_TOKEN
+from authentik.providers.oauth2.id_token import hash_session_key
 from authentik.stages.authenticator_totp.models import TOTPDevice
 
 sys.path.insert(0, "/app")
@@ -83,14 +84,24 @@ def reset(user):
     user.attributes.pop("grant", None)
 
 
-def issue(user, request_id):
-    check(user.is_active and user.last_login is None)
+def sign_out(user, sid=None):
+    # Use Authentik's own session deletion hooks. Older portal sessions have no sid.
+    for session in AuthenticatedSession.objects.filter(user=user):
+        if sid is None or hmac.compare_digest(hash_session_key(session.session_id), sid):
+            session.delete()
+
+
+def issue(user, request_id, recovery=False):
+    check(user.is_active and (recovery or user.last_login is None))
     if user.attributes.get("delivery") == request_id:
         return
     reset(user)
     expires = now() + timedelta(hours=24)
     nonce = secrets.token_urlsafe(32)
     user.attributes.update(delivery=request_id, grant={"nonce": nonce, "expires": expires.timestamp()})
+    if recovery:
+        sign_out(user)
+        user.attributes["grant"]["recovery"] = now().timestamp()
     user.save()
     request = RequestFactory().get("/")
     request.user = AnonymousUser()
@@ -142,7 +153,15 @@ def handle(path, data):
         return {"ok": True}
     user = users.filter(uuid=identifier(data.get("subject"))).first()
     check(user and user.is_active and user.attributes.get("invitation"))
-    if path == "/reenviar":
+    if path == "/logout":
+        check(set(data) == {"subject", "sid"})
+        sid = data["sid"]
+        check(sid is None or isinstance(sid, str) and re.fullmatch("[a-f0-9]{64}", sid))
+        sign_out(user, sid)
+    elif path == "/recover":
+        check(set(data) == {"subject", "email", "solicitud"} and data["email"] == user.email)
+        issue(user, identifier(data["solicitud"]), recovery=True)
+    elif path == "/reenviar":
         check(set(data) == {"subject", "solicitud"})
         issue(user, identifier(data["solicitud"]))
         return {"ok": True, "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
