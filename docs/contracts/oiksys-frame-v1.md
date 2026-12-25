@@ -160,7 +160,8 @@ A parallel entry, so the new frame can be tried in production without touching t
 | Anything else under `/next/` | 404 | 404 | 404 |
 
 If authentication ends a session during a page request, the same request follows the signed-out route,
-including the checked return path. This applies to the portal and tool pages. API calls keep their 401.
+including the checked return path. This applies to portal, tool and module pages, including Administración.
+API calls keep their 401.
 A temporary outage that leaves the session valid still reports a failure. The two local examples issue
 48-hour sessions. The default lifetime of a real portal session remains eight hours.
 

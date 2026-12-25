@@ -83,6 +83,9 @@ Modules must not turn `read` into a permission to edit because they hold an asse
 `401`: invalid session or assertion. `403`: module/path or Origin/CSRF denied. `404`: peer not authorized. `400`:
 parameters or format not allowed. `405`: a method other than GET. `503`: source or state unavailable. JSON
 `{"error":{"code":"…"}}`, private/no-store and with no diagnostic data.
+For a module page (`GET` or `HEAD` with a safe local return path), `verify` returns a private, no-store 302 to
+sign-in with that path in `next` when the session is missing or ends during verification. API calls keep the 401.
+
 The `verify` 403 of the `agente` audience has one distinct code, `second_factor_required` (#1544; approved for Hermes's
 panel only, oiksys#977): only on Hermes's panel (`/agentes/hermes`, `/agentes/hermes/*`), only when the session
 lacks the proof of the second factor that the panel asks, and only if that person holds `agente · administrar`. A request

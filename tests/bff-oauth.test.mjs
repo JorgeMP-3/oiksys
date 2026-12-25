@@ -297,6 +297,46 @@ test("a failed refresh takes the first page to sign-in while the API still answe
   assert.equal((await f.authenticated(cookie, "/auth/session")).status, 401);
 });
 
+test("a failed refresh on the first module page returns to sign-in while module APIs keep the 401", async t => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const f = await fixture(t, { identity: { signer: createIdentitySigner({ privateKey, kid: "test-key" }),
+    isInternalRequest: async (_req, peer) => peer === "proxy" } });
+  const verifyPage = (cookie, module, method, uri) => f.authenticated(cookie, "/internal/auth/v1/verify", {
+    headers: { "x-oiksys-module": module, "x-forwarded-method": method, "x-forwarded-uri": uri, accept: "text/html" },
+  });
+  for (const module of ["anuncios", "crm", "tableros", "equipo"]) {
+    const path = "/" + module + "/";
+    for (const [method, uri] of [["GET", path + "?untrusted=1"], ["HEAD", path], ["GET", "/api/" + module + "/data"]]) {
+      f.control.tokenFailure = false;
+      const { cookie } = await f.login();
+      f.advance(3600_000);
+      f.control.tokenFailure = true;
+      const response = await verifyPage(cookie, module, method, uri);
+      assert.equal(response.headers.get("x-oiksys-identity"), null);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.ok(response.headers.getSetCookie().some(line => line.startsWith("__Host-nexo=;")));
+      if (uri.startsWith("/api/")) {
+        assert.equal(response.status, 401);
+        assert.equal(response.headers.get("location"), null);
+        assert.equal((await response.json()).error.code, "authentication_required");
+      } else {
+        assert.equal(response.status, 302);
+        assert.equal(response.headers.get("location"), "/?next=" + encodeURIComponent(path));
+        assert.equal(await response.text(), "");
+      }
+    }
+  }
+  f.control.tokenFailure = false;
+  const { cookie } = await f.login();
+  f.advance(3600_000);
+  f.control.unreachable = true;
+  const unavailable = await verifyPage(cookie, "crm", "GET", "/crm/");
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get("location"), null);
+  f.control.unreachable = false;
+  assert.equal((await verifyPage(cookie, "crm", "GET", "/crm/")).status, 204);
+});
+
 test("the agency session lasts through the next day", async t => {
   const { checkDemoSession } = await import("../test-support/demo-session.mjs");
   const { startExample } = await import("../deploy/example/server.mjs");
