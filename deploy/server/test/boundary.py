@@ -45,7 +45,7 @@ for container in docker("ps", "--filter", "label=com.docker.compose.project=oiks
         for target in targets:
             bindings.add((port, target["HostPort"]))
 assert bindings == {("80/tcp", "80"), ("443/tcp", "443")}, bindings
-for notice in ("LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/node-LICENSE.txt",
+for notice in ("LICENSE", "devkit/LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/node-LICENSE.txt",
                "licenses/postgres-LICENSE.txt", "public/brand/rubik-OFL.txt",
                "public/_frame/v1/fonts/archivo-LICENSE.txt", "public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt"):
     docker("exec", "oiksys-portal-1", "test", "-s", "/app/" + notice)
