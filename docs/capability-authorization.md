@@ -100,6 +100,22 @@ The event `oiksys.cliente.cambiado` is not a door: it leaves through the last on
 | `PUT /{id}`, `DELETE /{id}` | The author, or an administrator | A private view of another person is 404 |
 | `PUT /defaults` | Administrator | |
 
+## Work API
+
+[Work](contracts/oiksys-work-storage-v1.md) is for portal sessions only, outside the tool and agent catalogue.
+Every operation requires **team** and **Inicio**. Writes check the origin, CSRF token and live person again.
+Only the personal marks exist with Plane. Tested in `work-storage` and `work-later`.
+
+| Routes | Additional check |
+|---|---|
+| `GET /api/work/v1/later`, `POST /api/work/v1/{source}/{id}/later` | Own keys only. A local to-do must still be in the caller's open work |
+| `GET /api/work/v1/people` | Active recipients and only shared, active clients |
+| `GET /api/work/v1/todos` | Personal queue and notices, sent work, or a requested client visible to the caller |
+| `POST /api/work/v1/todos` | Caller and recipient can both open the client, if any |
+| `POST /api/work/v1/todos/{id}/done`, `POST /api/work/v1/todos/{id}/assign` | Current access and revision of the row. Assignment also checks the recipient |
+| `POST /api/work/v1/todos/{id}/edit`, `POST /api/work/v1/todos/{id}/delete` | Current manager of the item, with access and the right revision. Changes of client check both scopes |
+| `POST /api/work/v1/todo-notices/{id}/seen` | Only the intended recipient with continuing access to the item |
+
 ## Outside the catalogue
 
 They serve the portal's own pages, so they are not offered to tools or agents.

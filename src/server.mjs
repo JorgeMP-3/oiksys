@@ -50,6 +50,7 @@ import { disponibles, catalogoEmpaquetado, leerCatalogo } from "./capacidades.mj
 import { myPermissions } from "./my-permissions.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
+import { dispatchWork } from "./work.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
@@ -1138,8 +1139,20 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (path.startsWith("/api/") || path === "/auth/session" || path === "/auth/logout") {
         const session = await authenticated(req, res);
         let identity = session.user;
+        const work = path.startsWith("/api/work/v1/");
         if (!["GET", "HEAD"].includes(req.method)) {
-          if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) throw new OAuthError(403, "csrf_failed");
+          if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) {
+            if (work) return json(res, 403, { error: { code: "forbidden" } });
+            throw new OAuthError(403, "csrf_failed");
+          }
+        }
+        if (work) {
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") return json(res, 403, { error: { code: "forbidden" } });
+          const authorized = tx => currentPerson(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          const result = await dispatchWork({ db, now, identity, roles, sectionAccess, permisos, authorized,
+            issuer: config.oidc?.client?.issuer }, req.method, url, () => requestBody(req).catch(() => null));
+          return json(res, result.status, result.body);
         }
         // Clients switched off from the panel (clientes.pueden_entrar): the guest keeps their session to see the
         // notice and sign out, but /auth/session does not bring their projects and the rest of /api/ gives 403. Plane
