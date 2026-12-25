@@ -41,8 +41,8 @@ All need **administrator**, and every write **administrator, again**.
 |---|---|---|
 | `GET /api/admin/access`, `PUT /api/admin/access` | | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | | scope, `bff-oauth` |
-| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Nobody gives themselves a permission, neither their own nor through their role. An owner may, and the role «admin» may change its own template | scope, `permisos`, `permissions-tools` |
-| `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clientes`, `bff-oauth` |
+| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Nobody gives themselves a permission, neither their own nor through their role. An owner may, and the role «admin» may change its own template | scope, `permissions`, `permissions-tools` |
+| `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clients`, `bff-oauth` |
 | `GET /api/admin/roles`, `PUT /api/admin/roles` | Only an owner changes the role of an owner | scope, `bff-oauth` |
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
@@ -63,7 +63,7 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
 | `GET /api/bff/v1/buscar` | **Team**. It finds the clients of the two rows above (with Plane, those of `clientes`; without it, those of `my-clients`) and the tools the person may use | `search`, `without-plane` |
-| `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capacidades` |
+| `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capabilities` |
 | `GET /api/herramientas/v1`, `GET /api/herramientas/v1/{nombre}` | **Tool**. One the person may not use is 404 | `tools`, `permissions-tools` |
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
@@ -78,12 +78,12 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 
 | Operation | Scope | Proved in |
 |---|---|---|
-| `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps`: it only hears about its own applications. A guest has none, even if a permission was stored for them | scope, `permisos` |
-| `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permisos` |
-| `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permisos` |
-| `GET /internal/client-registry/v1/clients` | `client_registry: "read"`: the whole registry | scope, `clientes` |
-| `GET /internal/directorio/v1/destinatarios`, `GET /internal/directorio/v1/nombres` | `directorio: "read"`, for its own applications | scope, `directorio` |
-| `GET /internal/capacidades/v1/personas/{persona}` | The service `mcp` | scope, `capacidades` |
+| `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps`: it only hears about its own applications. A guest has none, even if a permission was stored for them | scope, `permissions` |
+| `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
+| `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
+| `GET /internal/client-registry/v1/clients` | `client_registry: "read"`: the whole registry | scope, `clients` |
+| `GET /internal/directorio/v1/destinatarios`, `GET /internal/directorio/v1/nombres` | `directorio: "read"`, for its own applications | scope, `directory` |
+| `GET /internal/capacidades/v1/personas/{persona}` | The service `mcp` | scope, `capabilities` |
 | `GET /internal/identity/v1/plane/{uuid}` | `identidad:resolve` | scope, `identity-plane-service` |
 | `GET /internal/jev/v1/ajustes`, `PUT /internal/jev/v1/estado` | `jev: "productor"` | scope, `jev` |
 | `GET /internal/eventos/v1/salida/oiksys` | A key of its own, not one of that file | `events-client` |
@@ -108,7 +108,7 @@ They serve the portal's own pages, so they are not offered to tools or agents.
 |---|---|---|
 | `GET /api/sections/…` | **Section**, and an account connected to Plane. The answer is what Plane shows that person | `bff-oauth`, `bff-oidc`, `roles-what-each-sees` |
 | `POST /api/sections/studio/format-approvals` | **Team**, the section Estudio, and a sign-in that included that permission in Plane | `bff-oauth` |
-| `GET /api/inicio/avisos` | **Team**, the section Inicio, and for each notice the permission on its client, read at that moment | `eventos-bff` |
+| `GET /api/inicio/avisos` | **Team**, the section Inicio, and for each notice the permission on its client, read at that moment | `events-bff` |
 | `/api/webs/…` | **Section**, and the rules of [Webs](contracts/nexo-webs-v1.md): who reads, creates, publishes and decides. A web of a client is only seen by who is in its project in Plane, and by the owner | `webs`, `installation-roles` |
 | `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web | `webs` |
 | `POST /api/herramientas/v1/{nombre}/acciones/…` | **Tool**, asked in the preview and again before applying it. Only the session that saw the preview can confirm it | `tools`, `team-actions` |
@@ -127,7 +127,7 @@ They serve the portal's own pages, so they are not offered to tools or agents.
 | `GET /internal/identity/v1/people/{id}/mcp` | **Service** with `identidad:person` | `mcp-person-service` |
 | `POST /internal/mcp-connect/v1/…` | **Service** `mcp` with `mcp-connect-consent` | `mcp-consent-binding`, `mcp-request-cancel` |
 | `POST /internal/agent-delegation/v1/…` | The proxy, with a key of its own, for the services it has already recognised by certificate | `whatsapp-bindings` |
-| `POST /internal/eventos/v1/recibir` | The proxy, with the signature of the subscription | `eventos-bff` |
+| `POST /internal/eventos/v1/recibir` | The proxy, with the signature of the subscription | `events-bff` |
 | `GET /internal/identity/v1/sonda` | The portal's own machine | `identity` |
 | `GET /healthz` | Anyone. It says whether it is ready, and which version | `webs` |
 

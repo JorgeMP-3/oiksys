@@ -1,21 +1,41 @@
-# oiksys-busqueda.v1
+# The search: `oiksys-busqueda.v1`
 
-The search of the portal (oiksys#491). On by default. Sources in this version: clients and tools. Plane work items are out of this version, pending decision (oiksys-app#848).
+`GET /api/bff/v1/buscar?q=…&fuentes=clientes,herramientas` finds clients and tools by their name, among those the person
+may see now. It is on by default; `OIKSYS_BFF_BUSCADOR=0` and a restart turn it off. Nothing is stored in either case.
 
-**An installation turns it off** with `OIKSYS_BFF_BUSCADOR=0` in the environment of the BFF, and a restart. The route then answers 404, `GET /auth/session` carries no `search`, and no page shows the box. Nothing is stored, so nothing is lost by turning it off or on.
-
-`GET /api/bff/v1/buscar?q=...&fuentes=clientes,herramientas` requires a team session. `q` is trimmed and must contain 2–100 characters; matching is case-insensitive. `fuentes` is an optional comma-separated selection, without duplicates; omitted selects both. Unknown, repeated or malformed parameters return 400. `OIKSYS_BFF_BUSCADOR` accepts `0` or `1` (the default), and the route returns 404 while off. Unauthenticated requests return 401; guests receive 403. Only GET is supported. While the flag is on, `GET /auth/session` carries `search: true` for a team session; the field is absent for guests and while the flag is off (absent means off). Interfaces show their search box only on that signal.
-
-Authenticated GET requests are limited per session, in memory per BFF instance: a burst of 10 and a refill of 5 per second. Excess requests return 429 with `Retry-After: 1` and `{"error":{"code":"rate_limited"}}`. Idle entries expire after two seconds; at capacity, the least recently used entry is evicted to admit a new session.
-
-A 200 response is private and not cached:
+| Parameter | Rule |
+|---|---|
+| `q` | Required. 2 to 100 characters without the spaces around it. Capitals do not matter |
+| `fuentes` | Optional. `clientes`, `herramientas` or both, separated by a comma and without repeats. Without it, both |
 
 ```json
-{"schema_version":"oiksys-busqueda.v1","fuentes":[{"fuente":"clientes","estado":"ok","resultados":[{"tipo":"cliente","id":"cl_00000000000000000000000001","titulo":"Example","url":"/anuncios/?cliente=cl_00000000000000000000000001"}]}]}
+{"schema_version": "oiksys-busqueda.v1",
+ "fuentes": [{"fuente": "clientes", "estado": "ok", "resultados": [
+   {"tipo": "cliente", "id": "cl_…", "titulo": "Nombre comercial", "url": "/next/clientes/?cliente=cl_…"}]}]}
 ```
 
-Each section has `fuente`, `estado` (`ok`, `parcial`, `error`, `sin_permiso`) and `resultados`. Results have `tipo`, `id`, `titulo`, original `url`, and optional `contexto`. `parcial` means the source exceeded 10 results; `error` has no results and does not affect the other source. The common time budget is 1 second per concurrent source. Empty authorized sets return `ok` with no results, without disclosing inaccessible items. `sin_permiso` is reserved for a future source that can safely report source-wide denial. There is no index; source permissions are rechecked on every request and again by the destination.
+- **`estado`:** `ok`; `parcial` if there were more than the 10 that are given; `error` if the source failed or took more
+  than one second. An `error` has no results and does not touch the other source. Finding nothing is `ok` with an empty
+  list: it never says that something exists and cannot be seen.
+- **`tipo`** is `cliente` or `herramienta`, and `url` is where it opens.
+- `estado: "sin_permiso"` and a text `contexto` in a result are reserved. No source sends them.
 
-With Plane installed, the clients adapter keeps the `bff.clientes@1` scope and destination for Anuncios. It also checks `clientes:leer` in the same registry snapshot. Matches visible through the directory alone link to `/next/clientes/?cliente=<cl_id>`. A client visible through both grants appears once. Without Plane the adapter uses `bff.my-clients@1`, checks the same active clients as Inicio and links to the client page.
+| Source | What it looks in | Where it leads |
+|---|---|---|
+| `clientes`, with Plane | Active clients with `anuncios · leer` or `clientes · leer` | `/anuncios/?cliente=<id>` with the first, `/next/clientes/?cliente=<id>` with only the second |
+| `clientes`, without Plane | Those of [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md) | `/next/clientes/?cliente=<id>` |
+| `herramientas` | The published tools that the person [may use](oiksys-permisos-herramientas-v1.md). None if tools are off | `/m/<nombre>/` |
 
-The tools adapter has **no catalog capability** yet; it reads the active published registry and applies publication restrictions and `PermisosStore.puedeUsarHerramienta` to each tool. Its destination is `/m/<nombre>/`. An unavailable source returns `error` without exposing its exception or partial data. Retired, unpublished and ungranted tools are excluded. No module data is copied.
+There is no index: each search looks at the permissions of the moment, and the page it leads to checks them again.
+
+| Answer | When |
+|---|---|
+| 400 | `q` is missing or has another length, or a parameter is unknown, repeated or badly formed |
+| 401 | No session |
+| 403 | A guest |
+| 404 `{"error": {"code": "not_found"}}` | The search is off |
+| 405 | Not a `GET` |
+| 429 `{"error": {"code": "rate_limited"}}`, `Retry-After: 1` | More than 10 at once or 5 per second in a session. Each process of the server counts its own |
+
+The answer is private and is not stored. `GET /auth/session` carries `search: true` when the search is on and the person
+is of the team, and nothing otherwise. A page shows its box only then.

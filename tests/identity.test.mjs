@@ -626,7 +626,7 @@ test('key loader accepts a private regular file and rejects shared permissions a
   await assert.rejects(loadIdentitySigner({ privateKeyFile: join(dir, 'link'), kid: 'test' }));
 });
 
-test('/me finds in the other instance the assertion issued by this one, and the logout invalidates it in both', async t => {
+test('the second instance rejects the assertion and the session after the logout', async t => {
   const f = await fixture(t), other = await f.instance();
   const token = (await f.request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   const me = await other('/internal/identity/v1/me', { 'x-oiksys-identity': token });

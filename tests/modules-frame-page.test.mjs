@@ -41,7 +41,8 @@ test("nothing of the v1 look in what a module serves, no --ok-* of its own, and 
   for (const module of modules) for (const [file, text] of await served(module)) {
     const at = `${module.name}/${file}`;
     assert.deepEqual(text.match(/(?<![a-z])ox-[a-z]|--(ox|nx)-[a-z]/g) ?? [], [], `${at}: v1 classes or tokens`);
-    // A colour comes from a token: no literal of the old palette. (`#123` in a comment is an issue, hence six digits or a function.)
+    // A colour comes from a token: no literal of the old palette. (`#123` in a comment is not a colour, hence six
+    // digits or a function.)
     if (file.endsWith(".css")) assert.deepEqual(text.match(/#[0-9a-f]{6}\b|\b(rgb|hsl)a?\(/gi) ?? [], [], `${at}: literal colours`);
     assert.deepEqual(text.match(/--ok-[a-z0-9-]+\s*:|setProperty\(\s*["'`]--ok-/g) ?? [], [], `${at}: defines a token of the frame`);
     const unknown = [...new Set(text.match(/--ok-[a-z0-9-]+/g) ?? [])].filter((token) => !tokens.has(token));
