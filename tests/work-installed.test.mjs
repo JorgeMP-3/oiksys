@@ -36,17 +36,20 @@ test("the workshop pages use persisted work through the portal", async t => {
           const { item } = await response.json();
           const row = page.locator('[data-key="todos:' + item.id + '"]');
           await row.waitFor();
-          await page.reload();
-          await row.locator(".ok-row-main").click();
+          // Open the saved link in a fresh document, independent of the optimistic row.
+          const href = await row.locator(".ok-row-main").evaluate(link => link.href);
+          await page.goto(href);
+          assert.equal(await page.locator(".ok-panel-title").innerText(), title);
           await page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" }).click();
           await page.getByRole(wide ? "menuitem" : "button", { name: /En una semana/ }).click();
           await row.waitFor({ state: "detached" });
           await page.reload();
           await page.getByRole("link", { name: /Más tarde/ }).click();
-          await row.getByRole("button", { name: "Traer ahora" }).click();
+          // The list ignores pointer presses for half a second as rows move under the finger.
+          await row.getByRole("button", { name: "Traer ahora" }).press("Enter");
           await row.waitFor({ state: "detached" });
           await page.getByRole("link", { name: /Te toca/ }).click();
-          await row.getByRole("button", { name: "Hecho" }).click();
+          await row.getByRole("button", { name: "Hecho" }).press("Enter");
           await row.waitFor({ state: "detached" });
           await page.getByRole("button", { name: "Deshacer" }).click();
           await row.waitFor();
