@@ -14,7 +14,7 @@
 //   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
-import { demoTransport, listenDemo, respond } from "../demo.mjs";
+import { demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -24,6 +24,7 @@ import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
+import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { withNews } from "./news-preview.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
@@ -307,7 +308,7 @@ let newsMode = "vacio", viewsMode = "no";
 const options = { signIn: false, person: ANA };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-const { enter, forward, upstreamCookie } = demoTransport("oiksys-example", person => f.sesion(person));
+let transport;
 
 async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -462,7 +463,7 @@ async function answer(req, res) {
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
-  if (await enter(req, res, url, options, PEOPLE)) return;
+  if (await transport.enter(req, res, url, options, PEOPLE)) return;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
@@ -489,11 +490,11 @@ async function answer(req, res) {
     const body = type && await readFile(new URL("../../modulos/equipo/web/" + file, import.meta.url)).catch(() => null);
     if (body) return res.writeHead(200, { "content-type": type, "cache-control": "no-store" }).end(body);
   }
-  // The modules that are not in this repository say so with the page the proxy gives when a module is down.
-  const absent = { anuncios: "ads", crm: "crm", tableros: "boards" }[/^\/([a-z]+)(?:\/|$)/.exec(url.pathname)?.[1]];
-  if (absent) return res.writeHead(503, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(await readFile(join(f.dist, "_shell/no-disponible", absent, "index.html")));
+  // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
+  const app = appOf(url.pathname);
+  if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app));
   if (url.pathname.startsWith("/api/equipo/v1/")) {
-    const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), upstreamCookie(req.headers.cookie));
+    const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.searchParams.has("incidencias")) issuesMode = url.searchParams.get("incidencias");
@@ -507,8 +508,10 @@ async function answer(req, res) {
     const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
-  const { upstream, headers } = await forward(req, f.base);
-  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(await withNews(await upstream.text(), newsMode, "OikSys"));
+  const { upstream, headers } = await transport.forward(req, f.base);
+  // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
+  const mine = text => withOwnPlane(text, demoOrigin(req));
+  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode, "OikSys")));
   // The synthetic person has no Plane behind: their projects are put into the session the page reads.
   if (url.pathname === "/auth/session" && upstream.ok) {
     const session = await upstream.json();
@@ -518,7 +521,7 @@ async function answer(req, res) {
       projects: projectsKnown && projectsMode !== "ninguno" ? PROJECTS : [] };
     return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(frameMode === "defecto" ? { frame_default: true } : {}), ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
   }
-  return respond(req, res, url, upstream, headers);
+  return respond(req, res, url, upstream, headers, mine);
 }
 
 /**
@@ -533,6 +536,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];
   await publishExamples();
+  transport = demoTransport("oiksys-example", person => f.sesion(person));
   return listenDemo(answer, port, host, closers);
 }
 

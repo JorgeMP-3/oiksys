@@ -68,9 +68,7 @@ The BFF resolves the active view on every read, in this order:
 
 1. The view the person chose (their own, or a shared one they follow), if it still exists and is theirs or still
    shared.
-2. The starting view that Administration mapped to the person's role: the BFF role ID (`role_assignments.role`:
-   `admin`, `management`, `studio`, `paid`, `accounts`, `agile`, `administration`), read from the base on each
-   request.
+2. The starting view that Administration mapped to the person's role: the installed role ID in `role_assignments.role`, read from the database on each request. The catalogue excludes closed or future sections, including Webs.
 3. The installation's default view.
 4. The built-in view: every entry the person may see, in the order of the frame, and the default blocks. This is
    exactly what a person sees with the flag off, so **nobody starts with an empty page**.

@@ -14,8 +14,8 @@ const NONE = new Set();
 export const TOOL_ROUTE = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/$/;
 
 export function sectionVisible(matrix, user, role, section, readable = NONE) {
-  if (matrix?.sections?.find((s) => s.id === section)?.status === "soon") return false;
-  if (section === "webs") return !user?.is_guest;
+  const definition = matrix?.sections?.find(s => s.id === section);
+  if (!definition || definition.status === "soon" || (section === "webs" && user?.is_guest)) return false;
   // Administración is for who administers, as the BFF says of this session: an entry that would answer «Sin acceso»
   // is not shown, whatever level the role's row has.
   if (section === "administration") return user?.can_manage_roles === true;
@@ -41,6 +41,15 @@ export function readableApps(body) {
 export const TOP = ["home", "plan"];
 export const AREAS = [{ id: "studio", entries: ["studio", "webs"] }, { id: "paid", entries: ["paid", "ads", "boards", "results", "crm"] }];
 export const FOOT = ["administration"];
+
+// Aliases belong to the installation and follow the original label, so renaming it takes effect immediately.
+export const sectionName = (matrix, section) => Object.hasOwn(matrix?.menuLabels ?? {}, section.label)
+  ? matrix.menuLabels[section.label] : section.label;
+export function menuAreas(matrix) {
+  const available = new Set((matrix?.sections ?? []).filter(s => s.status !== "soon").map(s => s.id));
+  return (matrix?.areas ?? AREAS).filter(area => area.entries.some(id => available.has(id)));
+}
+export const planeArea = areas => areas.find(area => area.entries.includes("studio")) ?? areas[0];
 // The links of Help: entry, today's address and icon. Incidencias only where the installation has it.
 export const HELP = [["aplicaciones", "/aplicaciones/", "apps"], ["guias", "/guias/", "guides"], ["noticias", "/noticias/", "news"], ["incidencias", "/incidencias/", "issues"], ["conexiones", "/conexiones/", "connections"]];
 
@@ -67,8 +76,10 @@ const inOrder = (items, order) => order.map((id) => items.find((item) => item.id
  */
 export function menuFor({ matrix, user, tools = [], issues = false, labels = {}, pages = { home: "/next/" }, plane = "", readable = NONE, gallery = false, installed = {} }) {
   const seen = (matrix?.sections ?? []).filter((section) => sectionVisible(matrix, user, user?.role, section.id, readable))
-    .map((section) => ({ id: section.id, label: labels[section.id] ?? section.label, href: hrefOf(section, pages), icon: section.icon ?? "" }));
-  const areas = matrix?.areas ?? AREAS;
+    .map((section) => ({ id: section.id, label: sectionName(matrix, section), href: hrefOf(section, pages), icon: section.icon ?? "" }));
+  const areas = menuAreas(matrix);
+  const external = plane && !user?.is_guest
+    ? { id: "plane", label: labels.plane ?? "Plane", href: plane, icon: "out", out: true } : null;
   const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
   // Clientes is the frame's own entry, like Help: no section of the role matrix and no view moves it. Team only.
   const clients = !user?.is_guest && pages.clients ? [{ id: "clients", label: labels.clients ?? "Clientes", href: pages.clients, icon: "clients" }] : [];
@@ -77,10 +88,10 @@ export function menuFor({ matrix, user, tools = [], issues = false, labels = {},
   // no number: that would cost its reads on every page.
   if (installed.plane !== false && pages.tray && top[0]?.id === "home") top.splice(1, 0, { id: "tray", label: labels.tray ?? "Bandeja", href: pages.tray, icon: "tray" });
   const menu = { top: [...top, ...clients, ...seen.filter((item) => !placed.has(item.id))], areas: [], tools: [], foot: inOrder(seen, FOOT), help: [] };
+  if (!areas.length && external && seen.length) menu.top.push(external);
   for (const area of areas) {
     const items = inOrder(seen, area.entries);
-    // Plane is where the design work lives: it opens from Estudio, outside the portal.
-    if (area.id === "studio" && items.length && plane) items.push({ id: "plane", label: labels.plane ?? "Plane", href: plane, icon: "out", out: true });
+    if (area === planeArea(areas) && items.length && external) items.push(external);
     if (items.length) menu.areas.push({ id: area.id, label: area.label, items });
   }
   // The gallery opens the group of the team tools, for the team and only where the installation serves them: it is

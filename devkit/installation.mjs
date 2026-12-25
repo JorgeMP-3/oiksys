@@ -6,14 +6,20 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // A standalone kit can ship the public roles.json beside installation.json.
-// An explicit installation must never silently pick another company's list.
+// Older kits and installations without a matrix use the same defaults as the portal.
 export function teamRoles() {
-  const directory = process.env.OIKSYS_INSTALLATION_DIR ?? (process.env.OIKSYS_KIT_INSTALLATION
-    ? dirname(process.env.OIKSYS_KIT_INSTALLATION) : fileURLToPath(new URL("../deploy/example", import.meta.url)));
-  const { roles } = JSON.parse(readFileSync(join(directory, "roles.json"), "utf8"));
+  const directory = process.env.OIKSYS_INSTALLATION_DIR || (process.env.OIKSYS_KIT_INSTALLATION
+    ? dirname(process.env.OIKSYS_KIT_INSTALLATION) : fileURLToPath(new URL(".", import.meta.url)));
+  let source;
+  try { source = readFileSync(join(directory, "roles.json"), "utf8"); }
+  catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    source = readFileSync(new URL("default-roles.json", import.meta.url), "utf8");
+  }
+  const { roles } = JSON.parse(source);
   const ids = roles.map(role => role.id);
-  if (!ids.includes("client") || new Set(ids).size !== ids.length
-      || ids.some(id => typeof id !== "string" || !/^[a-z][a-z0-9_-]{0,40}$/.test(id) || Object.hasOwn(Object.prototype, id)))
+  if (!ids.includes("admin") || !ids.includes("client") || new Set(ids).size !== ids.length
+      || ids.some(id => typeof id !== "string" || !/^[a-z][a-z0-9_-]{0,40}$/.test(id) || Object.hasOwn(Object.prototype, id) || id === "workspace_admin"))
     throw new Error("Invalid installation roles.json");
   return ids.filter(id => id !== "client");
 }

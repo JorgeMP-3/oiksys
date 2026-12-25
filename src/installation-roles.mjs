@@ -19,6 +19,8 @@ export function validateMatrix(matrix) {
         || (section.status === "module" && !localPath(section.href))
         || (section.health !== undefined && !localPath(section.health))) fail("section " + section.id);
   }
+  if (matrix.menuLabels !== undefined && (!matrix.menuLabels || typeof matrix.menuLabels !== "object"
+      || Array.isArray(matrix.menuLabels) || !Object.values(matrix.menuLabels).every(label))) fail("menu labels");
   if (matrix.areas !== undefined) {
     const areas = matrix.areas;
     if (!Array.isArray(areas) || !unique(areas.map(area => area?.id))

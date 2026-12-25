@@ -1,8 +1,11 @@
 // Local demos only. The real BFF owns sessions, permissions, documents and tool responses.
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 
-export function demoTransport(COOKIE, session) {
+export function demoTransport(prefix, session) {
+  // Ports share a cookie jar. A separate name per start also prevents reusing a previous demo's dead session.
+  const COOKIE = prefix + "-" + randomUUID();
   // The BFF's session cookie (__Host-nexo) needs https or a browser that takes http://localhost for it. This server is
   // plain http, so the browser keeps the same value under another name, without Secure.
   const OUT = "out", SIGNED_OUT = `${COOKIE}=${OUT}; Path=/; HttpOnly; SameSite=Lax`;
@@ -37,9 +40,13 @@ export function demoTransport(COOKIE, session) {
   return { enter, forward, upstreamCookie };
 }
 
-export async function respond(req, res, url, upstream, headers) {
+export const demoOrigin = req => `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
+
+export async function respond(req, res, url, upstream, headers, transform) {
   // The BFF writes its public origin in the policy of a tool and of the page that frames it; here that is this address.
-  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, `http://${req.headers.host}`);
+  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, demoOrigin(req));
+  if (transform && (/^text\/html/.test(headers["content-type"]) || url.pathname === "/_frame/v1/frame.json"))
+    return res.writeHead(upstream.status, headers).end(transform(await upstream.text()));
   res.writeHead(upstream.status, headers).end(Buffer.from(await upstream.arrayBuffer()));
 }
 

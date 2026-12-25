@@ -24,28 +24,45 @@ export function installation(site) {
   // The last day Inicio says the interface is new (YYYY-MM-DD, a real day), or none: the installation's launch is its own.
   const date = /^\d{4}-\d{2}-\d{2}$/.test(newInterfaceUntil) ? new Date(`${newInterfaceUntil}T00:00:00Z`) : null;
   const until = date && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(newInterfaceUntil) ? newInterfaceUntil : "";
-  // The company's own logo: an SVG of this site under /brand/, which the build inlines (brandLockup), or none.
+  // The company's own logo: an SVG of this site under /brand/, which the build inlines (companyLogo), or none.
   const own = typeof logo === "string" && /^\/brand\/[\w-]+(?:\/[\w-]+)*\.svg$/.test(logo) ? logo : "";
   return { name: String(name), theme: THEMES.includes(theme) ? theme : "oiksys", plane: origin, newInterfaceUntil: until, logo: own };
 }
 
 /**
- * What the head of the frame shows as its brand. The frame is the company's control panel, so with a logo of the
- * installation the company's logo is the only one, and the product's name goes under it as text, with no symbol;
- * without one, OikSys's own lockup alone (and the company's name in its chip, as before). `logo` is
- * the text of the installation's SVG, read by the build: only its root tag is touched, to give it the frame's class
- * and the company's name. `{marca}` is the visible product name, which the build puts in.
- * @param {{ site: object, lockup: string, logo?: string }} o
+ * How the mark stands to the names, everywhere the brand is shown:
+ *   "beside"  the mark at the left of two lines, OikSys and the company under it;
+ *   "above"   the mark over the name, as the logo's own guide asks, and the company under both.
+ * The owner is choosing between the two (2026-12-25). To change it, change this word; once chosen, the other one goes
+ * from here and from frame.css (`.is-beside`, `.is-above`).
  */
-export function brandLockup({ site, lockup, logo = "" }) {
-  const { name, logo: path } = installation(site), svg = String(logo).trim();
-  if (!path || !/^<svg[\s>]/.test(svg)) return lockup;
-  const company = svg.replace(/^<svg/, `<svg class="ok-company-logo" role="img" aria-label="${esc(name)}"`);
-  return `<span class="ok-brandset">${company}<span class="ok-brand-by">{marca}</span></span>`;
+export const BRAND_FORM = "beside";
+
+/**
+ * The brand of the frame: OikSys, with the company that uses it under it. The company is written, never drawn: its
+ * name is in every installation and can be read at this size whatever its length, and its logo may not exist or be of
+ * any shape. The logo has its place in the entry page (companyLogo).
+ * @param {{ site: object, mark: string, wordmark: string, form?: "beside" | "above" }} o  the SVGs are
+ *   public/_frame/v1/brand/oiksys-mark-small.svg and oiksys-wordmark.svg, read by the build.
+ */
+export function brandLockup({ site, mark, wordmark, form = BRAND_FORM }) {
+  const { name } = installation(site);
+  return `<span class="ok-brandset is-${form}">${mark}${wordmark}${name ? `<span class="ok-brand-company">${esc(name)}</span>` : ""}</span>`;
 }
 
-// With a logo of the installation, the icon of the tab is the company's too: the site's own under /brand/.
-const head = ({ title, theme, styles = [], script, logo = "" }, icons = logo ? "/brand" : "/_frame/v1/brand") => `<!doctype html>
+/**
+ * The company's own logo, inlined so that its dark shapes (`currentColor`) follow light and dark, or "" when the
+ * installation has none. `logo` is the text of its SVG, read by the build: only its root tag is touched, to give it the
+ * frame's class and the company's name.
+ */
+export function companyLogo({ site, logo = "" }) {
+  const { name, logo: path } = installation(site), svg = String(logo).trim();
+  return path && /^<svg[\s>]/.test(svg) ? svg.replace(/^<svg/, `<svg class="ok-company-logo" role="img" aria-label="${esc(name)}"`) : "";
+}
+
+// The icon of the tab goes with the look the installation opens with: the company's own (the site's, under /brand/) with
+// the company's theme and a logo, and the product's otherwise.
+const head = ({ title, theme, styles = [], script, logo = "" }, icons = logo && theme === "company" ? "/brand" : "/_frame/v1/brand") => `<!doctype html>
 <html lang="es" data-ok-theme-default="${theme}">
 <head>
 <meta charset="utf-8">
@@ -63,12 +80,15 @@ ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <script type="module" src="${script}"></script>
 </head>`;
 
-// The company's name in its chip. With the company's logo in the brand (brandLockup) the chip would say it twice.
-const chip = (name, logo = "") => (name && !logo ? `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>` : "");
+// Whose door it is, over the sign-in: the company's logo or, without one, its name in a chip.
+const doorplate = (name, logo) => logo || (name ? `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>` : "");
 const seg = (label, attr, values) => `<div class="ok-seg" role="group" aria-label="${esc(label)}">${Object.entries(values).map(([id, text]) => `<button type="button" ${attr}="${id}" aria-pressed="false">${esc(text)}</button>`).join("")}</div>`;
 
-/** @param {{ site: object, lockup: string, mark: string }} o  the SVGs are public/_frame/v1/brand/*.svg, read by the build. */
-export function entryPage({ site, lockup, mark, ownOnly = false }) {
+/**
+ * @param {{ site: object, lockup: string, mark: string, company?: string, ownOnly?: boolean }} o  lockup: brandLockup; mark: the large disc
+ *   (public/_frame/v1/brand/oiksys-mark.svg); company: the company's logo (companyLogo), or "".
+ */
+export function entryPage({ site, lockup, mark, company = "", ownOnly = false }) {
   const t = T.entry, { name, theme, logo } = installation(site);
   const notices = Object.entries(t.notices).map(([id, text]) => `<div class="ok-alert is-warn" role="alert" data-ok-notice="${id}" hidden><div>${esc(text)}</div></div>`).join("\n");
   return `${head({ title: t.title, theme, logo, styles: ["/_frame/v1/entry.css"], script: "/_frame/v1/entry.js" })}
@@ -82,7 +102,7 @@ ${logo ? "" : mark}
 <ul class="ok-entry-pieces">${t.pieces.map((piece) => `<li>${esc(piece)}</li>`).join("")}</ul>
 </div>
 <div class="ok-entry-door">
-${chip(name, logo)}
+${doorplate(name, company)}
 <h2 class="ok-entry-h2">${esc(t.heading)}</h2>
 <p>${esc(t.text)}</p>
 ${notices}
@@ -130,12 +150,11 @@ export const FRAME_HOME = PAGES.home;
  *   it unless the session says the frame is the default (`frame_default`), so the default state never flashes it.
  */
 export function frameChrome({ site, lockup, back = "" }) {
-  const t = T.frame, { name, plane, logo } = installation(site);
+  const t = T.frame, { name, plane } = installation(site), home = esc(t.home(name));
   const skeleton = `<span class="ok-skel"></span><br><span class="ok-skel"></span><br><span class="ok-skel"></span>`;
   const rail = `<aside class="ok-rail" id="ok-rail" aria-label="${esc(t.rail)}">
 <a class="ok-skip ok-btn is-primary is-sm" href="#ok-main" data-ok-skip>${esc(t.skip)}</a>
-<a class="ok-brand" href="${FRAME_HOME}" aria-label="${esc(t.home)}">${lockup}</a>
-${chip(name, logo)}
+<a class="ok-brand" href="${FRAME_HOME}" aria-label="${home}">${lockup}</a>
 <div data-ok-menu data-ok-plane="${esc(plane)}" role="navigation" aria-label="${esc(t.nav)}" aria-busy="true">${skeleton}</div>
 <div class="ok-rail-foot">
 <div data-ok-menu-foot></div>
@@ -145,10 +164,10 @@ ${chip(name, logo)}
 <button class="ok-scrim" type="button" hidden><span class="ok-sr">${esc(t.closeMenu)}</span></button>`;
   const top = `<div class="ok-top" role="banner">
 ${menuButton(t)}
-${!plane && name ? `<span class="ok-top-company">${esc(name)}</span>` : ""}
+<a class="ok-brand ok-top-brand" href="${FRAME_HOME}" aria-label="${home}">${lockup}</a>
 ${searchBox(T.search)}
-${back ? `<p class="ok-meta ok-top-grow" data-ok-old hidden>${esc(t.preview)}&nbsp;<a class="ok-link" data-ok-back href="${esc(back)}">${esc(t.back)}</a></p>` : ""}
 <a class="ok-top-me" href="${PAGES.perfil}" title="${esc(t.profile)}" data-ok-top-me><span class="ok-avatar" aria-hidden="true" data-ok-top-initials></span><span class="ok-sr">${esc(t.profile)}</span></a>
+${back ? `<p class="ok-meta ok-top-grow" data-ok-old hidden>${esc(t.preview)}&nbsp;<a class="ok-link" data-ok-back href="${esc(back)}">${esc(t.back)}</a></p>` : ""}
 </div>`;
   return { rail, top };
 }

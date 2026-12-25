@@ -1,6 +1,10 @@
 # The example company
 
-Everything here is invented. `pnpm start` runs [`server.mjs`](server.mjs): the real server of the portal, with a PostgreSQL that lives in memory, and made-up answers for the applications that are not in this repository. It contacts nobody and keeps nothing.
+Everything here is invented. `pnpm start` runs [`server.mjs`](server.mjs): the real server of the portal, with a PostgreSQL that lives in memory, and made-up answers for the applications that are not in this repository. It contacts nobody and keeps nothing, not even who had signed in: each start begins again as the owner.
+
+It opens with the look of OikSys. That of the company is in Mi perfil → Aspecto, and `theme` in `site.json` chooses the one everybody meets first. In the corner of the menu, and in the bar of a phone, the company is written under OikSys by its `name`.
+
+Anuncios, CRM, Tableros and Plane are applications of their own and are not here: their entries of the menu open [a page that says so](app-pages.mjs).
 
 For a company without Plane, use the [workshop example](../workshop/README.md) or follow the [installation guide](../../docs/without-plane.md).
 

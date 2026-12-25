@@ -37,17 +37,31 @@
 .ok .ok-sheet.is-bare { padding: var(--ok-sp-5) clamp(var(--ok-sp-2), 2vw, var(--ok-sp-5)) var(--ok-sp-6); border-color: transparent; background: none; box-shadow: none; }
 .ok .ok-btn.ok-menu-btn { display: none; }
 /* The person in the top bar: only where the rail is a drawer (below), so the profile is always one touch away. */
-.ok .ok-top-me, .ok .ok-top-company { display: none; }
+.ok .ok-top-me { display: none; }
 
 /* ── 1. Navigation rail and drawer ────────────────────────────────────── */
 .ok .ok-rail { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--ok-sp-1); height: 100vh; height: 100dvh; padding: var(--ok-sp-4) var(--ok-sp-3) var(--ok-sp-3); overflow-y: auto; overscroll-behavior: contain; }
-.ok .ok-brand { display: flex; align-items: center; gap: 0.625rem; padding: 0.125rem var(--ok-sp-2); color: var(--ok-fg); text-decoration: none; }
+.ok .ok-brand { display: flex; align-items: center; padding: 0.125rem var(--ok-sp-2); border-radius: var(--ok-r-ctl); color: var(--ok-fg); text-decoration: none; }
+.ok .ok-rail > .ok-brand { margin-bottom: var(--ok-sp-3); }
+/* The brand: OikSys, and under it the company that uses it (brandLockup in src/render-frame.mjs). In the rail a long
+   name takes the lines it needs. The size of its text is the height of the wordmark, and the rest follows from it. */
+.ok .ok-brandset { display: grid; min-width: 0; font-size: 1.0625rem; }
+.ok .ok-brand-mark { display: block; }
+.ok .ok-brand-name { display: block; width: auto; height: 1em; }
+.ok .ok-brand-company { min-width: 0; color: var(--ok-fg-2); font: 500 var(--ok-t-small) / 1.25 var(--ok-font); overflow-wrap: anywhere; }
+/* The mark at the left of the two lines, as tall as both. */
+.ok .ok-brandset.is-beside { grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem 0.625rem; align-items: start; }
+.ok .is-beside > .ok-brand-mark { grid-row: 1 / span 2; width: 2.25rem; height: 2.25rem; }
+/* The mark over the name, with the measures of the logo's guide: 2.4 times the height of its capitals, which are
+   0.78 of the wordmark, and 0.55 of them between the two. */
+.ok .ok-brandset.is-above { justify-items: center; text-align: center; }
+.ok .is-above > .ok-brand-mark { width: 1.88em; height: 1.88em; margin-bottom: 0.43em; }
+.ok .is-above > .ok-brand-company { margin-top: 0.125rem; }
+/* In the top bar only where the rail is a drawer (below), so the brand is always in view. */
+.ok .ok-top-brand { display: none; }
+/* The company's own logo, in the entry page. Its dark shapes are currentColor, so it follows light and dark. */
+.ok .ok-company-logo { display: block; width: auto; max-width: 100%; height: 2.75rem; }
 .ok .ok-lockup { display: block; height: 1.625rem; width: auto; }
-/* With a logo of the installation the company goes first, as the panel is its own, and OikSys under it, small
-   (brandLockup in src/render-frame.mjs). The logo's dark shapes are currentColor, so it follows light and dark. */
-.ok .ok-brandset { display: grid; justify-items: start; gap: 0.5rem; margin-bottom: var(--ok-sp-2); }
-.ok .ok-company-logo { display: block; height: 2.75rem; width: auto; }
-.ok .ok-brand-by { display: block; color: var(--ok-fg-2); font: 600 0.9375rem / 1 var(--ok-font-head); letter-spacing: 0.01em; }
 .ok .ok-piece-people { fill: var(--ok-piece-people); }
 .ok .ok-piece-agents { fill: var(--ok-piece-agents); }
 .ok .ok-piece-apps { fill: var(--ok-piece-apps); }
@@ -630,7 +644,6 @@
 .ok .ok-state p { max-width: 30rem; margin: 0; }
 /* A page outside the frame (no rail): the mark, what happened and the way back, in the middle of the screen. */
 .ok .ok-outside { display: grid; align-content: center; justify-items: start; gap: var(--ok-sp-3); width: min(34rem, 100%); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: var(--ok-sp-5); color: var(--ok-fg-2); font-size: var(--ok-t-lead); }
-.ok .ok-outside .ok-lockup { height: 1.75rem; margin-bottom: var(--ok-sp-5); }
 .ok .ok-outside .ok-brandset { margin-bottom: var(--ok-sp-5); }
 .ok .ok-outside-title { margin: 0; color: var(--ok-fg); font: var(--ok-head-weight) var(--ok-t-h1) / var(--ok-lh-tight) var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 .ok .ok-outside p { max-width: 30rem; margin: 0; }
@@ -657,16 +670,19 @@
      under the drawer and its scrim (40 and 39). */
   .ok .ok-top { position: sticky; top: 0; z-index: 30; flex-wrap: wrap; gap: var(--ok-sp-2); padding-block: var(--ok-sp-2); background: var(--ok-bg); }
   .ok .ok-top-grow { justify-content: flex-start; }
-  .ok .ok-top-company { display: block; min-width: 0; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 1.125rem / 1.25 var(--ok-font-head); }
+  /* The brand, after the menu button. It takes the room the buttons leave and no more than it needs, so a long name
+     never sends them to a second row: it is cut here, on one line, and is whole in the drawer. */
+  .ok .ok-top-brand { display: flex; flex: 1 1 0; min-width: 0; max-width: max-content; min-height: 2.75rem; padding: 0; }
+  .ok .ok-top-brand .ok-brand-company { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The search is a button at the end of the bar; open, its input lies over the bar and the list under it. */
-  .ok .ok-search-box { position: static; flex: none; }
-  /* It goes to the end, next to the person, unless the preview line shows: then the bar keeps the order of the
-     document (menu, search, the line, the person), which is the order Tab walks it in (WCAG 2.4.3). */
-  .ok .ok-top:not(:has(> [data-ok-old]:not([hidden]))) > .ok-search-box { margin-left: auto; order: 1; }
+  .ok .ok-search-box { position: static; flex: none; margin-left: auto; }
   /* The person, at the end of the bar: the avatar is the link to Mi perfil, with the room a finger needs. It comes
      after the search button, or alone at the end when search is off. */
-  .ok .ok-top-me { display: inline-flex; align-items: center; justify-content: center; order: 2; flex: none; min-width: 2.75rem; min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill); text-decoration: none; }
+  .ok .ok-top-me { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill); text-decoration: none; }
   .ok .ok-search-box:not([hidden]) ~ .ok-top-me { margin-left: 0; }
+  /* The preview line, while it shows, has a row of its own under the others. Nothing here is reordered: the bar is
+     drawn in the order of the document, which is the order Tab walks it in (WCAG 2.4.3). */
+  .ok .ok-top > .ok-top-grow { flex-basis: 100%; align-items: center; margin: 0; }
   .ok .ok-top-me[aria-current="page"] > .ok-avatar { box-shadow: 0 0 0 2px var(--ok-bg), 0 0 0 4px var(--ok-action); }
   .ok .ok-btn.ok-search-open { display: inline-flex; }
   .ok .ok-search-box > .ok-search { display: none; }

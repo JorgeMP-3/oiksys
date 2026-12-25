@@ -64,3 +64,69 @@ test("the server, browser, profile proposals and plugin lists share one installa
   assert.deepEqual(ROLES, { admin: "Dirección", repair: "Reparación" });
   assert.deepEqual(DEPARTMENTS, { repair: "Reparación" });
 });
+
+test("Webs requires a current grant in the page, API, menu and views. A future section stays closed", async t => {
+  const { bff, ANA, BEA } = await import("../test-support/herramientas.mjs");
+  const { sectionVisible } = await import("../public/_frame/v1/menu-model.js");
+  const { entryVisible } = await import("../src/views.mjs");
+  const rolesMatrix = structuredClone(MATRIX), row = rolesMatrix.roles.find(r => r.id === "paid");
+  row.access.webs = "none";
+  rolesMatrix.sections.find(s => s.id === "studio").status = "soon";
+  const f = await bff(t, { rolesMatrix, newFrame: true });
+  const denied = await f.sesion(ANA), member = await f.sesion(BEA);
+  await f.server.db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
+  const user = { role: "paid", is_guest: false };
+  for (const id of ["webs", "studio"]) {
+    assert.equal(f.server.roleStore.canSee(user, id), false);
+    assert.equal(entryVisible(rolesMatrix, user, row.access, id), false);
+    assert.equal(sectionVisible(rolesMatrix, user, user.role, id), false);
+  }
+  for (const path of ["/next/webs/", "/api/webs", "/api/sections/studio"])
+    assert.equal((await f.pedir(path, denied)).status, 403, path);
+  assert.equal((await f.pedir("/api/webs", member)).status, 200);
+  assert.equal((await f.pedir("/api/sections/studio", member)).status, 403);
+});
+
+test("old profile proposals can be read and replaced without losing preferences or accepting retired options", async t => {
+  const { bff, ANA } = await import("../test-support/herramientas.mjs");
+  const { handleProfile } = await import("../src/profile.mjs");
+  const f = await bff(t), db = f.server.db, cookie = await f.sesion(ANA);
+  const old = { proposed_role: "retired", proposed_department: "retired", theme: "dark", status: "complete" };
+  await db.run("INSERT INTO profiles VALUES ($1,$2,0)", [ANA, JSON.stringify(old)]);
+  const response = await f.pedir("/api/profile", cookie);
+  assert.equal(response.status, 200);
+  const { profile } = await response.json();
+  assert.deepEqual([profile.proposed_role, profile.proposed_department, profile.theme], [null, null, "dark"]);
+  const patch = body => handleProfile({ db, userId: ANA, method: "PATCH", body });
+  assert.equal((await patch({ proposed_role: "retired" })).status, 400);
+  const saved = await patch({ proposed_role: "paid" });
+  assert.equal(saved.status, 200);
+  assert.deepEqual([saved.body.profile.theme, saved.body.profile.proposed_department], ["dark", null]);
+});
+
+test("custom names, a new area and a module without a description are consistent across both written guides", async () => {
+  const { SITE } = await import("../src/installation.mjs");
+  const { menuFor } = await import("../public/_frame/v1/menu-model.js");
+  const { firstDayGuidePage } = await import("../src/render-frame-first-day.mjs");
+  const { interfaceGuidePage } = await import("../src/render-frame-guide.mjs");
+  const custom = structuredClone(matrix);
+  custom.sections.push({ id: "plan", label: "Agenda", status: "ready" },
+    { id: "paid", label: "Publicidad", status: "ready" },
+    { id: "parts", label: "Recambios", status: "module", href: "/parts/" });
+  custom.areas = [{ id: "sales", label: "Ventas", entries: ["paid", "parts"] }];
+  Object.assign(custom.roles[0].access, { plan: "full", paid: "full", parts: "full" });
+  validateMatrix(custom);
+  const menu = menuFor({ matrix: custom, user: { role: "admin" }, plane: SITE.installation.plane,
+    labels: { plan: "old", paid: "old" } });
+  assert.equal(menu.top[1].label, "Agenda");
+  assert.deepEqual(menu.areas[0].items.map(item => item.label), ["Publicidad", "Recambios", "Plane"]);
+  for (const render of [firstDayGuidePage, interfaceGuidePage]) {
+    const html = render({ site: SITE, matrix: custom, lockup: "" });
+    assert.match(html, /Ventas/);
+    assert.match(html, /Agenda/);
+    assert.match(html, /Recambios/);
+    assert.doesNotMatch(html, /Estudio y Paid Media|undefined|\{(?:ads|boards|crm|administration|plan|paid|studio)\}/);
+  }
+  custom.areas = [];
+  assert.ok(menuFor({ matrix: custom, user: { role: "admin" }, plane: SITE.installation.plane }).top.some(entry => entry.id === "plane"));
+});

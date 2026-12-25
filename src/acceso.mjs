@@ -30,7 +30,7 @@ export class AccessStore {
   // roles: the RoleStore, which says who administers with the same snapshot as the transaction.
   constructor(db, seed, roles, now = Date.now) {
     this.db = db; this.seed = seed; this.roles = roles; this.now = now;
-    this.sections = seed.sections.map(s => ({ id: s.id, label: s.label, editable: BFF_SECTIONS.includes(s.id) }));
+    this.sections = seed.sections.map(s => ({ id: s.id, label: s.label, editable: s.status !== "soon" && BFF_SECTIONS.includes(s.id) }));
     // «client» is automatic for guests and is governed by «Los clientes pueden entrar»: it is not edited here.
     this.editable = seed.roles.filter(r => r.id !== "client").map(r => ({ id: r.id, label: r.label }));
   }

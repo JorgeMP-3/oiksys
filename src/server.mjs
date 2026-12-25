@@ -1235,6 +1235,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
+        // Webs has its own action and project rules, in addition to the installation's section gate.
+        if ((path === "/api/webs" || path.startsWith("/api/webs/")) && !see("webs")) throw new OAuthError(403, "forbidden");
         if (ingest) return json(res,201,await webs.ingest(req,ingest[1],url.searchParams,identity));
         if (path === "/api/webs" || path.startsWith("/api/webs/")) {
           if (url.search) throw new OAuthError(400,"invalid_request");
@@ -1735,6 +1737,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (portalPage) {
         const session = await authenticated(req, res);
         if (!SERVICES.plane && (clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
+          return res.writeHead(403).end();
+        if (!session.user.is_guest && /^\/next\/webs(?:\/index\.html|\/)?$/.test(clean) && !roles.canSee(session.user, "webs"))
           return res.writeHead(403).end();
         const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];
         if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, "/tu-proyecto/");

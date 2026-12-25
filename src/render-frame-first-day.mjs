@@ -6,7 +6,8 @@
 // menu opens it. A new module of the matrix is a new row.
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { AREAS, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
+import { guideMenu } from "./render-frame-menu.mjs";
+import { menuAreas, planeArea, sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
 import { INTERFACE_GUIDE } from "./frame-entry.mjs";
 import { WRITTEN_GUIDES } from "./pages.mjs";
 import { frameDocument, installation } from "./render-frame.mjs";
@@ -22,29 +23,30 @@ const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0,
 export function firstDayApps({ matrix, site }) {
   const t = T.firstDay, f = T.frame;
   const modules = (matrix?.sections ?? []).filter((s) => s.status === "module");
-  const row = (place) => (s) => ({ id: s.id, label: f.entries[s.id] ?? s.label, place, href: s.href, text: s.description });
-  const placed = new Set([...FOOT, ...AREAS.flatMap((area) => area.entries)]);
+  const row = (place) => (s) => ({ id: s.id, label: sectionName(matrix, s), place, href: s.href, text: s.description ?? "" });
+  const areas = menuAreas(matrix);
+  const placed = new Set([...FOOT, ...areas.flatMap((area) => area.entries)]);
   const plane = installation(site).plane;
   return [
     // As in menuFor: a module that is in none of the lists goes to the top of the menu.
     ...modules.filter((s) => !placed.has(s.id)).map(row(T.interfaceGuide.top)),
-    ...AREAS.flatMap((area) => [
-      // Plane is where the design work lives: the menu opens it from Estudio, outside the portal.
-      ...(area.id === "studio" && plane ? [{ id: "plane", label: f.entries.plane, place: f.groups.studio, href: plane, text: t.plane, out: true }] : []),
-      ...area.entries.map((id) => modules.find((s) => s.id === id)).filter(Boolean).map(row(f.groups[area.id])),
+    ...(!areas.length && plane ? [{ id: "plane", label: f.entries.plane, place: T.interfaceGuide.top, href: plane, text: t.plane, out: true }] : []),
+    ...areas.flatMap((area) => [
+      ...(area === planeArea(areas) && plane ? [{ id: "plane", label: f.entries.plane, place: area.label ?? f.groups[area.id], href: plane, text: t.plane, out: true }] : []),
+      ...area.entries.map((id) => modules.find((s) => s.id === id)).filter(Boolean).map(row(area.label ?? f.groups[area.id])),
     ]),
     ...FOOT.map((id) => modules.find((s) => s.id === id)).filter(Boolean).map(row(T.interfaceGuide.foot)),
   ];
 }
 
 export function firstDayGuidePage({ site, lockup, matrix }) {
-  const t = T.firstDay, f = T.frame, label = Object.fromEntries((matrix?.sections ?? []).map((s) => [s.id, s.label]));
+  const t = T.firstDay, f = T.frame;
   const mcpGuide = WRITTEN_GUIDES.find(([id]) => id === "mcp");
   if (!mcpGuide) throw new Error("first-day guide: Guías has no written guide «mcp»");
   const help = HELP.filter(([id]) => id !== "incidencias" || site?.issuesEnabled).map(([id]) => f.help[id]);
   // The names the texts mention are the menu's and the pages' own.
-  const names = { home: label.home, tray: f.entries.tray, plan: f.entries.plan, clients: f.entries.clients, studio: f.groups.studio, paid: f.groups.paid,
-    administration: label.administration, help: f.groups.help, helpList: listed(help), tools: f.groups.tools, profile: f.profile,
+  const names = { ...guideMenu(matrix), tray: f.entries.tray, clients: f.entries.clients,
+    help: f.groups.help, helpList: listed(help), tools: f.groups.tools, profile: f.profile,
     views: T.views.title, login: T.entry.login, menu: f.menu, permissions: T.permissions.title, role: T.role.title, agentPage: T.agent.title,
     planeTitle: T.planeLink.title, planeConnect: T.planeLink.connect, issues: f.help.incidencias, mcpGuide: mcpGuide[1], interface: T.interfaceGuide.title };
   const fill = (text) => text.replace(/\{([a-zA-Z]+)\}/g, (mark, name) => names[name] ?? mark);
