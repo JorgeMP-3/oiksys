@@ -35,11 +35,12 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     if (mine !== run) return;
     // Studio is most of the page: when it fails, the page says so. The last column fails alone, or is not there.
     const main = sees.studio ? studio : paid;
-    if (main.status === "rejected") return quiet ? undefined : set({ flow: failed(main.reason) });
+    if (main.status === "rejected") return quiet ? false : (set({ flow: failed(main.reason) }), false);
     const page = (value, id) => addPage(emptyList(), value?.[LISTS[id]], value?.next_cursor?.[LISTS[id]]), refused = paid.status === "rejected" && failed(paid.reason).kind === "denied";
     const lists = { pending: sees.studio ? page(studio.value, "pending") : null, review: sees.studio ? page(studio.value, "review") : null, approved: !sees.paid || refused ? null : page(paid.value, "approved") };
     set({ flow: { kind: "ready", lists, chosen: query.chosen }, people: peopleIn(lists, state.people) });
     if (sees.studio && others++ === 0) readTeam(query.chosen ? null : studio.value);
+    return true;
   }
   /** The next page of the list of a step, added to what is there. */
   async function more(step) {
@@ -111,7 +112,12 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null });
     const result = await perform(send, action, row, input, { uuid }), busy = new Set(state.busy);
     busy.delete(key);
-    if (!result.ok) { set({ busy, problems: with_(state.problems, key, { ...result.problem, action, input }) }); return false; }
+    if (!result.ok) {
+      set({ busy, problems: with_(state.problems, key, { ...result.problem, action, input }) });
+      // Somebody else was first: what is said next to the piece is what there is now.
+      if (["changed", "gone"].includes(result.problem.kind)) readFlow({ quiet: true });
+      return false;
+    }
     // Whoever is reviewing goes on with the next one; after the last, back to the list.
     const following = next(key), wasOpen = state.open === key;
     if (action === "changes") draft(key, "");
@@ -131,7 +137,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     // The rule that reads an answer is the one of a single piece (work-actions.js): each one gets its own part of it.
     const own = (row) => { const results = Array.isArray(all) && all.length === chosen.length ? all.filter((one) => one?.execution_id === row.id) : []; return { ...answer, body: answer.status === 200 ? { ...answer.body, results } : answer.body }; };
     const results = await Promise.all(chosen.map((row) => perform(async () => { if (!answer) throw new Error("no_answer"); return own(row); }, "approve", row, {}, { uuid: () => request })));
-    const yes = keys.filter((_, i) => results[i].ok), no = new Map(keys.map((key, i) => [key, results[i].problem]).filter(([, problem]) => problem));
+    const yes = keys.filter((_, i) => results[i].ok), no = new Map(keys.map((key, i) => [key, results[i].problem && { ...results[i].problem, action: "approve" }]).filter(([, problem]) => problem));
     set({ busy: new Set([...state.busy].filter((key) => !keys.includes(key))), problems: no, marked: new Set(), done: yes.length ? { action: "approve", many: yes.length, left: no.size, title: chosen.find((row) => row.key === yes[0]).title } : null });
     if (yes.length) drop(yes);
     if (yes.length && !no.size) go({ sheet: false }, { replace: true });
@@ -149,8 +155,14 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     period: () => (state.custom ? "own" : periodOf(state.filters, today())),
     choosePeriod(id) { set({ custom: id === "own" }); filter(datesOf(id, today())); },
     chooseDates(dates) { const next = { from: state.filters.from, to: state.filters.to, ...dates }; if (!validDates(next)) return false; set({ custom: true }); filter(next); return true; },
-    /** After an answer that never came: reads again, and never sends twice. */
-    check: (key) => { set({ problems: with_(state.problems, key, null) }); return readFlow({ quiet: true }); },
+    /** After an answer that never came: reads again, never sends twice, and says what it has found. */
+    async check(key) {
+      const row = find(key), problem = state.problems.get(key);
+      if (!row || !problem || !await readFlow({ quiet: true })) return;
+      if (find(key)) return set({ problems: with_(state.problems, key, { ...problem, kind: "down" }) });
+      set({ problems: with_(state.problems, key, null), done: { action: problem.action, title: row.title, needs: needsOf(problem.action, row) } });
+      if (state.open === key) go({ open: null }, { replace: true });
+    },
     dismiss: () => set({ done: null }),
     href: (place) => addressOf(address.search(), { view: state.view, step: state.step, filters: state.filters, sheet: state.sheet, ...place }) || "?",
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },

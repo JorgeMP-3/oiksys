@@ -39,6 +39,8 @@
 
 /* ── A row: the piece itself, small, and what matters of its step ───────── */
 .is-pieces .ok-row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; min-height: 5rem; }
+.is-pieces .ok-row-main { grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; }
+.is-pieces .ok-row-do { grid-column: auto; }
 .pz-thumb { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg-3); }
 .ok-row[data-open] .pz-thumb:not(:has(img)) { background: var(--ok-surface); }
 .pz-thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -62,6 +64,7 @@
 /* The place of the picture is kept while it arrives, so that the text under it does not jump. */
 .is-pieces .ok-shot img { height: 27rem; object-fit: contain; }
 .is-pieces .ok-shot img[data-wide] { width: 100%; height: auto; }
+@media (max-width: 44.99rem) { .is-pieces .ok-shot img { width: 100%; height: auto; max-height: 36rem; } }
 
 /* ── Approving several: each piece as big as it fits ────────────────────── */
 .pz-sheet-top { display: grid; gap: 0.25rem; padding: 1rem var(--ok-gutter) 0.75rem; }
@@ -79,7 +82,6 @@
 .pz-card label:has(:focus-visible) { outline: 2px solid var(--ok-focus); outline-offset: 3px; }
 .ok-work .pz-pick input:focus-visible { outline: none; }
 .pz-card > div { position: relative; }
-.pz-card .ok-row-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; padding: 0; }
 .pz-card[data-busy] { opacity: 0.55; }
 .pz-bar { position: sticky; z-index: 10; bottom: 0; display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.5rem; padding: 0.75rem var(--ok-gutter); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
 .pz-sheet { display: flex; flex-direction: column; padding-bottom: 0; }
@@ -124,6 +126,17 @@
   .pz-person:has(a):hover { background: var(--ok-surface-2); }
   .is-pieces .ok-row { min-height: 4.5rem; }
 }
+/* A row in one line only when the title still has room; whose it is comes right after it. */
+@container ok-list (min-width: 56.25rem) {
+  .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 2rem minmax(0, 1fr) 6rem; min-height: 2.75rem; padding-block: 0.25rem; }
+  .pz-thumb { width: 2rem; height: 2rem; }
+  .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 11rem) minmax(0, 8rem) minmax(15.5rem, 1fr); align-items: baseline; gap: 1.25rem; }
+  .is-pieces .ok-row .ok-row-context { display: contents; }
+  .is-pieces .ok-row .ok-row-context > span { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+  .is-pieces .ok-row .ok-row-context > span::after { content: none; }
+  .pz-when { justify-content: flex-end; }
+  .is-pieces .ok-row-do { grid-column: 3; }
+}
 @container ok-list (min-width: 46rem) {
   .pz-tools { grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 3.75rem; padding-block: 0.875rem 0; }
   .pz-path { justify-self: start; }
@@ -131,14 +144,6 @@
   .pz-path b { order: 0; color: inherit; font-size: var(--ok-t-small); font-weight: 400; }
   .pz-filters { justify-content: flex-end; }
   .pz-choose { flex: 0 1 11.5rem; }
-  .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 2.5rem minmax(0, 1fr) 6rem; min-height: 3.5rem; }
-  .pz-thumb { width: 2.5rem; height: 2.5rem; }
-  .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 1fr) minmax(0, 11rem) minmax(0, 8rem) 17rem; align-items: baseline; gap: 1.25rem; }
-  .is-pieces .ok-row .ok-row-context { display: contents; }
-  .is-pieces .ok-row .ok-row-context > span { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-  .is-pieces .ok-row .ok-row-context > span::after { content: none; }
-  .pz-when { justify-content: flex-end; }
-  .is-pieces .ok-row-do { grid-column: 3; }
   .pz-head { display: grid; padding: 0.875rem var(--ok-gutter) 0.5rem; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
   .pz-head, .pz-person .ok-row-main { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 7rem 7rem; gap: 0 1rem; align-items: baseline; }
   .pz-head.is-performance, .pz-person.is-performance .ok-row-main { grid-template-columns: minmax(0, 1fr) 11rem 6rem 4rem 7rem 5rem 6rem; }

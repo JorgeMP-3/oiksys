@@ -209,10 +209,10 @@ export function groupsOf(lists, { today, link, projects = [], words, approves = 
     const { item } = card, own = column.key === "review" ? { ...pending.get(item.work_item?.id), ...item } : item, format = item.approval?.execution_id, blocked = format ? text(item.blocked) || null : null, decides = approves && Boolean(format) && item.what === "format" && !blocked;
     return { key: format ?? [item.work_item?.id ?? card.name, item.what].filter(Boolean).join("."), source: "pieces", id: format ?? null, step: column.key, title: card.name, name: card.name, href: card.href, kind: own.kind === "video" ? "video" : own.kind === "design" ? "design" : null,
       client: { id: item.client?.id ?? null, name: text(item.client?.name) || card.client }, people: people(own.assignees), assigned: Array.isArray(own.assignees), reviewers: people(item.reviewers), author: text(item.author?.display_name),
-      format: text(item.format) || (Array.isArray(item.formats) ? item.formats.join(" · ") : ""), said: item.changes ? words.asked : card.step, asked: item.changes?.text ? { text: text(item.changes.text), by: text(item.changes.by?.display_name), at: item.changes.at ?? null } : null,
+      format: text(item.format) || (Array.isArray(item.formats) ? item.formats.join(" · ") : ""), said: item.changes ? words.asked : blocked === "author" ? words.own : card.step, asked: item.changes?.text ? { text: text(item.changes.text), by: text(item.changes.by?.display_name), at: item.changes.at ?? null } : null,
       due: card.due?.iso ?? null, late: Boolean(card.due?.late), dated: Boolean(card.due), since: item.since ?? null, approvedAt: item.approved_at ?? null, body: text(item.note), preview: item.preview?.src ? item.preview : null, approval: item.approval ?? null, blocked,
       actions: [...(decides ? ["approve"] : []), ...(decides && item.can?.includes("changes") ? ["changes"] : []), ...(card.href ? ["openPlane"] : [])] };
-  }) }));
+  }).sort((x, y) => y.actions.includes("approve") - x.actions.includes("approve")) }));
 }
 /** The people a read names, to choose one: who has a piece and who reviews it. */
 export function peopleIn(lists, known = new Map()) {

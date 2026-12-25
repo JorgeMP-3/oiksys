@@ -77,7 +77,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
         <span class="ok-row-context"><span>${row.client.name}</span>${who ? html`<span>${who}</span>` : nothing}</span>
         <span class="pz-when">${row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
       </a>
-      <span class="ok-row-do">${row.actions.includes("approve") ? button({ label: a.review, click: () => pieces.go({ open: row.key }) }) : ["review", "approved"].includes(row.step) && row.href ? linkButton({ label: a.open, href: row.href, out: true }) : nothing}</span>
+      <span class="ok-row-do">${row.actions.includes("approve") ? button({ label: a.review, click: () => pieces.go({ open: row.key }) }) : row.step === "approved" && row.href ? linkButton({ label: a.open, href: row.href, out: true }) : nothing}</span>
       ${problem && !chosen ? problemOf(row, problem) : nothing}
     </li>`;
   }
@@ -108,6 +108,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     if (own.kind !== "ready") return html`<section class="ok-list-area" aria-label=${P.title}>${stopped(own.kind)}</section>`;
     const nothingIn = step && shown[0] && !shown[0].rows.length && shown[0].state !== "down" && !shown[0].more;
     return html`<section class="ok-list-area" aria-label=${P.title} aria-busy=${String(Boolean(own.waiting))} ?data-waiting=${own.waiting} @keydown=${walk}>
+      ${state.gone ? html`<p class="ok-problem is-list" role="status"><span>${P.gone}</span><button type="button" @click=${() => pieces.go({ open: null }, { replace: true })}>${T.close}</button></p>` : nothing}
       <div class="pz-tools">${sees.studio ? path(groups, step) : nothing}${filters(state)}</div>
       ${chosen ? html`<p class="pz-clear"><button type="button" @click=${() => pieces.go({ filters: { ...EVERY } })}>${P.clear}</button></p>` : nothing}
       ${!some ? empty(chosen ? P.empty.filtered : projects()?.length === 0 ? P.noProjects : P.empty.flow) : nothingIn ? empty(P.empty.step(step), chosen ? nothing : button({ label: P.whole, click: () => pieces.go({ step: "" }) })) : repeat(shown, (group) => group.key, (group) => groupOf(group, state))}
@@ -174,7 +175,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     </form>`;
   }
   function panel(row) {
-    const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null });
+    const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = ["denied", "author"].includes(problem?.kind);
     const all = row.step === "review" ? pieces.waiting() : [], at = all.findIndex((one) => one.key === row.key), beside = (step) => all[at + step] && (() => pieces.go({ open: all[at + step].key }, { replace: true }));
     const approve = () => ask({ title: t.confirm.title(row.title), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); pieces.act("approve", row.key); } })) });
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: false }); };
@@ -185,8 +186,8 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
         <span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span></header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${has("approve") || plane ? html`<div class="ok-panel-do">
-        ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy, click: approve }) : nothing}
-        ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing}
+        ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}
+        ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy || refused, click: write }) : nothing}
         ${plane && alone ? linkButton({ label: a.openPlane, href: row.href, out: true, variant: row.step === "approved" ? "primary" : undefined }) : plane ? menu({ title: T.more, items: [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }], trigger: { label: T.more, icon: "dots", only: true } }) : nothing}
       </div>` : nothing}
       ${problem ? problemOf(row, problem) : nothing}
@@ -204,12 +205,12 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = pieces.state(), { view, focus, done } = state, row = state.open && view === "flow" ? pieces.find(state.open) : null, waiting = state.flow.kind === "loading" || state.flow.waiting;
-    const gone = view === "flow" && state.open && !row && !waiting && state.flow.kind === "ready", key = row ? row.key : gone ? "gone" : null, opened = key !== seen.open, turned = state.sheet !== seen.sheet;
+    const gone = view === "flow" && state.open && !row && !waiting && state.flow.kind === "ready", key = row?.key ?? null, opened = key !== seen.open, turned = state.sheet !== seen.sheet;
     if (opened) ui.writing = Boolean(row && pieces.draftOf(row.key));
     const asked = done && done.many;
     render(html`<div class="ok-split is-pieces" ?data-side=${Boolean(key)}>
-      ${view === "team" ? team(state) : view === "performance" ? performance(state) : state.sheet && state.flow.kind === "ready" ? sheet(state) : flow(state)}
-      ${keyed(key, row ? panel(row) : gone ? html`<article class="ok-panel">${empty([T.problems.gone, ""])}<div class="ok-panel-do">${button({ label: T.close, click: () => pieces.go({ open: null }) })}</div></article>` : nothing)}
+      ${view === "team" ? team(state) : view === "performance" ? performance(state) : state.sheet && state.flow.kind === "ready" ? sheet(state) : flow({ ...state, gone })}
+      ${keyed(key, row ? panel(row) : nothing)}
       ${doneLine({ done: asked ? { ...done, title: [P.sheet.did(done.many), done.left ? P.sheet.failed(done.left) : ""].filter(Boolean).join(". ") } : done, name: done && (asked && done.many > 1 ? "Aprobadas" : a.did[done.action]), dismiss: pieces.dismiss, left: t.left(pieces.approvable().length) })}
     </div>`, place);
     others?.draw();
