@@ -5,7 +5,7 @@ import { addressOf, asks, clientsOf, found, groupOf, jevOf, locked, mayDo, peopl
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 
 // Without these there is no list. The others fill it in, and when one does not answer the page says what is missing.
-const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests", "tokens"], WITH_PLANE = ["whatsapp", "adopted", "departures"];
+const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /**
  * @param {object} o
@@ -29,7 +29,7 @@ export function createAdmin({ read, send, address, me, where }) {
   function derive(answers) {
     const permits = permitsOf(answers.permits, { local, installed: where.installed }), body = (id) => answers[id] ?? null;
     const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local }), config = body("config"), known = clientsOf(body("clients"));
-    return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access: body("access"), config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
+    return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access: body("access"), config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));
