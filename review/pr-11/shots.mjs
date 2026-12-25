@@ -14,11 +14,15 @@ const result = {};
 await page.goto(site.address + "/next/"); result["dueño"] = await menu(); await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/${name}-dueno.png` });
 await page.goto(site.address + "/__entrar?quien=ana");
 for (const role of [...MATRIX.roles.map(r => r.id).filter(r => r !== "client"), "sin"]) { await page.goto(`${site.address}/next/?rol=${role}`); result[role] = await menu(); if (name === "shop" && role === "repair") { await page.waitForTimeout(1000); await page.screenshot({ path: `${out}/${name}-repair.png` }); } }
-if (name === "shop") { await page.goto(site.address + "/next/webs/"); await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/shop-repair-webs.png` }); result["repair en Webs"] = [(await page.locator("main").innerText()).slice(0, 300)];
+if (name === "shop") { await page.goto(site.address + "/next/webs/"); await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/shop-repair-webs.png` }); result["repair en Webs"] = [await page.evaluate(() => document.body.innerText.slice(0, 300) + " | html " + document.documentElement.outerHTML.length)];
   await page.goto(site.address + "/next/guias/interfaz/"); await page.waitForTimeout(500); await page.screenshot({ path: `${out}/shop-guia.png`, fullPage: false }); }
 if (name === "fewer") { await page.goto(site.address + "/next/perfil/?rol=studio"); await page.waitForTimeout(1000);
   await db.query("INSERT INTO profiles VALUES ($1,$2,$3) ON CONFLICT (user_id) DO UPDATE SET data=excluded.data", [ANA, JSON.stringify({ version: 1, status: "complete", proposed_role: "agile", proposed_department: "agile", theme: "dark", background: "neutral", apps: [], interests: [], block_order: null, dismissed: [] }), 1]);
   await page.goto(site.address + "/next/perfil/"); await page.waitForTimeout(2500); await page.screenshot({ path: `${out}/fewer-perfil.png` }); result["perfil"] = [(await page.locator("main").innerText()).slice(0, 700)]; }
+await page.goto(site.address + "/next/perfil/?rol=" + (MATRIX.roles.some(r => r.id === "studio") ? "studio" : "sales")); await page.waitForTimeout(1500);
+result["mi vista · catálogo"] = await page.evaluate(async () => (await (await fetch("/api/views/v1/catalogue")).json()).entries.map(e => `${e.id}: ${e.title}`));
+const add = page.getByRole("button", { name: /Crear|Nueva|Personalizar|Copiar/ }).first(); if (await add.count()) { await add.click(); await page.waitForTimeout(800); }
+const editor = page.locator("[data-ok-views], #ok-s-views, section:has(> h2:text('Mi vista'))").first(); if (await editor.count()) { result["mi vista · pantalla"] = (await editor.innerText()).split("\n").filter(Boolean); await editor.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${out}/${name}-vista.png` }); }
 const guest = await browser.newContext({ locale: "es-ES" }), g = await guest.newPage(); await g.goto(site.address + "/__entrar?quien=invitado"); await g.waitForTimeout(1500); result["invitado"] = [g.url().replace(site.address, ""), (await g.locator("body").innerText()).slice(0, 200)];
 writeFileSync(`${out}/${name}.json`, JSON.stringify(result, null, 1)); console.log(name, "errors", errors);
 await browser.close(); await site.close(); process.exit(0);
