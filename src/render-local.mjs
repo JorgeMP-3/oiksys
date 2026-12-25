@@ -25,7 +25,7 @@ export function localHomePage(options) {
 }
 
 export function localGuestPage(options) {
-  return frameDocument({ ...options, title: T.local.guest, current: "guest", back: "", panel: true,
+  return frameDocument({ ...options, title: T.local.guest, current: "guest", back: "", panel: true, team: false,
     script: "/_frame/v1/local-guest.js", main: `
 <header class="ok-ph"><div class="ok-ph-main"><p class="ok-label">${esc(T.local.guest)}</p>
 <h1 class="ok-h1" data-local-greeting></h1></div></header>

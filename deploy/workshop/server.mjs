@@ -70,7 +70,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     newFrame: true, frameDefault: true, buscador: true, herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
-  }, { db, renderFrame: renderWork("workshop"), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
+  }, { db, renderFrame: renderWork("workshop", MATRIX), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

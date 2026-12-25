@@ -5,6 +5,7 @@ import { read } from "./dom.js";
 import { createHome } from "./home-state.js";
 import { agentRows, clientRows, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
 import { sender } from "./work-actions.js";
+import { connectHref } from "./plane-link.js";
 import { readAgentNotices } from "../../agent-notices.js";
 import { mountHome } from "./app/home.js";
 
@@ -35,5 +36,8 @@ home.subscribe(show);
 show();
 top.offer("todos" in sources && may("todos"));
 addEventListener("popstate", home.moved);
-mountHome(document.querySelector("[data-ok-home]"), { home, data, read, send: sender(csrf), session });
+// Whether they can connect their account by themselves, only the session knows.
+const NOTES = { choose_role: async () => ({ id: "choose_role", href: PAGES.perfil }), connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
+const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
+mountHome(document.querySelector("[data-ok-home]"), { home, data, read, send: sender(csrf), notes: notes.filter(Boolean) });
 home.start();

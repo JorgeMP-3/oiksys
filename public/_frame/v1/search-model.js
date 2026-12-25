@@ -74,7 +74,8 @@ const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
  * Every page the box can lead to: the entries of this person's menu (so only what they may see), then the
  * person's own page (Mi perfil), the application sheets and written guides of pages.js that have a name in
  * es.js (`search.pages`), and the videos of Guías.
- * @param {object | null} menu  what menuFor returned, or null while it is not known
+ * @param {object | null} menu  the whole list the server wrote for this person (`catalogue`), what menuFor returned, or
+ *   null while it is not known
  * @param {Record<string, string>} pages  pages.js
  * @param {object} t  the `search` words of es.js; @param {object} [groups]  the menu's group titles
  * @param {Record<string, { title: string }> | null} [videos]  /guias/videos.json, or null while it is not known
@@ -87,6 +88,7 @@ export function pagesOf(menu, pages, t, groups = {}, videos = null) {
     seen.add(url);
     all.push({ title: title.trim(), url, context });
   };
+  for (const group of menu?.catalogue ?? []) for (const item of group.items) add(item.label, item.href, group.id === "pages" ? "" : groups[group.id] ?? "");
   for (const item of menu?.top ?? []) add(item.label, item.href);
   for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "");
   for (const item of menu?.tools ?? []) add(item.label, item.href, groups.tools ?? "");

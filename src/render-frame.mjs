@@ -8,6 +8,7 @@ import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./pages.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
+import { workDocument } from "./render-layout.mjs";
 import { INSTALLATION } from "./installation.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 
@@ -207,7 +208,10 @@ ${t.text.map((line) => `<p>${esc(line)}</p>`).join("\n")}
  * already escaped; `script` is its module script, which starts the frame (shell.js) and then its own content;
  * `back` is today's page of the same thing, for the way back while both frames live side by side.
  */
-export function frameDocument({ site, lockup, title, current, main, script, back = "/", styles = [], panel = false }) {
+export function frameDocument({ site, lockup, title, current, main, script, back = "/", styles = [], panel = false, team = true }) {
+  // A page of the team is inside the frame the server writes for each person (render-layout.mjs), with its content as
+  // it was. A guest has no menu, so theirs keeps this one.
+  if (team) return workDocument({ site, lockup, current, title: title.split(" · ")[0], script, styles, fresh: false, main: `<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">\n${main}\n</main>` });
   const { theme, logo } = installation(site), { rail, top } = frameChrome({ site, lockup, back });
   return `${head({ title, theme, logo, styles, script })}
 <body class="ok" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">

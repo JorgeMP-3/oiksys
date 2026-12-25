@@ -5,6 +5,7 @@ import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
+import { choicesFile, withChoices } from "./choices/choices.mjs";
 
 export function workPage(company, page) {
   const { data } = page, items = data.catalogue.flatMap(group => group.items);
@@ -26,7 +27,13 @@ export function workPage(company, page) {
   return page;
 }
 
-export const renderWork = company => (html, page) => writeFrame(html, workPage(company, page));
+// Over the page already written goes the strip of the proposal. It offers every role but the guest's, whose page has no
+// strip to come back from.
+export const renderWork = (company, matrix, configure = page => page) => (html, page) => {
+  const own = configure(workPage(company, page));
+  return withChoices(writeFrame(html, own), { current: own.person.role,
+    roles: [...matrix.roles.filter(role => role.id !== "client"), ...(company === "agency" ? [{ id: "sin", label: "" }] : [])] });
+};
 
 const isWork = path => /^\/api\/(work\/v1\/|sections\/(?:plan|paid|studio(?:\/format-approvals)?|notifications)$|reception\/v1\/summary$|agentes\/v2\/notices(?:\/[^/]+\/read)?$)/.test(path)
   || path.startsWith("/pieces/") || path === "/demo/restart";
@@ -46,6 +53,8 @@ async function restoreClients(server, original, owner) {
 export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, configure = page => page, mode = () => null }) {
   const demo = workDemo({ company, clients, ids });
   return async (req, res, url) => {
+    const strip = req.method === "GET" && await choicesFile(url.pathname);
+    if (strip) return res.writeHead(200, { "content-type": strip.type, "cache-control": "no-cache" }).end(strip.body);
     const path = url.pathname, write = !["HEAD", "GET"].includes(req.method);
     const failure = transport.failure(req), simulate = write && failure && failure !== "ok";
     const registry = write && isRegistry(path);

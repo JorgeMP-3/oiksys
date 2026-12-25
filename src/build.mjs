@@ -18,7 +18,7 @@ import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-she
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
+import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES } from "./identity/jwt.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { applicationsPage, guidesPage, newsroomPage, publicHomePage, searchIndex, videosManifest } from "./pages.mjs";
@@ -33,6 +33,8 @@ import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { localHomePage, localGuestPage, localAdminPage } from "./render-local.mjs";
 import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
+import { buildInterface } from "./build-interface.mjs";
+import { allPage, clientsPage, homePage } from "./render-layout.mjs";
 import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -141,8 +143,11 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   const architectureSource = contentText(await readFile(join(root, "content/what-lives-where.md"), "utf8"));
   architectureText(architectureSource); // Validate the public text before altering dist.
 
+  const screens = await buildInterface();
   await rm(outDir, { recursive: true, force: true });
   await cp(join(root, "public"), outDir, { recursive: true, filter: source => !/[\\/]art[\\/][^\\/]+\.css$/.test(source) });
+  // The screens drawn with the kit, beside the scripts of the frame that open them.
+  await cp(screens, join(outDir, "_frame/v1/app"), { recursive: true, filter: source => !source.endsWith(".made-of") });
   // The installation's own files (logo, tab icons, recordings) go on top of the product's.
   if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !source.endsWith("-sin-musica.mp4") && !POR_MARCA.test(source) });
   // A poster that shows the visible name has one version per output: <video>.<marca>.webp is published as <video>.webp.
@@ -185,7 +190,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   const pages = !complete ? {
     "index.html": entry,
     "next/entrada/index.html": entry,
-    "next/index.html": SERVICES.plane ? framePage(common) : localHomePage(common),
+    "next/index.html": homePage(common),
+    "next/todo/index.html": allPage(common),
     "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage(common),
     "next/perfil/index.html": profilePage({ ...common, local: !SERVICES.plane, guides: false }),
@@ -208,7 +214,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     // At the root, the front page with no session; under /nexo/ (Plane's proxy) the personal front page stays.
     "index.html": publicHomePage({ apps, site, logo, symbol }),
     // The new frame behind OIKSYS_BFF_NEW_FRAME (#946): without the flag the BFF does not serve them.
-    "next/index.html": framePage({ site, lockup: frameBrand }),
+    "next/index.html": homePage(common),
+    "next/todo/index.html": allPage(common),
     "next/entrada/index.html": entryPage({ site, lockup: frameBrand, mark: frameMark, company: frameCompany }),
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ site, lockup: frameBrand, guides }),
@@ -217,7 +224,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     "next/guias/interfaz/index.html": interfaceGuidePage({ site, lockup: frameBrand, matrix }),
     "next/guias/primer-dia/index.html": firstDayGuidePage({ site, lockup: frameBrand, matrix }),
     "next/planificador/index.html": plannerPage({ site, lockup: frameBrand }),
-    "next/clientes/index.html": clientsPage({ site, lockup: frameBrand }),
+    "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage({ site, lockup: frameBrand }),
     "next/bandeja/index.html": trayPage({ site, lockup: frameBrand }),
     "next/estudio/index.html": departmentPage({ site, lockup: frameBrand, section: "studio" }),
@@ -303,7 +310,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's
   // default theme travels with it, so a module's page does not flash the other theme.
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${await readFile(join(frameDir, "pre.js"), "utf8")}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css", "app/kit.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.

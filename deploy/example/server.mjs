@@ -25,8 +25,8 @@ import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
-import { workPage, workRoutes } from "../work-routes.mjs";
-import { writeFrame } from "../../src/frame-person.mjs";
+import { renderWork, workRoutes } from "../work-routes.mjs";
+import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { withNews } from "./news-preview.mjs";
 
@@ -131,17 +131,27 @@ let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
 // ok has two sources, one without sales yet; Talleres de Prueba is never in the CRM.
 let crmClientMode = "ok";
-function crmOfClient(id, index) {
+// The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
+// much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
+function windowOf(query) {
+  const iso = date => date.toISOString().slice(0, 10), DAY = 86400_000, now = new Date();
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())), yesterday = new Date(today - DAY);
+  const custom = query?.get("period") === "custom", month = query?.get("period") === "month";
+  const from = custom ? query.get("from") : iso(month ? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)) : new Date(today - 30 * DAY)), to = custom ? query.get("to") : iso(month ? today : yesterday);
+  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
+}
+function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
   const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
+  const { from, to, share } = windowOf(query), part = n => n == null ? null : Math.round(n * share);
   const source = (provider, source_name, leads, appointments, sales, complete = true) => ({ source_id: `src-${provider}`, provider, source_name, timezone_name: "Europe/Madrid", complete,
-    counts: { leads_total: leads, appointments_total: appointments, sales_total: sales }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
-  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, from: "2026-10-13", to: "2026-11-11", spend: { currency: "EUR", amount: "1200.00", reason: null },
+    counts: { leads_total: part(leads), appointments_total: part(appointments), sales_total: part(sales) }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
+  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, from, to, spend: { currency: "EUR", amount: "1200.00", reason: null },
     sources: status === "ok" ? [source("CRM Ejemplo", null, 214, 61, 9), source("CRM Web", "Formulario web", 88, 20, null, false)] : [] }];
 }
 // All names and IDs come from my-clients. The invented amounts refer only to the initial records.
 function clientBlocks(clients) {
-  async function ads({ path, json, error, visible, entries, user }) {
+  async function ads({ path, url, json, error, visible, entries, user }) {
     const route = path.slice("/api/anuncios/v1".length);
     const crm = route.endsWith("/crm");
     if (!entries.has(crm ? "crm" : "ads")) return error(403, "forbidden");
@@ -151,9 +161,9 @@ function clientBlocks(clients) {
     const indexOf = id => clients.findIndex(client => client.id === id);
     const totals = i => {
       if (mode === "vacio" || !FIGURES[i]) return { groups: [] };
-      const [spend, leads, prevSpend, prevLeads] = FIGURES[i];
+      const { from, to, share } = windowOf(url.searchParams), [spend, leads, prevSpend, prevLeads] = FIGURES[i].map((n, at) => at % 2 ? Math.round(n * share) : Math.round(n * share * 100) / 100);
       return { groups: [{ currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
-        data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
+        data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
         change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } }] };
     };
     if (route === "/clients") return json(200, { clients: mode === "vacio" ? [] : own.map(({ id, name }) => ({ id, name, wall_enabled: true })) });
@@ -165,7 +175,7 @@ function clientBlocks(clients) {
     const id = /^\/clients\/([^/]+)\/(?:totals|crm)$/.exec(route)?.[1];
     if (!own.some(client => client.id === id)) return error(404, "not_found");
     const index = indexOf(id);
-    if (crm) return json(...crmOfClient(id, index));
+    if (crm) return json(...crmOfClient(id, index, url.searchParams));
     if (mode === "parcial" && index === 1) return error(503, "unavailable");
     return json(200, totals(index));
   }
@@ -427,7 +437,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: views === "si", marca: "OikSys",
     members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true,
     projects: id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [],
-    renderFrame: (html, page) => writeFrame(html, configure(workPage("agency", page))),
+    renderFrame: renderWork("agency", MATRIX, configure),
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];

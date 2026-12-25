@@ -17,8 +17,8 @@ export default {
   build: {
     outDir: here("dist"), emptyOutDir: true, target: "es2022", cssCodeSplit: false, manifest: false, reportCompressedSize: false,
     rollupOptions: {
-      input: { home: here("home.jsx") }, preserveEntrySignatures: "strict",
-      output: { entryFileNames: "[name].js", chunkFileNames: "[name].js", assetFileNames: "kit[extname]", manualChunks: (id) => (/node_modules|devkit[\\/]ui|interface[\\/]controls/.test(id) ? "kit" : undefined) },
+      input: { home: here("home.jsx"), clients: here("clients.jsx") }, preserveEntrySignatures: "strict",
+      output: { entryFileNames: "[name].js", chunkFileNames: "[name].js", assetFileNames: "kit[extname]", manualChunks: (id) => (/node_modules|devkit[\\/]ui|interface[\\/](?:controls|parts|dates)|_frame[\\/]v1[\\/](?:es-work|work-actions)/.test(id) ? "kit" : undefined) },
     },
   },
 };

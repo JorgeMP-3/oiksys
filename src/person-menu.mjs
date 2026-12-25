@@ -57,7 +57,7 @@ export function personMenu({ matrix, user, see, readable, connected, workspace, 
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "out", "", true));
   for (const tool of tools) {
-    const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "apps", tool.descripcion);
+    const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "tool", tool.descripcion);
     published.push(item);
     stable.set("tool:" + tool.id, item);
   }

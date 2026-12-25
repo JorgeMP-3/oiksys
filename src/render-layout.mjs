@@ -11,7 +11,8 @@ import { installation } from "./render-frame.mjs";
 const t = T.frame, s = F.search;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const head = ({ title, theme, script, styles = [] }) => `<!doctype html>
+// The icon of the tab goes with the look the installation opens with, as in the rest of the pages (render-frame.mjs).
+const head = ({ title, theme, logo, script, styles = [] }, icons = logo && theme === "company" ? "/brand" : "/_frame/v1/brand") => `<!doctype html>
 <html lang="es" data-ok-theme-default="${theme}">
 <head>
 <meta charset="utf-8">
@@ -20,9 +21,9 @@ const head = ({ title, theme, script, styles = [] }) => `<!doctype html>
 <meta name="theme-color" content="#eceef2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0b0f" media="(prefers-color-scheme: dark)">
 <title>${esc(title)}</title>
-<link rel="icon" href="/_frame/v1/brand/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/_frame/v1/brand/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="/_frame/v1/brand/apple-touch-icon.png">
+<link rel="icon" href="${icons}/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${icons}/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="${icons}/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <script src="/_frame/v1/pre.js"></script>
 <link rel="stylesheet" href="/_frame/v1/tokens.css">
@@ -64,14 +65,13 @@ const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
  * @param {{ id: string, label: string, href: string }[]} [o.views]  the second band, only where there are views
  * @param {{ id: string, label: string }} [o.action]  the main action; hidden until the page says this person has it
  * @param {boolean} [o.fresh]  false on a page that has not changed yet: the band says so
- * @param {string} o.main  the content, already escaped
- * @param {string} [o.choices]  what the owner can choose in the proposal (render-choices.mjs); only in the examples
+ * @param {string} o.main  the content, already escaped; of a page that has not changed, its whole <main>
  */
-export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true, choices = "" }) {
-  const { name, theme } = installation(site), home = esc(t.home(name));
-  return `${head({ title: `${title} · OikSys`, theme, script, styles })}
-<body class="ok ok-work" data-ok-current="${esc(current)}">
-${choices}<div class="ok-frame">
+export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true }) {
+  const { name, theme, logo } = installation(site), home = esc(t.home(name));
+  return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
+<body class="ok ok-work" data-ok-current="${esc(current)}" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}">
+<div class="ok-frame">
 <aside class="ok-side" id="ok-rail">
 <a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">${esc(t.skip)}</a>
 <a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
@@ -86,14 +86,15 @@ ${person("top")}
 </header>
 <header class="ok-band">
 <a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${esc(title)}</span></a>
-<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1><span class="ok-band-count" data-ok-count></span>
-${fresh ? "" : `<p class="ok-band-note">${esc(t.unchanged)}</p>`}
+${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p class="ok-band-title" aria-hidden="true">${esc(title)}</p>`}<span class="ok-band-count" data-ok-count></span>
 <div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph("plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
 </header>
 ${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}">${views.map(({ id, label, href }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
-<main class="ok-stage" id="ok-main" tabindex="-1">
+${fresh ? `<main class="ok-stage" id="ok-main" tabindex="-1">
 ${main}
-</main>
+</main>` : `<div class="ok-stage is-old"><p class="ok-old-note">${esc(t.unchanged)}</p>
+${main}
+</div>`}
 </div>
 <nav class="ok-bar" aria-label="${esc(t.tabs)}"><!--ok:tabs--></nav>
 </div>
@@ -107,3 +108,11 @@ const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"], ["later", "?ver=tarde
 /** Inicio: what waits for the person. The list and the open item are drawn by interface/home.jsx in its place. */
 export const homePage = (o) => workDocument({ ...o, current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/app/kit.css"],
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), action: { id: "new-todo", label: T.todo.new }, main: `<div class="ok-app-root" data-ok-home></div>` });
+/** Clientes: the list, and beside it the open one (interface/clients.jsx). */
+export const clientsPage = (o) => workDocument({ ...o, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/app/kit.css"],
+  action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });
+/** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */
+export const allPage = (o) => workDocument({ ...o, current: "all", title: T.titles.all, script: "/_frame/v1/all.js",
+  main: `<div class="ok-all"><p class="ok-all-filter"><label><span class="ok-sr">${esc(T.all.filter)}</span><input type="search" placeholder="${esc(T.all.filter)}" autocomplete="off" spellcheck="false" enterkeyhint="done" data-ok-all-filter></label></p>
+<!--ok:catalogue-->
+<p class="ok-none" role="status" data-ok-all-none hidden><b>${esc(T.all.none)}</b></p></div>` });

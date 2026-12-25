@@ -5,9 +5,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import T from "../public/_frame/v1/es-work.js";
 import { flat, laterDays, placeOf, addressOf } from "../public/_frame/v1/home-model.js";
+import { clientPageOf } from "../public/_frame/v1/client-id.js";
+import PAGES from "../public/_frame/v1/pages.js";
 import { needsOf, problemText, wayOut } from "../public/_frame/v1/work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./dates.js";
 import { Ask, AskEnd, Button, Icon, Label, LinkButton, Menu } from "./controls.jsx";
+import { Done, Empty, Loading } from "./parts.jsx";
 import { NewTodo } from "./new-todo.jsx";
 
 const t = T.home, a = T.actions;
@@ -61,10 +64,11 @@ function Row({ home, row, view, open }) {
   );
 }
 
-const Loading = () => <div className="ok-wait" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <span key={i}><i /><i /></span>)}</div>;
-const Empty = ({ texts: [title, text] }) => <div className="ok-none"><b>{title}</b><p>{text}</p></div>;
 
-function List({ home, view, open }) {
+/** What this person can put right about their own account: one line above the list, with where it is done. */
+const Notes = ({ notes }) => notes.map(({ id, href }) => <p key={id} className="ok-own-note"><span>{t.notes[id][0]}</span>{href && <a href={href}>{t.notes[id][1]}</a>}</p>);
+
+function List({ home, view, open, notes, clients }) {
   const state = home.state(), lists = home.lists(), [older, setOlder] = useState(false);
   const sources = Object.entries(state.sources), waiting = sources.some(([, source]) => source.kind === "loading"), down = sources.filter(([, source]) => source.kind === "down").map(([id]) => id);
   const rows = (items) => <ul className="ok-rows">{items.map((row) => <Row key={row.key} home={home} row={row} view={view} open={row.key === open} />)}</ul>;
@@ -77,6 +81,7 @@ function List({ home, view, open }) {
   };
   return (
     <section className="ok-list-area" aria-label={t.views[view]} aria-busy={waiting} onKeyDown={move}>
+      {view === "mine" && <Notes notes={notes} />}
       {down.length > 0 && <p className="ok-problem is-list" role="alert"><span>{t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" onClick={() => down.forEach((id) => home.load(id))}>{T.retry}</button></p>}
       {view === "mine" ? lists.mine.map((group) => (
         <section key={group.id} aria-labelledby={`ok-g-${group.id}`}>
@@ -85,6 +90,8 @@ function List({ home, view, open }) {
         </section>
       )) : !empty && rows(flat(lists, view))}
       {waiting && empty ? <Loading /> : empty && !down.length && <Empty texts={t.empty[view]} />}
+      {/* Where nothing sends rows yet, the page has their clients and not only a sentence. */}
+      {view === "mine" && !sources.length && clients.length > 0 && <section aria-labelledby="ok-g-clients"><h2 className="ok-group" id="ok-g-clients">{t.clients} <span>{clients.length}</span></h2><ul className="ok-rows">{clients.map((one) => <li key={one.id} className="ok-client"><a className="ok-row-main" href={clientPageOf(one.id, PAGES.clients)}><b>{one.name}</b></a></li>)}</ul></section>}
       {view === "arrived" && lists.seen.length > 0 && (older
         ? <section aria-labelledby="ok-g-seen"><h2 className="ok-group" id="ok-g-seen">{t.seen} <span>{lists.seen.length}</span></h2>{rows(lists.seen)}</section>
         : <button className="ok-older" type="button" onClick={() => setOlder(true)}>{t.seen} <span>{lists.seen.length}</span></button>)}
@@ -167,21 +174,7 @@ function Panel({ home, row, view, people, clients }) {
   );
 }
 
-/** What has just been done, with the way back. It stays until the person closes it or does something else. */
-function Done({ home, done, left }) {
-  if (!done) return null;
-  return (
-    <div className="ok-done">
-      <p><b>{a.did[done.action] ?? done.action}</b><span>{done.title}</span></p>
-      {done.problem && <p className="ok-done-problem">{problemText(done.problem)}</p>}
-      <div>{done.undo && <button type="button" onClick={home.undo}>{T.undo}</button>}<button type="button" className="ok-done-close" aria-label={T.close} onClick={home.dismiss}><Icon name="close" /></button></div>
-      {done.needs && <p className="ok-done-needs"><b>{T.needs.title}.</b> {T.needs[done.needs]}</p>}
-      <span className="ok-sr">{left}</span>
-    </div>
-  );
-}
-
-function Home({ home, data, load }) {
+function Home({ home, data, load, notes }) {
   const state = useSyncExternalStore(home.subscribe, home.state), root = useRef(null), [people, setPeople] = useState([]), [clients, setClients] = useState([]);
   const lists = home.lists(), row = state.open ? home.find(state.open) : null, shown = row && { ...row, ...[...flat(lists, "mine"), ...lists.later].find((one) => one.key === row.key) };
   const loading = Object.values(state.sources).some((source) => source.kind === "loading");
@@ -195,19 +188,19 @@ function Home({ home, data, load }) {
   const left = flat(lists, state.view)?.length ?? 0, side = state.form || shown;
   return (
     <div className="ok-split" data-side={side ? "" : undefined} ref={root}>
-      <List home={home} view={state.view} open={state.open} />
+      <List home={home} view={state.view} open={state.open} notes={notes} clients={clients} />
       {state.form ? <NewTodo home={home} people={people} clients={clients} send={load.send} me={data.person?.id} /> : shown ? <Panel key={shown.key} home={home} row={shown} view={state.view} people={people} clients={clients} />
         : state.open && !loading ? <article className="ok-panel"><Empty texts={[T.problems.gone, ""]} /><div className="ok-panel-do"><Button onClick={() => home.go({ view: state.view, open: null })}>{T.close}</Button></div></article> : null}
-      <div role="status" className="ok-done-place"><Done home={home} done={state.done} left={t.left(left)} /></div>
+      <div role="status" className="ok-done-place"><Done done={state.done} name={state.done && (a.did[state.done.action] ?? state.done.action)} undo={state.done?.undo && home.undo} dismiss={home.dismiss} left={t.left(left)} /></div>
     </div>
   );
 }
 
-export function mountHome(place, { home, data, read, send }) {
+export function mountHome(place, { home, data, read, send, notes = [] }) {
   const load = {
     send, people: () => (data.sources?.some((id) => ["tasks", "todos"].includes(id)) ? read("/api/work/v1/people").then((body) => body.people ?? []) : Promise.resolve([])),
     clients: () => read("/api/bff/v1/my-clients").then((body) => (body.clients ?? []).map(({ id, name }) => ({ id, name }))),
   };
-  createRoot(place).render(<Home home={home} data={data} load={load} />);
+  createRoot(place).render(<Home home={home} data={data} load={load} notes={notes} />);
 }
 export { placeOf };

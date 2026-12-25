@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)), OUT = join(ROOT, "interface/dist");
-const MADE_OF = ["interface", "devkit/ui/src", "devkit/ui/vite.mjs", "public/_frame/v1/es-work.js", "public/_frame/v1/home-model.js", "public/_frame/v1/work-actions.js", "public/_frame/v1/work-model.js", "public/display-dates.js", "src/work-icons.mjs", "src/rail.mjs", "pnpm-lock.yaml"];
+const MADE_OF = ["interface", "devkit/ui/src", "devkit/ui/vite.mjs", "public/_frame/v1/es-work.js", "public/_frame/v1/home-model.js", "public/_frame/v1/work-actions.js", "public/_frame/v1/work-model.js", "public/_frame/v1/clients-model.js", "public/_frame/v1/client-id.js", "public/_frame/v1/pages.js", "public/inicio-anuncios.js", "public/movimiento.js", "public/dinero.js", "public/planner-model.js", "public/display-dates.js", "src/work-icons.mjs", "src/rail.mjs", "pnpm-lock.yaml"];
 
 async function files(path) {
   const found = await readdir(join(ROOT, path), { withFileTypes: true }).catch(() => null);
