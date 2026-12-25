@@ -35,9 +35,9 @@ repository read-only and no network. `MCP_TEST_PARTS` sets how many (6; each nee
 total. Integration tests need a real Plane, its source code or MinIO. Three widget tests need Node alongside Python.
 The image keeps them separate, so the widget suite exercises the same projections in Node.
 
-`pnpm test connector`, from the root of the repository, runs the same script and also opens the widgets in a real
-browser. To do it without pnpm, `PROFILE_BROWSER_MODULE` is the `file://` address of an installed Playwright; the
-widgets need then Node on the machine. Without it, only the data of the widgets is tested.
+`pnpm test connector`, from the root of the repository, runs the same script and also opens the consent page and the
+widgets in a real browser. To do it without pnpm, `PROFILE_BROWSER_MODULE` is the `file://` address of an installed
+Playwright; it needs then Node on the machine. Without it, only the data of the widgets is tested.
 
 ## Installation
 

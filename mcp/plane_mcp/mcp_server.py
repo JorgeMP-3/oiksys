@@ -36,6 +36,8 @@ from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
 from plane_mcp import oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
+from plane_mcp.clickup_core.planner import canonical
+from plane_mcp.clickup_core.single import projects_named
 
 crm_person = ContextVar('crm_person', default=None)
 
@@ -922,6 +924,27 @@ class PlaneMCP:
                 person.user_id, 'plane', action, project, generation=person.generation):
             raise ToolError('Permission denied')
         return project
+
+    async def authorize_clickup_source(self, names, projects):
+        """Refuse unless the person may read, in Plane, the clients these ClickUp campaigns belong to.
+
+        ClickUp only gives a name. It is compared with the projects the person sees and with the whole registry, and
+        everything called so has to be readable: whoever manages a project can rename it like somebody else's client.
+        A name that belongs to nobody could be a client this person must not know about, so it asks to read and edit all
+        of them: neither permission implies the other.
+        The answer is the same in every case, so that it does not tell whether a client exists.
+        """
+        person = await self.principal(self.current_call())
+        registry = await self.registry_for_listing()
+        if not person or registry is None:
+            raise ToolError('Permission denied')
+        for name in names:
+            owners = [str(p['id']) for p in projects_named(projects, name)]
+            owners += registry.named(lambda registered: canonical(registered) == canonical(name))
+            for action, owner in [('leer', owner) for owner in owners] or [('leer', None), ('editar', None)]:
+                if not await self._permissions.allows(person.user_id, 'plane', action, owner,
+                                                      generation=person.generation):
+                    raise ToolError('Permission denied')
 
     async def resolve_relation_projects(self, person, name, arguments):
         """Resolve the related pieces with the personal key before authorizing their projects."""
