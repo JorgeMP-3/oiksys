@@ -36,6 +36,8 @@ from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
 from plane_mcp import oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
+from plane_mcp.clickup_core.planner import canonical
+from plane_mcp.clickup_core.single import projects_named
 
 crm_person = ContextVar('crm_person', default=None)
 
@@ -45,6 +47,8 @@ ADS_CLIENT_READS = anuncios.READS - {'list_analysis_clients', 'get_analysis_ad_l
 _heavy_people = set()
 _heavy_tasks = set()
 
+CRM_INSTRUCTIONS = ("Use preview_crm_source_mapping before apply_crm_source_mapping. "
+                    "Show the impact and obtain approval first. ")
 INSTRUCTIONS = (
     "{brand} is the {company} hub for Plane, Anuncios and CRM. "
     "Plane manages projects, work items, cycles and modules. Start with whoami; "
@@ -59,7 +63,7 @@ INSTRUCTIONS = (
     "use detail=true for full data and follow next_cursor. Writes apply immediately and return "
     "an action_id; when the reply says undoable=true, list_my_changes and undo_change let you "
     "undo it while the changed content still matches. Use only the user's requested changes. "
-    "Use preview_crm_source_mapping before apply_crm_source_mapping. Show the impact and obtain approval first. "
+    + CRM_INSTRUCTIONS +
     "Deleting a Paso and unlinking relations, cycle/module memberships, links or ads "
     "require allow_delete. These destructive tools return a preview and confirm_token first: show it to the user, "
     "then call with identical arguments and the token only after approval. Native Plane "
@@ -81,7 +85,8 @@ UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=
 
 
 def instructions():
-    return INSTRUCTIONS.replace('{brand}', branding.NAME).replace('{company}', COMPANY)
+    text = INSTRUCTIONS if get_settings().crm_providers else INSTRUCTIONS.replace(CRM_INSTRUCTIONS, '')
+    return text.replace('{brand}', branding.NAME).replace('{company}', COMPANY)
 
 
 class TokenVerifier:
@@ -314,7 +319,8 @@ class CompactMCPServer(MCPServer):
                 result = await self._call_authorized(name, arguments, context)
                 result_status = 'ok'
                 return result
-            if name == 'get_project_status' or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name)):
+            if (name == 'get_project_status' or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name))
+                    or (name in CRM_SERVICE_TOOLS and not get_settings().crm_providers)):
                 result_status = 'denied'
                 raise ToolError('Permission denied')
             from plane_mcp.consent_binding import current as current_binding
@@ -918,6 +924,27 @@ class PlaneMCP:
                 person.user_id, 'plane', action, project, generation=person.generation):
             raise ToolError('Permission denied')
         return project
+
+    async def authorize_clickup_source(self, names, projects):
+        """Refuse unless the person may read, in Plane, the clients these ClickUp campaigns belong to.
+
+        ClickUp only gives a name. It is compared with the projects the person sees and with the whole registry, and
+        everything called so has to be readable: whoever manages a project can rename it like somebody else's client.
+        A name that belongs to nobody could be a client this person must not know about, so it asks to read and edit all
+        of them: neither permission implies the other.
+        The answer is the same in every case, so that it does not tell whether a client exists.
+        """
+        person = await self.principal(self.current_call())
+        registry = await self.registry_for_listing()
+        if not person or registry is None:
+            raise ToolError('Permission denied')
+        for name in names:
+            owners = [str(p['id']) for p in projects_named(projects, name)]
+            owners += registry.named(lambda registered: canonical(registered) == canonical(name))
+            for action, owner in [('leer', owner) for owner in owners] or [('leer', None), ('editar', None)]:
+                if not await self._permissions.allows(person.user_id, 'plane', action, owner,
+                                                      generation=person.generation):
+                    raise ToolError('Permission denied')
 
     async def resolve_relation_projects(self, person, name, arguments):
         """Resolve the related pieces with the personal key before authorizing their projects."""

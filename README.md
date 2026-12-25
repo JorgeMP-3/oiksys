@@ -10,7 +10,7 @@ This repository holds three pieces:
 | **Connector** | The door for AI agents. It speaks MCP (Model Context Protocol), the common language agents such as Claude or ChatGPT use to operate other programs | [`mcp/`](mcp/README.md) |
 | **Kit** | What a person and their agent use to build a tool that lives inside the portal, tried against a simulated OikSys | [`devkit/`](devkit/README.md) |
 
-**Status: in development, before its first version.** [Install on a Linux server](docs/install.md) for a private portal with HTTPS, PostgreSQL and real accounts. The example below opens without an account or persistent data. [What is not here](docs/not-included.md) and [what comes next](docs/next-steps.md) list the missing applications and data sources.
+**Status: in development, before its first version.** [Install on a Linux server](docs/install.md) for a private portal with HTTPS, PostgreSQL and real accounts. The example below opens without an account or persistent data. See [what the examples simulate](docs/not-included.md) and [the plan](docs/plan.md) for remaining work and decisions.
 
 ## Start it
 
@@ -108,9 +108,12 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 
 | Skipped tests | What they need |
 |---|---|
-| `owned … harness`, `fixture` or `real MinIO required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
+| `owned Plane HTTP harness required` | A running Plane with the additional routes used by the connector |
+| `owned Plane HTTP and real MinIO required` | The Plane test setup plus a real MinIO object store |
+| `owned … fixture required` | The named test environment for that integration, such as a Django fixture or a prepared workflow |
 | `overlay`, in the connector | The source code of that Plane |
-| `needs Node and web/`, in the connector | Nothing: `mcp/web/widget-test.mjs` makes those checks, in the same part |
+| `needs web/` | The connector's web source tree, including its widget build configuration |
+| `needs Node and web/` | Node alongside Python and the web sources. The separate [widget suite](mcp/web/widget-test.mjs) exercises the projections in Node |
 | `previous BFF source fixture` | A copy of an older version of the server |
 | `Python jsonschema package is not available` | The package `python3-jsonschema`, in Ubuntu |
 
