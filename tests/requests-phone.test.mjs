@@ -1,6 +1,7 @@
 // Peticiones on an iPhone: what is written and the button that sends it are seen together with the keyboard open, and who
 // one is stays in sight until then. The sizes are the measured ones of tests/work-phone.test.mjs.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 import { actedDesk } from "../deploy/example/requests/acted.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
@@ -66,4 +67,38 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     const own = page.locator(".rq-write");
     await near(own.locator("textarea"), { send: own.getByRole("button", { name: "Enviar" }) });
   });
+});
+
+// As long as the ones that a real agent has written about this case.
+const LONG = "No. Según la versión 2 de la ficha, en el apartado de precio, hoy la escapada Salina cuesta 249 € para dos personas, con dos noches y desayuno. Antes de publicar el carrusel, sustituid los 239 € por 249 €.";
+const { change, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
+for (const { name, wide, launch, context } of browsers(["phone", "computer"])) describe(`who approves, ${name}`, { skip: launch ? false : "the engine is not installed" }, () => {
+  let browser;
+  before(async () => { browser = await launch(); });
+  after(() => browser?.close());
+  const size = wide ? { width: 1440, height: 720 } : PAGE;
+  test("has in one sight what they approve, what it takes the place of and the button", (t) => openOn(t, { browser, context: { ...context, viewport: size }, origin: demo.address, path: "/requests/?rol=video", ready: ".rq-guide[open]" }, async ({ page, api }) => {
+    const root = "/api/requests/v1/", post = async (path, body) => { const answer = await api(root + path, "POST", body); assert.equal(answer.status, 200, path); return answer.body; };
+    // The acted agent is off, so that here it is the test who writes the answer of the agent.
+    await post("demo", { restart: true });
+    await post("demo", { area: "paid", mode: "off" });
+    const saved = (await api(root + "threads/" + change.id)).body.item, ask = { action: "ask", client_id: saved.client_id, to: "paid" };
+    const asked = {
+      price: [await post("person", { ...ask, kind: "question", subject: saved.subject, text: "Lo voy a usar hoy. ¿Sigue valiendo?", previous_id: change.id }), LONG, change.source, "Aprobar"],
+      order: [await post("person", { ...ask, kind: "assignment", subject: order.subject, text: order.text }), order.reply, order.source, "Aprobar la respuesta"],
+    };
+    for (const [{ item }, text, source] of Object.values(asked)) assert.equal((await fetch(demo.address + root + "agent", { method: "POST", headers: { authorization: "Bearer " + demo.agents.paid, "content-type": "application/json" }, body: JSON.stringify({ action: "answer", id: item.id, text, source }) })).status, 200);
+    await page.goto(demo.address + "/requests/?rol=paid");
+    for (const [what, [{ item }, text, , label]] of Object.entries(asked)) {
+      await page.goto(demo.address + "/requests/?item=" + item.id);
+      const card = page.locator("[data-proposal]"), approve = page.locator(".ok-panel-do").getByRole("button", { name: label, exact: true });
+      await card.waitFor();
+      const from = await page.evaluate(() => document.querySelector(".rq-strip").getBoundingClientRect().bottom), button = await approve.boundingBox(), to = wide ? size.height : button.y;
+      const parts = { "what is approved": card.getByText(text, { exact: true }), ...(what === "price" && { "what it takes the place of": card.getByText(change.previous, { exact: true }), "saying that it still holds": card.getByRole("button", { name: "Esto sigue valiendo" }) }) };
+      for (const [part, one] of Object.entries(parts)) { const box = await one.boundingBox(); assert.ok(box && box.y >= from && box.y + box.height <= to, `${what}: ${part} is seen without moving the page: ${JSON.stringify(box)} between ${from} and ${to}`); }
+      assert.ok(button.y >= from && button.y + button.height <= size.height, `${what}: the button is seen`);
+      assert.equal(await page.getByText(text, { exact: true }).count(), 1, "it is not read twice");
+    }
+    await post("demo", { restart: true });
+  }));
 });

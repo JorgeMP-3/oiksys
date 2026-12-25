@@ -32,6 +32,11 @@
 @media (max-width: 59.99rem) { .rq-sheet > summary { margin-block: -0.5rem; padding-block: 0.75rem; } }
 .rq-already a, .is-request .ok-note a { color: var(--ok-link); font-weight: 500; }
 
+/* What is going to be approved, and under it what it takes the place of. */
+.rq-proposal { border: 1px solid var(--ok-accent); border-left-width: 3px; }
+.rq-instead { display: grid; gap: 0.25rem; padding-top: 0.625rem; border-top: 1px solid var(--ok-line); }
+.rq-instead .rq-text { color: var(--ok-fg-2); font-size: var(--ok-t-body); }
+
 /* What there was and what there is, one over the other: the same two lines in every notice. */
 .rq-change { display: grid; gap: 0.625rem; padding: 0.875rem 1rem 1rem; border: 1px solid var(--ok-line); border-left: 3px solid var(--ok-accent); background: var(--ok-surface); }
 .rq-change h3 { font-size: 1rem; }
@@ -60,8 +65,6 @@
 .rq-line .ok-simulated > summary, .rq-agent-top .ok-simulated > summary, .rq-order .ok-simulated > summary { text-decoration: underline dotted; text-underline-offset: 0.25em; }
 .rq-line .ok-simulated[open], .rq-agent-top .ok-simulated[open] { flex-basis: 100%; }
 .rq-said { display: grid; gap: 0.5rem; }
-.rq-thread li[data-proposal] .rq-said { padding: 0.875rem 1rem 1rem; border: 1px solid var(--ok-accent); background: var(--ok-surface); }
-.rq-thread li[data-proposal] .rq-said h3 { color: var(--ok-fg-2); }
 .rq-order { display: grid; gap: 0.5rem; }
 .rq-order .ok-simulated { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 

@@ -54,36 +54,50 @@ const answerCard = (answer, { title, old = false, more = nothing, about = nothin
   <p class="rq-by">${T.said(first(answer.author.name), day(answer.created_at))}${answer.confirmed_by && answer.last_confirmed_at !== answer.created_at ? html` ${T.confirmedBy(first(answer.confirmed_by.name), day(answer.last_confirmed_at))}` : nothing}</p>
   ${sourceOf(answer)}${more}</section>`;
 
-function threadOf(one, { correcting }) {
+/** A saved answer that speaks about the same, when the request points to none. */
+const alike = (one) => (one.reference ? null : matching(state.board, one.subject + " " + one.text, one).find((other) => other.id !== one.id) ?? null);
+/**
+ * Whoever approves has in front what they approve and what it takes the place of, in the same sight as the buttons: it is
+ * the first thing of the request, and the thread below does not repeat it.
+ */
+function proposalCard(one, { correcting }) {
+  const t = T.decide, like = alike(one), old = one.reference?.answer ?? one.rounds.at(-1)?.answer ?? like?.answer;
+  return html`<section class="rq-card rq-proposal" data-proposal><h3>${ballWords(one, state.board, state.mine)}</h3>
+    ${correcting ? replyForm(one, { correcting: true }) : html`${quote(one.draft.text)}${sourceOf(one.draft)}`}
+    ${old ? html`<div class="rq-instead"><p class="rq-by">${old === like?.answer ? t.alike : t.instead} · ${T.said(first(old.author.name), day(old.created_at))}</p>${quote(old.text)}${one.reference ? stillHolds(one, one.reference) : nothing}</div>` : nothing}</section>`;
+}
+
+function threadOf(one) {
   const t = T.thread, { board } = state, cited = one.previous_id ? (["answered", "closed"].includes(one.state) ? one.replaces ?? one.reference : one.reference) : null;
-  const list = events(one), decides = one.next_action === "approve", decided = list.findLast((event) => ["approved", "corrected", "answered"].includes(event.what));
+  const list = events(one), decided = list.findLast((event) => ["approved", "corrected", "answered"].includes(event.what));
   const line = { asked: () => t.asks[one.kind], prepared: (event) => (event.hidden ? t.preparedHidden : t.prepared), approved: () => t.approved, corrected: () => t.corrected, answered: () => t.answered, confirms: () => t.confirms, back: () => t.back, closed: () => t.closed };
   return html`<section class="rq-thread" aria-label=${t.name}><ol>${list.map((event, index) => {
-    const last = index === list.length - 1, proposal = decides && last && event.what === "prepared", shownAbove = event === decided && ["answered", "closed"].includes(one.state);
+    const proposal = one.next_action === "approve" && index === list.length - 1, shownAbove = proposal || (event === decided && ["answered", "closed"].includes(one.state));
     // The same words are not read twice: when a person approves them as they are, they are where they were approved.
     const repeated = event.what === "prepared" && list[index + 1]?.what === "approved" && list[index + 1].text === event.text;
-    return html`<li data-what=${event.what} ?data-proposal=${proposal}>${mark(event.who)}<div>
+    return html`<li data-what=${event.what}>${mark(event.who)}<div>
       <p class="rq-line"><b>${event.who?.name ?? T.someone}</b> ${line[event.what](event)}${simulated(event.who)}</p>${event.at ? html`<time datetime=${event.at}>${longMoment(event.at)}</time>` : nothing}
-      ${proposal && correcting ? replyForm(one, { correcting: true }) : event.text && !repeated && !shownAbove ? html`<div class="rq-said">${proposal ? html`<h3>${T.decide.prepared}</h3>` : nothing}${quote(event.text)}${sourceOf(event)}</div>` : nothing}
+      ${event.text && !repeated && !shownAbove ? html`<div class="rq-said">${quote(event.text)}${sourceOf(event)}</div>` : nothing}
       ${event.replaces ? html`<p class="rq-note">${t.replaces} «${event.replaces.answer.text}»</p>` : nothing}
       ${event.what === "asked" && cited && cited.id !== one.id ? citedCard(one, cited, board) : nothing}
     </div></li>`;
   })}</ol></section>`;
 }
-/** The saved answer a request is about. Whoever decides can say from here that it still holds. */
+/** The saved answer a request is about. Whoever answers by hand can say from here that it still holds. */
 function citedCard(one, cited) {
-  const can = ["approve", "answer"].includes(one.next_action) && one.reference?.id === cited.id;
+  const can = one.next_action === "answer" && one.reference?.id === cited.id;
   return answerCard(cited.answer, { title: can ? T.decide.saved : T.thread.cites, old: cited.answer.holds_today === false,
-    more: can ? html`<div class="rq-card-do">${button({ label: T.decide.still, disabled: state.busy, click: () => confirmSaved(one, cited) })}</div>` : nothing });
+    more: can ? stillHolds(one, cited) : nothing });
 }
 const confirmSaved = (one, cited) => act({ action: one.next_action, id: one.id, ...(one.next_action === "approve" ? { draft_id: one.draft.id } : {}), confirms: cited.id }, { done: "confirmed" });
+const stillHolds = (one, cited) => html`<div class="rq-card-do">${button({ label: T.decide.still, disabled: state.busy, click: () => confirmSaved(one, cited) })}</div>`;
 
 /**
  * What a decision does to the answer there was. When the request points to it, it takes its place. When only the words
  * match, the person says which of the two it is: nobody loses an answer because two texts look alike.
  */
 export function decide(one, command, how) {
-  const found = one.reference ? null : matching(state.board, one.subject + " " + one.text, one).find((other) => other.id !== one.id);
+  const found = alike(one);
   const run = (replaces) => act({ ...command, ...(replaces ? { replaces } : {}) }, how).then((value) => { if (value) draftOf("answer:" + one.id).clear(); return value; });
   if (!found) return run(one.reference?.id);
   const sent = (shut, id) => async () => { shut(); await run(id); };
@@ -156,7 +170,7 @@ function requestPanel() {
   const href = clientPageOf(one.client_id, PAGES.clients), name = clientName(board, one.client_id);
   return detailPanel({ section: "request", kind: T.kinds[one.kind], sign: SIGNS[one.kind], close, actions: actionsOf(one, { changed, saved, forms }), body: html`
     ${problemOf()}
-    ${superseded || (saved && one.state === "closed") ? nothing : html`<p class="rq-ball" ?data-mine=${Boolean(one.next_action)} data-doing=${doing(one, mine) ?? nothing}>${ballWords(one, board, mine)}</p>`}
+    ${one.next_action === "approve" ? proposalCard(one, { correcting: forms.reply }) : superseded || (saved && one.state === "closed") ? nothing : html`<p class="rq-ball" ?data-mine=${Boolean(one.next_action)} data-doing=${doing(one, mine) ?? nothing}>${ballWords(one, board, mine)}</p>`}
     ${changed && old ? html`<section class="rq-change"><h3>${T.changed.title}</h3>${one.next_action ? nothing : html`<p class="rq-by">${T.changed.why}</p>`}
         <dl><div><dt>${T.changed.before}</dt><dd>${quote(old.text, true)}</dd></div><div><dt>${T.changed.now}</dt><dd>${quote(one.answer.text)}</dd></div></dl>
         <p class="rq-by">${T.said(first(one.answer.author.name), day(one.answer.created_at))}</p>${sourceOf(one.answer)}</section>`
@@ -165,7 +179,7 @@ function requestPanel() {
     ${forms.more ? moreForm(one) : nothing}
     ${facts([[T.facts.client, name ? (href ? html`<a href=${href}>${name}</a>` : name) : null], [T.facts.to, [area.name, area.lead].filter(Boolean).join(" · ")], [T.facts.due, one.due && one.state !== "closed" ? longDay(one.due) : null, one.due < today()]])}
     ${one.kind === "assignment" ? html`<div class="rq-order"><p class="ok-note">${T.noOrder.note(first(area.lead))}</p>${because(null, T.noOrder.name, T.noOrder.why)}</div>` : nothing}
-    ${threadOf(one, { correcting: forms.reply && one.next_action === "approve" })}
+    ${threadOf(one)}
     ${forms.reply && one.next_action === "answer" ? replyForm(one, { correcting: false }) : nothing}` });
 }
 function moreForm(one) {

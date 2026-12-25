@@ -54,7 +54,7 @@ export default {
       close: "Ya tienes respuesta. Si te sirve, ciérrala.",
     },
   },
-  changed: { title: "Esta respuesta ha cambiado", before: "Antes", now: "Ahora", seen: "Visto", past: "Cambio visto", why: "Te avisa porque recibiste la de antes." },
+  changed: { title: "Esta respuesta ha cambiado", before: "Antes", now: "Ahora", seen: "Visto", past: "Cambio visto", why: "Te llega porque recibiste la de antes." },
   noOrder: {
     note: (name) => `Es un encargo. El agente no lo hace: prepara una respuesta y decide ${name}.`,
     name: "¿Qué puede hacer aquí un agente?",
@@ -69,7 +69,7 @@ export default {
     back: "la devuelve: falta algo", closed: "cierra la petición", source: "De dónde sale", sheet: "Ver lo que dice", latest: "Ver la respuesta de ahora",
     acted: "Este agente está simulado: da los mismos pasos que uno de verdad, con los mismos permisos, pero no hay un modelo detrás.",
   },
-  decide: { saved: "Lo que hay guardado", prepared: "Lo que propone tu agente", still: "Esto sigue valiendo", approve: "Aprobar", approveReply: "Aprobar la respuesta", correct: "Corregir", answer: "Contestar",
+  decide: { saved: "Lo que hay guardado", instead: "Sustituye a lo guardado", alike: "Se parece a lo guardado", still: "Esto sigue valiendo", approve: "Aprobar", approveReply: "Aprobar la respuesta", correct: "Corregir", answer: "Contestar",
     swapTitle: "¿Sustituye a esta?", swapNote: "Ya hay una respuesta guardada que habla de algo parecido. Si la sustituye, quien la recibió tendrá un aviso.", swapYes: "Sí, la sustituye", swapNo: "No, son dos cosas" },
   answer: { text: "Respuesta", source: "De dónde sale", sourceHint: "Una ficha, un correo, una llamada…", have: "Tu área tiene esto escrito", use: "Usar", send: "Contestar", correct: "Aprobar con los cambios", missingText: "Escribe la respuesta.", missingSource: "Di de dónde sale. Quien la lea tiene que poder comprobarlo." },
   close: { yes: "Me sirve, cerrar", more: "Falta algo", moreTitle: "¿Qué falta?", moreSend: "Devolverla" },
