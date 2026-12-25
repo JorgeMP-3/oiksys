@@ -38,7 +38,7 @@
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre Anuncios desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre Anuncios en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "La pasarela de Meta trae los anuncios y sus resultados."
@@ -50,15 +50,15 @@
     "group": "plane",
     "name": "CRM",
     "tagline": "Contactos y resultados de concesionarios",
-    "url": "/apps/crm/",
-    "action": "Ver estado",
-    "what": "CRM reúne los contactos y resultados de los concesionarios. El módulo está en pruebas antes de abrirse al equipo.",
+    "url": "/crm/",
+    "action": "Abrir",
+    "what": "CRM reúne los contactos y resultados de los concesionarios.",
     "uses": [
-      "Consultar contactos, citas y ventas cuando esté disponible."
+      "Consultar contactos, citas y ventas."
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre CRM desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre CRM en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "Recibirá datos del navegador CRM y de cargas manuales.",
@@ -79,7 +79,7 @@
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre Tableros desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre Tableros en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "Lee Anuncios; ClickUp es origen de datos hasta su corte."
@@ -99,7 +99,7 @@
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre Administración desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre Administración en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "Se conecta con {marca}, Plane y el MCP."
