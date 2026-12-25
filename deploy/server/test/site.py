@@ -30,7 +30,7 @@ class Installation(unittest.TestCase):
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
                                       RELEASE=self.state / "release")
-        self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test",
+        self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Irene  Roble",
                                     portal="portal.workshop.test", login="id.workshop.test",
                                     logo=SERVER / "test/workshop.svg")
 
@@ -50,6 +50,17 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Cannot read the logo"):
             self.setup(self.args)
         self.assertFalse(self.state.exists())
+
+    def test_the_owner_has_their_own_name(self):
+        for bad in ["owner@workshop.test", "1", "Irene\u0000", "<b>Irene</b>", "a_b"]:
+            self.args.owner_name = bad
+            with self.assertRaisesRegex(SystemExit, "your name"):
+                self.setup(self.args)
+            self.assertFalse(self.state.exists())
+        for given, kept in [("Irene  Roble", "Irene Roble"), ("Mª José O'Neill", "Mª José O'Neill"), ("", "")]:
+            self.args.owner_name = given
+            with redirect_stderr(StringIO()):
+                self.assertEqual(self.ops["owner_name"](self.args), kept)
 
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
@@ -173,7 +184,7 @@ class Installation(unittest.TestCase):
         self.assertFalse((portal / "_shell/v1/nav.json").exists())
         self.assertFalse((portal / "brand/oiksys/logo-oiksys-horizontal.svg").exists())
         self.assertFalse((portal / "brand/nexo").exists())
-        self.assertIn("data-local", (portal / "equipo/index.html").read_text())
+        self.assertIn("data-ok-admin", (portal / "equipo/index.html").read_text())
         self.assertIn("PLANE = null", (portal / "equipo/installation.js").read_text())
         for page in ("next/invitado", "next/perfil"):
             html = (portal / page / "index.html").read_text()

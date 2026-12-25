@@ -104,7 +104,7 @@ test("a menu changed in another tab is not written over without saying it", asyn
   profile.put("studio", true);
   assert.equal(await profile.saveMenu(), false);
   assert.deepEqual([profile.state().problem.kind, profile.state().menu.now, profile.state().menu.order.includes("studio")], ["conflict", 4, true]);
-  assert.equal(await profile.saveMenu(null, { over: 4 }), true);
+  assert.equal(await profile.saveMenu({ over: 4 }), true);
   assert.deepEqual(sent.map(([method, url, body]) => [method, url, body.revision]), [["PUT", "/api/views/v1/v1", 3], ["PUT", "/api/views/v1/v1", 4]]);
 });
 

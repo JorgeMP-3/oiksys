@@ -43,5 +43,4 @@ export default {
   stored: { title: "Lo que se guarda de ti", nothing: "Nada", some: (n) => many(n, "dato", "datos"), about: "Tu puesto pedido y lo que elegiste en la interfaz anterior.", rows: { role: "Puesto pedido", department: "Departamento", theme: "Aspecto", background: "Fondo", apps: "Aplicaciones", interests: "Intereses", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" }, remove: "Borrar todo", ask: "¿Borrar lo que se guarda de ti?", text: "También se borra el puesto que has pedido. No cambia lo que puedes ver. No se puede deshacer.", did: "Borrado", failed: "No se ha borrado.", none: "No hay nada guardado." },
   out: "Cerrar sesión", me: "Tú",
   // What does not exist yet, said where it is pressed.
-  needs: { ownMenu: "Necesita que {marca} guarde el menú de cada persona también en una empresa como esta. Hoy lo pone el puesto." },
 };

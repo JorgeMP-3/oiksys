@@ -70,7 +70,8 @@ export const CLIENT_NOUN = clientNoun(SITE.installation?.clientNoun);
 // Whether there is any news to read (news.json, written by src/news.mjs). Samples are not news, and without the file there is none.
 export const NEWS = (() => { try { const { example, items } = JSON.parse(readFileSync(installationFile("news.json"), "utf8")); return example !== true && items.length > 0; } catch { return false; } })();
 // The colours and type of the company are optional: an installation that says nothing of them has the look of OikSys.
-export const COMPANY_THEME = existsSync(installationFile("theme.css"));
+// An empty file is no theme: choosing it would change nothing.
+export const COMPANY_THEME = existsSync(installationFile("theme.css")) && readFileSync(installationFile("theme.css"), "utf8").trim() !== "";
 if (SITE.installation?.theme === "company" && !COMPANY_THEME) throw new Error('Invalid installation theme: "company" needs its theme.css');
 export const INSTALLATION = installationAddresses(SITE);
 export const SERVICES = Object.freeze({ plane: !!INSTALLATION.plane, correo: !!INSTALLATION.correo, vault: !!INSTALLATION.vault });

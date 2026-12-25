@@ -4,6 +4,8 @@ import text from './es.json' with { type: 'json' };
 import { loadConfig } from './src/config.mjs';
 import { connect, migrate, MigrationHistoryError } from './src/db.mjs';
 import { IdentityMap } from './src/auth-oidc/identity-map.mjs';
+import { MATRIX } from './src/installation-roles.mjs';
+import { PermisosStore } from './src/permisos.mjs';
 import { SessionStore } from './src/session-store.mjs';
 
 async function recover(db, config, issuer, owner) {
@@ -36,6 +38,16 @@ async function recover(db, config, issuer, owner) {
   console.log('Recovery sent to the registered address. Previous sessions closed.');
 }
 
+// Administering grants no client. Without a first permission nobody would see the first client, not even whoever
+// registers it, and it could not be given to anybody. The team starts by seeing the clients, and Administración changes it.
+async function startPermissions(db) {
+  const store = new PermisosStore(db, MATRIX, null);
+  const changes = store.editable.map(({ id }) => ({ kind: 'rol', role: id, app: 'clientes', action: 'leer', clients: '*' }));
+  const { status } = await store.update({ id: 'host', can_manage_roles: true }, { version: await store.version(), changes },
+    async () => ({ is_owner: true }));
+  if (status !== 200) throw new Error('Expected the first permissions');
+}
+
 let db;
 try {
   const config = await loadConfig();
@@ -51,8 +63,9 @@ try {
   } else if (!existing) {
     if (!process.env.FIRST_ADMIN || (await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length)
       throw new Error('Expected the original owner link');
+    await startPermissions(db);
     const { subject } = await config.puertaAltas.orden('invitar', {
-      solicitud: id, correo: process.env.FIRST_ADMIN, nombre: text.owner, admin: true,
+      solicitud: id, correo: process.env.FIRST_ADMIN, nombre: process.env.OWNER_NAME || text.owner, admin: true,
     });
     await new IdentityMap({ db }).firstOwner(issuer, subject, id);
   }

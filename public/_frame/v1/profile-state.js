@@ -67,11 +67,11 @@ export function createProfile({ read, send, session, address, about, ownName = "
 
   // ── What is written ──
   /** One at a time. `text` names what went wrong, beside what it went wrong with. */
-  async function act(action, work, { title = "", needs = null } = {}) {
+  async function act(action, work, { title = "" } = {}) {
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     const wrong = await work().catch(() => "down");
-    set({ busy: null, ...(wrong ? { problem: { action, kind: wrong } } : { done: { action, title, needs } }) });
+    set({ busy: null, ...(wrong ? { problem: { action, kind: wrong } } : { done: { action, title } }) });
     return !wrong;
   }
 
@@ -80,7 +80,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
   const outcome = (answer) => { const kind = answer ? writeOutcome(answer.status, answer.body?.error?.code) : "down"; return kind === "ok" ? null : kind; };
   const after = async () => { await readMenu(); menuChanged(); return null; };
   /** The menu in use is theirs: it changes. It is the role's, or somebody else's: they get one of their own. */
-  const saveMenu = (needs, { over = null } = {}) => act("menu", async () => {
+  const saveMenu = ({ over = null } = {}) => act("menu", async () => {
     const { menu } = state, { view, mine } = menu;
     const fields = { name: mine ? view.name : freeName(ownName, menu.own), description: mine ? view.description : "", shared: mine && view.shared, menu: menu.order, inicio: menu.inicio };
     const saved = await send(mine ? `${VIEWS}/${view.id}` : VIEWS, bodyOf({ id: mine ? view.id : null, revision: over ?? view.revision, ...fields }), mine ? "PUT" : "POST"), wrong = outcome(saved);
@@ -88,7 +88,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
     if (wrong) return wrong;
     if (!mine || menu.source !== "chosen") { const chosen = outcome(await send(`${VIEWS}/active`, { view_id: saved.body.view?.id ?? saved.body.id }, "PUT")); if (chosen) return chosen; }
     return after();
-  }, { needs });
+  });
   const useMenu = (id, title) => act(id ? "use" : "reset", async () => outcome(await send(`${VIEWS}/active`, { view_id: id }, "PUT")) ?? after(), { title });
   const copyMenu = (view) => act("copy", async () => outcome(await send(`${VIEWS}/${view.id}/copy`, {})) ?? after(), { title: view.name });
   const changeMenu = (action, view, change) => act(action, async () => outcome(await send(`${VIEWS}/${view.id}`, { ...bodyOf({ ...view, ...change }), revision: view.revision }, "PUT")) ?? after(), { title: change.name ?? view.name });

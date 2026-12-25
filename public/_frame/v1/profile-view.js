@@ -12,7 +12,6 @@ import { shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, label, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
 const m = T.menu, c = T.can, k = T.keys, g = T.agent, r = T.post;
-Object.assign(W.needs, T.needs);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
@@ -90,14 +89,14 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
 
   // Tu menú: the order, and what is only in Todo. The order is saved when the person says so.
   function menuPart(state) {
-    const own = state.menu, needs = about.local ? "ownMenu" : null;
+    const own = state.menu;
     if (own.kind === "loading") return panel({ sign: "all", title: m.title }, waits);
     if (own.kind !== "ready") return panel({ sign: "all", title: m.title }, own.kind === "off" ? quiet(m.off) : html`<p class="ok-problem" role="alert"><span>${m.down.join(". ")}</span>${retry(profile.readMenu)}</p>`);
     const { on, off, changed } = orderOf(own.entries, own.order, own.saved), busy = Boolean(state.busy);
     const step = (id, by, event) => { const { key } = event.currentTarget.dataset; profile.step(id, by); const next = place.querySelector(`[data-menu="${CSS.escape(id)}"] [data-key="${key}"]`); (next?.disabled ? next.parentElement.querySelector("button:not(:disabled)") : next)?.focus(); };
-    const does = html`${button({ label: m.save, variant: "primary", needs, disabled: !changed || busy, click: () => profile.saveMenu(needs) })}${own.source === "chosen" ? button({ label: m.reset, disabled: busy, click: () => profile.useMenu(null, "") }) : nothing}`;
+    const does = html`${button({ label: m.save, variant: "primary", disabled: !changed || busy, click: () => profile.saveMenu() })}${own.source === "chosen" ? button({ label: m.reset, disabled: busy, click: () => profile.useMenu(null, "") }) : nothing}`;
     return panel({ sign: "all", title: m.title, does }, html`
-      ${wrong(state, ["menu", "reset", "use", "copy", "rename", "share", "unshare", "remove"], m.problems, state.problem?.kind === "conflict" ? html`<button type="button" @click=${() => profile.saveMenu(needs, { over: own.now })}>${m.problems.over}</button>` : nothing)}
+      ${wrong(state, ["menu", "reset", "use", "copy", "rename", "share", "unshare", "remove"], m.problems, state.problem?.kind === "conflict" ? html`<button type="button" @click=${() => profile.saveMenu({ over: own.now })}>${m.problems.over}</button>` : nothing)}
       ${own.mine && own.view.shared ? html`<p class="ok-note">${m.team}</p>` : nothing}
       <ol class="ok-order" aria-label=${m.order}>${repeat(on, (one) => one.id, (one, i) => html`
         ${i === IN_BAR ? html`<li class="ok-order-line" aria-hidden="true">${m.bar}</li>` : i === IN_MENU ? html`<li class="ok-order-line" aria-hidden="true">${m.rail(W.frame.all)}</li>` : nothing}
