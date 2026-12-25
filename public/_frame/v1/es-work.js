@@ -29,7 +29,7 @@ export default {
       arrived: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."],
       later: ["No has aplazado nada", "Con «Más tarde», algo sale de tu lista y vuelve el día que elijas."],
     },
-    missing: (names) => `No se ha podido leer ${names}. Puede faltar algo en la lista.`,
+    missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
     missingNames: { tasks: "tus tareas", todos: "los pendientes", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes" },
     left: (n) => (n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
