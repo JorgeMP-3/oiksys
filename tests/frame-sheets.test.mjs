@@ -88,7 +88,8 @@ test("Aplicaciones and Guías link the sheets and the written guides, Webs and I
   for (const [key, address] of SHEETS.filter(([key]) => key.startsWith("app-"))) assert.ok(apps.includes(address), key);
   assert.ok(apps.includes(PAGES.webs) && apps.includes(PAGES.incidencias));
   assert.deepEqual(apps.filter((href) => /^\/(?:apps|shell|incidencias|guias|aplicaciones)\//.test(href)), [], "no link to a usual address");
-  const guides = hrefs(mainOf(await (await f.pedir(PAGES.guias, cookie)).text()));
-  assert.ok(guides.includes(PAGES["guia-webs"]) && guides.includes(PAGES["guia-movil"]));
+  // Ayuda is drawn by its script: the addresses of its guides are in the attribute it reads.
+  const guides = JSON.parse(/data-ok-help="([^"]*)"/.exec(await (await f.pedir(PAGES.guias, cookie)).text())[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&")).guides.flatMap((one) => one.href ?? []);
+  assert.ok(guides.includes(PAGES["guia-webs"]) && guides.includes(PAGES.conectar));
   assert.deepEqual(guides.filter((href) => /^\/guias\/(?!video|videos\.json)/.test(href)), []);
 });
