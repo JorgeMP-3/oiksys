@@ -18,7 +18,7 @@ read -r revision
 git switch --detach "$revision"
 ```
 
-Replace the invented names, addresses and logo path below. The installer asks for the SMTP password without echo. It generates every other service credential locally.
+Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Accents, spaces, dots, middle dots and hyphens are allowed. Use **Muebles Ñandú y Faro** for a name containing an ampersand. The installer asks for the SMTP password without echo. It generates every other service credential locally.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
@@ -27,18 +27,29 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   --sender invitations@workshop.example
 ```
 
-Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. Wait for the portal address and Git revision.
+Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
 
 All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the connector, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials.
 
 ## First account and invitations
 
 - Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. Sign in with the invited address, password and a fresh code. The owner administers the portal. The Authentik console is private.
-- Invitations expire in 24 hours. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a replacement and invalidates the previous link. Keep a second administrator available once the installation is working. There is no public recovery or self-registration.
+- Invitations expire in 24 hours. **Continuar** consumes the link. If you close the window before finishing, request a replacement. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
 - Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
-- Choose **Invitado** when inviting a guest. If your release lacks that option, wait for an upgrade before inviting external guests. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request. Only send a team invitation to someone already entitled to team access.
+- Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
 - Use **Dar de baja** and confirm. The next request from an open portal session is refused. Re-entry stays blocked until a deliberate reactivation. The Authentik account and the portal's audit history remain.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
+- Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
+
+## Lost phone or password
+
+The server operator verifies the person's identity and access to their registered inbox first. For any active account, including the owner, run the following command with the original invitation address.
+
+```sh
+sudo deploy/server/oiksys recover owner@workshop.example
+```
+
+This closes the person's sessions, invalidates the old password, phone and activation links, and sends a fresh 24-hour invitation to the stored address. Complete both steps again. The identity audit records `recovery_requested` and `recovery_sent` with actor `host`. A disabled account cannot recover access this way. Keep a second administrator available. There is no public recovery or self-registration.
 
 ## Stop, start and check
 
@@ -48,7 +59,16 @@ sudo deploy/server/oiksys stop
 sudo deploy/server/oiksys start
 ```
 
-Services restart after a host reboot unless deliberately stopped. If a download or the first delivery fails, correct the cause and use `start` again. Never remove the state folder to retry. Check DNS, clock, TLS, relay reachability and container health. Keep logs, invitations, QR codes and backup archives private.
+Services restart after a host reboot unless deliberately stopped. Keep logs, invitations, QR codes and archives private. Do not remove the state folder or repeat `install`.
+
+- **Wrong mail relay or `iam_unavailable`**. Check `sudo docker logs oiksys-invitations-1`. For `SSLCertVerificationError`, correct the relay's hostname and certificate chain. To replace the relay or password, run the command below. It asks for the new password, restarts delivery and resumes an unfinished installation. If the first invitation had already been accepted by SMTP, use `resend` for a new one.
+- **Unavailable HTTPS**. Check `sudo docker logs oiksys-proxy-1`, both DNS records, TCP 80/443, the clock and outbound access to the certificate authority. Correct the cause and run `sudo deploy/server/oiksys start`. This also retries failed image downloads.
+- **Connection lost during maintenance**. Backup, update and rollback continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
+
+```sh
+sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
+  --smtp-user invitations@workshop.example --sender invitations@workshop.example
+```
 
 ## Back up and restore
 
@@ -62,7 +82,7 @@ This stops the services, writes a consistent cold archive and starts them again.
 
 Keep the complete PostgreSQL data directory. A `pg_dump` cannot substitute for this backup. A new cluster restarts transaction numbers, so an outgoing event reader can silently skip new changes after a logical restore. The cold copy preserves the transaction sequence and the reader's place.
 
-On an empty server with the same prerequisites, copy the trusted archive over a private channel, keep it mode 600 and run the matching release's installer. The old server must stay offline during cutover. The same two names are required.
+**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the matching release's installer.
 
 ```sh
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
@@ -83,7 +103,9 @@ git switch --detach "$revision"
 sudo deploy/server/oiksys update
 ```
 
-The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. This retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
+The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
+
+Rollback retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
 
@@ -97,12 +119,21 @@ Use an empty, isolated Docker host. This mode requires `.test` names. Caddy issu
 sudo deploy/server/oiksys install portal.workshop.test id.workshop.test \
   "Taller Azul" owner@workshop.test deploy/server/test/workshop.svg --lab
 sudo python3 deploy/server/test/boundary.py
+```
+
+To try it by hand, point the two test names at the server in your workstation's hosts file. Trust only the lab's public CA certificate (`/var/lib/oiksys/caddy/caddy/pki/authorities/local/root.crt`) in a disposable browser profile. Leave all private keys on the server. Find the inbox address on the server with `sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' oiksys-mailbox-1`. From your workstation, substitute that address and your SSH destination below.
+
+```sh
+ssh -N -L 127.0.0.1:8025:INBOX_IP:8025 user@lab-server
+```
+
+Keep the tunnel open and visit <http://127.0.0.1:8025/> on the workstation. Open the owner's message privately. For an automated run instead, leave the first invitation unused and run the following on the server.
+
+```sh
 sudo node deploy/server/test/accounts.mjs --recovery
 ```
 
 The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
-
-Add `--direct-guest` to require a guest invitation before enrolment. On releases that lack this option, the default lab exercise reclassifies a second invented team member before opening their invitation.
 
 **Use `--recovery` only on a disposable lab host.** It stops the services, backs up, moves the original installation aside, restores into the empty directory, upgrades, rolls back and tries a broken release. It checks the three open browser sessions at each step. A test process enables outgoing events for two writes and checks the first event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
 
