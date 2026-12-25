@@ -197,7 +197,7 @@ async def request(bridge, path, client_id, *, body=None, key=None, operation, so
 def register(server, bridge):
     @server.tool(structured_output=True, annotations=READ)
     async def list_crm_service_sources(client_id: Client) -> dict[str, Any]:
-        """List sources and their revisions for one authorized CRM client. Invalid source names or timezones are omitted and listed by source_id in invalid_sources; complete=false means the list is incomplete. Requires analysis write consent and CRM edit permission. No CRM dealer credentials are used."""
+        """List sources and their revisions for one authorized CRM client. Invalid source names or timezones are omitted and listed by source_id in invalid_sources; complete=false means the list is incomplete. Requires analysis write consent and CRM edit permission. This tool does not use client CRM credentials."""
         return await request(bridge, 'sources', client_id, operation='sources')
 
     # CRM persists a preview token hash and snapshot even though it does not apply the change.
@@ -225,7 +225,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=CONFIRM)
     async def apply_crm_capture(client_id: Client, source_id: CanonicalUUID, observed_at: ObservedAt, coverage: Coverage, rows: Rows, confirm_token: Confirmation, idempotency_key: CanonicalUUID) -> dict[str, Any]:
-        """Publish the exact approved preview with its confirm_token. Use one UUID idempotency_key per intent; after a lost response retry only the identical body, token and key. Never send dealer CRM credentials."""
+        """Publish the exact approved preview with its confirm_token. Use one UUID idempotency_key per intent; after a lost response retry only the identical body, token and key. Never send client CRM credentials."""
         listing = await request(bridge, 'sources', client_id, operation='sources')
         source = next((item for item in listing['sources'] if item['source_id'] == source_id), None)
         if not source:
