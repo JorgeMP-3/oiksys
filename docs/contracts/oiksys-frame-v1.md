@@ -335,7 +335,8 @@ guests): the frame hides its link back to today's shell on that signal, since th
   (`GET /api/bff/v1/clientes`, [`oiksys.bff-clientes.v1`](oiksys-bff-clientes-v1.md)); `permissionsView` in
   `profile-model.js` decides what is shown. One row per application (Plane, Anuncios, CRM, Tableros, MCP) with Ver,
   Editar and Borrar: «Todos los clientes», «N clientes» or «No» for an application with client scope, «Sí» or «No»
-  for one without. The count is the answer's own; the names behind it open on demand and, as the client list only
+  for one without. Eligible installed applications follow the table, each with its own action names and scopes.
+  The count is the answer's own; the names behind it open on demand and, as the client list only
   names clients the person can read in Anuncios, the ones without a name there are counted, not dropped. If the
   names cannot be read the counts stay and a line says so. «Tus herramientas» lists the tools with a link to each
   `path` (only a path inside the site); with none, one line; with 404 (tools off) the block is not shown; if it
