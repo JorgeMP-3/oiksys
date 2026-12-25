@@ -27,7 +27,7 @@ def asked(request):
 def anuncios_joint_wall():
     rows = [{**anuncios_ad(), "client_id": PROJECT}, {**anuncios_ad(), "id": SECOND, "client_id": SECOND}]
     return {**anuncios_wall(), "client_id": None, "client_ids": [PROJECT, SECOND], "count": 2,
-            "clients": [{"id": PROJECT, "oiksys_id": None, "name": "Motor Ejemplo", "count": 1},
+            "clients": [{"id": PROJECT, "oiksys_id": None, "name": "Estudio Brumela", "count": 1},
                         {"id": SECOND, "oiksys_id": "cl_0s0r0000000000000000000002", "name": "Norte", "count": 1}],
             "accounts": [{**anuncios_wall()["accounts"][0], "client_id": PROJECT}],
             "facets": {"clients": [{"value": PROJECT, "count": 1}, {"value": SECOND, "count": 1}]}, "results": rows}
@@ -40,7 +40,7 @@ def test_workspace_wall_projection_and_one_request_for_all_clients(client, token
                      {f"{ROOT}/wall": anuncios_joint_wall()})
     assert after["project_ids"] == [PROJECT, SECOND]
     assert [(r["id"], r["client"], r["project_id"], r["spend"], r["verdict"]) for r in after["results"]] == \
-        [(AD, "Motor Ejemplo", PROJECT, "120.00", "bad"), (SECOND, "Norte", SECOND, "120.00", "bad")]
+        [(AD, "Estudio Brumela", PROJECT, "120.00", "bad"), (SECOND, "Norte", SECOND, "120.00", "bad")]
     [request] = fake["calls"]  # a single read, never one for each client
     assert request.url.path == f"{ROOT}/wall"
     assert asked(request) == [CLIENT, SECOND_CLIENT]  # in the order asked for
@@ -53,7 +53,7 @@ def test_workspace_wall_detail_says_project_not_client(client, token, fake):
     result = _call(client, token, "get_analysis_workspace_wall", {**JOINT, "detail": True})
     text = json.dumps(result)
     assert "client_id" not in text and "client_ids" not in text
-    assert result["projects"] == [{"id": PROJECT, "name": "Motor Ejemplo"}, {"id": SECOND, "name": "Norte"}]
+    assert result["projects"] == [{"id": PROJECT, "name": "Estudio Brumela"}, {"id": SECOND, "name": "Norte"}]
     assert result["accounts"][0]["project_id"] == PROJECT
 
 
