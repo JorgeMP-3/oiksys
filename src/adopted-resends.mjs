@@ -64,7 +64,8 @@ export class AdoptedResends {
     let failure = null;
     try {
       const result = await this.puerta.orden('reenviar', { subject: claim.subject, solicitud: claim.id });
-      if (result?.ok !== true || Object.keys(result).length !== 1) throw new PuertaError(503, 'iam_invalid_response');
+      // Like the resend of an invitation: the gateway may add when the link expires.
+      if (result?.ok !== true) throw new PuertaError(503, 'iam_invalid_response');
     } catch (error) {
       if (!(error instanceof PuertaError)) throw error; // unexpected: the lease brings it back
       failure = error;

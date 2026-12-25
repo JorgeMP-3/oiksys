@@ -143,7 +143,7 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 invitations is not enough. This one also:
 
 - knows an account brought from Plane by its `subject`, though it has no invitation;
-- answers exactly `{"ok": true}`. With anything else, `expires_at` included, the portal takes it as not sent: it asks again,
-  and after five times leaves it `rejected`, though the mail went out;
 - **refuses by itself, with 409,** an account that is not active, was not brought from Plane, has signed in or has a
   confirmed second factor. The portal cannot see that factor.
+
+The portal does not keep the `expires_at` of these.
