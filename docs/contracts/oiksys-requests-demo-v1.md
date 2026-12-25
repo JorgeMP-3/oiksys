@@ -56,7 +56,7 @@ Success is HTTP 200 with `{actor, quota, items}` for lists or
 | search | optional `q` and `client_id`, or just `id` | list of current answers (closed or approved replacements), or a single visible thread in any state by ID |
 | ask | `client_id`, `to` (destination area ID), `kind` (question, assignment, problem), `subject`, `text`, optional `due` (YYYY-MM-DD) and `previous_id` | open thread |
 | pending | none | list of open incoming threads and answered ones awaiting the requester, newest activity first |
-| answer | `id`, `text`, `source` | destination agent's draft, now waiting for a human |
+| answer | `id` with `text` and `source`, or `id` with `feedback` | destination drafts for human review, or requester returns an incomplete answer |
 | close | `id` | requester closes the approved answer |
 
 Search before asking. Search matches a case- and accent-insensitive substring
@@ -67,13 +67,21 @@ No automatic wake-up. Every list also returns these fields.
 - `clients` lists the actor's current `{id, name}` pairs. Use these IDs.
 - `grants` lists client IDs per action (`leer`, `ask`, `answer`, `approve`, `close`).
   Asking must cross areas and the destination lead must be able to review it.
-- `guides` contains client-scoped excerpts `{client_id, source, text}`.
-  Search filters these too. Pending provides the excerpts to ground a reply.
-  Cite the relevant source. The human reviewer checks the claim and citation.
+- `guides` delivers working material with incoming work on `pending` only.
+  It is empty on search and board. Use the exact `source` label of the
+  relevant excerpt (`client_id`, `source`, `text`, `created_at`). When a human
+  confirms, all readers of the answer get the cited excerpt in `answer.sheet`,
+  including via search. The client controls visibility. Routing material
+  to the incoming queue creates no separate area permission. Free-text
+  citations without a matching sheet still require human verification.
 
 A thread is `{id, client_id, to, kind, subject, text, due, state, requester, created_at, draft, answer, closed_by, closed_at}`.
 States are `open`, `waiting`, `answered`, `closed`. Absent fields are null.
-A draft or answer is `{text, source, author, created_at}`. An actor is
+A draft or answer contains `{text, source, author, created_at}`. A confirmed
+answer also has `last_confirmed_at`, `holds_today` and `revision`. Treat it as
+what was true on that date. `holds_today: null` means nobody has confirmed
+continued validity since. An explicitly replaced answer has `holds_today: false`.
+Do not infer present validity from the author or closure date. An actor is
 `{id, name, area, agent, person_id}`, where agent is a boolean. Dates with
 times are ISO UTC. Text limits in UTF-16 units are 160 subject, 4000 text,
 300 source and 160 q. IDs are opaque strings. A thread also has these fields.
@@ -111,7 +119,7 @@ parameters on the following routes.
 | Route | Result |
 |---|---|
 | GET /api/requests/health | Public liveness, `{"ok":true}` |
-| GET /api/requests/v1/board | All visible threads and guides, in list format |
+| GET /api/requests/v1/board | Current visible threads and notices, in list format |
 | GET /api/requests/v1/threads/{id} | One visible thread or 404 |
 | POST /api/requests/v1/person | Five actions plus `approve` and `acknowledge`. The responsible human sees open work and reviews. A human `answer` is final immediately |
 | POST /api/requests/v1/simulate | Perform one of the five actions as the signed-in person's own agent. No credential returned. The server marks the actor with `simulated: true` and charges the same quota |
@@ -121,8 +129,23 @@ the human approver, the source and any simulation label. Show the quota
 separately from pending work. A zero quota still permits human work.
 To approve as written, submit `{"action":"approve","id":"…"}`. To correct,
 supply both `text` and `source` too. Only the requester or their agent can
-close, and only the one approved answer can be accepted. A second draft,
-review or closure conflicts. A later question starts another thread.
+close. A duplicate draft, review or closure in the same round conflicts.
+
+### Return an incomplete answer
+
+Before closure the requester or their agent can submit
+`{"action":"answer","id":"…","feedback":"Falta saber si hay que revisar las portadas."}`
+with up to 4000 text units. This requires the requester's ask permission.
+The same thread returns to `open`, with each prior round in `rounds` as
+`{answer, draft, draft_by, feedback}`. Feedback has text, author and date.
+Draft visibility stays restricted. The last confirmed answer remains
+available during clarification. Only a human can change it.
+
+`agent_rounds` counts drafts from the receiving agent. After two returned
+agent drafts, `needs_human` is true on the open request. It appears in the
+lead's pending work and drops out of the agent's. A third agent draft
+returns 409 `human_required`. The lead answers directly. Reviewing a draft
+does not reset the cap. This limit is independent of the daily quota.
 
 ## Authority and lifetime
 
@@ -177,7 +200,10 @@ with `approve` or a direct human `answer`. An agent cannot supersede a reply.
   awaiting that person's acknowledgement. Later revisions carry the audience
   forward. An unread earlier notice points to the latest revision.
 - A person sends `{"action":"acknowledge","id":"<new thread id>"}` to
-  `person`. Only their own notice clears. A stale acknowledgement conflicts.
+  `person`. Include `revision` from the displayed `answer.revision` (defaults
+  to 1). Re-confirming a published change after feedback advances that
+  revision and renews notices. Only the caller's notice clears. A stale
+  acknowledgement conflicts.
   An agent can read the notice but cannot clear it. Neither closure nor
   acknowledgement performs the other action. Revocation filters every list,
   notice and historical detail immediately on the next call.

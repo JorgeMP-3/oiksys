@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkChange, connect } from "../test-support/requests-change.mjs";
+import { checkChange, checkReturns, connect } from "../test-support/requests-change.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 
 const root = "/api/requests/v1/";
@@ -65,7 +65,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     assert.equal(item.requester.person_id, lucia.id);
     const pending = await paid({ action: "pending" });
     assert.equal(pending.items[0].id, id);
-    const source = pending.guides[0].source;
+    const source = "Pauta audiovisual · Boreal";
     const draft = { action: "answer", id, text: "Veinte segundos.", source };
     const close = { action: "close", id }, review = { action: "approve", id };
     await video(draft, 403);
@@ -212,6 +212,8 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     await change(read);
     assert.ok((await lucia.board()).changes.some(row => row.id === item.id));
   });
+
+  await t.test("return twice in one thread and hand the third answer to a human", () => checkReturns(demo));
 
   await t.test("last daily slot is atomic, failed writes cost nothing and reads and people remain available", async () => {
     const { quota } = await video({ action: "pending" });

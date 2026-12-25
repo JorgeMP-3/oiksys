@@ -18,7 +18,9 @@ or external services. Leave `OIKSYS_TEST_PG_URL` unset to use in-memory Postgres
   approved 239 € fee and asks whether the approved pieces still hold. Paid's
   agent cites the revised offer. Marta confirms 225 € and explicitly replaces
   239 €. Inés receives a notice without searching. Her acknowledgement leaves
-  Lucía's notice alone. Lucía's agent closes the new request.
+  Lucía's notice alone. Lucía's agent closes the new request. A second
+  thread demonstrates two incomplete replies. The agent's third attempt
+  gets `human_required` and Marta answers directly.
 - **Workshop** · On the workshop portal without Plane, Olivia had received
   the old measurement. Mateo checks it before cutting wood. Oficina confirms
   the bookshop changed 120 cm to 115 cm. The two workers have separate notices.
