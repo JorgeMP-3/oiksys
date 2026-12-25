@@ -2,6 +2,8 @@
 
 > **State: proposed.** It is what the pages of the [proposal](../interface-plan.md#5-the-proposal) read and write. The three
 > example companies answer it. A real installation answers what already exists, and nothing else is offered to anybody.
+> The portal keeps «Más tarde» in any installation, and the to-dos in one without Plane:
+> [`oiksys-work-storage-v1`](oiksys-work-storage-v1.md). Below, **new** means that no server answers it with Plane.
 
 The pages of the application (the frame, Inicio, Clientes and Todo) decide nothing about permissions. The server says who
 the person is, what they may open and what they may do with each row, and the page draws it. This contract has three parts:
@@ -82,6 +84,7 @@ The optional reads (tools, active view) have a time limit of 1 second between th
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later`, `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
+| `simulated` | **Only an example writes it**: the needs of `es-work.js` (`todos`, `later`, `figures`…) that its server invents. The page puts dots under those buttons and says so. A real installation leaves it out, so none has them, and what depends on one of those needs alone (asking for changes on a web, a last day for a person) is not there | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
@@ -160,7 +163,8 @@ reads `?mine=1` and brings from `pending` the pieces of this person that cannot 
 
 ### New reads
 
-`GET /api/work/v1/todos` gives the to-dos of the person that are not done, and with `?client=<id>`, all those of that client:
+`GET /api/work/v1/todos` gives the to-dos of the person that are not done, and with `?client=<id>`, all those of that client.
+With `?sent=1`, those this person has given to somebody else, also finished ones:
 
 ```json
 { "schema_version": "oiksys-work.v1", "items": [
@@ -168,15 +172,27 @@ reads `?mine=1` and brings from `pending` the pieces of this person that cannot 
     "assignee": { "id": "…", "name": "…" }, "done": false, "revision": 1, "can": ["done", "assign"] } ] }
 ```
 
+Inicio reads its own and the sent ones. One that is waiting for somebody else stays in the list of who gave it, under what
+does not wait for them, with «Lo lleva …» and without a quick button. A server that does not know `sent` gives its own list again, and no row is repeated.
+A finished one is not there: its news comes in **`notices`**, beside `items` in the answer without parameters:
+
+```json
+{ "notices": [ { "id": "…", "kind": "completed", "from": { "id": "…", "name": "…" }, "at": "2026-12-25T10:30:00Z",
+  "item": { "id": "…", "title": "…", "done": true, "revision": 3, "can": ["done"] }, "seen": false, "can": ["seen"] } ] }
+```
+
+`kind` is `assigned` (somebody has given it to this person) or `completed` (it was finished by who had it). They are rows of
+the second view of Inicio. `item` is the to-do as it is now: with `done` in its `can`, a `completed` one offers «Reabrir».
+
 `GET /api/work/v1/later` gives what this person put off: `{ "items": [{ "source": "tasks", "id": "…", "until": "2026-12-28" }] }`.
 The day is that of the installation's time zone. A row comes back alone on that day, and the server does not delete it.
 
 `GET /api/work/v1/done` gives the tasks and to-dos this person has finished in the last two weeks, the latest first, for «Ver lo
 hecho»: `{ "items": [{ "source": "todos", "id": "…", "title": "…", "client": { … }, "done_at": "…", "revision": 2, "can": ["done"] }] }`.
-«Reabrir» is `done` with `{ revision, done: false }`. It is offered with `done` in `can` of the page (new, answered only by the example).
+«Reabrir» is `done` with `{ revision, done: false }`. It is offered with `done` in `can` of the page. The examples and a real installation without Plane answer it.
 
 `GET /api/work/v1/outcome?source=pieces&id=<id>` says what happened to something that no longer waits, for whoever opens a
-link to it. It is new and only the example answers it: the page asks when `can` has `outcome`.
+link to it. The page asks when `can` has `outcome`. The examples answer it for everything, and a real installation without Plane, for its to-dos.
 
 ```json
 { "schema_version": "oiksys-work.v1", "outcome": { "source": "pieces", "id": "…", "title": "…", "client": { "id": "cl_…", "name": "…" },
@@ -218,8 +234,9 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Hecho» | `/api/work/v1/<tasks or todos>/<id>/done` | `{ revision, done }`. `done: false` takes it back | New |
 | «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody. Whoever gave it may take it back with the new version | New |
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
+| «Visto», of the news of a to-do | `/api/work/v1/todo-notices/<id>/seen` | `{ seen }`. `seen: false` takes it back | Without Plane |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
-| «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision, title, due, client_id, assignee_id }`. The last three may be `null`, and what is not sent stays. Whoever wrote it, has it or gave it last may do it | New |
+| «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`. The last three may be `null`, and what is not sent stays: sending them all would take the to-do from somebody who has lost access for a while. Whoever wrote it, has it or gave it last may do it | New |
 | «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |

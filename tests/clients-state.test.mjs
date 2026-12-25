@@ -16,6 +16,15 @@ function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry =
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
 }
 
+test("whoever registers a client that nobody lets them see is told so, and the client is not said to be missing", async () => {
+  const { clients, query } = setup({ answers: [{ status: 201, body: { id: ID(9), name: "Nueve", version: 1 } }] });
+  await clients.start();
+  clients.ask("create");
+  clients.type("Nueve");
+  await clients.save();
+  assert.deepEqual([clients.state().done.title, clients.state().done.problem, clients.state().form, query()], ["Nueve", { kind: "unseen" }, null, ""]);
+});
+
 test("the open client, the filter and the period are in the address, and Back finds them", async () => {
   const { clients, asked, history, query } = setup();
   await clients.start();

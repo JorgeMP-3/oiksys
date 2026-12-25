@@ -68,6 +68,11 @@ test("Todo lists first what a person uses, and last the administration and their
   assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
 });
 
+test("«Tu empresa» is offered to whoever administers, and only where the server keeps what a company changes", () => {
+  const has = (company, can_manage_roles) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles }, see: () => true, readable: new Set(), workspace: null, tools: [], company }).data.catalogue[0].items.some(item => item.id === "company");
+  assert.deepEqual([has(undefined, true), has(false, true), has(true, false), has(true, true)], [false, false, false, true]);
+});
+
 for (const panel of ["0", "sombra", "1"]) test("the page follows the module's identity scope with client panel " + panel, async t => {
   const project = { id: "11111111-1111-4111-8111-111111111111", name: "Uno", identifier: "UNO" };
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "test" });

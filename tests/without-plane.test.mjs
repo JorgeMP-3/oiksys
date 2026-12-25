@@ -116,6 +116,9 @@ test("own login checks the directory, owner MFA, current classification and per-
   const adminPage = await get("/equipo/", admin);
   assert.equal(adminPage.status, 200);
   assert.match(await adminPage.text(), /data-ok-admin/);
+  // No server keeps yet what a company changes of itself: the page is offered to nobody.
+  assert.equal((await get("/next/empresa/", admin)).status, 404);
+  assert.doesNotMatch(await (await get("/next/todo/", admin)).text(), /\/next\/empresa\//);
   for (const [path, status] of [["/equipo/", 403], ["/webs/", 404], ["/next/webs/", 404]]) {
     const page = await fetch(base + path, { headers: { cookie: employee, accept: "text/html" } });
     assert.equal(page.status, status);

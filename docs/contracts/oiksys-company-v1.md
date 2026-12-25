@@ -1,7 +1,8 @@
 # What a company makes its own: `oiksys-company.v1`
 
 > **State: proposed.** It is what «Tu empresa» (`/next/empresa/`) reads and writes. Only the server of the examples answers
-> it, from memory (`deploy/example/company-data.mjs`). In a real installation the name, the word and the theme still come
+> it, from memory (`deploy/example/company-data.mjs`), and says so with `company: true` in `createPortalServer`. Without it
+> nobody is offered the page, and its address answers 404. In a real installation the name, the word and the theme still come
 > from `site.json`, and the roles from `roles.json`.
 
 Whoever administers changes the name, the logo, the colour, the word for its clients, the name and the menu of each role
