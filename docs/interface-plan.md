@@ -463,8 +463,8 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 
 | Order | Piece | What a person can do at the end | Needs | Weight | Which old page goes with it |
 |---:|---|---|---|---|---|
-| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 129 files. Code: 49 files, +3,056 −524. Tests: +2,007 −836 | The previous Inicio, in its two versions, and the previous Clientes |
-| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 32 files. Code: 14 files, +636 −26. Tests: +198 −99 | Guías, Noticias, Incidencias |
+| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 131 files. Code: 49 files, +3,060 −524. Tests: +2,010 −840 | The previous Inicio, in its two versions, and the previous Clientes |
+| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 34 files. Code: 15 files, +656 −32. Tests: +206 −102 | Guías, Noticias, Incidencias |
 | 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
 | 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 29 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
 | 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 7, +145 −27. Shared 3 | – |
@@ -522,7 +522,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 | Each old page goes with its piece | Bandeja, Aplicaciones, Galería and «Cómo se conecta» go in 8 | The proposal still writes them, and only took them out of the menu. Bandeja is in Menú until 9 |
 | Sign-in and the error pages in 7 | Sign-in is in 0. The error pages stay as they are | The proposal changes six lines of the first and nothing of the second |
 
-**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,751, of which 579 are style), Inicio (7 files, +727) and Clientes (6 files, +578 −405).
+**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,755, of which 579 are style), Inicio (7 files, +727) and Clientes (6 files, +578 −405).
 
 ### On the side of the server
 
@@ -571,7 +571,7 @@ It goes after piece 4 and before 11. It touches no file of the interface, so it 
 | The proposal waits for a `can` in each piece to offer «Revisar», and Plane does not send it: in a real company nobody could approve. Piece 0 asks for the permission the server already knows | `pieceRows`, in `home-model.js` | 5 and S4 |
 | «Tu empresa» is offered in installations that have no server for it | `src/person-menu.mjs` | 13. Done in `installed` (`49f0bc9`) |
 | The 200 rows that Inicio takes from an application were chosen without measuring | `home-model.js` | 11 |
-| When the server is slow, a page may come without the tools, and it does not say so. On coming back to the tab it reads that the page is now different, and loads itself again. 60 requests at once give two different pages | `preferences` in `src/person-menu.mjs`, `renew` in `work-frame.js` | 0 |
+| When the server is slow, a page came without the tools and did not say so, and on coming back to the tab it loaded itself again | `preferences` in `src/person-menu.mjs`, `renew` in `work-frame.js` | 0, done, and in the proposal (`ee689a1`) |
 | The pictures of the example weigh 4.7 MB since `4f1a3d7`. They were 0.3 MB, at the same size in pixels | `deploy/pieces` | 5 |
 
 ### Piece 0 and pull request 22
