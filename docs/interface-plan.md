@@ -211,7 +211,7 @@ With at most nine entries the menu does not need to scroll, so there is no posit
 
 ### Why the kit, and not our own controls
 
-The review measured the same list both ways: 133 lines of page each. The difference is the 72 lines of a menu that would be ours, and that there would be two sets of controls that behave differently. What weighs most here is not the lines. **The aim of OikSys is that anybody makes applications for it with the kit**, and a kit the portal itself does not use falls behind: it has already happened, with its previous look.
+The review measured the same list by hand and with the kit: 133 lines of page each. The difference is the 72 lines of a menu that would be ours, and that there would be two sets of controls that behave differently. What weighs most here is not the lines. **The aim of OikSys is that anybody makes applications for it with the kit**, and a kit the portal itself does not use falls behind: it has already happened, with its previous look.
 
 What the plan rules out is going on drawing by hand where people write:
 
@@ -248,15 +248,31 @@ Resumen, Aplicaciones and Galería also go as pages.
 
 ### When it is decided, and what would change it
 
-At the end of the proposal, with Inicio and Clientes made. Clientes is drawn twice, with the kit and with `lit-html`, over the same model, the same actions and the same styles, and one of the two is deleted. **The kit stays if:**
+At the end of the proposal, with Inicio and Clientes made, each drawn once, with the kit. **The kit stays if the three are true:**
 
-- the two pages with the kit leave less code to maintain, counting adapters and packaging;
-- it passes the eleven checks of the review, in Chromium and in WebKit, and those of [section 6](#checks-that-are-the-same-for-every-piece);
-- on the owner's iPhone, from pressing an entry of the menu to being able to press a row, it is not noticeably slower than today.
+1. **It leaves less code to maintain.** What was written for the kit (adapters, corrections, packaging) takes fewer lines than the controls the two pages take from it. A menu of our own is 72, counted by the review. The others are estimated, and the count says which.
+2. **It works.** It passes the eleven checks of the review, in Chromium and in WebKit, and those of [section 6](#checks-that-are-the-same-for-every-piece). The eleven are of a list like that of Inicio, so they are passed with Inicio, before drawing Clientes.
+3. **It is not slower.** On the owner's iPhone, from pressing an entry of the menu to being able to press a row, it is not noticeably slower than today.
+
+If one fails, the two pages are drawn again with `lit-html`, over the same models, actions and styles, and with a menu and a sheet of our own.
+
+**Why it is not drawn both ways.** None of the three needs a second drawing: they compare with the controls that are saved, with a list of checks and with today. The review already drew the same list by hand and with the kit, and the test above, of a smaller screen, adds `lit-html`. What stays unknown is how many lines a whole page would have with `lit-html`.
 
 It would go to a permanent application (option D) only if people need something half written to survive a change of page. In this plan it is not needed: the panel is on the same page as the list, and a draft is kept by its page.
 
-**Where this differs from the comparison.** There, the kit is tried on Bandeja, in third place, and compared later on a second page. Here Bandeja is a part of Inicio, so the trial comes forward to the proposal, with the two pages. A library of ready-made controls without React (Basecoat, option E) is left out: it would be a third set. It would be looked at again if the kit failed because of React and not because of its controls.
+**What is kept apart from the first day**, so that drawing again is only drawing:
+
+| Part | Where it goes | What it cannot have |
+|---|---|---|
+| What the server answers, turned into rows and blocks | `*-model.js`, as today | React, the kit, the document |
+| What the person has chosen or half written: open row, selection, filter, draft | The open row and the filter, in the address. The selection and the draft, in one plain file per page | The same. The state of a component (`useState`) is only for the control itself, such as whether a menu is open |
+| What a button does: its permission, its request and each way of failing | The list of actions | The same |
+| Sizes, spaces and layout of the page | Classes in the style sheets of the frame, with `--ok-*` | Tailwind utilities, which stay inside the controls of the kit |
+| **The drawing** | The components of the page. With the controls, all that would be written again | Requests, permissions or rules |
+
+A test holds it: the first three run in Node without a browser and import neither React nor the kit, and the components make no request.
+
+**Where this differs from the comparison.** There, the kit is tried on Bandeja, in third place, and compared later on a second page. Here Bandeja is a part of Inicio, so the trial comes forward to the proposal, with two pages. A library of ready-made controls without React (Basecoat, option E) is left out: it would be a third set. It would be looked at again if the kit failed because of React and not because of its controls.
 
 ## 5. The proposal
 
@@ -318,7 +334,6 @@ A thin bar, only in the example, lets the owner change these things in place. Ea
 
 | Choice | Options | Recommended |
 |---|---|---|
-| The logo | Mark beside the name, or above ([#9](https://github.com/JorgeMP-3/oiksys/pull/9)) | – |
 | The type | Quiet (titles of 18 px, JetBrains Mono only in codes), or that of the website (heavy titles, JetBrains Mono in figures and labels) | Quiet. It departs from the approved look, so it needs a yes |
 | The main button on the phone | At the top, beside the title, or floating at the bottom | At the top |
 | What is missing | Shown or hidden | Shown |
@@ -327,9 +342,12 @@ A thin bar, only in the example, lets the owner change these things in place. Ea
 
 Each option that is not chosen is deleted, with the bar.
 
+**The logo is not among them.** The owner has been asked apart, with the picture of [#9](https://github.com/JorgeMP-3/oiksys/pull/9), and the proposal has the form they answer. Until then, the one that is installed: the mark beside the name (`BRAND_FORM` in `src/render-frame.mjs`).
+
 ### On what it is built
 
 - **In the files of the application**, in a branch from `integration`: `src/render-frame.mjs`, `public/_frame/v1/` and the contract `oiksys-frame-v1.md`. No second version beside it and no drawing tool.
+- **With the drawing apart from the rest**, from the first page ([how](#when-it-is-decided-and-what-would-change-it)).
 - **With the servers of the two examples.** What does not exist yet is answered there, in `deploy/example` and `deploy/workshop`, never in the pages. When the real route comes, the page does not change.
 - **It waits for** the branch `JorgeMP-3/one-interface`, [#11](https://github.com/JorgeMP-3/oiksys/pull/11) and [#14](https://github.com/JorgeMP-3/oiksys/pull/14), which touch the same files. The logo ([#9](https://github.com/JorgeMP-3/oiksys/pull/9)) is already in `integration`. The rows, the menu and the list of actions are files without a screen and can start before.
 
@@ -412,7 +430,7 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 | **2. What a company without Plane has to do in Inicio** | **a)** Nothing: its clients and tools. **b)** A short to-do list of OikSys (what, who, for when, of which client, done), as an application that is installed or not. **c)** Connecting another free task manager | **b**, kept that short. **c** later, for whoever asks: it is another program to install and look after |
 | **3. What each role sees** | The table of [section 2](#what-each-role-sees) | To correct it with whoever knows the team, and again after the first week of real use |
 
-The rest is chosen by trying the proposal: the type, the logo, the button on the phone, and whether Inicio and Clientes are what was expected.
+The rest is chosen by trying the proposal: the type, the button on the phone, and whether Inicio and Clientes are what was expected.
 
 ### What is least certain
 
