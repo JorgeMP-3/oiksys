@@ -58,7 +58,7 @@ The example company at commit `605966f`, theme `oiksys`, signed in as the invent
 |---|---|
 | The look it opens with | **Not the approved one.** `deploy/example/site.json` sets `"theme": "company"`: green, round corners and another typeface. The approved look only appears on choosing the theme `oiksys` |
 | Position of the title in the 14 pages of the menu that belong to the new frame | Six heights (81, 85, 89, 93, 117 and 125 px), two left margins (269 and 281 px) and two backgrounds (white and grey). In `company`, also six: 81, 85, 89, 93, 121 and 129 |
-| A filled button on the first screen of those pages | None in 10 of the 14. Two in «Galería» and four in «Aplicaciones» |
+| A filled button on the first screen of those pages | None in 10 of the 14. One in two of them, two in «Galería» and four in «Aplicaciones» |
 | Menu | 20 entries. `/anuncios/`, `/tableros/` and `/crm/` answer 503, and Plane leads to an invented address |
 | Where «Te toca hoy» (*what you have to do today*) starts in Inicio, the home page | 652 of 900 px on the computer; 1,028 of 844 px on the phone, after scrolling. In `company`, 639 and 989 |
 | What goes before it | The date, a card with one link, five figures and «Accesos rápidos», which repeats the menu |
@@ -78,7 +78,7 @@ The example company at commit `605966f`, theme `oiksys`, signed in as the invent
 
 With the theme `company`, OikSys has the same sizes on the computer and one weight less. Three readings:
 
-- OikSys has the most kinds of text and among the fewest rows. The distance is large on the computer and small on the phone.
+- OikSys has the most kinds of text and among the fewest rows. The distance is larger on the computer than on the phone.
 - **OikSys is the best of the four for the finger.** Its controls grow to 44 px on touch screens (`public/_frame/v1/tokens.css`, last block). Whatever is designed next has to keep it.
 - **Whoever opens the example does not see the look that was approved.** Before judging a design, the example has to open with it.
 
