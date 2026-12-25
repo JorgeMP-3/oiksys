@@ -9,6 +9,7 @@ import { bff, publicar, manifiesto, ANA, BEA, OWNER, GUEST } from "../test-suppo
 import { MATRIX, validateMatrix } from "../src/installation-roles.mjs";
 import { personMenu, preferences } from "../src/person-menu.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import { writeFrame } from "../src/frame-person.mjs";
 import ICONS from "../src/work-icons.mjs";
 import { HELP } from "../public/_frame/v1/menu-model.js";
 
@@ -42,6 +43,12 @@ test("every icon the frame asks for has its own drawing", async () => {
   assert.deepEqual([...asked].filter(name => !ICONS[name]), []);
   const pages = ["clients", "tray", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
   assert.equal(new Set(pages).size, pages.length);
+});
+
+test("a page that is in no list of the menu is under «Menú», on a computer and on a phone", () => {
+  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [one("home"), one("clients")], foot: [one("all"), one("help")] };
+  const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:menu--><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
+  assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/", "/clients/"], ["/help/", "/all/"], ["/all/", "/all/"]]);
 });
 
 test("Todo lists first what a person uses, and last the administration and their account", () => {

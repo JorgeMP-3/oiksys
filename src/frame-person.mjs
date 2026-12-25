@@ -29,12 +29,14 @@ const groupOf = (make) => ({ id, items }) => `<section class="ok-all-group" aria
  */
 export function writeFrame(html, { person, menu, foot, search = false, data = {} }) {
   const current = /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", all = foot.find((item) => item.id === "all");
+  // A page that is in neither list of the menu is under «Menú», on a computer too.
+  const side = menu.slice(0, IN_MENU), underAll = ![...side, ...foot].some((item) => item.id === current);
   // On the phone, a page that has no place of its own in the bar is under «Menú».
   const tabs = [...menu.slice(0, IN_TABS), ...(all ? [{ ...all, label: t.allShort }] : [])], tab = tabs.some((item) => item.id === current) ? current : "all";
   const make = data.can?.includes("tools") ? PAGES.tools : null;
   const marks = {
     catalogue: (data.catalogue ?? []).filter((group) => group.items.length || (group.id === "tools" && make)).map(groupOf(make)).join(""),
-    menu: entries(menu.slice(0, IN_MENU), current), foot: entries(foot, current), tabs: entries(tabs, tab),
+    menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab),
     name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,
