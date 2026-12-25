@@ -71,6 +71,16 @@ export function reportOf(index, name, query) {
     sources: Object.entries(SOURCE).map(([channel, { name: source, provider }]) => ({ external_source_id: channel, name: source, provider, tables: tables(story.lines.filter((line) => line[3] === channel)) })) } };
 }
 
+/**
+ * The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how much of
+ * thirty days they are. They are days of Madrid, as in Resultados and in Plan, whatever the clock of the machine says.
+ */
+export function windowOf(query, now = new Date()) {
+  const today = midnight(now), period = query?.get("period"), custom = period === "custom", month = period === "month";
+  const from = custom ? query.get("from") : month ? iso(today).slice(0, 8) + "01" : iso(today - 30 * DAY), to = custom ? query.get("to") : iso(month ? today : today - DAY);
+  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
+}
+
 // ── The ads ──
 // How the leads and the spend of thirty days are shared out among them: the client that gets worse falls at the end.
 const SHAPE = [(ago) => (ago <= 19 ? 1.15 : 0.8), (ago) => (ago <= 14 ? 0.62 : 1.3), () => 1, () => 1];
