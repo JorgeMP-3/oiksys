@@ -111,11 +111,21 @@ test("own login checks the directory, owner MFA, current classification and per-
   for (const path of ["/auth/login", "/api/webs", "/auth/plane/connect", "/auth/callback", "/api/sections/plan", "/api/bff/v1/my-pieces"])
     assert.equal((await get(path, admin)).status, 404, path);
   assert.equal((await get("/api/bff/v1/my-clients", employee)).status, 403);
-  const classify = member_type => fetch(base + "/api/admin/membership", { method: "PUT",
-    headers: { origin: INSTALLATION.origin, cookie: admin, "content-type": "application/json", "x-csrf-token": who.csrf_token },
-    body: JSON.stringify({ user_id: worker, member_type }) });
+  const classify = async (member_type, user_id = worker, cookie = admin) => fetch(base + "/api/admin/membership", { method: "PUT",
+    headers: { origin: INSTALLATION.origin, cookie, "content-type": "application/json", "x-csrf-token": (await session(cookie)).csrf_token },
+    body: JSON.stringify({ user_id, member_type }) });
+  const { people } = await (await get("/api/admin/membership", admin)).json();
+  assert.equal(people.find(p => p.user_id === owner).is_owner, true);
+  assert.equal(people.find(p => p.user_id === worker).is_owner, false);
+  assert.equal((await classify("client", owner)).status, 400);
   assert.equal((await classify("team")).status, 200);
   assert.equal((await session(employee)).user.is_guest, false);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [worker, owner]);
+  assert.equal((await session(employee)).user.can_manage_roles, true);
+  assert.equal((await classify("client", owner, employee)).status, 400);
+  assert.equal((await session(admin)).user.can_manage_roles, true);
+  assert.deepEqual(await db.query("SELECT * FROM local_membership_audit WHERE user_id=$1 AND new_type='client'", [owner]), []);
+  await db.run("DELETE FROM role_assignments WHERE user_id=$1", [worker]);
   assert.deepEqual(await clients(admin), [one.id]);
   assert.deepEqual(await clients(employee), [two.id]);
   const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];

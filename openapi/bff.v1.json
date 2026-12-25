@@ -4480,6 +4480,10 @@
                           "name": {
                             "type": "string"
                           },
+                          "is_owner": {
+                            "type": "boolean",
+                            "description": "Configured owners cannot be classified as guests."
+                          },
                           "member_type": {
                             "type": [
                               "string",

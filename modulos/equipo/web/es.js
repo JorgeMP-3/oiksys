@@ -1,5 +1,10 @@
 // Spanish interface text for agent permissions and their audit entries.
 export default {
+  classification: {
+    owner: "Equipo · Propietario",
+    unavailable: "No se ha podido actualizar la lista de personas. Recarga la página.",
+    denied: "Ya no puedes consultar esta lista. Comprueba tu sesión y tus permisos.",
+  },
   local: {
     team: "Personas",
     permissions: "Elige qué clientes puede consultar cada persona y qué herramientas puede usar. Los permisos del rol se aplican salvo que definas una excepción.",

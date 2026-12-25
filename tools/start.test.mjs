@@ -274,6 +274,8 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       assert.equal((await page.request.get("/api/bff/v1/my-clients")).status(), 403);
       await visit(false, "dueno", async (admin, go) => {
         await go("/equipo/");
+        await admin.getByText("Equipo · Propietario", { exact: true }).waitFor();
+        assert.equal(await admin.getByLabel("Clasificación de Lucía Roble").count(), 0);
         const select = admin.getByLabel("Clasificación de Bruno Olmo");
         await select.selectOption("team");
         await admin.locator("tr", { has: select }).getByRole("button", { name: "Guardar" }).click();
