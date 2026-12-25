@@ -5,8 +5,9 @@
 // And «Tu rol»: the role and department the person proposes (GET and PATCH /api/profile; GET+PUT
 // of the whole document only when the BFF has no PATCH), with what is confirmed and what is pending.
 import { session } from "./page.js";
+import { ask } from "./session.js";
 import { activeView, menuReady, previewMenu } from "./shell.js";
-import { DEPARTMENT_OPTIONS, PERMISSION_ACTIONS, ROLE_OPTIONS, patchMissing, permissionsView, profileFailure, proposalPatch, roleState, storedOf, whatsappBlock, whatsappFailure, withProposal } from "./profile-model.js";
+import { DEPARTMENT_OPTIONS, PERMISSION_ACTIONS, ROLE_OPTIONS, patchMissing, permissionsView, proposalPatch, roleState, storedOf, whatsappBlock, withProposal } from "./profile-model.js";
 import { nameAdministrators } from "./admins-model.js";
 import { planeLinkOfSession, planeLinkState, planeProjectCount } from "./plane-link.js";
 import T from "./es.js";
@@ -20,7 +21,7 @@ if (session && document.querySelector('[data-ok-personal-tokens]')) mountPersona
 // Who administers is read once for the whole page, by whoever needs it first: the three places that name them
 // (this state, the permissions and a proposal that waits) share the answer.
 let administrators = null;
-const askAdministrators = (url, options) => (administrators ??= fetch(url, options)).then((response) => (typeof response.clone === "function" ? response.clone() : response));
+const askAdministrators = (url, options) => (administrators ??= ask(url, options)).then((response) => (typeof response.clone === "function" ? response.clone() : response));
 const linkHost = session && document.querySelector("[data-ok-profile-plane]"), linkNeed = linkHost && planeLinkOfSession(session);
 if (linkNeed) { linkHost.replaceChildren(planeLinkState(linkNeed, askAdministrators)); linkHost.hidden = false; }
 if (linkHost && session.plane_connected === true) {
@@ -68,7 +69,6 @@ const API = "/api/whatsapp-binding", t = T.agent.whatsapp, host = session && doc
 
 if (host) {
   const title = () => el("h3", { class: "ok-label", text: t.title });
-  const ended = () => { host.hidden = false; host.replaceChildren(title(), el("p", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again }))); };
   const status = (text, kind) => el("p", { class: `ok-alert ${kind}`, role: "status", text });
   let run = 0;
   // `said` is what the last write did: it stays on screen after the state is read again, also when nothing else is left.
@@ -76,10 +76,7 @@ if (host) {
     const mine = ++run;
     let block = null;
     try {
-      const response = await fetch(API, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-      // A read that is no longer the last one paints nothing, not even the end of the session.
-      if (mine !== run) return;
-      if (response.status === 401) return ended();
+      const response = await ask(API, { signal: AbortSignal.timeout(15_000) });
       if (response.ok) block = whatsappBlock(await response.json());
     } catch { /* not answering is nothing to show */ }
     if (mine !== run) return;
@@ -89,18 +86,15 @@ if (host) {
       const control = el("button", { class: "ok-btn" + (block.action === "opt_in" ? " is-primary" : ""), type: "button", text: block.action === "opt_in" ? t.accept : t.revoke });
       const problem = el("p", { class: "ok-alert is-bad", role: "alert", text: t.failed, hidden: true });
       control.addEventListener("click", async () => {
-        // One write at a time: while it is on its way, and after the session ended, the button does nothing.
+        // One write at a time: while it is on its way the button does nothing.
         if (control.disabled) return;
         control.disabled = true;
         problem.hidden = true;
-        let code = 0;
         try {
-          const response = await fetch(API, { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000),
+          const response = await ask(API, { method: "POST", signal: AbortSignal.timeout(15_000),
             headers: { "Content-Type": "application/json", "X-CSRF-Token": session.csrf_token }, body: JSON.stringify(block.request) });
           if (response.ok) return load(block.action === "opt_in" ? t.accepted : t.revoked);
-          code = response.status;
         } catch { /* no answer: a failure to try again */ }
-        if (whatsappFailure(code) === "ended") return ended();
         control.disabled = false;
         problem.hidden = false;
       });
@@ -116,7 +110,7 @@ if (host) {
 // The same document as «Tu rol», read once for the two: whoever reads or writes it says here what is stored now.
 // Deleting asks first, on the page, and then «Tu rol» starts again without a proposal.
 const storedHost = session && document.querySelector("[data-ok-stored]");
-function drawStored(profile, { said = "", removed, ended } = {}) {
+function drawStored(profile, { said = "", removed } = {}) {
   if (!storedHost) return;
   const s = T.stored, rows = storedOf(profile), message = said && el("p", { class: "ok-alert is-good", role: "status", tabindex: "-1", text: said });
   storedHost.removeAttribute("aria-busy");
@@ -126,21 +120,18 @@ function drawStored(profile, { said = "", removed, ended } = {}) {
     const problem = el("p", { class: "ok-alert is-bad", role: "alert", text: s.failed, hidden: true });
     const remove = el("button", { class: "ok-btn is-sm", type: "button", text: s.remove }), yes = el("button", { class: "ok-btn is-sm is-primary", type: "button", text: s.confirm }), no = el("button", { class: "ok-btn is-sm is-quiet", type: "button", text: s.cancel });
     const asked = el("div", { class: "ok-form", hidden: true }, el("p", { text: s.ask }), el("p", {}, yes, " ", no)), first = el("p", {}, remove);
-    const ask = (open) => { asked.hidden = !open; first.hidden = open; problem.hidden = true; (open ? yes : remove).focus(); };
-    remove.addEventListener("click", () => ask(true));
-    no.addEventListener("click", () => ask(false));
+    const choose = (open) => { asked.hidden = !open; first.hidden = open; problem.hidden = true; (open ? yes : remove).focus(); };
+    remove.addEventListener("click", () => choose(true));
+    no.addEventListener("click", () => choose(false));
     yes.addEventListener("click", async () => {
       // One write at a time, as everywhere in this page.
       if (yes.disabled) return;
       yes.disabled = true;
       problem.hidden = true;
-      let code = 0;
       try {
-        const response = await fetch("/api/profile", { method: "DELETE", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000), headers: { "X-CSRF-Token": session.csrf_token } });
+        const response = await ask("/api/profile", { method: "DELETE", signal: AbortSignal.timeout(15_000), headers: { "X-CSRF-Token": session.csrf_token } });
         if (response.ok) return removed();
-        code = response.status;
       } catch { /* no answer: a failure to try again */ }
-      if (profileFailure(code) === "ended") return ended();
       yes.disabled = false;
       problem.hidden = false;
     });
@@ -157,12 +148,7 @@ if (roleHost) {
   // Whether the BFF has PATCH /api/profile; a 405 says it has not, and it is not asked again in this page load.
   let patch = true;
   const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
-  const ask = (options = {}) => fetch(PROFILE, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000), ...options });
-  const ended = () => {
-    roleHost.replaceChildren(el("p", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again })));
-    const stored = document.querySelector("[data-ok-stored-section]");
-    if (stored) stored.hidden = true;
-  };
+  const profileOf = (options = {}) => ask(PROFILE, { signal: AbortSignal.timeout(15_000), ...options });
   const select = (id, label, options, chosen) => {
     const control = el("select", { id }, el("option", { value: "", text: r.none }), ...options.map(([value, text]) => el("option", { value, text, selected: value === chosen })));
     return { control, field: el("div", { class: "ok-field" }, el("label", { for: id, text: label }), el("span", { class: "ok-select" }, control)) };
@@ -171,7 +157,7 @@ if (roleHost) {
   // What is confirmed, what is proposed, and the form to propose. `said` is what the last save did, and `gone`, what
   // the deletion of the stored profile says in its own place.
   function draw(profile, said, gone) {
-    drawStored(profile, { said: gone, ended, removed: () => draw(null, "", T.stored.removed) });
+    drawStored(profile, { said: gone, removed: () => draw(null, "", T.stored.removed) });
     const state = roleState(session.user, profile);
     const standing = state.confirmed
       ? el("p", {}, el("span", { class: "ok-badge is-good", text: r.confirmed }), el("b", { text: " " + labelOf(ROLE_OPTIONS, state.confirmed) }))
@@ -187,31 +173,26 @@ if (roleHost) {
       if (save.disabled) return;
       save.disabled = true;
       problem.hidden = true;
-      let code = 0;
       try {
         const chosen = () => ({ role: role.control.value, department: department.control.value }), write = { "Content-Type": "application/json", "X-CSRF-Token": session.csrf_token };
         // PATCH writes the two keys of the proposal and nothing else: what another tab changed in the rest stays.
         if (patch) {
-          const patched = await ask({ method: "PATCH", headers: write, body: JSON.stringify(proposalPatch(chosen())) });
+          const patched = await profileOf({ method: "PATCH", headers: write, body: JSON.stringify(proposalPatch(chosen())) });
           if (patched.ok) return draw((await patched.json()).profile, r.saved);
-          code = patched.status;
           // A BFF image without PATCH: the whole document, as before, for the rest of this page load.
-          if (patchMissing(code)) patch = false;
+          if (patchMissing(patched.status)) patch = false;
         }
         if (!patch) {
           // The document is read again just before it is written: PUT replaces all of it, so the rest goes back as
           // it is now. If it cannot be read, nothing is written (never a save with the rest at its defaults).
-          const fresh = await ask();
-          code = fresh.status;
+          const fresh = await profileOf();
           if (fresh.ok) {
             const { profile: current } = await fresh.json();
-            const written = await ask({ method: "PUT", headers: write, body: JSON.stringify(withProposal(current ?? null, chosen())) });
+            const written = await profileOf({ method: "PUT", headers: write, body: JSON.stringify(withProposal(current ?? null, chosen())) });
             if (written.ok) return draw((await written.json()).profile, r.saved);
-            code = written.status;
           }
         }
       } catch { /* no answer: a failure to try again */ }
-      if (profileFailure(code) === "ended") return ended();
       save.disabled = false;
       problem.hidden = false;
     });
@@ -222,13 +203,10 @@ if (roleHost) {
     if (state.pending) nameAdministrators(waiting, `${r.proposed} ${labelOf(ROLE_OPTIONS, state.role)}. ${state.confirmed ? r.changeNamed : r.waitsNamed}`, T.admins, askAdministrators);
   }
   async function loadRole() {
-    let code = 0;
     try {
-      const response = await ask();
+      const response = await profileOf();
       if (response.ok) return draw((await response.json()).profile ?? null);
-      code = response.status;
     } catch { /* no answer */ }
-    if (profileFailure(code) === "ended") return ended();
     // The proposal could not be read: say so, with a way to try again; the form is not shown over an unknown state.
     const retry = el("button", { class: "ok-btn is-sm", type: "button", text: T.frame.retry });
     retry.addEventListener("click", loadRole);
@@ -251,7 +229,7 @@ if (permissionsHost) {
   nameAdministrators(document.querySelector("[data-ok-permissions-lede]"), p.ledeNamed, T.admins, askAdministrators);
   const get = async (url) => {
     try {
-      const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      const response = await ask(url, { signal: AbortSignal.timeout(15_000) });
       return { status: response.status, body: response.ok ? await response.json() : null };
     } catch { return { status: 0, body: null }; }
   };
@@ -287,7 +265,6 @@ if (permissionsHost) {
     const view = permissionsView({ permissions, tools, clients });
     permissionsHost.removeAttribute("aria-busy");
     if (view.kind === "hidden") { section.hidden = true; return permissionsHost.replaceChildren(); }
-    if (view.kind === "ended") return permissionsHost.replaceChildren(el("p", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again })));
     if (view.kind === "down") return permissionsHost.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: p.down }), retryButton()));
     const custom = view.rows.filter(row => row.label).map(row => el("div", {},
       el("h3", { class: "ok-label", text: row.label }),

@@ -3,6 +3,7 @@
 // `load`. If the frame loads again (it reloads or tries to navigate), the channel and the box are closed: the new
 // document receives nothing. If the relay sees that it can no longer be used (permission withdrawn or a new version),
 // it is closed too. The CSP of this page only lets the frame load the folder of its tool.
+import { ask } from "../_frame/v1/session.js";
 import { VERSION, crearRele } from "./rele.js";
 import { crearConfirmador } from "./dialogo.js";
 
@@ -28,7 +29,7 @@ if (puesto && datos) {
   marco.addEventListener("load", () => {
     if (++cargas > 1) return cerrar();
     const canal = new MessageChannel();
-    puerto = canal.port1; rele = crearRele(config, { origen: location.origin, alRevocar: cerrar, confirmar });
+    puerto = canal.port1; rele = crearRele(config, { origen: location.origin, fetchImpl: ask, alRevocar: cerrar, confirmar });
     puerto.onmessage = async event => {
       const actual = puerto, respuesta = await rele?.atender(event.data);
       // The answer goes out through the port that asked for it, also the one that denies because of a revocation just

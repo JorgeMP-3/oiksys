@@ -128,8 +128,8 @@ test("the editor: Inicio fixed and first, tick, move up and down, and what is se
   assert.deepEqual(bodyOf(stored), { name: "Mía", description: "d", shared: true, menu: ["home", "crm"], inicio: ["ads.clients"], revision: 4 });
 });
 
-test("what each answer to a write means: only the 401 closes the session", () => {
-  const table = [[200, null, "ok"], [201, null, "ok"], [401, "invalid_token", "ended"], [409, "revision_conflict", "conflict"], [409, "name_exists", "name"],
+test("what each answer to a write means; the 401 never gets here (session.js)", () => {
+  const table = [[200, null, "ok"], [201, null, "ok"], [409, "revision_conflict", "conflict"], [409, "name_exists", "name"],
     [409, "view_limit", "limit"], [409, "view_is_default", "default"], [409, "other", "down"], [400, "invalid_view", "invalid"], [403, "forbidden", "forbidden"],
     [404, "not_found", "gone"], [500, null, "down"], [503, null, "down"], [0, undefined, "down"]];
   for (const [status, code, outcome] of table) assert.equal(writeOutcome(status, code), outcome, `${status} ${code}`);

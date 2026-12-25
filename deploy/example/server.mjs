@@ -21,6 +21,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
+import { MATRIX } from "../../src/installation-roles.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
@@ -509,6 +510,8 @@ async function answer(req, res) {
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
   if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app));
+  // The menu asks each module whether it is up. The modules are pretended here, so they all are.
+  if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
     const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));

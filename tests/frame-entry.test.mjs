@@ -20,7 +20,7 @@ import { sessionProblem, signedOut } from "../public/_frame/v1/session-model.js"
 import { planeLink, workBlock } from "../public/_frame/v1/work-model.js";
 import { INBOX_ANCHOR, noticesBlock } from "../public/_frame/v1/notices-model.js";
 import { BLOCKS as VIEW_BLOCKS } from "../public/_frame/v1/views-model.js";
-import { whatsappBlock, whatsappFailure } from "../public/_frame/v1/profile-model.js";
+import { whatsappBlock } from "../public/_frame/v1/profile-model.js";
 import { inboxBlock, notificationsBlock, receptionBlock } from "../public/_frame/v1/day-model.js";
 import { bff, ANA, GUEST } from "../test-support/herramientas.mjs";
 import { CSP } from "../src/serve.mjs";
@@ -112,8 +112,11 @@ test("an old link to a section of the front page (/#plan) leads to its page; tho
   // Inicio itself, its own anchors, nothing, and names that are not pages (also inherited ones) stay on Inicio.
   for (const hash of ["", "#", "#home", "#por-clasificar", "#toString", "#__proto__", "#nada"]) assert.equal(pageOfFragment(hash, pages), null, hash);
   // The page asks before it starts anything: the jump replaces the address, so «back» does not return to the fragment.
-  const script = await readFile(new URL("../public/_frame/v1/frame.js", import.meta.url), "utf8");
-  assert.match(script, /const moved = pageOfFragment\(location\.hash, PAGES\);\nif \(moved\) location\.replace\(moved\);\nconst session = moved \? null : await startFrame\(\);/);
+  // The Inicio of an installation without projects (local-home.js) has the same rule.
+  for (const name of ["frame", "local-home"]) {
+    const script = await readFile(new URL(`../public/_frame/v1/${name}.js`, import.meta.url), "utf8");
+    assert.match(script, /const moved = pageOfFragment\(location\.hash, PAGES\);\nif \(moved\) location\.replace\(moved\);\nconst session = moved \? null : await startFrame\(\);/, name);
+  }
 });
 
 test("the installation comes from site.json; an unknown theme is oiksys", () => {
@@ -194,7 +197,9 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8"), inicio = await readFile(join(root, "public/_frame/v1/inicio.js"), "utf8");
   assert.match(frame, /sessionProblem\(error\) === "ended" \? sessionEnded\(\) : unavailable\(\)/);
   assert.match(frame, /if \(!signedOut\(response\)\) return/);
-  assert.equal(frame.match(/sessionEnded\(\)/g).length, 2, "sessionEnded solo se llama desde /auth/session");
+  // Later it ends where every script asks (session.js, tests/frame-session.test.mjs), and nowhere else.
+  assert.equal(frame.match(/sessionEnded\(\)/g).length, 2, "sessionEnded is only called after /auth/session");
+  assert.match(frame, /openSession\(sessionEnded\)/);
   // In the page of a module the notice goes above its content, not in its place.
   assert.match(frame, /sheet\.hasAttribute\("data-ok-frame"\) \? sheet\.prepend\(notice\) : sheet\.replaceChildren\(notice\)/);
   assert.doesNotMatch(inicio, /sessionEnd|401/);
@@ -521,7 +526,7 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar", 
   assert.match(agent, /nada más\./);
   assert.doesNotMatch(html, /agente de WhatsApp siguen/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/profile\.js/);
-  assert.match(html, /<button class="ok-btn" type="button" data-ok-logout>Salir<\/button>/);
+  assert.match(html, /<button class="ok-btn" type="button" data-ok-logout disabled>Salir<\/button>/);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   // The BFF serves it only with a session, like the other pages.
   const f = await bff(t, { construir: true });
@@ -546,8 +551,6 @@ test("WhatsApp agent: only with a verified or accepted number; accepting or revo
   assert.deepEqual(whatsappBlock({ ...binding, state: "opted_in" }), { action: "revoke", lastFour: "4821", invite: false, request: { action: "revoke", binding_id: binding.binding_id, version: 2 } });
   // With nothing to show, the part is not painted: with no link, pending, revoked or an answer that is not a link.
   for (const nothing of [null, undefined, {}, { state: "none" }, { state: "pending", last_four: "4821" }, { state: "revoked" }, { error: { code: "not_found" } }]) assert.equal(whatsappBlock(nothing), null);
-  // Only a 401 is the end of the session; the rest can be retried.
-  assert.deepEqual([401, 403, 409, 503, 0].map(whatsappFailure), ["ended", "failed", "failed", "failed", "failed"]);
 });
 
 test("Resultados: its form, and the menu leads to it", () => {
@@ -567,7 +570,6 @@ test("Resultados: its form, and the menu leads to it", () => {
 });
 
 test("the report: why it could not be read and how its rows are named", () => {
-  assert.equal(reportFailure({ status: 401 }), "ended");
   assert.equal(reportFailure({ status: 403 }), "denied");
   assert.equal(reportFailure({ status: 409, code: "read_limit" }), "too-big");
   // A 409 for another reason, a network failure or a 5xx are not «too large»: it is not retried by weeks.
@@ -659,7 +661,7 @@ test("the lists of a department: what is missing is not empty, and each row says
   for (const value of [undefined, null, {}, { error: { code: "x" }, items: [] }, { state: "unavailable", items: [] }, { items: "x" }]) assert.deepEqual(blockOf(value), { kind: "down" });
   assert.deepEqual(blockOf([]), { kind: "ready", items: [] });
   assert.deepEqual(blockOf({ items: [{ name: "a" }], total: 1 }), { kind: "ready", items: [{ name: "a" }] });
-  for (const [status, kind] of [[401, "ended"], [403, "denied"], [500, "down"], [undefined, "down"]]) assert.equal(sectionFailure({ status }), kind);
+  for (const [status, kind] of [[403, "denied"], [500, "down"], [undefined, "down"]]) assert.equal(sectionFailure({ status }), kind);
 
   const labels = ES.dept.labels, link = (href) => (typeof href === "string" && href.startsWith("/demo/") ? "https://plane.example" + href : null);
   const piece = rowOf("ready", { work_item: { name: "VN Lumen", href: "/demo/browse/A-1/" }, project: { identifier: "PRU" }, due_date: "2026-11-14", phase: "producing", kind: "video",
@@ -816,7 +818,7 @@ test("the BFF serves Webs, with its module versioned; the API of Webs does not c
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get("content-type"), /^text\/css/);
   const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/webs\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./webs-classes.js", "../../webs.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
+  for (const path of ["./page.js", "./session.js", "./webs-classes.js", "../../webs.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   const module = await f.pedir(script.match(/from "\.\.\/\.\.(\/webs\.js\?v=[0-9a-f]{16})"/)[1]);
   assert.equal(module.status, 200);
   assert.match(await module.text(), /export function mountWebs/);

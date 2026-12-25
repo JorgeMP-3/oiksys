@@ -76,45 +76,45 @@ test('configured identity requires explicit peers for every purpose and signs on
   await assert.rejects(loadIdentityConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: undefined }));
 });
 
-// The modules call /me through the internal listener of the proxy, which puts X-Oiksys-Peer (#164).
+// The modules call /me through the internal listener of the proxy, which puts X-Oiksys-Peer.
 const req = (socket, peer) => ({ socket: { remoteAddress: socket }, headers: peer === undefined ? {} : { 'x-oiksys-peer': peer } });
 const dns = table => async name => { if (!table[name]) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }); return table[name].map(address => ({ address })); };
 
-test('P2: X-Oiksys-Peer solo vale si el socket es el proxy configurado; si no, decide el socket', async () => {
+test('X-Oiksys-Peer only counts if the socket is the configured proxy; if not, the socket decides', async () => {
   const check = createPeerCheck(new Map([['proxy', ['10.0.0.2']], ['anuncios', ['10.0.0.5']]]));
-  assert.equal(await check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), true, 'el proxy dice de quién viene');
-  assert.equal(await check(req('10.0.0.2'), 'anuncios'), false, 'sin cabecera, el proxy no es el módulo');
+  assert.equal(await check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), true, 'the proxy says who it comes from');
+  assert.equal(await check(req('10.0.0.2'), 'anuncios'), false, 'without the header, the proxy is not the module');
   assert.equal(await check(req('10.0.0.2', '10.0.0.9'), 'anuncios'), false);
-  assert.equal(await check(req('10.0.0.9', '10.0.0.5'), 'anuncios'), false, 'otro peer no puede afirmar que es el módulo');
-  assert.equal(await check(req('10.0.0.5', '10.0.0.9'), 'anuncios'), true, 'llamada directa: cabecera ignorada, decide el socket');
+  assert.equal(await check(req('10.0.0.9', '10.0.0.5'), 'anuncios'), false, 'another peer cannot claim to be the module');
+  assert.equal(await check(req('10.0.0.5', '10.0.0.9'), 'anuncios'), true, 'direct call: header ignored, the socket decides');
   assert.equal(await check(req('10.0.0.2', 'no-es-ip'), 'anuncios'), false);
   assert.equal(await check(req('10.0.0.2', '10.0.0.5'), 'proxy'), true);
-  assert.equal(await check(req('10.0.0.5', '10.0.0.2'), 'proxy'), false, 'para verify la cabecera nunca cuenta');
+  assert.equal(await check(req('10.0.0.5', '10.0.0.2'), 'proxy'), false, 'for verify the header never counts');
 });
 
-test('P2: nombres de contenedor por DNS de Docker con caché corta, y fallo cerrado con 503', async () => {
+test('container names through Docker\'s DNS with a short cache, and closed failure with 503', async () => {
   let clock = 0, calls = 0;
   const table = { proxy: ['10.0.0.2'], 'anuncios-a': ['10.0.0.5'] };
   const resolve = async name => { calls++; return dns(table)(name); };
   const check = createPeerCheck(new Map([['proxy', ['proxy']], ['anuncios', ['anuncios-a', 'anuncios-b']]]), { resolve, now: () => clock });
-  assert.equal(await check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), true, 'la ranura parada (anuncios-b) no impide a la activa');
+  assert.equal(await check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), true, 'the stopped slot (anuncios-b) does not stop the active one');
   const before = calls;
   assert.equal(await check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), true);
-  assert.equal(calls, before, 'dentro del plazo no vuelve a preguntar al DNS');
+  assert.equal(calls, before, 'within the time limit it does not ask the DNS again');
   // Change of slot: anuncios-a stops and anuncios-b starts with another IP.
   table['anuncios-b'] = ['10.0.0.6']; delete table['anuncios-a']; clock += 6_000;
-  assert.equal(await check(req('10.0.0.2', '10.0.0.6'), 'anuncios'), true, 'tras la caché, se ve la ranura nueva');
-  await assert.rejects(check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), error => error.status === 503, 'IP vieja: no coincide y un nombre no resuelve → 503, nunca permite');
+  assert.equal(await check(req('10.0.0.2', '10.0.0.6'), 'anuncios'), true, 'after the cache, the new slot is seen');
+  await assert.rejects(check(req('10.0.0.2', '10.0.0.5'), 'anuncios'), error => error.status === 503, 'old IP: it does not match and a name does not resolve → 503, it never allows');
   delete table.proxy; clock += 6_000;
-  await assert.rejects(check(req('10.0.0.2', '10.0.0.6'), 'anuncios'), error => error.status === 503, 'sin resolver el proxy no se cree la cabecera');
+  await assert.rejects(check(req('10.0.0.2', '10.0.0.6'), 'anuncios'), error => error.status === 503, 'without resolving the proxy the header is not believed');
   delete table['anuncios-b']; table.proxy = ['10.0.0.2']; clock += 6_000;
-  await assert.rejects(check(req('10.0.0.2', '10.0.0.6'), 'anuncios'), error => error.status === 503, 'ningún nombre resuelve → 503');
+  await assert.rejects(check(req('10.0.0.2', '10.0.0.6'), 'anuncios'), error => error.status === 503, 'no name resolves → 503');
   table['anuncios-a'] = ['10.0.0.5']; table['anuncios-b'] = ['10.0.0.6']; clock += 6_000;
-  assert.equal(await check(req('10.0.0.2', '10.0.0.9'), 'anuncios'), false, 'todo resuelve y no coincide → denegado sin 503');
+  assert.equal(await check(req('10.0.0.2', '10.0.0.9'), 'anuncios'), false, 'everything resolves and it does not match → denied without a 503');
 });
 
 
-test('CRM: el firmante predeterminado admite solo miembros del equipo', async () => {
+test('CRM: the default signer only admits members of the team', async () => {
   const { IDENTITY_MODULES, createIdentitySigner } = await import('../src/identity/jwt.mjs');
   const { generateKeyPairSync } = await import('node:crypto');
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey, kid: 'crm-test' });
@@ -123,7 +123,7 @@ test('CRM: el firmante predeterminado admite solo miembros del equipo', async ()
   assert.equal(signer.allowsMember('crm', 'client'), false);
 });
 
-test('Incidencias (#289): el firmante predeterminado admite issues solo para el equipo', async () => {
+test('Incidencias: the default signer admits issues only for the team', async () => {
   const { IDENTITY_MODULES, createIdentitySigner } = await import('../src/identity/jwt.mjs');
   const { generateKeyPairSync } = await import('node:crypto');
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey, kid: 'issues-test' });

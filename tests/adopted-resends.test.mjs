@@ -41,6 +41,16 @@ test('an adopted account is resent once for the same durable request UUID', asyn
   assert.ok(!JSON.stringify(records).includes('@'));
 });
 
+test('an answer that also says when the link expires is a sent mail, and one without ok is not', async t => {
+  for (const [answer, state, sent] of [[{ ok: true, expires_at: 1766700000000 }, 'sent', 1], [{ expires_at: 1766700000000 }, 'rejected', 5]]) {
+    const { person, calls, store } = await fixture(t, () => answer);
+    let clock = 1000; store.now = () => clock;
+    await store.resend(actor, person, randomUUID(), async () => true);
+    for (let turn = 0; turn < 8; turn++) { clock += 3600000; await store.drain(); }
+    assert.deepEqual([(await store.list())[0].state, calls.length], [state, sent], JSON.stringify(answer));
+  }
+});
+
 test('ambiguous failure is retried with the same UUID and a later explicit resend gets a new one', async t => {
   let failed = false;
   const { person, subject, calls, store } = await fixture(t, () => {

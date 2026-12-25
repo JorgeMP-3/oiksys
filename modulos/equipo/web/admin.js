@@ -17,12 +17,14 @@ let localSession = null;
 // and nothing scrolls sideways. The module does not depend on it: with a frame that has no such helper, or none at
 // all, the table stays a table that scrolls in its box.
 const phoneRows = (await import("/_frame/v1/dom.js").catch(() => null))?.phoneRows;
+// The frame's own way of asking: with it, the end of the session is said once for the whole page. Without it, fetch.
+const askSite = (await import("/_frame/v1/session.js").catch(() => null))?.ask ?? ((...request) => fetch(...request));
 const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
 
 async function call(url, { method = "GET", body, csrf } = {}) {
   let status = 0, data = null;
   try {
-    const response = await fetch(url, { method, credentials: "same-origin",
+    const response = await askSite(url, { method, credentials: "same-origin",
       headers: body ? { accept: "application/json", "content-type": "application/json", "x-csrf-token": csrf ?? "" } : { accept: "application/json" },
       body: body ? JSON.stringify(body) : undefined });
     status = response.status;
@@ -414,7 +416,7 @@ async function invitations(section, me, options, pending, lock, reload, current)
   });
   block.append(form);
   const list = el("ul", "adm-inv-list");
-  const states = { pending: "Pendiente de envío", sent: "Enviada", completed: "Cuenta activa", resend_pending: "Pendiente de reenvío",
+  const states = { pending: "Pendiente de envío", sent: "Enviada", completed: ES.invitationCompleted, resend_pending: "Pendiente de reenvío",
     cancel_pending: "Pendiente de anulación", cancelled: "Anulada", rejected: "Necesita atención" };
   for (const row of response.body.invitations) {
     if (!row || typeof row.id !== "string" || typeof row.name !== "string" || typeof row.email !== "string" || !states[row.state]) continue;

@@ -37,6 +37,9 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 - Everything comes from the same origin, without inline styles or scripts.
 - If the menu cannot be loaded, the module goes on: `shell.js` marks the host with `data-shell-error` and leaves a link
   to Inicio. If `shell.js` itself does not load, nothing of this runs, and the way back has to be the module's.
+- If the person's session ends while the page is open and the menu notices, what the module had drawn is taken out of the
+  page and the way to sign in again takes its place ([`oiksys-frame.v1`](oiksys-frame-v1.md), «The end of the session»).
+  A 401 of the module's own does not do that.
 - A module with CSS layers of its own may load the three sheets with `@import … layer()`, **the three in the same layer
   and in this order**, and keeps its own CSS inside its container.
 
@@ -113,7 +116,8 @@ Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`
 - **Who sees it:** the roles with that section.
 - **Which one is open:** the one whose `href` starts the address of the page, or `data-oiksys-module="<id>"` on `<body>`.
 - **If it is down:** the bar asks for `health`. With a 5xx, no answer in 5 seconds or no network, its link says «No
-  disponible». A 401 or a 403 is not being down.
+  disponible». Any other answer is not being down: neither a 401 or a 403, nor the 404 of a module that opens and has
+  nothing at that address. A module that declares no `health` is not asked.
 
 ## «No disponible»
 

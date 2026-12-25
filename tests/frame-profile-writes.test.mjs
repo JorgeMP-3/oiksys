@@ -109,7 +109,8 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
   const view = { ...page, requests,
     sent: (method) => requests.filter((request) => request.path === "/api/whatsapp-binding" && request.method === method),
     buttons: () => page.host.querySelectorAll("button"),
-    text: () => page.host.textContent,
+    // Once the session ends the whole page is the notice, and the part is no longer in it.
+    main: page.html.querySelector("#ok-main"), text: () => (page.host.isConnected ? page.host : view.main).textContent,
     async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `no ha llegado: ${what}`); },
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
   };
@@ -165,14 +166,14 @@ test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando e
   await t.test("el POST responde 401: se dice que la sesión ha terminado y no queda ninguna acción que usar", async (t) => {
     const page = await openProfile(t, f.dist, { get: () => [200, binding("verified")], post: () => [401, { error: { code: "invalid_token" } }] });
     const [button] = page.buttons();
-    await button.fire("click");
+    button.fire("click");
     await page.until(() => /Tu sesión ha terminado\./.test(page.text()), "el aviso de sesión terminada");
-    assert.deepEqual([page.buttons().length, page.host.hidden, button.isConnected], [0, false, false]);
+    assert.deepEqual([page.host.isConnected, button.isConnected], [false, false]);
     assert.doesNotMatch(page.text(), /Aceptar acceso|Número terminado|No se pudo actualizar/);
-    const again = page.host.querySelectorAll("a");
+    const again = page.main.querySelectorAll("a");
     assert.deepEqual(again.map((a) => [a.textContent, a.getAttribute("href")]), [["Entrar de nuevo", "/next/perfil/"]]);
     // A click that was already on its way to the old button sends nothing, and nothing is read again.
-    await button.fire("click");
+    button.fire("click");
     await page.settle();
     assert.deepEqual([page.sent("POST").length, page.sent("GET").length], [1, 1]);
   });
@@ -190,8 +191,8 @@ test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando e
 
   await t.test("la lectura responde 401: sesión terminada, sin botón; sin vínculo o sin respuesta, la parte no se pinta", async (t) => {
     const ended = await openProfile(t, f.dist, { get: () => [401, { error: { code: "invalid_token" } }] });
-    assert.match(ended.text(), /Agente de WhatsApp.*Tu sesión ha terminado\./s);
-    assert.deepEqual([ended.buttons().length, ended.host.hidden], [0, false]);
+    assert.equal(ended.text(), "Tu sesión ha terminado.Entrar de nuevo");
+    assert.equal(ended.host.isConnected, false);
     for (const nothing of [[200, binding("none")], [200, binding("pending")], [404, { error: { code: "not_found" } }], [503, {}]]) {
       const page = await openProfile(t, f.dist, { get: () => nothing });
       assert.deepEqual([page.host.hidden, page.host.children.length, page.sent("POST").length], [true, 0, 0], JSON.stringify(nothing));

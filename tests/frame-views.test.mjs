@@ -84,7 +84,7 @@ const homeBody = () => frame("home", make("header", {}, make("h1", { "data-ok-da
   make("div", { class: "ok-cols", "data-ok-row": "" }, block("ads.clients", make("a", { class: "ok-link", href: "/anuncios/", "data-ok-clients-ads": "" }), make("a", { "data-ok-clients-all": "", href: "/next/clientes/", hidden: "" }), make("div", { "data-ok-clients": "" })),
     block("reception.inbox", make("span", { "data-ok-inbox-count": "" }), make("div", { "data-ok-inbox": "" }))));
 
-// ── A fake BFF of views (oiksys-views.v1 §5), enough for the editor ─────────────────────────────────────────
+// ── A fake BFF of views (oiksys-views.v1, «The API»), enough for the editor ─────────────────────────────────────────
 const CATALOGUE = { entries: [{ id: "home", title: "Inicio", kind: "section" }, { id: "plan", title: "Planificador", kind: "section" }, { id: "studio", title: "Estudio", kind: "section" },
   { id: "results", title: "Resultados", kind: "section" }, { id: "crm", title: "CRM", kind: "module" }],
 blocks: [{ id: "work.today", title: "Te toca hoy" }, { id: "plane.notifications", title: "Notificaciones" }, { id: "ads.clients", title: "Tus clientes" }] };
@@ -158,7 +158,8 @@ async function open(t, dist, { body, script, views = viewsServer(), answer = () 
   const view = { ...page, host, views, get focused() { return page.focused; },
     writes: () => requests.filter((r) => r.path.startsWith("/api/views/v1") && r.method !== "GET"),
     asked: (path) => requests.filter((r) => r.path === path).length,
-    text: () => host?.textContent ?? "",
+    // Once the session ends the whole page is the notice, and Mi vista is no longer in it.
+    main: html.querySelector("#ok-main"), text: () => (host?.isConnected ? host : view.main)?.textContent ?? "",
     menu: () => html.querySelector("[data-ok-menu]").querySelectorAll("ul")[0]?.querySelectorAll("a").map((a) => a.textContent) ?? [],
     button: (text, inside = host) => inside.querySelectorAll("button").find((b) => b.textContent === text || b.textContent.startsWith(text + ":")),
     control: (key) => host.querySelectorAll("[data-ok-view-control]").find((node) => node.dataset.okViewControl === key),
@@ -340,11 +341,12 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
   await t.test("a write answers 401: the session is over and there is nothing left to use", async (t) => {
     const page = await ready(await profile(t, dist, { views: viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía")] }), answer: (method) => (method === "PUT" ? [401, { error: { code: "invalid_token" } }] : undefined) }));
     const use = page.button("Usar");
-    await use.fire("click");
+    use.fire("click");
     await page.until(() => /Tu sesión ha terminado\./.test(page.text()), "the notice");
-    assert.equal(page.host.querySelectorAll("button").length, 0);
-    assert.deepEqual(page.host.querySelectorAll("a").map((a) => [a.textContent, a.getAttribute("href")]), [["Entrar de nuevo", "/next/perfil/"]]);
-    await use.fire("click");
+    assert.deepEqual([page.host.isConnected, page.main.querySelectorAll("button").length], [false, 0]);
+    assert.deepEqual(page.main.querySelectorAll("a").map((a) => [a.textContent, a.getAttribute("href")]), [["Entrar de nuevo", "/next/perfil/"]]);
+    use.fire("click");
+    await page.settle();
     assert.equal(page.writes().length, 1, "a click on the old button sends nothing");
   });
 
@@ -386,9 +388,9 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     await page.until(() => /No se ha podido guardar/.test(page.form()?.textContent ?? ""), "the failure");
     assert.equal(page.focused, page.host.querySelector("[data-ok-view-problem]"));
     const ended = await ready(await profile(t, dist, { views: viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía")] }), answer: (method) => (method === "PUT" ? [401, { error: { code: "invalid_token" } }] : undefined) }));
-    await ended.button("Usar").fire("click");
+    ended.button("Usar").fire("click");
     await ended.until(() => /Tu sesión ha terminado\./.test(ended.text()), "the notice");
-    assert.equal(ended.focused, ended.host.querySelector("a"));
+    assert.equal(ended.focused, ended.main.querySelector("a"));
   });
 
   // ── Inicio ──────────────────────────────────────────────────────────────────────────────────────────────

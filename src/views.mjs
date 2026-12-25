@@ -15,7 +15,7 @@ const FRAME_ONLY = new Set(["administration"]);
 // entry. It is a display hint: each block asks its owner's API with the person's session, and that API decides.
 const BLOCKS = [
   { id: "work.notices", title: "Avisos", route: "/api/sections/notices", section: "home" },
-  // No route: it reads nothing of its own, it draws the first entries of the view's own menu (§7 of the contract).
+  // No route: it reads nothing of its own, it draws the first entries of the view's own menu (oiksys-views.v1, «A view»).
   { id: "quick.access", title: "Accesos rápidos", section: "home" },
   { id: "work.today", title: "Te toca hoy", route: "/api/sections/plan", section: "home" },
   { id: "plane.notifications", title: "Notificaciones", route: "/api/sections/notifications", section: "home" },
@@ -113,7 +113,7 @@ export class ViewsStore {
   #lock(tx) { return tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.views'))"); }
   #person(identity, me) { return { id: identity.id, is_guest: false, role: me.role, can_manage_roles: me.can_manage_roles === true }; }
 
-  // Which view applies (contract §3): the one the person chose, if it is theirs or still shared; the starting view
+  // Which view applies (oiksys-views.v1, «Which one applies»): the one the person chose, if it is theirs or still shared; the starting view
   // of their role; the installation's; the built-in one. A default only counts while its view is shared.
   async #resolve(handle, person) {
     const [chosen] = await handle.query(`${ViewsStore.#SELECT} JOIN view_choices c ON c.view_id=v.id

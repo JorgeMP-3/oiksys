@@ -63,6 +63,9 @@ export async function readMigrations(directory = MIGRATIONS) {
   }));
 }
 
+// Safe to show at bootstrap. Database driver errors may include queries and private values.
+export class MigrationHistoryError extends Error {}
+
 export async function migrate(db, directory = MIGRATIONS) {
   const migrations = await readMigrations(directory);
   const applied = [];
@@ -84,7 +87,7 @@ export async function migrate(db, directory = MIGRATIONS) {
       if (version > current) break;
       const recorded = history.get(version);
       if (recorded !== null && recorded !== fingerprint)
-        throw new Error(`La migración ${name} no coincide con el historial de esta base de datos. ` +
+        throw new MigrationHistoryError(`La migración ${name} no coincide con el historial de esta base de datos. ` +
           "Restaura el archivo original y añade una migración nueva para cualquier cambio.");
     }
     for (const { version, name, fingerprint, statements } of migrations) {

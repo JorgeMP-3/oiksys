@@ -126,6 +126,7 @@ export class OidcClient {
     if (value.token_type?.toLowerCase() !== "bearer" || typeof value.id_token !== "string") throw new OidcError(502, "invalid_token_response");
     const claims = await this.verifyIdToken(value.id_token, nonce);
     return { issuer: claims.iss, subject: claims.sub,
+      ...(typeof claims.sid === "string" && /^[a-f0-9]{64}$/.test(claims.sid) ? { sid: claims.sid } : {}),
       email: typeof claims.email === "string" && claims.email.length <= 320 ? claims.email.toLowerCase() : null,
       // Verified only if the identity provider says so: neither the domain nor the account implies it.
       email_verified: claims.email_verified === true,
