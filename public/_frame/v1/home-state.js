@@ -4,11 +4,7 @@
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
 import { listsOf, flat, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
-import { copyOf, perform, needsOf, todoMaker, undoable, undoOf, LEAVES } from "./work-actions.js";
-
-// Each source answers when it can. What arrives in this time is shown at once, so that no row moves under a finger;
-// what takes longer joins the list when it comes, and nobody waits for it.
-const TOGETHER = 900;
+import { copyOf, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o
@@ -49,13 +45,19 @@ export function createHome({ sources, later, send, address, me, writes = true, d
   // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
   const failed = (error, rows) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows });
   /** Reads a source; with `more`, what comes after what is already here («Ver más antiguas»). */
-  async function load(id, more = false) {
+  async function load(id, more = false, first = false) {
     const before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
     const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null, all: found.all ?? null, pages: more ? (state.sources[id].pages ?? 1) + 1 : 1 }), (error) => (more ? { ...state.sources[id], failed: true } : failed(error, state.sources[id].rows)));
-    set({ sources: { ...state.sources, [id]: answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
+    set({ sources: { ...state.sources, [id]: first && pushes(answer) ? { kind: "held", rows: [], held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
     stillThere();
   }
+  // What a slow source brings once the list is on screen does not push the rows that somebody is about to press: it is
+  // held, and the page says how many there are until they ask to see them.
+  const held = () => Object.values(state.sources).flatMap((source) => source.held?.rows ?? []);
+  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], state.later, { now: now() });
+  const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
+  const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */
   function stillThere() {
     const kinds = Object.values(state.sources).map((source) => source.kind);
@@ -67,7 +69,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
   }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
-    await Promise.all([...Object.keys(sources).map((id) => load(id)), later?.().then((known) => set({ later: known }), () => {})]);
+    await Promise.all([...Object.keys(sources).map((id) => load(id, false, true)), later?.().then((known) => set({ later: known }), () => {})]);
     clearTimeout(limit);
     show();
   }
@@ -102,7 +104,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     // What was said of the last thing goes when the next one opens: it would cover its buttons.
     const said = { gone: null, ...(next.open || next.form ? { done: null } : {}) };
     // Whoever closes a row goes back to it.
-    set({ ...next, ...said, ...(state.open && !next.open && !next.form ? { focus: { key: state.open, at: Date.now() } } : {}) });
+    set({ ...next, ...said, ...(next.view === state.view ? {} : letIn()), ...(state.open && !next.open && !next.form ? { focus: { key: state.open, at: Date.now() } } : {}) });
   }
 
   /** Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason. */
@@ -226,8 +228,11 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     state: () => state, lists: () => lists,
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
-    moved: () => { set({ ...place(), done: null, gone: null }); stillThere(); },
+    moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
+    /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
+    late: () => flat(withHeld(), state.view).length - flat(lists, state.view).length,
+    show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** The network is back: what could not be read is asked for again. */
     back: () => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id))),
     /** Everything in the lists, for the search box. */

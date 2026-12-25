@@ -39,6 +39,7 @@ export default catalogue({
     left: (n) => (n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     backOn: (day) => `Vuelve ${day}`, choose: ["Elige algo de la lista", "Se abre aquí, sin perder tu sitio."],
     older: "Ver conversaciones más antiguas", allInPlane: "Ver todos en Plane", seen: "Vistos",
+    held: { mine: (n) => `Hay ${plural(n, "pendiente", "pendientes")} más`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más`, later: (n) => `Hay ${n} más` },
     gone: (who) => `Esto ya no está pendiente. ${who ? `El último cambio es de ${who}.` : "Puede que alguien lo haya resuelto."}`,
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
@@ -83,7 +84,7 @@ export default catalogue({
     did: { create: "Cliente creado", rename: "Nombre cambiado", archive: agree("Archivado", "Archivada"), recover: agree("Recuperado", "Recuperada"), notRecovered: agree("Sigue archivado", "Sigue archivada"), todo: "Pendiente guardado", link: "Enlace copiado", notCopied: "No se ha podido copiar. El enlace es", unsure: "Sin confirmar" },
   },
   todo: {
-    new: "Nuevo pendiente", edit: "Editar pendiente", keep: "Guardar", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente",
+    new: "Nuevo pendiente", edit: "Editar pendiente", keep: "Guardar", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", undated: "Sin fecha", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente",
     missing: "Escribe qué hay que hacer.", unable: (name) => phrase`${name} no puede ver este cliente. Elige a otra persona o quita el cliente.`,
     chosen: { who: "Quien elegiste", client: "El cliente que elegiste" },
     unread: { who: "No se ha podido leer a quién se lo puedes dar. No se ha guardado: prueba otra vez.", client: "No se han podido leer tus clientes. No se ha guardado: prueba otra vez." },

@@ -52,11 +52,12 @@ export function reach(field) {
   field?.focus({ preventScroll: true });
   field?.scrollIntoView({ block: "center" });
 }
-/** To a row by its key, or to the title of the page when it is no longer there. */
-export function focusRow(key) {
+/** To a row by its key, or to the title of the page when it is no longer there. `still`: a row in sight stays where it is. */
+export function focusRow(key, still = false) {
   const row = key && document.querySelector(`[data-key="${CSS.escape(key)}"] .ok-row-main`);
-  (row || document.querySelector(".ok-band-title"))?.focus({ preventScroll: !row });
+  (row || document.querySelector(".ok-band-title"))?.focus({ preventScroll: !row || (still && inSight(row)) });
 }
+const inSight = (row) => { const { top, bottom } = row.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; };
 
 let asked = 0;
 /**
@@ -120,9 +121,22 @@ export function facts(items) {
 export const because = (needs, name, why) => html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${why}</p></details>`;
 /** What somebody had written for something that is no longer theirs: to be copied, with one press that chooses it all. */
 export const kept = (text) => (text ? html`<span class="ok-kept">${T.written}<q>${text}</q></span>` : nothing);
+/** A day that may be left out. Without one it says so: on an iPhone an empty date is a blank box. */
+export const dayField = (value, change, disabled = false) => html`<span class="ok-day" data-none=${value ? nothing : T.todo.undated}><input type="date" ?disabled=${disabled} .value=${value} @change=${change}></span>`;
 export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");
+/**
+ * On a phone what opens takes the place of the list. It starts at its beginning, wherever the list was, and the list comes
+ * back where it was. The browser is told not to do it as well, because it would leave one at the height of the other.
+ * @returns {{ keep: () => void, opened: () => void, closed: () => void }}  `keep`, before the list goes; the others, once it is drawn
+ */
+export function heights() {
+  let list = 0;
+  history.scrollRestoration = "manual";
+  const to = (y) => { if (narrow.matches) scrollTo(0, y); };
+  return { keep: () => { list = scrollY; }, opened: () => to(0), closed: () => to(list) };
+}
 /** Tells whoever draws that the screen went from phone to computer or back: a menu is not the same in both. */
 export const onNarrow = (tell) => narrow.addEventListener("change", tell);
 

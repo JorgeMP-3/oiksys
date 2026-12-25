@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { todoRows } from "../public/_frame/v1/home-model.js";
-import { perform } from "../public/_frame/v1/work-actions.js";
+import { flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
 const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
@@ -280,9 +280,12 @@ test("the first list comes at once, and does not wait for a source that takes to
   const all = home.start();
   await new Promise(setImmediate);
   assert.deepEqual([home.state().together, home.state().sources.todos.kind], [false, "ready"]);
-  t.mock.timers.tick(900);
+  t.mock.timers.tick(TOGETHER);
   assert.deepEqual([home.state().together, home.state().sources.pieces.kind], [true, "loading"]);
-  answer(items("Tarde"));
+  answer(items("Tarde").map((row) => ({ ...row, key: "pieces:e1" })));
   await all;
-  assert.equal(home.state().sources.pieces.rows.length, 1);
+  // It does not push what somebody is about to press: it says that it is there.
+  assert.deepEqual([flat(home.lists(), "mine").length, home.late()], [1, 1]);
+  home.show();
+  assert.deepEqual([flat(home.lists(), "mine").length, home.late(), home.state().focus.key], [2, 0, "pieces:e1"]);
 });
