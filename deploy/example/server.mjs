@@ -399,7 +399,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", async person => f.sesion(person, { ttl: DEMO_SESSION_MS, anchor: await anchorOf(f.server.db, person) }));
-  admin = adminRoutes({ transport, base: f.base });
+  admin = adminRoutes({ transport, base: f.base, down: () => equipoMode === "503" });
   const clients = await directory(f.server);
   await agencyAdmin(f.server, ids);
   webs = await websDemo({ server: f.server, base: f.base, transport: () => transport, ids, names: { ...directoryNames, ...names }, projects: PROJECTS, owner: OWNER });

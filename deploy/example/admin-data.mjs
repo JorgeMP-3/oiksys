@@ -83,12 +83,13 @@ function departure(path, method, body, me) {
  * What goes before the portal: the departures, and the ways a write can fail when the strip of the proposal asks for
  * them. A lost answer is a write that was made: the page has to find out by reading.
  */
-export const adminRoutes = ({ transport, base }) => async (req, res, url) => {
+export const adminRoutes = ({ transport, base, down = () => false }) => async (req, res, url) => {
   const write = req.method !== "GET", departing = url.pathname.startsWith("/api/equipo/v1/bajas"), failure = write && transport.failure(req);
   // The module of the agents is not in this repository: in the example nobody creates them from the portal.
   if (url.pathname === "/api/agentes/v2/catalogue") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ actions: { crear: false, contexto: false, administrar: false } })); return true; }
   if (!departing && !(failure && failure !== "ok" && /^\/api\/admin\/(?!client-registry)/.test(url.pathname))) return false;
   const json = (status, body) => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); return true; };
+  if (departing && down()) return json(503, { error: { code: "module_unavailable" } });
   const versioned = /\/(permisos|access|config)$/.test(url.pathname);
   if (failure === "403") return json(403, { error: { code: "forbidden" } });
   if (failure === "503") return json(503, { error: { code: "request_failed" } });
