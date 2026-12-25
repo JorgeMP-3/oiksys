@@ -16,7 +16,7 @@ const issuer = INSTALLATION.loginIssuer, DAY = 86400_000, WEEK = 7 * DAY, yes = 
 const door = { orden: async (order) => ({ ...(order === "invitar" ? { subject: randomUUID() } : { ok: true }), expires_at: Date.now() + WEEK }) };
 const whatsapp = { key: randomBytes(32) };
 /** The services of the portal that Administración uses, on in the example of the agency. */
-export const adminServices = { oidc: { entrada: false, client: { issuer } }, puertaAltas: door, whatsappBinding: whatsapp, personalTokens: true };
+export const adminServices = { oidc: { entrada: false, client: { issuer } }, puertaAltas: door, whatsappBinding: whatsapp, personalTokens: true, altasResend: true };
 
 /** The sign-in of somebody with an account of OikSys, already with a second factor. Without one, only that of Plane. */
 export async function anchorOf(db, id) {
@@ -85,6 +85,8 @@ function departure(path, method, body, me) {
  */
 export const adminRoutes = ({ transport, base }) => async (req, res, url) => {
   const write = req.method !== "GET", departing = url.pathname.startsWith("/api/equipo/v1/bajas"), failure = write && transport.failure(req);
+  // The module of the agents is not in this repository: in the example nobody creates them from the portal.
+  if (url.pathname === "/api/agentes/v2/catalogue") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ actions: { crear: false, contexto: false, administrar: false } })); return true; }
   if (!departing && !(failure && failure !== "ok" && /^\/api\/admin\/(?!client-registry)/.test(url.pathname))) return false;
   const json = (status, body) => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); return true; };
   const versioned = /\/(permisos|access|config)$/.test(url.pathname);

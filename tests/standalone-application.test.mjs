@@ -55,7 +55,7 @@ test("a standalone owner can grant an application without a menu its first clien
   await pick(initial[0].name).check();
   await dialog.getByRole("button", { name: "Dar un permiso" }).click();
   await owner.getByText("Permiso dado").waitFor();
-  assert.match(await panel.innerText(), /Citas/);
+  await panel.getByText("Citas", { exact: true }).waitFor();
   assert.deepEqual(await permissions(), { leer: { all: false, clients: [initial[0].id] }, confirmar: none });
   assert.deepEqual(await clients(), initial);
 });
