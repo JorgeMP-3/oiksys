@@ -58,7 +58,7 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectorioService } from "./directorio.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventosStore, createEventosService } from "./eventos.mjs";
-import { CSP_FICHERO, OPEN_FONT, RegistroHerramientas, catalogoDeCaja, configDeCaja, conGuarda, documentoAdmisible, cspHerramienta, cspPagina, paginaHerramienta, puedeUsar } from "./herramientas.mjs";
+import { CSP_FICHERO, NO_LOOKUPS, OPEN_FONT, RegistroHerramientas, catalogoDeCaja, configDeCaja, conGuarda, documentoAdmisible, cspHerramienta, cspPagina, paginaHerramienta, puedeUsar } from "./herramientas.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
@@ -781,6 +781,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
+    // Its frame never needs to go to another file: going to one or another of many would be a way of saying something.
+    if (!documento && /^i?frame$/.test(req.headers["sec-fetch-dest"] ?? "")) return noEncontrado();
     const fichero = await herramientas.fichero(nombre, resto.slice(1));
     if (!fichero || fichero.manifiesto.id !== activa.manifiesto.id || fichero.manifiesto.version !== activa.manifiesto.version) return noEncontrado();
     // A document with a declarative shadow root, or that is not clean UTF-8, is not served (documentoAdmisible).
@@ -790,6 +792,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     // with a script does not run or navigate) and without the browser guessing another type.
     res.setHeader("Content-Security-Policy", documento ? cspHerramienta(PUBLIC_ORIGIN, nombre) : CSP_FICHERO);
     res.setHeader("X-Content-Type-Options", "nosniff");
+    if (documento) for (const [name, value] of Object.entries(NO_LOOKUPS)) res.setHeader(name, value);
     if (documento) fichero.datos = Buffer.from(conGuarda(texto));
     if (!documento) {
       // Code and styles: public, like those of the shell. The frame has an opaque origin and Vite asks for them with

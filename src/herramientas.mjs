@@ -283,11 +283,23 @@ export const CSP_FICHERO = "default-src 'none'; sandbox; report-uri /api/bff/v1/
 // in there would have the whole of WebRTC. So no .html that says «shadowroot» in any form is served or packed
 // (capitals, «/» or spaces between attributes make no difference: the word cannot be split). And only clean UTF-8, with
 // no NUL: another encoding (a UTF-16 BOM wins over the header) would hide it. Returns the text or null.
+//
+// Nor one that names a lookup hint (dns-prefetch, preconnect), also written with character references: the browser
+// follows it while it reads the document, before the guard can remove it.
 export function documentoAdmisible(datos) {
   let texto;
   try { texto = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(datos); } catch { return null; }
-  return texto.includes("\0") || /shadowroot/i.test(texto) ? null : texto;
+  return texto.includes("\0") || /shadowroot/i.test(texto) || namesLookup(texto) ? null : texto;
 }
+const namesLookup = html => /dns-prefetch|preconnect/i.test(html.replace(/&#(?:x([0-9a-f]+)|([0-9]+));?/gi, (all, hex, decimal) => {
+  const code = hex ? parseInt(hex, 16) : parseInt(decimal, 10);
+  return code < 128 ? String.fromCharCode(code) : all;
+}));
+// What the policy above does not reach: name lookups and connections opened in advance. Browsers with
+// Connection-Allowlist (Chromium 152 and later) refuse every one that is not to this house, whatever script asks for
+// it; `X-DNS-Prefetch-Control` stops those a browser makes by itself for the links of a page. In the others there is
+// the guard.
+export const NO_LOOKUPS = { "Connection-Allowlist": "(response-origin)", "X-DNS-Prefetch-Control": "off" };
 export function conGuarda(html) {
   const etiqueta = `<script src="${GUARDA}"></script>`;
   const doctype = /^\uFEFF?\s*<!doctype[^>]*>/i.exec(html);
