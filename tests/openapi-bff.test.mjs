@@ -314,7 +314,7 @@ function viewsDocumented(doc) {
     .map(([, method, route]) => `${method} ${route === '/api/views/v1' ? '/' : route}`).sort();
 }
 
-test('las rutas de Views están en la tabla de autorización (oiksys-views-v1 §9)', async () => {
+test('las rutas de Views están en la tabla de autorización', async () => {
   const doc = await read('docs/capability-authorization.md');
   const server = await read('src/server.mjs');
   const dispatched = viewsDispatched(server);

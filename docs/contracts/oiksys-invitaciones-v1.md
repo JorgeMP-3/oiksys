@@ -1,132 +1,174 @@
-# Invitations and second factor of the panel
+# Invitations and the second factor: `oiksys.invitaciones.v1`
 
-The BFF keeps the request, the person and the role; the door of IAM creates the login and sends the mail. The paths
-need a session of administration; the writes need Origin and CSRF, and check the session and the role again inside the
-transaction. The address of the invitation is not added to the directory of verified mail.
+Whoever administers invites a person with a name, an address and a role. The portal keeps the invitation; the accounts
+service creates the account and sends the mail. The portal never sees the link of the mail, and does not give it in any
+answer or log.
 
-## Standalone server
+The addresses of invitations exist only if the installation has an [accounts gateway](#the-accounts-gateway); otherwise
+they are 404. Everything here needs `can_manage_roles` and a sign-in with the second factor. Changes need `Origin` and
+`X-CSRF-Token`, and look at the role and the session again when saving.
 
-The [standalone server](../install.md) enforces an additional site-wide TOTP minimum. The role and person
-settings cannot waive it. Its private adapter accepts `invitar`, `anular`, `reenviar` and `grupo-mfa` with the
-existing BFF request shapes. It creates a native Authentik user with a stable UUID, issues one-use 24-hour
-activation links and checks the current grant again before every activation stage. The first owner is linked once
-in a fresh database. There is no association by email. Giving up an individual requirement acknowledges the
-change without relaxing the site's minimum. A link goes only to the SMTP recipient. Repeating an operation
-after a successful commit sends no second message.
+## Invitations
 
-The standalone adapter also accepts two private, authenticated operations. Neither has a public route.
+`GET /api/admin/invitations`:
 
-- `logout` takes the verified OIDC subject and the signed session identifier (`sid`). It revokes that
-  Authentik session. A session from before the identifier was retained sends `null` and revokes that
-  person's Authentik sessions. The portal confirms a logout only after IAM confirms it. An IAM failure
-  returns 503 so the person can retry.
-- The server operator's `recover` command looks up one active identity by the original owner or
-  invitation address. The adapter checks both subject and stored address, revokes Authentik sessions
-  and replaces the password, TOTP devices and previous grants with a one-use 24-hour activation.
-  Delivery failure rolls back the IAM transaction. The portal removes the person's existing sessions.
-  The identity audit records `recovery_requested` and, on completion, `recovery_sent` with actor `host`
-  and the identity reference. It contains neither the recovery link nor the address.
+```json
+{"schema_version": "oiksys.invitaciones.v1",
+ "invitations": [{"id": "<uuid>", "user_id": "<uuid>", "name": "Ana", "email": "ana@empresa.example", "role": "paid",
+   "state": "sent", "retryable": false, "created": 1766600000000, "updated": 1766600000000, "sent_at": 1766600000000}]}
+```
 
-## Administration API
+| `state` | Meaning |
+|---|---|
+| `pending` | Saved. The accounts service has not confirmed it yet |
+| `sent` | The accounts service has sent it |
+| `resend_pending`, `cancel_pending` | A resend or a cancellation is waiting for the accounts service |
+| `completed` | The person has signed in |
+| `cancelled` | Cancelled. The person is deactivated, and the address can be invited again |
+| `rejected` | The accounts service refused it, or it failed five times. It needs somebody. If what was refused is the invitation itself, the person is deactivated |
 
-- `GET /api/admin/invitations`: `{schema_version: "oiksys.invitaciones.v1", invitations: [...]}` with `id`, `user_id`,
-  `name`, `email`, `role`, `state`, `retryable`, `created` and `updated`. States: `pending`, `sent`, `completed`,
-  `resend_pending`, `cancel_pending`, `cancelled`, `rejected`. `completed` means that the BFF has seen a sign-in with
-  that link.
-- `POST /api/admin/invitations`: `{nombre, correo, role}`; 202 with `{id,user_id}`. Before it contacts IAM it creates
-  the active person and their membership in one audited transaction. Team invitations also assign a role.
-  Without Plane, `role: "client"` invites a guest directly. The BFF writes the guest flag and an audited
-  `client` membership without ever assigning a team role. This requires local membership mode. Plane installations
-  still reject this value (400). A temporary failure stays pending and
-  is retried; if the answer is lost, look at the list before repeating.
-- `POST /api/admin/invitations/<id>/resend` and `/cancel`: 202 if the request was saved. IAM refuses both when the
-  person has already completed the sign-up. On a temporary failure the BFF retries; sending again invalidates the
-  previous link. Each operation is retried with its own same key; after five failures it becomes `rejected` («Necesita
-  atención»). An ambiguous failure does not deactivate the person: the mail may have been delivered. A new explicit
-  resend has another key and invalidates the previous link and factors.
-- `POST /api/admin/invitations/<id>/retry`: 202. Only for a `rejected` one that reached the limit (`retryable`): it goes
-  back to the operation that used it up (invite, resend or cancel), with its same key and the counter at zero, audited as
-  `retry_requested`. The limit stays. A refusal of IAM («correo ocupado») is not retried: 409.
-- Cancelling frees the address in IAM. Inviting the same address again, with another request, creates another account.
-  The standalone adapter removes the name, address, password, factors and tokens. It retains a disabled record of the
-  original request so a late retry cannot issue a new invitation. An active account, or one that has signed in, still holds the address.
-- `GET /api/admin/mfa`: `{schema_version: "oiksys.mfa.v1", required_people: [user_id, ...]}`. `PUT` with
-  `{user_id, required}` sets or lifts the individual obligation; lifting it only returns to the policy of the role.
-  `mfa.roles` is changed through `oiksys.config.v1`. Whoever administers always needs a factor.
-- `POST /api/admin/identities` with `orden: "enlazar"` also accepts the optional `nombre` and `role`. The new link, the
-  team identity and the role, if asked for, are saved and audited together. With no role, the one they had is kept. A
-  person already known as a guest of Plane is not turned into a team member.
+| Optional field | Meaning |
+|---|---|
+| `sent_at` | When the last mail was confirmed |
+| `expires_at` | When its link expires, if the accounts service says so |
+| `reason` | Of a `rejected` one: `rejected`, the service refused it, or `unavailable`, it did not answer |
+| `plane: {"state": "pending"}` | Whoever invited also asked for a place in Plane. **The portal does not give it:** it is given in Plane |
+| `enrollment_factor_optional_by_role: true` | When it was created, or passed to the accounts service, the portal did not ask for the second factor from the start. It does not say that a mail went out, nor what the accounts service asks for: it may ask everybody |
 
-When a factor is imposed by role, person or capability of administration, the BFF first removes the membership of
-`oiksys-mfa-opcional`; without that confirmation it does not grant the new condition. When it stops being required, it
-saves the change before adding to the group, and retries if IAM fails. The operations are audited with no address or
-link. An OIDC session that administers needs `mfa` in `amr`, even if the membership of the group were wrong. Sessions
-that still come in through Plane do not have this check of OIDC MFA until the change of login.
+Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 
-## F4 invitation admission (#1341)
+| Request | What it does |
+|---|---|
+| `POST /api/admin/invitations` with `{"nombre", "correo", "role", "plane"?}` | 202 `{"id", "user_id"}`. The person is already active, with that role, before the mail goes out |
+| `POST /api/admin/invitations/<id>/resend` | 202. Another mail, and the earlier link stops working. Only for a `sent` one |
+| `POST /api/admin/invitations/<id>/cancel` | 202. The person is deactivated when the accounts service confirms it, and it refuses if they have already completed the sign-up |
+| `POST /api/admin/invitations/<id>/retry` | 202. Repeats what failed five times: the invitation, the resend or the cancellation. Not for one that was refused |
 
-The invitation routes require an OikSys OIDC session with verified MFA, including when the session is connected
-to Plane. Writes retain the Origin and CSRF checks and recheck the role, live session and identity anchor in the
-write transaction. The existing create response and error codes are preserved. Invalid create fields can return
-`error.field` with `nombre`, `correo` or `role`. A lost response calls for refreshing the list before attempting
-another write. `email_taken` also applies to an active ambiguous invitation that exhausted retries and to a
-matching verified OikSys email. A retry of the existing invitation keeps its original operation ID.
+- `nombre` has 1 to 150 characters. `correo` is in lower case. `role` is one of the installation. `plane` is only `{}`,
+  and only in an installation with Plane.
+- **A guest** is invited with `role: "client"`, only without Plane. They get no role of the team.
+- **202 says that it was saved, not that it was sent:** look at `state`. If the service does not answer, the portal tries
+  again by itself with the same operation, up to five times. If the answer to a `POST` is lost, read the list before
+  repeating it.
+- If the service sent the mail and failed afterwards, the person may get two.
 
-The list can include `sent_at` (epoch milliseconds from the latest recorded send confirmation), `expires_at`
-(epoch milliseconds when supplied by IAM and the row is sent), and `reason` (`rejected` or `unavailable` for
-a recorded terminal IAM result). Older rows retain their existing fields and show only confirmed delivery data.
-The standalone adapter supplies `expires_at` on delivery and resend. It reports no progress inside the
-enrolment flow. Other providers may omit the timestamp. An unconfirmed response can be
-reconciled through the existing operation ID. SMTP acceptance followed by an IAM transaction failure can still
-produce a duplicate delivery and needs operator reconciliation if observed.
+| Answer | When |
+|---|---|
+| 400 `{"error": {"code": "invalid_invitation", "field"?}}` | `field` is `nombre`, `correo` or `role` |
+| 403 `{"error": "forbidden"}` | They do not administer, or signed in without the second factor |
+| 403 `{"error": {"code": "forbidden"}}` | They no longer administer when it is saved |
+| 409 `{"error": {"code": "email_taken"}}` | That address has an invitation that was neither cancelled nor refused, or belongs to somebody who signed in |
+| 409 `{"error": {"code": "invalid_state"}}` | The invitation is not in a state that allows it |
+| 409 `{"error": {"code": "plane_unavailable"}}` | `plane` with something inside, or without Plane |
+| 503 `{"error": {"code": "membership_unavailable"}}` | Without Plane, and the classification of people is not in force |
 
-The BFF records `enrollment_factor_optional_by_role` in the audit
-when the role policy permits deferring the factor at creation or when issuing the invitation. The invitation row
-then includes `enrollment_factor_optional_by_role: true`. This describes the role policy. The standalone
-server still requires TOTP. The field contains no claim about what the invitee did and no factor material.
-Historic rows without that evidence omit the field.
+## Accounts that existed before and nobody has used
 
-Omitting `plane` requests OikSys admission. `plane: {}` records an explicit Plane intent and the corresponding row
-includes `plane: {state: "pending"}`. This is independent of email delivery and first sign-in. A new seat still requires
-a native Plane invitation. An existing member would require selection by UUID from the actor's authorized
-`GET /api/equipo/v1/personas` directory, with an independent server-side check that the actor can select the target
-and that the target is an eligible active team member. The existing `oidc-link.v1` write verifies active membership
-and excludes bots but admits guests. The BFF currently has no authorized directory read that proves the actor
-can select a given UUID. Create with a target returns `409 plane_unavailable` before creating an invitation.
-The follow-up Plane write stays closed. Retain the A3 fallback until the coordinated panel flow passes end to end.
+`OIKSYS_BFF_ALTAS_RESEND=1` lets an administrator send the link again to an account that was brought from Plane and whose
+person has never signed in. Without it, 404. The conditions are those of the invitations. **It needs more of the gateway
+than the invitations do:** do not turn it on before reading [what](#for-the-accounts-that-existed-before).
 
-### Return to a BFF without the F4 protections
+- `GET /api/admin/adopted-enrollments` gives `{"schema_version": "oiksys.adopted-enrollments.v1", "people":
+  [{"user_id", "state", "request_id"}]}`. `state` is `ready`, `pending`, `sent` or `rejected`, of the last request;
+  `request_id` is `null` only in `ready`.
+- `POST /api/admin/adopted-enrollments/<user_id>/resend` with exactly `{"request_id": "<uuid>"}` gives 202 `{"ok": true}`.
+  It is only saved: the portal looks every 30 seconds for what is waiting and passes it to the gateway, up to five times.
+  When the mail arrives is not promised. **The same UUID is the same request:** a page keeps it before asking, and repeats
+  it if the answer is lost. Another resend needs another UUID, and the earlier link stops working.
+- 400 `invalid_request`. 409 `not_eligible`, if the person is not active, or no longer linked, or has signed in;
+  `resend_in_progress`, if another is waiting; `request_conflict`, if that UUID is of another person.
 
-Use the reviewed schema-31 release order for both the forward switch and any return. Keep the schema-31 database,
-including invitations, operation IDs, retry state, audit and roles. Before routing traffic back, start the previous
-image with `OIKSYS_BFF_IAM_TOKEN_FILE=` and `OIKSYS_BFF_ALTAS_RESEND=0` in its effective Compose environment.
-Recreate any retained previous-slot container that still has the IAM door enabled, and verify the effective values
-without displaying credentials. Keep the mounted credential file and the OIDC configuration in place. This closes
-the invitations and adopted-resend routes and stops their delivery workers while OIDC login and existing sessions
-continue. MFA changes that need the IAM door are paused as well.
+## Linking an account by hand
 
-Do not use an automatic return that starts the earlier image with the IAM door enabled. Make closure a gate before
-the traffic switch. After the switch, verify the old BFF serves schema 31, an existing invitee still has their
-OikSys session and assigned role, and invitation reads and writes return 404. Compare the invitation queue and
-audit, including any ambiguous delivery, before resuming invitations on a hardened image. Reconcile those rows
-with IAM using the original request IDs. Enable the door again only on a BFF that enforces both actor MFA and the
-active-invitation duplicate check. A3 remains the coordinated fallback.
+An account of the accounts service signs in only if it is linked to a person. An invitation makes the link; without a
+gateway, an administrator makes it with `POST /api/admin/identities`. Never from an address: `issuer` and `subject` are
+the ones verified with the accounts service.
 
-## Adopted accounts awaiting first entry (#915)
+| `orden` | Fields | What it does |
+|---|---|---|
+| `crear` | `issuer`, `subject` | A new person with that account. They are [not classified](oiksys-identity-v1.md#team-or-guest) yet |
+| `enlazar` | `issuer`, `subject`, `plane_user_id`, `nombre`?, `role`? | The person who is that user of Plane, with that account. Not for a guest |
+| `enlazar-plane` | `user_id`, `plane_user_id` | Which user of Plane an existing person is |
+| `retirar` | `issuer`, `subject`, `user_id`?, `generation`? | Removes the link. With the last two, only if it is still that one |
+| `desactivar`, `activar` | `user_id` | The person can no longer go in, or can again |
+| `adoptar`, `deshacer-adopcion` | `issuer`, `subject`, `plane_user_id`, `ejecucion` | For the kit that brings the people of Plane |
 
-This is additive to invitations and disabled by default: `OIKSYS_BFF_ALTAS_RESEND=1` enables the routes and worker; when off, the routes return 404 and no adopted-resend worker runs, even if IAM is configured. Enabling is a separate decision alongside #506. `GET /api/admin/adopted-enrollments` returns
-`{schema_version: "oiksys.adopted-enrollments.v1", people: [{user_id, state, request_id}]}`.
-States are `ready`, `pending`, `sent`, and `rejected`; `request_id` is null only for `ready`.
-`POST /api/admin/adopted-enrollments/<user_id>/resend` takes exactly `{request_id}` (a stable UUID)
-and returns 202 `{ok: true}` when accepted. Repeating the UUID never requests a second send; a new
-explicit resend uses a new UUID. The browser saves the UUID before sending and retains it on an
-ambiguous response. A pending request is retried with the same UUID.
+- 200 `{"orden", "resultado"}`, and `plane` if the link was also sent to Plane, with what failed there. 400 or 403
+  `{"error": {"code"}}`; `identity_taken` and `plane_user_taken` say that it already belongs to somebody else. Nothing is
+  taken from one person to give it to another: it is removed first.
+- `enlazar`, `enlazar-plane` and the last two need Plane, and otherwise are 404.
+- If the person needs the second factor and the accounts service does not confirm it, nothing is saved: 503.
+- `GET` of the same address gives `{"schema_version": "oiksys.identidades.v1", "identities"}`: each person with their
+  links, their `status` and their `last_seen`.
 
-The existing invitations guard applies: `can_manage_roles`, OIDC MFA, Origin and CSRF; session,
-role and identity anchor are revalidated in the write transaction. Eligibility requires an active,
-still linked adoption that the BFF has never seen log in. IAM independently refuses an inactive,
-non-adopted or previously logged-in account and one with a confirmed factor. The IAM flow guard
-must be effective. A successful new resend invalidates the old link; IAM alone sends the new link
-by SMTP. Neither the link nor the recipient email is returned by these routes or recorded in their
-audit. Audit identifies the actor, person, request and outcome. SMTP acceptance followed by a failed
-IAM transaction remains an unavoidable ambiguity and cannot guarantee exactly-once delivery.
+## The second factor
+
+Who needs it to sign in: whoever administers, whoever has `agente · administrar`, the roles of the setting `mfa.roles` of
+[`oiksys.config.v1`](oiksys-config-v1.md), and each person it is asked of here.
+
+- `GET /api/admin/mfa` gives `{"schema_version": "oiksys.mfa.v1", "required_people": ["<user_id>"]}`.
+- `PUT /api/admin/mfa` with `{"user_id", "required"}` gives 200 with both. With `false` only this requirement goes: the
+  others stay. 400 `invalid_request`, or `invalid_person` if they are not active and of the team. 503 `iam_unavailable`.
+  The errors are `{"error": "<code>"}`.
+
+**To require it, the accounts service has to confirm it first;** if it does not, nothing is saved. When it is no longer
+required, it is saved first and the service is told afterwards, as many times as needed. `agente · administrar` is told
+afterwards too, and until then the agents' pages already ask for it.
+
+For somebody who administers, the portal does not trust that alone: it looks for `mfa` in the `amr` of each sign-in.
+
+## The accounts gateway
+
+What an installation puts between the portal and its accounts service. `OIKSYS_BFF_IAM_ORIGIN` is its origin, and
+`OIKSYS_BFF_IAM_TOKEN_FILE` the private file with its key, of 32 to 256 characters of `A-Za-z0-9_-`. The portal sends
+`POST <origin>/<order>`, in JSON, with `Authorization: Bearer <key>`:
+
+| Order | Body | A good answer |
+|---|---|---|
+| `invitar` | `{"solicitud", "correo", "nombre", "admin"}`. `admin: true` if the person needs the second factor from the start | `{"subject": "<uuid>", "expires_at"?}` |
+| `reenviar` | `{"subject", "solicitud"}` | `{"ok": true, "expires_at"?}` |
+| `anular` | `{"solicitud"}`, that of the invitation | `{"ok": true}` |
+| `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
+| `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
+
+- `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
+- **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
+  again. Both count: `anular` carries the `solicitud` of `invitar`, and is another operation.
+- Two mails are still possible: if the mail server took the first and the gateway failed before noting it.
+- It has 15 seconds, and must not redirect. 401, 403, 404, 429, 5xx or an answer that is not understood is «try later».
+  Any other error is a refusal, and is not repeated.
+- `logout` ends that session of the accounts service, or all those of the person when `sid` is `null`. **The portal does
+  not say that somebody has signed out until the gateway confirms it:** any other answer is 503 `iam_unavailable`, and the
+  person can press again.
+
+### For the accounts that existed before
+
+`OIKSYS_BFF_ALTAS_RESEND=1` sends `reenviar` also for accounts that no invitation created. A gateway made only for
+invitations is not enough. This one also:
+
+- knows an account brought from Plane by its `subject`, though it has no invitation;
+- **refuses by itself, with 409,** an account that is not active, was not brought from Plane, has signed in or has a
+  confirmed second factor. The portal cannot see that factor.
+
+The portal does not keep the `expires_at` of these.
+
+### The one of the standalone server
+
+The [standalone server](../install.md) brings its own gateway, for its Authentik. Besides the above:
+
+- **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
+  nothing.
+- Its links work once and last 24 hours, and are only in the mail. Every step looks again at whether the link is still the
+  last one, so the earlier one stops working when another goes out.
+- The first owner is linked once, in an empty database. No account is linked by its address.
+- `anular` deletes the name, the address, the password and the second factor, and keeps a disabled account with the
+  `solicitud`, so that a late retry invites nobody.
+
+It takes one more order, `recover`, with `{"subject", "email", "solicitud"}`. The portal never sends it: the server's
+operator does, with `oiksys recover <address>`, for somebody who lost their phone or their password.
+
+- It needs an active person and the address of their invitation, or that of the first owner.
+- It closes their sessions, deletes their password, their second factor and their earlier links, and sends another link.
+  If the mail does not go out, nothing changes.
+- The record of identities keeps `recovery_requested` and `recovery_sent`, with `host` as the author, and neither the link
+  nor the address.

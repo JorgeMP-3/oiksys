@@ -1,5 +1,5 @@
 /* The theme of this installation ("company" in the frame): the values of public/_frame/v1/tokens.css that change.
-   Invented colours. test/frame-tokens.test.mjs checks that nothing is missing and that the text can be read. */
+   Invented colours. tests/frame-tokens.test.mjs checks that nothing is missing and that the text can be read. */
 :root[data-ok-theme="company"] {
   --ok-bg: #f4f8f7;
   --ok-surface: #ffffff;
