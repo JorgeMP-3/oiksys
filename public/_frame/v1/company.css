@@ -10,6 +10,8 @@
 .ok-trouble { padding: 0.75rem var(--ok-gutter) 0; }
 .ok-fill .ok-part { display: grid; gap: 0.625rem; min-width: 0; }
 .ok-part-do { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ok-company .ok-part:has(> .ok-pick) { gap: 0; }
+.ok-company .ok-part > .ok-pick + :not(.ok-pick) { margin: 0.75rem 0 0.625rem; }
 .ok-work .ok-company .ok-file { position: relative; display: inline-flex; width: auto; cursor: pointer; }
 .ok-work .ok-company .ok-file > span { color: inherit; font-size: inherit; font-weight: inherit; }
 .ok-work .ok-company .ok-file input { position: absolute; inset: 0; width: 100%; min-height: 0; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
@@ -40,9 +42,6 @@
 
 /* Choices of one: a word, a gender, a device. */
 .ok-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.ok-chip { min-height: var(--ok-h); padding: 0 0.75rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 500 var(--ok-t-small) / 1.2 var(--ok-font); cursor: pointer; }
-.ok-chip:hover { border-color: var(--ok-line-strong); }
-.ok-chip[aria-pressed="true"] { border-color: var(--ok-accent); background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
 .ok-seg-pair { display: flex; }
 .ok-seg-pair > .ok-chip + .ok-chip { margin-left: -1px; }
 .ok-seg-pair > .ok-chip[aria-pressed="true"] { z-index: 1; }

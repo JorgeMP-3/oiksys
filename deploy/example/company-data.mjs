@@ -51,7 +51,7 @@ export function cleanPng(bytes) {
  */
 export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure, links = html => html }) {
   const own = site.installation, roles = matrix.roles.filter(({ id }) => id !== "client" && accounts[id]), logos = new Map(), drafts = new Map(), scope = new AsyncLocalStorage(), tokens = new Map();
-  const FIRST = Object.freeze({ name: own.name, logo: own.logo ? { id: "first", src: own.logo, width: 196, height: 40, on: "any" } : null, colour: null, noun: own.clientNoun ?? null,
+  const FIRST = Object.freeze({ name: own.name, logo: own.logo ? { id: "first", src: own.logo, width: 196, height: 40, on: "light" } : null, colour: null, noun: own.clientNoun ?? null,
     roles: Object.fromEntries(roles.map(({ id, label, menu }) => [id, { label, menu: menu ?? null }])), off: [] });
   let revision, versions;
   const restart = () => { revision = 1; versions = [{ id: 1, company: FIRST, at: null, by: null, parts: [] }]; drafts.clear(); };
@@ -97,7 +97,13 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   }
   const addressOf = (id) => (id.startsWith("tool:") ? `/m/${id.slice(5)}/` : matrix.sections.find((section) => section.id === id && section.status === "module")?.href ?? PAGES[id]);
   const colours = ({ colour }) => (colour ? Object.entries(coloursOf(colour)).map(([mode, values]) => `:root[data-ok-theme][data-ok-mode="${mode}"] { ${Object.entries(values).map(([name, value]) => `--ok-${name}: ${value};`).join(" ")} }`).map((rule, i) => (i ? `@media screen { ${rule} }` : rule)).join("\n") : "");
-  /** Each file of the build that says the name or the word. The browser asks for it each time, so it never keeps an old one. */
+  /**
+   * The scripts say the name and the word too. Their addresses carry which ones, in the page and from one script to
+   * another, so a browser that keeps a script (Safari does it whatever it is told) never writes the words of before.
+   */
+  const spoken = () => { const { name, noun } = now(); return name === FIRST.name && noun === FIRST.noun ? "" : "&c=" + createHash("sha256").update(JSON.stringify([name, noun])).digest("hex").slice(0, 10); };
+  const keyed = (text) => { const key = spoken(); return key ? text.replace(/(\/_frame\/v1\/|\.\/)([\w./-]+\.js\?v=\w+)(?=["'`])/g, (_, from, file) => from + file + key) : text; };
+  /** Each file of the build that says the name or the word. */
   const FILES = {
     "/_frame/v1/client-words.js": (text) => text.replace(/const CLIENT_NOUN = [^;]*;/, () => `const CLIENT_NOUN = ${JSON.stringify(now().noun)};`),
     "/_frame/v1/es.js": (text) => text.replaceAll(own.name, () => JSON.stringify(now().name).slice(1, -1)),
@@ -202,10 +208,11 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const preview = previewOf(req, url);
     if (preview) {
       // Nothing is saved from a preview, and a link of it opens inside it. It is read as the person who has that role.
-      if (!["GET", "HEAD"].includes(req.method)) return json(res, 503, { error: { code: "preview" } });
+      if (!["GET", "HEAD"].includes(req.method) && path !== "/api/bff/v1/csp-informes") return json(res, 503, { error: { code: "preview" } });
       if (req.headers["sec-fetch-dest"] === "iframe" && !url.searchParams.has("vista")) { url.searchParams.set("vista", preview.asked); return res.writeHead(302, { location: path + url.search, "cache-control": "no-store" }).end(); }
       req.headers.cookie = transport.cookieOf(await tokenOf(preview.person));
     }
+    if (Object.hasOwn(FILES, path)) delete req.headers["if-none-match"];
     return scope.run({ company: preview?.company ?? versions[0].company }, () => {
       if (path === COLOURS) return res.writeHead(200, { "content-type": "text/css", "cache-control": "no-store" }).end(colours(now()));
       // An application that is off is not there for anybody, also by its address.
@@ -218,11 +225,14 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       res.end = (bytes) => {
         if (!kept) return end(bytes);
         const { status, headers } = kept, html = /^text\/html/.test(headers["content-type"] ?? ""), policy = headers["content-security-policy"];
-        if (status === 200 && Object.hasOwn(FILES, path)) { bytes = FILES[path](String(bytes)); headers["cache-control"] = "no-store"; delete headers.etag; }
+        const own = status === 200 && Object.hasOwn(FILES, path);
+        if (own) { bytes = FILES[path](String(bytes)); headers["cache-control"] = "no-store"; delete headers.etag; }
+        if (status === 200 && /^\/_frame\/v1\/.*\.js$/.test(path)) { bytes = keyed(String(bytes)); if (spoken()) delete headers.etag; }
         else if (html && bytes) {
           const [text, page] = String(bytes).split(MARK);
           // What is inside the box of a tool is the tool's.
           bytes = page ? links(writeOwn(dress(text), JSON.parse(page), preview), demoOrigin(req)) : path.startsWith("/m/") ? text : dress(text);
+          bytes = keyed(bytes);
           headers["cache-control"] = "private, no-store";
           if (preview && policy) Object.assign(headers, { "content-security-policy": policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"), "referrer-policy": "same-origin" });
           if (path === PAGE && policy) headers["content-security-policy"] = policy.replace(/frame-src [^;]*/, "frame-src 'self'");
