@@ -136,7 +136,7 @@ test("Mi perfil in the frame: access to the WhatsApp agent, running the built sc
     assert.deepEqual([page.buttons().length, button.textContent, button.disabled], [1, "Aceptar acceso", false]);
     assert.deepEqual(page.sent("POST"), []);
     button.fire("click");
-    await page.until(() => page.sent("POST").length === 1, "el POST");
+    await page.until(() => page.sent("POST").length === 1, "the POST");
     // A second click while the first is on its way sends nothing.
     // (Not awaited: a click that did send would wait for the answer this test has not given yet.)
     assert.equal(button.disabled, true);

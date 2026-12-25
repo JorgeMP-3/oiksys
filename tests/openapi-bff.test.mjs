@@ -18,49 +18,49 @@ const ROUTER_LINES = {
     'if (path === "/api/views/v1" || path.startsWith("/api/views/v1/")) {': "Views routes use team sessions and role gates; shell presentation, not a capability (docs/capability-authorization.md, «Views API»).",
     'const route = path.slice("/api/views/v1".length);': "Views route dispatch; shell presentation, not a capability.",
     "if (path === \"/api/bff/v1/buscar\" && !config.buscador) return json(res, 404, { error: { code: \"not_found\" } });": "Draft search flag.",
-    "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Registro de servicio: extraído por rutasBff.",
-    "const ingest = path.match(/^\\/api\\/webs\\/([a-z0-9][a-z0-9-]{0,62})\\/ingest$/);": "Webs usa sesión o credencial propia; queda pendiente de representación.",
-    "if (path === \"/api/sections/studio/format-approvals\" && !config.formatApprovalsEnabled) return json(res, 404, { error: { code: \"not_found\" } });": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path.startsWith(\"/api/\") || path === \"/auth/session\" || path === \"/auth/logout\") {": "Guarda de perímetro; no declara una capacidad.",
-    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs usa sesión o credencial propia; queda pendiente de representación.",
-    "if (path === \"/api/sections/studio/format-approvals\") {": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path === \"/api/whatsapp-binding\") {": "WhatsApp binding with a person session: extracted by rutasBff.",
-    "if (path === \"/api/profile\") {": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path === \"/api/inicio/avisos\") {": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path === \"/api/herramientas/v1\") {": "Menú del shell con sesión y permiso por herramienta: extraído por rutasBff.",
-    "const herramientaPedida = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guarda del relé por herramienta y sesión: extraída por rutasBff.",
-    "const section = path.match(/^\\/api\\/sections\\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Guarda de perímetro; no declara una capacidad.",
-    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs usa sesión o credencial propia; queda pendiente de representación.",
-    "if (path === \"/api/capacidades/v1\" && !config.capacidades) return json(res, 404, { error: { code: \"not_found\" } });": "Descubrimiento del shell con sesión y permisos: extraído por rutasBff.",
-    "if (path === \"/api/capacidades/v1\") {": "Descubrimiento del shell con sesión y permisos: extraído por rutasBff.",
-    "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Descubrimiento de servicio: extraído por rutasBff."
+    "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Service register: extracted by bffRoutes.",
+    "const ingest = path.match(/^\\/api\\/webs\\/([a-z0-9][a-z0-9-]{0,62})\\/ingest$/);": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/sections/studio/format-approvals\" && !config.formatApprovalsEnabled) return json(res, 404, { error: { code: \"not_found\" } });": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path.startsWith(\"/api/\") || path === \"/auth/session\" || path === \"/auth/logout\") {": "Perimeter guard; it declares no capability.",
+    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/sections/studio/format-approvals\") {": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path === \"/api/whatsapp-binding\") {": "WhatsApp binding with a person session: extracted by bffRoutes.",
+    "if (path === \"/api/profile\") {": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path === \"/api/inicio/avisos\") {": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path === \"/api/herramientas/v1\") {": "Menu of the shell with a session and a permission per tool: extracted by bffRoutes.",
+    "const herramientaPedida = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guard of the relay by tool and session: extracted by bffRoutes.",
+    "const section = path.match(/^\\/api\\/sections\\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Perimeter guard; it declares no capability.",
+    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/capacidades/v1\" && !config.capacidades) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
+    "if (path === \"/api/capacidades/v1\") {": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
+    "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Discovery for a service: extracted by bffRoutes."
   },
   "permisos": {
-    "const PREFIX = \"/internal/permisos/v1/\", PERSON = /^\\/internal\\/permisos\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/;": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = \"/internal/permisos/v1/\", PERSON = /^\\/internal\\/permisos\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/;": "Service prefix: extracted by bffRoutes."
   },
   "directorio": {
-    "const PREFIX = \"/internal/directorio/v1/\", PATH = PREFIX + \"destinatarios\", NOMBRES = PREFIX + \"nombres\";": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = \"/internal/directorio/v1/\", PATH = PREFIX + \"destinatarios\", NOMBRES = PREFIX + \"nombres\";": "Service prefix: extracted by bffRoutes."
   },
   "identity": {
-    "const PREFIX = '/internal/identity/v1/plane/';": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = '/internal/identity/v1/plane/';": "Service prefix: extracted by bffRoutes."
   },
   "jev": {
-    "const PREFIX = \"/internal/jev/v1/\", AJUSTES = PREFIX + \"ajustes\", ESTADO = PREFIX + \"estado\";": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = \"/internal/jev/v1/\", AJUSTES = PREFIX + \"ajustes\", ESTADO = PREFIX + \"estado\";": "Service prefix: extracted by bffRoutes."
   },
   "identityRoutes": {
     "|| (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
     "? /^\\/api\\/m\\/([a-z][a-z0-9-]{1,30}[a-z0-9])\\//.exec(rawPath)?.[1] : null;": "B2 module identity is an internal guard, not a capability.",
-    "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Identidad firmada y guarda de navegación: pendiente de representación.",
-    "const PERSON = '/internal/identity/v1/people/';": "Lectura interna de identidad firmada: pendiente de representación.",
+    "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Signed identity and navigation guard: pending OpenAPI representation.",
+    "const PERSON = '/internal/identity/v1/people/';": "Internal read of a signed identity: pending OpenAPI representation.",
     "if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);": "Selects a safe return path for a module page. The API prefix only excludes API requests from the redirect.",
-    "&& !target.pathname.startsWith('/api/')": "Identidad firmada y guarda de navegación: pendiente de representación."
+    "&& !target.pathname.startsWith('/api/')": "Signed identity and navigation guard: pending OpenAPI representation."
   },
   "eventosSalida": {
-    'if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;': "Internal outbox: extracted by rutasBff."
+    'if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;': "Internal outbox: extracted by bffRoutes."
   },
   "eventos": {
-    "export const RECIBIR = \"/internal/eventos/v1/recibir\";": "Webhook firmado: pendiente de representación."
+    "export const RECIBIR = \"/internal/eventos/v1/recibir\";": "Signed webhook: pending OpenAPI representation."
   }
 };
 
@@ -102,7 +102,7 @@ function bffRoutes(routers) {
   const capabilitiesService = literal(server, 'match');
   assert.ok(capabilitiesService.test('/internal/capacidades/v1/personas/00000000-0000-4000-8000-000000000001'));
   const serviceStart = code.indexOf('async function capacidadesService('), serviceEnd = code.indexOf('\n  }', serviceStart);
-  add(capture(code.slice(serviceStart, serviceEnd), /req\.method !== "([A-Z]+)"/, 'método de capacidades de servicio'), '/internal/capacidades/v1/personas/{persona}');
+  add(capture(code.slice(serviceStart, serviceEnd), /req\.method !== "([A-Z]+)"/, 'method of the service capabilities'), '/internal/capacidades/v1/personas/{persona}');
   for (const match of code.matchAll(/\bpath\s*===\s*(["'])(\/api\/admin\/[^"']+)\1/g)) {
     const start = match.index, lineEnd = code.indexOf('\n', start);
     const line = code.slice(start, lineEnd), blockEnd = code.indexOf('\n        }', start);
@@ -127,37 +127,37 @@ function bffRoutes(routers) {
     assert.ok(bindingBlock.includes(`req.method ${method === 'GET' ? '===' : '!=='} '${method}'`));
     add(method, bindingPath);
   }
-  const capabilities = capture(code, /if \(path === "(\/api\/capacidades\/v1)"\) \{/, 'ruta de capacidades');
+  const capabilities = capture(code, /if \(path === "(\/api\/capacidades\/v1)"\) \{/, 'route of the capabilities');
   const capStart = code.indexOf(`if (path === "${capabilities}") {`), capEnd = code.indexOf('\n        }', capStart);
-  add(capture(code.slice(capStart, capEnd), /req\.method !== "([A-Z]+)"/, 'método de capacidades'), capabilities);
+  add(capture(code.slice(capStart, capEnd), /req\.method !== "([A-Z]+)"/, 'method of the capabilities'), capabilities);
   const searchPath = capture(code, /if \(path === "(\/api\/bff\/v1\/buscar)"\) \{/, 'search route');
   const searchStart = code.indexOf(`if (path === "${searchPath}") {`), searchEnd = code.indexOf('\n        }', searchStart);
   add(capture(code.slice(searchStart, searchEnd), /req\.method !== "([A-Z]+)"/, 'search method'), searchPath);
   const bffClients = capture(code, /if \(path === "(\/api\/bff\/v1\/clientes)"\) \{/, 'route of the clients');
   const bffStart = code.indexOf(`if (path === "${bffClients}") {`), bffEnd = code.indexOf('\n        }', bffStart);
-  add(capture(code.slice(bffStart, bffEnd), /req\.method !== "([A-Z]+)"/, 'método de clientes'), bffClients);
+  add(capture(code.slice(bffStart, bffEnd), /req\.method !== "([A-Z]+)"/, 'method of the clients'), bffClients);
   // Self-reads.
   for (const own of ['my-tools', 'my-permissions', 'my-clients', 'my-pieces', 'administrators']) {
     const ownPath = capture(code, new RegExp(`if \\(path === "(\\/api\\/bff\\/v1\\/${own})"\\) \\{`), own);
     const ownStart = code.indexOf(`if (path === "${ownPath}") {`), ownEnd = code.indexOf('\n        }', ownStart);
     add(capture(code.slice(ownStart, ownEnd), /req\.method !== "([A-Z]+)"/, `${own} method`), ownPath);
   }
-  const csp = capture(code, /if \(path === "(\/api\/bff\/v1\/csp-informes)"\) \{/, 'ruta informes CSP');
+  const csp = capture(code, /if \(path === "(\/api\/bff\/v1\/csp-informes)"\) \{/, 'route of the CSP reports');
   const cspStart = code.indexOf(`if (path === "${csp}") {`), cspEnd = code.indexOf('\n      }', cspStart);
-  add(capture(code.slice(cspStart, cspEnd), /req\.method !== "([A-Z]+)"/, 'método informes CSP'), csp);
+  add(capture(code.slice(cspStart, cspEnd), /req\.method !== "([A-Z]+)"/, 'method of the CSP reports'), csp);
   const toolsBase = capture(server, /if \(path === "(\/api\/herramientas\/v1)"\) \{/, 'menu of the tools');
   const menuStart = server.indexOf(`if (path === "${toolsBase}") {`);
   const menuEnd = server.indexOf('\n        }', menuStart);
-  add(capture(server.slice(menuStart, menuEnd), /req\.method !== "([A-Z]+)"/, 'método menú'), toolsBase);
+  add(capture(server.slice(menuStart, menuEnd), /req\.method !== "([A-Z]+)"/, 'method of the menu'), toolsBase);
   const toolRegex = literal(server, 'herramientaPedida');
   assert.ok(toolRegex.test(`${toolsBase}/ejemplo`));
   const accessStart = server.indexOf('if (herramientaPedida !== undefined) {');
   const accessEnd = server.indexOf('\n        }', accessStart);
-  add(capture(server.slice(accessStart, accessEnd), /req\.method !== "([A-Z]+)"/, 'método herramienta'), `${toolsBase}/{nombre}`);
+  add(capture(server.slice(accessStart, accessEnd), /req\.method !== "([A-Z]+)"/, 'method of the tool'), `${toolsBase}/{nombre}`);
   const registry = literal(server, 'registryPath');
-  const registryBase = capture(registry.source, /^\^((?:\\\/|[a-z-])+)/, 'base de registro').replaceAll('\\/', '/');
+  const registryBase = capture(registry.source, /^\^((?:\\\/|[a-z-])+)/, 'base of the register').replaceAll('\\/', '/');
   const allowed = server.match(/!clientId\s*\?\s*\[([^\]]+)\]\s*:\s*links\s*\?\s*\[([^\]]+)\]\s*:\s*\[([^\]]+)\]/); assert.ok(allowed);
-  const link = capture(registry.source, /\\\/([a-z-]+)\)/, 'vínculos');
+  const link = capture(registry.source, /\\\/([a-z-]+)\)/, 'links');
   [registryBase, `${registryBase}/{id}/${link}`, `${registryBase}/{id}`].forEach((path, i) => {
     assert.ok(registry.test(path.replace('{id}', 'cl_01234567890123456789012345')));
     for (const m of allowed[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], path);
@@ -170,17 +170,17 @@ function bffRoutes(routers) {
   assert.ok(adopted.test(adoptedBase)); assert.ok(adopted.test(adoptedPath.replace('{id}', '01234567-0123-0123-0123-0123456789ab')));
   add(adoptedGuard[1], adoptedBase); add(adoptedGuard[2], adoptedPath);
   const inv = literal(server, 'invitationPath');
-  const invBase = capture(inv.source, /^\^((?:\\\/|[a-z-])+)/, 'base de invitaciones').replaceAll('\\/', '/');
+  const invBase = capture(inv.source, /^\^((?:\\\/|[a-z-])+)/, 'base of the invitations').replaceAll('\\/', '/');
   const guard = server.match(/!invitationId\s*&&\s*!\[([^\]]+)\]\.includes\(req\.method\).*?invitationId\s*&&\s*req\.method\s*!==\s*"([A-Z]+)"/); assert.ok(guard);
   for (const m of guard[1].matchAll(/"([A-Z]+)"/g)) add(m[1], invBase);
-  for (const action of capture(inv.source, /\(([^()]*\|[^()]*)\)/, 'acciones').split('|')) {
+  for (const action of capture(inv.source, /\(([^()]*\|[^()]*)\)/, 'actions').split('|')) {
     const path = `${invBase}/{id}/${action}`;
     assert.ok(inv.test(path.replace('{id}', '01234567-0123-0123-0123-0123456789ab'))); add(guard[2], path);
   }
   const regBody = server.slice(server.indexOf('async function internalRegistry('), server.indexOf('async function staticFile('));
-  add(capture(regBody, /req\.method !== "([A-Z]+)"/, 'verbo de registro'), capture(server, /req\.url\?\.split\("\?"\)\[0\] === "(\/internal\/client-registry[^" ]+)"/, 'ruta de registro'));
-  const prefix = s => capture(s, /const PREFIX = ["']([^"']+)["']/, 'prefijo');
-  const get = s => capture(s, /req\.method !== ["']([A-Z]+)["']/, 'verbo');
+  add(capture(regBody, /req\.method !== "([A-Z]+)"/, 'verb of the register'), capture(server, /req\.url\?\.split\("\?"\)\[0\] === "(\/internal\/client-registry[^" ]+)"/, 'route of the register'));
+  const prefix = s => capture(s, /const PREFIX = ["']([^"']+)["']/, 'prefix');
+  const get = s => capture(s, /req\.method !== ["']([A-Z]+)["']/, 'verb');
   const pp = prefix(permisos), personRegex = capture(permisos, /PERSON = (\/.*?\/);/, 'regex PERSON');
   const person = new Function(`return ${personRegex}`)();
   const personPath = `${pp}${capture(person.source, /\\\/v1\\\/([a-z-]+)\\\//, 'PERSON')}/{user_id}`;
@@ -228,14 +228,14 @@ test('mutations of routes, methods and unknown routing are detected', async () =
       'signInNext = safeNext(target.pathname);', "signInNext = safeNext(target.pathname); if (path === '/api/extra') return true;")],
     ['action flag guard', r => r.server = r.server.replace('acciones\\//.test(path) && !actionsEnabled', 'acciones\\//.test(path) && !otherFlag')],
     ['action broker route', r => r.server = r.server.replace('(vista-previa|confirmar)$/.exec(path)', '(vista-previa|confirmar|otra)$/.exec(path)')],
-    ['regex de registro', r => r.server = r.server.replace('client-registry(?:', 'registro-renombrado(?:')],
+    ['regex of the register', r => r.server = r.server.replace('client-registry(?:', 'registro-renombrado(?:')],
     ['regex PERSON', r => r.permisos = r.permisos.replace('v1\\/personas\\/', 'v1\\/persona\\/')],
-    ['verbo del registro', r => r.server = r.server.replace('if (req.method !== "GET") return reply(405', 'if (req.method !== "POST") return reply(405')],
-    ['ruta administrativa', r => r.server = r.server.replace('        const section = path.match(', '        if (path === "/api/admin/nueva") {\n          if (req.method !== "GET") throw new OAuthError(405);\n        }\n        const section = path.match(')],
-    ['plantilla con base administrativa', r => r.server = r.server.replace('        const section = path.match(', "        const adminBase = '/api/admin';\n        if (path === `${adminBase}/nueva` && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
-    ['ruta administrativa en línea', r => r.server = r.server.replace('        const section = path.match(', "        if (path === '/api/admin/nueva' && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
-    ['prefijo administrativo desconocido', r => r.server = r.server.replace('        const section = path.match(', "        if (path.startsWith('/api/admin/nueva/')) return json(res, 200, {});\n        const section = path.match(")],
-    ['regex administrativa desconocida', r => r.server = r.server.replace('        const section = path.match(', '        const nueva = path.match(/^\\/api\\/admin\\/nueva$/);\n        const section = path.match(')],
+    ['verb of the register', r => r.server = r.server.replace('if (req.method !== "GET") return reply(405', 'if (req.method !== "POST") return reply(405')],
+    ['administration route', r => r.server = r.server.replace('        const section = path.match(', '        if (path === "/api/admin/nueva") {\n          if (req.method !== "GET") throw new OAuthError(405);\n        }\n        const section = path.match(')],
+    ['template with an administration base', r => r.server = r.server.replace('        const section = path.match(', "        const adminBase = '/api/admin';\n        if (path === `${adminBase}/nueva` && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
+    ['inline administration route', r => r.server = r.server.replace('        const section = path.match(', "        if (path === '/api/admin/nueva' && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
+    ['unknown administration prefix', r => r.server = r.server.replace('        const section = path.match(', "        if (path.startsWith('/api/admin/nueva/')) return json(res, 200, {});\n        const section = path.match(")],
+    ['unknown administration regex', r => r.server = r.server.replace('        const section = path.match(', '        const nueva = path.match(/^\\/api\\/admin\\/nueva$/);\n        const section = path.match(')],
   ];
   for (const [name, mutate] of mutations) {
     const changed = {...original}; mutate(changed); assert.notDeepEqual(changed, original, `${name}: mutation not applied`);

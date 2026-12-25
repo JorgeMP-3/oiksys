@@ -72,7 +72,7 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
   const reply = body => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   async function planeFetch(url, options) {
     plane.push(String(url));
-    if (!planeAs.on) throw new Error("Plane no se usa");
+    if (!planeAs.on) throw new Error("Plane is not in use");
     if (planeAs.down === "network") throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
     const target = new URL(url), form = new URLSearchParams(options.body ?? "");
     const pair = () => { const n = randomBytes(8).toString("hex"); planeAs.access.add("a-" + n);
@@ -582,7 +582,7 @@ test("identity.v1: after the deactivation, the cached assertion is not valid in 
     const token = first.headers.get("x-oiksys-identity");
     assert.equal((await me(request, token)).status, 200, label);
     await cut();
-    if (method === "me") assert.equal((await me(request, token)).status, 401, label + ": /me primero");
+    if (method === "me") assert.equal((await me(request, token)).status, 401, label + ": /me first");
     else assert.equal((await verify(request, cookie, method, csrf_token)).status, 401, label + ": verify with the cached assertion");
     assert.equal((await me(request, token)).status, 401, label + ": /me");
     assert.equal(await count("sessions"), 0, label);
@@ -769,9 +769,9 @@ const ACTOR_CUTS = {
 };
 // The same for each write with authority of the panel: the links and the register of clients.
 const WRITES = {
-  "vínculos": { path: "/api/admin/identities", body: { orden: "crear", issuer: ISSUER, subject: "persona-nueva" },
+  "links": { path: "/api/admin/identities", body: { orden: "crear", issuer: ISSUER, subject: "persona-nueva" },
     nothing: async f => assert.equal(await f.map.resolve(ISSUER, "persona-nueva"), null) },
-  "clientes": { path: "/api/admin/client-registry", body: { name: "Cliente nuevo", plane_project_id: "11111111-1111-4111-8111-111111111111" },
+  "clients": { path: "/api/admin/client-registry", body: { name: "Cliente nuevo", plane_project_id: "11111111-1111-4111-8111-111111111111" },
     nothing: async f => assert.equal((await f.db.query("SELECT count(*)::int AS n FROM oiksys_clients"))[0].n, 0) },
 };
 for (const [target, write] of Object.entries(WRITES))
@@ -1105,7 +1105,7 @@ test("clients switched off: connected to Plane and just turned into a guest, not
   await db.run("INSERT INTO settings VALUES ($1, $2, $3, $4)", ["clientes.pueden_entrar", "false", OWNER, Date.now()]);
   const asks = [["/guias/demo.mp4", { headers: { cookie, range: "bytes=0-3" } }], ["/guias/demo.mp4", { method: "HEAD", headers: { cookie } }],
     ["/guias/index.json", { headers: { cookie } }]];
-  for (const [path, options] of asks) assert.equal((await request(path, options)).status, options.headers.range ? 206 : 200, "equipo: " + path);
+  for (const [path, options] of asks) assert.equal((await request(path, options)).status, options.headers.range ? 206 : 200, "team: " + path);
   planeAs.role = 5;
   for (const [path, options] of asks) {
     const response = await request(path, options);
@@ -1217,8 +1217,8 @@ test("the address of the directory: a login with a verified email sets it and on
 
   // If the address cannot be saved, nobody comes in: 503, with no session and without the address (which goes in the
   // database error).
-  await db.run(`CREATE FUNCTION email_falla() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'sin base %', NEW.email; END $$ LANGUAGE plpgsql`);
-  await db.run("CREATE TRIGGER email_falla BEFORE UPDATE OF email ON oiksys_identities FOR EACH ROW EXECUTE FUNCTION email_falla()");
+  await db.run(`CREATE FUNCTION email_fails() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'no database %', NEW.email; END $$ LANGUAGE plpgsql`);
+  await db.run("CREATE TRIGGER email_fails BEFORE UPDATE OF email ON oiksys_identities FOR EACH ROW EXECUTE FUNCTION email_fails()");
   const failed = await (await login()).callback();
   assert.equal(failed.status, 503);
   assert.equal(sessionCookie(failed), undefined);
@@ -1440,7 +1440,7 @@ test('linking with an administrator role fails closed if the identity service do
   const cookie = sessionCookie(await (await login()).callback());
   const { csrf_token } = await (await request('/auth/session', { headers: { cookie } })).json();
   const calls = [];
-  const second = await instance({ puertaAltas: { async orden(order, body) { calls.push({ order, body }); throw new Error('sin IAM'); } } });
+  const second = await instance({ puertaAltas: { async orden(order, body) { calls.push({ order, body }); throw new Error('no IAM'); } } });
   const response = await second('/api/admin/identities', { method: 'POST', headers: { cookie, origin: 'https://oiksys.example',
     'x-csrf-token': csrf_token, 'content-type': 'application/json' }, body: JSON.stringify({ orden: 'enlazar', issuer: ISSUER,
       subject, plane_user_id: PLANE, nombre: 'Ana', role: 'admin' }) });
@@ -2244,7 +2244,7 @@ test("without agente · administrar, the session and the connection with Plane g
     assert.equal(body.plane_connected, false, label);
     assert.equal(body.plane_connectable, true, label + ": «Conectar Plane» is offered");
     assert.equal((await verify(request, cookie)).status, 204, label);
-    assert.equal((await agentsGate(request, cookie)).status, 204, label + ": Agentes, without «administrar»");
+    assert.equal((await agentsGate(request, cookie)).status, 204, label + ": «Agentes», without «administrar»");
     assert.equal((await connect(cookie)).status, 303, label + ": connecting Plane");
     const after = await request("/auth/session", { headers: { cookie } });
     assert.equal(after.status, 200, label);

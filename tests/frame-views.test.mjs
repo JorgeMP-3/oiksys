@@ -216,7 +216,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     const notifications = page.control("inicio:plane.notifications:check");
     notifications.checked = false; await notifications.fire("change");
     page.form().fire("submit");
-    await page.until(() => page.writes().length === 1, "el POST");
+    await page.until(() => page.writes().length === 1, "the POST");
     page.form().fire("submit");
     await page.settle();
     assert.deepEqual(page.writes(), [{ method: "POST", path: "/api/views/v1", headers: { "content-type": "application/json", "x-csrf-token": CSRF },
@@ -300,7 +300,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     const name = page.host.querySelector("#ok-view-name");
     name.value = "A nueva"; await name.fire("input");
     page.form().fire("submit");
-    await page.until(() => page.writes().length === 1, "el PUT de A");
+    await page.until(() => page.writes().length === 1, "the PUT of A");
     const usable = () => page.host.querySelectorAll("button, input, textarea").filter((node) => !node.disabled);
     assert.deepEqual(usable(), [], "every control is locked while the write is on its way");
     const box = page.control("menu:results:check");

@@ -3,7 +3,8 @@
 // explains itself: it does not send anybody to an issue of the previous repository, which is archived.
 //
 // If this fails and the text is Spanish, write it in English. If it quotes the screen, put it between «». If it names a
-// route, a field or a permission of a contract, put it between backticks. ALLOWED is only for a name that none of that fits.
+// route, a field or a permission of a contract, put it between backticks. The same for an acronym that reads as a Spanish word
+// and for a colour of digits only. ALLOWED is only for a name that none of that fits.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -27,6 +28,13 @@ const PENDING = [
 // Not ours, or made by a program.
 const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
 
+const HELP = [
+  "Write it in English. If it is right as it is:",
+  "- text of the screen goes between «»;",
+  "- a route, a field, a permission, an acronym that reads as a Spanish word (`ES`) or a colour of digits only (`#222`) goes between backticks;",
+  "- a name that none of that fits goes in ALLOWED, in tests/english.test.mjs, with its reason.",
+].join("\n");
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const allowed = new Set(Object.keys(ALLOWED));
 const files = (await readdir(root, { recursive: true, withFileTypes: true }))
@@ -40,7 +48,7 @@ test("the code that is not on the pending list is in English and points at no is
   const looked = files.filter((file) => !isPending(file));
   assert.ok(looked.length > 0);
   const wrong = (await Promise.all(looked.map(read))).flat();
-  assert.equal(wrong.length, 0, `${wrong.length} to correct (the top of tests/english.test.mjs says how):\n${wrong.join("\n")}`);
+  assert.equal(wrong.length, 0, `${wrong.length} to correct:\n${wrong.join("\n")}\n${HELP}`);
 });
 
 test("every entry of the pending list still has something to translate", async (t) => {
@@ -53,21 +61,23 @@ test("every entry of the pending list still has something to translate", async (
 
 test("a sentence is told by its words, not by one name of a contract or one word of both languages", () => {
   for (const text of ["dada de baja", "ya no había nada", "tampoco en los efectivos", "quitar permiso", "sin sesión",
-    "permisos: el PUT valida y audita", "px de ancho", "alta, lectura y revisión: the link in force and what a module sees"]) assert.notDeepEqual(spanishText(text), [], text);
+    "permisos: el PUT valida y audita", "contraseña", "the contraseña, la contraseña", "equipo: …", "px de ancho", "alta, lectura y revisión: the link in force and what a module sees"]) assert.notDeepEqual(spanishText(text), [], text);
   for (const text of ["no", "a normal total", "the audit goes with kind cliente", "it does not open for whoever has agente · administrar",
     "only `mostrar` changes", "it says «Volver a Inicio»", "sin_correo stays empty", "GET /api/inicio/avisos answers 404",
-    "the final idea of the panel", "409 version_conflict"]) assert.deepEqual(spanishText(text), [], text);
+    "the final idea of the panel", "409 version_conflict", "ES modules", "loaded as ES modules",
+    "`ES` alone"]) assert.deepEqual(spanishText(text), [], text);
 });
 
 test("a name is told word by word", () => {
-  for (const name of ["tareasDe", "MAX_AVISOS", "alta-invitada", "nuevoId"]) assert.notDeepEqual(spanishName(name), [], name);
+  for (const name of ["tareasDe", "MAX_AVISOS", "alta-invitada", "nuevoId", "contraseña", "contrasenaNueva", "readContraseña"]) assert.notDeepEqual(spanishName(name), [], name);
   for (const name of ["error", "total", "idea", "normalPanel", "MAX_ROWS", "id"]) assert.deepEqual(spanishName(name), [], name);
   assert.deepEqual(spanishName("nexoKey", new Set(["nexo"])), []);
 });
 
 test("a number of an issue is found, and a colour, a route or a whole address is not", () => {
   for (const text of ["closed (#446)", "see oiksys-app#7", "since #1024"]) assert.ok(oldIssue(text), text);
-  for (const text of ["#1a2b3c", "/#results", "https://example.test/issues/12#34", "`#123`", "number 446"]) assert.equal(oldIssue(text), null, text);
+  for (const text of ["#1a2b3c", "/#results", "https://example.test/issues/12#34", "`#123`", "number 446",
+    "Use #000 as the fallback color.", "Use `#222` for the text."]) assert.equal(oldIssue(text), null, text);
 });
 
 test("the reader finds each kind of piece, and leaves out the names chosen in another file and the texts of the screen", () => {
@@ -78,7 +88,9 @@ test("the reader finds each kind of piece, and leaves out the names chosen in an
     "// two",
     "const { cliente, tipo: kind } = leer(/\\/\\/ no comment/), url = `https://a.test/${cliente}`; // three",
     "test(`it reads ${kind}`, () => { assert.equal(cliente, 1, 'the message'); say('Volver'); });",
-  ].join("\n")), ["1 file a", "1 name test", "1 name make", "2 comment one\n two", "4 name kind", "4 name url", "4 comment three", "5 test it reads …", "5 message the message"]);
+    "assert.ok(kind, 'team: ' + url); assert.ok(kind, url + (': first' + kind)); assert.ok(kind, url + kind);",
+  ].join("\n")), ["1 file a", "1 name test", "1 name make", "2 comment one\n two", "4 name kind", "4 name url", "4 comment three", "5 test it reads …", "5 message the message",
+    "6 message team: …", "6 message …: first…"]);
   assert.deepEqual(kinds("a.tsx", "/** doc */\nexport function Panel({ marca }: Props) { return <p title=\"//x\">// no {/* yes */}</p>; }"),
     ["1 file a", "1 comment * doc", "2 name Panel", "2 comment yes"]);
   assert.deepEqual(kinds("a.py", '"""One."""\nlimit = 1  # two\ndef go(x):\n    pass'),

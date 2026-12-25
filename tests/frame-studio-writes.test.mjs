@@ -590,7 +590,7 @@ test("Estudio in the frame: approving formats, running the built scripts", async
     sixth.checked = true; await sixth.fire("change");
     await button.fire("click");
     await confirm.fire("click");
-    await page.until(() => page.posts().length === 2, "el segundo POST");
+    await page.until(() => page.posts().length === 2, "the second POST");
     assert.deepEqual(page.posts()[1].body.items, [approval(6)]);
   });
 });

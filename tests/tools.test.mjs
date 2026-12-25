@@ -108,7 +108,7 @@ test("who uses it: level, role and the permission of the panel; it denies by def
   assert.equal(await puedeUsar(ana, forGroup, granted), true);
   assert.equal(await puedeUsar({ ...ana, role: "studio" }, forGroup, granted), false);
   assert.equal(await puedeUsar(ana, validarManifiesto(manifiesto("solo-mia", { publicacion: { nivel: "personal" } })), granted), false);
-  await assert.rejects(puedeUsar(ana, m, async () => { throw new Error("base caída"); }));
+  await assert.rejects(puedeUsar(ana, m, async () => { throw new Error("database down"); }));
   await assert.rejects(puedeUsar(ana, m, async () => "sí"), /permiso_herramienta_invalido/);
 });
 
@@ -504,7 +504,7 @@ test("BFF with the flag: filtered menu, page with the box, document with session
 });
 
 test("BFF with the flag: if the permission cannot be read, 503; it is never served or shown by default", async t => {
-  const { raiz: root, sesion, pedir } = await bff(t, { permiso: async () => { throw new Error("base caída"); } });
+  const { raiz: root, sesion, pedir } = await bff(t, { permiso: async () => { throw new Error("database down"); } });
   await publicar(root, manifiesto());
   const ana = await sesion(ANA);
   assert.equal((await pedir("/api/herramientas/v1", ana)).status, 503);
