@@ -11,6 +11,10 @@ import { frameChrome } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
+import WORK from "../public/_frame/v1/es-work.js";
+import HELP from "../public/_frame/v1/es-help.js";
+import { VIEWS } from "../public/_frame/v1/help-model.js";
+import { personMenu } from "../src/person-menu.mjs";
 import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -78,6 +82,20 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const only = withoutPages(resultsOf(answer([], [tool("cuotas", "Motor de cuotas")])), [{ title: "Motor de cuotas", url: "/m/cuotas/", context: "" }]);
   assert.deepEqual([only.groups, only.total, noteOf(only, T)], [[], 1, { text: T.one, quiet: true }]);
   assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), []), T), { text: T.empty, quiet: false });
+});
+
+test("a page that is now in Ayuda or in Menú completo is found by the name it had, only for who has it", async () => {
+  const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8")), user = { id: "1", is_guest: false, role: "admin" };
+  const { catalogue } = personMenu({ matrix, user, see: () => true, readable: new Set(), connected: true, workspace: "demo", tools: [] }).data;
+  const all = pagesOf({ catalogue }, PAGES, T, WORK.all.groups), leads = (text) => pagesFor(all, text).map((page) => [page.title, page.url, page.context]);
+  for (const [before, ...found] of [["guías", HELP.title, PAGES.guias, ""], ["noticias", HELP.views.news, `${PAGES.guias}?ver=${VIEWS.news}`, HELP.title], ["incidencias", HELP.views.problems, `${PAGES.guias}?ver=${VIEWS.problems}`, HELP.title],
+    ["aplicaciones", WORK.frame.all, PAGES.all, ""], ["galería", WORK.frame.all, PAGES.all, ""], ["cómo se conecta", T.connections, `${PAGES.guias}?abrir=conexiones`, HELP.title]]) assert.deepEqual(leads(before)[0], found, before);
+  // By the name they have now as well, and the page keeps its own: the one of before is never what is read.
+  assert.deepEqual([leads("novedades")[0]?.[0], leads("problemas")[0]?.[0], leads("menú")[0]?.[0]], [HELP.views.news, HELP.views.problems, WORK.frame.all]);
+  assert.ok(!all.some((page) => /noticias|incidencias|galería/i.test(page.title)));
+  // A company without Plane nor Incidencias (search.js gives it no more addresses) has Ayuda, and none of the sheets.
+  const without = pagesOf({ catalogue: catalogue.map((group) => ({ ...group, items: group.items.filter(({ id }) => ["guias", "perfil"].includes(id)) })) }, { perfil: PAGES.perfil, all: PAGES.all }, T, WORK.all.groups);
+  assert.deepEqual(without.map((page) => page.url), [PAGES.guias, PAGES.perfil, `${PAGES.guias}?ver=${VIEWS.news}`, PAGES.all]);
 });
 
 test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {

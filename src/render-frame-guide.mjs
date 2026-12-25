@@ -8,7 +8,7 @@
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { guideMenu } from "./render-frame-menu.mjs";
+import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
 import { sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
 import { ALIASES } from "./frame-pages.mjs";
 import { WRITTEN_GUIDES } from "./guides.mjs";
@@ -37,7 +37,7 @@ export function interfaceRows({ matrix, site }) {
     ...sections.filter(({ id }) => id !== "home" && !FOOT.includes(id)).map(entry(all)),
     ...(plane ? [{ id: "plane", before: [t.plane], place: all, label: f.entries.plane, href: plane, out: true }] : []),
     ...tools.map(([id, address]) => ({ id, before: [t.plane], place: all, label: T.search.pages["app-" + id], href: address + "/", out: true })),
-    ...HELP.filter(([id]) => id !== "incidencias" || site?.issuesEnabled).map(([id]) => ({ id, before: [t.portal, f.help[id]], place: all, label: f.help[id], href: PAGES[id] })),
+    ...HELP.filter(([id]) => id !== "incidencias" || site?.issuesEnabled).map(([id]) => ({ id, before: [t.portal, f.help[id]], place: W.frame.help, ...inHelp(id) })),
     ...FOOT.flatMap(of).map(entry(t.foot))];
 }
 
@@ -61,7 +61,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
   const names = { ...guideMenu(matrix), look: T.profile.look,
     notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, org: i.org.title, ownClients: i.clients, inbox: i.inbox.title,
-    role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: f.help.incidencias,
+    role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: PROBLEMS,
     views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, whoSees: T.whoSees.title, stored: T.stored.title, secondFactor: T.profile.secondFactor.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };
@@ -121,6 +121,6 @@ ${items(t.keys)}
 </section>
 <section class="ok-section" aria-labelledby="ok-s-missing">
 <h2 class="ok-h2" id="ok-s-missing">${esc(t.missingTitle)}</h2>
-<p>${site?.issuesEnabled ? `${say(before)}<a class="ok-link" href="${PAGES.incidencias}">${say(link)}</a>${say(after)}` : say(t.missingPlain)}</p>
+<p>${site?.issuesEnabled ? `${say(before)}<a class="ok-link" href="${inHelp("incidencias").href}">${say(link)}</a>${say(after)}` : say(t.missingPlain)}</p>
 </section>` });
 }

@@ -32,7 +32,7 @@ const empty = () => { document.body.replaceChildren(); blank(); };
 function over() {
   keepPlace();
   try { sessionStorage.setItem("ok:ended", "1"); } catch { /* private mode */ }
-  sign("");
+  sign(ENDED);
   empty();
 }
 const another = (session) => Boolean(data.person?.id && session?.user?.id && session.user.id !== data.person.id);
@@ -61,9 +61,17 @@ export const csrf = async () => (await session()).csrf_token;
 const write = sender(csrf);
 export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
 
+const DRAFTS = "ok:draft:", MINE = `${DRAFTS}${data.person?.id ?? ""}:`;
+/** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
+export const drafts = {
+  get: (key) => { try { return sessionStorage.getItem(MINE + key); } catch { return null; } },
+  set: (key, value) => { try { value ? sessionStorage.setItem(MINE + key, value) : sessionStorage.removeItem(MINE + key); } catch { /* private mode */ } },
+};
+function forget() { try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key); } catch { /* private mode */ } }
+
 // Who is signed in in this browser, as each page notes it: the others know at once, without asking anybody, also a page
 // that nobody is looking at. Empty when they have left, and `null` where the browser keeps nothing.
-const WHO = "ok:person";
+const WHO = "ok:person", ENDED = "ended";
 const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
 const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
 async function leave(button) {
@@ -72,6 +80,7 @@ async function leave(button) {
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
   // The session may still be open: it says so, and the button is there to try again.
   if (!signedOut(response)) { button.disabled = false; button.textContent = T.frame.logoutFailed; return; }
+  forget();
   sign("");
   location.assign(PAGES.home);
 }
@@ -104,7 +113,7 @@ function search(own) {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -122,19 +131,23 @@ function search(own) {
  */
 const AWAY = 60_000;
 export function guard(signal) {
-  const id = data.person?.id;
+  const id = data.person?.id, again = () => {
+    // Whoever comes back after their session ended by itself finds what they had half written.
+    if (whose() !== ENDED) forget();
+    blank();
+  };
   if (id) sign(id);
   // Where the browser keeps nothing, only the server knows: nothing is seen until it answers.
   const own = id ?? whose(), known = whose() === own;
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
   addEventListener("pageshow", (event) => { if (event.persisted) blank(); }, { signal });
-  addEventListener("storage", (event) => { if (event.key === WHO && (event.newValue ?? "") !== own) blank(); }, { signal });
+  addEventListener("storage", (event) => { if (event.key === WHO && (event.newValue ?? "") !== own) again(); }, { signal });
   let since = 0, timer;
   for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => {
     clearTimeout(timer);
     // Covered while nobody looks, there is no first image to be late for. A phone stops the clock: it is seen on coming back.
     if (document.hidden) { since ||= Date.now(); timer = setTimeout(cover, AWAY); return; }
-    if (known && whose() !== own) return blank();
+    if (known && whose() !== own) return again();
     if (!known || (since && Date.now() - since > AWAY)) cover();
     since = 0;
     look();
@@ -192,7 +205,8 @@ async function look() {
 export const returned = (tell) => { returns.add(tell); };
 
 // The menu, the catalogue and what the page may ask for are written by the server. When it would write them otherwise now,
-// because somebody has changed what this person may open, the page is loaded again: where it was is in its address.
+// because somebody has changed what this person may open, the page is loaded again: where it was is in its address, and
+// what was half written, in the tab.
 const written = (from) => from.querySelector("#ok-data")?.textContent;
 // With the server slow the page comes without the tools or the order of this person, and says so: only alike ones are compared.
 const without = (data) => (data ? String(JSON.parse(data).partial ?? "") : "");

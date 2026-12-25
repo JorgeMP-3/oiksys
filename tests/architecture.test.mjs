@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { build } from "../test-support/build.mjs";
 import { architectureModel, assertPublicArchitecture } from "../src/architecture.mjs";
 import { architectureText, diagramWide } from "../src/render-architecture.mjs";
+import { connectionsText } from "../src/render-help.mjs";
 import { withNames } from "../src/product-name.mjs";
 import { assertCspSafeHtml } from "../src/csp.mjs";
 import { esc } from "../src/render.mjs";
@@ -47,6 +48,31 @@ test("Architecture: each application has a node in the drawing and in the words,
   assert.match(svg, /data-architecture-engine="plane"/);
   assert.match(svg, /Trae los anuncios y sus métricas/);
   assert.match(svg, /marker-end=/);
+});
+
+test("Architecture in Ayuda: every part, every connection and every owner of the page of before, at the same addresses", async t => {
+  const out = await tempDir(t, "architecture-help-"); await build(out);
+  const text = installationText(withNames(await readFile(new URL("../content/what-lives-where.md", import.meta.url), "utf8")));
+  const model = architectureModel(map, catalog, site), html = connectionsText({ model, text });
+  const before = await readFile(join(out, "next/conexiones/index.html"), "utf8"), help = await readFile(join(out, "next/guias/index.html"), "utf8");
+  assert.ok(help.includes(`<template data-ok-connections>${html}</template>`));
+  assertCspSafeHtml(help, "next/guias/index.html");
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(id), `#${id} leads somewhere`);
+  for (const node of model.nodes) {
+    const own = html.slice(html.indexOf(`<li id="${node.target}"`), html.indexOf("\n", html.indexOf(`<li id="${node.target}"`)));
+    for (const said of [node.name, node.sub, node.what]) assert.ok(own.includes(esc(said)), `${node.id}: ${said}`);
+    assert.equal([...own.matchAll(/href="#/g)].length, model.edges.filter(edge => [edge.from, edge.to].includes(node.id)).length, node.id);
+    const app = model.apps.find(one => one.id === node.app);
+    for (const said of app ? [app.public_url, ...app.data_sources, ...app.connections.map(type => type === "sync" ? "sincronización" : type)] : []) assert.ok(own.includes(esc(said)), `${node.id}: ${said}`);
+  }
+  assert.doesNotMatch(html, /\bsync\b/, "what the team reads is in Spanish");
+  // The owners: each cell of the table of before, with the name of its column.
+  const where = html.slice(html.indexOf('id="que-vive-donde"')), cells = [...before.matchAll(/<td role="cell" data-ok-label="([^"]+)">([^<]+)<\/td>/g)];
+  assert.ok(cells.length > 10);
+  for (const [, column, said] of cells) assert.ok(where.includes(`<small>${column}</small><p>${said}</p>`), said);
+  for (const [, said] of before.slice(before.indexOf('id="que-vive-donde"')).matchAll(/<p>([\s\S]*?)<\/p>/g)) assert.ok(where.includes(said), said.slice(0, 60));
 });
 
 test("Architecture: adding, removing or duplicating an app cannot leave the map incomplete", () => {

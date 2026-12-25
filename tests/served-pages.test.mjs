@@ -11,13 +11,13 @@ import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 
-// The Inicio and the Clientes of before, which no page serves since `oiksys-work.v1`. They leave in the cleaning, the
+// The Inicio, the Clientes and the pages that are now in Ayuda, which no page serves any more. They leave in the cleaning, the
 // last step of docs/interface-plan.md, with the tests that look at them: what those check is on no screen. Nothing is
 // added here: a page or a script that stops being used goes away with the change that stops using it.
 const RETIRED = {
-  scripts: ["apps-model.js", "apps.js", "client-notices.js", "frame.js", "inicio-view.js", "inicio.js", "local-home.js", "role-notice.js"],
-  pages: ["render-frame.mjs clientsPage", "render-frame.mjs framePage", "render-local.mjs localHomePage"],
-  tests: ["frame-carried-over", "frame-clients", "frame-entry", "frame-first-day", "frame-home-batch", "frame-home-inbox", "frame-home-reception", "frame-new-interface", "frame-plane-link", "frame-role", "frame-views", "home-panel"],
+  scripts: ["apps-model.js", "apps.js", "client-notices.js", "frame.js", "guides.js", "inicio-view.js", "inicio.js", "issues.js", "local-home.js", "role-notice.js"],
+  pages: ["render-frame-issues.mjs issuesPage", "render-frame.mjs clientsPage", "render-frame.mjs framePage", "render-frame.mjs guidesPage", "render-frame.mjs newsPage", "render-local.mjs localHomePage"],
+  tests: ["frame-carried-over", "frame-clients", "frame-entry", "frame-first-day", "frame-home-batch", "frame-home-inbox", "frame-home-reception", "frame-issues-page", "frame-new-interface", "frame-plane-link", "frame-role", "frame-views", "home-panel"],
 };
 // Written by the build and asked for by nobody, from before the new interface.
 const UNUSED = ["pre-run.js"];

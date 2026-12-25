@@ -29,6 +29,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   const DIALOGS = {
     "a new client": ["/next/clientes/?rol=admin", ".ok-client", (page) => page.getByRole("button", { name: "Nuevo cliente" }).click()],
+    "a problem": ["/next/incidencias/?rol=admin", ".ok-band", (page) => page.getByRole("button", { name: "Contar un problema" }).first().click()],
   };
   for (const [what, [path, ready, press]] of Object.entries(DIALOGS)) open(`${what} is sent with the keyboard open, wherever the form is`, path, ready, async ({ page }) => {
     await press(page);
@@ -148,7 +149,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   });
 
   open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/?rol=admin", ".ok-row", async ({ page, origin }) => {
-    for (const path of ["/next/", "/next/clientes/"]) {
+    for (const path of ["/next/", "/next/clientes/", "/next/guias/"]) {
       await page.goto(origin + path);
       await page.waitForLoadState("networkidle");
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-work :is(input:not([type=checkbox], [type=radio]), select, textarea)")].filter((one) => parseFloat(getComputedStyle(one).fontSize) < 15).map((one) => one.outerHTML.slice(0, 90))), [], path);

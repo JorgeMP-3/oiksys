@@ -39,3 +39,7 @@ There is no index: each search looks at the permissions of the moment, and the p
 
 The answer is private and is not stored. `GET /auth/session` carries `search: true` when the search is on and the person
 is of the team, and nothing otherwise. A page shows its box only then.
+
+The pages of this person are found in the browser, by the start of a word of their name (`search-model.js`). A page is also
+found by the name it had before («Guías» for Ayuda), and the views of Ayuda by theirs. The result always shows the name of
+today, and a page that the person does not have is not found by any name.

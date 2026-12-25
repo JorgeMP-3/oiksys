@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ES from "../public/_frame/v1/es.js";
+import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/help-model.js";
+import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
 import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
 import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
@@ -114,10 +116,12 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
   assert.ok((await source("public/_frame/v1/webs.js")).includes('new URLSearchParams(location.search).get("web")'));
   assert.ok((await source("public/webs.js")).includes('new URLSearchParams(location.search).get("webs") === "admin"'));
-  const issues = await source("public/_frame/v1/issues.js"), fragment = issues.match(/const link = \/(.+)\/\.exec\(location\.hash\)/)?.[1];
-  assert.match("#ver=empresa/portal/7", new RegExp(fragment));
-  for (const part of ["#admin", "#crear"]) { says(row(PAGES.incidencias, "#ver"), [part]); assert.ok(issues.includes(`location.hash === "${part}"`)); }
-  assert.ok((await source("public/_frame/v1/page.js")).includes('const KIND = "tipo"'));
+  // The news and the issues lead to Ayuda, and the browser keeps what followed the «#».
+  assert.equal(frameRoute(PAGES.noticias, { live: true, search: "?tipo=crm" }).location, `${PAGES.guias}?tipo=crm&ver=novedades`);
+  assert.equal(frameRoute(PAGES.incidencias, { live: true }).location, `${PAGES.guias}?ver=problemas`);
+  assert.equal(helpPlace("?tipo=crm").kind, "crm");
+  assert.deepEqual(helpOf("#ver=empresa/portal/7"), { ver: "problemas", abrir: "empresa/portal/7" });
+  for (const part of ["#admin", "#crear"]) { says(row(PAGES.incidencias, "#ver"), [part]); assert.equal(helpOf(part).ver, "problemas"); }
   assert.ok((await source("src/render-frame.mjs")).includes('id="mi-vista"'));
   assert.ok((await source("src/render-frame-connect.mjs")).includes('id="app-${esc(app.id)}"'));
 });
