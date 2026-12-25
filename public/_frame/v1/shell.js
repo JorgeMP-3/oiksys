@@ -99,9 +99,11 @@ function isDown(path) {
   if (!healthReads.has(path)) healthReads.set(path, fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true));
   return healthReads.get(path);
 }
+// The entry of this page: the one it names or, in a module or a tool that names none, the one its address starts with.
+const isCurrent = (item) => (current ? item.id === current : !item.out && !item.href.startsWith(HOME) && location.pathname.startsWith(item.href));
 // A link that leaves the portal (Plane) opens beside it, so the person does not lose their place.
 function link(item) {
-  const entry = el("a", { href: item.href, "aria-current": item.id === current ? "page" : null, target: item.out ? "_blank" : null, rel: item.out ? "noopener" : null }, icon(ICONS[item.icon]), el("span", { text: item.label }));
+  const entry = el("a", { href: item.href, "aria-current": isCurrent(item) ? "page" : null, target: item.out ? "_blank" : null, rel: item.out ? "noopener" : null }, icon(ICONS[item.icon]), el("span", { text: item.label }));
   if (item.health) isDown(item.health).then((down) => { if (down) entry.append(el("small", { class: "ok-badge", text: t.entryDown })); });
   return el("li", {}, entry);
 }

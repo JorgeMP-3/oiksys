@@ -838,8 +838,9 @@ modules that already exist load it while they run. The rail beside its content i
 
 - **What it changes:** it loads `bridge.all.css`, puts `<div class="ok ok-bridge">` with the rail and the top bar (the
   menu button of the drawer) beside the module's content, marks the host with `data-ok-bridge`, sets `data-ok-current`
-  from the module's `data-oiksys-module`, and calls `startFrame()`. A notice about the session (ended, or that cannot
-  be read) goes in `.ok-bridge-notice`, above the module's content, never in its place.
+  from the module's `data-oiksys-module`, and calls `startFrame()`. In a page that names no entry (a module without that
+  attribute, a team tool) the open one is that whose address the page's own starts with. A notice about the session
+  (ended, or that cannot be read) goes in `.ok-bridge-notice`, above the module's content, never in its place.
 - **What it does not change:** the module's content, its styles and scripts, its release and its rollback.
 - **The rail goes in whole or not at all.** If `frame.json` cannot be read, the stylesheet does not load, the markup
   cannot be put or `startFrame()` rejects, the bridge takes back what it put (its elements and stylesheet,

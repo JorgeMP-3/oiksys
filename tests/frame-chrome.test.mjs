@@ -62,7 +62,7 @@ test("the initials of the person, what depends on a setting and the menu that ca
   assert.deepEqual(await menuDown({}), [said, retry]);
 });
 
-test("a module that does not answer is said beside its name in the menu; a refusal is not being down", async (t) => {
+test("in a page of a module: its entry is the open one, and a module that does not answer is said beside its name", async (t) => {
   const dist = await tempDir(t, "frame-health-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -72,16 +72,21 @@ test("a module that does not answer is said beside its name in the menu; a refus
   const copy = await tempDir(t, "frame-health-");
   await cp(join(dist, "_frame/v1"), join(copy, "v1"), { recursive: true, filter: (source) => !/\.(woff2?|css|svg|json)$/.test(source) });
   const page = fakePage({ matrix });
+  // The page of a module that does not say which one it is.
+  delete document.body.dataset.okCurrent;
+  location.pathname = "/crm/clientes/";
   const shell = await import(pathToFileURL(join(copy, "v1/shell.js")).href);
   assert.ok(await shell.startFrame({ session: { user: { id: "1", role: "paid", display_name: "Ana Paid", is_guest: false, can_manage_roles: true }, capabilities: {} } }));
   await shell.menuReady; await settled();
+  const entries = () => ["[data-ok-menu]", "[data-ok-menu-foot]"].flatMap((selector) => all(page.parts.get(selector), (node) => node.tagName === "A"));
+  assert.deepEqual(entries().filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.getAttribute("href")), ["/crm/"]);
   // Each module with a health is asked once, with the person's session, and never one that gives none.
   const asked = page.asked.filter(({ url }) => url.endsWith("/salud"));
   assert.deepEqual(asked.map(({ url }) => url).sort(), ["/api/administration/salud", "/api/ads/salud", "/api/boards/salud", "/api/crm/salud"]);
   const of = (id) => asked.find(({ url }) => url === `/api/${id}/salud`);
   of("ads").answer(503, {}); of("boards").fail(); of("crm").answer(403, {}); of("administration").answer(200, {});
   await settled();
-  const entries = () => ["[data-ok-menu]", "[data-ok-menu-foot]"].flatMap((selector) => all(page.parts.get(selector), (node) => node.tagName === "A"));
+  // A refusal is not being down.
   const said = () => Object.fromEntries(entries().filter((a) => sections.some(({ id }) => a.getAttribute("href") === `/${id}/`)).map((a) => [a.getAttribute("href"), a.children.filter((child) => child.tagName === "SMALL").map((child) => child.textContent)]));
   const expected = { "/ads/": [ES.frame.entryDown], "/boards/": [ES.frame.entryDown], "/crm/": [], "/help/": [], "/administration/": [] };
   assert.deepEqual(said(), expected);
