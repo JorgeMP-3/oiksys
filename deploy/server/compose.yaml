@@ -112,8 +112,6 @@ services:
       NEXO_OIDC_ENTRADA: "1"
       NEXO_OIDC_INTERNAL_ORIGIN: http://proxy:8081
       NEXO_VERSION: ${REVISION}
-      OIKSYS_BFF_NEW_FRAME: "1"
-      OIKSYS_BFF_FRAME_DEFAULT: "1"
       OIKSYS_BFF_MIEMBRO_LOCAL: "1"
       OIKSYS_BFF_IAM_TOKEN_FILE: /run/secrets/door
       OIKSYS_BFF_IAM_ORIGIN: http://invitations:8082
