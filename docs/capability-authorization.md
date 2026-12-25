@@ -107,7 +107,7 @@ Totals: `event`: 3, `matches`: 106, `mode-dependent`: 2, `role gate`: 22, `self`
   grants; guests are refused.
 - **O · BFF, self-reads.** Session and `is_guest === false`; the answer is built from the caller's own ID.
   `bff.my-clients` adds no permission of its own: it lists the active clients the caller already reaches through
-  `anuncios · leer`, `crm · leer` (one snapshot with the registry) or membership of the current linked Plane project
+  `anuncios · leer`, `crm · leer` or, without Plane, `clientes · leer` (one snapshot with the registry) or membership of the current linked Plane project
   (the session's `projects`, only when they came from Plane in that request: otherwise `plane_membership_known: false`),
   and grants nothing; each owner checks again (oiksys-app#948). A probe session gets 401
   from the probe gate before the route.
