@@ -407,7 +407,7 @@ test("what somebody finished can be read again and reopened, and a link to it sa
     done_at: "2026-07-07T21:59:59.000Z", revision: 2, can: ["done"] }]);
   // It is of whoever finished it. Whoever gave it learns by the notice, and by the link.
   assert.deepEqual((await as(owner, done)).items, []);
-  assert.equal((await as(owner, todos)).notices[0].at, "2026-07-07T21:59:59.000Z");
+  assert.equal((await as(owner, LIST)).notices[0].at, "2026-07-07T21:59:59.000Z");
   const said = await as(owner, outcome(id));
   assert.deepEqual(said.outcome, { source: "todos", id, title: "Lijar", client: { id: a, name: "Mesa" }, action: "done",
     by: { id: employee, name: "Lucas" }, at: "2026-07-07T21:59:59.000Z" });
