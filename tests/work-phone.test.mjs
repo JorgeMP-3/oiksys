@@ -63,9 +63,9 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   });
 
   const DIALOGS = {
-    "a new client": ["/next/clientes/", ".ok-client", (page) => page.getByRole("button", { name: "Nuevo cliente" }).click()],
-    "a problem": ["/next/incidencias/", ".ok-band", (page) => page.getByRole("button", { name: "Contar un problema" }).first().click()],
-    "an invitation": ["/equipo/", ".ok-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
+    "a new client": ["/next/clientes/?rol=admin", ".ok-client", (page) => page.getByRole("button", { name: "Nuevo cliente" }).click()],
+    "a problem": ["/next/incidencias/?rol=admin", ".ok-band", (page) => page.getByRole("button", { name: "Contar un problema" }).first().click()],
+    "an invitation": ["/equipo/?rol=admin", ".ok-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
   };
   for (const [what, [path, ready, press]] of Object.entries(DIALOGS)) open(`${what} is sent with the keyboard open, wherever the form is`, path, ready, async ({ page }) => {
     await press(page);
@@ -93,12 +93,11 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.deepEqual(await page.evaluate(() => window.focused.filter(([tag]) => tag === "TEXTAREA")), [["TEXTAREA", false]], "with preventScroll Safari leaves it under the keyboard");
   });
 
-  open("the last result of a search is reached with the keyboard open, and closing it leaves the results", "/next/", ".ok-row", async ({ page }) => {
+  open("the last result of a search is reached with the keyboard open, and closing it leaves the results", "/next/?rol=admin", ".ok-row", async ({ page }) => {
     await page.locator("[data-ok-search-open]").click();
     const panel = page.locator("[data-ok-search-panel]"), box = page.locator("[data-ok-search-input]"), options = panel.locator(".ok-search-option");
-    await box.fill("a");
-    await box.fill("mo");
-    await options.first().waitFor();
+    await box.fill("an");
+    await page.waitForFunction(() => document.querySelectorAll(".ok-search-option").length > 5);
     for (const top of [0, DRAGGED]) {
       await keyboard(page, SEEN, top);
       await options.last().evaluate((node) => node.closest("[data-ok-search-panel]").scrollTo(0, 99_999));
@@ -123,7 +122,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(moved.over, "ok-band", "no row is seen behind the clock");
   });
 
-  open("the key of the keyboard does not change the company for everybody", "/next/empresa/", ".ok-company", async ({ page, writes }) => {
+  open("the key of the keyboard does not change the company for everybody", "/next/empresa/?rol=admin", ".ok-company", async ({ page, writes }) => {
     const name = page.locator(".ok-company input[type=text]").first(), save = page.locator("[data-ok-action]");
     await name.click();
     await keyboard(page, SEEN, DRAGGED);
@@ -133,10 +132,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.deepEqual([writes, await name.evaluate((node) => node === document.activeElement)], [[], false]);
   });
 
-  open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/", ".ok-row", async ({ page, origin }) => {
+  open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/?rol=admin", ".ok-row", async ({ page, origin }) => {
     for (const path of ["/next/?nuevo=1", "/next/clientes/", "/next/estudio/", "/next/resultados/", "/next/empresa/", "/next/webs/", "/equipo/"]) {
       await page.goto(origin + path);
-      await page.locator(".ok-stage :is(input, select, textarea)").first().waitFor({ state: "attached" });
+      await page.waitForLoadState("networkidle");
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-work :is(input:not([type=checkbox], [type=radio]), select, textarea)")].filter((one) => parseFloat(getComputedStyle(one).fontSize) < 15).map((one) => one.outerHTML.slice(0, 90))), [], path);
     }
     for (const mode of ["light", "dark"]) {
