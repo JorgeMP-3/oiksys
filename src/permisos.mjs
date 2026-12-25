@@ -43,7 +43,7 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function put(tree, key, appId, action, value) { ((tree[key] ??= {})[appId] ??= {})[action] = value; }
 
 // The registry of clients, as the bridge needs it: each ID, its state and every Plane project it has had.
-const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history
+export const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history
   FROM oiksys_clients c`;
 
 export class PermisosStore {
@@ -393,6 +393,10 @@ export class PermisosStore {
     if ((await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
     const { role } = await this.roles.effective({ id, is_guest: false }, handle);
     const template = role ? (await this.templates(handle, role))[role] ?? {} : {}, own = (await this.exceptions(handle, id))[id] ?? {};
+    return this.teamPermissions(role, template, own);
+  }
+  // Shared with the local recipient directory, which reads all templates and exceptions in one batch.
+  teamPermissions(role, template = {}, own = {}) {
     const permisos = {}, sources = {};
     for (const { id: appId } of APPS) for (const action of actionsFor(appId)) {
       if (INSTALLED.has(appId) && !INSTALLED.get(appId).roles.includes(role)) continue;
