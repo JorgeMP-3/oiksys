@@ -82,7 +82,7 @@ def _whats_happening(client, monkeypatch, item):
 
 
 def test_the_tool_result_is_unchanged_by_the_widget(client, simulated_plane, monkeypatch):
-    item = {'id': str(uuid4()), 'name': 'Creatividad VN', 'sequence_id': 12,
+    item = {'id': str(uuid4()), 'name': 'Creatividad de otoño', 'sequence_id': 12,
             'state': {'id': str(uuid4()), 'name': 'En diseño', 'group': 'started', 'color': '#3366ff'},
             'assignees': [{'id': str(uuid4()), 'display_name': 'ana', 'email': 'ana@example.test'}]}
     result = _whats_happening(client, monkeypatch, item)
@@ -161,23 +161,23 @@ def _wall_row(name):
 
 
 def test_the_wall_result_is_unchanged_by_the_widget(client, report):
-    result = _wall(client, report, [_wall_row('08/10 Cendra Ladera')])
+    result = _wall(client, report, [_wall_row('08/10 Curso de diseño')])
     assert not result.get('isError') and 'ui' not in (result.get('_meta') or {})
     assert [block['type'] for block in result['content']] == ['text']
     assert json.loads(result['content'][0]['text']) == result['structuredContent']
     row, = result['structuredContent']['results']
-    assert (row['name'], row['spend'], row['leads'], row['cpl'], row['verdict']) == ('08/10 Cendra Ladera', '1234.50', 40, '30.86', 'good')
+    assert (row['name'], row['spend'], row['leads'], row['cpl'], row['verdict']) == ('08/10 Curso de diseño', '1234.50', 40, '30.86', 'good')
 
 
 @pytest.mark.skipif(not (NODE and AD_MODULE.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
 def test_ads_widget_paints_the_wall_figures_and_never_an_email_or_uuid(client, report):
     hidden = str(uuid4())
-    structured = _wall(client, report, [_wall_row('08/10 Cendra Ladera'), _wall_row(f'Para ana@example.test {hidden}'),
+    structured = _wall(client, report, [_wall_row('08/10 Curso de diseño'), _wall_row(f'Para ana@example.test {hidden}'),
                                         _wall_row(hidden.upper())])['structuredContent']
     assert structured['results'][1]['name'].startswith('Para ana@example.test')
     shown = _node(AD_MODULE, 'ads', structured).replace('\u00a0', ' ')
     painted = json.loads(shown)
-    assert [row['name'] for row in painted['rows']] == ['08/10 Cendra Ladera', 'Para … …', 'Sin nombre']
+    assert [row['name'] for row in painted['rows']] == ['08/10 Curso de diseño', 'Para … …', 'Sin nombre']
     assert painted['rows'][0]['groups'] == [{'spend': '1235 €', 'leads': '40', 'cpl': '30,86 €'}]
     assert painted['rows'][0]['verdict'] == {'name': 'Bien', 'tone': 'good'}
     assert (painted['client'], painted['dateRange'], painted['hasMore']) == ('Norte Sintética', '1 oct 2026 – 14 oct 2026', False)

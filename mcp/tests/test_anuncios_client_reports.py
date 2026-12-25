@@ -23,7 +23,7 @@ def test_switch_and_permission(client, token, native, fake, name, args, suffix):
     assert fake['calls'][-1].headers['x-oiksys-actuante']
 
 
-def test_dealer_translates_ad_totals_without_inventing_other_levels(client, token, fake):
+def test_client_report_translates_ad_totals_without_inventing_other_levels(client, token, fake):
     fake['switch']('get_analysis_dealer_results')
     group = {'account_ids': [ACCOUNT], 'currency': 'EUR', 'definition_id': DEFINITION,
              'data_origin': 'real', 'period': {'from': '2026-10-01', 'to': '2026-10-31'},
