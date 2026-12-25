@@ -38,9 +38,12 @@ no default nor fallback to another. The parameters, those of the path included, 
 rules of a read of [`oiksys-caja.v1`](oiksys-caja-v1.md). Nobody gives an address: the server builds it from the
 catalogue.
 
+- **A capability of an application of the installation.** First the server looks at whether the person may use that
+  application and has every permission in `permisos` of the capability. Otherwise it is 403, and no identity is signed.
 - **A capability of a module.** The server asks the module with a signed identity of
   [`oiksys.identity.v1`](oiksys-identity-v1.md) that carries `canal: "token_personal"`, lasts 15 s at most and never
-  longer than the token. In it `clients` is always `[]`; the clients go in `clientes`. The module checks the permission
+  longer than the token. In it `clients` is always `[]`; the clients go in `clientes`. Its `capabilities`
+  are always false, also for whoever administers: a token manages nobody. The module checks the permission
   as always, and `me` answers 401 if the token was revoked. Redirects are not followed.
 - **A capability of the portal,** such as `bff.my-tools`: the server answers it by itself. `bff.my-pieces` needs
   a session of Plane and gives 503 `plane_session_required`.
@@ -52,7 +55,7 @@ errors of the server are `{"error": {"code": "…"}}`:
 |---|---|
 | 400 `invalid_request`, `caja_parametros_invalidos` | A repeated parameter, or one that is not valid |
 | 401 `authentication_required` | No token, or one that is unknown, expired, revoked or of a person who left |
-| 403 `forbidden` | Not a capability of the team's part in that version, or outside the token's list |
+| 403 `forbidden` | Not a capability of the team's part in that version, outside the token's list, or of an application the person may not use |
 | 404 `not_found` | A capability of the portal that is off |
 | 405 `method_not_allowed` | Not a `GET` |
 | 429 `rate_limited` | More than 60 in a minute |

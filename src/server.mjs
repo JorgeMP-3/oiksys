@@ -32,7 +32,7 @@ import { approvalRequest, approvalResponse } from "./format-approvals.mjs";
 import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
 import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
-import { IDENTITY_MODULES, CLIENT_MODULES } from './modules.mjs';
+import { IDENTITY_MODULES, CLIENT_MODULES, INSTALLED } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
 import { OidcError } from "./auth-oidc/client.mjs";
 import { startLogin, finishLogin } from "./auth-oidc/flow.mjs";
@@ -605,11 +605,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         status = 200; return reply(status, body);
       }
       if (!config.identity?.signer?.allowsMember(cap.dueno, 'team')) { status = 503; return send(status, 'identity_unavailable'); }
-      await permisos.snapshot(tx => permisos.comprobarCatalogo(identity.id, tx));
+      const person = await permisos.snapshot(tx => permisos.comprobarCatalogo(identity.id, tx));
+      // The same as with a session: no pass for an application the person may not use, nor for a read of it that asks
+      // for a permission they do not have.
+      if (INSTALLED.has(cap.dueno) && (!Object.hasOwn(person.permisos, cap.dueno)
+        || !cap.permisos.every(name => { const [app, action] = name.split(':'); return person.permisos[app]?.[action] !== undefined; }))) {
+        status = 403; return send(status, 'forbidden');
+      }
       const clients = CLIENT_MODULES.includes(cap.dueno)
         ? (await permisos.identityClients(identity.id, cap.dueno, [], false, false)).clientes : [];
       const value = { user: { id: identity.id, member_type: 'team', email: null, email_verified: false, language: 'es' }, clients: [],
-        clientes: clients.map(id => ({ id, nivel: 'read' })), capabilities: { manage_people: identity.can_manage_roles === true, see_clients: identity.can_manage_roles === true && await roles.setting('personas.incluir_clientes', false) === true } };
+        // Whoever administers proves it with the second factor of a session, and a token has none.
+        clientes: clients.map(id => ({ id, nivel: 'read' })), capabilities: { manage_people: false, see_clients: false } };
       const version = createHash('sha256').update(JSON.stringify(value)).digest('hex');
       const { token: assertion, claims } = config.identity.signer.issue({ user: value.user, authorization_version: version, audience: cap.dueno,
         startedAt: now(), now: now(), personalTokenExpires: token.expires_at });
