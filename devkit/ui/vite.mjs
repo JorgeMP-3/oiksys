@@ -23,13 +23,13 @@ const RADIX_SELECT_STYLE =
 const isBare = (id) => !/^(?:[./\0]|[a-zA-Z]:|node:|virtual:|@oiksys\/ui(?:\/|$))/.test(id);
 
 /**
- * @param {{ base: string }} opciones  `base`: the path of the interface behind the proxy, with a final slash:
+ * @param {{ base: string }} options  `base`: the path of the interface behind the proxy, with a final slash:
  * "/anuncios/" or, if it lives with another interface of the module, "/anuncios/app/". The module sets the output
  * folder with build.outDir.
  * @returns {import("vite").Plugin}
  */
 export function oiksysUi({ base }) {
-  if (!/^(?:\/[a-z0-9-]+)+\/$/.test(base ?? "")) throw new Error(`oiksysUi: base tiene que ser "/<módulo>/…/" (llegó ${JSON.stringify(base)})`);
+  if (!/^(?:\/[a-z0-9-]+)+\/$/.test(base ?? "")) throw new Error(`oiksysUi: base has to be "/<module>/…/" (got ${JSON.stringify(base)})`);
   let root = process.cwd();
   return {
     name: "oiksys-ui",
@@ -68,7 +68,7 @@ export function oiksysUi({ base }) {
     },
     transform(code, id) {
       if (!RADIX_SELECT.test(id.split("?")[0])) return null;
-      if (!RADIX_SELECT_STYLE.test(code)) this.error("oiksysUi: no encuentro el <style> en línea de @radix-ui/react-select; revisa vite.mjs y tokens.css");
+      if (!RADIX_SELECT_STYLE.test(code)) this.error("oiksysUi: the inline <style> of @radix-ui/react-select is not where it was; check vite.mjs and tokens.css");
       return { code: code.replace(RADIX_SELECT_STYLE, "null,"), map: null };
     },
     // Imports without a path in this UI kit's code (react, radix-ui, clsx…) are resolved from the module's

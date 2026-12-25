@@ -1,150 +1,134 @@
 #!/usr/bin/env node
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
-import { installedModules } from "../installation.mjs";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { cargarCatalogo } from "../catalogo/catalogo.mjs";
-import { comprobar } from "../comprobar/comprobar.mjs";
-import { arrancar } from "../simulador/servidor.mjs";
-import { environment } from "./entorno.mjs";
-import { propose } from "./proponer.mjs";
-import { DEVKIT, preparar } from "./preparar.mjs";
+import { installedModules } from "../installation.mjs";
+import { loadCatalogue } from "../catalogue/catalogue.mjs";
+import { check } from "../check/check.mjs";
+import { start } from "../simulator/server.mjs";
+import { environment } from "./environment.mjs";
+import { propose } from "./propose.mjs";
+import { DEVKIT, prepare } from "./prepare.mjs";
+import es from "./es.mjs";
 
-const AYUDA = `Uso: ./devkit <orden> …
+const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 
-  entorno                              Comprueba lo necesario para empezar
-  proponer <carpeta> [--seco]          Comprueba y prepara la propuesta de una herramienta
-  crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo "Título"]   Saca una herramienta nueva de la plantilla en herramientas/<nombre>/
-  preparar <carpeta> [--no-publicadas]  (Re)escribe su carpeta oiksys/: ui, cliente y tipos del catálogo
-  simular [carpeta …] [--puerto 4810]  Sirve builds sin caja; para probar lecturas usa pnpm dev
-  comprobar <carpeta> [--rapido] [--renombrar]  Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
-  catalogo                             Las capacidades que puede leer una herramienta
-
-Más en README.md y AGENTS.md.`;
-
-const NOMBRE = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-
-function opcion(args, nombre) {
-  const i = args.indexOf(nombre);
+function option(args, name) {
+  const i = args.indexOf(name);
   if (i < 0) return undefined;
   const v = args[i + 1];
   args.splice(i, 2);
   return v;
 }
 
-function textos(dir) {
+function textFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return ["node_modules", "dist", "oiksys"].includes(e.name) ? [] : textos(p);
+    if (e.isDirectory()) return ["node_modules", "dist", "oiksys"].includes(e.name) ? [] : textFiles(p);
     return [p];
   });
 }
 
-function crear(args) {
-  const titulo = opcion(args, "--titulo");
-  const scope = opcion(args, "--alcance");
+function create(args) {
+  const title = option(args, "--titulo");
+  const scope = option(args, "--alcance");
   const full = args.includes("--completo");
   if (full) args.splice(args.indexOf("--completo"), 1);
-  if ((scope && (!full || !["persona", "herramienta", "cliente"].includes(scope))) || args.length !== 1) { console.error("Uso: ./devkit crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo título]"); return 2; }
-  const [nombre] = args;
-  if (!nombre || !NOMBRE.test(nombre) || installedModules().reserved.has(nombre)) {
-    console.error("El nombre va en minúsculas, con guiones, de 3 a 32 caracteres, y no puede ser uno reservado (anuncios, crm…).");
+  if ((scope && (!full || !["persona", "herramienta", "cliente"].includes(scope))) || args.length !== 1) { console.error(es.usageCreate); return 2; }
+  const [name] = args;
+  if (!name || !NAME.test(name) || installedModules().reserved.has(name)) {
+    console.error(es.nameRules);
     return 2;
   }
-  const destino = path.join(DEVKIT, "herramientas", nombre);
-  if (existsSync(destino)) {
-    console.error(`Ya existe ${path.relative(process.cwd(), destino)}.`);
+  const destination = path.join(DEVKIT, "herramientas", name);
+  if (existsSync(destination)) {
+    console.error(es.exists(path.relative(process.cwd(), destination)));
     return 2;
   }
-  const plantilla = path.join(DEVKIT, "plantillas", full ? "modulo-completo" : "herramienta-ligera");
-  cpSync(plantilla, destino, { recursive: true, filter: (f) => !/[\\/](node_modules|dist|oiksys)([\\/]|$)/.test(path.relative(plantilla, f)) });
-  const visible = titulo ?? nombre.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-  for (const f of textos(destino)) {
+  const template = path.join(DEVKIT, "templates", full ? "full-module" : "light-tool");
+  cpSync(template, destination, { recursive: true, filter: (f) => !/[\\/](node_modules|dist|oiksys)([\\/]|$)/.test(path.relative(template, f)) });
+  // The sample name and title of the template give way to the ones of this tool.
+  const sample = JSON.parse(readFileSync(path.join(template, "oiksys-modulo.json"), "utf8"));
+  const visible = title ?? name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+  for (const f of textFiles(destination)) {
     const t = readFileSync(f, "utf8");
-    const n = t.replaceAll("mi-herramienta", nombre).replaceAll("Mi herramienta", visible);
+    const n = t.replaceAll(sample.nombre, name).replaceAll(sample.titulo, visible);
     if (n !== t) writeFileSync(f, n);
   }
   if (full && scope) {
-    const file = path.join(destino, "oiksys-modulo.json");
+    const file = path.join(destination, "oiksys-modulo.json");
     const manifest = JSON.parse(readFileSync(file, "utf8"));
     manifest.datos_propios.alcance = scope;
     if (scope === "cliente") manifest.datos_propios.clientes_de = "anuncios";
     writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
   }
-  preparar(destino);
-  console.log(`Hecha: herramientas/${nombre}/
-
-  cd herramientas/${nombre}
-  pnpm install --frozen-lockfile     # las dependencias, fijadas por el lockfile
-  pnpm dev                           # la abre contra el simulador de OikSys
-  ../../devkit comprobar .           # lo que se mira antes de proponerla
-
-Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`);
-  if (!environment()) console.warn("Aviso: puedes crear la herramienta, pero necesitas corregir el entorno para probarla.");
+  prepare(destination);
+  console.log(es.created(name));
+  if (!environment()) console.warn(es.createdButEnvironment);
   return 0;
 }
 
-async function simular(args) {
-  const puerto = Number(opcion(args, "--puerto") ?? process.env.OIKSYS_SIM_PUERTO ?? 4810);
+async function simulate(args) {
+  const port = Number(option(args, "--puerto") ?? process.env.OIKSYS_SIM_PUERTO ?? 4810);
   for (const d of args) {
     if (!existsSync(path.join(d, "oiksys-modulo.json"))) {
-      console.error(`${d}: no tiene oiksys-modulo.json`);
+      console.error(es.noManifest(d));
       return 2;
     }
-    if (!existsSync(path.join(d, "dist", "index.html"))) console.warn(`${d}: sin build todavía (pnpm build); la sirvo cuando lo tenga.`);
+    if (!existsSync(path.join(d, "dist", "index.html"))) console.warn(es.noBuildYet(d));
   }
-  const { url } = await arrancar({ puerto, herramientas: args });
-  console.log(`Simulador de OikSys en ${url}/_sim/ · datos sintéticos · Ctrl+C para parar`);
+  const { url } = await start({ port, tools: args });
+  console.log(es.simulatorAt(url));
   for (const d of args) console.log(`  ${url}/m/${JSON.parse(readFileSync(path.join(d, "oiksys-modulo.json"), "utf8")).nombre}/`);
   await new Promise(() => {});
 }
 
-function catalogo() {
-  const { documento, capacidades } = cargarCatalogo();
-  console.log(`Catálogo ${documento.info.version} (${documento.info["x-oiksys-catalogo"]})\n`);
-  for (const c of capacidades) {
+function catalogue() {
+  const { document, capabilities } = loadCatalogue();
+  console.log(es.catalogueTitle(document.info.version, document.info["x-oiksys-catalogo"]));
+  for (const c of capabilities) {
     console.log(`${c.id}  v${c.version}  ${c.estabilidad}`);
     console.log(`  ${c.metodo} ${c.ruta}`);
-    console.log(`  permisos: ${c.permisos.join(", ") || "ninguno (lectura propia)"} · contrato: ${c.contrato}`);
-    console.log(`  ${documento.paths[c.ruta].get.summary}\n`);
+    console.log(es.capability(c.permisos.join(", ") || es.ownRead, c.contrato));
+    console.log(`  ${es.capabilities[c.id]}\n`);
   }
   return 0;
 }
 
-const [orden, ...args] = process.argv.slice(2);
-let codigo;
-switch (orden) {
-  case "entorno": codigo = environment() ? 0 : 1; break;
+const [command, ...args] = process.argv.slice(2);
+let code;
+switch (command) {
+  case "entorno": code = environment() ? 0 : 1; break;
   case "proponer": {
     const dirs = args.filter((arg) => !arg.startsWith("--"));
-    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--seco") || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error("Uso: ./devkit proponer <carpeta> [--seco]"); codigo = 2; break; }
-    codigo = await propose(path.resolve(dirs[0]), args.includes("--seco"));
+    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--seco") || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
+    code = await propose(path.resolve(dirs[0]), args.includes("--seco"));
     break;
   }
-  case "crear": codigo = crear(args); break;
+  case "crear": code = create(args); break;
   case "preparar": {
     const dirs = args.filter((arg) => !arg.startsWith("--"));
-    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--no-publicadas") || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error("Uso: ./devkit preparar <carpeta> [--no-publicadas]"); codigo = 2; break; }
+    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--no-publicadas") || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePrepare); code = 2; break; }
     const dir = path.resolve(dirs[0]);
-    preparar(dir, { unpublished: args.includes("--no-publicadas") });
+    prepare(dir, { unpublished: args.includes("--no-publicadas") });
     if (args.includes("--no-publicadas")) writeFileSync(path.join(dir, ".oiksys-dev-unpublished"), "Simulator only; never publish.\n");
     else rmSync(path.join(dir, ".oiksys-dev-unpublished"), { force: true });
-    console.log(`${dirs[0]}/oiksys/ al día con este devkit.`);
-    codigo = 0;
+    console.log(es.prepared(dirs[0]));
+    code = 0;
     break;
   }
-  case "simular": codigo = await simular(args); break;
+  case "simular": code = await simulate(args); break;
   case "comprobar": {
-    const rapido = args.includes("--rapido");
-    const renombrar = args.includes("--renombrar");
+    const quick = args.includes("--rapido");
+    const rename = args.includes("--renombrar");
     const dir = args.find((a) => !a.startsWith("--"));
-    if (!dir) { console.error("Uso: ./devkit comprobar <carpeta> [--rapido] [--renombrar]"); codigo = 2; break; }
-    codigo = (await comprobar(path.resolve(dir), { rapido, renombrar, informar: console.log })).ok ? 0 : 1;
+    if (!dir) { console.error(es.usageCheck); code = 2; break; }
+    code = (await check(path.resolve(dir), { quick, rename, report: console.log })).ok ? 0 : 1;
     break;
   }
-  case "catalogo": codigo = catalogo(); break;
+  case "catalogo": code = catalogue(); break;
   default:
-    console.log(AYUDA);
-    codigo = orden && !["-h", "--help", "ayuda"].includes(orden) ? 2 : 0;
+    console.log(es.help);
+    code = command && !["-h", "--help", "ayuda"].includes(command) ? 2 : 0;
 }
-process.exitCode = codigo;
+process.exitCode = code;

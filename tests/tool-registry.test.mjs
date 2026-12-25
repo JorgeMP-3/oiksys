@@ -64,11 +64,9 @@ test("a reused name and version cannot keep an old browser relay authorized", as
 });
 
 test("schema 20 grants become visible orphans until a verified link moves them", async t => {
-  const { PGlite } = await import("@electric-sql/pglite");
-  const { available, fromPglite, migrate, splitStatements } = await import("../src/db.mjs");
+  const { available, migrate, splitStatements } = await import("../src/db.mjs");
   const { readFile } = await import("node:fs/promises");
-  const db = fromPglite(await PGlite.create());
-  t.after(() => db.close());
+  const db = await testDb(t, { empty: true });
   await db.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
   for (const migration of (await available()).filter(item => item.version <= 20)) {
     const sql = await readFile(new URL(`../src/migraciones/${migration.name}`, import.meta.url), "utf8");

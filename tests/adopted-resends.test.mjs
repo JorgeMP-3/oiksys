@@ -92,7 +92,8 @@ test('a queued request is rejected if the adopted identity changes before its re
   assert.deepEqual(audit.map(row => row.action), ['adopted_resend_requested', 'adopted_resend_retry_scheduled', 'adopted_resend_rejected']);
 });
 
-// #1437: the IAM call runs outside any transaction, so a claim must survive a failure before its result is recorded.
+// The call to the identity service runs outside any transaction, so a claim must survive a failure before its result is
+// recorded.
 test('an unexpected failure after the claim is recovered by the lease with the same UUID', async t => {
   let crashed = false;
   const { db, person, subject, calls, store } = await fixture(t, () => {
