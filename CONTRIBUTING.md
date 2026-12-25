@@ -27,6 +27,19 @@ The tests do not run by themselves when a change is pushed: that line is the evi
 | The colours in `public/_shell/v1/shell.css` | `node devkit/scripts/tokens.mjs` |
 | A dependency | Its exact version, published at least 14 days ago, with a licence compatible with the AGPL. Say why it is needed |
 
+## Portal database migrations
+
+Run `node --test tests/migration-fingerprints.test.mjs` after adding a migration. Copy only the **new** entry
+printed by the test into `tests/fixtures/migration-fingerprints.json`. Keep earlier entries unchanged.
+
+The runner identifies files by number and records SHA-256 over the JSON array of SQL statements it executes.
+It normalizes CRLF to LF and skips standalone `--` lines outside `$$` bodies. File and folder names can change.
+Keep everything inside SQL statements, including function bodies, unchanged.
+
+On the first upgrade from a release without fingerprints, `node src/db.mjs migrar` trusts the shipped files
+for already applied steps. It cannot verify earlier edits. Later runs stop on a mismatch. Restore the original
+file and put changes in a new migration. `node src/db.mjs version` still reports the applied version.
+
 ## Rules of the code
 
 - **English** for everything about development: code, names, comments, commits, issues, tests and documentation. **Spanish** for what people read on screen, kept in the text files of each page and never inside the logic.

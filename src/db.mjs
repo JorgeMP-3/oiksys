@@ -1,6 +1,6 @@
-// The BFF's PostgreSQL (#164): the `bff` database of oiksys-db. Use: `node src/db.mjs migrar|version`. The same pattern
-// as Anuncios: migrations numbered with no gaps, each one in its transaction and under an advisory lock; the code asks
-// for a minimum version and accepts a newer database (two times).
+// Numbered portal migrations run in one transaction under an advisory lock.
+// A previous release can still read a newer schema.
+import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import postgres from "postgres";
@@ -38,8 +38,8 @@ export function connect({ host, port, database, user, password }) {
     connect_timeout: 5, onnotice: () => {}, types: { bigint: BIGINT } }));
 }
 
-export async function available() {
-  const found = (await readdir(MIGRATIONS)).filter(name => name.endsWith(".sql")).sort((a, b) => parseInt(a) - parseInt(b));
+export async function available(directory = MIGRATIONS) {
+  const found = (await readdir(directory)).filter(name => name.endsWith(".sql")).sort((a, b) => parseInt(a) - parseInt(b));
   if (found.some((name, index) => !/^\d+_/.test(name) || parseInt(name) !== index + 1))
     throw new Error("las migraciones tienen que ir numeradas 1, 2, 3… sin huecos");
   return found.map(name => ({ version: parseInt(name), name }));
@@ -51,17 +51,46 @@ export async function schemaVersion(db) {
   return (await db.query("SELECT coalesce(max(version), 0) AS version FROM schema_migrations"))[0].version;
 }
 
-export async function migrate(db) {
+// Hash exactly what we send, preserving statement boundaries. Paths and the
+// standalone -- comments discarded by splitStatements can be translated.
+export async function readMigrations(directory = MIGRATIONS) {
+  const files = await available(directory);
+  return Promise.all(files.map(async ({ version, name }) => {
+    const sql = await readFile(new URL(name, directory), "utf8");
+    const statements = splitStatements(sql.replaceAll("\r\n", "\n"));
+    const fingerprint = createHash("sha256").update(JSON.stringify(statements)).digest("hex");
+    return { version, name, statements, fingerprint };
+  }));
+}
+
+export async function migrate(db, directory = MIGRATIONS) {
+  const migrations = await readMigrations(directory);
   const applied = [];
   await db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.migraciones'))");
     await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
-    const current = await schemaVersion(tx);
-    for (const { version, name } of await available()) {
-      if (version <= current) continue;
-      for (const statement of splitStatements(await readFile(new URL(name, MIGRATIONS), "utf8"))) await tx.query(statement);
-      await tx.query("INSERT INTO schema_migrations (version, name) VALUES ($1, $2)", [version, name]);
+    await tx.query("ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS fingerprint text");
+    const rows = await tx.query("SELECT version, fingerprint FROM schema_migrations ORDER BY version");
+    const current = rows.at(-1)?.version ?? 0;
+    const history = new Map(rows.map(row => [row.version, row.fingerprint]));
+
+    // Check the whole shared history before backfilling legacy rows or running new SQL.
+    for (const { version, name, fingerprint } of migrations) {
+      if (version > current) break;
+      const recorded = history.get(version);
+      if (recorded !== null && recorded !== fingerprint)
+        throw new Error(`La migración ${name} no coincide con el historial de esta base de datos. ` +
+          "Restaura el archivo original y añade una migración nueva para cualquier cambio.");
+    }
+    for (const { version, name, fingerprint, statements } of migrations) {
+      if (version <= current) {
+        if (history.get(version) === null)
+          await tx.query("UPDATE schema_migrations SET fingerprint = $1 WHERE version = $2", [fingerprint, version]);
+        continue;
+      }
+      for (const statement of statements) await tx.query(statement);
+      await tx.query("INSERT INTO schema_migrations (version, name, fingerprint) VALUES ($1, $2, $3)", [version, name, fingerprint]);
       applied.push(version);
     }
   });
