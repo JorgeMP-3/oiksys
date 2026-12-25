@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import runpy
 import subprocess
+import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -21,8 +22,10 @@ class Installation(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.state = Path(work.name) / "data"
         self.site = self.state / "site"
-        self.setup = runpy.run_path(str(SERVER / "oiksys"))["setup"]
-        self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json")
+        self.ops = runpy.run_path(str(SERVER / "oiksys"))
+        self.setup = self.ops["setup"]
+        self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
+                                      RELEASE=self.state / "release")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test",
                                     portal="portal.workshop.test", login="id.workshop.test",
                                     logo=SERVER / "test/workshop.svg")
@@ -33,6 +36,39 @@ class Installation(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.setup(self.args)
             self.assertFalse(self.state.exists())
+
+    def test_incomplete_restore_does_not_claim_the_server(self):
+        source = self.state.parent / "empty.tgz"
+        with tarfile.open(source, "w:gz"):
+            pass
+        source.chmod(0o600)
+        with self.assertRaisesRegex(SystemExit, "Incomplete archive"):
+            self.ops["restore"](source)
+        self.assertFalse(self.state.exists())
+
+    def test_failed_release_restarts_previous_even_with_invalid_candidate_manifest(self):
+        def release(path, revision):
+            folder = path / "deploy/server"
+            folder.mkdir(parents=True)
+            (folder / "compose.yaml").touch()
+            (path / "revision").write_text(revision)
+
+        calls = []
+
+        def record(action):
+            revision = self.ops["revision"]()
+            calls.append((action, revision))
+            if revision == "broken":
+                raise subprocess.CalledProcessError(1, ["docker", "compose", action])
+
+        release(self.state / "release", "previous")
+        self.setup.__globals__.update(stage=lambda path: release(path, "broken"),
+                                      compose=record, rebuild=lambda: record("start"))
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.ops["switch"](False)
+        self.assertEqual(self.ops["revision"](), "previous")
+        self.assertEqual(calls, [("down", "previous"), ("start", "broken"),
+                                 ("down", "broken"), ("start", "previous")])
 
     @patch("os.chown")
     def test_bootstrap(self, _chown):

@@ -30,6 +30,20 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False) + "\n")
 
 
+def preflight():
+    if os.uname().machine != "x86_64":
+        sys.exit("This release requires Linux x86-64.")
+    for program in ("git", "tar", "docker"):
+        if not shutil.which(program):
+            sys.exit("Required program missing: " + program)
+    run("git", "rev-parse", "--verify", "HEAD", cwd=REPO, stdout=subprocess.DEVNULL)
+    run("docker", "info", stdout=subprocess.DEVNULL)
+    run("docker", "buildx", "version", stdout=subprocess.DEVNULL)
+    help_text = subprocess.check_output(["docker", "compose", "up", "--help"], text=True)
+    if "--wait-timeout" not in help_text:
+        sys.exit("Use Compose v2 with --wait-timeout.")
+
+
 def setup(args):
     if STATE.exists():
         sys.exit("Installation already exists. Use start to resume.")
@@ -171,7 +185,9 @@ def restore(source):
     with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
         run("tar", "--numeric-owner", "-C", folder, "-xpzf", source)
         candidate = Path(folder) / STATE.name
-        if not (candidate / "settings.json").is_file() or not (candidate / "postgres").is_dir():
+        if not all((candidate / file).is_file() for file in (
+                "settings.json", "site/site.json", "site/roles.json", "secrets/sessions", "secrets/owners",
+                "release/revision", "release/source.tar.gz", "postgres/18/docker/PG_VERSION")):
             sys.exit("Incomplete archive.")
         candidate.rename(STATE)
     start()
@@ -208,6 +224,10 @@ def switch(rollback):
             print("Release failed. Returning to the previous version.", file=sys.stderr)
             try:
                 compose("down")
+            except subprocess.CalledProcessError:
+                # The candidate's own manifest may be invalid. The previous manifest
+                # still has to reclaim the project and start the known-good release.
+                print("Could not stop the candidate with its manifest.", file=sys.stderr)
             finally:
                 RELEASE.rename(candidate)
                 old.rename(RELEASE)
@@ -248,6 +268,10 @@ def main():
     os.umask(0o077)
     lock = open("/run/lock/oiksys.lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if args.action in ("install", "update"):
+        preflight()
+    if args.action not in ("install", "restore") and not SETTINGS.exists():
+        sys.exit("No installation found. Use install or restore first.")
     if args.action == "install":
         setup(args)
         stage()
