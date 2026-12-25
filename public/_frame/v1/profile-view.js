@@ -128,7 +128,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const now = roleState(user(), state.profile.value);
     ui.post ??= { role: now.role ?? now.confirmed ?? "", department: now.department ?? "" };
     const mine = ui.post, same = mine.role === (now.role ?? now.confirmed ?? "") && mine.department === (now.department ?? "");
-    const select = (name, options, key) => html`<label><span>${name}</span><select @change=${(event) => { mine[key] = event.target.value; draw(); }}><option value="" .selected=${!mine[key]}>${r.empty}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === mine[key]}>${text}</option>`)}</select></label>`;
+    const select = (name, options, key) => html`<label><span>${name}</span><span class="ok-select"><select @change=${(event) => { mine[key] = event.target.value; draw(); }}><option value="" .selected=${!mine[key]}>${r.empty}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === mine[key]}>${text}</option>`)}</select></span></label>`;
     const form = html`<form class="ok-fill" @submit=${async (event) => { event.preventDefault(); if (await profile.askPost(mine, labelOf(ROLE_OPTIONS, mine.role) || r.none)) { ui.post = null; draw(); } }}>
         ${select(r.role, ROLE_OPTIONS, "role")}${select(r.department, DEPARTMENT_OPTIONS, "department")}
         <div>${button({ label: now.confirmed ? r.save : r.saveFirst, type: "submit", variant: "primary", disabled: same || state.busy === "post" })}</div>
@@ -190,7 +190,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const p = T.posts, id = ui.role ?? user()?.role ?? about.roles[0].id, one = about.roles.find((role) => role.id === id) ?? about.roles[0];
     const menuOf = roleMenu(one.menu, data.catalogue, W.titles.clients);
     return panel({ sign: "team", title: p.title }, html`
-      <div class="ok-fill"><label><span>${p.pick}</span><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></label></div>
+      <div class="ok-fill"><label><span>${p.pick}</span><span class="ok-select"><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></span></label></div>
       <dl class="ok-about">
         ${menuOf.length ? html`<div><dt>${p.menu}</dt><dd>${T.list(menuOf)}</dd></div>` : nothing}
         ${one.full.length ? html`<div><dt>${p.opens}</dt><dd>${T.list(one.full)}</dd></div>` : nothing}

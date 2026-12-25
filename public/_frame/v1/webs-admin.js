@@ -96,9 +96,9 @@ export function administration(webs) {
             <tbody>${[...roles.keys()].map((id) => row(id, "roles"))}${[...ids].map((id) => row(id, "user_ids"))}</tbody>
           </table>
           <label><span>${t.add}</span>
-            <select .value=${extra} @change=${(e) => { extra = e.target.value; if (extra && extra !== "other") { ids.add(extra); extra = ""; e.target.value = ""; } draw(); }}>
+            <span class="ok-select"><select .value=${extra} @change=${(e) => { extra = e.target.value; if (extra && extra !== "other") { ids.add(extra); extra = ""; e.target.value = ""; } draw(); }}>
               <option value="">${t.choose}</option>${[...people.keys()].filter((id) => !ids.has(id)).map((id) => html`<option value=${id}>${who(id)}</option>`)}
-              <option value="other">${W.other}</option></select></label>
+              <option value="other">${W.other}</option></select></span></label>
           ${extra === "other" ? html`<label><span>${W.id}</span><input name="person" autocomplete="off"></label>${button({ label: W.add, click: (event) => {
             const id = event.target.form.elements.person.value.trim();
             problem = uuid.test(id) ? "" : W.invalidId;

@@ -81,14 +81,14 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
       await seen(page, { out, save }, top);
       await own.evaluate((node) => { node.scrollTop = 0; });
     }
-    await out.click();
-    await own.waitFor({ state: "detached" });
-  });
     // Under the form and through the edges of the keyboard, its own ground is seen and not the page behind.
     await keyboard(page, SEEN);
     const under = () => page.screenshot({ clip: { x: 0, y: SEEN, width: PAGE.width, height: PAGE.height - SEEN }, animations: "disabled" }), behind = await under();
     await page.evaluate(() => { document.querySelector(".ok-frame").style.visibility = "hidden"; });
     assert.ok(behind.equals(await under()), "the page behind is not seen");
+    await out.click();
+    await own.waitFor({ state: "detached" });
+  });
 
   for (const [where, path] of [["Inicio", "/next/"], ["Piezas", "/next/estudio/"]]) open(`changes are asked for with the field and its buttons in one sight (${where})`, path, ".ok-row", async ({ page }) => {
     await page.locator(".ok-row-main", { hasText: "Carrusel Brisa Line 239 €" }).first().click();

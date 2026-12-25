@@ -9,8 +9,10 @@
 
 /* ── The path and the filters ───────────────────────────────────────────── */
 .pz-trigger { display: none; }
-.ok-ask .pz-filters { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0.875rem 0.5rem; }
-.ok-ask .pz-filters label:nth-last-child(-n+2) { grid-column: 1 / -1; }
+.ok-ask .pz-filters { display: grid; gap: 0.875rem; }
+.pz-whose { display: flex; gap: 0.5rem; }
+.ok-ask .pz-whose > .ok-select { flex: 1; min-width: 0; }
+.ok-ask .pz-mine { border-color: var(--ok-line-strong); }
 @media (max-width: 44.99rem) {
   .pz-trigger { display: flex; align-items: center; margin-left: auto; }
   .ok-work:has(.pz-trigger) .pz-tools, .ok-work:has(.pz-trigger) .pz-clear { display: none; }
