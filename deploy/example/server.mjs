@@ -167,7 +167,8 @@ function clientBlocks(clients) {
       const project = url.searchParams.get("project_id");
       if (project && !visible.some(client => client.plane_project_id === project)) return error(404, "not_found");
       if (!plan) return json(...results(url.searchParams));
-      return json(...planAnswer({ query: url.searchParams, mode: plannerMode, projects: PROJECTS, visible, names: directoryNames, ids }));
+      return json(...planAnswer({ query: url.searchParams, mode: plannerMode, projects: PROJECTS, visible, names: directoryNames, ids,
+        spent: (index, from, to) => adsOf(index, FIGURES[index], from, to) }));
     },
   };
 }
