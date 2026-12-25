@@ -32,7 +32,7 @@ test("Mi organización: by person, how many open, how many late and how many to 
     { id: BEA, name: "Bea", open: 3, late: 1, review: 0, href: `${PAGE}?persona=${BEA}` },
     { id: ANA, name: "Ana", open: 2, late: 1, review: 1, href: `${PAGE}?persona=${ANA}` },
     { id: CAI, name: "Cai", open: 0, late: 0, review: 2, href: `${PAGE}?persona=${CAI}` }]);
-  assert.deepEqual(block.unassigned, { open: 2, late: 1 });
+  assert.deepEqual(block.unassigned, { open: 2, late: 1, review: 0 });
   // Being late wins over the number of open ones.
   const order = orgBlock(orgFold(null, answer([piece("a", "2026-11-01", who(ANA, "Ana")), ...["b", "c", "d"].map((id) => piece(id, "2026-12-01", who(BEA, "Bea")))], [])), { today: TODAY });
   assert.deepEqual(order.people.map((p) => [p.name, p.open, p.late]), [["Ana", 1, 1], ["Bea", 3, 0]]);
@@ -224,4 +224,9 @@ test("Inicio: the texts are only in es.js and the mounts use the models", async 
   assert.match(views, /row\.title, !written && key === "menu" && row\.quick && d\.inicio\.includes\("quick\.access"\) && el\("span", \{ class: "ok-hint", text: e\.quick \}\)/);
   assert.match(ES.views.editor.menuHint, /Se ven las seis primeras, y las cuatro primeras en la barra del teléfono/);
   assert.ok(!views.includes(`"${ES.views.editor.quick}"`));
+});
+
+test("Mi organización: a review that nobody has is said below, so the people and the total add up", () => {
+  const block = orgBlock(orgFold(null, { schema_version: "nexo-estudio.v1", pending: [], to_review: [{ work_item: { id: "a" }, reviewers: [{ id: "1", display_name: "Ana" }] }, { work_item: { id: "b" }, reviewers: [] }] }), { today: "2026-12-25" });
+  assert.deepEqual([block.totals.review, block.people.reduce((sum, one) => sum + one.review, 0), block.unassigned.review], [2, 1, 1]);
 });

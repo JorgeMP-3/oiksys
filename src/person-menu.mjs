@@ -80,7 +80,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const sources = [], can = [], notes = [], blocks = [];
   if (linked) {
     if (home) sources.push("tasks");
-    if (index.has("studio") && studio && approve) { sources.push("pieces"); can.push("approve"); }
+    if (index.has("studio") && studio) sources.push("pieces");
+    if (index.has("studio") && studio && approve) can.push("approve");
     // Recepción when it is installed; if not, the intake of Plane, which checks its own permission (home-model.js).
     if (home) sources.push("reception");
     if (paid) sources.push("signals");

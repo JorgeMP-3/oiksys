@@ -156,8 +156,9 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${problem ? problemOfRow(row, problem) : nothing}
       ${row.blocked ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
       ${ui.writing && (has("changes") || home.draftOf(row.key)) ? changes(row) : nothing}
+      ${/* What was asked to change goes before the picture: it is what there is to do. */ piece && row.kind === "work" && row.body ? html`<blockquote class="ok-said-text">${row.body}</blockquote>` : nothing}
       ${preview(row)}
-      ${piece && row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
+      ${piece && row.kind !== "work" && row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([
         [t.facts.client, row.client && clientOf(row.client)], [t.facts.due, row.due && (row.urgency === "late" ? t.late(longDay(row.due)) : longDay(row.due)), row.urgency === "late"],
         [t.facts.who, row.kind === "work" ? names(row.people) || t.nobody : names(row.people)], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
