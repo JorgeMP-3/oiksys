@@ -20,7 +20,7 @@ técnicos: no le pidas que edite ficheros ni que entienda el código.
    mirará. Para datos propios usa un módulo completo. Para escribir en OikSys, comprueba las acciones del catálogo y si están activadas.
 4. **Constrúyela** (abajo, «Empezar») y **enséñasela en el simulador** con `pnpm dev`: dale la dirección, pídele que
    cambie de persona de prueba (Ana, Bruno, Carla) y que te diga qué cambiaría.
-5. **Comprueba** con `devkit comprobar` y, cuando le guste, **ayúdale a proponerla** ([`publicar.md`](publicar.md)).
+5. **Comprueba** con `devkit comprobar` y, cuando le guste, **ayúdale a proponerla** ([`publishing.md`](publishing.md)).
 
 En cada paso dile en una frase qué has hecho y qué viene después. Guarda las notas sobre la herramienta dentro del proyecto (por ejemplo, en su README o en un archivo de notas), nunca en la memoria del usuario.
 
@@ -72,7 +72,7 @@ const lista = await leer("bff.clientes", {});   // fuera de React
 ```
 
 - `./devkit catalogo` lista las capacidades: qué devuelve cada una y qué permiso pide. Los tipos de cada respuesta están
-  en `oiksys/cliente/capacidades.ts`: úsalos, no los adivines.
+  en `oiksys/cliente/capabilities.ts`: úsalos, no los adivines.
 - Cada capacidad que lees va en `capacidades` del manifiesto, y sus permisos en `permisos` (exactamente la unión).
 - Las acciones también se declaran y se piden con `ejecutar(capacidad, params, cuerpo)`: el shell enseña una vista previa y la persona confirma. `anuncios.comentar` permite ensayar comentarios de anuncios y necesita activación en el portal; `simulador.marcar` solo existe para practicar con datos inventados. Prueba siempre Cancelar y `vista_previa_desactualizada`.
 - **`null` es «no se sabe», nunca cero.** No lo conviertas en 0 ni lo sumes. Enséñalo como «—».
@@ -85,7 +85,7 @@ const lista = await leer("bff.clientes", {});   // fuera de React
 
 - Componentes de **`@oiksys/ui`** (`Button`, `Table`, `Stat`, `EmptyState`, `Segmented`, `Badge`…) y clases de Tailwind
   con los tokens de OikSys (`bg-surface`, `text-fg-2`, `text-display`, `gap-section`, `px-page`…). Mira
-  `oiksys/ui/src/components/` y el ejemplo `ejemplos/resumen-clientes/`. No añadas otra librería de componentes.
+  `oiksys/ui/src/components/` y el ejemplo `examples/client-summary/`. No añadas otra librería de componentes.
 - Se ve igual en claro y en oscuro sin hacer nada: no escribas colores a mano.
 - Toda pantalla tiene sus estados: cargando, vacío («No ves ningún cliente»), sin acceso, no disponible y listo.
 
@@ -137,7 +137,7 @@ las capturas: aquí solo hay datos inventados. La herramienta no usa el MCP.
 - Escribir en OikSys, Meta, correo o Plane por una vía distinta de una acción publicada y confirmada en el shell.
 - Guardar datos de clientes en el navegador. `localStorage` solo para preferencias (el periodo elegido, una columna).
 - Editar `oiksys/`, desactivar una comprobación o cambiar una prueba para que pase.
-- Publicar o desplegar: lo hace quien mantiene OikSys después de la revisión ([`publicar.md`](publicar.md)).
+- Publicar o desplegar: lo hace quien mantiene OikSys después de la revisión ([`publishing.md`](publishing.md)).
 - Investigar infraestructura interna: no hace falta para construir una herramienta. Para explicar el conjunto, usa [OIKSYS.md](OIKSYS.md).
 
 ## Si falta algo
@@ -150,13 +150,13 @@ mantiene OikSys, con qué necesita y para qué (redáctaselo tú). Mientras, haz
 
 | Qué | Dónde |
 |---|---|
-| Plantilla de cada herramienta nueva | `plantillas/herramienta-ligera/` |
-| Ejemplo completo (cuatro estados, varias capacidades, pruebas) | `ejemplos/resumen-clientes/` |
-| Ejemplo con filtros, pestañas, gráfico y detalle | `ejemplos/panel-cliente/` |
-| Catálogo de capacidades (OpenAPI) | `catalogo/capacidades.openapi.json` |
-| Simulador y personas de prueba | `simulador/`, `simulador/personas.json` |
-| Las comprobaciones | `comprobar/comprobar.mjs` |
-| Cómo se propone y se publica | [`publicar.md`](publicar.md) |
+| Plantilla de cada herramienta nueva | `templates/light-tool/` |
+| Ejemplo completo (cuatro estados, varias capacidades, pruebas) | `examples/client-summary/` |
+| Ejemplo con filtros, pestañas, gráfico y detalle | `examples/client-dashboard/` |
+| Catálogo de capacidades (OpenAPI) | `catalogue/capabilities.openapi.json` |
+| Simulador y personas de prueba | `simulator/`, `simulator/people.json` |
+| Las comprobaciones | `check/check.mjs` |
+| Cómo se propone y se publica | [`publishing.md`](publishing.md) |
 
 ## Áreas y bloques
 

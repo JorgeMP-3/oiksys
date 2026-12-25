@@ -1,7 +1,7 @@
 // @oiksys/cliente · a React hook to read a capability. Written by the kit: do not edit by hand.
 import { useEffect, useState } from "react";
-import type { IdCapacidad, Parametros, Respuestas } from "./capacidades";
-import { ErrorOikSys, leer } from "./leer";
+import type { IdCapacidad, Parametros, Respuestas } from "./capabilities";
+import { ErrorOikSys, leer } from "./read";
 
 export type Estado<T> =
   | { estado: "inactivo" }

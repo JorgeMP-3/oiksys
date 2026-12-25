@@ -8,6 +8,6 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=4 pruebas/*.test.mjs tests/*.test.mjs"
+    "test": "node --test --test-concurrency=4 tests/*.test.mjs"
   }
 }

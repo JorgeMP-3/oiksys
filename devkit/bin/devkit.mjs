@@ -2,12 +2,12 @@
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { cargarCatalogo } from "../catalogo/catalogo.mjs";
-import { comprobar } from "../comprobar/comprobar.mjs";
-import { arrancar } from "../simulador/servidor.mjs";
-import { environment } from "./entorno.mjs";
-import { propose } from "./proponer.mjs";
-import { DEVKIT, preparar } from "./preparar.mjs";
+import { cargarCatalogo } from "../catalogue/catalogue.mjs";
+import { comprobar } from "../check/check.mjs";
+import { arrancar } from "../simulator/server.mjs";
+import { environment } from "./environment.mjs";
+import { propose } from "./propose.mjs";
+import { DEVKIT, preparar } from "./prepare.mjs";
 
 const AYUDA = `Uso: ./devkit <orden> …
 
@@ -56,7 +56,7 @@ function crear(args) {
     console.error(`Ya existe ${path.relative(process.cwd(), destino)}.`);
     return 2;
   }
-  const plantilla = path.join(DEVKIT, "plantillas", full ? "modulo-completo" : "herramienta-ligera");
+  const plantilla = path.join(DEVKIT, "templates", full ? "full-module" : "light-tool");
   cpSync(plantilla, destino, { recursive: true, filter: (f) => !/[\\/](node_modules|dist|oiksys)([\\/]|$)/.test(path.relative(plantilla, f)) });
   const visible = titulo ?? nombre.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   for (const f of textos(destino)) {

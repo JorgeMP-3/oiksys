@@ -80,7 +80,7 @@ Si lo que la persona quiere necesita escribir fuera de su herramienta, propón l
    Carla nada) y simula caídas.
 3. **Comprobar:** `devkit comprobar` mira que no lleve secretos ni nada de fuera, que solo lea lo que declara y que
    sus pruebas pasen.
-4. **Proponer:** se pide su repositorio y se abre una PR ([`publicar.md`](publicar.md)).
+4. **Proponer:** se pide su repositorio y se abre una PR ([`publishing.md`](publishing.md)).
 5. **Revisar y publicar:** quien mantiene OikSys la revisa y, con la aprobación que toque, la publica en el portal.
    Una persona administradora da el permiso de usarla a quien deba.
 

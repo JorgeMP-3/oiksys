@@ -9,7 +9,7 @@ programar: el agente lee [`AGENTS.md`](AGENTS.md) y hace los pasos técnicos.
 **La forma más rápida:** abre tu agente en esta carpeta y dile «Explícame qué es esto y ayúdame a crear una
 herramienta para ver…». Él comprueba tu ordenador, te lo explica y la construye contigo.
 
-> Quien mantiene OikSys revisa y publica las herramientas. Consulta el recorrido en [`publicar.md`](publicar.md).
+> Quien mantiene OikSys revisa y publica las herramientas. Consulta el recorrido en [`publishing.md`](publishing.md).
 
 ## Qué es una herramienta
 
@@ -72,21 +72,21 @@ en el portal se hacen por separado; hasta que se active, esta acción solo se pu
 Mira que no lleve secretos ni nada de fuera, que solo lea lo que dice y que sus pruebas pasen. Si todo sale en verde,
 ejecuta `../../devkit proponer .` para pedir su repositorio y después abre una PR. En Windows, usa `node ../../bin/devkit.mjs comprobar .` y `node ../../bin/devkit.mjs proponer .`. Quien mantiene OikSys la revisa y, cuando está aprobada y mergeada, la publica en
 `/m/<nombre>/`. Una persona administradora concede `herramientas:<nombre>:usar` y los permisos de los datos a quienes
-deban usarla. Los pasos están en [`publicar.md`](publicar.md).
+deban usarla. Los pasos están en [`publishing.md`](publishing.md).
 
 ## Qué hay aquí
 
 | Carpeta | Qué es |
 |---|---|
 | [`OIKSYS.md`](OIKSYS.md) | Qué es OikSys y las palabras del negocio |
-| [`plantillas/herramienta-ligera/`](plantillas/herramienta-ligera/) | Plantilla de una herramienta que solo lee |
-| [`plantillas/modulo-completo/`](plantillas/modulo-completo/) | Plantilla con servidor y datos propios para probar en local |
+| [`templates/light-tool/`](templates/light-tool/) | Plantilla de una herramienta que solo lee |
+| [`templates/full-module/`](templates/full-module/) | Plantilla con servidor y datos propios para probar en local |
 | [`servidor/`](servidor/) | Biblioteca fija del servidor de los módulos completos |
-| [`ejemplos/resumen-clientes/`](ejemplos/resumen-clientes/) | Una herramienta hecha y probada, para copiar ideas |
-| [`ejemplos/panel-cliente/`](ejemplos/panel-cliente/) | Un panel con filtros, pestañas, gráfico y detalle |
-| [`catalogo/`](catalogo/) | Lo que una herramienta puede leer de OikSys (`./devkit catalogo`) |
-| [`simulador/`](simulador/) | El OikSys de mentira, con datos inventados |
-| [`comprobar/`](comprobar/) | Lo que mira `./devkit comprobar` |
+| [`examples/client-summary/`](examples/client-summary/) | Una herramienta hecha y probada, para copiar ideas |
+| [`examples/client-dashboard/`](examples/client-dashboard/) | Un panel con filtros, pestañas, gráfico y detalle |
+| [`catalogue/`](catalogue/) | Lo que una herramienta puede leer de OikSys (`./devkit catalogo`) |
+| [`simulator/`](simulator/) | El OikSys de mentira, con datos inventados |
+| [`check/`](check/) | Lo que mira `./devkit comprobar` |
 | `ui/` | El sistema de diseño de OikSys (no se toca desde una herramienta) |
 
 ### Capacidades que solo están en el simulador

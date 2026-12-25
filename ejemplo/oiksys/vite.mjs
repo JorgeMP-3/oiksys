@@ -10,7 +10,7 @@ const OIKSYS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.dirname(OIKSYS);
 // herramientas/<nombre>/ inside the kit, or a folder next to devkit/ (ejemplo/): the same search as pruebas.mjs.
 const DEVKIT = process.env.OIKSYS_DEVKIT
-  ?? [path.resolve(RAIZ, "..", ".."), path.resolve(RAIZ, "..", "devkit")].find((dir) => existsSync(path.join(dir, "simulador", "servidor.mjs")))
+  ?? [path.resolve(RAIZ, "..", ".."), path.resolve(RAIZ, "..", "devkit")].find((dir) => existsSync(path.join(dir, "simulator", "server.mjs")))
   ?? path.resolve(RAIZ, "..", "..");
 const DEL_SIMULADOR = ["/api", "/_shell", "/_sim", "/__bloques", "/styles.css", "/nexo-ui.css", "/manifest.webmanifest"];
 
@@ -51,7 +51,7 @@ export function herramienta({ puertoSimulador = Number(process.env.OIKSYS_SIM_PU
           next();
         });
         if (real) {
-          const { arrancarReal, localRequest, personalToken } = await import(pathToFileURL(path.join(DEVKIT, 'simulador', 'real.mjs')).href);
+          const { arrancarReal, localRequest, personalToken } = await import(pathToFileURL(path.join(DEVKIT, 'simulator', 'real.mjs')).href);
           server.config.server.host = '127.0.0.1';
           const port = () => server.httpServer?.address()?.port;
           server.middlewares.use((req, res, next) => {
@@ -63,7 +63,7 @@ export function herramienta({ puertoSimulador = Number(process.env.OIKSYS_SIM_PU
           console.log('  Datos reales: solo se leen capacidades del manifiesto con el token personal.');
           return;
         }
-        const { arrancar } = await import(pathToFileURL(path.join(DEVKIT, "simulador", "servidor.mjs")).href);
+        const { arrancar } = await import(pathToFileURL(path.join(DEVKIT, "simulator", "server.mjs")).href);
         try {
           await arrancar({ puerto: puertoSimulador, herramientas: [RAIZ] });
           console.log(`  Simulador de OikSys en ${simulador}/_sim/ (personas de prueba y fallos)`);

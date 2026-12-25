@@ -1,0 +1,122 @@
+// Writes `capabilities.ts` of @oiksys/cliente from the catalogue: the path and parameters of each capability and the
+// types of its answers. A tool gets autocompletion, and the compiler warns if it uses a field that does not exist.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { cargarCatalogo } from "../catalogue/catalogue.mjs";
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const FUENTE = path.join(AQUI, "source");
+
+const nombreDe = (ref) => ref.split("/").pop();
+
+/** From JSON Schema (what the catalogue uses) to a TypeScript type. */
+function tipo(s, sangria = "") {
+  if (s.$ref) return nombreDe(s.$ref);
+  if ("const" in s) return JSON.stringify(s.const);
+  if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
+  const tipos = Array.isArray(s.type) ? s.type : [s.type ?? "object"];
+  const partes = tipos.map((t) => {
+    switch (t) {
+      case "string": return "string";
+      case "integer": case "number": return "number";
+      case "boolean": return "boolean";
+      case "null": return "null";
+      case "array": return `${envolver(tipo(s.items ?? {}, sangria))}[]`;
+      case "object": return objeto(s, sangria);
+      default: return "unknown";
+    }
+  });
+  return partes.join(" | ");
+}
+const envolver = (t) => (/[|&]/.test(t) ? `(${t})` : t);
+
+function objeto(s, sangria) {
+  const props = Object.entries(s.properties ?? {});
+  if (!props.length && s.additionalProperties) return `Record<string, ${tipo(s.additionalProperties, sangria)}>`;
+  if (!props.length) return "Record<string, unknown>";
+  const req = new Set(s.required ?? []);
+  const dentro = sangria + "  ";
+  const lineas = props.map(([k, v]) => {
+    const doc = v.description ? `${dentro}/** ${v.description} */\n` : "";
+    return `${doc}${dentro}${/^[a-z_][a-z0-9_]*$/i.test(k) ? k : JSON.stringify(k)}${req.has(k) ? "" : "?"}: ${tipo(v, dentro)};`;
+  });
+  return `{\n${lineas.join("\n")}\n${sangria}}`;
+}
+
+function resolver(documento, nodo) {
+  return nodo.$ref ? nodo.$ref.replace(/^#\//, "").split("/").reduce((o, k) => o[k], documento) : nodo;
+}
+
+/** The content of capabilities.ts. */
+export function generarCapacidades(catalogo = cargarCatalogo(), { unpublished = false } = {}) {
+  const { documento, capacidades } = catalogo;
+  const out = [
+    "// @oiksys/cliente, written by the kit from the catalogue of capabilities (catalogue/capabilities.openapi.json).",
+    `// Catalogue ${documento.info.version}. Do not edit it: ./devkit preparar writes it again.`,
+    "",
+  ];
+  for (const [nombre, s] of Object.entries(documento.components.schemas)) {
+    if (s.description) out.push(`/** ${s.description} */`);
+    out.push(`export type ${nombre} = ${tipo(s)};`, "");
+  }
+  out.push("/** Each capability: its path in OikSys, its query parameters and the permissions it asks for. */");
+  out.push("export const CAPACIDADES = {");
+  for (const c of capacidades) {
+    const query = c.parametros.filter((p) => p.en === "query").map((p) => p.nombre);
+    out.push(
+      `  ${JSON.stringify(c.id)}: { version: ${JSON.stringify(c.version)}, ruta: ${JSON.stringify(c.ruta)}, ` +
+        `query: ${JSON.stringify(query)}, permisos: ${JSON.stringify(c.permisos)}, contrato: ${JSON.stringify(c.contrato)}, tipo: ${JSON.stringify(c.tipo ?? 'lectura')}, publicada: ${!unpublished} },`,
+    );
+  }
+  out.push("} as const;", "", "export type IdCapacidad = keyof typeof CAPACIDADES;", "");
+
+  out.push("/** The parameters of each capability: the ones in the path are required, the query ones optional. */");
+  out.push("export interface Parametros {");
+  for (const c of capacidades) {
+    const op = documento.paths[c.ruta][c.metodo.toLowerCase()];
+    const ps = (op.parameters ?? []).map((p) => resolver(documento, p));
+    const campos = ps.map((p) => `${p.name}${p.in === "path" ? "" : "?"}: ${tipo(p.schema ?? {})}`);
+    out.push(`  ${JSON.stringify(c.id)}: ${campos.length ? `{ ${campos.join("; ")} }` : "Record<string, never>"};`);
+  }
+  out.push("}", "");
+
+  out.push("/** What each capability answers (the body of its 200). */");
+  out.push("export interface Respuestas {");
+  for (const c of capacidades) {
+    const op = documento.paths[c.ruta][c.metodo.toLowerCase()];
+    const s = op.responses["200"].content["application/json"].schema;
+    out.push(`  ${JSON.stringify(c.id)}: ${tipo(s)};`);
+  }
+  out.push("}", "");
+  return out.join("\n");
+}
+
+/** Every file of @oiksys/cliente: {name: content}. */
+export function ficherosCliente(catalogo, { unpublished = false } = {}) {
+  catalogo ??= cargarCatalogo();
+  if (!unpublished) {
+    const f = { "capabilities.ts": generarCapacidades(catalogo) };
+    for (const n of ["read.ts", "box.ts", "react.ts", "index.ts", "own.ts"]) f[n] = readFileSync(path.join(FUENTE, n), "utf8");
+    return f;
+  }
+  const simulator = cargarCatalogo(path.join(AQUI, "../simulator/unpublished-capabilities.openapi.json"));
+  const publishedIds = new Set(catalogo.capacidades.map((cap) => cap.id));
+  simulator.capacidades = simulator.capacidades.filter((cap) => !publishedIds.has(cap.id));
+  const published = generarCapacidades(catalogo)
+    .replace("export const CAPACIDADES = {", "const PUBLISHED = {")
+    .replace("} as const;\n\nexport type IdCapacidad = keyof typeof CAPACIDADES;", `} as const;
+
+/** Unpublished simulator capabilities are available only in explicitly enabled development. */
+declare const __OIKSYS_SIM_UNPUBLISHED__: boolean;
+export const CAPACIDADES = { ...PUBLISHED, ...(typeof __OIKSYS_SIM_UNPUBLISHED__ !== "undefined" && __OIKSYS_SIM_UNPUBLISHED__ ? SIMULATOR : {} as typeof SIMULATOR) } as const;
+export type IdCapacidad = keyof typeof CAPACIDADES;`)
+    .replace("export interface Parametros {", "export interface Parametros extends SimulatorParameters {")
+    .replace("export interface Respuestas {", "export interface Respuestas extends SimulatorResponses {");
+  const f = {
+    "capabilities.ts": 'import { CAPACIDADES as SIMULATOR, type Parametros as SimulatorParameters, type Respuestas as SimulatorResponses } from "./simulator";\n' + published,
+    "simulator.ts": generarCapacidades(simulator, { unpublished: true }),
+  };
+  for (const n of ["read.ts", "box.ts", "react.ts", "index.ts", "own.ts"]) f[n] = readFileSync(path.join(FUENTE, n), "utf8");
+  return f;
+}
