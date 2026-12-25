@@ -1,8 +1,10 @@
+import logging
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import model_validator, Field, PrivateAttr
+from pydantic import AliasChoices, model_validator, Field, PrivateAttr
 from cryptography.fernet import Fernet
 
 
@@ -54,7 +56,9 @@ class Settings(BaseSettings):
     nexo_loopback_redirect_uri: str = ''
     issues_client_secret: str = Field(default='', repr=False)
     issues_client_secret_file: str = ''
-    nexo_format_approvals_enabled: bool = Field(default=False, validation_alias='NEXO_FORMAT_APPROVALS_ENABLED')
+    # The name before is read for one version. If both are set, the new one counts.
+    nexo_format_approvals_enabled: bool = Field(default=False, validation_alias=AliasChoices(
+        'OIKSYS_FORMAT_APPROVALS_ENABLED', 'NEXO_FORMAT_APPROVALS_ENABLED'))
     # The tools served by Anuncios. Whoever administers the installation provides the token, which is read on
     # each call; the list is empty by default, so no ad tool is available.
     anuncios_service_url: str = Field(default='', validation_alias='ANUNCIOS_SERVICE_URL')
@@ -190,6 +194,9 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings():
+    if 'NEXO_FORMAT_APPROVALS_ENABLED' in os.environ:
+        logging.getLogger(__name__).warning('NEXO_FORMAT_APPROVALS_ENABLED is now called OIKSYS_FORMAT_APPROVALS_ENABLED: '
+                                            'this version is the last one that reads the old name')
     return Settings()
 
 
