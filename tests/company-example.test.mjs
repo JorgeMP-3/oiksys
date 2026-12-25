@@ -35,13 +35,13 @@ test("what who administers saves changes for everybody, and goes back", { timeou
   for (const ask of [[API], [API, {}, 403, "PUT"], [API + "/preview", {}, 403], [API + "/back", {}, 403]]) await studio.json(ask[0], ask[1], 403, ask[3]);
   assert.equal((await fetch(demo.address + API)).status, 401);
 
-  const roles = { ...first.company.roles, studio: { label: "Recepción auxiliar", menu: ["home", "plan"] } };
-  const next = { ...first.company, name: "Pérez & Hijos", noun: { singular: "obra", plural: "obras", gender: "f" }, roles, off: ["crm"], logo: { png: png({ width: 300, height: 60 }).toString("base64"), on: "light" }, colour: "#b4235a" };
+  const roles = { ...first.company.roles, studio: { label: "Mesa azul", menu: ["home", "plan"] } };
+  const next = { ...first.company, name: "Zafiro & Hijos", noun: { singular: "obra", plural: "obras", gender: "f" }, roles, off: ["crm"], logo: { png: png({ width: 300, height: 60 }).toString("base64"), on: "light" }, colour: "#b4235a" };
   const { id } = await admin.json(API + "/preview", { company: next });
   const seen = await page(admin, `/next/?vista=${id}.studio`);
-  assert.match(seen, /Pérez &amp; Hijos/);
-  assert.match(seen, /Recepción auxiliar/);
-  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción auxiliar/, "a preview is of whoever looks");
+  assert.match(seen, /Zafiro &amp; Hijos/);
+  assert.match(seen, /Mesa azul/);
+  assert.doesNotMatch(await page(studio, "/next/"), /Zafiro|Mesa azul/, "a preview is of whoever looks");
   const from = await fetch(demo.address + "/api/admin/client-registry", { method: "POST", headers: { referer: `${demo.address}/next/?vista=${id}.admin` } });
   assert.equal(from.status, 503, "nothing is written from a preview");
 
@@ -50,12 +50,12 @@ test("what who administers saves changes for everybody, and goes back", { timeou
     if (why) assert.equal(error.part, why);
   }
   const saved = await PUT(next, 1, 200, { request_id: "one" });
-  assert.deepEqual([saved.revision, saved.company.name, saved.last.parts.length], [2, "Pérez & Hijos", 6]);
+  assert.deepEqual([saved.revision, saved.company.name, saved.last.parts.length], [2, "Zafiro & Hijos", 6]);
   assert.equal((await PUT(next, 1, 200, { request_id: "one" })).revision, 2, "sent twice, saved once");
   assert.equal((await PUT(next, 1, 409, { request_id: "two" })).error.code, "version_conflict");
   const home = await page(studio, "/next/"), nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(home)[1];
   assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Inicio", "Plan"]);
-  assert.match(home, /Pérez &amp; Hijos/);
+  assert.match(home, /Zafiro &amp; Hijos/);
   assert.match(await page(admin, "/next/clientes/"), /<title>Obras · OikSys<\/title>/);
   assert.equal((await studio.json("/auth/session")).capabilities.format_approvals, studio.session.capabilities.format_approvals, "a name and a menu are not a permission");
   const logo = await fetch(demo.address + saved.company.logo.src);
@@ -63,5 +63,5 @@ test("what who administers saves changes for everybody, and goes back", { timeou
 
   const back = await admin.json(API + "/back", { revision: 2, version: 1 });
   assert.deepEqual(back.company, first.company);
-  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción auxiliar/);
+  assert.doesNotMatch(await page(studio, "/next/"), /Zafiro|Mesa azul/);
 });
