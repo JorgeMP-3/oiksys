@@ -45,8 +45,8 @@ test("unpublished capabilities are marked and opt-in only; builds and checks fai
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, /anuncios.muro.*aún no publicada/);
   assert.match(result.stdout, /clientes.listar.*aún no publicada/);
-  const { herramienta } = await import(pathToFileURL(path.join(tool, "oiksys/vite.mjs")));
-  const plugin = tool().find((item) => item.name === "oiksys-tool");
+  const { tool: toolPlugins } = await import(pathToFileURL(path.join(tool, "oiksys/vite.mjs")));
+  const plugin = toolPlugins().find((item) => item.name === "oiksys-tool");
   assert.equal(plugin.config({}, { command: "serve" }).define.__OIKSYS_SIM_UNPUBLISHED__, "true");
   assert.equal(plugin.config({}, { command: "serve" }).server.host, "127.0.0.1");
   assert.throws(() => plugin.config({}, { command: "build" }), /--no-publicadas/);

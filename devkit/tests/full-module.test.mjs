@@ -101,7 +101,7 @@ test('a B2 fails clearly when an existing simulator occupies its port', async (t
   const previous = process.env.OIKSYS_DEVKIT;
   process.env.OIKSYS_DEVKIT = kit;
   t.after(() => { if (previous === undefined) delete process.env.OIKSYS_DEVKIT; else process.env.OIKSYS_DEVKIT = previous; });
-  const { herramienta } = await import(pathToFileURL(path.join(dir, 'oiksys/vite.mjs')).href);
+  const { tool } = await import(pathToFileURL(path.join(dir, 'oiksys/vite.mjs')).href);
   const plugin = tool({ simulatorPort: Number(new URL(existing.url).port) }).find((p) => p.name === 'oiksys-tool');
   await assert.rejects(plugin.configureServer({ httpServer: null }), /puerto.*ocupado/i);
 });

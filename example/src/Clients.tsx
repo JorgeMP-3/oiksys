@@ -8,8 +8,8 @@ export type VisibleClient = { id: string; name: string };
 export function Figures({ ads, crm }: { ads: ReadState<CapabilityAnswers["anuncios.totales"]>; crm: ReadState<CapabilityAnswers["crm.resultados"]> }) {
   const waiting = (state: string) => state === "error" ? es.unavailable : es.loading;
   return <>
-    <TableCell>{ads.estado !== "listo" ? waiting(ads.estado) : !ads.datos.groups.length ? es.noData : ads.datos.groups.map((group, i) => <div key={i}>{group.definition_id}: {group.current?.leads ?? "—"} {es.results}</div>)}</TableCell>
-    <TableCell>{crm.estado !== "listo" ? waiting(crm.estado) : !crm.datos.sources.length ? es.noData : crm.datos.sources.map((source) => <div key={source.source_id}>{source.provider}: {source.counts.leads_total ?? "—"} {es.contacts}</div>)}</TableCell>
+    <TableCell>{ads.status !== "ready" ? waiting(ads.status) : !ads.data.groups.length ? es.noData : ads.data.groups.map((group, i) => <div key={i}>{group.definition_id}: {group.current?.leads ?? "—"} {es.results}</div>)}</TableCell>
+    <TableCell>{crm.status !== "ready" ? waiting(crm.status) : !crm.data.sources.length ? es.noData : crm.data.sources.map((source) => <div key={source.source_id}>{source.provider}: {source.counts.leads_total ?? "—"} {es.contacts}</div>)}</TableCell>
   </>;
 }
 

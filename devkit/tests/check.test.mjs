@@ -125,11 +125,11 @@ test("nothing from a CDN and nothing inline", async () => {
   copyExample();
   edit("index.html", (t) => t.replace("</head>", `<script src="https://cdn.example.com/lib.js"></script><style>b{}</style></head>`));
   const e = (await errorsOf(dir))["no-cdn"];
-  assert.match(e, /otro server/);
+  assert.match(e, /otro servidor/);
   assert.match(e, /<style> en línea/);
   copyExample();
   edit("src/index.css", (t) => `@import url("https://fonts.example.com/x.css");\n${t}`);
-  assert.match((await errorsOf(dir))["no-cdn"], /src\/index\.css:1 apunta a otro server/);
+  assert.match((await errorsOf(dir))["no-cdn"], /src\/index\.css:1 apunta a otro servidor/);
 });
 
 test("dependencies without an exact version, without a lockfile or with install scripts", async () => {
@@ -154,7 +154,7 @@ test("secrets", async () => {
 test("the oiksys/ folder is not edited by hand", async () => {
   copyExample();
   edit("oiksys/client/read.ts", (t) => t.replace('credentials: "same-origin"', 'credentials: "include"'));
-  assert.match((await errorsOf(dir)).oiksys, /oiksys\/cliente\/read\.ts no coincide/);
+  assert.match((await errorsOf(dir)).oiksys, /oiksys\/client\/read\.ts no coincide/);
 });
 
 test("refuses reads that only exist in the simulator", async () => {

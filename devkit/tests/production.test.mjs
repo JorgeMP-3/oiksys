@@ -61,6 +61,6 @@ test("unpublished mode refuses a real Vite build", async (t) => {
   cpSync(template, dir, { recursive: true, filter: (p) => !p.includes("node_modules") });
   prepare(dir);
   writeFileSync(path.join(dir, ".oiksys-dev-unpublished"), "simulator only\n");
-  const { herramienta } = await import(pathToFileURL(path.join(dir, "oiksys/vite.mjs")));
+  const { tool } = await import(pathToFileURL(path.join(dir, "oiksys/vite.mjs")));
   await assert.rejects(build({ root: dir, configFile: false, logLevel: "silent", plugins: tool() }), /--no-publicadas/);
 });

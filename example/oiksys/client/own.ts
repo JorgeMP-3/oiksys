@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { inBox, askOwn } from "./box";
 import { OikSysError, transport } from "./read";
-import type { Estado } from "./react";
+import type { ReadState } from "./react";
 
 type Query = Record<string, string | number | boolean>;
 type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; query?: Query; body?: unknown; signal?: AbortSignal };

@@ -41,8 +41,8 @@ const SERVED = new Set([
   "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
   ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
 ]);
-// Not ours, or made by a program.
-const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
+// Not ours, or made by a program. `devkit/herramientas/` holds the tools of whoever uses the kit, and Git ignores it.
+const SKIPPED = /^devkit\/herramientas\/|(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
 
 const HELP = [
   "Write it in English. If it is right as it is:",

@@ -148,8 +148,8 @@ test('action uses the box message and receives only the result envelope', async 
   v.arrive({ source: v.top, data: { v: 1, tipo: 'oiksys-caja.v1/puerto' }, ports: [shell.port2] });
   assert.deepEqual((await pending).datos, { resumen: 'Done' });
   assert.deepEqual(received, { v: 1, id: 'l1', ejecutar: { capacidad: 'anuncios.probar', params: { target: 'one' }, cuerpo: { value: 1 } } });
-  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { accion: { error: 'cancelada_por_persona' } })).code, 'cancelada_por_persona');
-  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { accion: { error: 'vista_previa_desactualizada' } })).code, 'vista_previa_desactualizada');
+  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { action: { error: 'cancelada_por_persona' } })).code, 'cancelada_por_persona');
+  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { action: { error: 'vista_previa_desactualizada' } })).code, 'vista_previa_desactualizada');
 });
 
 test("toolContext: receives the size of the frame and tells the changes", async t => {
