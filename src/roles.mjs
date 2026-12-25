@@ -43,8 +43,9 @@ export class RoleStore {
     const effectiveIdentity = localGuest === undefined ? identity : { ...identity, is_guest: localGuest, local_membership: true };
     return { ...effectiveIdentity, ...await this.effective(effectiveIdentity) };
   }
-  // levels: the access of the role given by the database (src/acceso.mjs); without it, the seed of content/roles.json.
+  // levels: the access of the role given by the database (src/acceso.mjs); without it, the installation matrix.
   canSee(identity, section, levels = null) {
+    if (!this.matrix.sections.some(item => item.id === section)) return false;
     if (!identity.role) return ["home", "results", "studio", "paid"].includes(section);
     return ["full", "partial"].includes((levels ?? this.matrix.roles.find(role => role.id === identity.role)?.access)?.[section]);
   }

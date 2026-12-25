@@ -68,7 +68,8 @@ const inOrder = (items, order) => order.map((id) => items.find((item) => item.id
 export function menuFor({ matrix, user, tools = [], issues = false, labels = {}, pages = { home: "/next/" }, plane = "", readable = NONE, gallery = false }) {
   const seen = (matrix?.sections ?? []).filter((section) => sectionVisible(matrix, user, user?.role, section.id, readable))
     .map((section) => ({ id: section.id, label: labels[section.id] ?? section.label, href: hrefOf(section, pages), icon: section.icon ?? "" }));
-  const placed = new Set([...TOP, ...FOOT, ...AREAS.flatMap((area) => area.entries)]);
+  const areas = matrix?.areas ?? AREAS;
+  const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
   // Clientes is the frame's own entry, like Help: no section of the role matrix and no view moves it. Team only.
   const clients = !user?.is_guest && pages.clients ? [{ id: "clients", label: labels.clients ?? "Clientes", href: pages.clients, icon: "clients" }] : [];
   const top = inOrder(seen, TOP);
@@ -76,11 +77,11 @@ export function menuFor({ matrix, user, tools = [], issues = false, labels = {},
   // no number: that would cost its reads on every page.
   if (pages.tray && top[0]?.id === "home") top.splice(1, 0, { id: "tray", label: labels.tray ?? "Bandeja", href: pages.tray, icon: "tray" });
   const menu = { top: [...top, ...clients, ...seen.filter((item) => !placed.has(item.id))], areas: [], tools: [], foot: inOrder(seen, FOOT), help: [] };
-  for (const area of AREAS) {
+  for (const area of areas) {
     const items = inOrder(seen, area.entries);
     // Plane is where the design work lives: it opens from Estudio, outside the portal.
     if (area.id === "studio" && items.length && plane) items.push({ id: "plane", label: labels.plane ?? "Plane", href: plane, icon: "out", out: true });
-    if (items.length) menu.areas.push({ id: area.id, items });
+    if (items.length) menu.areas.push({ id: area.id, label: area.label, items });
   }
   // The gallery opens the group of the team tools, for the team and only where the installation serves them: it is
   // where a person finds what exists and how to make one, so it does not wait for the person to have a tool.

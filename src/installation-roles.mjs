@@ -1,0 +1,56 @@
+// Read once, in the same installation as site.json. Older installations shipped without a matrix.
+import { readFileSync } from "node:fs";
+import { installationFile } from "./installation.mjs";
+
+const identifier = value => typeof value === "string" && /^[a-z][a-z0-9_-]{0,40}$/.test(value)
+  && !Object.hasOwn(Object.prototype, value) && value !== "workspace_admin";
+const label = value => typeof value === "string" && value.trim().length > 0;
+const unique = list => Array.isArray(list) && list.every(identifier) && new Set(list).size === list.length;
+const localPath = value => typeof value === "string" && /^\/[a-z0-9][a-z0-9_/-]*$/.test(value);
+
+export function validateMatrix(matrix) {
+  const fail = field => { throw new Error("Invalid installation roles.json " + field); };
+  if (matrix?.version !== 1 || !Array.isArray(matrix.roles) || !Array.isArray(matrix.sections)) fail("version or lists");
+  const roles = matrix.roles.map(r => r?.id), sections = matrix.sections.map(s => s?.id);
+  if (!unique(roles) || !roles.includes("admin") || !roles.includes("client")) fail("roles");
+  if (!unique(sections) || !sections.includes("home")) fail("sections");
+  for (const section of matrix.sections) {
+    if (!label(section.label) || !["ready", "module", "soon"].includes(section.status)
+        || (section.status === "module" && !localPath(section.href))
+        || (section.health !== undefined && !localPath(section.health))) fail("section " + section.id);
+  }
+  if (matrix.areas !== undefined) {
+    const areas = matrix.areas;
+    if (!Array.isArray(areas) || !unique(areas.map(area => area?.id))
+        || areas.some(area => !label(area.label) || !Array.isArray(area.entries))
+        || !unique(areas.flatMap(area => area.entries))
+        || areas.some(area => area.entries.some(id => !sections.includes(id) || ["home", "plan", "administration"].includes(id))))
+      fail("menu areas");
+  }
+  for (const role of matrix.roles) {
+    if (!label(role.label) || !role.access || typeof role.access !== "object" || Array.isArray(role.access)
+        || Object.entries(role.access).some(([id, level]) => !sections.includes(id) || !["full", "partial", "none"].includes(level)))
+      fail("access for " + role.id);
+  }
+  if (!unique(matrix.departments) || matrix.departments.some(id => !label(matrix.departmentLabels?.[id] ?? matrix.roles.find(r => r.id === id)?.label)))
+    fail("departments");
+  const admins = matrix.administrators ?? [];
+  if (!unique(admins) || admins.some(id => id === "client" || !roles.includes(id))) fail("administrators");
+  return matrix;
+}
+
+export function loadMatrix(file = installationFile("roles.json")) {
+  let source;
+  try { source = readFileSync(file, "utf8"); }
+  catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    source = readFileSync(new URL("../deploy/example/roles.json", import.meta.url), "utf8");
+  }
+  return validateMatrix(JSON.parse(source));
+}
+
+export const MATRIX = loadMatrix();
+export const PROFILE_OPTIONS = {
+  roles: Object.fromEntries(MATRIX.roles.filter(r => r.id !== "client").map(r => [r.id, r.label])),
+  departments: Object.fromEntries(MATRIX.departments.map(id => [id, MATRIX.departmentLabels?.[id] ?? MATRIX.roles.find(r => r.id === id).label])),
+};

@@ -417,7 +417,7 @@ only arranges. The rules live in `public/_frame/v1/views-model.js` (no DOM); `sh
   save fails, and on «Entrar de nuevo» when the session ends on a write. Names and descriptions go in as text. The defaults per role and installation (`PUT /defaults`)
   belong to Administración, not here. No new class: the section uses `.ok-item`, `.ok-form`, `.ok-form-row`,
   `.ok-check`, `.ok-field`, `.ok-badge`, `.ok-alert` and `.ok-state`.
-- **Checked by** `tests/views-model.test.mjs` (every role of `content/roles.json`: no view, built-in, 404 and
+- **Checked by** `tests/views-model.test.mjs` (every role of `deploy/example/roles.json`: no view, built-in, 404 and
   malformed answers give today's menu byte for byte; no view adds or removes a destination; the rows of Inicio; the
   editor's moves; what each write answer means) and `tests/frame-views.test.mjs` (the built scripts on a fake page:
   every write, 409, 401, failures, the double click, the menu after «Usar», where the focus lands after each action, and Inicio mounting only the view's blocks).

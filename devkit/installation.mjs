@@ -2,6 +2,21 @@
 // the proposals ("owner/name", or null when there is none: the kit then only prints the text to send).
 // The file in the repository is an invented company. An installation gives its team a kit with its own file.
 import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// A standalone kit can ship the public roles.json beside installation.json.
+// An explicit installation must never silently pick another company's list.
+export function teamRoles() {
+  const directory = process.env.OIKSYS_INSTALLATION_DIR ?? (process.env.OIKSYS_KIT_INSTALLATION
+    ? dirname(process.env.OIKSYS_KIT_INSTALLATION) : fileURLToPath(new URL("../deploy/example", import.meta.url)));
+  const { roles } = JSON.parse(readFileSync(join(directory, "roles.json"), "utf8"));
+  const ids = roles.map(role => role.id);
+  if (!ids.includes("client") || new Set(ids).size !== ids.length
+      || ids.some(id => typeof id !== "string" || !/^[a-z][a-z0-9_-]{0,40}$/.test(id) || Object.hasOwn(Object.prototype, id)))
+    throw new Error("Invalid installation roles.json");
+  return ids.filter(id => id !== "client");
+}
 
 export function installation(file = process.env.OIKSYS_KIT_INSTALLATION || new URL("installation.json", import.meta.url)) {
   const { origin, proposals } = JSON.parse(readFileSync(file, "utf8"));
