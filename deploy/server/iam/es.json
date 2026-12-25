@@ -1,11 +1,11 @@
 {
   "owner": "Administración",
   "subject": "Activa tu cuenta de {company}",
-  "body": "Para crear tu contraseña y configurar el segundo factor, abre este enlace en una ventana privada. Caduca en 24 horas.",
+  "body": "Abre este enlace para crear tu contraseña. Ten a mano el móvil: cada vez que entres te pedirá un código, que da una aplicación como Contraseñas, en el iPhone, o Google Authenticator. Si en este ordenador ya ha entrado otra persona, abre el enlace en una ventana privada. Caduca en 24 horas.",
   "button": "Activar mi cuenta",
   "signIn": "Entra en {company}",
   "activate": "Activa tu cuenta de {company}",
-  "start": "Vas a crear tu contraseña y a configurar una aplicación de códigos de verificación. Ten a mano el móvil.",
+  "start": "Vas a crear tu contraseña y a unir una aplicación de códigos, como Contraseñas, en el iPhone, o Google Authenticator. Ten a mano el móvil.",
   "password": "Contraseña nueva (12 caracteres como mínimo)",
   "tooShort": "La contraseña debe tener al menos 12 caracteres.",
   "repeat": "Repite la contraseña",
