@@ -44,6 +44,8 @@ Each stage ends in something a person can do. Inside a stage, the pieces can go 
 3. **Roles and sections of the menu belong to the installation,** and a second invented company, a workshop without Plane, starts in every test run next to the agency. It is the check that this stage does not go backwards.
 4. **Clients, not car dealers.** The month plan is made of brands and models, and some texts say «concesionario». What only an agency of that kind uses goes to its installation or to a module.
 5. **A permission is asked for with the client's `cl_…` only,** once no piece sends the identifier of a Plane project.
+6. **A permission to see a client that belongs to no application.** Today a client is seen through Anuncios, the CRM or a Plane project, so in the workshop somebody sees a client by having access to a CRM that is not there.
+7. **An ordered menu for each role,** said by the installation next to its roles.
 
 *Done when* the owner of the workshop does a day of work without meeting anything that belongs to an agency.
 
@@ -51,16 +53,19 @@ Each stage ends in something a person can do. Inside a stage, the pieces can go 
 
 1. **A recipe:** portal, PostgreSQL, accounts (Authentik) and proxy, installed with few commands, with a first administrator, invitations and second factor.
 2. **Trust:** restart, backup restored on another server, new version in and out.
-3. **A fingerprint of each change of the database.** `src/db.mjs` keeps the number and the name of what it applied. If somebody edits an applied file, nobody notices.
-4. **What the licences ask:** the notices inside each image, and a link in the portal to the source code of the version that is running.
-5. **The connector against a real Plane.** 39 of its tests wait for one, and its sign-in has only been tried with doubles.
-6. **Somebody who tries to break it,** before real data goes in: an agent that only attacks an installation of its own, with the list of what must hold in [SECURITY.md](../SECURITY.md).
+3. **Events that survive a restore.** They are ordered by the transaction number of PostgreSQL, which starts again in a new server: after restoring a `pg_dump`, new events come before the place where each reader was, and are never delivered. The backup of the installer copies the whole data folder and passes the check; a `pg_dump` does not replace it.
+4. **A fingerprint of each change of the database.** `src/db.mjs` keeps the number and the name of what it applied. If somebody edits an applied file, nobody notices.
+5. **What the licences ask:** the notices inside each image, and a link in the portal to the source code of the version that is running.
+6. **The connector against a real Plane.** 39 of its tests wait for one, and its sign-in has only been tried with doubles.
+7. **Somebody who tries to break it,** before real data goes in: an agent that only attacks an installation of its own, with the list of what must hold in [SECURITY.md](../SECURITY.md).
 
 *Done when* somebody who has not taken part installs it from the documentation alone, invites a person and restores a backup.
 
 ### 4. The interface
 
-The study, the technical base and a proposal the owner can touch come first. What the owner chooses is built page by page, each one usable when it lands. It has its own pull requests.
+It has [a plan of its own](interface-plan.md), with its [research](interface-research.md) and its [technical base](interface-foundation.md): from 22 entries in the menu to six, one list in Inicio with what waits for each person, and a page for each client where every application puts its part.
+
+A proposal the owner can touch comes first, with invented data. Nothing beyond it is built until the owner says yes, and then it is built page by page, each one usable when it lands.
 
 ### 5. An application, one file
 
@@ -69,6 +74,8 @@ Adding a module means writing its name by hand in many lists: menu, permissions,
 - One format for tools and modules, not two.
 - The company decides which modules are on and which roles see them, not the module.
 - It reaches every list. Reserved names, for instance, are written both in the kit and in the portal, and a rule of the database only admits four application names.
+
+The file also says where the application shows itself: its rows in Inicio, its block in the page of a client, its entry in the menu, and its actions. Otherwise each one would have to be written into the interface.
 
 The command that publishes a tool comes with this stage. Today the kit takes a tool as far as the proposal, and nobody can put it in a portal without copying files by hand.
 
@@ -112,7 +119,37 @@ None is urgent. The first two are good first tasks.
 
 ## What could be added
 
-IDEAS
+**Nothing in this section is decided or built.** The first one was proposed by the owner on 25 December, without approving it yet. The others come from comparing what is here with what other products did, and what happened to them. Each one needs its own yes.
+
+A **piece** is what one agent writes and another reviews: here, between half an hour and three hours.
+
+| Idea | What a person gains | Cost | When |
+|---|---|---|---|
+| **A. Requests between people and their agents** | A person's agent asks the area that knows, instead of its owner carrying the message. The answer stays for whoever needs it next | A demonstration with invented data, 3 pieces. The real thing, 6 to 8: where requests are kept, the page, five actions for agents, and who may see each one | The demonstration, any day after stage 1. The real one, after stages 3 and 5 |
+| **B. Rules for applications made outside** | An application says its licence, where its source is, how it erases the data of a person, and for how many days a deletion can be taken back | 1 piece now. Later it would break applications already made, because contracts only admit additions | With stage 5, before publishing the format |
+| **C. A confirmation the agent cannot give itself** | Before something that cannot be undone, the person sees the exact change in the portal and accepts or refuses | 2 pieces | Before agents work with real data |
+| **D. Backups that prove they can be restored** | Administración says «last copy today, restored and checked on Sunday», and an update does not start if its copy fails | 2 pieces, and storage outside the server, which costs money | After stage 3 |
+| **E. A page that says what is wrong** | «Mail does not go out», with what to do. On the first day it is the installation guide | 1 piece | After stage 3 |
+| **F. My agents** | Each person sees the agents they connected, what each one changed and when, undoes it or disconnects it | 1 or 2 pieces | After stage 3 |
+| **G. Install an application made elsewhere** | An administrator pastes an address, sees who answers for the application, what it reads and whether it passed the checks, and installs it | 4 pieces for those that are only a page. Those with a server, more | After stages 5 and 7 |
+| **H. An application brings its actions for agents** | What an application can do reaches everybody's agents, with the same permissions and without touching the connector | 3 pieces | After G |
+| **I. Outside text gives no orders** | An agent that has read a customer's mail needs the confirmation of C to change or send anything | 1 piece | After C |
+
+**What I would choose:** B, because it is cheap only now; C and D, because without them nobody should put real work here; and the demonstration of A, which shows whether the idea works before touching anything real.
+
+**What supports it**
+
+- **C.** The connector already asks for a confirmation, but the agent can give it: the code says that it «does not prove that the person has seen it» (`mcp/plane_mcp/confirm.py`). In April 2026 an agent [deleted a production database](https://blog.railway.com/p/your-ai-wants-to-nuke-your-database) with a key it found. DigitalOcean [ties each approval to the exact arguments and uses it once](https://docs.digitalocean.com/products/managed-agents/action-gateway/how-to/configure-server-side-approval/), and says that the agent should not approve its own action.
+- **D.** GitLab lost data in 2017 because its copies [had failed in silence and nobody was responsible for testing them](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/). Cloudron [does not update if the copy fails](https://docs.cloudron.io/updates). There is free software for the copies; ours would be the restore test and the line in Administración.
+- **G.** Cloudron installs from [a file with the versions at a public address](https://docs.cloudron.io/packaging/versions). Obsidian reviewed by hand [until it could not keep pace](https://obsidian.md/blog/future-of-plugins/), and now checks every version automatically.
+- **H.** WordPress [does the same](https://developer.wordpress.org/news/2026/02/from-abilities-to-ai-agents-introducing-the-wordpress-mcp-adapter/): only what is marked as public reaches agents.
+- **I.** The British cybersecurity centre says that hidden orders [may never be completely prevented](https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection) inside the model, so the limit has to be outside. A needs it too, because there agents read what other agents wrote.
+
+**What I would not add**
+
+- **A second way to install.** Home Assistant [dropped two](https://www.home-assistant.io/blog/2025/05/22/deprecating-core-and-supervised-installation-methods-and-32-bit-systems/) because they gave more problems, and harder ones. PostHog [did the same](https://posthog.com/blog/sunsetting-helm-support-posthog) with one that 3.5% of its users had.
+- **A shop reviewed by hand,** for what happened to Obsidian.
+- **A chat, a workflow editor or a way to run agents of our own.** Each person brings their agent, and free programs already do the rest.
 
 ## How agents carry it out
 
@@ -144,7 +181,7 @@ So there are operators and judges, but as jobs that end. A permanent judge was d
 Three limits, and the lowest one counts:
 
 1. **Files.** Two authors never write in the same files. Where it cannot be avoided (`src/server.mjs`), each keeps to its part and takes `integration` often. Several agents on one goal, a **fleet**, only when the work splits by folders and something outside the agents says what is right: translating the tests, one agent for each quarter of them, is the clear case here.
-2. **Memory.** MEMORY
+2. **Memory.** An agent takes 0.2 GB and its container almost nothing at rest. What fills the machine is what they run: an open example portal, 0.8 GB, because its database runs inside it; a whole test run, up to 3.5 GB more. On 25 December six runs coincided with nine open portals, the containers reached 22 GB of 26, and the machine stopped answering for three minutes. Since then all containers together may use 17.4 GB, and the other 8 are always for the agents and the system. Whole runs take turns, all their parts included, and each agent has one portal open at most.
 3. **Attention.** Five results open at a time is as much as the coordinator can check by using them.
 
 In practice: **four or five authors and two reviewers**.
