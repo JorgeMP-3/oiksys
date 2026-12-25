@@ -69,7 +69,7 @@ test("an approval that answers 200 can still be a no", async () => {
 test("what decides has no screen, and what draws asks for nothing", async () => {
   const at = (path) => new URL("../" + path, import.meta.url), text = (path) => readFile(at(path), "utf8");
   for (const name of ["home-model", "home-state", "clients-model", "clients-reads", "clients-state", "work-actions"]) assert.doesNotMatch(await text(`public/_frame/v1/${name}.js`), /\bdocument\b|from "react"|innerHTML/, name);
-  for (const name of (await readdir(at("interface"))).filter((one) => one.endsWith(".jsx"))) assert.doesNotMatch(await text("interface/" + name), /\bfetch\(|\/auth\/session|innerHTML = /, name);
+  for (const name of ["home-view.js", "clients-view.js", "work-controls.js"]) assert.doesNotMatch(await text("public/_frame/v1/" + name), /\bfetch\(|\/auth\/session|innerHTML = /, name);
 });
 
 test("the first list comes at once, and does not wait for a source that takes too long", async (t) => {

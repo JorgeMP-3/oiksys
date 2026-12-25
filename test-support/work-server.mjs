@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import PAGES from "../public/_frame/v1/pages.js";
+import { frameLibraries } from "../src/frame-libraries.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
 import { brandLockup } from "../src/render-frame.mjs";
 import { homePage } from "../src/render-layout.mjs";
@@ -35,6 +36,7 @@ export const COMPANIES = {
 };
 
 export async function workServer(name) {
+  const libraries = new Map(await frameLibraries());
   const company = COMPANIES[name], demo = workDemo({ company: name, clients: company.clients });
   const brand = async (file) => (await readFile(at(`public/_frame/v1/brand/${file}`), "utf8")).trim();
   const lockup = brandLockup({ site: company.site, mark: await brand("oiksys-mark-small.svg"), wordmark: await brand("oiksys-wordmark.svg") });
@@ -63,8 +65,8 @@ export async function workServer(name) {
       const answer = demo.answer(req.method, url, body ? JSON.parse(body) : undefined);
       return answer ? json(...answer) : json(404, { error: { code: "not_found" } });
     }
-    const file = normalize(path).replace(/^\/_frame\/v1\/app\//, "/@app/"), place = file.startsWith("/@app/") ? at("interface/dist/" + file.slice(6)) : file.startsWith("/pieces/") ? at("deploy" + file) : at("public" + file);
-    const found = await readFile(place).catch(() => null);
+    const file = normalize(path), place = file.startsWith("/pieces/") ? at("deploy" + file) : at("public" + file);
+    const found = libraries.get(file.replace("/_frame/v1/", "")) ?? await readFile(place).catch(() => null);
     return found ? res.writeHead(200, { "content-type": TYPES[extname(place)] ?? "application/octet-stream", "cache-control": "no-cache", "content-security-policy": CSP }).end(found) : json(404, { error: { code: "not_found" } });
   });
 }

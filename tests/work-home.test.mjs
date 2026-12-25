@@ -2,12 +2,10 @@
 // of docs/interface-plan.md. Each test has a server of its own (test-support/work-server.mjs) with the invented rows.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { buildInterface } from "../src/build-interface.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { workServer } from "../test-support/work-server.mjs";
 
 const PIECE = "pieces:00000000-0000-4000-8000-000000000001", row = (key) => `[data-key="${key}"]`;
-before(() => buildInterface());
 
 for (const { name, wide, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed", concurrency: 4 }, () => {
@@ -92,7 +90,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const box = await choice.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "the list fits in the screen");
       await page.keyboard.press("Escape");
-      await choice.waitFor({ state: "detached" });
+      await choice.waitFor({ state: "hidden" });
       assert.ok(await button.evaluate((node) => node === document.activeElement), "without choosing, the focus is back in the button");
       await page.keyboard.press("Enter");
       await choice.click();

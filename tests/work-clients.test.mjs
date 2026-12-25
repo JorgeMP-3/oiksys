@@ -67,7 +67,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await field.fill("Hermanos Prueba");
       await page.getByRole("button", { name: "Guardar nombre" }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Hermanos Prueba");
-      await page.waitForSelector("[role=dialog]", { state: "detached" });
+      await page.waitForSelector("dialog", { state: "detached" });
       await page.reload();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Hermanos Prueba");
       await page.getByRole("button", { name: "Más acciones" }).click();
@@ -84,7 +84,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
       const field = page.getByLabel("Nombre del cliente");
       await field.fill("Motor Nuevo");
-      await page.waitForFunction(() => !document.querySelector("[role=dialog] [type=submit]").disabled);
+      await page.waitForFunction(() => !document.querySelector("dialog [type=submit]").disabled);
       const own = (await api("/api/admin/client-registry")).body.clients.find((one) => one.name === "Motor Ejemplo");
       assert.equal((await api("/api/admin/client-registry/" + own.id, "PATCH", { version: own.version, name: "Motor de Otro" })).status, 200);
       await page.getByRole("button", { name: "Guardar nombre" }).click();

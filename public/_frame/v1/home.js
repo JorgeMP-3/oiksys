@@ -1,5 +1,5 @@
 // OikSys frame v1 · Inicio: it reads the sources, keeps what the person does (home-state.js) and gives it to whoever
-// draws it (interface/home.jsx, built as app/home.js). Which sources there are, the server says it in the page.
+// draws it (home-view.js). Which sources there are, the server says it in the page.
 import { data, session, csrf, drafts, band, startFrame, PAGES } from "./work-frame.js";
 import { read } from "./dom.js";
 import { createHome } from "./home-state.js";
@@ -7,9 +7,8 @@ import { agentRows, clientRows, laterOf, notificationRows, pieceRows, planeLink,
 import { sender } from "./work-actions.js";
 import { connectHref } from "./plane-link.js";
 import { readAgentNotices } from "../../agent-notices.js";
+import { mountHome } from "./home-view.js";
 
-// The kit takes its time to start, more in a phone: the reads do not wait for it (the page already asks for its files).
-const drawing = import("./app/home.js");
 startFrame();
 const may = (what) => (data.can ?? []).includes(what);
 const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
@@ -41,4 +40,4 @@ home.start();
 // Whether they can connect their account by themselves, only the session knows.
 const NOTES = { choose_role: async () => ({ id: "choose_role", href: PAGES.perfil }), connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
-(await drawing).mountHome(document.querySelector("[data-ok-home]"), { home, data, read, send: sender(csrf), notes: notes.filter(Boolean) });
+mountHome(document.querySelector("[data-ok-home]"), { home, data, read, send: sender(csrf), notes: notes.filter(Boolean) });

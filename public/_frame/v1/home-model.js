@@ -1,6 +1,6 @@
 // OikSys frame v1 · Inicio: what each source answers, turned into rows of one shape. No DOM and no React here
 // (tests/home-model.test.mjs runs it in Node). A row says what it is (`kind`), when it is for, and which actions it
-// admits; what an action does is in work-actions.js, and how a row is drawn, in interface/home.jsx.
+// admits; what an action does is in work-actions.js, and how a row is drawn, in home-view.js.
 //
 // Four kinds of row, because they end in different ways (docs/interface-plan.md, section 3):
 //   work      a task with an owner; «Hecho» ends it for everybody

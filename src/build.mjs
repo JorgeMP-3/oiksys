@@ -33,7 +33,7 @@ import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { localHomePage, localGuestPage, localAdminPage } from "./render-local.mjs";
 import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
-import { buildInterface } from "./build-interface.mjs";
+import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage } from "./render-layout.mjs";
 import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
@@ -69,7 +69,7 @@ export async function loadSvg(name, label = "{company} {MARCA}", brand = "nexo")
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["/_shell/v1/shell.css", "/vistas.css", "/paginas.css", "/styles.css", "/webs.css", "/nexo-theme.css", "/nexo-ui.css", "/app.js", "/nexo-ui.js", "/nexo-pre.js", "/nexus.js", "/art.js", "/art.css", "/shell.js", "/chrome.js", "/welcome.js", "/client.js", "/profile.js", "/profile-model.js", "/incidencias.js", "/incidencias.css", "/movimiento.js", "/movil.js", "/movil.css", "/_frame/v1/pre.js", "/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/work.css", "/_frame/v1/app/kit.css", "/_frame/v1/app/kit.js", "/_frame/v1/app/home.js", "/_frame/v1/app/clients.js", "/_frame/v1/home.js", "/_frame/v1/all.js", "/_frame/v1/entry.css", "/_frame/v1/frame.js", "/_frame/v1/page.js", "/_frame/v1/guides.js", "/_frame/v1/connect.js", "/_frame/v1/report.js", "/_frame/v1/dept.js", "/_frame/v1/pieces.js", "/_frame/v1/webs.js", "/_frame/v1/webs.css", "/_frame/v1/plan.js", "/_frame/v1/clients.js", "/_frame/v1/profile.js", "/_frame/v1/issues.js", "/_frame/v1/entry.js", "/_frame/v1/guest.js", "/_frame/v1/guest.css", "/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png"];
+export const VERSIONED = ["/_shell/v1/shell.css", "/vistas.css", "/paginas.css", "/styles.css", "/webs.css", "/nexo-theme.css", "/nexo-ui.css", "/app.js", "/nexo-ui.js", "/nexo-pre.js", "/nexus.js", "/art.js", "/art.css", "/shell.js", "/chrome.js", "/welcome.js", "/client.js", "/profile.js", "/profile-model.js", "/incidencias.js", "/incidencias.css", "/movimiento.js", "/movil.js", "/movil.css", "/_frame/v1/pre.js", "/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/work.css", "/_frame/v1/home.js", "/_frame/v1/all.js", "/_frame/v1/entry.css", "/_frame/v1/frame.js", "/_frame/v1/page.js", "/_frame/v1/guides.js", "/_frame/v1/connect.js", "/_frame/v1/report.js", "/_frame/v1/dept.js", "/_frame/v1/pieces.js", "/_frame/v1/webs.js", "/_frame/v1/webs.css", "/_frame/v1/plan.js", "/_frame/v1/clients.js", "/_frame/v1/profile.js", "/_frame/v1/issues.js", "/_frame/v1/entry.js", "/_frame/v1/guest.js", "/_frame/v1/guest.css", "/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png"];
 
 const POR_MARCA = new RegExp(`([^\\\\/]+)\\.(${NOMBRES.map(carpeta).join("|")})\\.webp$`);
 
@@ -143,11 +143,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   const architectureSource = contentText(await readFile(join(root, "content/what-lives-where.md"), "utf8"));
   architectureText(architectureSource); // Validate the public text before altering dist.
 
-  const screens = await buildInterface();
   await rm(outDir, { recursive: true, force: true });
   await cp(join(root, "public"), outDir, { recursive: true, filter: source => !/[\\/]art[\\/][^\\/]+\.css$/.test(source) });
-  // The screens drawn with the kit, beside the scripts of the frame that open them.
-  await cp(screens, join(outDir, "_frame/v1/app"), { recursive: true, filter: source => !source.endsWith(".made-of") });
   // The installation's own files (logo, tab icons, recordings) go on top of the product's.
   if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !source.endsWith("-sin-musica.mp4") && !POR_MARCA.test(source) });
   // A poster that shows the visible name has one version per output: <video>.<marca>.webp is published as <video>.webp.
@@ -305,12 +302,16 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   // leaves first, so a release never mixes two versions. The icons are the rail's own set.
   const frameDir = join(outDir, "_frame/v1");
   await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\n`);
+  for (const [name, bytes] of await frameLibraries()) {
+    await mkdir(dirname(join(frameDir, name)), { recursive: true });
+    await writeFile(join(frameDir, name), bytes);
+  }
   // What a module's page needs to put the frame around itself (mount.js), with this output's visible name.
   await writeFile(join(frameDir, "frame.json"), marcar(JSON.stringify(frameManifest({ site, lockup: frameBrand })), marca));
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's
   // default theme travels with it, so a module's page does not flash the other theme.
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${await readFile(join(frameDir, "pre.js"), "utf8")}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css", "app/kit.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.
