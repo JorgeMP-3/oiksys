@@ -129,6 +129,7 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 | `reenviar` | `{"subject", "solicitud"}` | `{"ok": true, "expires_at"?}` |
 | `anular` | `{"solicitud"}`, that of the invitation | `{"ok": true}` |
 | `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
+| `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
 - **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
@@ -136,6 +137,9 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 - Two mails are still possible: if the mail server took the first and the gateway failed before noting it.
 - It has 15 seconds, and must not redirect. 401, 403, 404, 429, 5xx or an answer that is not understood is «try later».
   Any other error is a refusal, and is not repeated.
+- `logout` ends that session of the accounts service, or all those of the person when `sid` is `null`. **The portal does
+  not say that somebody has signed out until the gateway confirms it:** any other answer is 503 `iam_unavailable`, and the
+  person can press again.
 
 ### For the accounts that existed before
 
@@ -143,7 +147,28 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 invitations is not enough. This one also:
 
 - knows an account brought from Plane by its `subject`, though it has no invitation;
-- answers exactly `{"ok": true}`. With anything else, `expires_at` included, the portal takes it as not sent: it asks again,
-  and after five times leaves it `rejected`, though the mail went out;
 - **refuses by itself, with 409,** an account that is not active, was not brought from Plane, has signed in or has a
   confirmed second factor. The portal cannot see that factor.
+
+The portal does not keep the `expires_at` of these.
+
+### The one of the standalone server
+
+The [standalone server](../install.md) brings its own gateway, for its Authentik. Besides the above:
+
+- **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
+  nothing.
+- Its links work once and last 24 hours, and are only in the mail. Every step looks again at whether the link is still the
+  last one, so the earlier one stops working when another goes out.
+- The first owner is linked once, in an empty database. No account is linked by its address.
+- `anular` deletes the name, the address, the password and the second factor, and keeps a disabled account with the
+  `solicitud`, so that a late retry invites nobody.
+
+It takes one more order, `recover`, with `{"subject", "email", "solicitud"}`. The portal never sends it: the server's
+operator does, with `oiksys recover <address>`, for somebody who lost their phone or their password.
+
+- It needs an active person and the address of their invitation, or that of the first owner.
+- It closes their sessions, deletes their password, their second factor and their earlier links, and sends another link.
+  If the mail does not go out, nothing changes.
+- The record of identities keeps `recovery_requested` and `recovery_sent`, with `host` as the author, and neither the link
+  nor the address.

@@ -73,7 +73,5 @@ export function rowOf(key, item, link, labels) {
   };
 }
 
-/** Why a section could not be read: "ended" (no session), "denied" or "down". */
-export function sectionFailure(error) {
-  return error?.status === 401 ? "ended" : error?.status === 403 ? "denied" : "down";
-}
+/** Why a section could not be read: "denied" or "down". */
+export const sectionFailure = (error) => (error?.status === 403 ? "denied" : "down");

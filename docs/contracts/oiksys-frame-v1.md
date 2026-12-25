@@ -1,10 +1,10 @@
 # The frame: `oiksys-frame.v1`
 
-The look and the menu of OikSys, as the portal publishes them under `/_frame/v1/`. A module or a tool links these files and does not copy them, so a change of the look reaches it on the next load, without building it again.
+The look and the menu of OikSys, as the portal publishes them under `/_frame/v1/`. A module links these files and does not copy them, so a change of the look reaches it on the next load, without building it again. A tool gets the same look through the shell.
 
 This is the promise to modules, tools and whoever installs OikSys. How each page of the portal is made inside is not promised: it is in the code and its tests.
 
-[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
+[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
 
 ## What a page links
 
@@ -18,6 +18,7 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 | `/_frame/v1/mount.js` | A module script that puts the menu and the top bar around the content of the page |
 | `/_frame/v1/frame.json` | What `mount.js` reads. Without a session it answers 401 |
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), with their version in the file name |
+| `/_frame/v1/session.js` | A module, only if the page makes requests with the session of the person: [`ask`](#the-end-of-the-session) |
 
 The other files of the folder belong to the pages of the portal: do not link them.
 
@@ -52,11 +53,11 @@ A module serves its own page and asks for the frame:
 
   | What fails | What the page gets |
   |---|---|
-  | `frame.json` cannot be read | No menu. The host gets `data-ok-frame-error` and a link to `/` |
-  | The session has ended (401) | The frame, with a notice above the content and a link to sign in again |
-  | The session cannot be read (503, no answer) | The frame, with a notice above the content and a link to try again on the same page |
+  | `frame.json` cannot be read, also for lack of a session (401) | No menu. The host gets `data-ok-frame-error` and a link to `/` |
+  | `frame.json` came, and the session has ended when the page asks for it (401) | The frame without a menu, a notice above the content and a link to sign in again, which comes back here |
+  | The session cannot be read when the page opens (503, no answer) | The frame, with a notice above the content and a link to try again on the same page |
 
-  Only the first one sets `data-ok-frame-error`.
+  Only the first one sets `data-ok-frame-error`. A session that ends later, with the page open, is [another matter](#the-end-of-the-session): the content goes.
 - **A guest** has no menu: the page takes them to `/`, which is theirs.
 - **If `mount.js` does not even arrive,** `frame-link.js` shows the hidden link. Each module serves its own copy of that file, the same in all: [`modulos/equipo/web/frame-link.js`](../../modulos/equipo/web/frame-link.js).
 - **The styles of a module** read the tokens and use the components. They do not define `--ok-*` nor write a colour by hand.
@@ -68,13 +69,33 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 - **What changes.** The menu and the top bar go beside the content. The variables `--ox-*` of the shell take the values of the frame, in the theme and mode of the person, from the first paint: grounds, lines, text, the main action, states, focus, shadows, corners and type.
 - The older names of `/styles.css` and `/nexo-ui.css` take them too, and so do the grid, the axes and the single line of a chart. `.btn` and `.btn-outline` inside `.ox-main` become the button of the frame, with its height and padding. `data-theme` on `<html>` follows the mode, also when it changes.
 - **What does not.** The content of the page and its scripts, the rest of the sizes and spacing, the colours of the series of a chart (`--ox-chart-1` to `-5`) and any colour written by hand.
-- **All or nothing.** If the menu cannot be put, nothing of it stays: the page goes on alone, with `data-shell-error` on its host and a link to `/`. A session that ended or cannot be read, and a guest, are as in [a page of a module](#a-page-of-a-module).
+- **All or nothing.** If the menu cannot be put, nothing of it stays: the page goes on alone, with `data-shell-error` on its host and a link to `/`. A session that is not there or cannot be read, and a guest, are as in [a page of a module](#a-page-of-a-module).
 - **With the search on,** the top bar also shows on wide screens, and the content starts 3.5 rem lower.
 - **Inside the box of a tool** there is no storage and no menu, so the portal gives the look in the name of the browser frame, exactly `ok:frame=next;theme=<theme>;mode=light|dark` ([`oiksys-caja.v1`](oiksys-caja-v1.md)). With any other name the tool keeps the values of the shell. The name is read once: a theme or a mode changed with the tool open reaches it on the next load.
 
 ### The stand-in pages
 
 «No disponible» and «Sin acceso» are pages of [`oiksys-shell.v1`](oiksys-shell-v1.md), which says their addresses and status codes. Both keep the menu for the team; a guest gets «Sin acceso» without it. «Sin acceso» names who can give the permission when [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md) answers with names, and keeps a sentence without names otherwise.
+
+## The end of the session
+
+One rule for every page with the frame, by `mount.js` or by the bridge, once the page knows who the person is.
+
+- **What ends it.** A 401 of the portal to any request made with `ask`, as all those of the frame are. After a 401 of a module, `GET /auth/session` is asked, and only its 401 ends the session. Any other status, or no answer, never ends it: it is the failure of whoever asked.
+- **What stays on screen.** The mark, «Tu sesión ha terminado» and «Entrar de nuevo», with the focus. The menu, the name of the person, the search, an open dialog and **the content of the module** are taken out of the document.
+- **What was on its way** gives no answer and no failure, and `ask` sends nothing else.
+- **The way back** is the same address. Its query and fragment wait in this tab, in `ok:place` of `sessionStorage`, and `pre.js` puts them back once. Without storage, the page opens without them.
+
+A module takes part with the requests it makes itself:
+
+```js
+import { ask } from "/_frame/v1/session.js";
+const response = await ask("/api/<module>/…");   // the arguments and the answer of fetch
+```
+
+- By default, `credentials` is `same-origin` and `cache` is `no-store`.
+- After the end, the promise never settles: do not wait for it to clean up. `document` receives `oiksys:session-ended` just before the page is cleared, for whoever keeps something personal elsewhere.
+- A module that uses `fetch` treats its own 401. The frame finds out by its own requests.
 
 ## Themes and modes
 

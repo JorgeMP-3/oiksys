@@ -172,6 +172,8 @@ async function openEstudio(t, dist, { approvals, post = () => [500, {}], lists =
     dialogs: () => all("dialog"),
     content: (key) => page.host.querySelector(`[data-ok-block="${key}"] [data-ok-block-content]`),
     alerts: () => all("[data-ok-dept-error]"),
+    // What the frame says of the whole page: here, that the session ended.
+    notices: () => page.html.querySelector("#ok-main").children.filter((node) => node.getAttribute?.("role") === "alert"),
     hold() { let release; const promise = new Promise((resolve) => { release = resolve; }); held = { promise }; return (status, body) => release([status, body]); },
     async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `no ha llegado: ${what}`); },
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
@@ -278,23 +280,24 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     const [button] = page.approveButtons(), [dialog] = page.dialogs(), [, confirm] = dialog.querySelectorAll("button"), held = page.choices();
     await page.choose(1);
     await button.fire("click");
-    await confirm.fire("click");
-    await page.until(() => page.alerts().length > 0, "el aviso de sesión terminada");
+    // Nothing is waited for: a request the end of the session cuts never answers.
+    confirm.fire("click");
+    await page.until(() => page.notices().length > 0, "el aviso de sesión terminada");
     await page.settle();
-    assert.equal(page.alerts().length, 1);
-    assert.match(page.alerts()[0].textContent, /Tu sesión ha terminado\./);
-    assert.equal(page.alerts()[0].querySelector("a").getAttribute("href"), "/next/estudio/");
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual([page.content(key).children, page.count(key)], [[], ""], `la columna ${key} sigue pintada`);
+    assert.equal(page.notices().length, 1);
+    assert.match(page.notices()[0].textContent, /Tu sesión ha terminado\./);
+    assert.equal(page.notices()[0].querySelector("a").getAttribute("href"), "/next/estudio/");
+    assert.equal(page.html.querySelectorAll("[data-ok-block]").length, 0, "the columns are gone from the page");
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
     // What was on screen is gone from the page, and pressing it again (a click already on its way) sends nothing.
     assert.deepEqual([button.isConnected, dialog.isConnected, held.some((input) => input.isConnected)], [false, false, false]);
     for (const input of held) { input.checked = true; await input.fire("change"); }
     dialog.open = true;
-    await button.fire("click");
-    await confirm.fire("click");
+    button.fire("click");
+    confirm.fire("click");
     await page.settle();
     assert.equal(page.posts().length, 1);
-    assert.equal(page.alerts().length, 1);
+    assert.equal(page.notices().length, 1);
   });
 
   await t.test("una lectura que llega tarde, después del 401, no vuelve a pintar las casillas", async (t) => {
@@ -312,12 +315,12 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.equal(page.reads[1], "?cursor_to_review=c2");
     // The 401 arrives first; then the late read answers with formats.
     write.answer(401, { error: { code: "invalid_token" } });
-    await page.until(() => page.alerts().length > 0, "el aviso de sesión terminada");
+    await page.until(() => page.notices().length > 0, "el aviso de sesión terminada");
     late(200, studio());
     await page.settle();
-    assert.equal(page.alerts().length, 1);
+    assert.equal(page.notices().length, 1);
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual(page.content(key).children, [], `la columna ${key} se ha vuelto a pintar`);
+    assert.equal(page.html.querySelectorAll("[data-ok-block]").length, 0, "the columns are not back");
     assert.equal(page.posts().length, 1);
   });
 

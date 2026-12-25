@@ -162,7 +162,7 @@ test("Webs real: permisos owner, aviso configurable, tokens y limpieza tras 401"
   const secret=ui.locator("[data-webs-secret]");await secret.waitFor();const handle=await secret.elementHandle();
   f.identities.delete(access_token);await ui.getByRole("button",{name:"Ya la he guardado",exact:true}).click();
   // The session that ended: the page says it, with the way back in, and no key stays behind.
-  await ui.getByRole("alert").filter({hasText:"Tu sesión"}).waitFor();assert.equal(await handle.evaluate(input=>input.value),"");assert.equal(await ui.locator("iframe, input, textarea").count(),0);
+  await page.locator("#ok-main").getByRole("alert").filter({hasText:"Tu sesión"}).waitFor();assert.equal(await handle.evaluate(input=>input.value),"");assert.equal(await page.locator("#ok-main").locator("iframe, input, textarea").count(),0);
   assert.deepEqual(errors,[]);
   const member=await f.pageFor(MEMBER,15);const read=member.page.locator("[data-ok-webs]");
   await read.getByRole("button",{name:"Ver versiones",exact:true}).waitFor();

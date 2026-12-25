@@ -88,7 +88,7 @@ async function abrir(t, permitidos) {
         return route.fulfill({ json: { schema: "oiksys-ads.totals.v1", gasto: 12.5 } });
       }
       if (url.pathname.startsWith("/api/sections/")) return route.fulfill({ json: { items: [], today: { items: [], total: 0 }, total: 0, next_cursor: {} } });
-      if (url.pathname.startsWith("/api/issues/") || url.pathname.startsWith("/api/inicio/")) return route.fulfill({ status: 401, json: {} });
+      if (url.pathname.startsWith("/api/issues/") || url.pathname.startsWith("/api/inicio/")) return route.fulfill({ status: 404, json: {} });
       delete headers[":authority"];
       // With the request intercepted, Playwright does not give the Sec-Fetch-* that Chromium does send: the harness
       // puts them the same as the browser (navigation of a child frame → iframe and its site; of the tab → document,

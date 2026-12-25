@@ -9,7 +9,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { bff, ANA } from "../test-support/herramientas.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import { issuesPage } from "../src/render-frame-issues.mjs";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -19,7 +19,7 @@ const PLANE = "empresa-ejemplo/plane", PORTAL = "empresa-ejemplo/portal";
 const TEXTS = { down: "No responde.", failed: "No se pudo." };
 
 test("el modelo: fallos, frases, filtro, paginador, pie del cuerpo y Markdown como bloques", () => {
-  assert.deepEqual([401, 403, 0, undefined, 500, 503, 400, 409, 422].map(failure), ["ended", "denied", "down", "down", "down", "down", "failed", "failed", "failed"]);
+  assert.deepEqual([401, 403, 0, undefined, 500, 503, 400, 409, 422].map(failure), ["down", "denied", "down", "down", "down", "down", "failed", "failed", "failed"]);
   // Only a sentence of the module is shown; a code or nothing gets the page's own text.
   assert.equal(said(422, { error: "El título es obligatorio." }, TEXTS), "El título es obligatorio.");
   assert.deepEqual([said(503, { error: "unavailable" }, TEXTS), said(0, {}, TEXTS), said(400, { error: "bad_request" }, TEXTS), said(400, { error: { code: "x y" } }, TEXTS), said(502, null, TEXTS)],
@@ -200,14 +200,14 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.deepEqual([sent.length, new Set(sent.map((one) => one.requestId)).size, sent.at(-1).title], [4, 1, "No se pierde"]);
   });
 
+  // The module's 401 is its own or the portal's: the page asks which (session.js) before it says that the session ended.
   await t.test("la sesión termina al enviar: se dice, no queda nada que usar y nada se vuelve a pedir", async () => {
     const page = await opened();
     const form = page.tags("FORM")[0];
     page.write("Algo", "");
+    page.signedOut = true;
     await page.answer("create", 401, {});
-    assert.equal(page.text(), `${ES.frame.noSession} | ${ES.frame.again}`);
-    assert.deepEqual(page.tags("A").map((node) => node.getAttribute("href")), [location.pathname]);
-    assert.deepEqual([page.tags("FORM").length, page.tags("BUTTON").length], [0, 0]);
+    assert.deepEqual(page.ended(), signIn());
     const asked = page.asked.length;
     form.fire("submit");
     page.tick();
@@ -215,9 +215,9 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.equal(page.asked.length, asked);
   });
 
-  await t.test("la lectura: 401 es la sesión terminada, 403 dice por qué, sin respuesta se puede reintentar; el refresco no repite la lista si nada cambió", async () => {
-    const ended = await opened({ me: [401, {}] });
-    assert.equal(ended.text(), `${ES.frame.noSession} | ${ES.frame.again}`);
+  await t.test("la lectura: un 401 solo del módulo no termina la sesión, 403 dice por qué, sin respuesta se puede reintentar; el refresco no repite la lista si nada cambió", async () => {
+    const alone = await opened({ me: [401, {}] });
+    assert.deepEqual([alone.ended(), alone.text()], [null, `${T.down[0]} | ${T.down[1]} | ${ES.frame.retry}`]);
     // Without names (an older BFF answers 404), the module's own sentence stays.
     const denied = await opened({ me: [403, { error: "Tu cuenta no tiene acceso. Pídelo." }] });
     await denied.answer("/api/bff/v1/administrators", 404, { error: { code: "not_found" } });

@@ -10,7 +10,7 @@ This repository holds three pieces:
 | **Connector** | The door for AI agents. It speaks MCP (Model Context Protocol), the common language agents such as Claude or ChatGPT use to operate other programs | [`mcp/`](mcp/README.md) |
 | **Kit** | What a person and their agent use to build a tool that lives inside the portal, tried against a simulated OikSys | [`devkit/`](devkit/README.md) |
 
-**Status: in development, before its first version.** The portal starts with an invented company, so you can open it and try it without an account, a server or real data. It cannot run a real company yet: the pieces that install it, sign people in and hold the data of most screens are not here. [What is not here](docs/not-included.md) and [what comes next](docs/next-steps.md) say which.
+**Status: in development, before its first version.** [Install on a Linux server](docs/install.md) for a private portal with HTTPS, PostgreSQL and real accounts. The example below opens without an account or persistent data. [What is not here](docs/not-included.md) and [what comes next](docs/next-steps.md) list the missing applications and data sources.
 
 ## Start it
 
@@ -67,6 +67,8 @@ ssh -L 4393:127.0.0.1:4393 <user>@<computer>
 ```
 
 ## Test it
+
+Run `python3 deploy/server/test/site.py` for the installer checks after installing the Node.js dependencies. The [full installation rehearsal](docs/install.md#rehearse-without-public-dns-or-outgoing-mail) runs separately on a disposable Docker host. It binds ports 80 and 443 and starts Authentik. Only on that fresh lab, run `sudo node deploy/server/test/accounts.mjs --recovery` to exercise sign-in, permissions, account recovery and release changes in Chromium. It stops services and moves the installation during restore.
 
 One command runs every test of the three pieces:
 

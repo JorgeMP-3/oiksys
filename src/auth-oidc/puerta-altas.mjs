@@ -12,7 +12,7 @@ export class PuertaAltas {
     this.token = token; this.origin = origin; this.fetch = fetchImpl;
   }
   async orden(orden, data) {
-    if (!["invitar", "reenviar", "anular", "grupo-mfa"].includes(orden)) throw new Error("Orden inválida");
+    if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover"].includes(orden)) throw new Error("Orden inválida");
     let response;
     try {
       response = await this.fetch(this.origin + "/" + orden, { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),

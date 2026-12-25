@@ -55,7 +55,7 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
   // On reading, a 5xx or the network down means that Webs does not answer; on writing it is not known whether it was
   // applied.
   function fail(error, ticket, reading = false) {
-    if (!current(ticket) || error.message === "authentication_required") return;
+    if (!current(ticket)) return;
     if (reading && !(error.status < 500)) { message("Webs no está disponible ahora. El resto de {marca} sigue funcionando; suele volver en unos minutos.", true); host.querySelector("[data-webs-status]")?.append(" ", button("Reintentar", refresh)); return; }
     const known = { slug_exists: "Ese identificador ya pertenece a otra web. Elige otro.", version_exists: "La etiqueta ya existe. Elige otra: las versiones publicadas no se sobrescriben.", ingest_busy: "Ya se está publicando una versión. Espera y vuelve a intentarlo." };
     message(known[error.code] ?? (error.status === 403 ? "No tienes permiso para esta acción. Actualiza para comprobar tus accesos." : error.status === 404 ? "Esta web o versión no está disponible." : error.status === 413 ? "El archivo supera el límite permitido." : error.status === 409 ? "La etiqueta o el estado ya han cambiado. Actualiza antes de continuar." : error.status === 400 || error.status === 415 ? "Revisa los datos y el formato del archivo. La operación no se ha confirmado." : "No se ha podido confirmar la operación. Actualiza el estado antes de repetirla."), true);
@@ -108,7 +108,7 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
         card.append(button("Ver versiones", () => versions(web.slug))); grid.append(card);
       }
       host.append(grid);
-      if (caps.can_admin) request("/api/webs/admin").then(value => { if (current(ticket)) storage(value.storage); }).catch(error => { if (current(ticket) && error.message !== "authentication_required") message("No se pudo consultar el espacio ocupado. Compruébalo en Administrar Webs."); });
+      if (caps.can_admin) request("/api/webs/admin").then(value => { if (current(ticket)) storage(value.storage); }).catch(error => { if (current(ticket)) message("No se pudo consultar el espacio ocupado. Compruébalo en Administrar Webs."); });
     }, { title: "Tus webs", again: list });
   }
   function add() {

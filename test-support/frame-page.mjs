@@ -6,6 +6,7 @@
 // and not recorded either (`titles`: the list, or a promise of it for a test about a late one).
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
+import ES from "../public/_frame/v1/es.js";
 
 // The scripts of a build, and nothing else, where a page can import them: the frame's and the ones they
 // import from the root (../../*.js).
@@ -18,7 +19,7 @@ export const all = (node, is) => [...(is(node) ? [node] : []), ...node.children.
 // `matrix`: the role matrix /roles.json answers with, for a test about what a role sees in the menu.
 // `views`: what GET /api/views/v1/active answers ([status, body]); by default 404, as with Views off.
 export function fakePage({ rolesDown = false, session = null, matrix = null, views = [404, { error: { code: "not_found" } }], titles = { plane: { title: "Encuentra tu proyecto", video: true } } } = {}) {
-  const page = { asked: [], went: [], ended: 0, window: {}, active: null, parts: new Map(), before: [], after: [] };
+  const page = { asked: [], went: [], signedOut: false, window: {}, active: null, parts: new Map(), before: [], after: [] };
   const asNode = (kid) => (typeof kid === "string" ? Object.assign(node("#text"), { text: kid }) : kid);
   const node = (tag = "div") => {
     const attrs = new Map(), listeners = new Map(), classes = new Set();
@@ -85,7 +86,9 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   page.outside = Object.assign(node("a"), { key: "outside" });
   page.field = Object.assign(node("textarea"), { key: "field" });
   page.when = { search: [Object.assign(node("li"), { hidden: true })], views: [Object.assign(node("li"), { hidden: true })] };
-  const own = globalThis.document = { documentElement: html, body, querySelectorAll: (selector) => page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? [], addEventListener() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
+  // Several at once: the ones marked data-ok-if, or the parts of the page some script has already asked for.
+  const several = (selector) => page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? selector.split(", ").flatMap((one) => page.parts.get(one) ?? []);
+  const own = globalThis.document = { documentElement: html, body, querySelectorAll: several, addEventListener() {}, dispatchEvent() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
     querySelector: (selector) => part(null, selector), get activeElement() { return page.active ?? body; } };
   globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   globalThis.addEventListener = (type, fn) => { page.window[type] = fn; };
@@ -94,6 +97,8 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   globalThis.fetch = (url, options = {}) => {
     const path = String(url);
     // A page that starts the frame by itself (page.js, frame.js) reads the session: `session` is what it gets.
+    // With `page.signedOut`, that session has ended since.
+    if (path === "/auth/session" && page.signedOut) return Promise.resolve({ ok: false, status: 401, json: async () => ({ error: { code: "authentication_required" } }) });
     if (path === "/auth/session" && session) return Promise.resolve({ ok: true, status: 200, json: async () => session });
     if (path === "/api/views/v1/active") return Promise.resolve({ ok: views[0] === 200, status: views[0], json: async () => views[1] });
     if (path === "/guias/titles.json") return Promise.resolve(titles).then((list) => ({ ok: true, status: 200, json: async () => list }));
@@ -118,9 +123,17 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
     page.window.keydown(event);
     return event;
   };
+  // What a page shows when the session has ended (shell.js), or null while it goes on: the text of the notice, where its
+  // link goes, and whether anything of the person is left in the frame.
+  page.ended = () => {
+    const notice = page.parts.get("#ok-main")?.children.find((node) => node.getAttribute("role") === "alert"), link = notice?.children.find((node) => node.tagName === "A");
+    return link ? { text: notice.children[0].textContent, back: link.getAttribute("href"), menu: page.parts.get("[data-ok-menu]")?.children.length ?? 0, name: page.parts.get("[data-ok-name]")?.textContent ?? "" } : null;
+  };
   page.options = () => page.list.children.flatMap((group) => group.children.filter((child) => child.getAttribute("role") === "option"));
   page.type = (text) => { page.input.value = text; page.input.fire("input"); };
   return page;
 }
+// What `page.ended()` answers once the session has ended and nothing of the person is left.
+export const signIn = (back = "/next/") => ({ text: ES.frame.noSession, back, menu: 0, name: "" });
 export const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); };
 

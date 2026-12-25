@@ -37,6 +37,9 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 - Everything comes from the same origin, without inline styles or scripts.
 - If the menu cannot be loaded, the module goes on: `shell.js` marks the host with `data-shell-error` and leaves a link
   to Inicio. If `shell.js` itself does not load, nothing of this runs, and the way back has to be the module's.
+- If the person's session ends while the page is open and the menu notices, what the module had drawn is taken out of the
+  page and the way to sign in again takes its place ([`oiksys-frame.v1`](oiksys-frame-v1.md), «The end of the session»).
+  A 401 of the module's own does not do that.
 - A module with CSS layers of its own may load the three sheets with `@import … layer()`, **the three in the same layer
   and in this order**, and keeps its own CSS inside its container.
 
