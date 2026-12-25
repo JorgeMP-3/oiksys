@@ -105,11 +105,10 @@ test("the menu goes by areas: Inicio and Plan above, and each area with its appl
   const later = { ...matrix, sections: matrix.sections.map((s) => (s.id === "accounts" ? { ...s, status: "ready" } : s)) };
   assert.deepEqual(menuFor({ matrix: later, user: { role: "admin" }, labels }).top.map((item) => item.id), ["home", "plan", "accounts"]);
   assert.deepEqual(menuFor({ matrix: later, user: { role: "admin" }, labels, pages: PAGES }).top.map((item) => item.id), ["home", "tray", "plan", "clients", "accounts"]);
-  // Whoever sees nothing of an area does not see its title or the link to Plane (the whole team sees Webs, a guest does
-  // not).
+  // An omitted Webs grant cannot expose an otherwise empty area or its Plane link.
   const none = { ...matrix, roles: [{ id: "solo", access: { home: "full", plan: "full" } }] };
   const plane = "https://plane.ejemplo.invalid/demo/";
-  assert.deepEqual(menuFor({ matrix: none, user: { role: "solo" }, labels, plane }).areas.map((area) => [area.id, area.items.map((item) => item.id)]), [["studio", ["webs", "plane"]]]);
+  assert.deepEqual(menuFor({ matrix: none, user: { role: "solo" }, labels, plane }).areas.map((area) => [area.id, area.items.map((item) => item.id)]), []);
   assert.deepEqual(menuFor({ matrix: none, user: { role: "solo", is_guest: true }, labels, plane }).areas, []);
 });
 

@@ -1,6 +1,7 @@
 {
   "version": 1,
   "note": "Esta matriz organiza la vista. Los datos conservan siempre los permisos nativos de Plane.",
+  "menuLabels": {"Planificador":"Plan","Estudio":"Piezas","Paid Media":"Resumen"},
   "areas": [
     {"id":"studio","label":"Estudio","entries":["studio","webs"]},
     {"id":"paid","label":"Paid Media","entries":["paid","ads","boards","results","crm"]}

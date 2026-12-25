@@ -180,15 +180,12 @@ guests): the frame hides its link back to today's shell on that signal, since th
 - **No new session, cookie, token or header.** The pages use what the BFF already serves: `/auth/metodos` and the
   sign-in routes on the entry page; `/auth/session`, `/roles.json`, `/api/herramientas/v1`, `/auth/logout` and, for a
   person without a role, `/api/bff/v1/my-permissions` in the frame.
-- **The menu is decided exactly as in v1.** `menu-model.js` applies the rule of `public/chrome.js` to the same
-  sections (`src/rail.mjs`) and the same role matrix; `tests/frame-entry.test.mjs` compares both for every role.
-  What changes is the grouping and some names: the menu is ordered by work area (`TOP` and `AREAS` in
-  `menu-model.js`): Inicio and Plan at the top, then Clientes (the frame's own entry: see «Clientes»), then each area (Estudio, Paid Media) with its applications
-  under its title, then the team's tools and help (folded), with administration and the person at the foot. An
-  area with nothing the person may see is not shown; a section that is in no area goes to the top, so nothing the
-  v1 rail shows is missing. Estudio also links to the installation's Plane, in a new tab. The entry IDs are those
-  of the role matrix; only the visible names of three change (`T.frame.entries`). The rail carries nothing personal
-  but the person, whose name opens Mi perfil; signing out is there. The server still decides access on every request; the menu only hides what would answer 403.
+- **The installation decides the menu.** The frame reads its role matrix and the optional `areas` and
+  `menuLabels` described in [the access contract](oiksys-access-v1.md#installation-matrix). An area with no visible
+  entries disappears. Ungrouped sections go above the areas, except for administration at the foot. The external
+  Plane link belongs in the area that contains `studio`, or the first area otherwise. With a flat menu it goes at
+  the top. The interface and first-day guides use those same names and groups. Signing out is in Mi perfil.
+  The server decides access on every request.
   One exception to v1: a team member **without a role** also gets Anuncios, CRM and Tableros when their own grants
   let them read that app (`leer` with `all: true` or with some client in `GET /api/bff/v1/my-permissions`,
   `readableApps` of `menu-model.js`). Only that person asks, with a 4 s limit; a failure, a late or a malformed answer
@@ -326,7 +323,8 @@ guests): the frame hides its link back to today's shell on that signal, since th
   `proposed_role` and/or `proposed_department`, with the same allowed values and nulls as PUT. It atomically
   changes only the supplied fields, creating a default profile if needed, and returns `{ profile }` like PUT.
   Guests receive 400; session, Origin and CSRF rules are the same as PUT. Unknown keys and invalid values
-  receive 400. PATCH does not protect against a later PUT with stale data: PUT still replaces the entire
+  receive 400. A stored proposal whose role or department was removed reads as null for that field. PATCH preserves
+  the other choices when replacing it. PATCH does not protect against a later PUT with stale data: PUT still replaces the entire
   document. Older BFF images return 405 `{ "error": "method_not_allowed" }` for PATCH after authentication
   and CSRF checks; the frame can fall back to GET+PUT on that response, with the same last-writer limitation.
 - **Lo que puedes ver y hacer** comes after Tu rol and writes nothing. `profile.js` reads the person's own grants

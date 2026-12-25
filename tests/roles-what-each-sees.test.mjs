@@ -40,10 +40,8 @@ const MENU = {
   agile: { top: ["home", "tray", "clients"], studio: ["webs", "plane"], paid: ["results", "crm"], foot: [] },
   administration: { top: ["home", "tray", "clients"], studio: ["webs", "plane"], paid: ["crm"], foot: ["administration"] },
   client: { top: [], studio: [], paid: ["results"], foot: [] },
-  // The role «client» given to a person of the team (RoleStore.confirm allows it): the role and being a guest are two
-  // things. The row gives Resultados; being of the team adds what every team member has (Clientes, Webs, Plane).
-  // Administración refuses to assign it (test below); a row written before that still behaves like this.
-  [CLIENT_TEAM]: { top: ["clients"], studio: ["webs", "plane"], paid: ["results"], foot: [] },
+  // A stale client assignment on a team member cannot grant a section closed by the matrix.
+  [CLIENT_TEAM]: { top: ["clients"], studio: [], paid: ["results"], foot: [] },
   [NONE]: { top: ["home", "tray", "clients"], studio: ["studio", "webs", "plane"], paid: ["paid", "results"], foot: [] },
 };
 // Who administers by default (ajustes: administran.roles). Gerencia / CEO and Administración are in it: flagged in the
@@ -81,10 +79,8 @@ test("nadie ve en el menú una sección que su rol tiene en «none», y «Sin ac
     const menu = shown(menuOf(role.id));
     for (const section of matrix.sections) {
       if (section.status === "soon") { assert.ok(!menu.has(section.id), `${role.id} · ${section.id}: en preparación`); continue; }
-      // Webs is for the whole team, whatever the role says; anything else follows the role's level.
-      if (section.id === "webs") assert.equal(menu.has("webs"), role.id !== "client", `${role.id} · webs`);
       // Administración is for who administers, whatever level the row gives («partial» for Cuentas and Agile Coach).
-      else if (section.id === "administration") assert.equal(menu.has("administration"), ADMINISTER.includes(role.id), `${role.id} · administration`);
+      if (section.id === "administration") assert.equal(menu.has("administration"), ADMINISTER.includes(role.id), `${role.id} · administration`);
       else assert.equal(menu.has(section.id), ["full", "partial"].includes(role.access[section.id]), `${role.id} · ${section.id} (${role.access[section.id]})`);
     }
   }

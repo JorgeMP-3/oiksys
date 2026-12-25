@@ -44,9 +44,7 @@ export async function forgetPerson(tx, ids) {
 export function entryVisible(matrix, person, levels, id) {
   const section = matrix.sections.find(s => s.id === id);
   if (!section || section.status === "soon" || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
-  // Inicio is the page of the frame itself and Webs asks its own API: both are there for everyone in the team.
-  if (id === "home" || id === "webs") return true;
-  if (!person.role) return ["results", "studio", "paid"].includes(id);
+  if (!person.role) return ["home", "results", "studio", "paid", "webs"].includes(id);
   return ["full", "partial"].includes(levels?.[id]);
 }
 

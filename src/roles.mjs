@@ -45,8 +45,8 @@ export class RoleStore {
   }
   // levels: the access of the role given by the database (src/acceso.mjs); without it, the installation matrix.
   canSee(identity, section, levels = null) {
-    if (!this.matrix.sections.some(item => item.id === section)) return false;
-    if (!identity.role) return ["home", "results", "studio", "paid"].includes(section);
+    if (!this.matrix.sections.some(item => item.id === section && item.status !== "soon")) return false;
+    if (!identity.role) return ["home", "results", "studio", "paid", "webs"].includes(section) && !identity.is_guest;
     return ["full", "partial"].includes((levels ?? this.matrix.roles.find(role => role.id === identity.role)?.access)?.[section]);
   }
   async list(actor) {

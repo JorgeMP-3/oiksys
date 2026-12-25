@@ -30,7 +30,8 @@ function checkSession(value, isGuest, search = !isGuest) {
 }
 
 function checkMatrix(body) {
-  keys(body, ['version', 'note', 'sections', 'departments', 'roles', 'administrators', 'departmentLabels', 'areas']);
+  keys(body, ['version', 'note', 'sections', 'departments', 'roles', 'administrators', 'departmentLabels', 'areas', 'menuLabels']);
+  assert.deepEqual(body.menuLabels, { Planificador: 'Plan', Estudio: 'Piezas', 'Paid Media': 'Resumen' });
   assert.deepEqual(body.administrators, ['admin', 'management', 'administration']);
   assert.deepEqual(body.departmentLabels, { agile: 'Agile', management: 'Gerencia' });
   assert.deepEqual(body.areas, [
