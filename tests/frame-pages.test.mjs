@@ -15,7 +15,7 @@ import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 
 test("the table has exactly the pages of pages.js, each with one canonical address", () => {
   // The frame's own pages (Clientes) have no other address: they are in pages.js and never in the table.
-  assert.deepEqual(FRAME_OWN, ["clients", "tools", "tray", "all"]);
+  assert.deepEqual(FRAME_OWN, ["clients", "tools", "tray", "all", "company"]);
   assert.ok(Object.isFrozen(FRAME_OWN) && FRAME_OWN.every((key) => Object.hasOwn(PAGES, key) && !Object.hasOwn(CANONICAL, key)));
   assert.deepEqual([...Object.keys(CANONICAL), ...FRAME_OWN].sort(), Object.keys(PAGES).sort());
   for (const [key, address] of Object.entries(CANONICAL)) {

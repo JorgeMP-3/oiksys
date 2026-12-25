@@ -30,10 +30,10 @@ export default {
     menu: "Su menú", phone: "En la barra del móvil y en el ordenador", computer: "Solo en el ordenador", all: "Fuera del menú: lo abre desde Todo", closed: "Sin permiso: no lo puede abrir", permission: "Los permisos se dan en Administración.",
     up: (name) => `Subir ${name}`, down: (name) => `Bajar ${name}`, take: "Quitar", put: "Poner", same: "Cambiar el nombre no cambia lo que puede hacer.", first: "Siempre es lo primero" },
 
-  applications: { on: "Encendida", off: "Apagada", used: (names) => (names.length ? `La usan ${first(names)}` : "Hoy no la usa nadie"), turn: (name) => `${name}, encendida`,
-    loses: (names) => (names.length === 1 ? `Deja de verla ${names[0]}.` : `Dejan de verla ${first(names)}.`), gains: (names) => (names.length === 1 ? `Vuelve a verla ${names[0]}.` : `Vuelven a verla ${first(names)}.`),
+  applications: { on: "Encendida", off: "Apagada", everyone: "todos los puestos", used: (names) => (names.length ? `La ${names.length === 1 && names[0] !== "todos los puestos" ? "usa" : "usan"} ${first(names)}` : "Hoy no la usa nadie"), turn: (name) => `${name}, encendida`,
+    loses: (names) => (names.length === 1 && names[0] !== "todos los puestos" ? `Deja de verla ${names[0]}.` : `Dejan de verla ${first(names)}.`), gains: (names) => (names.length === 1 && names[0] !== "todos los puestos" ? `Vuelve a verla ${names[0]}.` : `Vuelven a verla ${first(names)}.`),
     home: { pieces: "En Inicio ya no sale lo que hay que revisar.", signals: "En Inicio ya no salen sus avisos." }, page: "En la ficha de un cliente ya no sale su apartado.", keeps: "No se borra nada: al encenderla vuelve igual.", nobody: "Nadie la usa: no cambia nada para nadie." },
 
   look: { title: "Así queda", as: "Lo ve", device: "Aparato", phone: "Móvil", computer: "Ordenador", frame: (name) => `Vista previa: OikSys como lo ve ${name}`, waiting: "Preparando la vista previa…", down: "No se ha podido preparar la vista previa.", person: (name, role) => `${role} · ${name}`, note: "Aquí puedes moverte. No se guarda nada." },
-  count: (n) => plural(n, "cambio", "cambios"),
+  count: (n) => plural(n, "cambio sin guardar", "cambios sin guardar"),
 };
