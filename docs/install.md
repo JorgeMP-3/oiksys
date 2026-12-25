@@ -80,7 +80,7 @@ sudo deploy/server/oiksys backup /root/workshop-01.tar.gz
 
 This stops the services, writes a consistent cold archive and starts them again. It includes both databases, sessions, the exact source release, branding, certificates and secrets. **The archive is private and unencrypted.** Never email it, upload it to a ticket or put it in Git.
 
-Only the complete cold archive is supported. It keeps the PostgreSQL cluster identifier and transaction numbers used by the [outgoing event cursor](contracts/oiksys-bff-event-outbox-v1.md#recovery). If the reader advanced after the backup, reconcile it with the restored registry before resuming.
+Only the complete cold archive is supported. It keeps the PostgreSQL cluster identifier and transaction numbers used by the [outgoing event cursor](contracts/oiksys-bff-event-outbox-v1.md#recovery). If the reader advanced after the backup, reconcile it with the restored registry before resuming. Once the restored counter passes the reader's transaction ID, a newer cursor can silently skip events.
 
 A logical restore with `pg_dump` and `pg_restore` onto a new cluster can put new events behind an existing cursor. From schema 34, PostgreSQL rejects the copied checkpoint with `outbox_requires_physical_backup`, even with delivery off. Ignoring the error leaves the portal unable to start. Older dumps have no cluster identifier. The first upgrade also stops if the saved events or pruning cursor are ahead of the local transaction counter.
 

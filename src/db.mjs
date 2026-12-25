@@ -68,7 +68,7 @@ export class MigrationHistoryError extends Error {}
 
 // COPY can fail and pg_restore can continue. Never recreate a missing checkpoint.
 async function outboxCheckpoint(db) {
-  const [checkpoint] = await db.query(`SELECT txid::text, seq FROM eventos_salida_poda
+  const [checkpoint] = await db.query(`SELECT txid::text, seq, pg_snapshot_xmax(pg_current_snapshot())::text AS upper_txid FROM eventos_salida_poda
     WHERE cluster_id = (pg_control_system()).system_identifier`);
   return checkpoint;
 }

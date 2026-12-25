@@ -38,7 +38,9 @@ Errors, `{"error": {"code": "…"}}`: 400 `invalid_request`, 401 `invalid_servic
 
 The [installer's cold backup](../install.md#back-up-and-restore) preserves the PostgreSQL cluster and its
 transaction counter. Resume with the opaque cursor saved at the backup point, subject to the same retention
-limit. If the reader advanced after that point, reconcile it with the restored registry before resuming.
+limit. If the cursor's transaction ID is at or above the restored snapshot's upper bound (`xmax`), the
+reader gets 410 `cursor_expired`. Once the counter passes that ID, a stale cursor can silently skip new
+events. If the reader advanced after the backup, reconcile it with the restored registry before resuming.
 
 The outbox orders events by transaction ID and then by sequence within a transaction. It waits until the
 transaction ID is below the snapshot's oldest open transaction. A sequence alone can advance past a writer

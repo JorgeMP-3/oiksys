@@ -33,6 +33,8 @@ export async function leerSalida(db, desde, limite) {
     const poda = await requireOutboxCheckpoint(tx);
     let [id, seq] = desde === null ? [BigInt(poda.txid), BigInt(poda.seq)] : decode(desde);
     if (id < BigInt(poda.txid) || (id === BigInt(poda.txid) && seq < BigInt(poda.seq))) throw new Error("cursor_expired");
+    // Issued cursors are below xmin. After a restore they can reach or exceed the new snapshot's xmax.
+    if (id >= BigInt(poda.upper_txid)) throw new Error("cursor_expired");
     // Qualify the column so ORDER BY uses xid8, not the text returned for the cursor.
     const rows = await tx.query("SELECT txid::text, seq, sobre FROM eventos_salida WHERE (txid,seq) > ($1::text::xid8,$2::bigint) AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY eventos_salida.txid,seq LIMIT $3", [String(id), String(seq), limite + 1]);
     const mas = rows.length > limite, page = rows.slice(0, limite);

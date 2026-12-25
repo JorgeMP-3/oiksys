@@ -119,6 +119,23 @@ test('migration 34 checks a legacy restore before trusting the cluster and prese
   assert.deepEqual((await leerSalida(db, second.cursor, 1)).eventos, []);
 });
 
+test('a cursor ahead of a physical restore expires instead of hiding new events', async t => {
+  const db = await testDb(t), registry = new ClientRegistry(db, Date.now, true);
+  const backup = await leerSalida(db, null, 1);
+  const client = await registry.create(actor, {name: 'After restore'}, yes);
+  await waitForStableOutput(db);
+  await db.tx(async tx => {
+    // Keep the boundary fixed even if another test allocates transaction IDs.
+    await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+    const [{upper}] = await tx.query('SELECT pg_snapshot_xmax(pg_current_snapshot())::text AS upper');
+    const newer = Buffer.from(`${upper}.6`).toString('base64url');
+    await assert.rejects(leerSalida(tx, newer, 1), /cursor_expired/);
+  });
+  const page = await leerSalida(db, backup.cursor, 1);
+  assert.deepEqual(page.eventos.map(e => e.entidad.id), [client.id]);
+  assert.deepEqual((await leerSalida(db, page.cursor, 1)).eventos, []);
+});
+
 test('a foreign cluster cannot restore the checkpoint or run the outbox after ignoring a failed COPY', async t => {
   const db = await testDb(t), registry = new ClientRegistry(db, Date.now, true);
   await registry.create(actor, {name: 'Before'}, yes);
@@ -323,6 +340,10 @@ test('a route only internal, authenticated and private', async t => {
   const headers={authorization:`Bearer ${token}`};
   assert.equal((await fetch(url+'?limite=0',{headers})).status,400);
   assert.equal((await fetch(url+'?desde=malo',{headers})).status,400);
+  const future = Buffer.from('18446744073709551615.6').toString('base64url');
+  const expired = await fetch(url+'?desde='+future, {headers});
+  assert.equal(expired.status, 410);
+  assert.deepEqual(await expired.json(), {error: {code: 'cursor_expired'}});
   const response=await fetch(url,{headers}); assert.equal(response.status,200);
   assert.equal(response.headers.get('cache-control'),'private, no-store');
   assert.deepEqual((await response.json()).eventos,[]);
