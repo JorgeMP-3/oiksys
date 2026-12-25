@@ -60,7 +60,7 @@ export function studioAnswer({ rows, query, me, approve, at }) {
       ...(one.changes ? { changes: { text: one.changes.text, by: at.person(one.changes.by), at: one.changes.at ?? at.ago(one.changes.ago) } } : {}) })),
     to_review: own.filter((one) => one.state === "review" && inside(query, at.ago(one.ago))).map((one) => ({
       ...pieceOf(one, at), ...extras(one, at), what: one.what ?? "format", note: one.note, author: at.person(one.author), reviewers: [at.person(one.author === olga ? luis : olga)], since: at.ago(one.ago),
-      ...(one.what ? {} : { can: approve && one.author !== me ? ["approve", "changes"] : [], ...(approve ? { approval: at.approval(one) } : {}), ...(one.author === me ? { blocked: "author" } : {}) }),
+      ...(one.what ? {} : { can: approve && one.author !== me ? ["approve", "changes"] : [], ...(approve ? { approval: at.approval(one) } : {}) }), ...(one.author === me ? { blocked: "author" } : {}),
     })) };
 }
 

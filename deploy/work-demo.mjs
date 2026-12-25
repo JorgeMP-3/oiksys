@@ -47,7 +47,7 @@ const START = {
     ],
     notices: [
       { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
-      { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. Avisa a Marta antes de dar el visto bueno.", ago: 4 },
+      { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. No lo aprobéis hasta que esté.", ago: 4 },
       { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
     agents: [{ id: uuid(901), agent: ["Informe semanal", agent("a")], title: "El resumen de la semana está listo", body: "Ya puedes ver el coste por lead de cada cliente.", ago: 6, link: "/next/resultados/" }],
