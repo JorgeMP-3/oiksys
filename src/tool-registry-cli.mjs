@@ -2,7 +2,7 @@ import { lstat, readFile, readlink, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { connect } from "./db.mjs";
 import { loadDatabaseConfig } from "./config.mjs";
-import { validarManifiesto } from "./herramientas.mjs";
+import { validateManifest } from "./tools.mjs";
 import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
 
 const [command, name, version, suppliedId, newName] = process.argv.slice(2);
@@ -12,7 +12,7 @@ const root = await realpath(dir), toolPath = join(root, name), path = join(toolP
 if (!(await lstat(toolPath)).isDirectory() || await realpath(toolPath) !== toolPath ||
     !(await lstat(path)).isDirectory() || await realpath(path) !== path ||
     !(await lstat(join(path, "oiksys-modulo.json"))).isFile()) throw new Error("invalid_bundle_path");
-const manifest = validarManifiesto(JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")), { b2: process.env.OIKSYS_BFF_HERRAMIENTAS_B2 === "1" });
+const manifest = validateManifest(JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")), { b2: process.env.OIKSYS_BFF_HERRAMIENTAS_B2 === "1" });
 if (!manifest || manifest.nombre !== name || manifest.version !== version || manifest.publicacion.nivel === "personal") throw new Error("invalid_manifest");
 const digest = await bundleDigest(path);
 const db = connect(await loadDatabaseConfig());

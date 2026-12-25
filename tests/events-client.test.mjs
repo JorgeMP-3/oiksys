@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { copyFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { ClientRegistry } from '../src/clientes.mjs';
+import { available, migrate, MigrationHistoryError, ready, schemaVersion } from '../src/db.mjs';
 import { emitirCliente, leerSalida, podarSalida } from '../src/eventos-salida.mjs';
 import { testDb } from '../test-support/pg.mjs';
+import { tempDir } from '../test-support/tmp.mjs';
 
 const actor = '00000000-0000-4000-8000-000000000001', project = '11111111-1111-4111-8111-111111111111';
 const yes = async () => true;
@@ -81,6 +85,73 @@ test('one event per page across transaction IDs 9 and 10, including the pruning 
   const after = await leerSalida(db, null, 1);
   assert.equal(after.cursor, second.cursor);
   assert.deepEqual(after.eventos, []);
+});
+
+test('migration 34 checks a legacy restore before trusting the cluster and preserves the pruning cursor', async t => {
+  const db = await testDb(t, {empty: true});
+  const directory = pathToFileURL(await tempDir(t, 'before-outbox-marker-') + '/');
+  for (const {version, name} of await available()) {
+    if (version < 34) await copyFile(new URL('../src/migraciones/' + name, import.meta.url), new URL(name, directory));
+  }
+  await migrate(db, directory);
+  // A logical dump from a busier cluster can be ahead in either table, even after a full prune.
+  await db.query(`INSERT INTO eventos_salida (id,tipo,version_tipo,entidad_id,secuencia,sobre,txid)
+    VALUES ('old','test',1,'client',1,'{}','18446744073709551615')`);
+  await assert.rejects(migrate(db), MigrationHistoryError);
+  assert.equal(await schemaVersion(db), 33);
+  await db.query('INSERT INTO eventos_salida_poda (txid,seq) SELECT txid,seq FROM eventos_salida');
+  await db.query('DELETE FROM eventos_salida');
+  await assert.rejects(migrate(db), MigrationHistoryError);
+  assert.equal(await schemaVersion(db), 33);
+
+  await db.query("UPDATE eventos_salida_poda SET txid='9'");
+  await migrate(db);
+  const cursor = Buffer.from('9.1').toString('base64url');
+  assert.equal((await leerSalida(db, null, 1)).cursor, cursor);
+  await db.tx(async tx => {
+    for (const version of [1, 2]) {
+      await emitirCliente(tx, {id: 'cl_00000000000000000000000001', version, state: 'active'}, [], actor, Date.now());
+    }
+  });
+  await waitForStableOutput(db);
+  const first = await leerSalida(db, cursor, 1), second = await leerSalida(db, first.cursor, 1);
+  assert.deepEqual([...first.eventos, ...second.eventos].map(e => e.secuencia), [1, 2]);
+  assert.deepEqual((await leerSalida(db, second.cursor, 1)).eventos, []);
+});
+
+test('a cursor ahead of a physical restore expires instead of hiding new events', async t => {
+  const db = await testDb(t), registry = new ClientRegistry(db, Date.now, true);
+  const backup = await leerSalida(db, null, 1);
+  const client = await registry.create(actor, {name: 'After restore'}, yes);
+  await waitForStableOutput(db);
+  await db.tx(async tx => {
+    // Keep the boundary fixed even if another test allocates transaction IDs.
+    await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+    const [{upper}] = await tx.query('SELECT pg_snapshot_xmax(pg_current_snapshot())::text AS upper');
+    const newer = Buffer.from(`${upper}.6`).toString('base64url');
+    await assert.rejects(leerSalida(tx, newer, 1), /cursor_expired/);
+  });
+  const page = await leerSalida(db, backup.cursor, 1);
+  assert.deepEqual(page.eventos.map(e => e.entidad.id), [client.id]);
+  assert.deepEqual((await leerSalida(db, page.cursor, 1)).eventos, []);
+});
+
+test('a foreign cluster cannot restore the checkpoint or run the outbox after ignoring a failed COPY', async t => {
+  const db = await testDb(t), registry = new ClientRegistry(db, Date.now, true);
+  await registry.create(actor, {name: 'Before'}, yes);
+  await waitForStableOutput(db);
+  const {cursor} = await leerSalida(db, null, 1);
+  await db.query("UPDATE eventos_salida SET creado_en = now() - interval '31 days'");
+  await db.query('DELETE FROM eventos_salida_poda');
+  await assert.rejects(db.query(`INSERT INTO eventos_salida_poda (txid,seq,cluster_id)
+    VALUES ('0',0,(pg_control_system()).system_identifier # 1)`), /outbox_requires_physical_backup/);
+  assert.equal(await ready(db), false);
+  await assert.rejects(migrate(db), /copia física.*pg_dump/);
+  await assert.rejects(leerSalida(db, cursor, 1), MigrationHistoryError);
+  await assert.rejects(registry.create(actor, {name: 'After'}, yes), MigrationHistoryError);
+  assert.equal((await registry.list()).clients.length, 1);
+  await assert.rejects(podarSalida(db), MigrationHistoryError);
+  assert.equal((await db.query('SELECT id FROM eventos_salida')).length, 1);
 });
 
 test('stable rows: an earlier transaction confirmed late is not lost', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requires independent PostgreSQL connections'}, async t => {
@@ -269,9 +340,17 @@ test('a route only internal, authenticated and private', async t => {
   const headers={authorization:`Bearer ${token}`};
   assert.equal((await fetch(url+'?limite=0',{headers})).status,400);
   assert.equal((await fetch(url+'?desde=malo',{headers})).status,400);
+  const future = Buffer.from('18446744073709551615.6').toString('base64url');
+  const expired = await fetch(url+'?desde='+future, {headers});
+  assert.equal(expired.status, 410);
+  assert.deepEqual(await expired.json(), {error: {code: 'cursor_expired'}});
   const response=await fetch(url,{headers}); assert.equal(response.status,200);
   assert.equal(response.headers.get('cache-control'),'private, no-store');
   assert.deepEqual((await response.json()).eventos,[]);
+  await db.query('DELETE FROM eventos_salida_poda');
+  const incomplete = await fetch(url, {headers});
+  assert.equal(incomplete.status, 503);
+  assert.deepEqual(await incomplete.json(), {error: {code: 'unavailable'}});
 });
 
 test('the retention expires the earlier cursor without changing the next event', async t => {

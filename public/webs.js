@@ -31,7 +31,7 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
   let active = false, epoch = 0, caps = {}, refresh = list;
   const observers = [];
   const button = (text, action, primary = false) => {
-    // A single size of button in Webs (the small one) and a single yellow one per screen (#421).
+    // A single size of button in Webs (the small one) and a single yellow one per screen.
     const b = node("button", text, `ox-btn is-sm ${primary ? "is-primary" : "is-secondary"}`); b.type = "button";
     b.addEventListener("click", action); return b;
   };

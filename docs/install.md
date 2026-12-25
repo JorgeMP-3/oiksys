@@ -73,7 +73,7 @@ sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
 
 ## Back up and restore
 
-Schedule a short outage. Use a fresh path on an encrypted volume outside the installation. Keep a protected copy on another machine.
+Schedule a short outage. If outgoing events are enabled, pause the reader and save its cursor with the backup. Use a fresh path on an encrypted volume outside the installation. Keep a protected copy on another machine.
 
 ```sh
 sudo deploy/server/oiksys backup /root/workshop-01.tar.gz
@@ -81,7 +81,11 @@ sudo deploy/server/oiksys backup /root/workshop-01.tar.gz
 
 This stops the services, writes a consistent cold archive and starts them again. It includes both databases, sessions, the exact source release, branding, certificates and secrets. **The archive is private and unencrypted.** Never email it, upload it to a ticket or put it in Git.
 
-Keep the complete PostgreSQL data directory. A `pg_dump` cannot substitute for this backup. A new cluster restarts transaction numbers, so an outgoing event reader can silently skip new changes after a logical restore. The cold copy preserves the transaction sequence and the reader's place.
+Only the complete cold archive is supported. It keeps the PostgreSQL cluster identifier and transaction numbers used by the [outgoing event cursor](contracts/oiksys-bff-event-outbox-v1.md#recovery). If the reader advanced after the backup, reconcile it with the restored registry before resuming. Once the restored counter passes the reader's transaction ID, a newer cursor can silently skip events.
+
+A logical restore with `pg_dump` and `pg_restore` onto a new cluster can put new events behind an existing cursor. From schema 34, PostgreSQL rejects the copied checkpoint with `outbox_requires_physical_backup`, even with delivery off. Ignoring the error leaves the portal unable to start. Older dumps have no cluster identifier. The first upgrade also stops if the saved events or pruning cursor are ahead of the local transaction counter.
+
+Leave a failed restore offline and restore the complete cold archive on an empty server. Never recreate the checkpoint by hand.
 
 **When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the matching release's installer.
 

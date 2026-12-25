@@ -71,7 +71,7 @@ async function configFor(t) {
   await assert.rejects(loadConfig({ ...env, OIKSYS_OIDC_ENTRADA: "0" }), /Enable OIDC/);
   await assert.rejects(loadConfig({ ...env, OIKSYS_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
   const config = await loadConfig(env);
-  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel],
+  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientsPanel],
     [undefined, null, "1", "1"]);
   return config;
 }
@@ -94,10 +94,10 @@ test("own login checks the directory, owner MFA, current classification and per-
   // The fake issuer supplies the claims. Flow state, cookies, callback and permissions use the production BFF.
   let claims;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }), exchange: async () => claims };
-  config.buscador = true;
+  config.search = true;
   const credential = randomBytes(32).toString("hex");
   config.identity = { signer: {}, isInternalRequest: async (req, purpose) => purpose === "proxy" };
-  config.permisos = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["clientes"] } })) };
+  config.permissions = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["clientes"] } })) };
   const external = [];
   const server = createBffServer(config, { db, fetchImpl: async url => { external.push(url); throw new Error("external request"); } });
   server.listen(0, "127.0.0.1");
@@ -154,7 +154,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   // A standalone owner has no legacy team flag. The command and the redemption route must agree.
   assert.equal((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [owner]))[0].is_guest, true);
   const { code } = await issueForInstallation(db, config, owner);
-  await assert.rejects(issueForInstallation(db, config, worker), /administración/);
+  await assert.rejects(issueForInstallation(db, config, worker), /does not administer/);
   const redeem = () => fetch(base + "/auth/callback", { method: "POST",
     headers: { origin: INSTALLATION.origin, "content-type": "application/json" }, body: JSON.stringify({ emergency: code }) });
   const recovery = await redeem();
@@ -200,7 +200,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     assert.equal(await connector(id, client.id), (id === owner) === (client === one));
   await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [worker, owner]);
   assert.equal((await classify("client")).status, 200);
-  await assert.rejects(issueForInstallation(db, config, worker), /administración/);
+  await assert.rejects(issueForInstallation(db, config, worker), /does not administer/);
   assert.equal((await session(employee)).user.is_guest, true);
   assert.equal(await connector(worker, two.id), false);
   await db.run("UPDATE local_membership_mode SET mode='0' WHERE id=1");

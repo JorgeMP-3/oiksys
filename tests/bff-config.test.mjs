@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, writeFile, chmod, symlink, link, rm, glob } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig, loadPermisosConfig, loadClientRegistryConfig } from "../src/config.mjs";
+import { loadConfig, loadPermissionsConfig, loadClientRegistryConfig } from "../src/config.mjs";
 import { sectionParams } from "../src/sections.mjs";
 import { currentSettings, RENAMED } from "../src/settings.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -73,34 +73,34 @@ test("own login: off without its secret; with it, a configurable issuer and its 
   assert.equal(client.redirectUri,"https://oiksys.example/auth/oidc/callback");
   const other=(await loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"https://login.oiksys.example/application/o/oiksys-app/",OIKSYS_OIDC_INTERNAL_ORIGIN:"http://192.0.2.60"})).oidc.client;
   assert.equal(other.issuer,"https://login.oiksys.example/application/o/oiksys-app/");assert.equal(other.internalOrigin,"http://192.0.2.60");
-  await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"http://id.oiksys.example/application/o/oiksys-app/"}),/Issuer/);
+  await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret,OIKSYS_OIDC_ISSUER:"http://id.oiksys.example/application/o/oiksys-app/"}),/Invalid OIDC issuer/);
   await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:env.OIKSYS_OAUTH_CLIENT_SECRET_FILE}),/different file/);
   await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,OIKSYS_OIDC_CLIENT_SECRET_FILE:secret}),/only its owner/);
 });
 test("permissions: with no file there is no service API; with it, private, valid and only with the identity of modules",async t=>{
   const dir=await tempDir(t,"nexo-permisos-"), file=join(dir,"servicios"), identity={isInternalRequest:()=>true};
-  assert.equal(await loadPermisosConfig({},identity),null);
+  assert.equal(await loadPermissionsConfig({},identity),null);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"a".repeat(64),apps:["*"]}}),{mode:0o600});
   const env={OIKSYS_PERMISOS_SERVICES_FILE:file};
-  assert.deepEqual([...(await loadPermisosConfig(env,identity)).services.keys()],["mcp"]);
-  await assert.rejects(()=>loadPermisosConfig(env,undefined),/identity of the modules/);
-  await chmod(file,0o644); await assert.rejects(()=>loadPermisosConfig(env,identity),/only its owner/); await chmod(file,0o600);
-  await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermisosConfig(env,identity));
+  assert.deepEqual([...(await loadPermissionsConfig(env,identity)).services.keys()],["mcp"]);
+  await assert.rejects(()=>loadPermissionsConfig(env,undefined),/identity of the modules/);
+  await chmod(file,0o644); await assert.rejects(()=>loadPermissionsConfig(env,identity),/only its owner/); await chmod(file,0o600);
+  await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermissionsConfig(env,identity));
 });
 test("removed applications leave no credentials in either internal API and never block active services", async t => {
   const file = join(await tempDir(t, "inactive-application-"), "services");
   const env = { OIKSYS_PERMISOS_SERVICES_FILE: file };
   const inactive = { cita: { token_sha256: "a".repeat(64), apps: ["cita"], client_registry: "read", directorio: "read" } };
   await writeFile(file, JSON.stringify(inactive), { mode: 0o600 });
-  assert.equal(await loadPermisosConfig(env, undefined), null);
+  assert.equal(await loadPermissionsConfig(env, undefined), null);
   assert.equal(await loadClientRegistryConfig(env, undefined), null);
   await writeFile(file, JSON.stringify({ ...inactive, mcp: { token_sha256: "b".repeat(64), apps: ["crm", "cita"] } }));
   const identity = { isInternalRequest: () => true };
-  const { services } = await loadPermisosConfig(env, identity);
+  const { services } = await loadPermissionsConfig(env, identity);
   assert.deepEqual([...services.keys()], ["mcp"]);
   assert.deepEqual(services.get("mcp").apps, ["crm"]);
   assert.deepEqual([...(await loadClientRegistryConfig(env, identity)).services.keys()], ["mcp"]);
-  assert.equal(await loadPermisosConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), null);
+  assert.equal(await loadPermissionsConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), null);
 });
 
 test("section filters preserve opaque cursor and restrict dates, identity and granularity",()=>{
@@ -151,9 +151,9 @@ test('the gate requires the own login and a private token different from the OID
 
 test('catalogue: flag off by default and only admits 0 or 1', async t => {
   const {env}=await external(t);
-  assert.equal((await loadConfig(env)).capacidades,false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'0'})).capacidades,false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'1'})).capacidades,true);
+  assert.equal((await loadConfig(env)).capabilities,false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'0'})).capabilities,false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'1'})).capabilities,true);
   await assert.rejects(() => loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'true'}), /OIKSYS_BFF_CAPACIDADES/);
 });
 
@@ -167,7 +167,7 @@ test('Plane autolink defaults off and accepts only explicit flag values', async 
 
 test('search and views are on unless 0 turns them off, and only accept 0 or 1', async t => {
   const {env}=await external(t);
-  for (const [name, field] of [['OIKSYS_BFF_BUSCADOR','buscador'],['OIKSYS_BFF_VIEWS','views']]) {
+  for (const [name, field] of [['OIKSYS_BFF_BUSCADOR','search'],['OIKSYS_BFF_VIEWS','views']]) {
     assert.equal((await loadConfig(env))[field],true,name);
     assert.equal((await loadConfig({...env,[name]:'1'}))[field],true,name);
     assert.equal((await loadConfig({...env,[name]:'0'}))[field],false,name);
@@ -185,9 +185,9 @@ test('membership flag defaults off and accepts only shadow or authority modes', 
 
 test('adopted enrollment resend flag defaults off and accepts only 0 or 1', async t => {
   const {env}=await external(t);
-  assert.equal((await loadConfig(env)).altasResend, false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'0'})).altasResend, false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'1'})).altasResend, true);
+  assert.equal((await loadConfig(env)).adoptedResend, false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'0'})).adoptedResend, false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'1'})).adoptedResend, true);
   await assert.rejects(()=>loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'yes'}), /OIKSYS_BFF_ALTAS_RESEND/);
 });
 
