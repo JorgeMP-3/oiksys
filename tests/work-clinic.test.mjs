@@ -1,13 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { copyFile } from "node:fs/promises";
+import { join } from "node:path";
 import { account } from "../test-support/work-pages.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/clinic/", import.meta.url));
 const { startClinic } = await import("../deploy/clinic/server.mjs");
 const { applicationRows } = await import("../public/_frame/v1/home-model.js");
 const { clientReads } = await import("../public/_frame/v1/clients-reads.js");
 const { book } = await import("../deploy/clinic/book.mjs");
+const { loadInstallation, validateMatrix } = await import("../src/installation-roles.mjs");
+
+test("a menu can order an installed application without retaining it after the manifest leaves", async t => {
+  const { base, matrix } = loadInstallation();
+  const order = file => file.roles.find(role => role.id === "reception").menu;
+  assert.deepEqual(order(matrix), ["appointments", "home", "clients"]);
+  assert.deepEqual(order(validateMatrix(base)), ["home", "clients"]);
+  const file = join(await tempDir(t, "clinic-without-app-"), "roles.json");
+  await copyFile("deploy/clinic/roles.json", file);
+  const reports = [];
+  const missing = loadInstallation(file, message => reports.push(message));
+  assert.equal(missing.applications.length, 0);
+  assert.deepEqual(order(validateMatrix(missing.matrix)), ["home", "clients"]);
+  assert.match(reports[0], /appointments.*oiksys-modulo\.json/);
+});
 
 test("appointments follow the installation's calendar across midnight and year boundaries", () => {
   const clients = Array.from({ length: 8 }, (_, id) => ({ id, name: "Example" }));

@@ -63,7 +63,14 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
   const configured = Object.keys(matrix.applications ?? {}).filter(availableName);
   delete matrix.applications;
   // A static build can outlive every application and even the policy itself.
-  const base = applications.length ? structuredClone(matrix) : matrix;
+  const base = configured.length ? structuredClone(matrix) : matrix;
+  if (configured.length) {
+    // Neither the fallback snapshot nor an invalid or removed manifest leaves a dangling menu ID.
+    const installed = new Set(applications.filter(app => app.page).map(app => app.id));
+    const builtIn = id => !configured.includes(id) || matrix.sections.some(section => section.id === id);
+    for (const role of base.roles) if (role.menu) role.menu = role.menu.filter(builtIn);
+    for (const role of matrix.roles) if (role.menu) role.menu = role.menu.filter(id => builtIn(id) || installed.has(id));
+  }
   for (const app of applications) {
     if (!app.page) continue;
     matrix.sections.push({ id: app.id, label: app.label, group: "applications", status: "module", icon: "apps",
