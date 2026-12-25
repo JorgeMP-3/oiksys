@@ -33,7 +33,7 @@ import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.
 import { NOMBRES, POR_DEFECTO, carpeta, nombreVisible } from "./marca.mjs";
 import { existsSync } from "node:fs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
-import { IDENTITY_MODULES } from './identity/jwt.mjs';
+import { IDENTITY_MODULES, CLIENT_MODULES } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
 import { OidcError } from "./auth-oidc/client.mjs";
 import { startLogin, finishLogin } from "./auth-oidc/flow.mjs";
@@ -595,7 +595,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       if (!config.identity?.signer?.allowsMember(cap.dueno, 'team')) { status = 503; return send(status, 'identity_unavailable'); }
       await permisos.snapshot(tx => permisos.comprobarCatalogo(identity.id, tx));
-      const clients = ['anuncios', 'crm', 'tableros'].includes(cap.dueno)
+      const clients = CLIENT_MODULES.includes(cap.dueno)
         ? (await permisos.identityClients(identity.id, cap.dueno, [], false, false)).clientes : [];
       const value = { user: { id: identity.id, member_type: 'team', email: null, email_verified: false, language: 'es' }, clients: [],
         clientes: clients.map(id => ({ id, nivel: 'read' })), capabilities: { manage_people: identity.can_manage_roles === true, see_clients: identity.can_manage_roles === true && await roles.setting('personas.incluir_clientes', false) === true } };
