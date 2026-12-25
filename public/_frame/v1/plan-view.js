@@ -13,7 +13,7 @@ const phone = matchMedia("(max-width: 44.99rem)");
 const monthText = (month) => monthLabel(month) + " " + month.slice(0, 4);
 const numbered = (n, partial) => partial ? t.least(count(n)) : count(n);
 const due = (row) => row.due_date ? shortDate(row.due_date) : t.undated;
-const explain = () => ask({ title: T.needs.title, text: t.needs, body: () => nothing });
+const explain = () => ask({ title: T.needs.title, text: t.missing, body: () => nothing });
 const simulated = (name) => html`<details class="ok-simulated"><summary>${label(true, name)}</summary><p>${t.needs}</p></details>`;
 const leads = (row) => row.results?.length === 1 && row.results[0].leads != null ? t.leads(count(row.results[0].leads)) : row.results?.length ? t.results.title : t.noFigures;
 function stepText(row, { id, state }, full = false) {
@@ -47,7 +47,7 @@ function results(value, row, list, prior) {
     return groups.map((one, i) => html`<tr><th scope="row">${name}${groups.length > 1 ? html`<small>${t.group(one.currency, i + 1)}</small>` : nothing}</th>
       <td>${count(one.leads)}</td><td>${dinero(one.spend, one.currency)}</td><td>${dinero(one.cpl, one.currency)}</td></tr>`);
   };
-  return html`<div class="ok-scroll"><table class="ok-sources"><thead><tr>${[head.title, head.leads, head.spend, head.cpl].map((text) => html`<th scope="col">${text}</th>`)}</tr></thead>
+  return html`<div class="ok-scroll"><table class="ok-sources" aria-label=${head.title}><thead><tr>${[head.title, head.leads, head.spend, head.cpl].map((text) => html`<th scope="col">${text}</th>`)}</tr></thead>
     <tbody>${group(row, list)}${prior ? group(prior, "previous") : nothing}</tbody></table></div>`;
 }
 
@@ -79,8 +79,10 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   }
 
   function tools(state) {
+    if (["link", "denied", "missing"].includes(state.kind)) return nothing;
     const { month, filters, value, view, partial } = state, now = currentMonth(), active = narrowed(state);
-    const move = (to, sign) => button({ label: t.to(monthText(to)), icon: sign, only: true, variant: "quiet", click: () => plan.go({ month: to, open: null }) });
+    const move = (to, sign) => button({ label: t.to(monthText(to)), disabled: !/^[1-9]\d{3}-/.test(to), icon: sign, only: true, variant: "quiet", click: () => plan.go({ month: to, open: null }) });
+    const filterable = value && (active || value.current.length || value.previous.length);
     const dates = value?.current.some((row) => "due_date" in row);
     const risks = (id) => {
       const n = value.current.filter((row) => standing(row, value.today).id === id).length;
@@ -91,30 +93,30 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     </div>
     ${month !== now ? button({ label: t.now, variant: "quiet", click: () => plan.go({ month: now, open: null }) }) : nothing}
     ${value && !active && !partial && view === "month" ? html`<div class="ok-plan-risks">${risks("late")}${risks("tight")}</div>` : nothing}
-    ${value ? html`<div class="ok-plan-filter">${button({ label: t.narrow.open, popup: "dialog", click: () => filter(state) })}</div>` : nothing}
+    ${filterable ? html`<div class="ok-plan-filter">${button({ label: t.narrow.open, popup: "dialog", click: () => filter(state) })}</div>` : nothing}
     </div>${active && value ? html`<div class="ok-plan-selected"><span>${[filters.project !== "all" && (value.projects.find(({ project }) => project.id === filters.project)?.project.name ?? t.hidden), filters.show !== "all" && t.shows[filters.show]].filter(Boolean).join(" · ")}</span>
-      ${button({ label: t.narrow.clear, variant: "quiet", click: plan.clear })}</div>${dates && ["late", "tight"].includes(filters.show) ? html`<p class="ok-list-note">${t.needs}</p>` : nothing}` : nothing}`;
+      ${button({ label: t.narrow.clear, variant: "quiet", click: () => { plan.clear(); place.querySelector(".ok-plan-filter button")?.focus(); } })}</div>${dates && ["late", "tight"].includes(filters.show) ? html`<p class="ok-list-note">${t.needs}</p>` : nothing}` : nothing}`;
   }
 
   function campaign(state, row, grouped, previous = false) {
     const { value, open } = state, key = row.work_item.id, change = { open: key }, prior = !previous && before(value, row);
-    const status = standing(row, value.today).id, warning = alerts(row)[0], task = tasksOf(row)[0];
+    const status = standing(row, value.today).id, warning = alerts(row)[0], task = tasksOf(row)[0], chain = steps(row);
     const context = grouped ? null : value.projects.find(({ project }) => project.id === row.project_id)?.project.name;
-    const hint = warning || (!previous && task ? t.tasks[task.id] : stepText(row, steps(row)[3], true));
+    const hint = warning || (state.view !== "month" ? t.standing[status] : !previous && task ? t.tasks[task.id] : stepText(row, chain[3], true));
     return html`<li class="ok-row ok-plan-row" data-key=${key} ?data-open=${open === key} data-risk=${warning ? "late" : status}>
       <a class="ok-row-main" href=${plan.href(change)} aria-current=${open === key ? "true" : nothing} @click=${click(change)}>
         <span class="ok-plan-name"><b>${row.work_item.name}</b>
-          <small>${context ? html`<span>${context}</span>` : nothing}<span class="ok-plan-hint">${hint}</span></small></span>
-        ${steps(row).map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
+          <small>${context ? html`<span>${context}</span>` : nothing}<span class="ok-plan-hint" ?data-late=${Boolean(warning) || (state.view !== "month" && status === "late")}>${hint}</span></small></span>
+        ${chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
         <span class="ok-plan-date">${!previous && "due_date" in row ? html`<span class="ok-sr">${t.cols.out} </span>${due(row)}` : nothing}
           ${previous ? t.next[decision(row, value.month).id] : html`<small>${t.standing[status]}</small>`}</span>
-        <span class="ok-plan-prior">${previous ? leads(row) : prior ? leads(prior) : row.origin ? t.noFigures : t.fresh}</span>
+        <span class="ok-plan-prior">${previous ? leads(row) : prior ? leads(prior) : row.origin ? t.noFigures : row.order_type === "new_campaign" ? t.fresh : "—"}</span>
       </a>
     </li>`;
   }
 
   function board(state) {
-    const { value, month, view, partial } = state, previous = monthName(value.previous_month), clients = byClient(state);
+    const { value, month, view, partial } = state, previous = monthName(value.previous_month), clients = view === "month" ? byClient(state) : [];
     const rows = (items, grouped, prev = false) => html`<ul class="ok-rows">${items.map((row) => campaign(state, row, grouped, prev))}</ul>`;
     const title = (name, n, late = false) => html`<h2 class="ok-group" ?data-late=${late}>${name}${n ? html`<span>${numbered(n, partial)}</span>` : nothing}</h2>`;
     const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label(true, t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>`;
@@ -128,7 +130,8 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         ${missing.length ? html`<p class="ok-list-note">${t.noCycles(missing.join(", "), monthName(month))}</p>` : nothing}`;
     }
     const any = clients.some((one) => one.rows.length || one.previous.length);
-    return html`${any ? head : no()}${clients.map((one) => html`
+    const shown = any ? clients : clients.filter((one) => !one.cycle);
+    return html`${any ? head : no()}${shown.map((one) => html`
       ${title(clientName(one.project), one.rows.length)}
       ${!one.cycle || (!one.rows.length && !narrowed(state)) ? html`<p class="ok-list-note">${(one.cycle ? t.none : t.noCycle)(monthName(month))}</p>` : nothing}
       ${rows(one.rows, true)}
@@ -140,7 +143,8 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const back = html`<span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>`;
     if (!item) return html`<article class="ok-panel"><h2 class="ok-panel-title" tabindex="-1">${t.gone[0]}</h2>${empty(["", state.partial ? t.partial : t.gone[1]], button({ label: T.close, click: close }))}</article>`;
     const { row, list, project, next, choice } = item, prior = list === "current" && before(value, row), href = plane(row.work_item.href);
-    const { id, why } = standing(row, value.today), first = tasksOf(row)[0], reason = why === "due" ? (id === "late" ? t.why.due : t.why.soon)(shortDate(row.due_date))
+    const tasks = tasksOf(row), first = tasks.find((task) => task.area === state.view) ?? tasks[0];
+    const { id, why } = standing(row, value.today), reason = why === "due" ? (id === "late" ? t.why.due : t.why.soon)(shortDate(row.due_date))
       : why === "offer" ? (id === "late" ? t.why.offer : t.why.ends(shortDate(row.offer.valid_until))) : "";
     const facts = [
       ["due_date" in row && t.cols.out, due(row)],
@@ -154,7 +158,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       <h2 class="ok-panel-title" id="ok-plan-title" tabindex="-1">${row.work_item.name}</h2>
       <div class="ok-plan-why" data-risk=${id}><strong>${t.standing[id]}</strong> ${reason}
         ${item.alerts.map((text) => html`<p data-late>${text}</p>`)}
-        ${first ? html`<p>${t.views[first.area]} · ${t.tasks[first.id]}</p>` : nothing}</div>
+        ${first && list === "current" ? html`<p>${t.views[first.area]} · ${t.tasks[first.id]}</p>` : nothing}</div>
       ${chain(row)}
       ${href || piecesHref ? html`<div class="ok-panel-do">
         ${href ? linkButton({ label: t.open.plane, href, out: true }) : nothing}

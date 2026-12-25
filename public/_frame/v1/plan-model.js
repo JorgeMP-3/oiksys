@@ -6,7 +6,7 @@ import { alerts, currentMonth, decision, nextOf, total } from "../../planner-mod
 
 export const AREAS = ["accounts", "studio", "paid"], STEPS = ["offer", "legal", "piece", "ads"];
 /** How a campaign stands, the most urgent first. */
-export const STANDING = ["late", "tight", "preparing", "live", "paused", "finished", "cancelled"];
+export const STANDING = ["late", "tight", "preparing", "live", "paused", "finished", "cancelled", "unknown"];
 export const SHOWS = ["all", "late", "tight", "pending", "live", "alerts", "undecided"];
 const DAY_MS = 86400_000, SOON = 3, OFFER_ENDS = 7;
 const daysTo = (day, today) => (day && today ? Math.round((Date.parse(day + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / DAY_MS) : null);
@@ -24,7 +24,7 @@ export function steps(row) {
   const legal = !has ? "waiting" : row.offer.legal_status ?? "unknown";
   const piece = group === "cancelled" ? "cancelled" : row.phase === "production" ? "approved" : row.phase === "proposal_review" || row.phase === "final_review" ? "review"
     : row.phase ? row.phase : group === "completed" ? "completed" : "unknown";
-  const ads = row.ads == null ? "unknown" : active > 0 ? "running" : row.ads.linked > 0 ? "paused" : "missing";
+  const ads = active > 0 ? "running" : row.ads?.linked === 0 ? "missing" : row.ads?.linked > 0 && row.ads.active === 0 ? "paused" : "unknown";
   const made = piece === "approved" || piece === "completed";
   return [
     { id: "offer", state: offer, mark: offer === "available" ? "done" : offer === "expired" && active ? "bad" : "stop" },
@@ -33,7 +33,6 @@ export function steps(row) {
     { id: "ads", state: ads, mark: ads === "running" ? "done" : ads === "missing" && made && offer === "available" ? "stop" : "" },
   ];
 }
-const stepOf = (row, id) => steps(row).find((step) => step.id === id);
 // What is not known, what waits for another step and what was stopped on purpose is not something it lacks.
 const NOT_LACKING = { legal: ["unknown", "waiting"], ads: ["unknown", "paused"] };
 /** What it lacks to go out, in the order of the chain. */
@@ -44,15 +43,15 @@ export const lacks = (row) => steps(row).filter(({ id, state, mark }) => mark !=
  * the offer says that there is no time left.
  */
 export function standing(row, today) {
-  const ads = stepOf(row, "ads").state, left = daysTo(row.due_date, today), offer = row.offer?.state === "available" ? daysTo(row.offer.valid_until, today) : null;
+  const ads = steps(row)[3].state, left = daysTo(row.due_date, today), offer = row.offer?.state === "available" ? daysTo(row.offer.valid_until, today) : null;
   if (row.state?.group === "cancelled") return { id: "cancelled" };
   if (ads === "running") return { id: "live" };
   if (ads === "paused") return { id: "paused" };
-  if (row.state?.group === "completed" && ads === "unknown") return { id: "finished" };
+  if (ads === "unknown") return { id: row.state?.group === "completed" ? "finished" : "unknown" };
   if (left !== null && left < 0) return { id: "late", why: "due" };
   if (row.offer?.expired === true) return { id: "late", why: "offer" };
   if (left !== null && (left === 0 || left <= SOON && lacks(row).some((id) => id !== "ads"))) return { id: "tight", why: "due" };
-  if (offer !== null && offer <= OFFER_ENDS) return { id: "tight", why: "offer" };
+  if (offer !== null && offer >= 0 && offer <= OFFER_ENDS) return { id: "tight", why: "offer" };
   return { id: "preparing" };
 }
 
@@ -65,11 +64,11 @@ export function tasksOf(row) {
   if (LEGAL[legal] && LEGAL[legal] !== "done") add("accounts", "legal");
   // With adverts linked the piece has already gone out: there is nothing left to prepare.
   if (piece !== "approved" && !["running", "paused"].includes(ads)) add("studio", offer === "missing" ? "waiting" : piece);
-  if (piece === "approved" && ads === "missing") add("paid", "publish");
+  if (piece === "approved" && ads === "missing") add("paid", out.length ? "blocked" : "publish");
   if (offer === "expired" && ads === "running") add("paid", "expired");
   return out;
 }
-const TASKS = ["offer-expired", "offer-missing", "offer-undated", "legal", "review", "needs_attention", "needs_information", "producing", "ready_for_design", "briefing", "completed", "unknown", "expired", "publish", "waiting"];
+const TASKS = ["offer-expired", "offer-missing", "offer-undated", "legal", "review", "needs_attention", "needs_information", "producing", "ready_for_design", "briefing", "completed", "unknown", "expired", "publish", "blocked", "waiting"];
 
 // ── The month ──
 function passes(row, list, { value, filters: { show, project } }) {
@@ -77,7 +76,7 @@ function passes(row, list, { value, filters: { show, project } }) {
   if (show === "alerts") return alerts(row).length > 0;
   if (show === "undecided") return decision(row, nextOf(value, list)).id === "pendiente";
   if (list === "previous") return show === "all";
-  if (show === "pending") return row.ads?.linked === 0 && row.state?.group !== "cancelled";
+  if (show === "pending") return steps(row)[3].state === "missing" && row.state?.group !== "cancelled";
   return show === "all" || standing(row, value.today).id === show;
 }
 const byDay = (today) => (a, b) => STANDING.indexOf(standing(a, today).id) - STANDING.indexOf(standing(b, today).id) || String(a.due_date ?? "9999").localeCompare(String(b.due_date ?? "9999")) || a.work_item.name.localeCompare(b.work_item.name, "es");
@@ -87,11 +86,14 @@ export const narrowed = ({ filters }) => Object.values(filters).filter((one) => 
 /** The campaign of the month before that this one goes on from, when the read brings it. */
 export const before = (value, row) => (value.previous ?? []).find((one) => one.continued?.id === row.work_item.id || row.origin?.id === one.work_item.id) ?? null;
 /** Those of the month before that do not go on in a campaign that is already here: each one asks for a decision. */
-const left = (state) => { const here = new Set((state.value.current ?? []).map((row) => row.work_item.id)); return rowsOf(state, "previous").filter((row) => !row.continued || !here.has(row.continued.id)); };
+const left = (state) => {
+  const prior = new Set(state.value.current.map((row) => before(state.value, row)?.work_item.id));
+  return rowsOf(state, "previous").filter((row) => !prior.has(row.work_item.id));
+};
 
 /** Client by client: its campaigns, those of the month before that nobody has decided, and whether it has a cycle. */
 export function byClient(state) {
-  const { value } = state, clients = new Map((value.projects ?? []).map(({ project, cycles }) => [project.id, { project, cycle: cycles?.current?.state === "available", rows: [], previous: [] }]));
+  const { value } = state, clients = new Map((value.projects ?? []).map(({ project, cycles }) => [project.id, { project, cycle: cycles?.current?.state !== "missing", rows: [], previous: [] }]));
   const of = (id) => clients.get(id) ?? clients.set(id, { project: { id, name: "" }, cycle: true, rows: [], previous: [] }).get(id);
   for (const row of rowsOf(state, "current")) of(row.project_id).rows.push(row);
   for (const row of left(state)) of(row.project_id).previous.push(row);
@@ -109,7 +111,7 @@ export function byTask(state, area) {
   return TASKS.map((id) => ({ id, rows: rows.filter(({ tasks }) => tasks.some((task) => task.id === id)).map(({ row }) => row) })).filter((group) => group.rows.length);
 }
 /** How many campaigns wait for each area, without those that wait for another one. */
-export const waiting = (state, area) => rowsOf(state, "current").filter((row) => tasksOf(row).some((task) => task.area === area && task.id !== "waiting")).length;
+export const waiting = (state, area) => rowsOf(state, "current").filter((row) => tasksOf(row).some((task) => task.area === area && task.id !== "waiting" && task.id !== "blocked")).length;
 /** An incomplete group cannot become a zero in a total. */
 export function figuresOf(state) {
   const rows = rowsOf(state, "current");
@@ -124,7 +126,7 @@ export function find(value, id) {
 }
 
 // ── The address: a copied one, Back and a refresh lead to the same place, and so do the ones people already have ──
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
 export function planState(address, now = currentMonth()) {
   const url = new URL(address, "http://local.invalid"), q = url.searchParams, view = q.get("vista");
   const one = (name, allowed) => (allowed.includes(q.get(name)) ? q.get(name) : "all");

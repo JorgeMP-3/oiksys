@@ -67,7 +67,7 @@ with what.
 | `/_frame/v1/shell.js` | What every page inside the frame shares: drawer, theme and mode, who the person is, sign-out and the menu. Exports `startFrame()` and `menuReady`, a promise of the person's menu (`menuFor` of `menu-model.js`) for the pages that draw from it |
 | `/_frame/v1/pages.js` | The pages of the portal: menu entry → address |
 | `/_frame/v1/clients.js`, `clients-model.js` | Clientes (`/next/clientes/`): the person's clients and the page of one. See «Clientes» |
-| `/_frame/v1/plan.js` | Plan: the board of the month, from `GET /api/sections/planner`, grouped and labelled by `/planner-model.js` |
+| `/_frame/v1/plan.js` | Plan, the month and area queues from `GET /api/sections/planner` (see [Plan](#plan-campaign-chain-and-area-queues)) |
 | `/_frame/v1/dept.js`, `dept-model.js` | The page of a department (Paid Media): its lists, from `GET /api/sections/paid` with the person's filters. `dept-model.js` also holds the rules of a list and a row that Estudio keeps |
 | `/_frame/v1/pieces.js`, `pieces-model.js` | Estudio › Piezas as the flow of a piece (see «Estudio › Piezas»): its columns from `GET /api/sections/studio` and, for who may read Paid Media, `ready_to_publish` of `GET /api/sections/paid`. The formats in review are approved through `/format-approvals.js` (`POST /api/sections/studio/format-approvals`), which receives the frame's classes and nothing else |
 | `/_frame/v1/report.js`, `report-model.js` | Resultados: the form, the report and its chart, from `GET /api/sections/results` and the comparison rules of `/results-model.js` |
@@ -585,16 +585,13 @@ frameDocument({ site, lockup, title, current: "plan", main: "<header class=\"ok-
   own (`guidesPage`, `guides.js`).
 - The document has the frame of «The frame written by the server», and says under its title that the page has not changed
   yet.
-- **A long list folds** (`fold` in `dom.js`). Plan and the pages of Estudio and Paid Media show the first rows
+- **A long list folds** (`fold` in `dom.js`). The pages of Estudio and Paid Media show the first rows
   of each group and keep the rest of what the page already has behind one button «Ver N más» (`frame.rest`,
   `data-ok-rest`): N is what that group holds after the page's filters, it asks for nothing, and it moves the focus
   to the first row it shows (`tabindex="-1"`). One row more than the limit is shown, never left alone behind the
   button; the counts of a heading or a chip stay the totals. The same at every width, with limits chosen so a usual
   month or list has no button:
-  - **Plan:** a cell of the board (one dealer in one month, the `role="group"`) shows three pieces. The
-    filters, the brand and the model only redraw the board, so the fold applies after them; a cell the person opened
-    stays open through them until the month is read again (another month or «Actualizar»). The pages of the planner
-    are read by the script itself and merged before the board is drawn: the fold only folds the merged board.
+  - **Plan** shows all rows in the selected month and filters, including in long lists.
   - **Paid Media:** a block shows five rows, the button right after its list. «Siguiente página» replaces the list
     with the next page of the server, so it stays hidden while the block holds rows and appears once they are
     shown; the next page is folded again. The filters are a new read, so the fold applies after them. «Rendimiento
@@ -747,7 +744,7 @@ it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`
     No global inbox is fetched to filter in the browser.
   - **List alerts deferred.** The list only reads my-clients and Anuncios, never the planner. Reading alerts
     would add requests, so this cut preserves the list's existing read budget.
-  - **Plan links.** Plan independently reads my-clients once. Every client name in a board row links through
+  - **Plan links.** Plan independently reads my-clients once. Each client heading and the client in the panel link through
     its unique disclosed `plane_project_id` to `/next/clientes/?cliente=<cl_…>`. Before the list arrives, or on
     failure, an absent/ambiguous match stays text. A Plane UUID never becomes the client-page address.
 
@@ -1050,21 +1047,15 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   bar off the paper (`.ok.ok-bridge`); a module's own content and a team tool's frame are theirs.
 - **Printed:** the page heading and the content, whole: a row held behind «Ver N más» (`data-ok-held`) is hidden by a
   `@media screen` rule only, so paper prints every row of Plan, Estudio and Paid Media and not the button. What the hidden filters chose is said by the page itself:
-  Resultados names the project and both periods in its `h2`, Plan the month in its lede and the brand above
-  each model.
+  Resultados names the project and both periods in its `h2`, Plan the month and selected filters above the rows.
 - **Always the light palette** of the theme in use: the dark blocks of `tokens.css` are `@media screen`, and the print
   block sets tokens on `.ok` (`--ok-bg` and `--ok-surface-2` take `--ok-surface`, `--ok-shadow` is `none`, `--ok-link`
   is `--ok-fg`). Badges get a border, so status still reads in black and white.
 - **The sheet** has no border, padding or radius and takes the paper's width; nothing scrolls (`.ok-table-wrap`,
-  tabs and code show whole) and nothing keeps a screen height. A4 is under 60rem: the narrow layout applies, except
-  the board of Plan, which keeps its two months side by side.
-- **The board of Plan is not a grid on paper.** Grids inside grids do not paginate: a real PDF painted one
-  dealer's row over the one before and left the first page empty under the heading. In print `.ok-boards`, each
-  `.ok-board` and each `.ok-board-cell` are blocks, a `.ok-board-row` is a flex row (the dealer's column fixed, the
-  two months sharing the rest) that breaks between its pieces, and a board has no card frame: a rule sets it apart
-  from the one before. A piece prints its facts as lines of text (a label joined to its value, a line breaking only
-  between two facts) in a tighter card: one fact per row gave 23 sheets for 48 pieces. A piece is never split.
-  Estudio and Paid Media are not a grid on paper either: their blocks (`.ok-grid[data-ok-dept]`) follow one another
+  tabs and code show whole) and nothing keeps a screen height. A4 is under 60rem: the narrow layout applies.
+- **Plan** prints the filtered rows under their headings, with the selected campaign below them if open.
+  A row stays together on one sheet.
+- **Estudio and Paid Media** print as blocks (`.ok-grid[data-ok-dept]`) that follow one another
   at full width without a card frame, a rule between them, and a block breaks between its pieces, never between its heading and line and the first piece. A block longer
   than a sheet that could not break was pushed whole to the next page, leaving the first with only the heading. A unit of a report (`.ok-report-unit`) is a block too, so the reading of a metric stays
   with its chart. Checked with a real PDF from Chromium, not with the print rules applied on screen, which does
@@ -1114,59 +1105,55 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
 
 ## Plan: campaign chain and area queues
 
-The entry ID `plan` and `/next/planificador/` stay unchanged. All visible labels, including guides,
-search and the client page's link, call the page **Plan**. `Mes` is the default; `?vista=areas` shows
-Cuentas, Estudio and Paid Media queues for the chosen month. The main view switch uses ordinary links in the frame's segmented control beside the title, above the filters. The
-address preserves `month`, `brand`, `model`, `type`, `dealer` and `show`, as well as unrelated query
-parameters. Area links lead to `#campaign-<work_item.id>` in Mes, with the campaign's brand and model;
-a folded cell containing that campaign opens and the card receives focus.
+The agency proposal keeps entry `plan` at `/next/planificador/` with the server-written frame and
+the existing installation and role checks. It is read-only. Campaign facts come from
+`GET /api/sections/planner?month=YYYY-MM` and its cursors. The separate `my-clients` read supplies
+links only (see «Plan links»). A link to the client's pieces uses the `studio` block in the person's
+frame and `?proyecto=<plane_project_id>`. A work item opens in Plane only if its path belongs to
+the installation's workspace.
 
-What the person chooses (a month, a type, a dealer, what to show, a brand, a model) adds an entry to the history
-(`history.pushState`), so Back and Forward return to what they saw before without loading the page; another month
-is read again, and the other view is another document, read whole. What the page settles on its own (the first
-brand of a month, a model that is no longer there) replaces the entry it is on (`history.replaceState`), and a
-choice that changes nothing writes nothing. By touch, a short segment is as wide as it is high, the name of a
-campaign is a 44 px line, and a link inside a line of facts or a badge keeps its size and takes the 44 px around it.
+**Mes** groups campaigns by client, urgent work first, and identifies missing cycles. On a phone
+the list groups by urgency, naming the client on each row. A wide row includes all four steps and
+the previous month's leads where Plane identifies a predecessor. Other previous campaigns have
+their own rows. Opening a row shows the steps, alerts, order, continuity and results beside the
+list or over it on a phone. Arrows or J and K move between rows. Enter opens the campaign and
+Escape closes it and returns focus.
 
-Campaign data in both views comes from the existing `GET /api/sections/planner` read and its cursors.
-The independent `my-clients` read provided by Clientes links disclosed board projects to client pages
-(as specified under «Plan links»); it does not add campaign facts. The chain introduces no new server
-read, BFF behavior, write or migration. `plan-model.js` is a DOM-free presentation
-model. `.ok-plan-heading` places the title and segmented view control together. `.ok-plan-chain` is an ordered list (offer → pieces → ads → results), with a textual
-“Parada aquí” marker at the earliest observable obstacle. `.ok-plan-area` lists the campaigns needing an area's attention. Each card shows one compact row of four steps: step name, one short state, and the textual “Parada aquí” warning marker. Counts, offer details and metric groups stay below the chain, once. At 360 px the steps wrap into two pairs;
-its DOM and keyboard order remain the chain order. Over the list, the same chain is drawn once as an `aria-hidden` `.ok-track` of four stretches, which keeps one row at every width. Each stretch comes from its own step (`chainMarks` in `plan-model.js`): the earliest stop in the warning tone, ink only where the read establishes the step (unknown ads are not drawn as running; several result groups are results), and the line colour otherwise. Components use the existing theme tokens.
+**Addresses.** `month`, `proyecto`, `show`, `vista=accounts|studio|paid` and `#campaign-<work_item.id>`
+preserve the selection across Back, Forward and refresh. Only a change of month or «Actualizar»
+reads the month again. Choices push an entry when they change. The old `dealer` maps to the project,
+`#campaign-previous-<id>` still opens a row, and `?vista=areas` is replaced by the person's area
+(Cuentas by default). Other views open Mes. The sector-specific `brand`, `model` and `type`
+filters are retired. Unrelated query parameters survive. Both Mes and the queues use the same
+project and status filters. «Sin publicar» requires zero linked ads and excludes cancelled items.
 
-What `nexo-planificador.v1` actually carries (Plane `nexo_planificador.Planner.rows`):
+**The read.** `nexo-planificador.v1` supplies one root per campaign, its native state and creative
+phase, offer and legal status, ad counts and Analysis groups. The four steps are offer, legal
+texts, principal piece and publication. Only `phase=production` establishes approval. Native
+completion alone establishes only completion. The page neither counts children nor infers approval
+from names. Active and paused ads both establish publication. Missing ad data cannot establish
+a delay or a need to publish. The panel shows each results group in its currency, keeping missing
+and empty readings distinct. A sum requires complete, comparable euro groups with one lead
+definition and origin. The page merges up to 20 pages by root ID. With cursors left, counts are
+lower bounds, there is no monetary total and an empty queue describes only the pages read.
 
-- One root work item per campaign in a month cycle, its creative `phase`, native state, piece type,
-  offer validity, linked/active ad counts, and Analysis metrics grouped by currency, lead definition
-  and data origin. Child pieces and their counts are absent. The interface explicitly scopes its
-  view to this one principal piece. Review, production, approval and native completion are kept distinct;
-  their short states do not repeat the offer facts or metrics displayed below.
-- Only `phase=production` proves creative approval. Native `completed` proves completion, never
-  approval. Such a campaign is listed in Estudio as needing approval confirmation. Missing creative
-  context remains unknown; no state-name heuristic is used. Cancelled items are not approval work.
-- Offer states are available, expired, undated and missing. The returned `expired` flag is authoritative.
-  Cuentas receives missing/expired offers. Estudio receives pending/review/unknown approvals. Paid Media
-  receives approved items with **zero linked ads**, and expired offers with active ads. Linked but paused
-  ads have already been published, and unknown ad reads cannot prove non-publication.
-- Results are rendered per returned group using that group's currency. Missing results remain unknown,
-  and an empty list says no metrics in the period. There are no per-campaign appointments or orders in
-  this read or in another read already made by this page; none are invented or requested elsewhere.
-- There are no assignees or delivery dates. **Por persona is not implemented or offered in the switch.**
-  `?vista=personas` displays an explanatory notice and Mes. A minimal future additive Plane read would
-  return visible `assignees: [{id, display_name}]` and `due_date: YYYY-MM-DD|null` for each enumerated root,
-  with native authorization, plus today's date (already supplied); this would support per-person root
-  counts and late open roots. Whole-campaign piece totals would additionally need enumerated children
-  or authoritative per-campaign counts/states. Those are separate contract decisions, not this cut.
+**Timing.** Only the example adds optional `due_date: YYYY-MM-DD|null` (planned launch) and
+`assignees: [{id, display_name}]` on visible roots. Dotted labels explain this dependency. Without
+these fields no date or person is inferred. An explicit null date means «Sin fecha». Relative to
+the server's `today`, an unpublished campaign is late after its launch day or when the offer
+has expired according to Plane. It is at risk on launch day, within three days if preparation
+remains, or in the last seven days of an offer. Cancelled campaigns are excluded.
 
-The page follows up to 20 pages, deduplicating root IDs as before. If cursors remain, every displayed
-campaign count is labelled “al menos”; monetary totals are withheld and empty area queues cannot claim
-that no work exists outside the loaded subset. Area queues use `current` only, honor the same filters,
-and always render the three areas, including their explicit empty states. Each area shows its campaign count on the same line as its heading.
+**Area queues** use the selected month only. A campaign may need several tasks, but counts once
+per area with work to do. Waiting on another area is shown separately and excluded from that count.
 
-Deployment order: BFF image, grouped interface release; no migration or interruption required by this
-change. Rollback: restore the previous BFF image. cc1 reviews and merges; this PR does not deploy.
+- Cuentas handles missing, undated and expired offers and reported legal problems.
+- Estudio prepares or reviews the piece, including checking approval after native completion. It
+  waits for a missing offer and has no preparation task once ads are linked.
+- Paid Media handles approved pieces with zero linked ads (waiting if Cuentas still has checks)
+  and active ads with expired offers.
+
+Tests for this proposal are in `tests/frame-plan*.test.mjs`. No production API or migration changes.
 
 ## Installations with optional services
 
