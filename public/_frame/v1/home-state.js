@@ -7,7 +7,7 @@ import { perform, needsOf, undoable, undoOf, LEAVES } from "./work-actions.js";
 
 /**
  * @param {object} o
- * @param {Record<string, () => Promise<object[]>>} o.sources  one read per source, that gives rows; each fails alone
+ * @param {Record<string, (from?: string) => Promise<object[] & { next?: string }>>} o.sources  one read per source, that gives rows; each fails alone
  * @param {() => Promise<Map<string, string>>} [o.later]  what was put off
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
@@ -33,20 +33,23 @@ export function createHome({ sources, later, send, address, drafts = { get: () =
     set({ sources: { ...state.sources, [own]: { ...before, rows: change ? before.rows.map((row) => (row.key === key ? { ...row, ...change } : row)) : before.rows.filter((row) => row.key !== key) } } });
   };
 
-  async function load(id) {
+  /** Reads a source; with `more`, what comes after what is already here («Ver más antiguas»). */
+  async function load(id, more = false) {
+    const before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
     // 403 and 404: this person or this company does not have that source, and nothing is said about it.
-    const answer = await sources[id]().then((found) => ({ kind: "ready", rows: found }), (error) => (error?.status === 401 ? { kind: "ended", rows: [] } : [403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: [] }));
+    const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null }), (error) => (more ? { ...state.sources[id], failed: true } : (error?.status === 401 ? { kind: "ended", rows: [] } : [403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: [] })));
     set({ sources: { ...state.sources, [id]: answer } });
   }
   async function start() {
-    await Promise.all([...Object.keys(sources).map(load), later?.().then((known) => set({ later: known, laterKnown: true }), () => set({ laterKnown: true }))]);
+    await Promise.all([...Object.keys(sources).map((id) => load(id)), later?.().then((known) => set({ later: known, laterKnown: true }), () => set({ laterKnown: true }))]);
   }
 
   function go(place, { replace = false } = {}) {
     const next = { view: state.view, open: null, form: false, ...place }, query = addressOf(address.search(), next);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
-    set(next);
+    // Whoever closes a row goes back to it.
+    set(state.open && !next.open && !next.form ? { ...next, focus: { key: state.open, at: Date.now() } } : next);
   }
 
   /** Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason. */
@@ -62,14 +65,16 @@ export function createHome({ sources, later, send, address, drafts = { get: () =
       set({ busy, problems: with_(state.problems, key, { ...result.problem, action, input }) });
       return false;
     }
-    const focus = LEAVES.has(action) ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key;
+    const focus = LEAVES.has(action) ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
     if (action === "changes") draft(key, "");
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { action, title: row.title, needs: needsOf(action, row), undo: undoable(action, row) ? { action, row, until: state.later.get(key) ?? null } : null } });
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { action, title: row.title, needs: needsOf(action, row), undo: undoable(action, row) ? { action, row: now_, until: state.later.get(key) ?? null } : null } });
     if (action === "later") set({ later: with_(state.later, key, input.until) });
     else if (action === "back") set({ later: with_(state.later, key, null) });
     else if (action === "assign") put(key, { people: input.people ?? row.people, revision: result.body?.revision ?? row.revision });
+    // What has been seen stays, among the ones already read.
+    else if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => !["seen", "later"].includes(one)) });
     else put(key, null);
-    if (wasOpen && LEAVES.has(action)) go({ open: null }, { replace: true });
+    if (wasOpen && LEAVES.has(action)) { go({ open: null }, { replace: true }); set({ focus: { key: focus, at: Date.now() } }); }
     return true;
   }
   /** Takes back the last thing done. The row returns when the server says so. */
@@ -80,8 +85,8 @@ export function createHome({ sources, later, send, address, drafts = { get: () =
     if (!result.ok) return set({ done: { ...state.done, undo: last, problem: result.problem } });
     if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
     else {
-      const id = Object.keys(state.sources).find((source) => source === last.row.source) ?? last.row.source;
-      set({ sources: { ...state.sources, [id]: { ...state.sources[id], rows: [...state.sources[id].rows, { ...last.row, revision: result.body?.revision ?? last.row.revision }] } } });
+      const { source, key } = last.row, back = { ...last.row, revision: result.body?.revision ?? last.row.revision };
+      set({ sources: { ...state.sources, [source]: { ...state.sources[source], rows: [...state.sources[source].rows.filter((row) => row.key !== key), back] } } });
     }
     set({ done: null, focus: { key: last.row.key, at: Date.now() } });
   }

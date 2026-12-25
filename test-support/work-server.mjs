@@ -18,7 +18,7 @@ const id = (n) => "cl_" + String(n).padStart(26, "0");
 const entry = (name, label, href, icon, about = "") => ({ id: name, label, href, icon, about });
 
 const HOME = entry("home", "Inicio", PAGES.home, "home"), CLIENTS = entry("clients", "Clientes", PAGES.clients, "clients");
-const FOOT = [entry("all", "Todo", "/next/todo/", "all"), entry("help", "Ayuda", "/next/ayuda/", "help"), entry("administration", "Administración", "/equipo/", "administration")];
+const FOOT = [entry("all", "Todo", "/next/todo/", "all"), entry("help", "Ayuda", PAGES.guias, "help"), entry("administration", "Administración", "/equipo/", "administration")];
 export const COMPANIES = {
   agency: {
     site: { installation: { name: "Empresa Ejemplo" } }, role: "Administrador", plane: "http://plane.example.test",
@@ -29,7 +29,7 @@ export const COMPANIES = {
   workshop: {
     site: { installation: { name: "Taller Veta" } }, role: "Encargada", plane: null,
     clients: ["Librería Papel de Río", "Café de la Plazuela", "Hostal Las Balconadas"].map((name, i) => ({ id: id(i + 11), name })),
-    menu: [HOME, CLIENTS, entry("tool:lista-de-cortes", "Lista de cortes", "/m/lista-de-cortes/", "tool")],
+    menu: [HOME, CLIENTS, entry("tool:cortes", "Lista de cortes", "/m/cortes/", "tool")],
     data: { sources: ["todos"], can: ["todos", "later", "clients", "tools"] },
   },
 };

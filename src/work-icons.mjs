@@ -4,7 +4,7 @@ import { ICONS } from "./rail.mjs";
 export default {
   ...ICONS,
   all: ICONS.menu, help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.9M12 16.6v.1"/>',
-  task: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="m8.2 12.2 2.6 2.6 5-5.4"/>',
+  task: '<path d="M9 6.2H5.5V20h13V6.2H15"/><path d="M9 4h6v4H9z"/><path d="M9 12.4h6M9 15.9h4"/>',
   piece: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="m3.5 16 4.6-4.4 3.6 3.4 3.2-3 5.6 5"/><circle cx="15.6" cy="8.8" r="1.3"/>',
   chat: '<path d="M4 5.5h16v10.5h-8.5L7 19.5V16H4z"/><path d="M8 9.3h8M8 12.3h5"/>',
   signal: '<path d="M12 4.5 20.5 19h-17z"/><path d="M12 10v4M12 16.4v.1"/>',

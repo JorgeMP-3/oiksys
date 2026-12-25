@@ -78,12 +78,12 @@ export function pieceRows(value, { link, approves = false }) {
 /** Conversations of GET /api/reception/v1/summary: without a client, somebody has to say whose they are; with one, they have arrived. */
 export function receptionRows(value) {
   if (value?.schema_version !== "oiksys.reception.summary.v1" || !Array.isArray(value.items)) invalid("reception");
-  return value.items.filter((item) => text(item?.id)).map((item) => {
+  return Object.assign(value.items.filter((item) => text(item?.id)).map((item) => {
     const channel = t.channels[item.channel] ?? t.sources.reception, client = text(item.client_name) && !item.unassigned ? { id: null, name: text(item.client_name) } : null;
     const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: text(item.sender_display), href: null };
     return client ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: ["seen", "later"] })
       : row("reception", item.id, "decision", { ...own, context: [own.sender, t.noClient].filter(Boolean).join(" · "), waits: true, actions: ["classify", "later"] });
-  });
+  }), { next: text(value.next_cursor) || null });
 }
 
 /**

@@ -77,7 +77,7 @@ function List({ home, view, open }) {
   };
   return (
     <section className="ok-list-area" aria-label={t.views[view]} aria-busy={waiting} onKeyDown={move}>
-      {down.length > 0 && <p className="ok-problem is-list" role="alert"><span>{t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" onClick={() => down.forEach(home.load)}>{T.retry}</button></p>}
+      {down.length > 0 && <p className="ok-problem is-list" role="alert"><span>{t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" onClick={() => down.forEach((id) => home.load(id))}>{T.retry}</button></p>}
       {view === "mine" ? lists.mine.map((group) => (
         <section key={group.id} aria-labelledby={`ok-g-${group.id}`}>
           <h2 className="ok-group" id={`ok-g-${group.id}`} data-late={group.id === "late" || undefined}>{t.groups[group.id]} <span>{group.rows.length}</span></h2>
@@ -86,8 +86,9 @@ function List({ home, view, open }) {
       )) : !empty && rows(flat(lists, view))}
       {waiting && empty ? <Loading /> : empty && !down.length && <Empty texts={t.empty[view]} />}
       {view === "arrived" && lists.seen.length > 0 && (older
-        ? <section aria-labelledby="ok-g-seen"><h2 className="ok-group" id="ok-g-seen">{t.seen}</h2>{rows(lists.seen)}</section>
-        : <button className="ok-older" type="button" onClick={() => setOlder(true)}>{t.showSeen(lists.seen.length)}</button>)}
+        ? <section aria-labelledby="ok-g-seen"><h2 className="ok-group" id="ok-g-seen">{t.seen} <span>{lists.seen.length}</span></h2>{rows(lists.seen)}</section>
+        : <button className="ok-older" type="button" onClick={() => setOlder(true)}>{t.seen} <span>{lists.seen.length}</span></button>)}
+      {view === "mine" && sources.map(([id, source]) => source.next && <button key={id} className="ok-older" type="button" onClick={() => home.load(id, true)}>{t.older}</button>)}
     </section>
   );
 }
