@@ -1,11 +1,11 @@
-// CSP reports (oiksys.csp-informes.v1, #782): the page a report is counted under. With the new frame the screens
+// CSP reports (oiksys.csp-informes.v1): the page a report is counted under. The screens of the frame
 // live under /next/: each is counted by its own name, never with an identifier in it.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { paginaDeInforme } from "../src/csp-informes.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 
-test("a report of a page of the new frame is counted on that page; never with an identifier", () => {
+test("a report of a page of the frame is counted on that page; never with an identifier", () => {
   // Every page of the frame is its own bucket, with or without the final slash or a file name.
   for (const path of Object.values(PAGES)) {
     assert.equal(paginaDeInforme(path), path, path);
@@ -21,7 +21,7 @@ test("a report of a page of the new frame is counted on that page; never with an
   assert.equal(paginaDeInforme("/next/clientes/ana.ruiz@example.test"), "/next/clientes/");
   // Something under /next/ that is no page: one bucket, with nothing of the address in it.
   for (const path of ["/next/usuario-privado/", "/next/planificadorx/", "/next/x/planificador/", "/next//"]) assert.equal(paginaDeInforme(path), "/next/[otra]/", path);
-  // Today's pages, as before.
+  // The addresses of the previous interface, by their own name too.
   assert.deepEqual(["/", "/aplicaciones/usuario-privado", "/guias/", "/usuario-privado/x", "/nextx/planificador/", "/anuncios/app/clientes/7"].map(paginaDeInforme),
     ["/", "/aplicaciones/", "/guias/", "/[otra]/", "/[otra]/", "/anuncios/"]);
 });

@@ -1,5 +1,5 @@
 // Every built frame document names, as <link rel="modulepreload">, exactly the modules its entry script imports
-// statically, with the address each import carries (#946): one missing is a round trip more, one extra is a
+// statically, with the address each import carries: one missing is a round trip more, one extra is a
 // download nobody asked for, and a different address is a second download of the same module.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -68,8 +68,8 @@ test("every frame document preloads exactly the static graph of its entry script
   assert.ok(preloading >= 15, `and they preload (${preloading})`);
 
   // Inicio by name: what the chain is today, and what is left for when it is used.
-  const inicio = [...(await readFile(join(dist, "next/index.html"), "utf8")).matchAll(LINK)].map(([, href]) => href);
-  const named = (name) => inicio.filter((href) => href.split("?")[0] === name);
+  const home = [...(await readFile(join(dist, "next/index.html"), "utf8")).matchAll(LINK)].map(([, href]) => href);
+  const named = (name) => home.filter((href) => href.split("?")[0] === name);
   for (const name of ["/_frame/v1/shell.js", "/_frame/v1/es.js", "/_frame/v1/icons.js", "/_frame/v1/pages.js", "/_frame/v1/menu-model.js", "/_frame/v1/dom.js", "/_frame/v1/session-model.js", "/_frame/v1/inicio.js", "/display-dates.js", "/dinero.js"]) {
     assert.equal(named(name).length, 1, `Inicio preloads ${name}`);
     assert.match(named(name)[0], /\?v=[0-9a-f]{16}$/, `${name} carries its hash`);

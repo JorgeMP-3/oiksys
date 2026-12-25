@@ -1,4 +1,4 @@
-// The tests leave nothing in /tmp: the user's quota is shared and it was once filled with folders of tests.
+// The tests leave nothing in /tmp: whoever runs them shares its space with others.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -13,14 +13,14 @@ async function files(dir) {
   return out;
 }
 
-test("ningún test crea carpetas en tmpdir() sin tempDir(t, prefijo), que las borra en su propio after", async () => {
+test("no test creates folders in tmpdir() without tempDir(t, prefix), which removes them in its own after", async () => {
   const offenders = [];
-  for (const file of await files("tests")) if (file !== "tests/tmp-limpieza.test.mjs")
+  for (const file of await files("tests")) if (file !== "tests/tmp-cleanup.test.mjs")
     if (/\btmpdir\(\)/.test(await readFile(join(root, file), "utf8"))) offenders.push(file);
   assert.deepEqual(offenders, []);
 });
 
-test("npm test corre con la guarda que falla si queda algo en el TMPDIR de la ejecución", async () => {
+test("pnpm test:portal runs with the guard that fails if something is left in the TMPDIR of the run", async () => {
   const { scripts } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   assert.match(scripts["test:portal"], /--test-global-setup=test-support\/tmp\.mjs/);
 });

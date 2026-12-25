@@ -9,7 +9,7 @@ const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import
 const owner = { id: "00000000-0000-4000-8000-000000000001", is_owner: true, can_manage_roles: true };
 
 test("GET of settings keeps the values and their version even if another administrator writes between the reads", {
-  skip: !process.env.OIKSYS_TEST_PG_URL && "requiere conexiones Postgres independientes",
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent Postgres connections",
 }, async t => {
   const db = await testDb(t), reached = Promise.withResolvers(), resume = Promise.withResolvers();
   t.after(() => resume.resolve());
@@ -27,9 +27,9 @@ test("GET of settings keeps the values and their version even if another adminis
   resume.resolve();
   const result = await reading;
   assert.deepEqual(result.body.settings.find(s => s.key === "administran.roles").value, ["admin", "management", "administration"]);
-  assert.equal(result.body.version, 0, "los valores antiguos no llevan la versión del cambio nuevo");
+  assert.equal(result.body.version, 0, "the old values do not carry the version of the new change");
   assert.equal((await writer.update(owner, { version: result.body.version,
-    values: { "administran.roles": ["admin", "management", "administration"] } })).status, 409, "la copia antigua no deshace la revocación");
+    values: { "administran.roles": ["admin", "management", "administration"] } })).status, 409, "the old copy does not undo the revocation");
 });
 
 test("two writes with the same version confirm only one change and its audit", async t => {
@@ -42,7 +42,7 @@ test("two writes with the same version confirm only one change and its audit", a
 });
 
 for (const endpoint of ["config", "roles"]) test(`a change of ${endpoint} that waits for the lock does not survive a revocation`, {
-  skip: !process.env.OIKSYS_TEST_PG_URL && "requiere conexiones Postgres independientes",
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent Postgres connections",
 }, async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const member = { id: "00000000-0000-4000-8000-000000000002", is_guest: false };

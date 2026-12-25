@@ -1,5 +1,5 @@
-// Permissions bridge (oiksys-app#297): «comprobar» accepts a Plane project UUID or a client id `cl_`, and reduces them,
-// with the saved list, to the canonical key of the register of clients (#272).
+// Permissions bridge: «comprobar» accepts a Plane project UUID or a client id `cl_`, and reduces them,
+// with the saved list, to the canonical key of the register of clients.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -13,10 +13,10 @@ import { testDb } from "../test-support/pg.mjs";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const OWNER = "00000000-0000-4000-8000-000000000001", PAID = "00000000-0000-4000-8000-000000000002";
 const owner = { id: OWNER, is_owner: true, role: "admin", can_manage_roles: true };
-// P1 → P2: client A changes project. P3 is B's. SIN has no project. HUERFANO is nobody's.
+// P1 → P2: client A changes project. P3 is B's. UNLINKED has no project. ORPHAN is nobody's.
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222",
-  P3 = "33333333-3333-4333-8333-333333333333", HUERFANO = "44444444-4444-4444-8444-444444444444";
-const NADIE = "cl_00000000000000000000000000";
+  P3 = "33333333-3333-4333-8333-333333333333", ORPHAN = "44444444-4444-4444-8444-444444444444";
+const NO_CLIENT = "cl_00000000000000000000000000";
 
 async function setup(t) {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [OWNER]);
@@ -32,47 +32,47 @@ async function setup(t) {
   const A = await registry.create(OWNER, { name: "Concesionario Norte", plane_project_id: P1 }, yes);
   await registry.update(OWNER, A.id, { version: A.version, plane_project_id: P2 }, yes);
   const B = await registry.create(OWNER, { name: "Talleres del Sur", plane_project_id: P3 }, yes);
-  const SIN = await registry.create(OWNER, { name: "Solo CRM" }, yes);
-  return { db, store, put, A: A.id, B: B.id, SIN: SIN.id };
+  const UNLINKED = await registry.create(OWNER, { name: "Solo CRM" }, yes);
+  return { db, store, put, A: A.id, B: B.id, SIN: UNLINKED.id };
 }
-const leer = (store, client) => store.check(PAID, "anuncios", "leer", client).then(r => r.permitido);
+const mayRead = (store, client) => store.check(PAID, "anuncios", "leer", client).then(r => r.permitido);
 
-test("puente: el mismo cliente por UUID (también el de antes del cambio de proyecto) o por cl_", async t => {
+test("bridge: the same client by UUID (also the one from before it changed project) or by cl_", async t => {
   const { store, put, A } = await setup(t);
-  assert.equal(await leer(store, A), false, "de fábrica, nada");
+  assert.equal(await mayRead(store, A), false, "from the factory, nothing");
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P1] }]);
-  for (const client of [P1, P2, A, P1.toUpperCase()]) assert.equal(await leer(store, client), true, client);
+  for (const client of [P1, P2, A, P1.toUpperCase()]) assert.equal(await mayRead(store, client), true, client);
   // The list names the new project: it also opens the old one and the cl_, because they are the same client.
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P2] }]);
-  for (const client of [P1, P2, A]) assert.equal(await leer(store, client), true, client);
+  for (const client of [P1, P2, A]) assert.equal(await mayRead(store, client), true, client);
 });
 
-test("puente: un permiso sobre A nunca abre B, se pregunte por UUID o por cl_", async t => {
+test("bridge: a permission on A never opens B, whether asked by UUID or by cl_", async t => {
   const { store, put, A, B } = await setup(t);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P1] }]);
-  for (const client of [P3, B]) assert.equal(await leer(store, client), false, client);
+  for (const client of [P3, B]) assert.equal(await mayRead(store, client), false, client);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P3] }]);
-  for (const client of [P1, P2, A]) assert.equal(await leer(store, client), false, client);
-  for (const client of [P3, B]) assert.equal(await leer(store, client), true, client);
+  for (const client of [P1, P2, A]) assert.equal(await mayRead(store, client), false, client);
+  for (const client of [P3, B]) assert.equal(await mayRead(store, client), true, client);
 });
 
 test('registry IDs and UUID aliases in stored grants resolve without rewriting or widening', async t => {
-  const { db, store, put, A, B, SIN } = await setup(t);
+  const { db, store, put, A, B, SIN: UNLINKED } = await setup(t);
   const grant = clients => put([{ kind: 'rol', role: 'paid', app: 'anuncios', action: 'leer', clients }]);
-  await grant([A, P1, SIN, NADIE]);
-  for (const client of [A, P1, P2, SIN]) assert.equal(await leer(store, client), true, client);
-  for (const client of [B, P3, NADIE, HUERFANO]) assert.equal(await leer(store, client), false, client);
-  assert.deepEqual((await store.clients(PAID, 'anuncios', 'leer')).clientes, [A, SIN].sort());
+  await grant([A, P1, UNLINKED, NO_CLIENT]);
+  for (const client of [A, P1, P2, UNLINKED]) assert.equal(await mayRead(store, client), true, client);
+  for (const client of [B, P3, NO_CLIENT, ORPHAN]) assert.equal(await mayRead(store, client), false, client);
+  assert.deepEqual((await store.clients(PAID, 'anuncios', 'leer')).clientes, [A, UNLINKED].sort());
   const [row] = await db.query("SELECT clients FROM permisos_rol WHERE role='paid' AND app='anuncios' AND action='leer'");
-  assert.deepEqual(JSON.parse(row.clients), [A, P1, SIN, NADIE].sort(), 'both aliases remain stored');
-  await grant([NADIE]);
+  assert.deepEqual(JSON.parse(row.clients), [A, P1, UNLINKED, NO_CLIENT].sort(), 'both aliases remain stored');
+  await grant([NO_CLIENT]);
   assert.deepEqual((await store.clients(PAID, 'anuncios', 'leer')).clientes, []);
-  assert.equal(await leer(store, NADIE), false);
+  assert.equal(await mayRead(store, NO_CLIENT), false);
   await grant([A]);
-  for (const client of [A, P1, P2]) assert.equal(await leer(store, client), true, client);
+  for (const client of [A, P1, P2]) assert.equal(await mayRead(store, client), true, client);
   await grant('*');
-  assert.equal(await leer(store, SIN), true);
-  assert.equal(await leer(store, NADIE), false);
+  assert.equal(await mayRead(store, UNLINKED), true);
+  assert.equal(await mayRead(store, NO_CLIENT), false);
 });
 
 test('Ads, CRM and board service checks return the same scope for either stored alias', async t => {
@@ -89,25 +89,25 @@ test('Ads, CRM and board service checks return the same scope for either stored 
 });
 
 test("bridge: orphan UUID compatibility and an unlinked client with legacy UUID grants", async t => {
-  const { store, put, A, SIN } = await setup(t);
-  await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [HUERFANO] }]);
-  assert.equal(await leer(store, HUERFANO), true, "como hasta ahora");
-  for (const client of [A, P1, SIN, NADIE]) assert.equal(await leer(store, client), false, client);
+  const { store, put, A, SIN: UNLINKED } = await setup(t);
+  await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [ORPHAN] }]);
+  assert.equal(await mayRead(store, ORPHAN), true, "as before");
+  for (const client of [A, P1, UNLINKED, NO_CLIENT]) assert.equal(await mayRead(store, client), false, client);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P1, P3] }]);
-  assert.equal(await leer(store, HUERFANO), false, "un huérfano no lo abre la lista de otros");
-  assert.equal(await leer(store, SIN), false, "sin proyecto, ninguna lista de UUID lo nombra");
+  assert.equal(await mayRead(store, ORPHAN), false, "the list of others does not open an orphan");
+  assert.equal(await mayRead(store, UNLINKED), false, "with no project, no list of UUIDs names it");
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }]);
-  for (const client of [SIN, A, HUERFANO, P3]) assert.equal(await leer(store, client), true, client);
+  for (const client of [UNLINKED, A, ORPHAN, P3]) assert.equal(await mayRead(store, client), true, client);
 });
 
-test("puente: un cl_ que no existe se deniega, también con \"*\"", async t => {
+test("bridge: a cl_ that does not exist is denied, also with \"*\"", async t => {
   const { store, put } = await setup(t);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }]);
-  assert.deepEqual(await store.check(PAID, "anuncios", "leer", NADIE), { permitido: false, fuente: "rol" });
-  assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: true, fuente: "rol" }, "sin cliente sigue igual");
+  assert.deepEqual(await store.check(PAID, "anuncios", "leer", NO_CLIENT), { permitido: false, fuente: "rol" });
+  assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: true, fuente: "rol" }, "without a client it stays the same");
 });
 
-test("puente: si el registro no se puede leer, «comprobar» falla (503) y nunca permite", async t => {
+test("bridge: if the register cannot be read, «comprobar» fails (503) and never allows", async t => {
   const { db, store, put, A } = await setup(t);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }]);
   const tokens = { anuncios: "anuncios-" + "a".repeat(40) };
@@ -115,8 +115,8 @@ test("puente: si el registro no se puede leer, «comprobar» falla (503) y nunca
   const handler = createPermisosService({ store, services, isProxy: async (req, purpose) => purpose === "proxy" });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(418).end(); });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => new Promise(r => server.close(r)));
-  const ask = cliente => fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/comprobar?` +
-    new URLSearchParams({ persona: PAID, app: "anuncios", accion: "leer", cliente }), { headers: { authorization: "Bearer " + tokens.anuncios } });
+  const ask = client => fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/comprobar?` +
+    new URLSearchParams({ persona: PAID, app: "anuncios", accion: "leer", cliente: client }), { headers: { authorization: "Bearer " + tokens.anuncios } });
 
   const ok = await ask(A);
   assert.equal(ok.status, 200);
@@ -128,24 +128,24 @@ test("puente: si el registro no se puede leer, «comprobar» falla (503) y nunca
   assert.equal(down.status, 503);
   assert.deepEqual(await down.json(), { error: { code: "unavailable" } });
   // Also when the answer was going to be «no»: a breakdown is not dressed up as a decision.
-  const nunca = await fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/comprobar?` +
+  const never = await fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/comprobar?` +
     new URLSearchParams({ persona: PAID, app: "anuncios", accion: "borrar", cliente: A }), { headers: { authorization: "Bearer " + tokens.anuncios } });
-  assert.equal(nunca.status, 503, "permiso que nunca se dio");
+  assert.equal(never.status, 503, "a permission that was never given");
   await db.run("ALTER TABLE oiksys_plane_owners_fuera RENAME TO oiksys_plane_owners");
   await put([{ kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: [] }]);
-  assert.equal((await ask(A)).status, 200, "con el registro de vuelta, responde");
+  assert.equal((await ask(A)).status, 200, "with the register back, it answers");
   await db.run("ALTER TABLE oiksys_plane_owners RENAME TO oiksys_plane_owners_fuera");
-  assert.equal((await ask(A)).status, 503, "permiso retirado por una excepción");
-  assert.equal((await ask(HUERFANO)).status, 503, "también con un UUID");
-  assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: false, fuente: "persona" }, "sin cliente no se lee el registro");
+  assert.equal((await ask(A)).status, 503, "a permission withdrawn by an exception");
+  assert.equal((await ask(ORPHAN)).status, 503, "also with a UUID");
+  assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: false, fuente: "persona" }, "without a client the register is not read");
 });
 
-test("puente: un UUID con letras en mayúsculas es el mismo proyecto", async t => {
+test("bridge: a UUID with capital letters is the same project", async t => {
   const { db, store, put } = await setup(t);
   const yes = async () => true, P = "abcdef01-2345-4abc-9def-0123456789ab";
   const C = await new ClientRegistry(db, () => 2).create(OWNER, { name: "Con letras", plane_project_id: P.toUpperCase() }, yes);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P.toUpperCase()] }]);
-  for (const client of [P, P.toUpperCase(), C.id]) assert.equal(await leer(store, client), true, client);
+  for (const client of [P, P.toUpperCase(), C.id]) assert.equal(await mayRead(store, client), true, client);
 });
 
 test('agent grants use the same client registry bridge and fail closed', async t => {
@@ -154,7 +154,7 @@ test('agent grants use the same client registry bridge and fail closed', async t
   await store.setAgent(id, 'Synthetic', 'active');
   await put([{kind:'agente', agent_id:id, app:'anuncios', action:'leer', clients:[P1]}]);
   for (const client of [P1, P2, A]) assert.equal((await store.checkAgent(id, 'anuncios', 'leer', client)).permitido, true);
-  for (const client of [B, P3, NADIE]) assert.equal((await store.checkAgent(id, 'anuncios', 'leer', client)).permitido, false);
+  for (const client of [B, P3, NO_CLIENT]) assert.equal((await store.checkAgent(id, 'anuncios', 'leer', client)).permitido, false);
   await db.run('DROP TABLE oiksys_plane_owners CASCADE');
   await assert.rejects(store.checkAgent(id, 'anuncios', 'leer', A));
 });

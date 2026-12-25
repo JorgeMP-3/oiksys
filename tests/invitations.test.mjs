@@ -11,7 +11,7 @@ const issuer = "https://id.oiksys.test/application/o/oiksys-app/";
 const subject = "00000000-0000-4000-8000-000000000002";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url)));
 
-test('un fallo sostenido deja de reintentar y pide atención', async t => {
+test('a failure that lasts stops being retried and asks for attention', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, calls = 0;
   const store = new Invitations({ db, roles, issuer, now: () => clock,
@@ -29,7 +29,7 @@ test('un fallo sostenido deja de reintentar y pide atención', async t => {
   assert.equal((await db.query('SELECT count(*)::int AS n FROM oiksys_users'))[0].n, 1);
 });
 
-test('dos drains solapados hacen una llamada y respetan el siguiente plazo', async t => {
+test('two overlapping drains make one call and respect the next time limit', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, calls = 0, start, release;
   const started = new Promise(resolve => { start = resolve; });
@@ -61,16 +61,16 @@ test('dos drains solapados hacen una llamada y respetan el siguiente plazo', asy
   assert.equal(calls, 3);
 });
 
-test("una invitación conserva rol y reintenta con la misma solicitud tras un fallo", async t => {
+test("an invitation keeps its role and retries with the same request after a failure", async t => {
   const db = await testDb(t), calls = [];
   let online = false, clock = 1000;
-  const puerta = { async orden(order, data) {
+  const door = { async orden(order, data) {
     calls.push({ order, data });
     if (!online) throw new PuertaError(503, "iam_unavailable");
     return { subject };
   } };
   const roles = new RoleStore(db, matrix, [owner.id]);
-  const store = new Invitations({ db, puerta, roles, issuer, now: () => clock });
+  const store = new Invitations({ db, puerta: door, roles, issuer, now: () => clock });
   const result = await store.create(owner, { nombre: "Ana", correo: "ana@example.test", role: "paid" }, async () => true);
   let [row] = await store.list();
   assert.equal(row.state, "pending");
@@ -84,16 +84,16 @@ test("una invitación conserva rol y reintenta con la misma solicitud tras un fa
   assert.equal((await db.query("SELECT email FROM oiksys_identities WHERE issuer=$1 AND subject=$2", [issuer, subject]))[0].email, null);
 });
 
-test('cada reenvío usa una clave nueva, que conserva si se pierde la respuesta', async t => {
+test('each resend uses a new key, which it keeps if the answer is lost', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, fail = true;
-  const calls = [], puerta = { async orden(order, data) {
+  const calls = [], door = { async orden(order, data) {
     calls.push({ order, data });
     if (order === 'invitar') return { subject };
     if (fail) { fail = false; throw new PuertaError(503, 'iam_unavailable'); }
     return { ok: true };
   } };
-  const store = new Invitations({ db, roles, puerta, issuer, now: () => clock });
+  const store = new Invitations({ db, roles, puerta: door, issuer, now: () => clock });
   const { id } = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
   await store.resend(owner, id, async () => true);
   await store.resend(owner, id, async () => true);
@@ -104,16 +104,16 @@ test('cada reenvío usa una clave nueva, que conserva si se pierde la respuesta'
   assert.notEqual(calls[2].data.solicitud, calls[3].data.solicitud);
 });
 
-test("una anulación pendiente se reintenta sin reenviar la invitación", async t => {
+test("a pending cancellation is retried without sending the invitation again", async t => {
   const db = await testDb(t), calls = [];
   let clock = 1000, online = false;
-  const puerta = { async orden(order, data) {
+  const door = { async orden(order, data) {
     calls.push({ order, data });
     if (!online) throw new PuertaError(503, "iam_unavailable");
     return { ok: true };
   } };
   const roles = new RoleStore(db, matrix, [owner.id]);
-  const store = new Invitations({ db, puerta, roles, issuer, now: () => clock });
+  const store = new Invitations({ db, puerta: door, roles, issuer, now: () => clock });
   const result = await store.create(owner, { nombre: "Paz", correo: "paz@example.test", role: "paid" }, async () => true);
   await store.cancel(owner, result.id, async () => true);
   assert.equal((await store.list())[0].state, "cancel_pending");
@@ -124,7 +124,7 @@ test("una anulación pendiente se reintenta sin reenviar la invitación", async 
   assert.equal((await db.query("SELECT status FROM oiksys_users WHERE id=$1", [result.user_id]))[0].status, "disabled");
 });
 
-test('la auditoría de invitación muestra actor y persona sin incluir el correo', async t => {
+test('the audit of an invitation shows the actor and the person without including the address', async t => {
   const { auditLog, auditQuery } = await import('../src/registro.mjs');
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   const store = new Invitations({ db, puerta: { async orden() { return { subject }; } }, roles, issuer });
@@ -139,7 +139,7 @@ test('la auditoría de invitación muestra actor y persona sin incluir el correo
   assert.ok(!JSON.stringify([audit, page2]).includes('privado@example.test'));
 });
 
-test('una respuesta sin confirmación no da por anulada una cuenta', async t => {
+test('an answer with no confirmation does not take an account as cancelled', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let answer = { subject };
   const store = new Invitations({ db, puerta: { async orden() { return answer; } }, roles, issuer });
@@ -151,7 +151,7 @@ test('una respuesta sin confirmación no da por anulada una cuenta', async t => 
   assert.equal((await db.query('SELECT status FROM oiksys_users WHERE id=$1', [user_id]))[0].status, 'active');
 });
 
-test('una autorización revocada no crea persona, rol ni auditoría y no llama a IAM', async t => {
+test('a revoked authorization creates no person, role or audit and does not call the identity service', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let calls = 0;
   const store = new Invitations({ db, puerta: { async orden() { calls++; return { subject }; } }, roles, issuer });
@@ -162,14 +162,14 @@ test('una autorización revocada no crea persona, rol ni auditoría y no llama a
   assert.equal(calls, 0);
 });
 
-test('una invitación aplica el segundo factor exigido al rol desde el primer enlace', async t => {
+test('an invitation applies the second factor required for the role from the first link on', async t => {
   const { SettingsStore } = await import('../src/ajustes.mjs');
   const { MfaSync } = await import('../src/mfa-sync.mjs');
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
-  const calls = [], puerta = { async orden(order, body) { calls.push({ order, body }); return { subject }; } };
-  const mfa = new MfaSync({ db, roles, puerta, issuer }); roles.mfa = settings.mfa = mfa;
+  const calls = [], door = { async orden(order, body) { calls.push({ order, body }); return { subject }; } };
+  const mfa = new MfaSync({ db, roles, puerta: door, issuer }); roles.mfa = settings.mfa = mfa;
   assert.equal((await settings.update(owner, { version: 0, values: { 'mfa.roles': ['paid'] } })).status, 200);
-  const store = new Invitations({ db, puerta, roles, issuer });
+  const store = new Invitations({ db, puerta: door, roles, issuer });
   await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
   assert.equal(calls[0].order, 'invitar');
   assert.equal(calls[0].body.admin, true);
@@ -177,7 +177,7 @@ test('una invitación aplica el segundo factor exigido al rol desde el primer en
 });
 
 // «Reintentar» for the invitation that reached the limit of 5, without removing the limit.
-test('reintentar tras el tope vuelve a invitar con la misma clave y el contador a cero; el tope sigue', async t => {
+test('retrying after the limit invites again with the same key and the counter at zero; the limit stays', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, online = false;
   const calls = [], store = new Invitations({ db, roles, issuer, now: () => clock, puerta: { async orden(order, data) {
@@ -213,7 +213,7 @@ test('reintentar tras el tope vuelve a invitar con la misma clave y el contador 
   assert.deepEqual(audit, [{ actor: owner.id, action: 'retry_requested' }, { actor: owner.id, action: 'retry_requested' }]);
 });
 
-test('reintentar un reenvío que llegó al tope repite el reenvío con su clave, no la invitación', async t => {
+test('retrying a resend that reached the limit repeats the resend with its key, not the invitation', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, online = true;
   const calls = [], store = new Invitations({ db, roles, issuer, now: () => clock, puerta: { async orden(order, data) {
@@ -234,7 +234,7 @@ test('reintentar un reenvío que llegó al tope repite el reenvío con su clave,
   assert.equal((await store.list())[0].state, 'sent');
 });
 
-test('un rechazo de IAM (correo ocupado) no se puede reintentar', async t => {
+test('a refusal of the identity service (address taken) cannot be retried', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let calls = 0;
   const store = new Invitations({ db, roles, issuer, puerta: { async orden() { calls++; throw new PuertaError(409, 'iam_rejected'); } } });
@@ -253,21 +253,21 @@ test('un rechazo de IAM (correo ocupado) no se puede reintentar', async t => {
 
 // Cancelling and inviting the same address again. In the BFF, the cancelled one releases the address and the new one
 // carries another request.
-test('anular y volver a invitar el mismo correo: otra solicitud y otra persona', async t => {
+test('cancelling and inviting the same address again: another request and another person', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   const calls = [], store = new Invitations({ db, roles, issuer, puerta: { async orden(order, data) {
     calls.push({ order, data });
     return order === 'invitar' ? { subject: calls.length === 1 ? subject : '00000000-0000-4000-8000-000000000003' } : { ok: true };
   } } });
-  const uno = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
+  const earlier = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
   await assert.rejects(store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true), { status: 409, code: 'email_taken' });
-  await store.cancel(owner, uno.id, async () => true);
-  const dos = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
-  assert.notEqual(dos.id, uno.id); assert.notEqual(dos.user_id, uno.user_id);
+  await store.cancel(owner, earlier.id, async () => true);
+  const later = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
+  assert.notEqual(later.id, earlier.id); assert.notEqual(later.user_id, earlier.user_id);
   assert.deepEqual(calls.map(c => c.order), ['invitar', 'anular', 'invitar']);
   assert.notEqual(calls[2].data.solicitud, calls[0].data.solicitud);
   const states = Object.fromEntries((await store.list()).map(r => [r.id, r.state]));
-  assert.deepEqual(states, { [uno.id]: 'cancelled', [dos.id]: 'sent' });
+  assert.deepEqual(states, { [earlier.id]: 'cancelled', [later.id]: 'sent' });
 });
 
 test('delivery uses confirmed audit and IAM expiry without adding fields to unknown historic outcomes', async t => {

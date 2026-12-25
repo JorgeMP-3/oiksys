@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
+import { RESERVED as RESERVADOS } from "../modules/catalogue.mjs";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cargarCatalogo } from "../catalogo/catalogo.mjs";
@@ -22,7 +23,6 @@ const AYUDA = `Uso: ./devkit <orden> …
 Más en README.md y AGENTS.md.`;
 
 const NOMBRE = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-const RESERVADOS = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
 
 function opcion(args, nombre) {
   const i = args.indexOf(nombre);

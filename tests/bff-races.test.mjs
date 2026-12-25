@@ -1,4 +1,4 @@
-// Races of tokens between two instances of the BFF (#173). With OIKSYS_TEST_PG_URL they run against a real Postgres;
+// Races of tokens between two instances of the BFF. With OIKSYS_TEST_PG_URL they run against a real Postgres;
 // without it, against PGlite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -57,20 +57,20 @@ async function fixture(t, fetchA, fetchB = fetchA) {
   return { db, a: servers[0], b: servers[1], request, queued, advance: ms => { clock += ms; } };
 }
 
-test("R1: the logout with an old copy queues the refresh in force in the database, not its own", async t => {
+test("logout with an old copy: it queues the refresh in force in the database, not its own", async t => {
   const f = await fixture(t, identity), original = await f.a.sessionStore.create(tokens());
   const stale = await f.b.sessionStore.get(original.cookie);
   assert.equal(await f.a.sessionStore.claimRefresh(original.id, 0, "owner-a", 30_000), true);
   assert.equal(await f.a.sessionStore.finishRefresh(original.id, "owner-a", tokens("r1", BASE + 3_600_000)), true);
   await f.b.sessionStore.queueRevoke(stale);
   assert.equal(await f.a.sessionStore.byId(original.id), null);
-  assert.deepEqual(await f.queued(), ["r1"], "se revoca lo que estaba en la base");
+  assert.deepEqual(await f.queued(), ["r1"], "what was in the database is revoked");
   // A second old copy (another late logout) does not overwrite the revocation already queued.
   await f.b.sessionStore.queueRevoke(stale);
   assert.deepEqual(await f.queued(), ["r1"]);
 });
 
-test("R1 over HTTP: logout in B held, refresh in A confirmed; the authorization server ends with no live refresh", async t => {
+test("logout over HTTP: held in B, with the refresh in A confirmed; the authorization server ends with no live refresh", async t => {
   const as = issuer(), f = await fixture(t, as.fetch), original = await f.a.sessionStore.create(tokens());
   const reached = Promise.withResolvers(), resume = Promise.withResolvers(), queue = f.b.sessionStore.queueRevoke.bind(f.b.sessionStore);
   f.b.sessionStore.queueRevoke = async session => { reached.resolve(); await resume.promise; return queue(session); };
@@ -81,10 +81,10 @@ test("R1 over HTTP: logout in B held, refresh in A confirmed; the authorization 
   resume.resolve(); assert.equal((await loggingOut).status, 200);
   await f.b.flushRevocations();
   assert.equal(await f.a.sessionStore.byId(original.id), null);
-  assert.deepEqual(as.revoked, ["r1"]); assert.equal(as.live.size, 0, "r1 revocado: nada queda vivo");
+  assert.deepEqual(as.revoked, ["r1"]); assert.equal(as.live.size, 0, "r1 revoked: nothing is left alive");
 });
 
-test("R2: if the rotated refresh cannot be saved, the old one is not repeated and the new one is revoked", async t => {
+test("if the rotated refresh cannot be saved, the old one is not repeated and the new one is revoked", async t => {
   const as = issuer(), f = await fixture(t, as.fetch), original = await f.a.sessionStore.create(tokens());
   const run = f.db.run;
   f.db.run = async (sql, params) => {
@@ -92,18 +92,18 @@ test("R2: if the rotated refresh cannot be saved, the old one is not repeated an
     return run(sql, params);
   };
   const first = await f.request(f.a, original.cookie);
-  assert.equal(first.status, 503); assert.equal(first.headers.get("set-cookie"), null, "un fallo transitorio no borra la cookie");
+  assert.equal(first.status, 503); assert.equal(first.headers.get("set-cookie"), null, "a passing failure does not delete the cookie");
   f.db.run = run;
   // Without waiting for the lease: whoever could not save left it expired, and the other instance sees it as uncertain.
   const second = await f.request(f.b, original.cookie);
   assert.equal(second.status, 401);
-  assert.deepEqual(as.sent, ["r0"], "el refresh consumido no se vuelve a enviar");
-  assert.ok(as.revoked.includes("r1"), "el refresh que no se guardó se revoca en el AS");
+  assert.deepEqual(as.sent, ["r0"], "the refresh already used is not sent again");
+  assert.ok(as.revoked.includes("r1"), "the refresh that was not saved is revoked in the authorization server");
   await f.b.flushRevocations();
   assert.equal(as.live.size, 0); assert.equal(await f.a.sessionStore.byId(original.id), null);
 });
 
-test("R2: saving held beyond the lease: the other instance closes without repeating and the late result is revoked", async t => {
+test("saving held beyond the lease: the other instance closes without repeating and the late result is revoked", async t => {
   const as = issuer(), f = await fixture(t, as.fetch), original = await f.a.sessionStore.create(tokens());
   const reached = Promise.withResolvers(), resume = Promise.withResolvers(), run = f.db.run;
   f.db.run = async (sql, params) => {
@@ -114,16 +114,16 @@ test("R2: saving held beyond the lease: the other instance closes without repeat
   await reached.promise;
   f.advance(31_000);
   const second = await f.request(f.b, original.cookie);
-  assert.equal(second.status, 401, "lease vencido con dueño: resultado incierto");
+  assert.equal(second.status, 401, "lease expired with an owner: uncertain result");
   assert.deepEqual(as.sent, ["r0"]);
   resume.resolve(); f.db.run = run;
-  assert.equal((await first).status, 401, "la sesión ya no existe: el resultado tardío no la resucita");
+  assert.equal((await first).status, 401, "the session no longer exists: the late result does not bring it back");
   await f.a.flushRevocations(); await f.b.flushRevocations();
   assert.deepEqual(as.revoked.sort(), ["r0", "r1"]); assert.equal(as.live.size, 0);
   assert.equal(await f.a.sessionStore.byId(original.id), null);
 });
 
-test("R3: ten revocations with slow sendings and two instances: each token is sent once", async t => {
+test("ten revocations with slow sendings and two instances: each token is sent once", async t => {
   const calls = [], reached = Promise.withResolvers(), resume = Promise.withResolvers();
   let countA = 0, f;
   const token = options => new URLSearchParams(options.body).get("token");
@@ -143,19 +143,19 @@ test("R3: ten revocations with slow sendings and two instances: each token is se
   assert.equal((await f.a.sessionStore.pendingRevocations()).length, 0);
 });
 
-test("R3: only the owner in force confirms or gives back a revocation", async t => {
+test("only the owner in force confirms or gives back a revocation", async t => {
   const f = await fixture(t, identity);
   await f.a.sessionStore.queueRevoke({ id: "sintetica", tokens: tokens("r9") });
   const row = await f.a.sessionStore.claimRevocation("dueño-a");
   f.advance(61_000);
-  assert.ok(await f.b.sessionStore.claimRevocation("dueño-b"), "vencido el lease, otra instancia la reclama");
+  assert.ok(await f.b.sessionStore.claimRevocation("dueño-b"), "with the lease expired, another instance claims it");
   await f.a.sessionStore.revoked(row.id, "dueño-a"); await f.a.sessionStore.retryRevocation(row.id, "dueño-a");
-  assert.equal((await f.db.query("SELECT lease_owner FROM revocations"))[0].lease_owner, "dueño-b", "el dueño viejo no la toca");
+  assert.equal((await f.db.query("SELECT lease_owner FROM revocations"))[0].lease_owner, "dueño-b", "the old owner does not touch it");
   await f.b.sessionStore.revoked(row.id, "dueño-b");
   assert.equal((await f.a.sessionStore.pendingRevocations()).length, 0);
 });
 
-test("R2b: answer lost after consuming r0: the lease is not released and the other instance does not repeat the refresh while it closes", async t => {
+test("answer lost after consuming r0: the lease is not released and the other instance does not repeat the refresh while it closes", async t => {
   const sent = [], live = new Set(["r0"]), reached = Promise.withResolvers(), resume = Promise.withResolvers();
   const fetchImpl = async (url, options) => {
     const path = new URL(url).pathname, form = new URLSearchParams(options.body);
@@ -176,11 +176,11 @@ test("R2b: answer lost after consuming r0: the lease is not released and the oth
   const second = await f.request(f.b, original.cookie);
   resume.resolve();
   assert.equal((await first).status, 401); assert.equal(second.status, 401);
-  assert.deepEqual(sent, ["r0"], "el refresh consumido no se vuelve a enviar");
+  assert.deepEqual(sent, ["r0"], "the refresh already used is not sent again");
   assert.equal(await f.a.sessionStore.byId(original.id), null);
 });
 
-test("R2b: if the request never left, the lease is released and the next attempt refreshes", async t => {
+test("if the request never left, the lease is released and the next attempt refreshes", async t => {
   let down = true; const sent = [];
   const fetchImpl = async (url, options) => {
     const path = new URL(url).pathname;
