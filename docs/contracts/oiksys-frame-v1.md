@@ -38,6 +38,14 @@ with what.
   the part that failed says so. On the older pages, `read` of `dom.js` tells it with the event `ok:refused`.
 - **Signing out** empties what was half written in the tab, and a page the browser kept is asked again before it is seen.
   When it cannot be done, the button says so and can be pressed again.
+- **Who is signed in in this browser** is in `localStorage`, in `ok:person`: each written page puts the identifier of its
+  person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
+  there, because the browser tells it or because somebody comes back to it, empties itself at once, without waiting for the
+  server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
+- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
+  sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
+  ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
+  a guest does the same.
 - **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
 - **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
   server. The person, the session and the permissions stay the same.

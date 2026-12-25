@@ -76,12 +76,13 @@ export function createHome({ sources, later, finished, send, address, me, writes
   }
 
   // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
-  let looking = null, again = false;
-  /** Reads everything again, when somebody comes back to the tab, and shows it at once: no row moves twice. */
-  function fresh() {
+  let looking = null, again = false, strict = false;
+  /** Reads everything again, when somebody comes back to the tab, and shows it at once: no row moves twice. With `sure`, what cannot be read again does not stay. */
+  function fresh(sure = false) {
     if (!state.together) return Promise.resolve();
     again = true;
-    return looking ??= (async () => { while (again) { again = false; await look(); } })().finally(() => { looking = null; });
+    strict ||= sure;
+    return looking ??= (async () => { while (again) { again = false; await look(); } })().finally(() => { looking = null; strict = false; });
   }
   async function look() {
     const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading");
@@ -91,7 +92,7 @@ export function createHome({ sources, later, finished, send, address, me, writes
         const all = { kind: "ready", rows: [], next: null, all: null, pages: 0 };
         do { const some = await sources[id](all.next ?? undefined); Object.assign(all, { rows: [...all.rows, ...some.filter((row) => !all.rows.some((one) => one.key === row.key))], next: some.next ?? null, all: some.all ?? null, pages: all.pages + 1 }); } while (all.next && all.pages < (before[id].pages ?? 1));
         return all;
-      } catch (error) { return failed(error, before[id].rows); }
+      } catch (error) { return failed(error, strict ? [] : before[id].rows); }
     })]);
     // What the person has done meanwhile in a source is newer than what was read of it.
     const still = ids.map((id, i) => [id, found[i]]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));

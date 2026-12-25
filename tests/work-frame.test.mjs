@@ -111,18 +111,47 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.goto(origin + "/next/?rol=admin");
     });
 
-    for (const told of [true, false]) open(`when another person signs in, the pages that were open are theirs${told ? "" : ", also in a browser that does not tell the other tabs"}`, "/next/", async ({ page, origin }) => {
+    // The server does not answer who is signed in: nothing of the one before may be waiting for it.
+    for (const told of [true, false]) open(`when another person signs in, the pages that were open are emptied before the server answers${told ? "" : ", also in one that was not told"}`, "/next/", async ({ page, origin }) => {
       const mine = [page, await page.context().newPage(), await page.context().newPage(), await page.context().newPage()], paths = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/"], other = await page.context().newPage();
       for (const [i, one] of mine.entries()) {
-        if (!told) await one.addInitScript(() => { delete globalThis.BroadcastChannel; });
+        if (!told) await one.addInitScript(() => addEventListener("storage", (event) => event.stopImmediatePropagation(), true));
         await one.goto(origin + paths[i]);
+        await one.route("**/auth/session", () => {});
       }
       await other.goto(origin + "/next/todo/?rol=accounts");
       for (const [i, one] of mine.entries()) {
-        if (!told) await one.evaluate(() => dispatchEvent(new Event("focus")));
+        if (!told) assert.equal(await one.evaluate(() => { dispatchEvent(new Event("focus")); return document.body.hidden; }), true, paths[i]);
         await one.waitForFunction(() => document.querySelector(".ok-who.is-side .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
       }
       await other.goto(origin + "/next/?rol=admin");
+    });
+
+    open("after more than a minute out of sight, nothing is seen until it has been read again", "/next/", async ({ page }) => {
+      await page.waitForSelector(".ok-row");
+      const session = "**/auth/session", row = page.locator(".ok-row").first();
+      const back = (ms) => page.evaluate((away) => {
+        const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); };
+        set(true); Date.now = () => now() + away; set(false); Date.now = now;
+        return [getComputedStyle(document.querySelector(".ok-row b")).visibility, getComputedStyle(document.querySelector(".ok-band-title")).visibility, document.title === "OikSys"];
+      }, ms);
+      let answer; const held = new Promise((done) => { answer = done; }), title = await page.title();
+      await page.route(session, async (route) => { await held; await route.continue(); });
+      assert.deepEqual(await back(30_000), ["visible", "visible", false], "a moment away changes nothing");
+      assert.deepEqual(await back(61_000), ["hidden", "visible", true], "the frame stays");
+      answer();
+      await row.waitFor();
+      assert.equal(await page.title(), title);
+      await page.unroute(session);
+      // Nobody answers: it says so, and it can be asked again.
+      await page.route(session, (route) => route.abort());
+      await back(61_000);
+      await page.getByText("No se ha podido volver a leer esta pantalla.").waitFor();
+      assert.equal(await row.isVisible(), false);
+      await page.unroute(session);
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      await row.waitFor();
+      assert.equal(await page.locator(".ok-covered").count(), 0);
     });
 
     open("a page that was taken from somebody leaves their menu when they come back to the tab", "/next/", async ({ page }) => {

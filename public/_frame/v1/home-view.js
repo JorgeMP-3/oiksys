@@ -227,7 +227,6 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const open = form ? NEW : row ? row.key : null, opened = open !== seen.open;
     // The piece as the person has it in front: a version that arrives meanwhile is offered, and does not take its place.
     const newer = !opened && row?.version?.n > seen.front?.version?.n ? row.version.n : null, front = newer ? seen.front : row;
-    if (opened && !seen.open) at.keep();
     if (opened) Object.assign(ui, { writing: Boolean(row && home.draftOf(row.key)), client: "", saving: false, problem: "" });
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}

@@ -56,20 +56,20 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     if (await readList()) { readBlocks(); await readBeside(); }
   }
   // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
-  let looking = null, more = false;
-  /** Reads again what this person may see, when they come back to the tab: a client that was taken from them leaves. */
-  function fresh() {
+  let looking = null, more = false, strict = false;
+  /** Reads again what this person may see, when they come back to the tab: a client that was taken from them leaves, and with `sure`, what cannot be read again. */
+  function fresh(sure = false) {
     if (state.list.kind === "loading") return Promise.resolve();
     more = true;
-    return looking ??= (async () => { while (more) { more = false; await look(); } })().finally(() => { looking = null; });
+    strict ||= sure;
+    return looking ??= (async () => { while (more) { more = false; await look(); } })().finally(() => { looking = null; strict = false; });
   }
   async function look() {
     if (state.list.kind !== "ready") return start();
-    if (!await readList()) return;
+    if (!await readList(strict)) return;
     for (const key of answers.keys()) if (!state.list.clients.some((one) => key.startsWith(one.id + " "))) answers.delete(key);
     if (state.form && state.form.kind !== "create" && !client()) set({ form: null });
-    readBlocks();
-    await Promise.all([readBeside(), state.archived && readArchived()]);
+    await Promise.all([readBlocks(), readBeside(), state.archived && readArchived()]);
   }
 
   // ── The open client ──
@@ -85,7 +85,7 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     answers.set(key, answer);
     set({});
   }
-  const readBlocks = (only = () => true) => { const one = client(); if (one) for (const { id } of blocks) if (only(reads.block(id))) readBlock(one, id); };
+  const readBlocks = (only = () => true) => { const one = client(); return Promise.all(one ? blocks.filter(({ id }) => only(reads.block(id))).map(({ id }) => readBlock(one, id)) : []); };
 
   function open(id) {
     const before = state.chosen.id;

@@ -129,13 +129,15 @@ const narrow = matchMedia("(max-width: 45rem)");
 /**
  * On a phone what opens takes the place of the list. It starts at its beginning, wherever the list was, and the list comes
  * back where it was. The browser is told not to do it as well, because it would leave one at the height of the other.
- * @returns {{ keep: () => void, opened: () => void, closed: () => void }}  `keep`, before the list goes; the others, once it is drawn
+ * Its height is noted while it moves: when something opens, the page is already another one, and shorter.
+ * @returns {{ opened: () => void, closed: () => void }}  to be called once it is drawn
  */
 export function heights() {
   let list = 0;
   history.scrollRestoration = "manual";
+  addEventListener("scroll", () => { if (!document.body.hasAttribute("data-ok-open")) list = scrollY; }, { passive: true });
   const to = (y) => { if (narrow.matches) scrollTo(0, y); };
-  return { keep: () => { list = scrollY; }, opened: () => to(0), closed: () => to(list) };
+  return { opened: () => to(0), closed: () => to(list) };
 }
 /** Tells whoever draws that the screen went from phone to computer or back: a menu is not the same in both. */
 export const onNarrow = (tell) => narrow.addEventListener("change", tell);
