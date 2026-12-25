@@ -476,11 +476,11 @@ ${local ? "" : `<div class="ok-section" data-ok-profile-plane hidden></div>
 <h2 class="ok-h2" id="ok-s-role">${esc(T.role.title)}</h2>
 <div class="ok-card ok-block" data-ok-role-form aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
 </section>
-${local ? "" : `<section class="ok-section" aria-labelledby="ok-s-permissions" data-ok-permissions-section>
+<section class="ok-section" aria-labelledby="ok-s-permissions" data-ok-permissions-section>
 <h2 class="ok-h2" id="ok-s-permissions">${esc(T.permissions.title)}</h2>
 <p class="ok-meta" data-ok-permissions-lede>${esc(T.permissions.lede)}</p>
 <div class="ok-card ok-block" data-ok-permissions aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
-</section>`}
+</section>
 ${whoSeesWhat(matrix, { plane: !local })}
 <section class="ok-section" aria-labelledby="ok-s-look">
 <h2 class="ok-h2" id="ok-s-look">${esc(t.look)}</h2>

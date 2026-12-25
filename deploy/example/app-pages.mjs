@@ -2,7 +2,10 @@
 // entry opens them; here it opens a page that says so, inside the frame, instead of an error or an address that does
 // not exist. A module's page (Anuncios, CRM, Tableros) and Plane's look the same: the frame is put by mount.js, as in
 // any page the shell does not render.
+import { readFile } from "node:fs/promises";
 import { INSTALLATION, SITE } from "../../src/installation.mjs";
+import { withNames } from "../../src/product-name.mjs";
+import { brandLockup, outsidePage } from "../../src/render-frame.mjs";
 
 const TEXT = {
   lede: { anuncios: "Los anuncios de cada cliente: lo que gastan, lo que consiguen y cómo evolucionan.", crm: "Los contactos, las citas y las ventas, y de qué campaña vienen.",
@@ -15,13 +18,15 @@ const TEXT = {
   body: (name) => `${name} es una aplicación aparte y no viene en este ejemplo. En una empresa que la tiene, se abre desde aquí.`,
   sheet: (name) => `Ver qué hace ${name}`,
   home: "Volver a Inicio",
+  back: "Volver a tu proyecto",
   // The link was to one thing of the application: its page here says which.
   item: (name) => `Es lo que abre ${name} con este enlace. ${name} es una aplicación aparte y no viene en este ejemplo.`,
 };
 const APPS = { anuncios: ["Anuncios", "ads"], crm: ["CRM", "crm"], tableros: ["Tableros", "boards"], plane: ["Plane", "plane"], reception: ["Recepción", "tray"],
   correo: ["Correo", "aplicaciones"], vault: ["Vaultwarden", "aplicaciones"], cuenta: ["Tu cuenta", "perfil"], mcp: ["MCP de Plane", "conexiones"], github: ["GitHub", "herramientas"] };
-// Those with an address of their own on the Internet, which in this company belongs to nobody: here they open under /demo-app/.
-const OUTSIDE = [[INSTALLATION.correo, "correo"], [INSTALLATION.vault, "vault"], [INSTALLATION.login, "cuenta"], [INSTALLATION.mcp, "mcp"], [new URL("..", SITE.devkitUrl + "/").href.slice(0, -1), "github"]];
+// Those with an address of their own on the Internet, if the installation has them, which in this company belongs to nobody: here they open under /demo-app/.
+const OUTSIDE = [[INSTALLATION.correo, "correo"], [INSTALLATION.vault, "vault"], [INSTALLATION.login, "cuenta"], [INSTALLATION.mcp, "mcp"],
+  [URL.canParse(SITE.devkitUrl) && new URL("..", SITE.devkitUrl + "/").href.slice(0, -1), "github"]].filter(([address]) => address);
 // The ones with a sheet in Aplicaciones, which says what they do.
 const SHEETS = ["anuncios", "crm", "tableros", "plane", "correo", "vault"];
 
@@ -56,6 +61,21 @@ export function appPage(id, item, waiting = []) {
 ${waiting.length ? `<ul class="ok-list ok-section">${waiting.map((one) => `<li class="ok-item" id="${one.id}"><div><b class="ok-item-title">${esc(one.title)}</b><p>${esc(one.from)}</p></div></li>`).join("")}</ul>
 ` : ""}</main></body></html>`;
 }
+
+/**
+ * What a project of Plane opens for a guest: a page with no menu of the team, which would send them back to their own.
+ * @param {string} [project]  the name of the project, when it is one of theirs
+ */
+export async function guestPlanePage(project) {
+  const [mark, wordmark] = await Promise.all(["oiksys-mark-small", "oiksys-wordmark"].map((file) => readFile(new URL(`../../public/_frame/v1/brand/${file}.svg`, import.meta.url), "utf8")));
+  return withNames(outsidePage({ site: SITE, lockup: brandLockup({ site: SITE, mark: mark.trim(), wordmark: wordmark.trim() }), title: "Plane · {marca}",
+    heading: project || TEXT.title("Plane"), text: [project ? TEXT.item("Plane") : TEXT.body("Plane")], home: TEXT.back }));
+}
+
+// The previews of Webs live in an address of their own, which here belongs to nobody: they open under this path, and
+// what the portal says of that address (its script, its answers and its policy) says this one.
+export const PREVIEWS = "/demo-app/vista";
+export const withOwnPreviews = (text, origin) => (INSTALLATION.vista ? text.replaceAll(INSTALLATION.vista, origin + PREVIEWS) : text);
 
 /**
  * The links of a page, or of the frame's markup (frame.json), to an address of the installation, led to this same one:

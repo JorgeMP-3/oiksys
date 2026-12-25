@@ -13,6 +13,7 @@
 //   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
+import { get } from "node:http";
 import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,10 +22,11 @@ import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
+import { INSTALLATION } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
-import { appOf, appPage, withOwnAddresses } from "./app-pages.mjs";
+import { PREVIEWS, appOf, appPage, guestPlanePage, withOwnAddresses, withOwnPreviews } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
 
@@ -57,6 +59,13 @@ function tar(entries) {
   }
   return Buffer.concat([...blocks, Buffer.alloc(1024)]);
 }
+// A proposal of the web, with a second page: what «Página dentro de esta versión» opens.
+const proposal = (title, text, [paper, ink]) => [["index.html", title, text, ["contacto.html", "Contacto"]], ["contacto.html", "Contacto", "Escríbenos y te respondemos en el día.", ["index.html", "Volver a la portada"]]]
+  .map(([file, heading, body, [href, label]]) => ["./" + file, `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${heading}</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:1.5rem;padding:8vw;box-sizing:border-box;background:${paper};color:${ink};font:clamp(1.1rem,2vw,2rem)/1.5 sans-serif}h1{margin:0;font-size:clamp(2.2rem,7vw,7rem);line-height:1}p{margin:0;max-width:32em}a{color:inherit}</style>
+<h1>${heading}</h1><p>${body}</p><p><a href="${href}">${label}</a></p></html>`]);
+const PROPOSALS = { "propuesta-uno": proposal("Tu próximo viaje empieza aquí", "Primera propuesta: fondo oscuro y un titular grande.", ["#10243f", "#ffffff"]),
+  "propuesta-dos": proposal("Viaja a tu ritmo", "Segunda propuesta: fondo claro y un tono más cercano.", ["#fbf3e4", "#3a2413"]) };
 // The tools of the team and one web with two versions, created as the owner would.
 async function publishExamples(samples) {
   const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
@@ -65,8 +74,8 @@ async function publishExamples(samples) {
   const mine = { cookie: `__Host-nexo=${await f.sesion(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
   const created = await (await fetch(f.base + "/api/webs", { method: "POST", headers: { ...mine, origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
     body: JSON.stringify({ slug: "ejemplo-marco", name: "Web de ejemplo", project_id: null, source: { type: "upload" } }) })).json();
-  for (const label of ["propuesta-uno", "propuesta-dos"]) await fetch(`${f.base}/api/webs/ejemplo-marco/ingest?label=${label}&source_type=upload`, { method: "POST",
-    headers: { authorization: "Bearer " + created.publish_token, "content-type": "application/gzip" }, body: gzipSync(tar([["./", "", "5"], ["./index.html", `<h1>${label}</h1>`]])) });
+  for (const [label, files] of Object.entries(PROPOSALS)) await fetch(`${f.base}/api/webs/ejemplo-marco/ingest?label=${label}&source_type=upload`, { method: "POST",
+    headers: { authorization: "Bearer " + created.publish_token, "content-type": "application/gzip" }, body: gzipSync(tar([["./", "", "5"], ...files])) });
 }
 let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "verified", entryMode = "propio";
 // The lists of a department (GET /api/sections/paid and /studio). ?departamento=ok|vacio|parcial|403|503;
@@ -300,20 +309,22 @@ async function searchAnswer(query, cookie) {
       : { fuente: "herramientas", estado: "ok", resultados: searchMode === "vacio" ? [] : tools.map((tool) => ({ ...tool, contexto: "Herramienta del equipo" })) }] }];
 }
 
-// Incidencias (/api/issues/*, the module `issues`, which is not here): a synthetic person with two incidences
+// Incidencias (/api/issues/*, the module `issues`, which is not here): the person signed in, with two incidences
 // shared, or who administers, as the module answers. ?incidencias=ok|vacio|admin|403|503|401|falla.
 let issuesMode = "ok", issueNumber = 40;
 const ISSUE_REPOS = ["empresa-ejemplo/plane", "empresa-ejemplo/portal"];
-const ISSUES = [{ repo: ISSUE_REPOS[0], number: 12, title: "El tablero no guarda el orden de las columnas", state: "open" }, { repo: ISSUE_REPOS[1], number: 7, title: "Falta el botón de exportar en Resultados", state: "closed" }];
+const ISSUES = [{ repo: ISSUE_REPOS[0], number: 12, title: "El tablero no guarda el orden de las columnas", state: "open",
+  body: "Al mover una columna y recargar, vuelve a su sitio.\n\n## Pasos\n\n1. Abrir el tablero\n2. Mover «En curso»\n3. Recargar\n\n```\nPUT /columns 409\n```" }, { repo: ISSUE_REPOS[1], number: 7, title: "Falta el botón de exportar en Resultados", state: "closed",
+  body: "En Resultados no hay forma de descargar la tabla. Hace falta para el informe del mes." }];
 const issueUsers = [{ id: "p-ana", label: "Ana Nueva", active: true, createRepos: [ISSUE_REPOS[0]], grants: [{ repo: ISSUE_REPOS[0], number: 12 }], revision: 3 }, { id: "p-luis", label: "Luis Pardo", active: true, createRepos: [], grants: [], revision: 1 }];
-function issues(path, query, data) {
+function issues(path, query, data, person) {
   if (["401", "403", "503"].includes(issuesMode)) return [Number(issuesMode), { error: issuesMode === "403" ? "Tu cuenta no tiene acceso a Incidencias. Pide acceso al administrador." : "unavailable" }];
   const admin = issuesMode === "admin";
-  if (path === "me") return [200, { id: "p-ana", label: "Ana Nueva", admin, createRepos: admin ? ISSUE_REPOS : [ISSUE_REPOS[0]], grants: issuesMode === "vacio" || admin ? [] : ISSUES.map(({ repo, number }) => ({ repo, number })) }];
-  if (path === "issues") return [200, { items: ISSUES, nextOffset: null }];
+  if (path === "me") return [200, { id: person.id, label: person.display_name, admin, createRepos: admin ? ISSUE_REPOS : [ISSUE_REPOS[0]], grants: issuesMode === "vacio" || admin ? [] : ISSUES.map(({ repo, number }) => ({ repo, number })) }];
+  if (path === "issues") return [200, { items: ISSUES.map(({ body, ...item }) => item), nextOffset: null }];
   if (path === "issue") {
-    const found = ISSUES.find((one) => one.repo === query.get("repo") && one.number === Number(query.get("number"))) ?? { repo: query.get("repo"), number: Number(query.get("number")), title: "Incidencia de ejemplo", state: "open" };
-    return [200, { ...found, updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), body: "Al mover una columna y recargar, vuelve a su sitio.\n\n## Pasos\n\n1. Abrir el tablero\n2. Mover «En curso»\n3. Recargar\n\n```\nPUT /columns 409\n```\n\n---\nCreada desde OikSys por Luis Pardo · 00000000-0000-4000-8000-000000000002." }];
+    const found = ISSUES.find((one) => one.repo === query.get("repo") && one.number === Number(query.get("number"))) ?? { repo: query.get("repo"), number: Number(query.get("number")), title: "Incidencia de ejemplo", state: "open", body: "Una incidencia inventada." };
+    return [200, { ...found, updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), body: found.body + "\n\n---\nCreada desde OikSys por Luis Pardo · 00000000-0000-4000-8000-000000000002." }];
   }
   if (path === "create") return issuesMode === "falla" ? [502, { error: "GitHub no ha respondido. Vuelve a intentarlo en unos minutos." }] : [200, { repo: data.repo, number: ++issueNumber }];
   if (path === "admin") return [200, { users: issueUsers, repositories: ISSUE_REPOS, pending: [{ email: "antigua@example.com", motivo: "sin-entrada-plane", active: true, createRepos: [ISSUE_REPOS[0]], grants: [] }],
@@ -339,16 +350,17 @@ function reception(query) {
     items: rows.map(({ id, channel, title, from, forwarded = false, hours, client_name }) => ({ channel, title, sender_display: from, forwarded, last_message_at: new Date(Date.now() - hours * 3600_000).toISOString(),
       unassigned: !client_name, client_name, href: "/reception/#" + id })) }];
 }
-// The notices of the person's agents (oiksys.agents.v2); the ones marked as read stay so until the server stops.
+// The notices of the person's agents (oiksys.agents.v2); the ones each person marks as read stay so
+// until the server stops.
 const AGENT_NOTICES = [
   { id: "00000000-0000-4000-8000-0000000000e1", title: "El informe de Grupo Ejemplo Sur está listo", body: "He comparado noviembre con octubre.", link: "/next/resultados/", hours: 3 },
   { id: "00000000-0000-4000-8000-0000000000e2", title: "Hay tres formatos por aprobar", body: "Son de la campaña de noviembre.", link: "/next/estudio/", hours: 20 }];
 const noticesRead = new Set();
-function agentNotices(req, path) {
+function agentNotices(req, path, user) {
   const read = /^\/notices\/([0-9a-f-]+)\/read$/.exec(path)?.[1];
-  if (read && req.method === "POST" && AGENT_NOTICES.some(({ id }) => id === read)) { noticesRead.add(read); return [200, { id: read, read: true }]; }
+  if (read && req.method === "POST" && AGENT_NOTICES.some(({ id }) => id === read)) { noticesRead.add(user.id + read); return [200, { id: read, read: true }]; }
   if (path !== "/notices" || req.method !== "GET") return [404, { error: { code: "not_found" } }];
-  const notices = noticesMode === "vacio" ? [] : AGENT_NOTICES.map(({ hours, ...notice }) => ({ ...notice, agent_id: "ag_" + "a".repeat(20), agent_name: "Agente de informes", read: noticesRead.has(notice.id), created_at: new Date(Date.now() - hours * 3600_000).toISOString() }));
+  const notices = noticesMode === "vacio" ? [] : AGENT_NOTICES.map(({ hours, ...notice }) => ({ ...notice, agent_id: "ag_" + "a".repeat(20), agent_name: "Agente de informes", read: noticesRead.has(user.id + notice.id), created_at: new Date(Date.now() - hours * 3600_000).toISOString() }));
   return noticesMode === "503" ? [503, { error: { code: "unavailable" } }] : [200, { schema_version: "oiksys.agents.v2", unread: notices.filter(({ read }) => !read).length, notices }];
 }
 
@@ -358,13 +370,14 @@ const options = { signIn: false, person: ANA };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
 let transport;
-// What each link to an application opens, by its address: the page that stands for the application says it.
+// What each link to an application opens, by person and address: the page that stands for the application says it, and
+// only to whoever was given that link.
 const linked = new Map();
-function remember(value) {
+function remember(user, value) {
   if (!value || typeof value !== "object") return;
   const name = value.name ?? value.title ?? value.ad?.name ?? value.key;
-  if (typeof value.href === "string" && typeof name === "string" && name && !linked.has(value.href)) linked.set(value.href, name);
-  for (const inner of Object.values(value)) remember(inner);
+  if (typeof value.href === "string" && typeof name === "string" && name && !linked.has(user.id + value.href)) linked.set(user.id + value.href, name);
+  for (const inner of Object.values(value)) remember(user, inner);
 }
 // What this file answers by itself is refused as the real one refuses it: without a session, to a guest, and the
 // module Equipo to whoever does not administer.
@@ -375,13 +388,24 @@ async function viewer(req) {
 }
 const refusal = (user, path) => (!user ? 401 : user.is_guest || (path.startsWith("/api/equipo/") && !user.can_manage_roles) ? 403 : 0);
 
+// The answer of the portal to the host of the previews. fetch does not let the name of the host be chosen.
+const previewOf = (path) => new Promise((resolve, reject) => {
+  get(f.base + path, { headers: { host: INSTALLATION.vistaHost } }, async (answer) => {
+    const chunks = [];
+    for await (const chunk of answer) chunks.push(chunk);
+    resolve({ status: answer.statusCode, headers: answer.headers, body: Buffer.concat(chunks) });
+  }).on("error", reject);
+});
+
 async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
+  let user = null;
   if (OWN.some((prefix) => url.pathname.startsWith(prefix))) {
-    const refused = refusal(await viewer(req), url.pathname);
+    user = await viewer(req);
+    const refused = refusal(user, url.pathname);
     if (refused) return res.writeHead(refused, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: refused === 401 ? "authentication_required" : "forbidden" }));
     const end = res.end;
-    res.end = function (body, ...rest) { try { if (typeof body === "string") remember(JSON.parse(body)); } catch { /* not JSON: no links */ } return end.call(this, body, ...rest); };
+    res.end = function (body, ...rest) { try { if (typeof body === "string") remember(user, JSON.parse(body)); } catch { /* not JSON: no links */ } return end.call(this, body, ...rest); };
   }
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
@@ -480,7 +504,7 @@ async function answer(req, res) {
   if (url.searchParams.has("notificaciones")) feedMode = url.searchParams.get("notificaciones");
   if (url.searchParams.has("recepcion")) inboxMode = url.searchParams.get("recepcion");
   if (url.pathname === "/api/reception/v1/summary" || url.pathname.startsWith("/api/agentes/v2/notices")) {
-    const [status, body] = url.pathname.startsWith("/api/reception/") ? reception(url.searchParams) : agentNotices(req, url.pathname.slice("/api/agentes/v2".length));
+    const [status, body] = url.pathname.startsWith("/api/reception/") ? reception(url.searchParams) : agentNotices(req, url.pathname.slice("/api/agentes/v2".length), user);
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.pathname === "/api/sections/notifications" || url.pathname === "/api/sections/inbox") {
@@ -574,12 +598,17 @@ async function answer(req, res) {
   }
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
-  if (app && app !== "plane") {
-    const user = await viewer(req);
+  if (app) {
+    user = await viewer(req);
     if (!user) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
+    // A guest does open Plane, where their project is: here, the name of the project, which their own page has given them.
+    if (user.is_guest && app === "plane") {
+      const project = PROJECTS.find(({ id }) => url.pathname.split("/")[3] === id);
+      return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(await guestPlanePage(project?.name));
+    }
     if (user.is_guest) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/`, "cache-control": "no-store" }).end();
   }
-  if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app, linked.get(url.pathname + url.search), app === "reception" ? RECEPTION : []));
+  if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app, linked.get(user.id + url.pathname + url.search), app === "reception" ? RECEPTION : []));
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
@@ -590,14 +619,27 @@ async function answer(req, res) {
   if (url.pathname.startsWith("/api/issues/")) {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    const [status, body] = issues(url.pathname.slice("/api/issues/".length), url.searchParams, chunks.length ? JSON.parse(Buffer.concat(chunks)) : null);
+    const [status, body] = issues(url.pathname.slice("/api/issues/".length), url.searchParams, chunks.length ? JSON.parse(Buffer.concat(chunks)) : null, user);
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.pathname.startsWith("/api/anuncios/v1/")) {
     const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length), url.searchParams);
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
+  // A preview of Webs: the portal serves it by the name of its own host. Here it shares the address of the portal, so it
+  // is closed in a box of its own: its scripts run, and reach nothing of the portal.
+  if (url.pathname.startsWith(PREVIEWS + "/") && INSTALLATION.vistaHost) {
+    const path = url.pathname.slice(PREVIEWS.length), preview = await previewOf(path);
+    const root = path.split("/").slice(0, 3).join("/") + "/", html = /^text\/html/.test(preview.headers["content-type"]);
+    const { "content-type": type = "text/plain", "content-security-policy": policy = CSP } = preview.headers;
+    return res.writeHead(preview.status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff",
+      "content-security-policy": policy.replace(/frame-ancestors [^;]*/, "frame-ancestors 'self'") + "; sandbox allow-scripts" })
+      // A web is built for the root of its host: what it asks for from there is under this path.
+      .end(html ? preview.body.toString("utf8").replaceAll(`="${root}`, `="${PREVIEWS}${root}`) : preview.body);
+  }
   const { upstream, headers } = await transport.forward(req, f.base);
+  if (headers["content-security-policy"]) headers["content-security-policy"] = withOwnPreviews(headers["content-security-policy"], demoOrigin(req));
+  if (url.pathname === "/webs.js" || /^\/api\/webs(\/|$)/.test(url.pathname)) return res.writeHead(upstream.status, headers).end(withOwnPreviews(await upstream.text(), demoOrigin(req)));
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnAddresses(text, demoOrigin(req));
   if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));

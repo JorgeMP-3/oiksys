@@ -66,6 +66,17 @@ test("the section: 403 hides it, and what is not read is not «No»", () => {
   assert.deepEqual(toolsBlock(ok({ ...TOOLS, tools: [{ title: "A", path: "//evil.test/" }, { title: "B", path: "https://evil.test/" }, { title: "C", path: "javascript:alert(1)" }, { title: "D", path: "/\\evil.test" }, { title: "E" }, { title: "F", path: "/m/f/" }] })).items.map((tool) => tool.path), ["/m/f/"]);
 });
 
+test("a company without Plane: only what the person has, never a «No» about an application nobody has", () => {
+  const app = (id, per_client, read) => ({ id, per_client, actions: { leer: read, editar: { all: false, clients: [] }, borrar: { all: false, clients: [] } } });
+  const none = { all: false, clients: [] }, body = (...apps) => ({ status: 200, body: { ...PERMISSIONS, apps } });
+  const view = permissions => permissionsView({ permissions, tools: { status: 404 }, clients: { status: 200, body: CLIENTS }, alone: true });
+  const seen = view(body(app("plane", true, none), app("clientes", true, { all: false, clients: ["cl_a"] }), app("mcp", false, none)));
+  assert.deepEqual(seen.rows.map(({ id, cells }) => [id, cells[0].names]), [["clientes", ["Alfa Autos"]]]);
+  assert.deepEqual([view(body(app("plane", true, none))).kind, view(body(app("plane", true, none))).rows], ["ready", []]);
+  const html = profilePage({ site: { installation: { name: "Taller Ejemplo" } }, lockup: "<svg></svg>", local: true });
+  assert.match(html, /data-ok-permissions-section/);
+});
+
 test("the markup: the section goes after «Tu rol», with its sentence and no names of people", () => {
   const html = profilePage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
   const order = ['id="ok-s-role"', 'id="ok-s-permissions">Lo que puedes ver y hacer<', "Los permisos los da quien administra {marca}. Esto es lo que se te aplica ahora.", 'data-ok-permissions aria-busy="true"', 'id="ok-s-look"'].map((mark) => html.indexOf(mark));

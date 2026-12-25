@@ -44,11 +44,14 @@ function tabs() {
   // The moulds of the HTML (#614) kept the row: they are changed for the real tabs without anything moving.
   list.replaceChildren();
   const show = id => {
+    const from = current;
     for (const tab of found) {
       const on = tab.id === id, button = buttons.get(tab.id);
       tab.node.hidden = !on; button.setAttribute("aria-selected", String(on)); button.tabIndex = on ? 0 : -1;
     }
     current = buttons.get(id); if (current) reveal(list, current);
+    // What was done in another tab is already in the log when it is opened.
+    if (from && from !== current) found.find(tab => tab.id === id)?.node.dispatchEvent(new Event("adm:open"));
   };
   const go = id => { show(id); history.replaceState(null, "", "#" + id); };
   for (const [i, tab] of found.entries()) {
@@ -873,15 +876,17 @@ async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
     el("p", "adm-help", "Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes y ajustes. No se puede cambiar ni borrar."), status);
-  const [first, matrix, config, perms, registry] = await Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISOS_URL), call("/api/admin/client-registry")]);
-  const labels = { roles: new Map(), settings: new Map(), apps: new Map(), clients: new Map() };
-  try { for (const client of parseRegistryClients(registry.body)) labels.clients.set(client.id, client.name); } catch {}
-  for (const app of Array.isArray(perms.body?.apps) ? perms.body.apps : []) if (typeof app?.id === "string" && typeof app.label === "string") labels.apps.set(app.id, app.label);
-  try { for (const role of parseMatrix(matrix.body)) labels.roles.set(role.id, role.label); } catch {}
-  labels.sections = new Map((Array.isArray(matrix.body?.sections) ? matrix.body.sections : [])
-    .filter(s => typeof s?.id === "string" && typeof s.label === "string").map(s => [s.id, s.label]));
-  for (const s of Array.isArray(config.body?.settings) ? config.body.settings : [])
-    if (typeof s?.key === "string" && typeof s.label === "string") labels.settings.set(s.key, s.label);
+  const labels = { roles: new Map(), settings: new Map(), apps: new Map(), clients: new Map(), sections: new Map() };
+  const read = () => Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISOS_URL), call("/api/admin/client-registry")]);
+  const name = ([, matrix, config, perms, registry]) => {
+    try { for (const client of parseRegistryClients(registry.body)) labels.clients.set(client.id, client.name); } catch {}
+    for (const app of Array.isArray(perms.body?.apps) ? perms.body.apps : []) if (typeof app?.id === "string" && typeof app.label === "string") labels.apps.set(app.id, app.label);
+    try { for (const role of parseMatrix(matrix.body)) labels.roles.set(role.id, role.label); } catch {}
+    for (const s of Array.isArray(matrix.body?.sections) ? matrix.body.sections : [])
+      if (typeof s?.id === "string" && typeof s.label === "string") labels.sections.set(s.id, s.label);
+    for (const s of Array.isArray(config.body?.settings) ? config.body.settings : [])
+      if (typeof s?.key === "string" && typeof s.label === "string") labels.settings.set(s.key, s.label);
+  };
   const when = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" });
   const table = el("table", "ok-table is-dense"), thead = el("thead"), head = el("tr"), body = el("tbody");
   // The order is the server's, the most recent first: the header says so (aria-sort), without reordering here.
@@ -902,14 +907,24 @@ async function audit(section) {
     status.textContent = body.children.length ? "" : "Todavía no hay nada en el registro.";
     return page.next;
   };
-  let next = show(first);
-  if (!body.children.length && !next) return;
+  let next = null, run = 0;
+  // The rows stay until the new ones are here. If they cannot be read, the old ones do not pass for the last word.
+  const load = async () => {
+    const mine = ++run, answers = await read();
+    if (mine !== run) return;
+    name(answers); body.replaceChildren(); next = show(answers[0]);
+    wrap.hidden = !body.children.length;
+  };
+  wrap.hidden = more.hidden = true;
   section.append(wrap, more);
+  section.addEventListener("adm:open", load);
   more.addEventListener("click", async () => {
-    more.disabled = true;
-    next = show(await call(AUDIT_URL + "?before=" + encodeURIComponent(next)));
+    const mine = run; more.disabled = true;
+    const page = await call(AUDIT_URL + "?before=" + encodeURIComponent(next));
+    if (mine === run) next = show(page);
     more.disabled = false;
   });
+  await load();
 }
 
 // A table that does not fit scrolls in its box, and the edge where there is more fades (#420). For every table of the

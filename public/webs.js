@@ -21,7 +21,7 @@ export function previewUrl(web, version, path = "") {
   if (version.preview_url !== base || typeof path !== "string" || /[%\\?#]/.test(path)) return null;
   try {
     const url = new URL(path.replace(/^\/+/, ""), base);
-    return url.origin === VISTA && url.href.startsWith(base) && !url.username && !url.password ? url.href : null;
+    return url.origin === new URL(VISTA).origin && url.href.startsWith(base) && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
 

@@ -762,6 +762,7 @@ export default {
     clientsOf: (app) => `Clientes de ${app}`,
     unnamed: (n) => (n === 1 ? "1 cliente cuyo nombre no se muestra aquí" : `${n} clientes cuyo nombre no se muestra aquí`),
     namesUnread: "Los nombres de los clientes no se han podido leer ahora.",
+    none: "Todavía no tienes ningún permiso.",
     down: "Tus permisos no se han podido leer.",
     tools: { title: "Tus herramientas", none: "Todavía no tienes herramientas: te las da quien administra {marca}, desde Administración → Permisos.", down: "Tus herramientas no se han podido leer." },
   },
