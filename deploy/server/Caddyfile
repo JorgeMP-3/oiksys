@@ -57,18 +57,6 @@
 	handle /source/* {
 		respond 404
 	}
-	redir /equipo /equipo/ 308
-	handle_path /equipo/* {
-		# Static panel only. Ask the BFF for live administration rights on each request.
-		forward_auth portal:8080 {
-			uri /api/admin/roles
-			header_up Host {$PORTAL}
-		}
-		header Cache-Control "private, no-store"
-		header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
-		root * /admin
-		file_server
-	}
 	handle {
 		reverse_proxy portal:8080 {
 			header_up Host {$PORTAL}

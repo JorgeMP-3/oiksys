@@ -153,7 +153,6 @@ export function bajaMessage(row) {
 
 // What the dialog says before confirming: what happens and what does not.
 export function confirmText(row, action) {
-  if (PLANE === null) return ES.localAccounts[action === "desactivar" ? "remove" : "activate"](row.name);
   if (action === "desactivar") return `Dar de baja a ${row.name} en ${MARCA}. Se cortan sus sesiones de ${MARCA} y se pedirá también la baja de su membresía en Plane si tiene vínculo. `
     + `Si Plane no responde, su baja quedará pendiente y podrás comprobarla. Se puede reactivar ${MARCA}; la recuperación en Plane es manual.`;
   return `Reactivar a ${row.name} en ${MARCA}. Podrá volver a entrar con su login de ${MARCA}. Si su membresía de Plane se desactivó, se recupera allí manualmente.`;
@@ -165,7 +164,7 @@ export function confirmText(row, action) {
 // is never linked by email address.
 export const LOGIN_ISSUER = LOGIN + "/application/o/oiksys-app/";
 // Where a person whose Plane membership was deactivated is recovered by hand (Administración and the panel).
-export const PLANE_HOME = PLANE === null ? null : PLANE + "/";
+export const PLANE_HOME = PLANE + "/";
 export function parseSubject(text) {
   const value = String(text ?? "").trim().toLowerCase();
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null;

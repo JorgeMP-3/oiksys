@@ -193,7 +193,7 @@ ${rail}
 <div class="ok-main">
 ${top}
 <main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">
-${main}
+${main}${current === "guest" ? sourceLink() : ""}
 </main>
 </div>
 </div>

@@ -108,7 +108,6 @@ services:
       NEXO_PG_PASSWORD_FILE: /run/secrets/bff
       NEXO_TOKEN_KEY_FILE: /run/secrets/sessions
       NEXO_OWNER_IDS_FILE: /run/secrets/owners
-      NEXO_OAUTH_CLIENT_SECRET_FILE: /run/secrets/unused
       NEXO_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc
       NEXO_OIDC_ENTRADA: "1"
       NEXO_OIDC_INTERNAL_ORIGIN: http://proxy:8081
@@ -118,7 +117,7 @@ services:
       OIKSYS_BFF_MIEMBRO_LOCAL: "1"
       OIKSYS_BFF_IAM_TOKEN_FILE: /run/secrets/door
       OIKSYS_BFF_IAM_ORIGIN: http://invitations:8082
-    secrets: [bff, sessions, owners, unused, oidc, door]
+    secrets: [bff, sessions, owners, oidc, door]
     volumes:
       - ${STATE}/site:/site:ro
       - ${STATE}/dist:/app/dist:ro
@@ -146,11 +145,15 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${STATE}/caddy:/data
       - ${STATE}/site/public/brand:/brand:ro
-      - ${STATE}/admin:/admin:ro
       - ${STATE}/release/source.tar.gz:/source/oiksys-${REVISION}.tar.gz:ro
     networks: [edge, front, login]
     ports: ["80:80", "443:443"]
     depends_on: {portal: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8081/application/o/oiksys-app/jwks/]
+      interval: 5s
+      timeout: 4s
+      retries: 12
 
 networks:
   edge: {}
@@ -172,5 +175,4 @@ secrets:
   oidc: {file: "${STATE}/secrets/oidc"}
   sessions: {file: "${STATE}/secrets/sessions"}
   owners: {file: "${STATE}/secrets/owners"}
-  unused: {file: "${STATE}/secrets/unused"}
   smtp: {file: "${STATE}/secrets/smtp"}

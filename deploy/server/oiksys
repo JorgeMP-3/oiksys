@@ -70,7 +70,7 @@ def setup(args):
         path.chmod(0o400)
         os.chown(path, uid, uid)
 
-    for name in ("bff", "iam", "admin", "door", "oidc", "key", "unused"):
+    for name in ("bff", "iam", "admin", "door", "oidc", "key"):
         value = secrets.token_hex(40).encode()
         secret(name, value, 70 if name == "admin" else 1000)
         if name in ("bff", "iam"):
@@ -91,11 +91,12 @@ def setup(args):
         "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
                          "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys"},
     })
+    roles = json.loads(Path(__file__).with_name("roles.json").read_text())
+    write_json(SITE / "roles.json", roles)
     write_json(SITE / "roles-plugins.json", {
         "source": {"repository": "local/plugins", "commit": "0"*40},
         "manifest": {"schema_version": "oiksys.roles-plugins.v1", "roles": {
-            name: {"install": [], "pending": []} for name in
-            ("admin", "management", "studio", "paid", "accounts", "agile", "administration", "client")}}})
+            role["id"]: {"install": [], "pending": []} for role in roles["roles"]}}})
     for path in [SITE, *SITE.rglob("*")]:
         path.chmod(0o755 if path.is_dir() else 0o644)
 
@@ -138,22 +139,14 @@ def start():
     compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
             *(["mailbox"] if config["LAB"] == "1" else []))
     dist = STATE / "dist"
-    admin = STATE / "admin"
-    if not dist.exists() or not admin.exists():
+    if not dist.exists():
         with tempfile.TemporaryDirectory(dir=STATE) as folder:
             os.chown(folder, 1000, 1000)
             run("docker", "run", "--rm", "--network=none", "-e", "OIKSYS_SOURCE_REVISION=" + revision(),
                 "-v", f"{SITE}:/site:ro",
                 "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "--input-type=module", "-e",
                 "import {buildAll} from './src/build.mjs'; await buildAll('/output/dist')")
-            panel = Path(folder) / "admin"
-            shutil.copytree(RELEASE / "modulos/equipo/web", panel)
-            (panel / "installation.js").write_text(
-                f'export const LOGIN = "https://{config["LOGIN"]}";\nexport const PLANE = null;\n')
-            for path in (dist, admin):
-                if path.exists():
-                    shutil.rmtree(path)
-                (Path(folder) / path.name).rename(path)
+            (Path(folder) / "dist").rename(dist)
     compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
     compose("up", "-d", "--wait", "--wait-timeout", "120")
     print("Portal https://" + config["PORTAL"] + " · " + revision())
@@ -231,9 +224,8 @@ def switch(rollback):
 
 
 def rebuild():
-    for path in (STATE / "dist", STATE / "admin"):
-        if path.exists():
-            shutil.rmtree(path)
+    if (STATE / "dist").exists():
+        shutil.rmtree(STATE / "dist")
     start()
 
 

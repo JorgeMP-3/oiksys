@@ -51,8 +51,9 @@ for host in (login, portal):
     check(host, "/", [308], tls=False)
 check(portal, "/", [200, 302])
 check(portal, "/auth/metodos", [200])
+check(portal, "/equipo/", [302])
 check(portal, "/auth/oidc/login", [302])
-for path in ["/auth/session", "/api/admin/invitations", "/equipo/", "/source/oiksys-" + revision + ".tar.gz"]:
+for path in ["/auth/session", "/api/admin/invitations", "/source/oiksys-" + revision + ".tar.gz"]:
     check(portal, path, [401], {"X-Oiksys-Identity": "untrusted", "X-Forwarded-Host": login, "Remote-User": "unknown"})
 for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz", "/__entrar", "/auth/login"]:
     check(portal, path, [404])

@@ -130,14 +130,16 @@ async function check() {
   const { page: admin } = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
+  await admin.locator('a[href="/equipo/"]').first().click();
   await admin.goto(origin + "/equipo/#altas");
+  await admin.locator("[data-panel][data-local]").waitFor();
   await admin.locator(".adm-inv-form").waitFor();
   async function invite(name, email) {
     step = "invite " + name;
     const form = admin.locator(".adm-inv-form");
     await form.locator('[name="nombre"]').fill(name);
     await form.locator('[name="correo"]').fill(email);
-    await form.locator("select").selectOption("studio");
+    await form.locator("select").selectOption("member");
     const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
     await form.locator("button").click();
     assert.equal((await created).status(), 202);
@@ -158,7 +160,7 @@ async function check() {
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited two people and set guest membership");
   const { page: employee } = await enroll("sol@workshop.test");
-  assert.deepEqual(await session(employee), { status: 200, owner: false, role: "studio", guest: false });
+  assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });
   const { page: guest } = await enroll("luz@workshop.test");
   assert.deepEqual(await session(guest), { status: 200, owner: false, role: "client", guest: true });

@@ -98,7 +98,6 @@ function button(text, onClick) {
 // (.ok-alert.is-bad, #614) and «Reintentar», which asks again without removing what is already seen.
 let peopleGeneration = 0;
 async function people() {
-  if (PLANE_HOME === null) return;
   const mine = ++peopleGeneration;
   const note = document.querySelector("[data-people-note]"), table = document.querySelector("[data-people-table]");
   const tbody = document.querySelector("[data-people-rows]"), cell = document.querySelector("[data-people-load]");
@@ -221,7 +220,7 @@ async function start() {
     root.removeAttribute("aria-busy"); return;
   }
   note.textContent = "";
-  if (PLANE_HOME !== null) adoption();
+  adoption();
   await Promise.all([people(), ...OWNERS.map(owner => { const card = el("section", "ok-card adm-block"); card.dataset.owner = owner.id; blocks.append(card); return block(owner, card); })]);
   root.removeAttribute("aria-busy");
 }
