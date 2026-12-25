@@ -80,7 +80,7 @@ body is not valid. The status says which; the code in the body does not.
 
 ## On the laptop
 
-The kit reads real data through a small server of its own (`devkit/simulador/real.mjs`):
+The kit reads real data through a small server of its own (`devkit/simulator/real.mjs`):
 
 - It listens only on `127.0.0.1` and refuses a request whose `Host` is not the local address with its port, or whose
   `Origin`, if there is one, is not that same page.
