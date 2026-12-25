@@ -229,6 +229,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole("button", { name: /^Vistos/ }).click();
       await page.waitForSelector(row("notifications:n1"));
       await page.waitForSelector(row("notifications:n3"));
+      assert.match(await page.getByRole("link", { name: "Ver todos en Plane" }).getAttribute("href"), /\/notifications\/$/);
     });
 
     open("whoever does not see the client stays chosen, it is said, and it is not saved for nobody", "workshop", "/next/?nuevo=1", async ({ page, writes }) => {
@@ -254,6 +255,22 @@ for (const { name, wide, launch, context } of browsers()) {
       await client.locator("option", { hasText: "Café" }).waitFor({ state: "attached" });
       await client.selectOption({ label: "Café de la Plazuela" });
       assert.equal(await page.getByLabel("Quién lo hace").evaluate((node) => node.selectedOptions[0].textContent), "Lucía Roble");
+    });
+
+    open("whoever was chosen before a refresh is not lost when it cannot be read who there is", "workshop", "/next/?nuevo=1", async ({ page, writes }) => {
+      const who = page.getByLabel("Quién lo hace"), save = page.getByRole("button", { name: "Guardar pendiente" }), chosen = () => who.evaluate((node) => node.selectedOptions[0].textContent);
+      await who.locator("option", { hasText: "Mateo" }).waitFor({ state: "attached" });
+      await page.getByLabel("Qué hay que hacer").fill("Medir la balda");
+      await who.selectOption({ label: "Mateo Lino" });
+      let down = true;
+      await page.route("**/api/work/v1/people", (route) => (down ? route.fulfill({ status: 503, json: {} }) : route.fallback()));
+      await page.reload();
+      await save.click();
+      await page.getByText("No se ha podido leer a quién se lo puedes dar.").waitFor();
+      assert.deepEqual([writes, await chosen()], [[], "Quien elegiste"]);
+      down = false;
+      await save.click();
+      await page.getByText("Se lo has pasado a Mateo Lino").waitFor();
     });
 
     open("pressing again after a lost answer leaves one to-do", "workshop", "/next/?nuevo=1", async ({ page, api }) => {
