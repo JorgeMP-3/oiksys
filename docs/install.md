@@ -36,7 +36,7 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 - Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. Sign in with the invited address, password and a fresh code. The owner administers the portal. The Authentik console is private.
 - Invitations expire in 24 hours. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a replacement and invalidates the previous link. Keep a second administrator available once the installation is working. There is no public recovery or self-registration.
 - Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
-- **Clasificación de personas** changes an account between **Equipo** and **Invitada**. To test guest access, change an existing test member to **Invitada** and save. This changes their access on the next request. Only send a team invitation to someone already entitled to team access.
+- Choose **Invitado** when inviting a guest. If your release lacks that option, wait for an upgrade before inviting external guests. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request. Only send a team invitation to someone already entitled to team access.
 - Use **Dar de baja** and confirm. The next request from an open portal session is refused. Re-entry stays blocked until a deliberate reactivation. The Authentik account and the portal's audit history remain.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 
@@ -101,6 +101,8 @@ sudo node deploy/server/test/accounts.mjs --recovery
 ```
 
 The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
+
+Add `--direct-guest` to require a guest invitation before enrolment. On releases that lack this option, the default lab exercise reclassifies a second invented team member before opening their invitation.
 
 **Use `--recovery` only on a disposable lab host.** It stops the services, backs up, moves the original installation aside, restores into the empty directory, upgrades, rolls back and tries a broken release. It checks the three open browser sessions at each step. A test process enables outgoing events for two writes and checks the first event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
 

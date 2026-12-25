@@ -141,31 +141,35 @@ async function check() {
   await admin.goto(origin + "/equipo/#altas");
   await admin.locator("[data-panel][data-local]").waitFor();
   await admin.locator(".adm-inv-form").waitFor();
-  async function invite(name, email) {
+  async function invite(name, email, role) {
     step = "invite " + name;
     const form = admin.locator(".adm-inv-form");
     await form.locator('[name="nombre"]').fill(name);
     await form.locator('[name="correo"]').fill(email);
-    await form.locator("select").selectOption("member");
+    await form.locator("select").selectOption(role);
     const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
     await form.locator("button").click();
     assert.equal((await created).status(), 202);
     await admin.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
   }
-  await invite("Sol Taller", "sol@workshop.test");
-  await invite("Luz Visita", "luz@workshop.test");
-  step = "classify guest";
-  const member = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
-  await member.selectOption("client");
-  const changed = admin.waitForResponse(r => r.url() === origin + "/api/admin/membership" && r.request().method() === "PUT");
-  await member.locator("..").getByRole("button").click();
-  assert.equal((await changed).status(), 200);
-  await admin.getByText("Clasificación actualizada.", { exact: true }).waitFor();
-  await admin.locator(".adm-inv-form").waitFor();
-  await admin.getByLabel("Clasificación de Luz Visita", { exact: true }).waitFor();
+  await invite("Sol Taller", "sol@workshop.test", "member");
+  const direct = await admin.locator('.adm-inv-form select option[value="client"]').count() === 1;
+  if (process.argv.includes("--direct-guest")) assert.ok(direct, "Guest invitations are missing");
+  await invite("Luz Visita", "luz@workshop.test", direct ? "client" : "member");
+  step = "check guest classification before enrolment";
+  const membership = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
+  if (!direct) {
+    // Older releases can only change the classification of an existing team member.
+    await membership.selectOption("client");
+    const changed = admin.waitForResponse(r => r.url() === origin + "/api/admin/membership" && r.request().method() === "PUT");
+    await membership.locator("..").getByRole("button").click();
+    assert.equal((await changed).status(), 200);
+    await admin.getByText("Clasificación actualizada.", { exact: true }).waitFor();
+  }
+  assert.equal(await membership.inputValue(), "client");
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
-  console.log("Owner invited two people and set guest membership");
+  console.log(direct ? "Owner invited a team member and a guest directly" : "Owner reclassified a test member as a guest");
   const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });
