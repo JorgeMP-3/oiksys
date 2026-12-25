@@ -719,15 +719,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (conditionalEtag(req, res, data)) return;
       }
       return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", dynamicRoles ? undefined : asset);
-    } catch { await notFound(req, res); }
+    } catch { await errorPage(req, res, 404); }
   }
-  // «No encontrado». A navigation gets the page of the build (/404.html: static, no session, nothing of the person);
-  // anything else (a script, a stylesheet, a fetch) gets the plain text as always.
-  async function notFound(req, res) {
+  // Use the public error pages for navigations. Keep the status and the private, uncached response.
+  async function errorPage(req, res, status) {
     const navigation = ["GET", "HEAD"].includes(req.method) && (req.headers["sec-fetch-mode"] === "navigate" || /\btext\/html\b/.test(req.headers.accept ?? ""));
-    const page = navigation ? await readFile(join(config.dist, "404.html")).catch(() => null) : null;
-    if (!page) return res.writeHead(404).end("No encontrado");
-    res.writeHead(404, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
+    const page = navigation || status === 403 ? await readFile(join(config.dist, status + ".html")).catch(() => null) : null;
+    if (!page) return res.writeHead(status).end(status === 404 ? "No encontrado" : undefined);
+    res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
   }
   // /m/<name>/: the page of the shell with the box (session and permission of whoever is looking);
@@ -1691,7 +1690,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
       // /next/ is the entry page without a session and Inicio with one.
       const frame = frameRoute(clean, { live, search: url.search });
-      if (frame?.status) return await notFound(req, res);
+      if (frame?.status) return await errorPage(req, res, 404);
       if (frame?.location) return res.writeHead(302, { location: frame.location }).end();
       if (frame && !frame.session) return await staticFile(req, res, frame.file);
       // The usual addresses of the pages, which people keep in bookmarks, lead to them. Decided on the request target as it was written, before decoding and normalising: «/x/../noticias/» or
@@ -1726,9 +1725,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (portalPage) {
         const session = await authenticated(req, res);
         if (!SERVICES.plane && (clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
-          return res.writeHead(403).end();
-        if (!session.user.is_guest && /^\/next\/webs(?:\/index\.html|\/)?$/.test(clean) && !roles.canSee(session.user, "webs"))
-          return res.writeHead(403).end();
+          return await errorPage(req, res, 403);
+        if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
+          if (!VISTA_HOST) return await errorPage(req, res, 404);
+          if (session.user.is_guest || !roles.canSee(session.user, "webs")) return await errorPage(req, res, 403);
+          if (clean.startsWith("/webs"))
+            return res.writeHead(302, { location: "/next/webs/" + url.search, "cache-control": "no-store" }).end();
+        }
         const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];
         if (session.user.is_guest) return await staticFile(req, res, Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "") ? `/next/invitado/sin-acceso/${deniedModule}/` : "/next/invitado/");
       }

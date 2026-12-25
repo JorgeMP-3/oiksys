@@ -199,6 +199,9 @@ ${text.map((line) => `<p>${esc(line)}</p>`).join("\n")}
 /** «Not found», what the BFF answers to a navigation that leads nowhere, with or without a session. */
 export const notFoundPage = ({ site, lockup }) => outsidePage({ site, lockup, ...T.notFound });
 
+/** «No access», what the BFF answers with a 403 to a navigation of a person whose permissions do not reach that page. */
+export const accessDeniedPage = ({ site, lockup }) => outsidePage({ site, lockup, ...T.noAccess });
+
 /**
  * A whole page of the shell inside the frame. `current` is the menu entry it belongs to; `main` is its content,
  * already escaped; `script` is its module script, which starts the frame (shell.js) and then its own content.

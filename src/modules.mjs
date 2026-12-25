@@ -2,7 +2,6 @@ import { APPLICATIONS } from "./installation-roles.mjs";
 import { BUILT_INS as SHARED, RESERVED, CLIENT_MODULES as CLIENTS, ACTION_OWNERS as OWNERS } from "../devkit/modules/catalogue.mjs";
 export { ACTIONS } from "../devkit/modules/catalogue.mjs";
 import { SERVICES } from "./installation.mjs";
-import T from "../public/_frame/v1/es.js";
 
 // Portal-only policy and the historical order of the identities.
 const portal = {
@@ -13,17 +12,15 @@ const portal = {
   equipo: { audience: 3 },
   issues: { audience: 5 },
 };
-const BUILT_INS = [
-  // A standalone company can share a directory entry without granting any business application's data.
-  ...(SERVICES.plane ? [] : [{ id: "clientes", label: T.clients.title, perClient: true, actions: ["leer"] }]),
-  ...SHARED.map(m => ({ ...m, ...portal[m.id] })),
-];
+const BUILT_INS = SHARED.map(m => ({ ...m, ...portal[m.id] }));
 
 export const BUILT_IN_IDS = new Set(BUILT_INS.map(m => m.id));
 export const INSTALLED = new Map(APPLICATIONS.map(app => [app.id, app]));
 const modules = [...BUILT_INS, ...APPLICATIONS];
 export const RESERVED_NAMES = new Set([...RESERVED, ...APPLICATIONS.flatMap(m => [m.id, m.path])]);
 export const APPS = modules.filter(m => m.label).map(m => ({ id: m.id, label: m.label, por_cliente: !!m.perClient }));
+// Keep the directory first in standalone installations and preserve the existing order elsewhere.
+if (!SERVICES.plane) APPS.sort((a, b) => Number(b.id === "clientes") - Number(a.id === "clientes"));
 export const APP_ACTIONS = Object.fromEntries(modules.filter(m => m.actions).map(m => [m.id, m.actions]));
 export const ACTION_LABELS = Object.fromEntries(APPLICATIONS.map(m => [m.id, m.labels]));
 export const AGENT_APPS = modules.filter(m => m.agent).map(m => m.id);

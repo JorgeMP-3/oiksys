@@ -72,7 +72,7 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
   const rolesMatrix = structuredClone(MATRIX), row = rolesMatrix.roles.find(r => r.id === "paid");
   row.access.webs = "none";
   rolesMatrix.sections.find(s => s.id === "studio").status = "soon";
-  const f = await bff(t, { rolesMatrix });
+  const f = await bff(t, { rolesMatrix, construir: true });
   const denied = await f.sesion(ANA), member = await f.sesion(BEA);
   await f.server.db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
   const user = { role: "paid", is_guest: false };
@@ -83,6 +83,13 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
   }
   for (const path of ["/next/webs/", "/api/webs", "/api/sections/studio"])
     assert.equal((await f.pedir(path, denied)).status, 403, path);
+  for (const path of ["/webs/", "/next/webs/", "/next/webs/index.html"]) {
+    const response = await f.pedir(path, denied, { headers: { accept: "text/html" } });
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.match(await response.text(), /No tienes permiso para entrar aquí/);
+  }
+  assert.equal((await f.pedir("/webs/", member)).headers.get("location"), "/next/webs/");
   assert.equal((await f.pedir("/api/webs", member)).status, 200);
   assert.equal((await f.pedir("/api/sections/studio", member)).status, 403);
 });

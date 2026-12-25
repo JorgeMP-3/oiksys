@@ -29,13 +29,14 @@ export function chosenOf(search) {
 export function myClientsOf(body) {
   if (body?.schema_version !== "oiksys.bff-my-clients.v1" || !Array.isArray(body.clients)) throw Object.assign(new Error("my_clients_invalid"), { status: 502 });
   return body.clients.filter((client) => typeof client?.id === "string" && CLIENT_ID.test(client.id) && typeof client.name === "string" && client.name.trim())
-    .map((client) => ({ id: client.id, name: client.name.trim(), plane: typeof client.plane_project_id === "string" && UUID.test(client.plane_project_id) ? client.plane_project_id : null }))
+    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.directory_only === true ? { directoryOnly: true } : {}),
+      plane: typeof client.plane_project_id === "string" && UUID.test(client.plane_project_id) ? client.plane_project_id : null }))
     .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }) || (a.id < b.id ? -1 : 1));
 }
 
 /**
  * What the list says when the BFF could not apply Plane membership (`plane_membership_known: false`): the list is
- * exact for Anuncios and the CRM, but a client the person only sees through Plane may be missing. Not an error: one
+ * exact for directory, Anuncios and CRM grants, but a client the person only sees through Plane may be missing. Not an error: one
  * line. `link` when the session has no Plane link (the frame's own line), `down` when Plane did not answer. Without
  * the field (an older BFF) or with true, nothing.
  */

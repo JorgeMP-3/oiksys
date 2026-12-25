@@ -41,6 +41,16 @@ Run `pnpm migrate`. On a fresh database with an existing identity provider, inde
 
 Run `pnpm start:production`. Sign in with the second factor and open **Administración → Altas y bajas**. If an [invitation gateway](contracts/oiksys-invitaciones-v1.md) is provided, set `OIKSYS_BFF_IAM_ORIGIN` and `OIKSYS_BFF_IAM_TOKEN_FILE` for the BFF. This gateway delivers account invitations independently of the optional personal mailbox. With no gateway, an administrator can link an existing account through `POST /api/admin/identities` with `orden=crear`, the configured `issuer` and the verified `subject`. Use the current administrator session and CSRF header for every write.
 
+When invitations are enabled, choose the installation’s guest role (**Invitado** at the workshop) in the invitation form to give guest access from the start. The invitation creates no team role. Choose a team role only for a member of staff.
+
 Classify people as team or guest. A configured owner cannot be changed to a guest, even by another administrator. An unclassified account sees the guest page and cannot access team data. Changes apply on the next request. Give team members their roles and specific client and tool permissions under **Administración → Permisos**. Being an administrator alone grants no client data. Open **Permisos → Registro de clientes** to [add a client](contracts/oiksys-client-registry-v1.md). Give the appropriate roles or people **Clientes → Leer** for selected clients. Choosing all clients includes future additions. Inicio, Clientes and search use this grant together with any existing `crm:leer` and `anuncios:leer` scopes. The directory permission alone cannot read those applications.
 
 The tools gallery is available when `OIKSYS_BFF_HERRAMIENTAS=1` and `OIKSYS_BFF_HERRAMIENTAS_DIR` points at an absolute, read-only directory of [registered tools](contracts/oiksys-modulo-v1.md). Supply this company’s `roles.json` to the kit as well. The demo publishes its calculator in temporary storage and does not install it for a real company.
+
+## Emergency sign-in
+
+If the identity provider is down, use the portal server's normal installation and database configuration.
+Run `node src/auth-oidc/emergencia.mjs <administrator-uuid>` in a private terminal. Only an active administrator
+classified as team can receive a link. The command prints a private single-use link valid for ten minutes and a
+separate reference. Open the link in the administrator's browser. Keep the link out of logs, tickets and screenshots.
+Use `node src/auth-oidc/emergencia.mjs revoke <reference>` for an unused link or `close <reference>` for its session.

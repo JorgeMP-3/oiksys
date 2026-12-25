@@ -118,6 +118,7 @@ if (root) {
       body.replaceChildren(...[partial, el("div", { class: "ok-state" }, el("b", { text: t.states.empty[0] }), sentence)].filter(Boolean));
       return nameAdministrators(sentence, t.states.emptyNamed, T.admins);
     }
+    const appClients = clients.filter(client => !client.directoryOnly);
     let ads = { kind: "loading" }, shown = clients;
     const notice = el("div", { "data-ok-clients-notice": "" }), tableName = el("h2", { class: "ok-sr", id: "ok-c-table", text: t.tableName }), tableHost = el("div", { class: "ok-card" }), period = el("p", { class: "ok-meta", text: t.period }), field = clients.length > FILTER_FROM && el("input", { class: "ok-input", id: "ok-c-filter", type: "search", autocomplete: "off", spellcheck: "false", maxlength: String(FILTER_MAX) });
     const cells = (client) => {
@@ -149,7 +150,7 @@ if (root) {
       notice.replaceChildren();
       table();
       let answer;
-      try { answer = { kind: "ready", figures: await adsFigures(clients) }; } catch (error) { answer = { kind: error?.status === 403 ? "denied" : "down" }; }
+      try { answer = { kind: "ready", figures: await adsFigures(appClients) }; } catch (error) { answer = { kind: error?.status === 403 ? "denied" : "down" }; }
       if (mine !== loads) return;
       ads = answer;
       // Denied: the lede and the table's name stop promising figures; one line says why and whom to ask.
@@ -191,7 +192,7 @@ if (root) {
       tableName,
       notice, tableHost, period].filter(Boolean));
     say(shown.length === clients.length ? t.count(clients.length) : t.shown(shown.length, clients.length));
-    if (local) {
+    if (local || !appClients.length) {
       ads = { kind: "absent" };
       lede.textContent = T.local.clientsHelp;
       tableName.textContent = t.tableNameNoAds;
@@ -206,7 +207,7 @@ if (root) {
     lede.textContent = t.ledeOne;
     crumb.hidden = false;
     document.title = t.clientTitle(client.name);
-    if (local) {
+    if (local || client.directoryOnly) {
       say("");
       lede.textContent = T.local.activeClient;
       body.replaceChildren(el("div", { class: "ok-card" }, el("h2", { class: "ok-h2", text: T.local.reference }),

@@ -12,7 +12,7 @@ import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import { issuesPage } from "./render-frame-issues.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles, videosManifest } from "./guides.mjs";
@@ -131,6 +131,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   const common = { site, lockup: frameBrand };
   // The pages of any installation, and those that need a service or the whole set.
   const pages = {
+    "403.html": accessDeniedPage(common),
     "404.html": notFoundPage(common),
     "next/entrada/index.html": entryPage({ ...common, mark: frameMark, company: frameCompany, ownOnly: !SERVICES.plane }),
     "next/index.html": SERVICES.plane ? framePage(common) : localHomePage(common),

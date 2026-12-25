@@ -49,6 +49,13 @@ export default {
     text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio y entra desde el menú."],
     home: "Ir a Inicio",
   },
+  // A page of the portal, and not of a module, that the person's permissions do not reach.
+  noAccess: {
+    title: "Sin acceso · {marca}",
+    heading: "No tienes permiso para entrar aquí",
+    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
+    home: "Volver a Inicio",
+  },
   menuGuide: (groups, count, modules, size, admin) => ({
     grouping: count ? groups + (count === 1 ? " agrupa sus aplicaciones. " : " agrupan sus aplicaciones. ") : "",
     areas: count ? groups + (count === 1 ? ", con sus aplicaciones. " : ", cada una con sus aplicaciones. ") : "",

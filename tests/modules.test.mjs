@@ -7,7 +7,7 @@ import { RESERVADOS } from "../src/herramientas.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
 import { ViewsStore } from "../src/views.mjs";
 
-test("the example retains its permission list, labels, actions, client scopes and agent access", () => {
+test("the agency adds only directory reads and preserves the other grants and agent access", () => {
   assert.deepEqual(APPS, [
     { id: "plane", label: "Plane", por_cliente: true },
     { id: "anuncios", label: "Anuncios", por_cliente: true },
@@ -16,9 +16,10 @@ test("the example retains its permission list, labels, actions, client scopes an
     { id: "mcp", label: "Agentes (MCP)", por_cliente: false },
     { id: "reception", label: "Recepción", por_cliente: false },
     { id: "agente", label: "Agentes", por_cliente: false },
+    { id: "clientes", label: "Clientes", por_cliente: true },
   ]);
   assert.deepEqual(ACTIONS, ["leer", "editar", "borrar"]);
-  assert.deepEqual(APP_ACTIONS, { agente: ["usar", "contexto", "crear", "administrar"] });
+  assert.deepEqual(APP_ACTIONS, { agente: ["usar", "contexto", "crear", "administrar"], clientes: ["leer"] });
   assert.deepEqual(AGENT_APPS, ["plane", "anuncios", "crm", "tableros"]);
   assert.deepEqual(CLIENT_MODULES, ["anuncios", "crm", "tableros"]);
 });

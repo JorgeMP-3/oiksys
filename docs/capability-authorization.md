@@ -59,7 +59,7 @@ All need **administrator**, and every write **administrator, again**.
 | Operation | Check | Proved in |
 |---|---|---|
 | `GET /api/bff/v1/my-permissions`, `GET /api/bff/v1/my-tools`, `GET /api/bff/v1/my-pieces` | **Own data** | scope |
-| `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `anuncios · leer`, `crm · leer`, the project of the client in Plane or, without Plane, `clientes · leer`. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
+| `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `clientes · leer`, `anuncios · leer`, `crm · leer` or the project of the client in Plane. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
 | `GET /api/bff/v1/buscar` | **Team**. It finds the clients of the two rows above (with Plane, those of `clientes`; without it, those of `my-clients`) and the tools the person may use | `search`, `without-plane` |
