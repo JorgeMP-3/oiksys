@@ -1,4 +1,4 @@
-// Defensive A1 checks: synthetic credentials, no external services.
+// Defensive checks of the edges of the BFF: synthetic credentials, no external services.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -6,7 +6,7 @@ import { OAuthClient, ISSUER, INTERNAL_ORIGIN } from '../src/oauth-client.mjs';
 import { SessionStore } from '../src/session-store.mjs';
 import { testDb } from '../test-support/pg.mjs';
 
-test('A1: nexo client refuses foreign scope, resource paths and redirects', async () => {
+test('the client of Plane\'s API refuses a foreign scope, resource paths and redirects', async () => {
   const scope = 'nexo';
   const otherScope = 'nexo.issues.identity';
   const calls = [];
@@ -33,7 +33,7 @@ test('A1: nexo client refuses foreign scope, resource paths and redirects', asyn
   await assert.rejects(client.refresh({scope,refresh_token:'synthetic-old'}), {code:'invalid_token_response'});
 });
 
-test('A1: encrypted sessions cannot be swapped between IDs or opened with another app key', async t => {
+test('encrypted sessions cannot be swapped between IDs or opened with another app key', async t => {
   const db = await testDb(t), key = randomBytes(32);
   const store = new SessionStore({db,key});
   const other = new SessionStore({db,key:randomBytes(32)});

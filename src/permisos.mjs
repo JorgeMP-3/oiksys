@@ -3,16 +3,12 @@
 // through the internal listener of the proxy, with their service credential; each destination API checks them again.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import { SERVICES } from "./installation.mjs";
-import T from "../public/_frame/v1/es.js";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
 
-import { CLIENT_MODULES, APPS as modules, ACTIONS, APP_ACTIONS as actions, AGENT_APPS } from "./modules.mjs";
+import { CLIENT_MODULES, APPS, ACTIONS, APP_ACTIONS, AGENT_APPS } from "./modules.mjs";
 
 export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
-export { ACTIONS };
-export const APPS = SERVICES.plane ? modules : [{ id: "clientes", label: T.clients.title, por_cliente: true }, ...modules];
-export const APP_ACTIONS = SERVICES.plane ? actions : { clientes: ["leer"], ...actions };
+export { APPS, ACTIONS, APP_ACTIONS };
 const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;

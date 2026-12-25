@@ -1,4 +1,4 @@
-// oiksys.jev-lectura.v1 (#634): the settings of the reading of Jev in the BFF, its service read and the state left by
+// oiksys.jev-lectura.v1: the settings of the reading of Jev in the BFF, its service read and the state left by
 // the producer of the host. Synthetic identities; no live host or database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +24,7 @@ const SERVICES = JSON.stringify({
 });
 const NOW = Date.parse("2026-11-05T14:36:00+01:00");
 
-const estado = (over = {}) => ({
+const state = (over = {}) => ({
   schema_version: ESTADO_SCHEMA, generado_en: "2026-11-05T14:35:10+01:00",
   pasada: { id: "2026-11-05T14:30:00+01:00", perfil: "analysis-jev.v2-images.v1" },
   ajustes: { origen: "bff", imagenes: true, fotogramas: false },
@@ -51,18 +51,18 @@ async function serve(t, store, { proxy = true, services = parseServices(SERVICES
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
 }
 
-test("jev: la credencial del productor solo tiene su alcance; las de hoy siguen valiendo sin él", () => {
+test("jev: the credential of the producer only has its scope; the others are still valid without it", () => {
   const services = parseServices(SERVICES);
   assert.deepEqual([services.get("jev-productor").apps, services.get("jev-productor").jev], [[], true]);
   assert.equal(services.get("anuncios").jev, false);
-  assert.equal(parseRegistryServices(SERVICES).get("jev-productor").read, false, "no lee el registro de clientes");
+  assert.equal(parseRegistryServices(SERVICES).get("jev-productor").read, false, "it does not read the registry of clients");
   for (const value of ["read", "escritor", true, ["productor"], null])
     assert.throws(() => parseServices(JSON.stringify({ x: { token_sha256: "b".repeat(64), apps: [], jev: value } })), /invalid_permisos_services/);
   assert.throws(() => parseServices(JSON.stringify({ x: { token_sha256: "b".repeat(64), apps: [] } })), /invalid_permisos_services/,
-    "sin apps, sin scopes y sin jev sigue sin valer");
+    "with no apps, no scopes and no jev it is still not valid");
 });
 
-test("jev: el productor no consigue nada de permisos ni del directorio", async t => {
+test("jev: the producer gets nothing of permissions or of the directory", async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [OWNER]), store = new PermisosStore(db, matrix, roles, () => 1);
   const services = parseServices(SERVICES), isProxy = async () => true;
   for (const handler of [createPermisosService({ store, services, isProxy }), createDirectorioService({ store, services, isProxy })]) {
@@ -77,7 +77,7 @@ test("jev: el productor no consigue nada de permisos ni del directorio", async t
   }
 });
 
-test("jev: los ajustes de fábrica son los del config.json del 05-11, y la pasada siguiente lee el cambio del panel", async t => {
+test("jev: from the factory, images on and video frames off; the next pass reads the change of the panel", async t => {
   const { settings, store, db } = await setup(t), ask = await serve(t, store);
   let response = await ask("/internal/jev/v1/ajustes");
   assert.equal(response.status, 200);
@@ -93,92 +93,92 @@ test("jev: los ajustes de fábrica son los del config.json del 05-11, y la pasad
   assert.deepEqual([entry.actor.id, entry.before, entry.after, entry.at], [OWNER, false, true, NOW]);
 });
 
-test("jev: los fotogramas necesitan las imágenes, también con lo ya guardado", async t => {
+test("jev: the video frames need the images, also with what is already saved", async t => {
   const { settings } = await setup(t);
   assert.deepEqual((await settings.update(owner, { version: 0, values: { "jev.imagenes": false, "jev.fotogramas": true } })).body,
     { error: "invalid_settings", key: "jev.fotogramas" });
   assert.equal((await settings.update(owner, { version: 0, values: { "jev.fotogramas": true } })).status, 200);
   assert.deepEqual((await settings.update(owner, { version: 1, values: { "jev.imagenes": false } })).body,
-    { error: "invalid_settings", key: "jev.fotogramas" }, "apagar las imágenes con los fotogramas encendidos no vale");
+    { error: "invalid_settings", key: "jev.fotogramas" }, "switching the images off with the video frames on is not accepted");
   assert.equal((await settings.update(owner, { version: 1, values: { "jev.imagenes": false, "jev.fotogramas": false } })).status, 200);
   assert.equal((await settings.read(nobody)).status, 403);
   assert.equal((await settings.update(nobody, { version: 2, values: { "jev.imagenes": true } })).status, 403);
 });
 
-test("jev: solo por el listener interno, con su Bearer, su alcance y el verbo de cada ruta", async t => {
+test("jev: only through the internal listener, with its Bearer, its scope and the verb of each route", async t => {
   const { store } = await setup(t);
   const outside = await serve(t, store, { proxy: false });
   assert.equal((await outside("/internal/jev/v1/ajustes")).status, 404);
   const ask = await serve(t, store);
   assert.equal((await ask("/internal/jev/v1/ajustes", { token: null })).status, 401);
   assert.equal((await ask("/internal/jev/v1/ajustes", { token: "otro-" + "x".repeat(40) })).status, 401);
-  assert.equal((await ask("/internal/jev/v1/ajustes", { token: tokens.anuncios })).status, 403, "otro servicio no tiene el alcance");
-  assert.equal((await ask("/internal/jev/v1/ajustes", { method: "PUT", body: {} })).status, 405, "los ajustes no se escriben por aquí");
+  assert.equal((await ask("/internal/jev/v1/ajustes", { token: tokens.anuncios })).status, 403, "another service does not have the scope");
+  assert.equal((await ask("/internal/jev/v1/ajustes", { method: "PUT", body: {} })).status, 405, "the settings are not written from here");
   assert.equal((await ask("/internal/jev/v1/estado")).status, 405);
   assert.equal((await ask("/internal/jev/v1/ajustes?x=1")).status, 400);
   assert.equal((await ask("/internal/jev/v1/otra")).status, 404);
 });
 
-test("jev: el estado se guarda entero, no toca los ajustes ni el Registro, y se sustituye", async t => {
+test("jev: the state is saved whole, touches neither the settings nor the Registro, and is replaced", async t => {
   const { store, settings, db } = await setup(t), ask = await serve(t, store);
   const before = [await settings.values(), await settings.version()];
-  let response = await ask("/internal/jev/v1/estado", { method: "PUT", body: estado() });
+  let response = await ask("/internal/jev/v1/estado", { method: "PUT", body: state() });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { schema_version: "oiksys.jev-recibo.v1", recibido_en: NOW });
   // Even if the document says other switches, the settings do not change: the state is telemetry.
-  await ask("/internal/jev/v1/estado", { method: "PUT", body: estado({ ajustes: { origen: "ultimo_bueno", imagenes: false, fotogramas: true } }) });
+  await ask("/internal/jev/v1/estado", { method: "PUT", body: state({ ajustes: { origen: "ultimo_bueno", imagenes: false, fotogramas: true } }) });
   assert.deepEqual([await settings.values(), await settings.version()], before);
-  assert.equal((await auditLog(db, { limit: 10, before: null })).entries.length, 0, "el PUT de estado no se audita");
+  assert.equal((await auditLog(db, { limit: 10, before: null })).entries.length, 0, "the PUT of a state is not audited");
   const read = await store.read(owner);
-  assert.equal(read.body.estado.ajustes.origen, "ultimo_bueno", "el último PUT sustituye al anterior");
+  assert.equal(read.body.estado.ajustes.origen, "ultimo_bueno", "the last PUT replaces the one before");
   assert.equal((await db.query("SELECT count(*)::int AS n FROM jev_estado"))[0].n, 1);
 });
 
-test("jev: un estado que no cumple el esquema da 400 y no se guarda", async t => {
+test("jev: a state that does not meet the schema gives 400 and is not saved", async t => {
   const { store } = await setup(t), ask = await serve(t, store);
-  assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body: estado() })).status, 200);
+  assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body: state() })).status, 200);
   const bad = [
-    estado({ extra: 1 }),
-    estado({ schema_version: "oiksys.jev-estado.v2" }),
-    estado({ generado_en: "ayer" }),
-    estado({ generado_en: "2026-11-05T14:50:00+01:00" }), // del futuro
-    estado({ generado_en: "2026-11-04T12:00:00+01:00" }), // more than 26 h
-    estado({ pasada: { id: "persona@ejemplo.test", perfil: "x" } }),
-    estado({ pasada: { id: "a", perfil: "x", cliente: "Concesionario" } }),
-    estado({ ajustes: { origen: "otro", imagenes: true, fotogramas: false } }),
-    estado({ presupuestos: [{ id: "otro", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),
-    estado({ presupuestos: [{ id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }, { id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),
-    estado({ presupuestos: [{ id: "mensual", gastado_nano: -1, limite_nano: 1, techo_nano: null }] }),
-    estado({ presupuestos: [{ id: "mensual", gastado_nano: 1.5, limite_nano: 1, techo_nano: null }] }),
-    estado({ experimentos: [{ id: "fotogramas", gastado_nano: 1, techo_nano: null }] }),
-    estado({ resultado: { estado: "raro", clientes: 1, agotadas: 0, fallidas: 0 } }),
-    estado({ resultado: { estado: "ok", clientes: 1, agotadas: 2, fallidas: 0 } }),
-    estado({ resultado: { estado: "ok", clientes: 1, agotadas: 0, fallidas: 0, texto: "secreto" } }),
+    state({ extra: 1 }),
+    state({ schema_version: "oiksys.jev-estado.v2" }),
+    state({ generado_en: "ayer" }),
+    state({ generado_en: "2026-11-05T14:50:00+01:00" }), // from the future
+    state({ generado_en: "2026-11-04T12:00:00+01:00" }), // more than 26 h
+    state({ pasada: { id: "persona@ejemplo.test", perfil: "x" } }),
+    state({ pasada: { id: "a", perfil: "x", cliente: "Concesionario" } }),
+    state({ ajustes: { origen: "otro", imagenes: true, fotogramas: false } }),
+    state({ presupuestos: [{ id: "otro", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),
+    state({ presupuestos: [{ id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }, { id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),
+    state({ presupuestos: [{ id: "mensual", gastado_nano: -1, limite_nano: 1, techo_nano: null }] }),
+    state({ presupuestos: [{ id: "mensual", gastado_nano: 1.5, limite_nano: 1, techo_nano: null }] }),
+    state({ experimentos: [{ id: "fotogramas", gastado_nano: 1, techo_nano: null }] }),
+    state({ resultado: { estado: "raro", clientes: 1, agotadas: 0, fallidas: 0 } }),
+    state({ resultado: { estado: "ok", clientes: 1, agotadas: 2, fallidas: 0 } }),
+    state({ resultado: { estado: "ok", clientes: 1, agotadas: 0, fallidas: 0, texto: "secreto" } }),
   ];
   for (const body of bad) assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body })).status, 400, JSON.stringify(body).slice(0, 120));
   assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body: "{" })).status, 400);
-  assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body: estado(), type: "text/plain" })).status, 400);
-  const big = JSON.stringify(estado()) + " ".repeat(5000);
-  assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body: big })).status, 400, "más de 4 KiB");
-  assert.equal((await store.read(owner)).body.estado.resultado.estado, "budget_exhausted", "sigue el último bueno");
+  assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body: state(), type: "text/plain" })).status, 400);
+  const big = JSON.stringify(state()) + " ".repeat(5000);
+  assert.equal((await ask("/internal/jev/v1/estado", { method: "PUT", body: big })).status, 400, "more than 4 KiB");
+  assert.equal((await store.read(owner)).body.estado.resultado.estado, "budget_exhausted", "the last good one stays");
 });
 
-test("jev: el panel ve el estado con su hora, y con más de 26 h solo «sin datos recientes»", async t => {
+test("jev: the panel sees the state with its time, and after more than 26 h only «sin datos recientes»", async t => {
   let clock = NOW;
   const { store } = await setup(t, { now: () => clock });
   assert.equal((await store.read(nobody)).status, 403);
   assert.deepEqual((await store.read(owner)).body, { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: false, generado_en: null, estado: null });
-  await store.guardar(estado());
+  await store.guardar(state());
   let body = (await store.read(owner)).body;
   assert.equal(body.reciente, true);
   assert.equal(body.generado_en, "2026-11-05T14:35:10+01:00");
   assert.deepEqual(body.estado.experimentos, [{ id: "fotogramas", gastado_nano: 1e9, techo_nano: 1e9 }]);
   clock = Date.parse("2026-11-05T14:35:10+01:00") + FRESCURA_MS + 1;
   body = (await store.read(owner)).body;
-  assert.deepEqual([body.reciente, body.estado, body.generado_en], [false, null, "2026-11-05T14:35:10+01:00"], "sin cifras viejas");
+  assert.deepEqual([body.reciente, body.estado, body.generado_en], [false, null, "2026-11-05T14:35:10+01:00"], "no old figures");
 });
 
-test("jev: validEstado acepta el documento de ejemplo del contrato", async () => {
+test("jev: validEstado accepts the example document of the contract", async () => {
   const text = await readFile(new URL("../docs/contracts/oiksys-jev-lectura-v1.md", import.meta.url), "utf8");
   const sample = JSON.parse(/```json\n(\{\n  "schema_version": "oiksys\.jev-estado\.v1"[\s\S]*?)\n```/.exec(text)[1]);
   assert.ok(validEstado(sample, Date.parse(sample.generado_en)));

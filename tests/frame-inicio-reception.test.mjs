@@ -1,6 +1,6 @@
 // Inicio → «Por clasificar» tries the Reception module first. On a first-page 403 or 404 it reads Plane's
 // intake, also for «Más antiguos». A 503 or 3 s without an answer says «no disponible»
-// and never ask Plane. The built script runs against a fake page.
+// and never asks Plane. The built script runs against a fake page.
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ const reception = (next = null) => ({ schema_version: "oiksys.reception.summary.
 const plane = (title, next = null) => ({ schema_version: "nexo-recepcion.v1", total: 2, next_cursor: next ? { items: next } : null, items: [
   { channel: "email", last_message_at: "2026-11-10T09:30:00+00:00", title, sender: "Ventas", project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/" }] });
 
-test("Por clasificar en una página: módulo, o la bandeja de Plane con 403 o 404", async (t) => {
+test("Por clasificar in a page: the module, or Plane's tray with 403 or 404", async (t) => {
   const dist = await tempDir(t, "frame-inbox-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -39,7 +39,7 @@ test("Por clasificar en una página: módulo, o la bandeja de Plane con 403 o 40
     return page;
   }
 
-  await t.test("el módulo responde: su lista, su enlace en la misma pestaña y su cursor; nunca Plane", async () => {
+  await t.test("the module answers: its list, its link in the same tab and its cursor; never Plane", async () => {
     const page = await opened();
     assert.deepEqual(page.urls(), [SUMMARY]);
     page.pending(SUMMARY).answer(200, reception("c2"));
@@ -53,7 +53,7 @@ test("Por clasificar en una página: módulo, o la bandeja de Plane con 403 o 40
     assert.deepEqual(page.urls(), [SUMMARY, `${SUMMARY}?cursor=c2`]);
   });
 
-  await t.test("404: el módulo no está; pide la bandeja de Plane y la pinta, y «Más antiguos» sigue en Plane", async () => {
+  await t.test("404: the module is not there; it asks for Plane's tray and paints it, and «Más antiguos» stays in Plane", async () => {
     const page = await opened();
     page.pending(SUMMARY).answer(404, { error: { code: "not_found" } });
     await settled();
@@ -65,13 +65,13 @@ test("Por clasificar en una página: módulo, o la bandeja de Plane con 403 o 40
     assert.deepEqual([link.getAttribute("href"), link.getAttribute("target"), link.textContent], ["https://plane.example/demo/projects/p/intake/", "_blank", T.take]);
     page.buttons().find((button) => button.textContent === T.older).fire("click");
     await settled();
-    assert.deepEqual(page.urls(), [SUMMARY, PLANE, `${PLANE}?cursor_items=c2`], "la página siguiente no vuelve a preguntar al módulo");
+    assert.deepEqual(page.urls(), [SUMMARY, PLANE, `${PLANE}?cursor_items=c2`], "the next page does not ask the module again");
     page.pending(`${PLANE}?cursor_items=c2`).answer(200, plane("Más antigua de Plane"));
     await settled();
     assert.match(page.host.textContent, /Más antigua de Plane/);
   });
 
-  await t.test("403 de Recepción: muestra la bandeja autorizada de Plane", async () => {
+  await t.test("403 from Reception: shows the tray Plane authorizes", async () => {
     const page = await opened();
     page.pending(SUMMARY).answer(403, { error: { code: "forbidden" } });
     await settled();
@@ -83,7 +83,7 @@ test("Por clasificar en una página: módulo, o la bandeja de Plane con 403 o 40
     assert.equal(page.count.textContent, "2");
   });
 
-  await t.test("503: «no disponible» con reintento, sin pedir la bandeja de Plane; el reintento vuelve al módulo", async () => {
+  await t.test("503: «no disponible» with a retry, without asking for Plane's tray; the retry goes back to the module", async () => {
     const page = await opened();
     page.pending(SUMMARY).answer(503, { error: { code: "module_unavailable" } });
     await settled();
@@ -95,12 +95,12 @@ test("Por clasificar en una página: módulo, o la bandeja de Plane con 403 o 40
     assert.deepEqual(page.urls(), [SUMMARY, SUMMARY]);
   });
 
-  await t.test("3 s sin respuesta: se corta, «no disponible» y nunca Plane", async () => {
+  await t.test("3 s with no answer: it is cut, «no disponible» and never Plane", async () => {
     const page = await opened();
-    assert.ok(page.pending(SUMMARY).signal, "la lectura del módulo lleva su plazo");
+    assert.ok(page.pending(SUMMARY).signal, "the read of the module carries its time limit");
     await new Promise((resolve) => setTimeout(resolve, 2_500));
     await settled();
-    assert.match(page.host.textContent, new RegExp(T.loading), "a los 2,5 s todavía espera");
+    assert.match(page.host.textContent, new RegExp(T.loading), "at 2.5 s it is still waiting");
     await new Promise((resolve) => setTimeout(resolve, 700));
     await settled();
     assert.match(page.host.textContent, new RegExp(T.down));

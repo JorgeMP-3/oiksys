@@ -5,11 +5,11 @@ from plane_mcp.mcp_server import READ, UNDO
 from plane_mcp import actions
 from plane_mcp.tools._common import Slug, Id, Limit, Cursor, workspace, project, item, page, params, compact
 from plane_mcp.tools._m2 import collection
-from plane_mcp.tools._crm_mapping_schema import Confirmation
 from plane_mcp.config import get_settings
 from mcp.server.mcpserver.exceptions import ToolError
 
 
+Confirmation = Annotated[str, Field(strict=True, min_length=1, max_length=16000)]
 ContextLimit = Annotated[int, Field(ge=1, le=20)]
 ChangeCursor = Annotated[str | None, Field(max_length=4096)]
 
@@ -124,5 +124,5 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=UNDO)
     async def undo_change(action_id: Id, confirm_token: Confirmation | None = None) -> dict[str, Any]:
-        """Undo only a change returned with undoable=true, while its changed content still matches. Use list_my_changes to find this connection's action_id and current undoable flag. CRM mapping/import undo first returns a native preview without changing anything: show its impact, obtain approval, then repeat with confirm_token. Manual imports withdraw their capture and restore the preceding projection only if no later worker capture/edit changed the source; unavailable retained history also conflicts. Pasos marking, assignment and template application have no undo; renaming and reordering can be undoable. Requires area write consent; allow_delete is not required for your own checked creation. Example: action_id="your-action-uuid"; for CRM repeat with confirm_token="<approved undo preview token>"."""
+        """Undo only a change returned with undoable=true, while its changed content still matches. Use list_my_changes to find this connection's action_id and current undoable flag. Pasos marking, assignment and template application have no undo; renaming and reordering can be undoable. Requires area write consent; allow_delete is not required for your own checked creation. Example: action_id="your-action-uuid"."""
         return await actions.undo(bridge,action_id,confirm_token)

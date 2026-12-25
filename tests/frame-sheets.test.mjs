@@ -45,7 +45,7 @@ test("cada ficha de aplicación y cada guía escrita es una página del marco, c
 
     // A document of the frame: its rail and top bar, its menu entry, its <main>; nothing of the v1 shell or the bridge.
     const current = key.startsWith("app-") ? "aplicaciones" : "guias";
-    assert.match(html, new RegExp(`<body class="ok" data-ok-issues="[01]" data-ok-current="${current}">\\n<div class="ok-app">\\n<aside class="ok-rail"`), address);
+    assert.match(html, new RegExp(`<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="${current}">\\n<div class="ok-app">\\n<aside class="ok-rail"`), address);
     assert.ok(main.startsWith('<main class="ok-sheet" id="ok-main" tabindex="-1">'), address);
     assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"], address);
     assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/tokens.css", "/_frame/v1/frame.css"], address);

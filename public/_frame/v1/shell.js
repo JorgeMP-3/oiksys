@@ -18,7 +18,7 @@ const remember = (on) => { try { on ? localStorage.setItem(FRAME_MARK, "next") :
 let rail, scrim, opener, main, current;
 // The server has already written the menu, the name and the search box of this page (src/frame-person.mjs): what is
 // left to do here is what they do, and that is in work-frame.js.
-const written = document.body?.classList.contains("ok-work") === true;
+const written = document.body?.classList?.contains?.("ok-work") === true;
 
 // The drawer (narrow screens): focus goes into it, the page behind is inert, Escape closes and focus returns.
 function drawer(open, { focus = true } = {}) {
@@ -234,9 +234,9 @@ export async function startFrame({ session: known, signal, guestPage = false } =
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
-  // Clients keep today's page: the new frame is for the team until their view is ported.
+  // The guest page shares the frame but never leaves the team navigation mark in a shared browser.
   if (Boolean(user.is_guest) !== guestPage) { location.replace("/"); return null; }
-  remember(true);
+  remember(!guestPage);
   // What belongs to the time both frames live side by side (the preview line of the top bar, the way to today's
   // preferences in Mi perfil) comes hidden in the markup, so the default state never flashes it.
   if (!guestPage && !frameIsDefault(session)) for (const node of document.querySelectorAll("[data-ok-old]")) node.hidden = false;

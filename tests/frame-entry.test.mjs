@@ -359,7 +359,7 @@ test("the BFF with the flag: sign-in with no session, frame with a session, and 
   for (const name of ["shell", "inicio"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   const shell = await (await f.pedir(script.match(/from "\.(\/shell\.js\?v=[0-9a-f]{16})"/)[1].replace(/^/, "/_frame/v1"))).text();
   for (const name of ["es", "icons", "pages", "menu-model", "dom", "session-model"]) assert.match(shell, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
-  assert.match(frameHtml, /<body class="ok" data-ok-issues="[01]" data-ok-current="home">/);
+  assert.match(frameHtml, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="home">/);
 
   // A page of a module receives the same frame by frame.json and mounts it with mount.js (oiksys-frame.v1). Like
   // nav.json in v1, it asks for a session: without it there is no frame to mount.
@@ -416,7 +416,7 @@ test("Noticias in the new frame: by months, the most recent first, with a filter
     { app: "plane", title: "Novedad de noviembre", date: "2026-11-02T10:00:00Z", body: "" },
     { app: "plane", title: "Novedad de octubre", date: "2026-10-20T10:00:00Z", body: "<script>alert(1)</script>" },
   ] });
-  assert.match(html, /<body class="ok" data-ok-issues="0" data-ok-current="noticias">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="0" data-ok-current="noticias">/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/page\.js"><\/script>/);
   assert.match(html, /href="\/noticias\/">Volver al de siempre/);
   assert.deepEqual([...html.matchAll(/<h2 class="ok-h2" id="ok-n-([0-9-]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), [["2026-11", "Noviembre de 2026"], ["2026-10", "Octubre de 2026"]]);
@@ -453,7 +453,7 @@ test("the BFF with the flag serves Noticias in the new frame only with a team se
 test("Guías in the new frame: a main video, a group per tool, the written ones and the player", async () => {
   const guides = JSON.parse(await readFile(join(root, "content/guides.json"), "utf8"));
   const html = guidesPage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>", guides });
-  assert.match(html, /<body class="ok" data-ok-issues="0" data-ok-current="guias">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="0" data-ok-current="guias">/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/guides\.js"><\/script>/);
   assert.match(html, /href="\/guias\/">Volver al de siempre/);
   // All the guides are there, each one once, with the tool it is filtered by.

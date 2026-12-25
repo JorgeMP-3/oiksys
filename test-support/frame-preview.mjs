@@ -1,4 +1,4 @@
-// Preview of the new frame's foundation (#945): node test-support/frame-preview.mjs [port]
+// Preview of the look of the frame: node test-support/frame-preview.mjs [port]
 // Serves the sample page at / and public/ as the BFF would, under a strict same-origin CSP.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";

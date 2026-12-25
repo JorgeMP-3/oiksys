@@ -22,7 +22,7 @@ def setup_undo(monkeypatch,*,modern,kind,ads='write',allow_delete=False):
     with Session(_engine) as db:
         db.add(AgentConnection(id=CALL.connection_id,user_id=CALL.user_id,client_id='agent',client_name='Synthetic',
             levels=json.dumps({'work':'write','structure':'write','analysis':ads,'plane':'write','anuncios':ads,'crm':'write','mcp':'write','tableros':'none'}),allow_delete=allow_delete))
-        db.add(AgentAction(id=ACTION,user_id=CALL.user_id,connection_id=CALL.connection_id,client_name="Synthetic",tool='create_work_item' if kind=='delete_created' else 'update_crm_mapping',
+        db.add(AgentAction(id=ACTION,user_id=CALL.user_id,connection_id=CALL.connection_id,client_name="Synthetic",tool='create_work_item' if kind=='delete_created' else 'link_analysis_ad',
             area='work' if kind=='delete_created' else 'analysis',summary='synthetic',status='applied',undo_kind=kind,
             undo_data=json.dumps({'path':'/synthetic','expected':{'id':'synthetic'}})))
         db.commit()
@@ -48,15 +48,13 @@ def test_own_creation_undo_without_delete_checkbox(monkeypatch,modern):
         assert result['status']=='undone'
     asyncio.run(scenario())
 
-def test_crm_undo_does_not_require_anuncios_consent(monkeypatch):
-    async def scenario():
-        bridge=setup_undo(monkeypatch,modern=True,kind='crm_mapping',ads='none')
-        from plane_mcp.tools import _crm_mapping
-        async def preview(*a,**kw):return {'status':'preview'}
-        monkeypatch.setattr(_crm_mapping,'undo_mapping',preview)
-        result=await bridge.server.call_tool('undo_change',{'action_id':ACTION})
-        assert result['status']=='preview'
-    asyncio.run(scenario())
+@pytest.mark.parametrize("kind", ["crm_mapping", "crm_import", "unlink_analysis_ad", "unknown"])
+def test_retired_undo_is_denied_before_any_request(monkeypatch, kind):
+    from mcp.server.mcpserver.exceptions import ToolError
+    bridge = setup_undo(monkeypatch, modern=True, kind=kind)
+    with pytest.raises(ToolError, match="no available undo"):
+        asyncio.run(bridge.server.call_tool('undo_change', {'action_id': ACTION}))
+
 
 def seed(path):
     with sqlite3.connect(path) as db:

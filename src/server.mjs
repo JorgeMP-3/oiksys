@@ -181,7 +181,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     tx: callback => source.tx(tx => callback(instrumentDb(tx)))
   });
   const db = instrumentDb(injected ?? connect(config.database));
-  const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1');
+  const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
   const membershipReady = membership.prepare().then(() => true, () => false);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
@@ -1465,7 +1465,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
           if (url.search) throw new OAuthError(400, "invalid_request");
           if (req.method === 'GET') return json(res, 200, { people: (await membership.list()).map(row => ({
-            user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, member_type: row.member_type })) });
+            user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, is_owner: membership.owners.has(row.user_id), member_type: row.member_type })) });
           if (req.method !== 'PUT') throw new OAuthError(405, 'method_not_allowed');
           const body = await requestBody(req);
           const authorized = tx => currentActor(tx, roles, identity, session.id, now(),

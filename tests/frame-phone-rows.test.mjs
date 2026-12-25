@@ -1,4 +1,4 @@
-// The phone form of a data table (#1286): phoneRows of /_frame/v1/dom.js names each cell after its column and keeps
+// The phone form of a data table: phoneRows of /_frame/v1/dom.js names each cell after its column and keeps
 // the table's roles, and frame.css draws it only on a phone, without showing a row held behind «Ver N más».
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

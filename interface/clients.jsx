@@ -35,11 +35,11 @@ function Client({ clients, one, open, figures, todos }) {
     <li className="ok-client" data-key={one.id} data-open={open || undefined}>
       <a className="ok-row-main" href={clients.href(one.id)} aria-current={open ? "true" : undefined} onClick={(event) => { if (plain(event)) { event.preventDefault(); clients.open(one.id); } }}>
         <b>{one.name}</b>
-        {figures && figures.kind === "ready" && !shown ? <span className="ok-client-next">{own ? t.figuresFailed : t.noFigures}</span> : figures && <>
-          <span className="ok-client-n"><i>{t.cols.spend} </i><Value>{shown && money(shown.spend, shown.currency)}</Value></span>
-          <span className="ok-client-n is-leads"><i>{t.cols.leads} </i><Value>{shown && count(shown.leads)}</Value><em aria-hidden="true"> leads</em></span>
-          <span className="ok-client-n is-cpl"><i>{t.cols.cpl} </i><Value>{shown && shown.cpl != null ? money(shown.cpl, shown.currency) : null}</Value></span>
-          <span className="ok-client-n is-change"><i>{t.cols.change} </i>{shown && <Change value={shown.change.leads} />}</span>
+        {figures?.kind === "loading" ? <span className="ok-client-next">{"\u00a0"}</span> : figures && !shown ? <span className="ok-client-next">{own ? t.figuresFailed : t.noFigures}</span> : figures && <>
+          <span className="ok-client-n"><i>{t.cols.spend} </i>{money(shown.spend, shown.currency)}</span>
+          <span className="ok-client-n is-leads"><i>{t.cols.leads} </i>{count(shown.leads)}<em aria-hidden="true"> leads</em></span>
+          <span className="ok-client-n is-cpl"><i>{t.cols.cpl} </i><Value>{shown.cpl != null ? money(shown.cpl, shown.currency) : null}</Value></span>
+          <span className="ok-client-n is-change"><i>{t.cols.change} </i><Change value={shown.change.leads} /></span>
         </>}
         {todos && <span className="ok-client-next">{next ? <><i>{t.yours}: </i>{next.title}{next.due && <span data-late={next.due < today() || undefined}> · {shortDay(next.due)}</span>}</> : t.nothingYours}</span>}
       </a>

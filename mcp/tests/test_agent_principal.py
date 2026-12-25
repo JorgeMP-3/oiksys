@@ -366,7 +366,7 @@ def test_agent_credential_is_distinct(tmp_path, monkeypatch):
 
 
 def test_agent_reads_only_projects_with_one_registered_client(agents):
-    """Review #90 finding 1: «*» never reaches an unmapped or ambiguous project."""
+    """«*» never reaches an unmapped or ambiguous project."""
     run = authority_body()['run']
     for authority, person in ((authority_body(run={**run, 'person_id': None, 'trigger_kind': 'schedule'}), None),
                               (authority_body(), PERSON)):
@@ -381,7 +381,7 @@ def test_agent_reads_only_projects_with_one_registered_client(agents):
 
 
 def test_public_https_ingress_denies_the_agent(agents):
-    """Review #90 finding 2: HTTPS through the public route is not the mTLS front."""
+    """HTTPS through the public route is not the mTLS front."""
     args = {'query': 'x'}
     for base in ('https://mcp.oiksys.example', 'https://192.0.2.60:8095', 'https://localhost:8000'):
         agents.client.base_url = base
@@ -394,7 +394,7 @@ def test_public_https_ingress_denies_the_agent(agents):
 
 @pytest.mark.parametrize('legacy', ['delegation', 'status'])
 def test_shared_credential_fails_closed_for_every_principal(agents, tmp_path, monkeypatch, legacy):
-    """Review #90 finding 3: a collision never falls through to a legacy principal."""
+    """A collision never falls through to a legacy principal."""
     from plane_mcp import delegated_plane, project_status
     if legacy == 'delegation':
         monkeypatch.setattr(delegated_plane, 'service_token_valid', lambda token: token == agents.token)
@@ -413,7 +413,7 @@ def test_shared_credential_fails_closed_for_every_principal(agents, tmp_path, mo
 
 
 def test_preflight_failures_are_audited(agents, monkeypatch):
-    """Review #90 finding 4: missing keys or Permisos still leave one audit row, without content."""
+    """Missing keys or Permisos still leave one audit row, without content."""
     from plane_mcp.main import mcp
     args = {'query': 'secret-words'}
     before = len(reasons())

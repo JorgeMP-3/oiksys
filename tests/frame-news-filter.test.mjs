@@ -1,5 +1,5 @@
-// The filter of Noticias (page.js) says how many items it leaves, in the status line the page brings
-// (oiksys-app #952): the built script on a small page, and the markup newsPage() writes for it.
+// The filter of Noticias (page.js) says how many items it leaves, in the status line the page brings:
+// the built script on a small page, and the markup newsPage() writes for it.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import { newsPage } from "../src/render-frame.mjs";
 import T from "../public/_frame/v1/es.js";
 
-test("newsPage: con filtro, una línea de estado vacía con sus palabras; sin filtro, ninguna", () => {
+test("newsPage: with a filter, an empty status line with its words; with no filter, none", () => {
   const page = (items) => newsPage({ site: {}, lockup: "", news: { items }, apps: [{ id: "plane", name: "Plane" }] });
   const two = page([{ app: "plane", title: "A", date: "2026-11-02T10:00:00Z" }, { app: null, title: "B", date: "2026-11-01T10:00:00Z" }]);
   assert.match(two, /<\/header>\n<p class="ok-sr" role="status" data-ok-filter-status data-ok-one="\{n\} noticia" data-ok-many="\{n\} noticias"><\/p>\n<section/);
@@ -19,7 +19,7 @@ test("newsPage: con filtro, una línea de estado vacía con sus palabras; sin fi
   assert.doesNotMatch(page([{ app: "plane", title: "A", date: "2026-11-02T10:00:00Z" }]), /data-ok-filter-status/);
 });
 
-test("page.js: al pulsar un filtro, la línea de estado dice cuántas noticias quedan a la vista", async (t) => {
+test("page.js: on pressing a filter, the status line says how many news items stay in view", async (t) => {
   const dist = await tempDir(t, "frame-news-dist-"), copy = await tempDir(t, "frame-news-");
   await build(dist, { marca: "OikSys" });
   await copyScripts(dist, copy);
@@ -39,8 +39,8 @@ test("page.js: al pulsar un filtro, la línea de estado dice cuántas noticias q
   document.querySelector = (selector) => (selector === "[data-ok-filter-status]" ? status : one(selector));
   await import(pathToFileURL(join(copy, "_frame/v1/page.js")).href);
   for (let i = 0; i < 20; i++) await settled();
-  assert.equal(typeof click, "function", "el filtro se enchufa con sesión");
-  assert.equal(status.textContent, "", "nada se dice hasta que se pulsa");
+  assert.equal(typeof click, "function", "the filter is wired with a session");
+  assert.equal(status.textContent, "", "nothing is said until it is pressed");
   const press = (value) => { click({ target: { closest: () => buttons.find((button) => button.dataset.okFilterValue === value) } }); return [status.textContent, visible().length, months.map((month) => month.hidden)]; };
   assert.deepEqual(press("plane"), ["2 noticias", 2, [false, false]]);
   assert.deepEqual(press("house"), ["1 noticia", 1, [false, true]]);
@@ -64,7 +64,7 @@ test("page.js: al pulsar un filtro, la línea de estado dice cuántas noticias q
   location.search = "?tipo=nada";
   page.window.popstate();
   assert.deepEqual([visible().length, buttons[0].pressed], [3, "true"]);
-  assert.equal(pushed.length, 3, "volver no escribe en el historial");
+  assert.equal(pushed.length, 3, "going back does not write in the history");
   // Safari 16 and earlier have no URLSearchParams.size: the address is built from the query's text.
   assert.doesNotMatch(await readFile(join(copy, "_frame/v1/page.js"), "utf8"), /\.size\b/);
   // A copied address opens filtered: the script, run again on that address, shows the kind before any click.

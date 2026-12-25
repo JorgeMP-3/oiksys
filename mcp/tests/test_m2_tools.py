@@ -456,7 +456,7 @@ def test_mcp_http_exposes_structured_content_and_bounded_schemas(fake, client):
     assert response.json()["result"]["isError"] is True
 
 
-# --- #586: the MCP says what Plane will do, before a token or a call is spent -------------------
+# --- The MCP says what Plane will do, before a token or a call is spent -------------------
 
 def test_a_live_page_is_refused_before_any_preview_or_token(fake):
     fake.records[ROOT + f"pages/{I}/"] = {"id": I, "name": "Live page", "archived_at": None}

@@ -1,4 +1,4 @@
-// Webs in the new frame (/next/webs/): the built adapter (/_frame/v1/webs.js) mounting the built screen
+// Webs in the frame (/next/webs/): the built adapter (/_frame/v1/webs.js) mounting the built screen
 // (/webs.js) on a fake page, without a browser. What it proves: the write controls follow the capabilities, every
 // write leaves through the adapter with the CSRF token of the session, and a 401 takes the screen away for good.
 // Synthetic people, sites, keys and files only.
@@ -77,14 +77,14 @@ async function websPage(t, capabilities, search = "") {
   t.after(() => { delete globalThis.websMounted; });
   await import(pathToFileURL(join(copy, "_frame/v1/webs.js")).href);
   await page.settle();
-  assert.ok(adapter, "el adaptador ha montado la pantalla");
+  assert.ok(adapter, "the adapter has mounted the screen");
   const texts = (tag) => host.querySelectorAll(tag).map((node) => node.textContent);
   return { ...page, api, host, adapter, settle: page.settle, texts,
     writes: () => page.requests.filter((request) => request.method !== "GET"),
-    control: (label) => host.descendants().find((node) => node.getAttribute("aria-label") === label) ?? assert.fail(`no hay campo «${label}»: ${texts("label")}`),
+    control: (label) => host.descendants().find((node) => node.getAttribute("aria-label") === label) ?? assert.fail(`there is no field «${label}»: ${texts("label")}`),
     // Presses the button with this text and lets the screen settle.
     async press(text) {
-      const button = host.querySelectorAll("button").findLast((node) => node.textContent === text) ?? assert.fail(`no hay botón «${text}»: ${texts("button")}`);
+      const button = host.querySelectorAll("button").findLast((node) => node.textContent === text) ?? assert.fail(`there is no button «${text}»: ${texts("button")}`);
       button.click();
       await page.settle();
     } };
@@ -95,12 +95,12 @@ function assertEnded(page, why) {
   const [alert, ...rest] = page.host.children;
   assert.deepEqual([rest.length, alert?.getAttribute("role"), alert?.className, alert?.textContent], [0, "alert", "ok-alert is-warn", "Tu sesión ha terminado.Entrar de nuevo"], why);
   assert.equal(alert.querySelector("a").getAttribute("href"), "/next/webs/", why);
-  assert.deepEqual(page.host.querySelectorAll("button, input, select, textarea, form, iframe"), [], why + ": sin controles");
-  assert.equal(page.adapter.getSession(), null, why + ": la pantalla ya no tiene sesión");
+  assert.deepEqual(page.host.querySelectorAll("button, input, select, textarea, form, iframe"), [], why + ": no controls");
+  assert.equal(page.adapter.getSession(), null, why + ": the screen no longer has a session");
   return alert;
 }
 
-test("Webs en el marco nuevo: los controles de escritura salen solo con su capacidad", async (t) => {
+test("Webs in the frame: the write controls come out only with their capability", async (t) => {
   const reader = await websPage(t, READER), seen = [];
   assert.equal(heading(reader), "Tus webs");
   assert.deepEqual(reader.texts("button"), ["Ver versiones"]);
@@ -112,8 +112,8 @@ test("Webs en el marco nuevo: los controles de escritura salen solo con su capac
   assert.equal(heading(reader), "Revisa la propuesta");
   assert.ok(reader.texts("p").includes("Puedes revisar esta versión. Tu cuenta no tiene permiso para decidir."));
   seen.push(...reader.texts("button"));
-  assert.deepEqual(seen.filter((text) => WRITE_CONTROLS.includes(text)), [], "ningún control de escritura sin capacidad");
-  assert.deepEqual(reader.host.querySelectorAll("textarea, input[data-webs-secret]"), [], "ni decisión ni clave");
+  assert.deepEqual(seen.filter((text) => WRITE_CONTROLS.includes(text)), [], "no write control without a capability");
+  assert.deepEqual(reader.host.querySelectorAll("textarea, input[data-webs-secret]"), [], "neither a decision nor a key");
   assert.deepEqual(reader.writes(), []);
 
   const owner = await websPage(t, OWNER);
@@ -135,10 +135,10 @@ test("Webs en el marco nuevo: los controles de escritura salen solo con su capac
   await owner.press("Abrir versión");
   assert.ok(owner.texts("h2").includes("Aprobar o descartar"));
   assert.deepEqual([owner.control("Decisión").value, owner.texts("button").at(-1)], ["aprobada", "Confirmar decisión"]);
-  assert.deepEqual(owner.writes(), [], "mirar los controles no escribe nada");
+  assert.deepEqual(owner.writes(), [], "looking at the controls writes nothing");
 });
 
-test("Webs en el marco nuevo: cada escritura sale por el adaptador con el token CSRF de la sesión", async (t) => {
+test("Webs in the frame: every write leaves through the adapter with the CSRF token of the session", async (t) => {
   const page = await websPage(t, OWNER), archive = { name: "site.tar.gz", size: 2048, synthetic: true };
 
   await page.press("Añadir web");
@@ -187,18 +187,18 @@ test("Webs en el marco nuevo: cada escritura sale por el adaptador con el token 
     "PUT /api/webs/admin",
   ]);
   for (const request of page.requests) assert.equal(request.credentials, "same-origin", request.path);
-  for (const request of writes) assert.equal(request.headers["x-csrf-token"], CSRF, `${request.method} ${request.path} lleva el token de la sesión`);
+  for (const request of writes) assert.equal(request.headers["x-csrf-token"], CSRF, `${request.method} ${request.path} carries the token of the session`);
   const [created, uploaded, generated, revoked, decided, configured] = writes;
   assert.deepEqual([created.headers, JSON.parse(created.body)], [json, { slug: "demo", name: "Web sintética", project_id: null, source: { type: "upload" } }]);
   assert.deepEqual(uploaded.headers, { "content-type": "application/gzip", "x-csrf-token": CSRF });
-  assert.equal(uploaded.body, archive, "el archivo va tal cual, sin envolver");
+  assert.equal(uploaded.body, archive, "the file goes as it is, with no wrapping");
   assert.deepEqual([generated.headers, JSON.parse(generated.body)], [json, {}]);
   assert.deepEqual([revoked.headers, revoked.body], [json, undefined]);
   assert.deepEqual([decided.headers, JSON.parse(decided.body)], [json, { state: "aprobada", comment: "Comentario sintético", expected_state: "propuesta" }]);
   assert.deepEqual([configured.headers, JSON.parse(configured.body)], [json, { expected_revision: 7, permissions: PERMISSIONS, storage_warning_bytes: 6_500_000_000, comment: "Ajuste sintético del aviso" }]);
 });
 
-test("Webs en el marco nuevo: un 401 al escribir quita la pantalla, vacía la clave y no deja pedir más", async (t) => {
+test("Webs in the frame: a 401 on writing takes the screen away, empties the key and lets nothing more be asked", async (t) => {
   // A decision answered 401: the form, the viewer and every button go, and the notice takes their place.
   const page = await websPage(t, OWNER);
   await page.press("Ver versiones");
@@ -207,7 +207,7 @@ test("Webs en el marco nuevo: un 401 al escribir quita la pantalla, vacía la cl
   page.api.override = (request) => (request.method === "GET" ? undefined : { status: 401, body: { error: { code: "authentication_required" } } });
   await page.press("Confirmar decisión");
   assert.equal(page.writes().length, 1);
-  const alert = assertEnded(page, "tras el 401");
+  const alert = assertEnded(page, "after the 401");
 
   // Nothing leaves any more: a further request, read or write, fails before reaching the network.
   page.api.override = () => undefined;
@@ -215,8 +215,8 @@ test("Webs en el marco nuevo: un 401 al escribir quita la pantalla, vacía la cl
   await assert.rejects(page.adapter.request("/api/webs"), { message: "authentication_required" });
   await assert.rejects(page.adapter.request("/api/webs/admin", { method: "PUT", headers: page.adapter.csrfHeaders(), body: "{}" }), { message: "authentication_required" });
   await page.settle();
-  assert.equal(page.requests.length, sent, "ninguna petición después del 401");
-  assert.equal(assertEnded(page, "después de insistir"), alert, "el aviso se pone una sola vez");
+  assert.equal(page.requests.length, sent, "no request after the 401");
+  assert.equal(assertEnded(page, "after insisting"), alert, "the notice is put only once");
 
   // The publish key on screen when a write is answered 401: the field is emptied before it leaves the page.
   const keyed = await websPage(t, OWNER);
@@ -227,11 +227,11 @@ test("Webs en el marco nuevo: un 401 al escribir quita la pantalla, vacía la cl
   assert.deepEqual([field.value, field.type], [KEY, "password"]);
   keyed.api.override = () => ({ status: 401 });
   await assert.rejects(keyed.adapter.request("/api/webs/demo/publish-token", { method: "DELETE", headers: keyed.adapter.csrfHeaders() }), { message: "authentication_required" });
-  assert.deepEqual([field.value, field.isConnected], ["", false], "la clave no queda en el campo");
-  assertEnded(keyed, "con la clave en pantalla");
+  assert.deepEqual([field.value, field.isConnected], ["", false], "the key does not stay in the field");
+  assertEnded(keyed, "with the key on screen");
 });
 
-test("Webs en el marco nuevo: una respuesta que llega después del 401 no vuelve a crear ni controles ni vistas", async (t) => {
+test("Webs in the frame: an answer that arrives after the 401 brings back neither controls nor views", async (t) => {
   // A key being generated (pending) when another request is answered 401; the key arrives afterwards with 200.
   const page = await websPage(t, OWNER), generating = later();
   await page.press("Ver versiones");
@@ -240,11 +240,11 @@ test("Webs en el marco nuevo: una respuesta que llega después del 401 no vuelve
   await page.press("Generar clave e invalidar la anterior");
   assert.equal(page.host.querySelector("[data-webs-status]").textContent, "Guardando…");
   await page.press("← Volver");
-  const alert = assertEnded(page, "tras el 401");
+  const alert = assertEnded(page, "after the 401");
   generating.answer({ body: { publish_token: KEY } });
   await page.settle();
-  assert.equal(assertEnded(page, "tras la respuesta tardía"), alert, "el mismo aviso");
-  assert.equal(page.host.querySelector("[data-webs-secret]"), null, "la clave tardía no se muestra");
+  assert.equal(assertEnded(page, "after the late answer"), alert, "the same notice");
+  assert.equal(page.host.querySelector("[data-webs-secret]"), null, "the late key is not shown");
 
   // Two reads pending at once: one is answered 401, then the other 200 and then a second 401.
   const reading = await websPage(t, OWNER), versions = later(), admin = later(), again = later();
@@ -254,12 +254,12 @@ test("Webs en el marco nuevo: una respuesta que llega después del 401 no vuelve
   assert.deepEqual([heading(reading), reading.host.getAttribute("aria-busy")], ["Versiones", "true"]);
   admin.answer({ status: 401 });
   await assert.rejects(first, { message: "authentication_required" });
-  const notice = assertEnded(reading, "tras el 401");
+  const notice = assertEnded(reading, "after the 401");
   versions.answer({ body: { web: WEB, versions: [VERSION], capabilities: OWNER } });
   again.answer({ status: 401 });
   await assert.rejects(last, { message: "authentication_required" });
   await reading.settle();
-  assert.equal(assertEnded(reading, "tras las respuestas tardías"), notice, "el aviso no se repite");
+  assert.equal(assertEnded(reading, "after the late answers"), notice, "the notice is not repeated");
   assert.equal(reading.host.hasAttribute("aria-busy"), false);
 });
 

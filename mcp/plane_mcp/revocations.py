@@ -9,7 +9,7 @@ from sqlalchemy import and_, or_
 from plane_mcp import plane, tokens
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentConnection, ConsentCredential, ConsentDelivery, ConsentOutbox
-from plane_mcp.permissions import AREAS, LEVELS, effective_permissions
+from plane_mcp.permissions import AREAS, LEGACY_APPROVAL_FIELD, LEVELS, effective_permissions
 
 logger = logging.getLogger(__name__)
 
@@ -29,13 +29,13 @@ def reduce_consent(session, user_id, client_id, levels, allow_delete, *, exclude
         if client_id == 'nexo':
             # Nexo's approval capability is not a general MCP write level.
             previous = json.loads(connection.levels or '{}')
-            reduced = previous.get('grapheus') == 'approve' and levels.get('grapheus') != 'approve'
+            reduced = previous.get(LEGACY_APPROVAL_FIELD) == 'approve' and levels.get(LEGACY_APPROVAL_FIELD) != 'approve'
             deletes_reduced = connection.allow_delete and not allow_delete
         else:
             previous = effective_permissions(session, user_id, connection.id)
             if 'mcp' in levels:
                 # New consent has explicit OikSys areas. Compare like with like;
-                # legacy Analysis covered both Anuncios and CRM.
+                # the legacy analysis area covered both Anuncios and CRM.
                 try:
                     old = json.loads(connection.levels or '{}')
                 except (TypeError, ValueError):

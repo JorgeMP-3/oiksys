@@ -37,7 +37,7 @@ test("the guide exists only in the new frame, with a session, and is the first o
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Fprimer-dia%2F"]);
   const served = await on.pedir(FIRST_DAY_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
-  assert.match(html, /<body class="ok" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
   assert.match(html, /<title>Tu primer día · (OikSys|Nexo)<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=/, "ni puente ni estilos en línea");

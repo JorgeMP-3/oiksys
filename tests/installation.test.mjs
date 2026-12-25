@@ -103,7 +103,7 @@ const TODAY = {
 
 async function probe(t, change) {
   const dir = await tempDir(t, "installation-");
-  for (const path of ["src", "content", "deploy/example", "public/_frame/v1", ...["shell", "movil", "client", "webs"].map(n => `public/${n}.js`)]) await cp(join(root, path), join(dir, path), { recursive: true });
+  for (const path of ["src", "devkit/modules", "content", "deploy/example", "public/_frame/v1", ...["shell", "movil", "client", "webs"].map(n => `public/${n}.js`)]) await cp(join(root, path), join(dir, path), { recursive: true });
   await cp(join(root, "public/profile-model.js"), join(dir, "public/profile-model.js"));
   // src/server.mjs imports the box relay.
   await cp(join(root, "public/herramientas/rele.js"), join(dir, "public/herramientas/rele.js"));
@@ -275,7 +275,7 @@ test("content prose: another installation's build names its own hosts at every p
   }
   // The real build, from a copy of the core with the other settings.
   const dir = await tempDir(t, "installation-build-");
-  for (const path of ["src", "content", "public", "deploy/example", "package.json"]) await cp(join(root, path), join(dir, path), { recursive: true });
+  for (const path of ["src", "devkit/modules", "content", "public", "deploy/example", "package.json"]) await cp(join(root, path), join(dir, path), { recursive: true });
   await symlink(join(root, "node_modules"), join(dir, "node_modules"));
   await writeFile(join(dir, "deploy/example/site.json"), JSON.stringify(otherSite(structuredClone(site))));
   await writeFile(join(dir, "deploy/example/news.json"), JSON.stringify({ items: [] }));

@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { once } from 'node:events';
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
-test('conexión: áreas, niveles y formulario con CSRF', { skip: !browserModule }, async t => {
+test('connection form preserves permission levels and sends CSRF protection', { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -39,7 +39,7 @@ test('conexión: áreas, niveles y formulario con CSRF', { skip: !browserModule 
   await page.getByRole('heading', { name: 'Conectar a Marca sintética' }).waitFor();
   assert.equal(await page.evaluate(() => location.hash), '');
   for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'MCP']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
-  assert.equal(await page.getByText('Grapheus').count(), 0); assert.equal(await page.getByText('Analysis').count(), 0);
+  assert.equal(await page.getByRole('combobox').count(), 5);
   await page.getByLabel('Plane', { exact: true }).selectOption('read');
   await page.getByRole('button', { name: 'Conectar' }).click();
   await page.getByText('Solicitud recibida').waitFor();

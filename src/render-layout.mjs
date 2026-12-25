@@ -70,7 +70,7 @@ const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
 export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true }) {
   const { name, theme, logo } = installation(site), home = esc(t.home(name));
   return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
-<body class="ok ok-work" data-ok-current="${esc(current)}" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}">
+<body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
 <div class="ok-frame">
 <aside class="ok-side" id="ok-rail">
 <a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">${esc(t.skip)}</a>
