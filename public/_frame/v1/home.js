@@ -51,4 +51,4 @@ const NOTES = { choose_role: async () => {
 }, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
 const shown = mountHome(document.querySelector("[data-ok-home]"), { home, data, read, notes: notes.filter(Boolean) });
-returned(() => { home.fresh(); shown.again(); });
+returned((sure) => Promise.all([home.fresh(sure), shown.again()]));
