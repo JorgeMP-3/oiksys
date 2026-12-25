@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { readFile, writeFile, chmod, symlink, link, rm, glob } from "node:fs/promises";
+import { cp, readFile, writeFile, chmod, symlink, link, rm, glob } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
+import { manifest, put } from "../test-support/appointment-application.mjs";
 import { loadConfig, loadPermissionsConfig, loadClientRegistryConfig } from "../src/config.mjs";
 import { sectionParams } from "../src/sections.mjs";
 import { currentSettings, RENAMED } from "../src/settings.mjs";
@@ -102,6 +105,37 @@ test("removed applications leave no credentials in either internal API and never
   assert.deepEqual(services.get("mcp").apps, ["crm"]);
   assert.deepEqual([...(await loadClientRegistryConfig(env, identity)).services.keys()], ["mcp"]);
   await assert.rejects(loadPermissionsConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), /identity of the modules/);
+});
+
+test("a folder without its policy still identifies a retired credential, and startup names unclaimed services", async t => {
+  const { dir, env } = await external(t);
+  const site = join(dir, "site");
+  await cp("deploy/example", site, { recursive: true });
+  await put(site, "cita", manifest);
+  const key = join(dir, "signer"), services = join(dir, "services");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  await writeFile(key, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
+  const service = (hex, apps = ["*"]) => ({ token_sha256: hex.repeat(64), apps, client_registry: "read" });
+  await writeFile(services, JSON.stringify({
+    cita: service("a"), reader: service("b", ["clientes"]), mcp: service("c"),
+    visits: service("d"), old: service("e", ["old"]),
+  }), { mode: 0o600 });
+  const start = () => promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import { loadConfig } from "./src/config.mjs";
+    const { permissions, clientRegistry } = await loadConfig();
+    console.log(JSON.stringify([[...permissions.services.keys()], [...clientRegistry.services.keys()]]));
+  `], { env: { ...env, OIKSYS_INSTALLATION_DIR: site, OIKSYS_PERMISOS_SERVICES_FILE: services,
+    OIKSYS_IDENTITY_KEY_FILE: key, OIKSYS_IDENTITY_KID: "test",
+    OIKSYS_IDENTITY_PEERS: JSON.stringify({ proxy: ["127.0.0.1"], visits: ["127.0.0.2"] }) } });
+  const { stdout, stderr } = await start();
+  assert.deepEqual(JSON.parse(stdout), [["reader", "mcp"], ["reader", "mcp"]]);
+  for (const name of ["cita", "visits", "old"]) assert.ok(stderr.includes("Dropping service credential " + name), stderr);
+  assert.match(stderr, /Service credentials without an installed application: reader\n/);
+  assert.doesNotMatch(stderr, /[a-f0-9]{64}/);
+  await rm(join(site, "modules/cita"), { recursive: true });
+  const removed = await start();
+  assert.deepEqual(JSON.parse(removed.stdout), [["cita", "reader", "mcp"], ["cita", "reader", "mcp"]]);
+  assert.match(removed.stderr, /Service credentials without an installed application: cita, reader\n/);
 });
 
 test("after the last application is removed each independent service can still start", async t => {

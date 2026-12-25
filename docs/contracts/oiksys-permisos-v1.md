@@ -138,9 +138,14 @@ are 404.
 
 An application that is no longer installed is ignored, with a line in the server's output. A service that loses its
 last listed application loses its credential for everything. The same applies to the application's own service,
-identified by the same ID in its application list, installation policy or module and peer settings. Delete that
-credential before removing the last reference to the application. Other services keep their existing scopes and
-the registry and permissions APIs through the configured proxy, even if no module receives passes.
+identified by the same ID in its application list, installation policy, module folder or module and peer settings.
+This includes wildcard credentials when only the folder remains.
+
+**Delete the application's credential first.** Once every reference is gone, the portal cannot distinguish a
+leftover credential with other scopes from an independent service. At startup it names dropped credentials
+and lists active services without a matching built-in or installed application. Check that list against the
+services you run. Other services keep their existing scopes and the registry and permissions APIs through
+the configured proxy, even if no module receives passes.
 
 ### The three questions
 
