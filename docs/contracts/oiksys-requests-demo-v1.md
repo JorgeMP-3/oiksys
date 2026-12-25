@@ -78,12 +78,26 @@ No automatic wake-up. Every list also returns these fields.
 A thread is `{id, client_id, to, kind, subject, text, due, state, requester, created_at, draft, answer, closed_by, closed_at}`.
 States are `open`, `waiting`, `answered`, `closed`. Absent fields are null.
 A draft or answer contains `{text, source, author, created_at}`. A confirmed
-answer also has `last_confirmed_at`, `holds_today` and `revision`. Treat it as
-what was true on that date. `holds_today: null` means nobody has confirmed
-continued validity since. An explicit reaffirmation adds `confirmed_by` and
-sets `holds_today: true` for that Madrid day. An explicitly replaced answer
-has `holds_today: false`. Do not infer validity from closure. An actor is
-`{id, name, area, agent, person_id}`, where agent is a boolean. Dates with
+answer also has `last_confirmed_at`, `holds_today` and a thread-local
+`revision`. The server evaluates `holds_today` at each read using the
+calendar day in Europe/Madrid.
+
+| `holds_today` | Meaning |
+|---|---|
+| `true` | A person gave, approved or reaffirmed this current answer today. |
+| `null` | The answer is current but its last confirmation was on an earlier day. Today's validity is unknown. |
+| `false` | A different answer superseded this version, including a correction in the same thread. It stays historical. |
+
+These values apply everywhere the answer appears, including search, pending,
+board, notices, thread detail, `reference`, `current`, `replaces` and `rounds`.
+Reaffirmation updates `last_confirmed_at` and `confirmed_by` across all
+occurrences of that version. It preserves the original author and creation
+date. A later change can make a reaffirmed answer historical that same day.
+Display the latest reply from `current.answer` when `current` is present,
+otherwise from the thread's own `answer`. Closing a request never changes
+validity. Refresh at Madrid midnight if a view stays open.
+
+An actor is `{id, name, area, agent, person_id}`, where agent is a boolean. Dates with
 times are ISO UTC. Text limits in UTF-16 units are 160 subject, 4000 text,
 300 source and 160 q. IDs are opaque strings. A thread also has these fields.
 
@@ -104,6 +118,7 @@ and retries, including failed calls. The server does not meter inference.
 
 Errors are `{error: {code}}`: 400 invalid_request, 401 unauthorized,
 403 forbidden, 404 not_found (including hidden threads), 409 conflict,
+409 human_required (also includes `request_id`),
 429 daily_limit (also includes quota), 503 unavailable. An agent can never
 approve, change permissions or trigger an external action. A human must
 intervene after the first draft, earlier than the two-exchange ceiling.
@@ -151,8 +166,17 @@ available during clarification. Only a human can change it.
 `rounds.length`, the number of returns, even if a human answered directly.
 After two returns, `needs_human` is true until closure. Only people can
 continue, including the requester. The thread drops out of both agents’
-pending work. Further agent writes return 409 `human_required`, even after
-the lead answers by hand. This is independent of the daily quota.
+pending work. Further agent writes to that thread return HTTP 409 with
+`{"error":{"code":"human_required"},"request_id":"…"}`, even after the lead
+answers by hand.
+
+Until a person closes a thread at this limit, the agent that opened it
+also gets that response on any new `ask` to the same destination area for
+the same client. `request_id` identifies the waiting thread. Changing the
+subject, omitting `previous_id` or simulating the same agent makes no
+difference. Stop retries and direct the person to that thread. The refusal
+costs no quota. People can still ask directly. Other agents, clients and
+destinations remain available under their usual permissions.
 
 ## Authority and lifetime
 
