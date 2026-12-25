@@ -46,6 +46,7 @@ function visit(item, selected) {
     <small>${esc(species)}, ${esc(age)} · ${esc(vet)}</small>
     ${preparation ? `<span class="ok-badge is-accent">${esc(preparation)}</span>` : ""}
     ${note ? `<p><span>${t.note}</span> ${esc(note)}</p>` : ""}
+    ${visitActions(item)}
   </li>`;
 }
 
@@ -79,6 +80,16 @@ function document(app, lockup, schedule, query, patient) {
   return workDocument({ site: SITE, lockup, current: app.id, title: app.label, main,
     views: [{ id: "day", label: t.day, href: link(date, false) }, { id: "week", label: t.week, href: link(date, true) }],
     script: "/consultation.js", styles: ["/consultation.css"] });
+}
+
+function visitActions(item) {
+  if (!item.canRecord) return item.arrived ? `<div class="visit-actions"><span class="ok-badge is-good">${t.arrived}</span></div>` : "";
+  const label = item.arrived ? t.undo : t.arrived;
+  return `<div class="visit-actions">
+    <button class="ok-btn is-sm" type="button" aria-live="polite" data-arrival="${esc(item.id)}" data-revision="${item.revision}"
+      data-recorded="${item.arrived}" data-name="${esc(item.name)}" aria-label="${label}: ${esc(item.name)}"
+      data-label="${t.arrived}" data-undo="${t.undo}" data-refresh="${t.refresh}" data-failed="${t.saveFailed}" data-changed="${t.changed}">${label}</button>
+  </div>`;
 }
 
 export async function appointments(app, permissions, clients, present) {
