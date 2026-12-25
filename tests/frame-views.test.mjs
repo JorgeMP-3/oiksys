@@ -1,4 +1,4 @@
-// Mi vista (D2 of #946, oiksys-views.v1): the built scripts of the frame on a small fake page, with a fake BFF of
+// Mi vista (oiksys-views.v1): the built scripts of the frame on a small fake page, with a fake BFF of
 // views behind. Mi perfil → Mi vista writes (what is sent, once, with its CSRF and revision; what is said; what is
 // kept), the menu follows the view without a reload, and Inicio mounts only the blocks of the view, in its order.
 import assert from "node:assert/strict";
@@ -75,7 +75,7 @@ const frame = (current, ...main) => make("body", { "data-ok-current": current, "
 // Mi perfil and Inicio as the build renders them, as far as the scripts reach into them.
 const profileBody = () => frame("perfil", make("section", { id: "mi-vista", "data-ok-views-section": "", hidden: "" }, make("div", { "data-ok-views": "" })), make("button", { "data-ok-logout": "" }));
 const block = (id, ...kids) => make("section", { "data-ok-block": id, [`data-ok-${{ "quick.access": "quick", "plane.notifications": "notifications", "org.work": "org", "reception.inbox": "inbox" }[id] ?? "x"}-section`]: "" }, ...kids);
-const inicioBody = () => frame("home", make("header", {}, make("h1", { "data-ok-date": "" }), make("p", { "data-ok-lede": "" }), make("p", { "data-ok-fresh": "", hidden: "" }, make("span"), make("span"))),
+const homeBody = () => frame("home", make("header", {}, make("h1", { "data-ok-date": "" }), make("p", { "data-ok-lede": "" }), make("p", { "data-ok-fresh": "", hidden: "" }, make("span"), make("span"))),
   make("div", { "data-ok-role-notice": "", hidden: "" }),
   block("work.notices", make("div", { "data-ok-notices": "" })), block("quick.access", make("nav", { "data-ok-quick": "" })),
   make("div", { class: "ok-cols", "data-ok-row": "", "data-ok-work-row": "" }, block("work.today", make("div", { "data-ok-work": "" })),
@@ -163,41 +163,41 @@ async function open(t, dist, { body, script, views = viewsServer(), answer = () 
     button: (text, inside = host) => inside.querySelectorAll("button").find((b) => b.textContent === text || b.textContent.startsWith(text + ":")),
     control: (key) => host.querySelectorAll("[data-ok-view-control]").find((node) => node.dataset.okViewControl === key),
     form: () => host.querySelector("form"),
-    async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `no ha llegado: ${what}`); },
+    async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `it has not arrived: ${what}`); },
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
   };
   return view;
 }
 function pending() { let release; const promise = new Promise((resolve) => { release = resolve; }); return { wait: () => promise, answer: (status, body) => release([status, body]) }; }
 const profile = (t, dist, options) => open(t, dist, { ...options, body: profileBody(), script: "profile.js" });
-async function ready(page) { await page.until(() => /Tus vistas/.test(page.text()), "la lista de vistas"); await page.settle(); return page; }
+async function ready(page) { await page.until(() => /Tus vistas/.test(page.text()), "the list of views"); await page.settle(); return page; }
 
-test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", async (t) => {
+test("Mi vista and the Inicio of the view, running the built scripts", async (t) => {
   const dist = await tempDir(t, "frame-views-dist-");
   await build(dist, { marca: "OikSys" });
   // The fake pages have the hooks of the real ones.
   const [built, home] = await Promise.all(["next/perfil/index.html", "next/index.html"].map((file) => readFile(join(dist, file), "utf8")));
-  for (const hook of ['id="mi-vista"', "data-ok-views-section hidden", "data-ok-views "]) assert.ok(built.includes(hook), `Mi perfil ya no trae ${hook}`);
+  for (const hook of ['id="mi-vista"', "data-ok-views-section hidden", "data-ok-views "]) assert.ok(built.includes(hook), `Mi perfil no longer brings ${hook}`);
   for (const id of ["work.notices", "work.today", "plane.notifications", "org.work", "ads.clients", "reception.inbox"]) assert.ok(home.includes(`data-ok-block="${id}"`), id);
   assert.equal(home.split("data-ok-row").length - 1, 2);
 
-  await t.test("con las vistas apagadas la sesión no dice views y no se pide nada; con views y un 404, Mi vista no se muestra", async (t) => {
+  await t.test("with views off the session does not say views and nothing is asked; with views and a 404, Mi vista is not shown", async (t) => {
     for (const [on, asked] of [[false, []], [true, ["/api/views/v1/active"]]]) {
       const page = await open(t, dist, { body: profileBody(), script: "profile.js", views: null, on });
-      await page.until(() => page.menu().length > 0, "el menú");
+      await page.until(() => page.menu().length > 0, "the menu");
       await page.settle();
       assert.equal(page.html.querySelector("[data-ok-views-section]").hidden, true);
       assert.deepEqual(page.requests.filter((r) => r.path.startsWith("/api/views/v1")).map((r) => r.path), asked, `views: ${on}`);
     }
-    // With a view chosen but without the signal of the session, nothing is asked and the menu is today's.
+    // With a view chosen but without the signal of the session, nothing is asked and the menu is the usual one.
     const page = await open(t, dist, { body: profileBody(), script: "profile.js", views: viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía", { menu: ["home", "crm"] })], chosen: "00000000-0000-4000-8000-0000000000aa" }), on: false });
-    await page.until(() => page.menu().length > 0, "el menú");
+    await page.until(() => page.menu().length > 0, "the menu");
     await page.settle();
     assert.equal(page.requests.filter((r) => r.path.startsWith("/api/views/v1")).length, 0);
     assert.deepEqual(page.menu(), ["Inicio", "Bandeja", "Plan", "Clientes"]);
   });
 
-  await t.test("crear: un solo POST con lo escrito y el CSRF; un doble clic no envía dos; después la lista lo dice", async (t) => {
+  await t.test("creating: a single POST with what was typed and the CSRF; a double click does not send two; then the list says it", async (t) => {
     const write = pending();
     const page = await ready(await profile(t, dist, { answer: (method, path) => (method === "POST" && path === "/api/views/v1" ? write.wait() : undefined) }));
     assert.equal(page.html.querySelector("[data-ok-views-section]").hidden, false);
@@ -222,7 +222,7 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     assert.deepEqual(page.writes(), [{ method: "POST", path: "/api/views/v1", headers: { "content-type": "application/json", "x-csrf-token": CSRF },
       body: { name: "Paid <b>mañana</b>", description: "Lo de cada día", shared: true, menu: ["home", "results", "crm"], inicio: ["work.today", "ads.clients"] } }]);
     write.answer(...page.views.answer("POST", "", page.writes()[0].body));
-    await page.until(() => /Vista creada\./.test(page.text()), "el resultado");
+    await page.until(() => /Vista creada\./.test(page.text()), "the result");
     assert.equal(page.form(), null);
     // A name typed by a person is text: it is in the list as written, never as markup.
     const item = page.host.querySelector("[data-ok-view]");
@@ -230,7 +230,7 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     assert.equal(item.querySelectorAll("b").length, 0);
   });
 
-  await t.test("usar: PUT /active con la vista; el menú la sigue sin recargar; volver a la de por defecto envía null", async (t) => {
+  await t.test("using: PUT /active with the view; the menu follows it without a reload; going back to the default one sends null", async (t) => {
     const page = await ready(await profile(t, dist, { views: viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía", { menu: ["home", "results", "crm"] })] }) }));
     assert.deepEqual(page.menu(), ["Inicio", "Bandeja", "Plan", "Clientes"]);
     // A double click: the second arrives while the first is on its way and sends nothing.
@@ -238,39 +238,39 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     const first = use.fire("click");
     await use.fire("click");
     await first;
-    await page.until(() => /Ahora usas esta vista\./.test(page.text()), "el resultado");
+    await page.until(() => /Ahora usas esta vista\./.test(page.text()), "the result");
     assert.deepEqual(page.writes().map((r) => [r.method, r.path, r.body, r.headers["x-csrf-token"]]), [["PUT", "/api/views/v1/active", { view_id: "00000000-0000-4000-8000-0000000000aa" }, CSRF]]);
     // Bandeja is the frame's own entry: it stays right after Inicio, before the entries the view brought up.
-    await page.until(() => page.menu()[2] === "Resultados", "el menú de la vista");
+    await page.until(() => page.menu()[2] === "Resultados", "the menu of the view");
     assert.deepEqual(page.menu(), ["Inicio", "Bandeja", "Resultados", "CRM", "Plan", "Clientes"]);
     assert.match(page.text(), /Se aplica: Mía\. La has elegido tú\./);
     assert.equal(page.button("Usar"), undefined, "the view in use offers no «Usar»");
     await page.button("Volver a la vista por defecto").fire("click");
-    await page.until(() => /Has vuelto a la vista por defecto\./.test(page.text()), "la vuelta");
+    await page.until(() => /Has vuelto a la vista por defecto\./.test(page.text()), "the way back");
     assert.deepEqual(page.writes().at(-1).body, { view_id: null });
-    await page.until(() => page.menu().length === 4, "el menú de hoy");
+    await page.until(() => page.menu().length === 4, "the usual menu");
   });
 
-  await t.test("copiar envía POST /<id>/copy sin cuerpo; borrar pregunta antes y envía un DELETE", async (t) => {
+  await t.test("copying sends POST /<id>/copy with no body; deleting asks first and sends one DELETE", async (t) => {
     const page = await ready(await profile(t, dist, { views: viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía"),
       { ...mine(SHARED_ID, "De Ana", { shared: true }), author: { id: "x", name: "Ana" } }] }) }));
     assert.match(page.text(), /Compartidas.*De Ana.*De Ana/s);
     const shared = page.host.querySelectorAll("[data-ok-view]").find((li) => li.dataset.okView === SHARED_ID);
     assert.equal(page.button("Editar", shared), undefined, "only the author edits");
     await page.button("Copiar", shared).fire("click");
-    await page.until(() => /Copia creada/.test(page.text()), "la copia");
+    await page.until(() => /Copia creada/.test(page.text()), "the copy");
     assert.deepEqual(page.writes().map((r) => [r.method, r.path, r.body, r.headers["x-csrf-token"]]), [["POST", `/api/views/v1/${SHARED_ID}/copy`, undefined, CSRF]]);
     const own = page.host.querySelectorAll("[data-ok-view]").find((li) => li.dataset.okView.endsWith("aa"));
     await page.button("Borrar", own).fire("click");
     assert.equal(page.writes().length, 1, "asking sends nothing");
     assert.match(page.text(), /¿Borrar «Mía»\?/);
     await page.button("Sí, borrar").fire("click");
-    await page.until(() => /Vista borrada\./.test(page.text()), "el borrado");
+    await page.until(() => /Vista borrada\./.test(page.text()), "the deletion");
     assert.deepEqual(page.writes().at(-1), { method: "DELETE", path: "/api/views/v1/00000000-0000-4000-8000-0000000000aa", headers: { "content-type": "application/json", "x-csrf-token": CSRF }, body: undefined });
     assert.doesNotMatch(page.text(), /Mía\b(?! \(copia)/);
   });
 
-  await t.test("editar envía la revisión leída; 409 enseña la actual, conserva lo escrito y deja guardarlo encima", async (t) => {
+  await t.test("editing sends the revision that was read; a 409 shows the current one, keeps what was typed and lets it be saved on top", async (t) => {
     const id = "00000000-0000-4000-8000-0000000000aa", views = viewsServer({ views: [mine(id, "Mía")] });
     const page = await ready(await profile(t, dist, { views }));
     await page.button("Editar").fire("click");
@@ -279,20 +279,20 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     const name = page.host.querySelector("#ok-view-name");
     name.value = "Mi nombre"; await name.fire("input");
     await page.form().fire("submit");
-    await page.until(() => /Otra persona ha cambiado esta vista/.test(page.text()), "el conflicto");
+    await page.until(() => /Otra persona ha cambiado esta vista/.test(page.text()), "the conflict");
     assert.deepEqual(page.writes()[0].body, { name: "Mi nombre", description: "", shared: false, menu: ["home", "crm"], inicio: ["work.today"], revision: 3 });
     assert.match(page.form().textContent, /Cambiada por otra/);
     assert.equal(page.host.querySelector("#ok-view-name").value, "Mi nombre", "what was typed is kept");
     await page.button("Guardar mis cambios encima").fire("click");
-    await page.until(() => /Cambios guardados\./.test(page.text()), "lo guardado");
+    await page.until(() => /Cambios guardados\./.test(page.text()), "what was saved");
     assert.deepEqual(page.writes().map((r) => [r.method, r.path, r.body.revision, r.headers["x-csrf-token"]]), [["PUT", `/api/views/v1/${id}`, 3, CSRF], ["PUT", `/api/views/v1/${id}`, 4, CSRF]]);
     assert.equal(views.views[0].name, "Mi nombre");
   });
 
-  // Sol, NO APTO on #1084: a checkbox changed while A's save was on its way redrew enabled buttons; B's editor opened,
-  // and A's answer closed it, losing what was typed in B. While a write is on its way nothing is usable, and its answer
+  // A checkbox changed while A's save is on its way must not redraw enabled buttons: B's editor would open, and A's
+  // answer would close it, losing what was typed in B. While a write is on its way nothing is usable, and its answer
   // belongs to the form that sent it.
-  await t.test("mientras se guarda A todo queda bloqueado, también tras redibujar; nada abre B y la respuesta de A no pierde nada", async (t) => {
+  await t.test("while A is being saved everything is locked, also after a redraw; nothing opens B and A's answer loses nothing", async (t) => {
     const a = "00000000-0000-4000-8000-0000000000aa", b = "00000000-0000-4000-8000-0000000000bb";
     const views = viewsServer({ views: [mine(a, "A"), mine(b, "B")] }), write = pending();
     const page = await ready(await profile(t, dist, { views, answer: (method, path) => (method === "PUT" && path === `/api/views/v1/${a}` ? write.wait() : undefined) }));
@@ -310,13 +310,13 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     await page.button("Cancelar")?.fire("click");
     assert.equal(page.host.querySelector("#ok-view-name").value, "A nueva", "the form is still A's");
     write.answer(...views.answer("PUT", `/${a}`, page.writes()[0].body));
-    await page.until(() => /Cambios guardados\./.test(page.text()), "lo guardado");
+    await page.until(() => /Cambios guardados\./.test(page.text()), "what was saved");
     assert.deepEqual([page.writes().length, page.form(), views.views.map((view) => view.name)], [1, null, ["A nueva", "B"]]);
     assert.deepEqual(page.writes()[0].body.menu, ["home", "crm"], "a change made while locked is not sent");
     assert.ok(usable().length > 0, "after the answer the list is usable again");
   });
 
-  await t.test("400, 403, 404 y un fallo: se dice qué ha pasado, el formulario sigue con lo escrito y el botón vuelve a servir", async (t) => {
+  await t.test("400, 403, 404 and a failure: what happened is said, the form keeps what was typed and the button works again", async (t) => {
     for (const [status, code, said] of [[400, "invalid_view", /revisa el nombre/], [403, "forbidden", /No puedes cambiar esta vista/], [404, "not_found", /ya no existe/], [503, null, /No se ha podido guardar/], [409, "name_exists", /Ya tienes una vista con ese nombre/]]) {
       const page = await ready(await profile(t, dist, { answer: (method) => (method === "POST" ? [status, { error: { code } }] : undefined) }));
       await page.button("Nueva vista").fire("click");
@@ -324,10 +324,10 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
       name.value = "Escrita"; await name.fire("input");
       await page.form().fire("submit");
       await page.until(() => said.test(page.form()?.textContent ?? ""), `${status}`);
-      assert.equal(page.host.querySelector("#ok-view-name").value, "Escrita", `${status}: lo escrito sigue`);
+      assert.equal(page.host.querySelector("#ok-view-name").value, "Escrita", `${status}: what was typed stays`);
       assert.doesNotMatch(page.text(), /Tu sesión ha terminado/);
       await page.form().fire("submit");
-      assert.equal(page.writes().length, 2, `${status}: se puede volver a intentar`);
+      assert.equal(page.writes().length, 2, `${status}: it can be tried again`);
     }
     // An empty name is not sent.
     const page = await ready(await profile(t, dist, {}));
@@ -337,18 +337,18 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     assert.equal(page.writes().length, 0);
   });
 
-  await t.test("una escritura responde 401: la sesión ha terminado y no queda nada que usar", async (t) => {
+  await t.test("a write answers 401: the session is over and there is nothing left to use", async (t) => {
     const page = await ready(await profile(t, dist, { views: viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía")] }), answer: (method) => (method === "PUT" ? [401, { error: { code: "invalid_token" } }] : undefined) }));
     const use = page.button("Usar");
     await use.fire("click");
-    await page.until(() => /Tu sesión ha terminado\./.test(page.text()), "el aviso");
+    await page.until(() => /Tu sesión ha terminado\./.test(page.text()), "the notice");
     assert.equal(page.host.querySelectorAll("button").length, 0);
     assert.deepEqual(page.host.querySelectorAll("a").map((a) => [a.textContent, a.getAttribute("href")]), [["Entrar de nuevo", "/next/perfil/"]]);
     await use.fire("click");
     assert.equal(page.writes().length, 1, "a click on the old button sends nothing");
   });
 
-  await t.test("con el teclado: cada acción redibuja la lista y el foco sigue donde estaba la persona, no al principio de la página", async (t) => {
+  await t.test("with the keyboard: each action redraws the list and the focus stays where the person was, not at the start of the page", async (t) => {
     const id = "00000000-0000-4000-8000-0000000000aa";
     const page = await ready(await profile(t, dist, { views: viewsServer({ views: [mine(id, "Mía")] }) }));
     const row = () => page.host.querySelectorAll("[data-ok-view]").find((li) => li.dataset.okView === id);
@@ -359,7 +359,7 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     assert.equal(page.focused, page.button("Borrar", row()), "after «Cancelar» the focus is back on «Borrar»");
     // Usar: the list is drawn again and the focus is on what happened, which can take it.
     await page.button("Usar", row()).fire("click");
-    await page.until(() => /Ahora usas esta vista\./.test(page.text()), "el resultado");
+    await page.until(() => /Ahora usas esta vista\./.test(page.text()), "the result");
     const said = page.host.querySelector("[data-ok-views-said]");
     assert.equal(page.focused, said, "after «Usar» the focus is on the message");
     assert.equal(said.getAttribute("tabindex"), "-1");
@@ -373,47 +373,47 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     // Saved: the focus is on what was said.
     await page.button("Editar", row()).fire("click");
     await page.form().fire("submit");
-    await page.until(() => /Cambios guardados\./.test(page.text()), "lo guardado");
+    await page.until(() => /Cambios guardados\./.test(page.text()), "what was saved");
     assert.equal(page.focused, page.host.querySelector("[data-ok-views-said]"), "after saving the focus is on the message");
   });
 
-  await t.test("con el teclado: si guardar falla, el foco va a lo que ha pasado; si la sesión termina, a «Entrar de nuevo»", async (t) => {
+  await t.test("with the keyboard: if saving fails, the focus goes to what happened; if the session ends, to «Entrar de nuevo»", async (t) => {
     const page = await ready(await profile(t, dist, { answer: (method) => (method === "POST" ? [503, { error: {} }] : undefined) }));
     await page.button("Nueva vista").fire("click");
     const name = page.host.querySelector("#ok-view-name");
     name.value = "Escrita"; await name.fire("input");
     await page.form().fire("submit");
-    await page.until(() => /No se ha podido guardar/.test(page.form()?.textContent ?? ""), "el fallo");
+    await page.until(() => /No se ha podido guardar/.test(page.form()?.textContent ?? ""), "the failure");
     assert.equal(page.focused, page.host.querySelector("[data-ok-view-problem]"));
     const ended = await ready(await profile(t, dist, { views: viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía")] }), answer: (method) => (method === "PUT" ? [401, { error: { code: "invalid_token" } }] : undefined) }));
     await ended.button("Usar").fire("click");
-    await ended.until(() => /Tu sesión ha terminado\./.test(ended.text()), "el aviso");
+    await ended.until(() => /Tu sesión ha terminado\./.test(ended.text()), "the notice");
     assert.equal(ended.focused, ended.host.querySelector("a"));
   });
 
   // ── Inicio ──────────────────────────────────────────────────────────────────────────────────────────────
-  const inicio = (t, views, who) => open(t, dist, { body: inicioBody(), script: "frame.js", views, who });
+  const inicio = (t, views, who) => open(t, dist, { body: homeBody(), script: "frame.js", views, who });
   const order = (page) => page.html.querySelector("main").children.filter((node) => node instanceof Node && (node.hasAttribute("data-ok-block") || node.hasAttribute("data-ok-row")))
     .map((node) => (node.hasAttribute("data-ok-row") ? node.children.map((kid) => kid.dataset.okBlock) : [node.dataset.okBlock]));
   const SECTIONS = { "work.today": "/api/sections/plan", "plane.notifications": "/api/sections/notifications", "work.notices": "/api/sections/notices", "org.work": "/api/sections/studio", "ads.clients": "/api/anuncios/v1/clients", "reception.inbox": "/api/sections/inbox" };
   const asked = (page) => Object.entries(SECTIONS).filter(([, path]) => page.asked(path) > 0).map(([id]) => id);
   const chosen = (inicio) => viewsServer({ views: [mine("00000000-0000-4000-8000-0000000000aa", "Mía", { inicio })], chosen: "00000000-0000-4000-8000-0000000000aa" });
 
-  await t.test("Inicio sin vista (404) o con la de siempre: el panel de hoy, intacto, y se piden todos los bloques", async (t) => {
+  await t.test("Inicio with no view (404) or with the default one: the usual panel, intact, and every block is asked for", async (t) => {
     for (const views of [null, viewsServer()]) {
       const page = await inicio(t, views);
-      await page.until(() => asked(page).length === 6, "los seis bloques");
+      await page.until(() => asked(page).length === 6, "the six blocks");
       assert.deepEqual(order(page), [["work.notices"], ["quick.access"], ["work.today", "plane.notifications"], ["org.work"], ["ads.clients", "reception.inbox"]]);
     }
   });
 
-  await t.test("«Accesos rápidos»: las primeras entradas del menú de la vista con icono y nombre; sin vista, las del marco; sin el bloque, nada", async (t) => {
+  await t.test("«Accesos rápidos»: the first entries of the view's menu with icon and name; with no view, those of the frame; without the block, nothing", async (t) => {
     const quick = (page) => page.html.querySelector("[data-ok-quick-section]");
     const links = (page) => quick(page).querySelectorAll("[data-ok-quick] a");
     const menuLinks = (page) => page.html.querySelectorAll("[data-ok-menu] a").filter((a) => !a.closest?.("details"));
     // The person's view: its entries after Inicio, in its order.
     const page = await inicio(t, chosen(["quick.access"]));
-    await page.until(() => links(page).length > 0, "los accesos de la vista");
+    await page.until(() => links(page).length > 0, "the shortcuts of the view");
     assert.equal(quick(page).hidden, false);
     assert.deepEqual(links(page).map((a) => a.textContent), ["CRM"]);
     assert.equal(links(page)[0].getAttribute("href"), menuLinks(page).find((a) => a.textContent === "CRM").getAttribute("href"));
@@ -421,21 +421,21 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     // Without a view that arranges: the first of the frame's own menu, never Inicio, at most six.
     for (const views of [null, viewsServer()]) {
       const own = await inicio(t, views);
-      await own.until(() => links(own).length > 0, "los accesos del marco");
+      await own.until(() => links(own).length > 0, "the shortcuts of the frame");
       const names = links(own).map((a) => a.textContent.replace("↗", ""));
       assert.ok(names.length > 1 && names.length <= 6 && !names.includes("Inicio"), names.join(","));
       assert.deepEqual(names, menuLinks(own).map((a) => a.textContent).filter((name) => !["Inicio", "Bandeja", "Clientes"].includes(name)).slice(0, names.length));
     }
     // A view that does not name the block has no shortcuts: the section left the page.
     const without = await inicio(t, chosen(["work.today"]));
-    await without.until(() => asked(without).length === 1, "el bloque de la vista");
+    await without.until(() => asked(without).length === 1, "the block of the view");
     await without.settle();
     assert.equal(quick(without), null);
   });
 
-  await t.test("Inicio con una vista: solo sus bloques, en su orden, ancho y estrecho juntos; lo que no está no se pide", async (t) => {
+  await t.test("Inicio with a view: only its blocks, in its order, wide and narrow together; what is not in it is not asked for", async (t) => {
     const page = await inicio(t, chosen(["reception.inbox", "work.today", "plane.notifications", "nope"]));
-    await page.until(() => asked(page).length === 3, "los bloques de la vista");
+    await page.until(() => asked(page).length === 3, "the blocks of the view");
     await page.settle();
     assert.deepEqual(order(page), [["reception.inbox"], ["work.today", "plane.notifications"]]);
     assert.deepEqual(asked(page).sort(), ["plane.notifications", "reception.inbox", "work.today"]);
@@ -444,7 +444,7 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     assert.deepEqual(page.html.querySelectorAll("[data-ok-work-row]").map((row) => row.querySelectorAll("[data-ok-block]").map((b) => b.dataset.okBlock)), [["work.today", "plane.notifications"]]);
   });
 
-  await t.test("«Tus clientes» lleva a Clientes con «Ver todos» cuando el menú tiene esa entrada, con o sin vista; hasta entonces, oculto", async (t) => {
+  await t.test("«Tus clientes» leads to Clientes with «Ver todos» when the menu has that entry, with or without a view; until then, hidden", async (t) => {
     const all = (page) => page.html.querySelector("[data-ok-clients-all]");
     for (const views of [null, chosen(["ads.clients"])]) {
       const page = await inicio(t, views);
@@ -461,9 +461,9 @@ test("Mi vista y el Inicio de la vista, ejecutando los guiones construidos", asy
     assert.ok((await readFile(join(dist, "_frame/v1/frame.js"), "utf8")).includes('toAds: $("[data-ok-clients-ads]")'));
   });
 
-  await t.test("Inicio con una vista sin bloques: la cabecera y un estado que lleva a Mi vista; nada se pide", async (t) => {
+  await t.test("Inicio with a view that has no blocks: the header and a state that leads to Mi vista; nothing is asked for", async (t) => {
     const page = await inicio(t, chosen([]));
-    await page.until(() => /Tu vista no tiene bloques/.test(page.html.querySelector("main").textContent), "el estado");
+    await page.until(() => /Tu vista no tiene bloques/.test(page.html.querySelector("main").textContent), "the state");
     await page.settle();
     assert.deepEqual([order(page), asked(page)], [[], []]);
     const link = page.html.querySelector("main").querySelectorAll("a").find((a) => a.textContent === "Ir a Mi vista");

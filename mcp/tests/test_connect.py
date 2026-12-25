@@ -51,7 +51,7 @@ def test_assertion_csrf_and_one_use(client, connect_fixture):
     assert response.headers['cache-control'] == 'no-store'
     assert response.json()['client_name'] == 'Asistente sintético'
     assert client.post('/oauth/connect/receive', json={'assertion': assertion}, headers=headers).status_code == 400
-    assert client.post('/oauth/connect/consent', data={'csrf': 'incorrecto', 'decision': 'deny'}, headers=headers).status_code == 403
+    assert client.post('/oauth/connect/consent', data={'csrf': 'invalid', 'decision': 'deny'}, headers=headers).status_code == 403
     assert client.post('/oauth/connect/consent', data={'csrf': response.json()['csrf'], 'decision': 'deny'}).status_code == 403
     denied = client.post('/oauth/connect/consent', data={'csrf': response.json()['csrf'], 'decision': 'deny'}, headers=headers)
     assert denied.status_code == 200

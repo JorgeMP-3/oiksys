@@ -1,3 +1,4 @@
+import { MODULE_PATHS, CLIENT_MODULES } from "../modules.mjs";
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { equalSecret, safeNext } from '../session-store.mjs';
@@ -7,9 +8,6 @@ import { probePerson } from './sonda.mjs';
 
 const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';
 const PERSON = '/internal/identity/v1/people/';
-// A module whose routes do not carry its audience name. `agente` (the audience, the permission app and the service) is served
-// under /agentes and /api/agentes (oiksys-agents-v2); without this, verify answered 403 on all of them (F57, 17-11).
-const MODULE_PATHS = Object.freeze({ agente: 'agentes' });
 // Agentes paths (#1530): the proxy matches them decoded, case-insensitive and with merged slashes, so only the canonical
 // form is accepted (null: ambiguous, refused with 400); 'hermes' is Hermes's panel, which always needs the factor.
 export function agentesPath(pathname) {
@@ -145,7 +143,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     let shadow;
     if (clientesPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
       const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : module;
-      const mapped = ['anuncios', 'crm', 'tableros'].includes(mappedModule);
+      const mapped = CLIENT_MODULES.includes(mappedModule);
       const compute = async () => {
         if (!mapped) return { clientes: [] };
         const result = await panelClients(value.user.id, mappedModule, value.clients, !tool && clientesPanel === 'sombra', value.user.member_type === 'client');
@@ -406,7 +404,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     if (!attempt || attempt.person_status !== 'active' || !['en_curso', 'incierto'].includes(attempt.status)
       || typeof person.is_guest !== 'boolean'
       || (mode !== 'consultar' && (person.is_guest || !signer.allowsMember(row.owner, 'team')))) fail(401, 'invalid_identity');
-    const clients = ['anuncios', 'crm', 'tableros'].includes(row.owner)
+    const clients = CLIENT_MODULES.includes(row.owner)
       ? (await panelClients(person.id, row.owner, [], false, person.is_guest)).clientes : [];
     const live = !person.is_guest && capabilities ? await capabilities(person.id) : { manage_people: false, see_clients: false };
     const value = { user: { id: person.id, member_type: person.is_guest ? 'client' : 'team', email: null, email_verified: false, language: 'es' },

@@ -253,7 +253,7 @@ test("bff.my-permissions: only the caller's own grants, no person data, same ids
   for (const r of [ana, bruno, carla]) {
     assert.equal(r.status, 200);
     assert.equal(r.cuerpo.schema_version, "oiksys.bff-my-permissions.v1");
-    assert.deepEqual(r.cuerpo.apps.map((a) => a.id), ["plane", "anuncios", "crm", "tableros", "mcp", "clientes"]);
+    assert.deepEqual(r.cuerpo.apps.map((a) => a.id), ["plane", "anuncios", "crm", "tableros", "mcp", "reception", "clientes"]);
     assert.doesNotMatch(JSON.stringify(r.cuerpo), /00000000-0000-4000|prueba|alias|rol/i);
   }
   const deAna = (await get("/api/bff/v1/clientes", "ana")).cuerpo.clients.map((c) => c.id).sort();
@@ -306,7 +306,11 @@ test('the directory alone opens the client reference but leaves application data
   const client = CLIENTES.find(c => c.alias === 'sur');
   assert.deepEqual(cuerpo.clients, [{ id: client.oiksys_id, name: client.name, plane_project_id: null, directory_only: true }]);
   const { apps } = (await get('/api/bff/v1/my-permissions', 'ines')).cuerpo;
-  assert.deepEqual(apps.find(a => a.id === 'clientes').actions.leer, { all: false, clients: [client.oiksys_id] });
+  assert.deepEqual(apps.find(a => a.id === 'clientes').actions, {
+    leer: { all: false, clients: [client.oiksys_id] },
+    editar: { all: false, clients: [] },
+    borrar: { all: false, clients: [] }
+  });
   assert.deepEqual((await get('/api/bff/v1/clientes', 'ines')).cuerpo.clients, []);
 });
 

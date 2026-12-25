@@ -1,4 +1,4 @@
-// Capability scope audit of the BFF (oiksys-app#906, acceptance 2). Driven by the catalogue source
+// Capability scope audit of the BFF. Driven by the catalogue source
 // `openapi/bff.v1.json`: every capability declared there (`x-oiksys-capacidad`) is its own test case, or is listed in
 // EXEMPT with a reason; a capability with neither fails the coverage test.
 //
@@ -280,7 +280,7 @@ const SERVICE = {
   'permisos.clientes': { token: 'anuncios', lacking: 'crm', scope: 'person + client',
     path: () => query({ persona: ANA, app: 'anuncios', accion: 'leer' }),
     person: async (_call, raw) => {
-      const list = async persona => f.json(await raw(query({ persona, app: 'anuncios', accion: 'leer' })));
+      const list = async person => f.json(await raw(query({ persona: person, app: 'anuncios', accion: 'leer' })));
       assert.deepEqual([(await list(ANA)).todos, (await list(ANA)).clientes], [false, [f.c.A]], 'only the granted client');
       assert.deepEqual((await list(BEA)).clientes, [], 'no grant, no client');
       assert.deepEqual([(await list(GUEST)).todos, (await list(GUEST)).clientes], [false, []], 'a guest gets none');
@@ -329,7 +329,7 @@ test('coverage: every capability of openapi/bff.v1.json is exercised or exempt w
     assert.ok(Object.hasOwn(CLASSES[cap.acceso] ?? {}, id), `${id}: proven as "${cap.acceso}", the access class the catalogue declares`);
   }
   for (const id of [...exercised, ...Object.keys(EXEMPT)]) assert.ok(BY_ID.has(id), `${id}: still in the catalogue`);
-  const count = acceso => DECLARED.filter(entry => entry.kind === 'path' && entry.cap.acceso === acceso).length;
+  const count = access => DECLARED.filter(entry => entry.kind === 'path' && entry.cap.acceso === access).length;
   assert.deepEqual({ administracion: count('administracion'), persona: count('persona'), propio: count('propio'), servicio: count('servicio') },
     { administracion: Object.keys(ADMIN).length, persona: Object.keys(PERSON).length, propio: Object.keys(SELF).length, servicio: Object.keys(SERVICE).length });
 });
@@ -413,8 +413,8 @@ for (const { id, path, method, cap, kind } of DECLARED) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The panel decision (`GET /internal/permisos/v1/comprobar`, oiksys.permisos.v1): what every module asks.
-const decide = async (persona, cliente, { app = 'anuncios', accion = 'leer', token = TOKENS.mcp } = {}) => {
-  const response = await f.service(token, 'GET', '/internal/permisos/v1/comprobar' + query({ persona, app, accion, ...(cliente === undefined ? {} : { cliente }) }));
+const decide = async (person, client, { app = 'anuncios', accion: action = 'leer', token = TOKENS.mcp } = {}) => {
+  const response = await f.service(token, 'GET', '/internal/permisos/v1/comprobar' + query({ persona: person, app, accion: action, ...(client === undefined ? {} : { cliente: client }) }));
   assert.equal(response.status, 200, `comprobar answers: ${JSON.stringify(await f.json(response.clone()))}`);
   return (await response.json()).permitido;
 };
@@ -452,8 +452,8 @@ test('panel decision: "*" is true for existing clients and false for a cl_ that 
 
 test('panel decision: a malformed client, a client on an app that is not per client, or an extra parameter is 400', async () => {
   const get = values => f.service(TOKENS.mcp, 'GET', '/internal/permisos/v1/comprobar' + query(values));
-  for (const cliente of ['alpha', 'cl_short', P1.slice(0, -1), 'plane:' + P1])
-    assert.equal((await get({ persona: ANA, app: 'anuncios', accion: 'leer', cliente })).status, 400, cliente);
+  for (const client of ['alpha', 'cl_short', P1.slice(0, -1), 'plane:' + P1])
+    assert.equal((await get({ persona: ANA, app: 'anuncios', accion: 'leer', cliente: client })).status, 400, client);
   assert.equal((await get({ persona: ANA, app: 'mcp', accion: 'leer', cliente: f.c.A })).status, 400);
   assert.equal((await get({ persona: ANA, app: 'anuncios', accion: 'leer', cliente: f.c.A, proyecto: P1 })).status, 400);
   assert.equal((await get({ persona: 'ana', app: 'anuncios', accion: 'leer', cliente: f.c.A })).status, 400);
@@ -466,16 +466,16 @@ test('panel decision: a Plane project UUID never widens a grant (another client\
   assert.equal(await decide(GUEST, P1), false, 'a guest');
 });
 
-// Rule of the system: `cl_…` identifies a client, never a Plane project UUID. Today the bridge of oiksys-app#297 is
-// still open (finding 4 of docs/capability-authorization.md, tracked in oiksys-app#979).
+// Rule of the system: `cl_…` identifies a client, never a Plane project UUID. The permissions still accept such a UUID
+// (finding 4 of docs/capability-authorization.md).
 finding('panel decision: a Plane project UUID is not accepted as the client of a cl_ grant',
-  'comprobar accepts the Plane project UUID of a linked client and answers permitido:true for a grant on its cl_ (src/permisos.mjs:437, src/clientes.mjs:214)',
+  'comprobar accepts the Plane project UUID of a linked client and answers permitido:true for a grant on its cl_ (check in src/permisos.mjs, clientAllowed in src/clientes.mjs)',
   async () => {
     const response = await f.service(TOKENS.anuncios, 'GET', '/internal/permisos/v1/comprobar' + query({ persona: ANA, app: 'anuncios', accion: 'leer', cliente: P1 }));
     assert.ok(response.status === 400 || (await response.json()).permitido === false, 'a Plane project UUID is refused or denied');
   });
 finding('panel decision: a Plane project UUID of no client is denied, also with "*"',
-  'with a "*" grant, comprobar answers permitido:true for any well-formed UUID that is no client at all (src/clientes.mjs:214, 222)',
+  'with a "*" grant, comprobar answers permitido:true for any well-formed UUID that is no client at all (canonical and clientAllowed in src/clientes.mjs)',
   async () => {
     const response = await f.service(TOKENS.anuncios, 'GET', '/internal/permisos/v1/comprobar' + query({ persona: CAROL, app: 'anuncios', accion: 'leer', cliente: ORPHAN_PROJECT }));
     assert.ok(response.status === 400 || (await response.json()).permitido === false, 'an orphan UUID is refused or denied');

@@ -60,7 +60,7 @@ test('token-only kit reads bind assertions to the token, enforce versions and st
   const operation = c => ({ get: { operationId: c.id, summary: 'Synthetic', 'x-oiksys-capacidad': c } });
   const action = { ...cap('anuncios.action', '1', 'anuncios'), tipo: 'accion', consumidores: [], permisos: ['anuncios:editar'],
     accion: { vista_previa: true, confirmacion: 'confirm_token', idempotencia: 'Idempotency-Key', auditoria: 'actor', deshacer: false, efecto_externo: null } };
-  const catalogo = () => ({ oiksys_sha: 'a'.repeat(40), catalogo: { openapi: '3.1.0', info: { 'x-oiksys-catalogo': 'oiksys-capacidades.v1' }, paths: {
+  const catalogue = () => ({ oiksys_sha: 'a'.repeat(40), catalogo: { openapi: '3.1.0', info: { 'x-oiksys-catalogo': 'oiksys-capacidades.v1' }, paths: {
     '/api/anuncios/v1/test': operation(cap('anuncios.test', '1', 'anuncios')),
     '/api/anuncios/v2/test': operation(cap('anuncios.test', '2', 'anuncios')),
     '/api/bff/v1/my-permissions': operation(cap('bff.my-permissions', '1', 'bff', 'propio')),
@@ -71,7 +71,7 @@ test('token-only kit reads bind assertions to the token, enforce versions and st
   const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url), 'utf8'));
   let assertion, target, redirect = false;
   const server = createBffServer({ key: randomBytes(32), secret: 's'.repeat(40), ownerIds: [person], matrix, workspace: 'demo', dist: await tempDir(t, 'token-'), personalTokens: true, membershipMode: '1', clientesPanel: '1',
-    identity: { signer, isInternalRequest: async () => true } }, { db, now: () => now, catalogo, fetchImpl: async (url, options) => {
+    identity: { signer, isInternalRequest: async () => true } }, { db, now: () => now, catalogo: catalogue, fetchImpl: async (url, options) => {
     target = String(url); assertion = options.headers['x-oiksys-identity'];
     assert.equal(options.redirect, 'manual');
     if (redirect) return new Response(null, { status: 302, headers: { location: 'http://elsewhere.invalid/' } });
@@ -134,8 +134,8 @@ test('management requires a team session and recent explicit reauthentication', 
   const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url), 'utf8'));
   const config = { key: randomBytes(32), secret: 's'.repeat(40), ownerIds: [team], matrix, workspace: 'demo', dist: await tempDir(t, 'token-management-'),
     oidc: { entrada: false, client: { issuer: 'https://id.test/' } } };
-  async function start(enabled, membershipMode = '1', clientesPanel = '1') {
-    const server = createBffServer({ ...config, personalTokens: enabled, membershipMode, clientesPanel }, { db, now: () => now });
+  async function start(enabled, membershipMode = '1', panelClients = '1') {
+    const server = createBffServer({ ...config, personalTokens: enabled, membershipMode, clientesPanel: panelClients }, { db, now: () => now });
     server.listen(0, '127.0.0.1'); await once(server, 'listening');
     t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
     return { server, base: `http://127.0.0.1:${server.address().port}` };

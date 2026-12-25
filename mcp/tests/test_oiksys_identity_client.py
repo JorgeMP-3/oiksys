@@ -9,7 +9,7 @@ PERSON = '22222222-2222-4222-8222-222222222222'
 GENERATION = '33333333-3333-4333-8333-333333333333'
 
 
-def test_vinculo_explicito_cache_limitada_y_bff_caido():
+def test_explicit_link_has_bounded_cache_during_bff_outage():
     async def scenario():
         now, calls = [0.0], []
         mode = ['ok']
@@ -39,7 +39,7 @@ def test_vinculo_explicito_cache_limitada_y_bff_caido():
     asyncio.run(scenario())
 
 
-def test_identidad_malformada_o_vencida_deniega():
+def test_malformed_or_expired_identity_denies():
     async def scenario():
         now = [0.0]
         bodies = iter([

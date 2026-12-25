@@ -1,13 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { PGlite } from '@electric-sql/pglite';
-import { available, fromPglite, migrate, schemaVersion, splitStatements } from '../src/db.mjs';
+import { testDb } from '../test-support/pg.mjs';
+import { available, migrate, schemaVersion, splitStatements } from '../src/db.mjs';
 
 test('la migración 11 conserva el vínculo de Plane existente y le asigna generación', async t => {
-  const base = await PGlite.create();
-  t.after(() => base.close());
-  const db = fromPglite(base), all = await available();
+  const db = await testDb(t, { empty: true }), all = await available();
   assert.equal(all.find(m => m.version === 10).name, '10_emergencia.sql');
   await db.tx(async tx => {
     await tx.query('CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');

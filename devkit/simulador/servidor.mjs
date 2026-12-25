@@ -17,6 +17,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cargarCatalogo, patronDeRuta } from "../catalogo/catalogo.mjs";
+import { ACTIONS, BUILT_INS } from "../modules/catalogue.mjs";
 import { CLIENTES } from "./datos.mjs";
 import { ErrorApi, puede, MANEJADORES as ANUNCIOS } from "./anuncios.mjs";
 import { ISS, crearFirmante } from "./identidad.mjs";
@@ -61,7 +62,8 @@ const MODULOS = {
   },
   "bff.my-permissions": ({ persona, busqueda }) => {
     if ([...busqueda].length) throw new ErrorApi(400, "invalid_request");
-    const apps = APPS.map(({ id, per_client }) => ({ id, per_client, actions: Object.fromEntries(ACCIONES.map((accion) => {
+    const apps = APPS.map(({ id, perClient: per_client = false, actions = ACTIONS }) => ({ id, per_client, actions: Object.fromEntries(ACTIONS.map((accion) => {
+      if (!actions.includes(accion)) return [accion, { all: false, clients: [] }];
       const alcance = persona.permisos?.[id]?.[accion];
       if (!per_client) return [accion, { all: alcance === "*", clients: [] }];
       return [accion, { all: alcance === "*", clients: CLIENTES.filter((c) => puede(persona, id, accion, c)).map(idDe).sort() }];
@@ -72,8 +74,7 @@ const MODULOS = {
 // The OikSys client id the simulator gives each synthetic client (bff.clientes and bff.my-permissions agree).
 const idDe = (c) => c.oiksys_id ?? `cl_${"0".repeat(25)}3`;
 // The apps and actions of oiksys.permisos.v1, as the BFF lists them in bff.my-permissions.
-const APPS = [{ id: "plane", per_client: true }, { id: "anuncios", per_client: true }, { id: "crm", per_client: true }, { id: "tableros", per_client: true }, { id: "mcp", per_client: false }, { id: "clientes", per_client: true }];
-const ACCIONES = ["leer", "editar", "borrar"];
+const APPS = BUILT_INS.filter(app => app.label && app.id !== "agente");
 
 const TIPOS = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",

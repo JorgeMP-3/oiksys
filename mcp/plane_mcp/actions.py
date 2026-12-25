@@ -13,7 +13,6 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentAction, AgentConnection
-from plane_mcp import confirm
 from plane_mcp.plane import PlaneError, call_api
 
 UNDO_TTL = timedelta(days=30)
@@ -285,10 +284,26 @@ def list_actions(call, limit=50, cursor=None):
                  'created_at': (row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None
                                 else row.created_at).astimezone(timezone.utc).isoformat().replace('+00:00', 'Z'),
                  'undone': row.undone_at is not None,
-                 'undoable': row.status == 'applied' and row.undo_data is not None and row.undone_at is None,
+                 'undoable': row.status == 'applied' and row.undone_at is None and can_undo(row),
                  'reconciliation_required': reconcile,
                  'reconciliation_note': 'Check the object and its native history in Plane before retrying this uncertain change. Age does not prove failure.' if reconcile else None})
         return {'changes': changes, 'next_cursor': next_cursor}
+
+
+def can_undo(action):
+    """Old actions remain visible, but only current handlers may use their stored data."""
+    if not action.undo_data:
+        return False
+    if action.area in ('work', 'structure'):
+        return action.undo_kind in ('delete_created', 'restore', 'restore_offer', 'month_campaign')
+    if action.area == 'analysis' and action.undo_kind == 'unlink_analysis_ad':
+        from plane_mcp import anuncios
+        try:
+            data = json.loads(action.undo_data)
+        except (ValueError, TypeError):
+            return False
+        return isinstance(data, dict) and data.get('source') == 'anuncios' and anuncios.enabled('link_analysis_ad')
+    return False
 
 
 async def undo(bridge, action_id, confirm_token=None):
@@ -299,23 +314,13 @@ async def undo(bridge, action_id, confirm_token=None):
             raise ToolError('Change not found for this connection')
         if action.undone_at is not None:
             return {'status': 'already_undone', 'action_id': action_id}
-        crm_retry = action.undo_kind in ('crm_mapping', 'crm_import') and action.status == 'undoing' and confirm_token is not None
-        if (action.status != 'applied' and not crm_retry) or not action.undo_data:
+        if action.status != 'applied' or not can_undo(action):
             raise ToolError('This change requires reconciliation or has no available undo. Use list_my_changes to check its status and undoable flag.')
         created_at = action.created_at.replace(tzinfo=timezone.utc) if action.created_at.tzinfo is None else action.created_at
         if created_at < datetime.now(timezone.utc) - UNDO_TTL:
             raise ToolError('Undo expired after 30 days')
         data, area, kind = json.loads(action.undo_data), action.area, action.undo_kind
-    if kind in ('crm_mapping', 'crm_import'):
-        from plane_mcp.permissions import crm_area
-        area = crm_area()  # Historical CRM actions retain their stored analysis area.
     bridge.check(area, 'write')
-    if kind == 'crm_import':
-        from plane_mcp.tools._crm_import import undo_import
-        return await undo_import(bridge, action_id, data, confirm_token, retry=crm_retry)
-    if kind == 'crm_mapping':
-        from plane_mcp.tools._crm_mapping import undo_mapping
-        return await undo_mapping(bridge, action_id, data, confirm_token, retry=crm_retry)
     if kind == 'unlink_analysis_ad':
         from plane_mcp.tools._analysis_link_undo import undo_link
         return await undo_link(bridge, action_id, data)
@@ -363,11 +368,6 @@ async def undo(bridge, action_id, confirm_token=None):
                 # Restricted exception: this connection's claimed creation only,
                 # after checking its unchanged entity and all child dependencies.
                 await call_api(bridge.check(area, 'write'), 'DELETE', data['path'])
-            elif kind == 'grapheus_project_settings':
-                # Native undo atomically rechecks the revision and appends history.
-                await bridge.api(data['path'] + 'undo/', area=area, access='write', method='POST',
-                    json={'request_id': data['undo_request_id'],
-                          'expected_revision': data['expected']['revision']})
             else:
                 restore = data['before']
                 if action.tool == 'reorder_work_item_steps':

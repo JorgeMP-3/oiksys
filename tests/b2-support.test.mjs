@@ -6,7 +6,7 @@ import { peticion, crearRele } from '../public/herramientas/rele.js';
 import { manifiesto } from '../test-support/herramientas.mjs';
 
 const base = manifiesto('prueba', { tipo: 'modulo-completo', datos_propios: { base: 'postgres', que: 'Notas', datos_personales: false, retencion_dias: 365, alcance: 'cliente', clientes_de: 'crm' }, servidor: { memoria_mb: 64 } });
-test('B2 manifests require the flag and exact bounded fields; B1 remains unchanged', () => {
+test('manifests with an API of their own need its flag and exact bounded fields; those without one stay as they were', () => {
   assert.equal(validarManifiesto(base), null);
   assert.equal(validarManifiesto(base, { b2: true }).datos_propios.clientes_de, 'crm');
   for (const changes of [ { servidor: undefined }, { servidor: { memoria_mb: 63 } }, { servidor: { memoria_mb: 513 } },
@@ -20,7 +20,7 @@ test('B2 manifests require the flag and exact bounded fields; B1 remains unchang
 });
 test('own API confines paths, limits JSON and rechecks access with session and CSRF', async () => {
   const config = configDeCaja({ ...validarManifiesto(base, { b2: true }), id: '11111111-1111-4111-8111-111111111111' }, new Map());
-  const msg = ruta => ({ v: 1, id: 'x', propia: { metodo: 'POST', ruta, consulta: { x: 2 }, cuerpo: { text: 'a' } } });
+  const msg = path => ({ v: 1, id: 'x', propia: { metodo: 'POST', ruta: path, consulta: { x: 2 }, cuerpo: { text: 'a' } } });
   for (const path of ['/../other', '/%2e%2e/other', '/a//b', '/a/..', '/a%2fb'])
     assert.equal(peticion(config, msg(path), 'https://oiksys.example').respuesta.code, 'caja_fuera_del_manifiesto');
   assert.equal(peticion({ ...config, propia: false }, msg('/notes'), 'https://oiksys.example').respuesta.status, 403);
@@ -37,7 +37,7 @@ test('own API confines paths, limits JSON and rechecks access with session and C
   assert.equal(calls[2][1].credentials, 'same-origin');
 });
 
-test('B2 publication is visible only with the flag and the verified active UUID', async t => {
+test('a tool with an API of its own is visible only with the flag and the verified active UUID', async t => {
   const { mkdir } = await import('node:fs/promises');
   const { join } = await import('node:path');
   const { tempDir } = await import('../test-support/tmp.mjs');

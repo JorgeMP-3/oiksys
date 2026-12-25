@@ -1,3 +1,4 @@
+import { IDENTITY_MODULES } from "../modules.mjs";
 import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify } from 'node:crypto';
 import { INSTALLATION } from '../installation.mjs';
 
@@ -9,7 +10,7 @@ export const IDENTITY_TTL = 15;
 // person or roles and lasts 5 s: it authorizes nothing anywhere.
 export const PROBE_AUDIENCE = 'oiksys-sonda';
 export const PROBE_TTL = 5;
-export const IDENTITY_MODULES = Object.freeze({ anuncios: Object.freeze(['team']), tableros: Object.freeze(['team']), equipo: Object.freeze(['team']), crm: Object.freeze(['team']), issues: Object.freeze(['team']) });
+export { IDENTITY_MODULES };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HASH = /^[0-9a-f]{64}$/;
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');

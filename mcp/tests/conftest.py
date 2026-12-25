@@ -33,14 +33,11 @@ def simulated_plane(monkeypatch, request):
     if request.node.get_closest_marker('oiksys_guard') is None:
         from plane_mcp.mcp_server import PlaneMCP, PlaneToolServer
         from mcp.server.mcpserver import MCPServer
-        from plane_mcp.oiksys_tool_policies import POLICIES, DISABLED_TOOLS
+        from plane_mcp.oiksys_tool_policies import POLICIES
         # These tests isolate the catalogue and the native consent from the portal's guard.
         monkeypatch.setattr(PlaneToolServer, 'list_tools', MCPServer.list_tools)
         for probe in ('contract_probe', 'delete_probe', 'reset_probe', 'compact_json_probe', 'compact_content_probe'):
             monkeypatch.setitem(POLICIES, probe, ('plane', 'editar'))
-        # The older Grapheus tests check its native contract with the guard simulated.
-        for name in DISABLED_TOOLS:
-            monkeypatch.setitem(POLICIES, name, ('plane', 'leer'))
         from plane_mcp.oiksys_identity import Person
         async def allowed(self, call, name, arguments):
             return (Person('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'), True) if call else (None, False)
@@ -84,12 +81,12 @@ def simulated_plane(monkeypatch, request):
     revoked=[]
     requests=[]
     entities={}
-    marca={'nombre': 'OikSys', 'status': 200}
+    branding={'nombre': 'OikSys', 'status': 200}
     def respond(request):
         import json
         requests.append(request)
         if request.url.path=='/api/oiksys/marca/':
-            return httpx.Response(marca['status'],json={'nombre':marca['nombre']})
+            return httpx.Response(branding['status'],json={'nombre':branding['nombre']})
         if request.url.path.startswith('/auth/mcp/'):
             assert request.headers['authorization']=='Bearer '+os.environ['PLANE_MCP_SERVICE_SECRET']
             data=json.loads(request.content)
@@ -104,7 +101,7 @@ def simulated_plane(monkeypatch, request):
                 exchanged.add(reference)
                 return httpx.Response(200,json={'token':'plane_api_'+reference,'token_id':reference,
                          'user_id':pending[reference].get('user_id','person-a'),
-                         'levels':{a:'write' for a in ('work','structure','analysis','grapheus')},'allow_delete':False})
+                         'levels':{a:'write' for a in ('work','structure','analysis')},'allow_delete':False})
             if request.url.path.endswith('/revoke/'):
                 revoked.append(data['token_id'])
                 return httpx.Response(200,json={'status':'revoked'})
@@ -137,6 +134,6 @@ def simulated_plane(monkeypatch, request):
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(respond))
     # A fresh name, so tests with their own Plane transport never ask for it.
     import time
-    from plane_mcp import marca as cached_name
+    from plane_mcp import branding as cached_name
     cached_name._cached = (cached_name.DEFAULT, time.monotonic())
-    return {'pending':pending,'revoked':revoked,'requests':requests,'entities':entities,'marca':marca}
+    return {'pending':pending,'revoked':revoked,'requests':requests,'entities':entities,'branding':branding}

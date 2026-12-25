@@ -1,10 +1,7 @@
-"""analysis* writes served by Anuncios with an acting person.
+"""Writes use the authorized person and the connection's analysis:write consent.
 
-Each tool asks Anuncios for what it asked Analysis, with the person who passed the connector's guard as the acting
-person. Anuncios checks their `anuncios · editar` again and records the write with the `mcp` principal. Here stays the
-usual: the connection's `analysis · write` consent and the action in the agent's record of changes. As in Analysis,
-these writes have no automatic undo. Each one is behind its switch in `ANUNCIOS_TOOLS`, off: while Analysis is the
-reference, the connector writes there (a single writer for each effect).
+Anuncios checks the person's permission again and records the MCP principal.
+These changes have an action record and no automatic undo.
 """
 from plane_mcp import actions, anuncios
 from plane_mcp.tools._common import uuid

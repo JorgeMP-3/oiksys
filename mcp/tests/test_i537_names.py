@@ -1,4 +1,4 @@
-"""Names and validation at the native write boundary (#537, point 5b)."""
+"""Names and validation at the native write boundary."""
 import httpx
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError

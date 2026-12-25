@@ -8,6 +8,7 @@ import pytest
 
 from plane_mcp import plane
 from plane_mcp.config import get_settings
+from plane_mcp.permissions import LEGACY_APPROVAL_FIELD
 from test_nexo_oauth import nexo_enabled, exchange, authorize, SECRET, INTERNAL, RESOURCE, CALLBACK, PERSON
 from test_oauth import _register, _pkce, _authorize_params, _rpc
 
@@ -94,7 +95,7 @@ def test_approval_transport_uses_only_the_server_credential_and_preserves_native
     {'scope': 'nexo.approve'}, {'items': []}, {'items': [ITEM] * 21},
     {'items': [ITEM, ITEM]}, {'request_id': 'not-a-uuid'},
     {'items': [{**ITEM, 'expected_review_version': True}]},
-    {'items': [{**ITEM, 'levels': {'grapheus': 'approve'}}]},
+    {'items': [{**ITEM, 'levels': {LEGACY_APPROVAL_FIELD: 'approve'}}]},
 ])
 def test_approval_body_cannot_inject_identity_or_expand_the_explicit_batch(client, approvals_enabled, monkeypatch, change):
     pair = approved(client)
@@ -238,7 +239,7 @@ def test_exchange_rejects_native_levels_that_do_not_match_the_exact_requested_sc
         response = original.handler(request)
         if request.url.path == '/auth/mcp/exchange/':
             value = response.json()
-            value['levels']['grapheus'] = unexpected
+            value['levels'][LEGACY_APPROVAL_FIELD] = unexpected
             return httpx.Response(200, json=value)
         return response
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(respond))

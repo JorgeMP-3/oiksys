@@ -51,23 +51,13 @@ there are and what is not obvious from it.
 
 | Tools | Worth knowing |
 |---|---|
-| `get_offer_sheet`, `get_offer_legal`, `check_offer`, `update_offer_sheet`, `use_generated_offer_legal`, `import_offer_from_description`, `extract_offer_from_attachment`, `prepare_briefing_draft` | The legal text and the sums come from Plane, literally: the agent does not write or correct them. Each value sent needs its source, and what is doubtful stays in `doubt_fields`. **A legal text with `descuadre` is not published without a review.** An offer without an end date has `expired=null`: not known, not valid |
+| `get_offer_sheet`, `get_offer_legal`, `check_offer`, `update_offer_sheet`, `use_generated_offer_legal`, `import_offer_from_description`, `extract_offer_from_attachment`, `prepare_briefing_draft` | The legal text and the sums come from Plane, literally: the agent does not write or correct them. Plane determines which attachment formats it can extract. Each value sent needs its source, and what is doubtful stays in `doubt_fields`. **A legal text with `descuadre` is not published without a review.** An offer without an end date has `expired=null`: not known, not valid |
 | `clone_month_campaign`, `update_month_campaign_offers` | The first one copies a month to the next and skips what is already there, so repeating it does not duplicate. Keep its `campaign_scope` whole: the second one asks for it. Undoing deletes only the copies nobody has touched |
 
-## Design with Grapheus
-
-A person always approves. The agent suggests, prepares and sends.
+## Video review
 
 | Tools | Worth knowing |
 |---|---|
-| `get_piece_guide`, `inspect_creative`, `suggest_resources` | Start here: [README](../README.md#pieces-of-design-work) |
-| `get_grapheus_campaign_pack`, `list_grapheus_resource_kits`, `get_grapheus_resource_kit`, `download_grapheus_resource_kit`, `list_grapheus_resources`, `get_grapheus_resource`, `get_grapheus_resource_inspection`, `download_grapheus_resource`, `list_grapheus_resource_defaults`, `get_grapheus_resource_default` | The pack brings the briefing, the approved kit, the offer and the formats. A section that does not fit comes as `null` with where to read it: nothing is cut. Downloads last 120 s and have a daily limit for each person. A font without `install_local` stays on the server |
-| `prepare_grapheus_external_master_upload`, `check_grapheus_candidate`, `submit_grapheus_external_master` | To send an SVG made outside: up to 1 MB. Check it as many times as needed, without saving, and then send it |
-| `get_grapheus_briefing`, `save_grapheus_briefing`, `command_grapheus_briefing`, `get_grapheus_conversation`, `list_grapheus_messages`, `send_grapheus_message`, `command_grapheus_conversation`, `get_grapheus_context_updates`, `list_grapheus_events` | |
-| `prepare_grapheus_proposal`, `start_grapheus_http_tracer`, `decide_grapheus_master`, `correct_grapheus_master`, `get_grapheus_corrections`, `submit_grapheus_correction`, `get_grapheus_formats`, `submit_grapheus_formats`, `retry_grapheus_format`, `get_grapheus_latest_execution`, `get_grapheus_execution`, `get_grapheus_http_execution`, `list_grapheus_executions`, `get_grapheus_workspace_execution`, `list_grapheus_prompt_snapshots` | |
-| `list_grapheus_deliveries`, `get_grapheus_delivery`, `cancel_grapheus_delivery`, `get_grapheus_artifact_reference` | |
-| `register_grapheus_resource`, `command_grapheus_resource`, `decide_grapheus_resource_tagging`, `create_grapheus_resource_kit`, `command_grapheus_resource_kit` | A kit has 80 resources at most |
-| `list_grapheus_runners`, `get_grapheus_project_settings`, `set_grapheus_project_runner`, `update_grapheus_project_settings`, `list_grapheus_project_settings_history` | |
 | `prepare_work_item_video_upload`, `get_work_item_video_source`, `prepare_work_item_video_source_upload`, `submit_work_item_video_for_review`, `decide_work_item_video_review` | An MP4 of up to 95 MB. With `policy="work-item-video-source.v1"` the project and its data go with it, and the three are approved together. The reviewer is never the author. A new version starts a new review |
 
 ## Ads and results
@@ -77,12 +67,11 @@ A person always approves. The agent suggests, prepares and sends.
 | `list_analysis_clients`, `list_analysis_ads`, `get_analysis_ad`, `get_analysis_ad_image`, `get_analysis_totals`, `get_analysis_series`, `get_analysis_wall`, `get_analysis_wall_readings`, `get_analysis_wall_series`, `get_analysis_workspace_wall`, `get_analysis_heatmap`, `list_analysis_history`, `get_analysis_dealer_results`, `get_analysis_crm_gap_alert`, `get_analysis_accuracy`, `get_analysis_ingestion_health`, `get_analysis_creative_patterns`, `get_winning_ads` | Short by default. `fields` chooses the columns and `detail=true` brings everything; not both. Different accounts, currencies or definitions are never added together. A gap is `null` or `unavailable`, not zero |
 | `get_analysis_ad_link`, `link_analysis_ad`, `unlink_analysis_ad`, `get_analysis_verdict_settings`, `update_analysis_verdict_settings` | |
 | `list_analysis_comments`, `create_analysis_comment`, `update_analysis_comment`, `delete_analysis_comment` | |
-| `list_analysis_proposals`, `dismiss_analysis_proposal`, `preview_analysis_meta_write`, `get_analysis_meta_write_preview`, `confirm_analysis_meta_write`, `get_analysis_meta_write`, `apply_analysis_proposal` | The ones that change something in Meta. Always with a preview |
-| `get_crm_mapping`, `preview_crm_mapping`, `update_crm_mapping`, `preview_crm_import`, `apply_crm_import` | They change how results are counted, never the dealer's CRM. `{}` means «not measured» |
+| `list_analysis_proposals`, `dismiss_analysis_proposal`, `apply_analysis_proposal`, `get_analysis_meta_write_preview` | Applying a proposal only computes a shadow plan. Both computing and retrieving the plan require edit permission. No tool changes Meta |
 | `list_crm_service_sources`, `preview_crm_source_mapping`, `apply_crm_source_mapping`, `preview_crm_capture`, `apply_crm_capture` | They need the CRM's own credential. Keep the same idempotency key when repeating. If moving a source stops its capture, the preview warns and the person has to accept it |
 
-With `ANUNCIOS_TOOLS`, some of these reads come from the Anuncios module instead of Analysis, one by one. An unknown
-name in that list stops the start.
+Anuncios serves the ad tools enabled in `ANUNCIOS_TOOLS`. An unknown name prevents startup. Enable
+`apply_analysis_proposal` and `get_analysis_meta_write_preview` together. The CRM service has its own channel.
 
 ## Others
 
