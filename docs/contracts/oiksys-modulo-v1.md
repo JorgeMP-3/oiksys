@@ -25,7 +25,7 @@ A field that is not here is an error. Within v1 only optional fields are added.
 | `permisos` | yes | Sorted list of `app:acción`: **exactly** the union of what its capabilities ask for |
 | `datos_propios` | yes | `null` in a B1. In a B2, see below |
 | `servidor` | only B2 | `{"memoria_mb": n}`, from 64 to 512: the container's limit |
-| `publicacion` | yes | `{"nivel": "personal"\|"grupo"\|"general"}`; with `grupo`, also `"roles"` |
+| `publicacion` | yes | `{"nivel": "personal"\|"grupo"\|"general"}`; with `grupo`, also `"roles"` from the installation’s `roles.json`, excluding `client` |
 | `area` | no | `{"id", "titulo"}`: the menu area. Without it, «Herramientas» |
 | `bloques` | no | Up to four blocks for Inicio or for a client's page |
 

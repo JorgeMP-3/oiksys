@@ -5,8 +5,8 @@
 // appears whole at once; Portal and the account, which do not depend on the role, are anchored below. So knowing the
 // role moves nothing. On the phone (#442) the folded bar says which section you are in ([data-rail-here], filled in by
 // chrome.js). Folded or on a tablet, «Mi perfil», «Salir» and «Entrar» stay as icons with their name. The «soon»
-// sections of content/roles.json are not painted (#420): they come out by themselves when their status changes.
-import ROLES from "../content/roles.json" with { type: "json" };
+// sections of the installation matrix are not painted (#420): they come out by themselves when their status changes.
+import { MATRIX as ROLES } from "./installation-roles.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const svg = (paths) => `<svg class="ox-ic" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
@@ -50,7 +50,7 @@ export const GROUPS = [["general", "General"], ["departments", "Departamentos"],
  * @param {object} o.site site.json of the installation (issuesEnabled).
  * @param {string} [o.active] key of the portal's page that is open.
  * @param {boolean} [o.shell] true in the shell: the sections open by anchor, without reloading.
- * @param {object} [o.matrix] content/roles.json.
+ * @param {object} [o.matrix] the installation matrix.
  */
 export function rail({ logo, site, active = "", shell = false, matrix = ROLES }) {
   const at = shell ? "#" : "/#";

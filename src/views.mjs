@@ -4,6 +4,7 @@
 // reads it, every write is checked against the writer's own catalogue, and no API reads a view to decide access.
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
+import { sectionName } from "../public/_frame/v1/menu-model.js";
 
 export const VIEWS_SCHEMA = "oiksys-views.v1";
 export const LIMITS = { views: 50, name: 60, description: 280, menu: 40, inicio: 12 };
@@ -37,16 +38,16 @@ export async function forgetPerson(tx, ids) {
 /**
  * May this person see this entry of the menu? The rule of the frame (sectionVisible in /_frame/v1/menu-model.js),
  * with the role's access as the base has it now. Views are for the team: a guest sees no entry.
- * @param {object} matrix   content/roles.json
+ * @param {object} matrix   installation roles.json
  * @param {{ is_guest: boolean, role: string | null }} person
  * @param {Record<string, string> | null} levels   the role's access (AccessStore.forRole), null without a role
  */
 export function entryVisible(matrix, person, levels, id) {
   const section = matrix.sections.find(s => s.id === id);
   if (!section || section.status === "soon" || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
-  // Inicio is the page of the frame itself and Webs asks its own API: both are there for everyone in the team.
-  if (id === "home" || id === "webs") return true;
-  if (!person.role) return ["results", "studio", "paid"].includes(id);
+  // Every saved view needs its home entry. Its data blocks still require their own section level.
+  if (id === "home") return true;
+  if (!person.role) return ["results", "studio", "paid", "webs"].includes(id);
   return ["full", "partial"].includes(levels?.[id]);
 }
 
@@ -80,12 +81,13 @@ export class ViewsStore {
   async catalogue(person, tools, handle = this.db) {
     const levels = person.role ? (await this.access.matrix(handle))[person.role] ?? this.access.seedFor(person.role) : null;
     const visible = this.matrix.sections.filter(s => entryVisible(this.matrix, person, levels, s.id));
-    const ordered = [...FRAME_ORDER.map(id => visible.find(s => s.id === id)).filter(Boolean),
-      ...visible.filter(s => !FRAME_ORDER.includes(s.id))];
-    const entries = ordered.map(s => ({ id: s.id, title: s.label, kind: s.status === "module" ? "module" : "section" }));
+    const order = this.matrix.areas ? ["home", "plan", ...this.matrix.areas.flatMap(area => area.entries)] : FRAME_ORDER;
+    const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
+      ...visible.filter(s => !order.includes(s.id))];
+    const entries = ordered.map(s => ({ id: s.id, title: sectionName(this.matrix, s), kind: s.status === "module" ? "module" : "section" }));
     for (const tool of tools) entries.push({ id: `tool:${tool.id}`, title: tool.title, kind: "tool", path: tool.path });
     const seen = new Set(entries.map(e => e.id));
-    const blocks = BLOCKS.filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
+    const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
     return { entries, blocks, entryIds: seen, blockIds: new Set(blocks.map(b => b.id)) };
   }
 

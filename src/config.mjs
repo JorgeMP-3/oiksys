@@ -1,4 +1,5 @@
-import { open, readFile } from "node:fs/promises";
+import { MATRIX } from "./installation-roles.mjs";
+import { open } from "node:fs/promises";
 import { constants } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, loginScope } from "./oauth-client.mjs";
@@ -232,5 +233,5 @@ export async function loadConfig(env = process.env) {
   return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, newFrame, frameDefault, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.NEXO_SLOT ?? null, version: env.NEXO_VERSION ?? null,
     dist: env.NEXO_DIST_DIR ?? fileURLToPath(new URL("../dist/", import.meta.url)),
-    matrix: JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8")) };
+    matrix: MATRIX };
 }
