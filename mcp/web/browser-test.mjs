@@ -5,19 +5,21 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
+const built = process.env.CONNECT_WEB ?? fileURLToPath(new URL('./dist', import.meta.url));
 test('connection form preserves permission levels and sends CSRF protection', { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  let submitted;
+  let submitted, asking = { client_host: 'asistente.invalid', verified: false };
   const server = createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/oauth/connect/receive') {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
       assert.deepEqual(JSON.parse(Buffer.concat(chunks)), { assertion: 'sintetica' });
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', csrf: 'csrf-sintetico' }));
+      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', ...asking, csrf: 'csrf-sintetico' }));
     }
     if (req.method === 'POST' && req.url === '/oauth/connect/consent') {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
@@ -27,7 +29,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
     const path = req.url === '/oauth/connect/receive' ? 'index.html' : req.url.replace(/^\/oauth\/connect\//, '');
     if (!/^(?:index\.html|assets\/[A-Za-z0-9_.-]+)$/.test(path)) return res.writeHead(404).end();
     try {
-      const data = await readFile(resolve('web/dist', path));
+      const data = await readFile(resolve(built, path));
       res.setHeader('Content-Type', path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html');
       res.end(data);
     } catch { res.writeHead(404).end(); }
@@ -35,8 +37,27 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => new Promise(done => { server.close(done); server.closeAllConnections(); }));
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(`http://127.0.0.1:${server.address().port}/oauth/connect/receive#assertion=sintetica`);
-  await page.getByRole('heading', { name: 'Conectar a Marca sintética' }).waitFor();
+  const open = async () => {
+    await page.goto('about:blank');
+    await page.goto(`http://127.0.0.1:${server.address().port}/oauth/connect/receive#assertion=sintetica`);
+    await page.getByRole('heading', { name: 'Conectar a Marca sintética' }).waitFor();
+    return page.locator('.page').innerText();
+  };
+  asking = { client_host: 'claude.ai', verified: true };
+  let text = await open();
+  assert.match(text, /Asistente sintético solicita acceso\. El acceso será para claude\.ai\./);
+  assert.doesNotMatch(text, /Nadie ha comprobado/);
+  for (const client_host of ['localhost', '127.0.0.1', '::1']) {
+    asking = { client_host, verified: false };
+    text = await open();
+    assert.match(text, /El acceso será para un programa de este dispositivo\./);
+    assert.match(text, /Nadie ha comprobado este programa\..*desde este dispositivo\./);
+  }
+  asking = { client_host: `${'a'.repeat(60)}.${'b'.repeat(60)}.invalid`, verified: false };
+  text = await open();
+  assert.ok(text.includes(`El acceso será para ${asking.client_host}.`));
+  assert.match(text, /Nadie ha comprobado este programa\..*reconoces esa dirección\./);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a long address widens the page');
   assert.equal(await page.evaluate(() => location.hash), '');
   for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'MCP']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
   assert.equal(await page.getByRole('combobox').count(), 5);

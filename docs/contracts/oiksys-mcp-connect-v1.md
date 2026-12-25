@@ -24,6 +24,8 @@ Open them in this order: Plane, the portal, the connector.
 1. The connector checks the OAuth request (client, redirect, PKCE), stores it and makes an opaque `request` of 256 bits
    that lasts 15 minutes at most. It ties it to its own cookie, `__Host-mcp-connect`: `Secure`, `HttpOnly`,
    `SameSite=Lax`, `Path=/`, without `Domain`. The client's `state` and the PKCE verifier never go in the address.
+   A redirect or a `client_id` whose host is not written in plain letters, digits, dots and hyphens is refused: a browser
+   can read it as another host. An international name goes as `xn--…`.
    When the client or its redirect cannot be trusted there is nowhere to send the person back to: the connector answers
    400 with a page that says why, in Spanish and with the styles of the consent page.
 2. The browser goes to `PORTAL/auth/mcp/connect?request=<request>`. The portal uses its own session, or asks the person
@@ -33,6 +35,13 @@ Open them in this order: Plane, the portal, the connector.
    carry `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. Without JavaScript it stops there.
 4. The connector checks the signature, the key, every claim, the cookie and that `request` is this one, still open. The
    `jti` is used once, also with several instances and after a restart. If anything fails there is no consent.
+   The page receives `marca`, `client_name`, `client_host`, `verified` and `csrf`. **Anybody can register a program with
+   any name,** so the page always says where the access goes:
+
+   | `verified` | `client_host` | Who backs the name | What the page says |
+   |---|---|---|---|
+   | `true` | The host of the client's metadata document | That site | The host |
+   | `false` | The host of the redirect, which receives the access | Nobody | The host, or «this device» if it is a loopback, and a warning |
 5. The person chooses and accepts or cancels. The POST needs the CSRF token of this request and the exact `Origin`.
    Cancelling returns `access_denied` to the client through the redirect already checked.
 
