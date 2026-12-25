@@ -29,7 +29,10 @@ export function createAdmin({ read, send, address, me, where }) {
   function derive(answers) {
     const permits = permitsOf(answers.permits, { local, installed: where.installed, clientsTitle: where.clientsTitle }), body = (id) => answers[id] ?? null;
     const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local }), config = body("config"), known = clientsOf(body("clients"));
-    return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access: body("access"), config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
+    // The pages go with the name they have in the menu, whoever looks: the matrix keeps the ones they had before.
+    const names = answers.matrix?.menuLabels ?? {}, named = (one) => ({ ...one, label: where.pages?.[one.id] ?? (Object.hasOwn(names, one.label) ? names[one.label] : one.label) });
+    const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).map(named) };
+    return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access, config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));

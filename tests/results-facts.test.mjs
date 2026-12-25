@@ -1,7 +1,7 @@
 // What Resultados understands of the answers: the dates, whether it goes better or worse, and what is not known.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reportOf } from "../deploy/example/results-data.mjs";
+import { adsOf, advertsOf, FIGURES, reportOf } from "../deploy/example/results-data.mjs";
 import R from "../public/_frame/v1/es-results.js";
 import { adsVerdictOf, beforeOf, causesOf, datesOf, partedOf, periodOf, placeOf, queryOf, segmentsOf, todayIs, totalOf, verdictOf, whyOf } from "../public/_frame/v1/results-facts.js";
 
@@ -51,4 +51,15 @@ test("what is not known is never a zero nor a verdict", () => {
   assert.equal(verdictOf([segment(12, 9, [12, null], [4, 5])]).kind, "good", "more is still more");
   assert.equal(verdictOf([segment(5, null, [5], [null])]).kind, "unknown");
   assert.equal(adsVerdictOf({ leads: { current: 12, previous: 10 }, cpl: { current: 9, previous: 6 } }).kind, "dearer");
+});
+
+test("the adverts of a client add up to its spend and its leads, to the cent and in any dates", () => {
+  const day = (ago) => new Date(Date.now() - ago * 86400_000).toISOString().slice(0, 10);
+  for (const [first, last] of [[7, 1], [24, 1], [30, 1], [60, 31], [90, 1]]) for (const index of [0, 1, 2]) {
+    const from = day(first), to = day(last), all = adsOf(index, FIGURES[index], from, to), own = advertsOf(index, from, to), dates = `client ${index}, from ${first} to ${last} days ago`;
+    assert.equal(own.reduce((sum, one) => sum + Math.round(one.spend * 100), 0), Math.round(all.spend * 100), dates);
+    const known = own.reduce((sum, one) => sum + (one.leads ?? 0), 0);
+    if (own.some((one) => one.leads === null)) assert.ok(known < all.leads, dates);
+    else assert.equal(known, all.leads, dates);
+  }
 });
