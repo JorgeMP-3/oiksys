@@ -55,15 +55,19 @@ test("the landmarks of the frame: the side bar, its navigation and the top bar, 
   const dist = await tempDir(t, "frame-semantics-");
   await build(dist);
   const html = await readFile(join(dist, "next/noticias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
-  for (const chrome of [html, frame.rail + frame.top]) {
-    assert.match(chrome, /<aside class="ok-rail" id="ok-rail" aria-label="Barra de OikSys">/);
-    assert.match(chrome, /<div data-ok-menu data-ok-plane="[^"]*" role="navigation" aria-label="Navegación de OikSys" aria-busy="true">/);
-    assert.match(chrome, /<div class="ok-top" role="banner">/);
-    // Two different names: a list of landmarks never says the same thing twice.
-    assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
-  }
+  // A page of the portal: each navigation has a name of its own, so a list of landmarks never says the same thing twice.
+  const names = [...html.matchAll(/<nav class="ok-(?:menu|bar)[^"]*" aria-label="([^"]+)">/g)].map((found) => found[1]);
+  assert.deepEqual([names.length, new Set(names).size], [3, 3], names.join(", "));
+  assert.match(html, /<header class="ok-band">/);
+  assert.equal(html.match(/<main\b/g).length, 1);
+  // The page of a module mounts the parts of frame.json.
+  const chrome = frame.rail + frame.top;
+  assert.match(chrome, /<aside class="ok-rail" id="ok-rail" aria-label="Barra de OikSys">/);
+  assert.match(chrome, /<div data-ok-menu data-ok-plane="[^"]*" role="navigation" aria-label="Navegación de OikSys" aria-busy="true">/);
+  assert.match(chrome, /<div class="ok-top" role="banner">/);
+  assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
   // The foot is named by the script, only when it has links (below): the markup brings no empty landmark.
-  assert.match(html, /<div data-ok-menu-foot><\/div>/);
+  assert.match(chrome, /<div data-ok-menu-foot><\/div>/);
   // Resultados: the report is not a live region around other live regions; what happens says itself, once.
   const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), report = await readFile(join(dist, "_frame/v1/report.js"), "utf8");
   assert.match(results, /<div class="ok-report" data-ok-report>/);

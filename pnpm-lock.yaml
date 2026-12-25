@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      basecoat-css:
+        specifier: 1.4.5
+        version: 1.4.5
+      lit-html:
+        specifier: 3.3.1
+        version: 3.3.1
       parse5:
         specifier: 7.3.0
         version: 7.3.0
@@ -36,6 +42,9 @@ packages:
   '@electric-sql/pglite@0.5.10':
     resolution: {integrity: sha512-tXc/25U3ulOkiRQuTFdwIv+JhBqtMdAF7Gvo6CfZZWtSB4+hgC4Wr2vwK5ngvvN5PJfAAEGIsfyCVy1JhCOBYw==}
 
+  '@types/trusted-types@2.0.7':
+    resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
+
   an-array-of-english-words@2.0.0:
     resolution: {integrity: sha512-FXnNvZSOI27kkKXeLSquhaTGP7z198UOQ4txaYO9fCfrjCh+D5SV7G7XqzEH0229+pAi4cjBEZ4WIQYgjKtO7Q==}
     hasBin: true
@@ -44,9 +53,15 @@ packages:
     resolution: {integrity: sha512-mzTXYjlzlT6RhQWeBpXgz0mtUkR1qNra6Zx68BRsMY5uejokblFW3d0asckbds5uacO/otrFPka2dWCr65gzmg==}
     hasBin: true
 
+  basecoat-css@1.4.5:
+    resolution: {integrity: sha512-rbW0yzbU1Um0vxqrCgJo6feazqbh6NIWZDXo+sjIMBzYkZVLVHcBeaaa8WwKFx+nqEH9dlBw3hcPsCFz58uRHw==}
+
   entities@6.0.1:
     resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
     engines: {node: '>=0.12'}
+
+  lit-html@3.3.1:
+    resolution: {integrity: sha512-S9hbyDu/vs1qNrithiNyeyv64c9yqiW9l+DBgI18fL+MTvOtWoFR0FWiyq1TxaYef5wNlpEmzlXoBlZEO+WjoA==}
 
   parse5@7.3.0:
     resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
@@ -69,11 +84,19 @@ snapshots:
 
   '@electric-sql/pglite@0.5.10': {}
 
+  '@types/trusted-types@2.0.7': {}
+
   an-array-of-english-words@2.0.0: {}
 
   an-array-of-spanish-words@2.0.0: {}
 
+  basecoat-css@1.4.5: {}
+
   entities@6.0.1: {}
+
+  lit-html@3.3.1:
+    dependencies:
+      '@types/trusted-types': 2.0.7
 
   parse5@7.3.0:
     dependencies:

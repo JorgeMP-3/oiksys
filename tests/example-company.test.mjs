@@ -13,10 +13,11 @@ import { currentMonth, monthName, shiftMonth } from "../public/planner-model.js"
 import { INSTALLATION, SITE } from "../src/installation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-const SIMULATED = ["/api/sections/today", "/api/sections/plan", "/api/bff/v1/my-clients", "/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/buscar?q=lumen",
+const SIMULATED = ["/api/sections/plan", "/api/sections/planner", "/api/sections/results", "/api/sections/notifications", "/api/bff/v1/my-clients", "/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/buscar?q=lumen",
   "/api/anuncios/v1/me", "/api/issues/", "/api/agentes/v2/notices", "/api/reception/v1/summary"];
 const read = async (demo, path, cookie = "") => fetch(demo.address + path, { redirect: "manual", headers: { cookie, accept: "text/html,application/json" } });
 const signIn = async (demo, who) => (await read(demo, "/__entrar?quien=" + who)).headers.getSetCookie()[0].split(";")[0];
+const signOut = async (demo) => (await read(demo, "/__salir")).headers.getSetCookie()[0].split(";")[0];
 // Every address a JSON answer gives, with the name of what it opens.
 function linksOf(value, found = []) {
   if (!value || typeof value !== "object") return found;
@@ -28,11 +29,11 @@ function linksOf(value, found = []) {
 test("the example company", async t => {
   const demo = await startExample({ port: 0, signIn: true, views: "si" });
   t.after(demo.close);
-  const [ana, guest] = [await signIn(demo, "ana"), await signIn(demo, "invitado")];
+  const [ana, owner, guest, nobody] = [await signIn(demo, "ana"), await signIn(demo, "dueno"), await signIn(demo, "invitado"), await signOut(demo)];
 
   await t.test("refuses what the real servers refuse: with no session, and to a guest", async () => {
     for (const path of SIMULATED) {
-      assert.deepEqual([(await read(demo, path)).status, (await read(demo, path, guest)).status], [401, 403], path);
+      assert.deepEqual([(await read(demo, path, nobody)).status, (await read(demo, path, guest)).status], [401, 403], path);
       assert.notEqual((await read(demo, path, ana)).status, 403, path);
     }
     // Administración is only for who administers, its page included.
@@ -42,18 +43,17 @@ test("the example company", async t => {
   });
 
   await t.test("each task opens its own page, which names it", async () => {
-    const tasks = linksOf(await (await read(demo, "/api/sections/plan", ana)).json()).filter(([href]) => /\/issues\/./.test(href));
+    const tasks = linksOf(await (await read(demo, "/api/sections/plan", owner)).json()).filter(([href]) => /\/browse\/./.test(href));
     assert.ok(tasks.length > 1);
     const names = new Map();
     for (const [href, name] of tasks) { assert.ok(!names.has(href) || names.get(href) === name, `${href} opens «${names.get(href)}» and «${name}»`); names.set(href, name); }
-    const [href, name] = tasks[0], page = await read(demo, new URL(href, demo.address).pathname, ana);
+    const [href, name] = tasks[0], page = await read(demo, new URL(href, demo.address).pathname, owner);
     assert.equal(page.status, 200);
     assert.ok((await page.text()).includes(name));
     // The address may be kept: signed out it asks to sign in, and it tells nobody else what the task is.
-    const path = new URL(href, demo.address).pathname, signedOut = (await read(demo, "/__salir")).headers.getSetCookie()[0].split(";")[0];
-    const out = await read(demo, path, signedOut);
+    const path = new URL(href, demo.address).pathname, out = await read(demo, path, nobody);
     assert.deepEqual([out.status, out.headers.get("location")], [302, "/?" + new URLSearchParams({ next: path })]);
-    for (const who of [guest, await signIn(demo, "dueno")]) {
+    for (const who of [guest, ana]) {
       const other = await read(demo, path, who);
       assert.equal(other.status, 200);
       assert.ok(!(await other.text()).includes(name));
@@ -78,16 +78,16 @@ test("the example company", async t => {
   });
 
   await t.test("what a person reads or sends is theirs", async () => {
-    const owner = await signIn(demo, "dueno"), notices = async who => (await (await read(demo, "/api/agentes/v2/notices", who)).json()).unread;
+    const session = async who => (await read(demo, "/auth/session", who)).json(), notices = async who => (await (await read(demo, "/api/agentes/v2/notices", who)).json()).unread;
     const [{ id }] = (await (await read(demo, "/api/agentes/v2/notices", owner)).json()).notices;
-    assert.equal((await fetch(`${demo.address}/api/agentes/v2/notices/${id}/read`, { method: "POST", headers: { cookie: owner } })).status, 200);
-    assert.deepEqual([await notices(owner), await notices(ana)], [1, 2]);
+    assert.equal((await fetch(`${demo.address}/api/agentes/v2/notices/${id}/read`, { method: "POST", headers: { cookie: owner, "x-csrf-token": (await session(owner)).csrf_token } })).status, 200);
+    assert.deepEqual([await notices(owner), await notices(ana)], [0, 1]);
     for (const who of [owner, ana])
-      assert.equal((await (await read(demo, "/api/issues/me", who)).json()).label, (await (await read(demo, "/auth/session", who)).json()).user.display_name);
+      assert.equal((await (await read(demo, "/api/issues/me", who)).json()).label, (await session(who)).user.display_name);
   });
 
   await t.test("the versions of a web are seen, closed in a box of their own", async () => {
-    const owner = await signIn(demo, "dueno"), script = await (await read(demo, "/webs.js", owner)).text();
+    const script = await (await read(demo, "/webs.js", owner)).text();
     const base = demo.address + "/demo-app/vista";
     assert.ok(script.includes(`const VISTA = "${base}"`) && !script.includes(INSTALLATION.vista));
     assert.ok((await read(demo, "/next/webs/", owner)).headers.get("content-security-policy").includes(`frame-src ${base}/;`));
@@ -121,8 +121,8 @@ test("the example company", async t => {
     for (const path of opened) {
       const page = await read(demo, path, ana);
       assert.equal(page.status, 200, path);
-      assert.match(await page.text(), /no viene en este ejemplo/, path);
-      assert.equal((await read(demo, path)).status, 302, path);
+      assert.match(await page.text(), /no está instalada en el ejemplo/, path);
+      assert.equal((await read(demo, path, nobody)).status, 302, path);
     }
     assert.ok(SITE.devkitUrl.startsWith(hosts.at(-1)));
     assert.equal((await read(demo, "/demo-app/otra/", ana)).status, 404);
@@ -137,12 +137,12 @@ test("Plan of the example company lives in the month in course", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date() });
   await t.test("the page of a campaign says the name Plan gives it now, also when the month changes on a running server", async () => {
     t.mock.timers.setTime(Date.parse("2026-12-31T22:59:00Z"));
-    const ana = await signIn(demo, "ana"), said = [];
+    const owner = await signIn(demo, "dueno"), said = [];
     for (const [now, month] of [["2026-12-31T22:59:00Z", "2026-12"], ["2026-12-31T23:01:00Z", "2027-01"]]) {
       t.mock.timers.setTime(Date.parse(now));
-      const { current, previous } = await (await read(demo, "/api/sections/planner?month=" + month, ana)).json();
+      const { current, previous } = await (await read(demo, "/api/sections/planner?month=" + month, owner)).json();
       for (const { work_item: { href, name } } of [...current, ...previous]) {
-        const page = await read(demo, new URL(href, demo.address).pathname, ana);
+        const page = await read(demo, new URL(href, demo.address).pathname, owner);
         assert.ok((await page.text()).includes(name), `${href} at ${now}: ${name}`);
       }
       said.push(current[0].work_item);
@@ -154,8 +154,8 @@ test("Plan of the example company lives in the month in course", async t => {
   for (const [now, month] of [["2026-12-26T09:00:00Z", "2026-12"], ["2027-01-31T12:00:00Z", "2027-01"], ["2027-02-10T12:00:00Z", "2027-02"], ["2027-02-28T23:30:00Z", "2027-03"],
     ["2027-03-01T08:00:00Z", "2027-03"], ["2027-12-15T12:00:00Z", "2027-12"], ["2028-02-29T12:00:00Z", "2028-02"], ["2028-12-31T23:30:00Z", "2029-01"]]) await t.test(now, async () => {
     t.mock.timers.setTime(Date.parse(now));
-    const ana = await signIn(demo, "ana");
-    const plan = async (month, more = "") => { const answer = await read(demo, `/api/sections/planner?month=${month}${more}`, ana); assert.equal(answer.status, 200); return answer.json(); };
+    const owner = await signIn(demo, "dueno");
+    const plan = async (month, more = "") => { const answer = await read(demo, `/api/sections/planner?month=${month}${more}`, owner); assert.equal(answer.status, 200); return answer.json(); };
     assert.equal(currentMonth(), month);
     const [before, own, after] = [await plan(shiftMonth(month, -1)), await plan(month), await plan(shiftMonth(month, 1))];
     const today = own.today;
@@ -180,18 +180,17 @@ test("Plan of the example company lives in the month in course", async t => {
         }
         for (const { project, cycles } of value.projects) {
           if (cycles[list].state === "available") assert.equal(cycles[list].name, of);
-          else assert.ok(!value[list].length || project.identifier === "BRISA", `${project.name} has a cycle in ${of}`);
+          else assert.ok(!value[list].length || project.identifier === "MOT", `${project.name} has a cycle in ${of}`);
         }
       }
     }
 
     // The block of a client counts the pieces Plan has of that client, under the same name.
-    const { clients } = await (await read(demo, "/api/bff/v1/my-clients", ana)).json(), inPlane = clients.filter(client => client.plane_project_id);
-    assert.ok(inPlane.length > 1);
+    const { clients } = await (await read(demo, "/api/bff/v1/my-clients", owner)).json(), inPlane = clients.filter(client => client.plane_project_id);
+    assert.ok(inPlane.filter(({ plane_project_id: id }) => own.current.some(row => row.project_id === id)).length > 1, "pieces of several clients");
     for (const { name, plane_project_id: id } of inPlane) {
       const block = planBlockOf(await plan(month, "&project_id=" + id));
       assert.equal(own.projects.find(({ project }) => project.id === id).project.name, name);
-      assert.ok(block.pieces > 0, name);
       assert.deepEqual(block, planBlockOf({ ...own, current: own.current.filter(row => row.project_id === id) }), name);
     }
   });

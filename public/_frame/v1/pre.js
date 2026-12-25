@@ -1,7 +1,7 @@
 // OikSys frame v1 · theme and mode before the first paint (docs/contracts/oiksys-frame-v1.md).
 // Classic script in <head>, before the stylesheets. The person's choice lives in this browser; without one,
 // the theme is the installation's default (<html data-ok-theme-default>) and the mode follows the system.
-// And the rest of the address a session ended at (shell.js): the sign-in only brings back its path.
+// And the rest of the address a session ended at (session.js): the sign-in only brings back its path.
 (() => {
   const THEMES = ["oiksys", "company"];
   const MODES = ["light", "dark"];

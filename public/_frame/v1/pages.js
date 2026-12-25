@@ -8,6 +8,8 @@ export default { home: "/next/", plan: "/next/planificador/", results: "/next/re
   incidencias: "/next/incidencias/",
   // Client list or individual client page with ?cliente=<id>.
   clients: "/next/clientes/",
+  // Everything the person may open, by groups.
+  all: "/next/todo/",
   // The inbox uses the same sources as the home page. The ?ver=todo view groups items by section.
   tray: "/next/bandeja/",
   // The viewer's available tools and instructions for making a tool.

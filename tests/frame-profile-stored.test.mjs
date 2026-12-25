@@ -71,7 +71,7 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
       const request = route.request(), url = new URL(request.url()), method = request.method();
       asked.push(`${method} ${url.pathname}`);
       if (method === "DELETE" && failing) return route.fulfill({ status: failing, json: { error: { code: "x" } } });
-      const response = await f.request(url.pathname + url.search, cookie, method === "GET" ? {} : { method, body: request.postData() ?? undefined, headers: { ...write, "x-csrf-token": await request.headerValue("x-csrf-token") } });
+      const response = await f.request(url.pathname + url.search, failing === 401 ? "" : cookie, method === "GET" ? {} : { method, body: request.postData() ?? undefined, headers: { ...write, "x-csrf-token": await request.headerValue("x-csrf-token") } });
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
     await page.goto(f.base + "/next/perfil/");
@@ -116,12 +116,13 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
     await page.getByRole("button", { name: T.role.save }).click();
     await button(T.stored.remove).waitFor();
     assert.equal(await box.locator("dd").first().textContent(), "Agile Coach");
-    // The session ends while deleting: the page says it, and nothing of the person stays in it.
+    // The session ends while deleting: the sign-in takes the place of the page, and nothing of the person stays in it.
     failing = 401;
     await button(T.stored.remove).click();
     await button(T.stored.confirm).click();
-    await page.locator("#ok-main").getByText(T.frame.noSession).waitFor();
-    assert.deepEqual([await box.count(), await page.locator("[data-ok-role-form]").count(), await page.locator("[data-ok-name]").textContent()], [0, 0, ""]);
+    await page.locator("[data-ok-login-plane]").waitFor();
+    assert.equal(new URL(page.url()).search, "?next=%2Fnext%2Fperfil%2F");
+    assert.deepEqual([await box.count(), await page.locator("[data-ok-role-form]").count(), await page.locator(".ok-who, [data-ok-name]").count()], [0, 0, 0]);
     assert.deepEqual(errors, []);
     await context.close();
   }

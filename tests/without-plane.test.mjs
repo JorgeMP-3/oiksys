@@ -129,6 +129,15 @@ test("own login checks the directory, owner MFA, current classification and per-
   const adminPage = await get("/equipo/", admin);
   assert.equal(adminPage.status, 200);
   assert.match(await adminPage.text(), /data-local/);
+  // The menu somebody makes for themselves is the one of their pages, also without Plane.
+  const views = (path, method, body) => fetch(base + "/api/views/v1" + path, { method, body: JSON.stringify(body),
+    headers: { origin: INSTALLATION.origin, cookie: admin, "content-type": "application/json", "x-csrf-token": who.csrf_token } });
+  const menu = async () => Array.from((await (await get("/next/", admin)).text()).split('aria-label="Principal">')[1].split("</nav>")[0].matchAll(/href="([^"]+)"/g), link => link[1]);
+  assert.deepEqual(await menu(), ["/next/", "/next/clientes/"]);
+  const saved = await views("", "POST", { name: "Mi menú", description: "", shared: false, menu: ["home"], inicio: [] });
+  assert.equal(saved.status, 201);
+  assert.equal((await views("/active", "PUT", { view_id: (await saved.json()).view.id })).status, 200);
+  assert.deepEqual(await menu(), ["/next/"]);
   // The workshop serves a generated brand module. Check it through the same import the panel uses.
   const { confirmText } = await import(pathToFileURL(join(config.dist, "equipo/admin-model.js")));
   const { PRODUCT_NAME } = await import("../src/product-name.mjs");
@@ -154,7 +163,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     assert.match(html, /<div class="ok-guest" data-ok-guest data-ok-plane="">/, path);
     assert.doesNotMatch(html, /data-ok-menu|data-local|Plane/, path);
   }
-  assert.equal(guestView(guest).kind, "alone");
+  assert.equal(guestView(guest).kind, "pending", "nobody has confirmed them yet");
   // A standalone owner has no legacy team flag. The command and the redemption route must agree.
   assert.equal((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [owner]))[0].is_guest, true);
   const { code } = await issueForInstallation(db, config, owner);

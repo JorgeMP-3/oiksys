@@ -124,7 +124,9 @@ async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = 
   const roles = JSON.parse(await readFile(join(copy, "roles.json"), "utf8"));
   const page = studioPage(), requests = [], reads = [], paidReads = [];
   const session = { authenticated: true, workspace: { slug: "demo" }, csrf_token: CSRF, capabilities: { format_approvals: approvals }, user: { id: uuid(1), role, display_name: "Revisora de Prueba", projects: [] } };
-  const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  // The portal's 401 is a session that has ended, and it says so when asked.
+  let over = false;
+  const answer = (status, body) => { over ||= status === 401; return { ok: status >= 200 && status < 300, status, json: async () => body }; };
   const previous = Object.fromEntries(["document", "localStorage", "fetch", "matchMedia", "addEventListener", "location", "history"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   t.after(() => { for (const [name, descriptor] of Object.entries(previous)) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
   const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -145,7 +147,7 @@ async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = 
     const { pathname, search } = new URL(url, "http://portal.invalid"), method = options.method ?? "GET";
     const headers = Object.fromEntries(Object.entries(options.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
     requests.push({ method, path: pathname, query: search, headers, credentials: options.credentials, body: options.body === undefined ? undefined : JSON.parse(options.body) });
-    if (pathname === "/auth/session") return answer(200, session);
+    if (pathname === "/auth/session") return answer(over ? 401 : 200, session);
     if (pathname === "/roles.json") { await gate; return answer(200, roles); }
     if (pathname === "/api/sections/studio" && method === "GET") {
       reads.push(search);

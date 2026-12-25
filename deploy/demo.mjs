@@ -13,15 +13,25 @@ export function demoTransport(prefix, session) {
   // plain http, so the browser keeps the same value under another name, without Secure.
   const OUT = "out", SIGNED_OUT = `${COOKIE}=${OUT}; Path=/; HttpOnly; SameSite=Lax`;
   const cookieOf = (header) => new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]*)`).exec(header ?? "")?.[1] ?? "";
-  const upstreamCookie = (header) => (header ?? "").replace(`${COOKIE}=`, "__Host-nexo=");
+  const upstreamCookie = header => "__Host-nexo=" + cookieOf(header);
   const browserCookie = (line) => (!line.startsWith("__Host-nexo=") ? line : /^__Host-nexo=(?:;|$)/.test(line) ? SIGNED_OUT
     : line.replace("__Host-nexo=", `${COOKIE}=`).replace(/;\s*Secure/i, ""));
   const signedIn = async (person) => `${COOKIE}=${await session(person)}; Path=/; HttpOnly; SameSite=Lax`;
 
   async function enter(req, res, url, options, people) {
+    if (req.method === "GET" && !url.pathname.startsWith("/api/")) {
+      const role = url.searchParams.get("rol");
+      if (role && (role === "si" || Object.hasOwn(options.roles ?? {}, role))) {
+        const cookie = await signedIn(role === "si" ? options.person : options.roles[role]);
+        // A history entry must not re-select an old account when going back.
+        url.searchParams.delete("rol");
+        return res.writeHead(302, { "set-cookie": cookie, "cache-control": "private, no-store",
+          location: "/" + url.pathname.replace(/^\/+/, "") + url.search }).end();
+      }
+    }
     if (url.pathname === "/auth/oidc/login" || (options.plane !== false && url.pathname === "/auth/login")) return res.writeHead(302, { location: "/__entrar" }).end();
     // A new session each time: «Salir» in the page ends the session for real, and the next visit must still get in.
-    if (url.pathname === "/__entrar") return res.writeHead(302, { "set-cookie": await signedIn(people[url.searchParams.get("quien")] ?? options.person), location: "/next/" }).end();
+    if (url.pathname === "/__entrar") return res.writeHead(302, { "set-cookie": await signedIn(Object.hasOwn(people, url.searchParams.get("quien")) ? people[url.searchParams.get("quien")] : options.person), location: "/next/" }).end();
     if (url.pathname === "/__salir") return res.writeHead(302, { "set-cookie": SIGNED_OUT, location: "/next/" }).end();
     // The first visit is already signed in; after «Salir» it is not, until the person enters again.
     if (options.signIn && req.method === "GET" && !cookieOf(req.headers.cookie) && (req.headers.accept ?? "").includes("text/html"))
@@ -32,8 +42,10 @@ export function demoTransport(prefix, session) {
     // A write reaches the BFF as the browser would send it in production: with its body and the portal's origin.
     const writes = !["GET", "HEAD"].includes(req.method), chunks = [];
     if (writes) for await (const chunk of req) chunks.push(chunk);
-    const upstream = await fetch(base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
+    const ask = () => fetch(base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
       headers: { cookie: upstreamCookie(req.headers.cookie), ...(writes ? { origin: PUBLIC_ORIGIN } : {}), ...Object.fromEntries(["x-csrf-token", "content-type", "range", "if-range", "accept", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-site"].filter((name) => req.headers[name]).map((name) => [name, req.headers[name]])) } });
+    // The BFF may close a connection just when it is used again. What only reads is asked once more.
+    const upstream = await ask().catch((error) => { if (writes) throw error; return ask(); });
     const headers = Object.fromEntries([...upstream.headers].filter(([name]) => !["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(name)));
     const cookies = upstream.headers.getSetCookie().map(browserCookie);
     if (cookies.length) headers["set-cookie"] = cookies;

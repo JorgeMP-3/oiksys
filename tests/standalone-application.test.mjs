@@ -71,6 +71,6 @@ test("a standalone owner can grant an application without a menu its first clien
   for (const [kept, page] of [["/shell/#perfil", "/next/perfil/"], ["/movil/?pwa=1#cliente", "/next/clientes/"], ["/shell/", "/next/"]]) {
     await employee.goto(kept);
     await employee.waitForURL(workshop.address + page);
-    await employee.locator("[data-ok-menu] a").first().waitFor();
+    await employee.locator(".ok-menu a").first().waitFor();
   }
 });

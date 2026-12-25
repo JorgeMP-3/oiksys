@@ -82,6 +82,15 @@ read, 503.
   HTML that says one of those words the links come out as an element that means nothing. `XSLTProcessor` does not exist.
   Everything else stays as the tool wrote it.
 
+## The page
+
+`GET /m/<nombre>/` is a page of the portal like any other: the frame [written for the person](oiksys-work-v1.md#the-frame-around-it),
+with their menu and the title of the tool, and the box below it, as wide and as high as what is left.
+
+- It is `private, no-store`, because it has the name and the menu of a person. Without permission it is 404, with no frame.
+- The template is `/_frame/v1/tool.html`, which the build makes and the server fills. Asked for by itself it is 404.
+- Its scripts are `tool.js` (the frame) and `/herramientas/caja.js` (this contract). It links nothing of the tool.
+
 ## The look of the frame
 
 A tool cannot read which theme the person uses, because its origin is opaque. The page tells it with the **name** of the

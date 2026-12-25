@@ -12,6 +12,8 @@ The browser starts as the owner. Use these links to change accounts. The guest a
 | [Administración](http://localhost:4394/equipo/) | Owner only, after signing in as Lucía | [Light](../../docs/images/workshop-admin-desktop-light.png) · [Dark](../../docs/images/workshop-admin-desktop-dark.png) | [Light](../../docs/images/workshop-admin-phone-light.png) · [Dark](../../docs/images/workshop-admin-phone-dark.png) |
 | [Bruno Olmo](http://localhost:4394/__entrar?quien=pendiente) | Unclassified until the owner changes his membership | | |
 
+The short links are `/next/?rol=admin`, `?rol=carpentry`, `?rol=client` and `?rol=pendiente`.
+
 To capture these views again, run `OIKSYS_WORKSHOP_SCREENSHOTS=/tmp/workshop-pictures node --test --test-name-pattern=workshop tools/start.test.mjs` at the repository root.
 
 In Lista de cortes, enter the length of one piece in centimetres and the number of pieces. Six pieces of 80 cm take 4.8 metres before waste. In Administración, try moving Bruno to the team or withdrawing Mateo’s access while he has a session in a second browser. Under **Permisos → Registro de clientes**, add a client and grant **Carpintería** access to it. Check the change as Mateo. Invitations use an in-memory provider. Nothing is mailed.

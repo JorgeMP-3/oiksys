@@ -32,6 +32,7 @@ test("what a guest sees: their projects, the way to connect Plane, or why there 
   const alone = (extra) => guestView(session({ projects: [{ id: P1, name: "Uno" }] }, { workspace: { slug: null }, installed: { plane: false, correo: false, vault: false }, ...extra }));
   assert.deepEqual(alone({}), { kind: "alone", connect: null, failed: false, projects: [] });
   assert.equal(alone({ client_access: false }).kind, "aloneClosed");
+  assert.deepEqual([alone({ member_type: "client" }).kind, alone({ member_type: null }).kind, alone({ member_type: null, client_access: false }).kind], ["alone", "pending", "pending"], "who is waiting to be confirmed is not a client");
   assert.throws(() => alone({ client_access: null }), { status: 502 });
 });
 
@@ -95,6 +96,23 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
     assert.equal(await page.locator("nav, [role=combobox]").count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
     assert.deepEqual(asked.filter((path) => path.startsWith("/api/") || path === "/roles.json"), []);
+
+    // Coming back to the page asks again. What is the same stays, with the finger or the focus that is on it; what is not, changes.
+    const back = async () => { const asks = asked.length; await page.evaluate(() => dispatchEvent(new Event("focus"))); await page.waitForFunction(() => !document.querySelector("#ok-main").style.visibility); while (asked.length === asks) await page.waitForTimeout(20); await page.waitForTimeout(200); };
+    const link = await page.getByRole("link", { name: "Abrir Dos en Plane" }).elementHandle();
+    await link.focus();
+    await back();
+    assert.deepEqual(await link.evaluate((own) => [own.isConnected, document.activeElement === own]), [true, true], "the link in hand is still that one");
+    const all = answer;
+    answer = session({ projects: [{ id: P1, name: "Uno" }] });
+    await back();
+    assert.equal(await page.locator("[data-ok-guest-projects] article").count(), 1, "one that is no longer theirs goes");
+    // An answer that does not say it all, also on coming back: said, and never a page with nothing in it.
+    answer = session({ projects: [{ id: P1, name: "Uno" }] }, { client_access: null });
+    await back();
+    await page.getByText(T.frame.down[0].replace("{marca}", "OikSys")).waitFor();
+    assert.equal(await page.locator("[data-ok-guest-projects], article").count(), 0);
+    answer = all;
 
     // Without projects, without Plane, with clients off, and unknown yet: one thing at a time.
     const shown = async () => { await page.reload(); await page.waitForFunction(() => !document.querySelector("[data-ok-guest-logout]").disabled); return page.locator("main").innerText(); };

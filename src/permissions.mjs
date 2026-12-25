@@ -6,7 +6,7 @@ import { UUID } from "./roles.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
 
 import { availableName } from "../devkit/modules/application.mjs";
-import { APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
+import { CLIENT_MODULES, APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
 
 export const PERMISSIONS_SCHEMA = "oiksys.permisos.v1";
 export { APPS, ACTIONS, APP_ACTIONS };
@@ -316,22 +316,28 @@ export class PermissionsStore {
     }
   }
 
-  // The shell validates the name against the published registry; a failed read propagates to its caller.
-  async mayUseTool(personId, name, handle = this.db) {
-    if (!UUID.test(personId ?? "") || !UUID.test(name ?? "")) return false;
-    if (handle === this.db) return this.snapshot(tx => this.mayUseTool(personId, name, tx));
+  // One snapshot for all tool grants. A personal decision (including false) takes precedence over the role.
+  async allowedTools(personId, handle = this.db, tool = null) {
+    if (!UUID.test(personId ?? "")) return new Set();
+    if (handle === this.db) return this.snapshot(tx => this.allowedTools(personId, tx, tool));
     const person = await this.person(personId, handle);
-    if (person?.member_type !== "team") return false;
-    const [own] = await handle.query("SELECT permitido FROM permisos_herramientas_persona WHERE user_id=$1 AND herramienta=$2", [personId.toLowerCase(), name]);
-    if (own) {
-      if (typeof own.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
-      return own.permitido;
+    if (person?.member_type !== "team") return new Set();
+    const role = this.editable.some(r => r.id === person.role) ? person.role : null;
+    const rows = await handle.query(`SELECT DISTINCT ON (herramienta) herramienta, permitido FROM (
+      SELECT herramienta, permitido, true AS personal FROM permisos_herramientas_persona WHERE user_id=$1
+      UNION ALL
+      SELECT herramienta, permitido, false AS personal FROM permisos_herramientas_rol WHERE role=$2
+    ) grants WHERE $3::uuid IS NULL OR herramienta=$3 ORDER BY herramienta, personal DESC`, [personId.toLowerCase(), role, tool]);
+    const allowed = new Set();
+    for (const row of rows) {
+      if (typeof row.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
+      if (row.permitido) allowed.add(row.herramienta);
     }
-    if (!this.editable.some(role => role.id === person.role)) return false;
-    const [role] = await handle.query("SELECT permitido FROM permisos_herramientas_rol WHERE role=$1 AND herramienta=$2", [person.role, name]);
-    if (!role) return false;
-    if (typeof role.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
-    return role.permitido;
+    return allowed;
+  }
+  async mayUseTool(personId, name, handle = this.db) {
+    if (typeof name !== "string" || !UUID.test(name)) return false;
+    return (await this.allowedTools(personId, handle, name.toLowerCase())).has(name.toLowerCase());
   }
 
   // Lock of every write in permisos_*: the version is the number of rows of permisos_audit, and whoever compares it
@@ -457,6 +463,19 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
+  // One snapshot for the menu, using the same scope reduction as clients(). An unreadable exception denies access.
+  async readableModules(userId) {
+    return this.snapshot(async tx => {
+      const person = await this.person(userId, tx);
+      if (person?.member_type !== "team") return new Set();
+      const registry = await tx.query(REGISTRY);
+      return new Set(CLIENT_MODULES.filter(id => {
+        const { todos, clientes } = allowedClients(person.permisos[id]?.leer, registry);
+        return todos || clientes.length > 0;
+      }));
+    });
+  }
+
   async identityClients(userId, appId, legacyClients, compare, guest = false) {
     return this.snapshot(async tx => {
       const result = await this.clients(userId, appId, "leer", tx);
