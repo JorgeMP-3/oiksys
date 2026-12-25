@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from plane_mcp import crm_providers
 from plane_mcp.config import Settings
 
 RENDERED = os.environ.get('MCP_COMPOSE_RENDERED')
@@ -25,8 +26,8 @@ BY_COMPOSE = {
     'FORWARDED_ALLOW_IPS': '172.30.0.1',
 }
 OPTIONAL = {'PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE', 'PLANE_MCP_NEXO_CLIENT_SECRET_FILE', 'ANUNCIOS_TOOLS',
-            'PLANE_MCP_OIKSYS_CRM_TOKEN_FILE', 'PLANE_MCP_EVENTOS_ENABLED', 'OIKSYS_MCP_CAPACIDADES',
-            'PLANE_MCP_AGENTS_V2_ENABLED'}
+            'PLANE_MCP_OIKSYS_CRM_TOKEN_FILE', 'PLANE_MCP_OIKSYS_CRM_PROVIDERS', 'PLANE_MCP_EVENTOS_ENABLED',
+            'OIKSYS_MCP_CAPACIDADES', 'PLANE_MCP_AGENTS_V2_ENABLED'}
 
 
 def service(env):
@@ -44,6 +45,13 @@ def test_every_setting_the_guide_names_reaches_the_container():
     assert names >= OPTIONAL | set(BY_COMPOSE)  # the search in the guide works
     assert {name: received.get(name) for name in names} == {
         name: BY_COMPOSE.get(name, 'value of ' + name) for name in names}
+
+
+def test_the_lines_the_guide_gives_for_the_env_file_arrive_as_they_are():
+    received = service('examples')['environment']
+    assert received['PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE'] == SECRETS + 'clickup.json'
+    assert received['PLANE_MCP_OIKSYS_CRM_TOKEN_FILE'] == SECRETS + 'crm-token'
+    assert set(crm_providers.parse(received['PLANE_MCP_OIKSYS_CRM_PROVIDERS'])) == {'crm-north', 'crm-south'}
 
 
 def test_the_guide_only_names_settings_the_connector_reads():
@@ -64,7 +72,7 @@ def test_with_only_the_addresses_it_starts_with_every_optional_part_off(monkeypa
     monkeypatch.setenv('PLANE_MCP_SERVICE_SECRET', 's' * 32)
     settings = Settings()
     assert not (settings.clickup_audiovisual_mapping_file or settings.anuncios_tools or settings.oiksys_crm_token_file
-                or settings.eventos_enabled or settings.agents_v2_enabled or settings.capacidades != '0')
+                or settings.crm_providers or settings.eventos_enabled or settings.agents_v2_enabled or settings.capacidades != '0')
 
 
 def test_the_secrets_are_files_of_a_read_only_directory_and_never_values():

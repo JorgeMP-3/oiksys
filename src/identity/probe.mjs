@@ -2,17 +2,17 @@
 import { randomUUID } from 'node:crypto';
 import { CLIENT_ID } from '../clientes.mjs';
 import { SessionStore } from '../session-store.mjs';
-import { NOMBRE, RESERVADOS } from '../herramientas.mjs';
+import { TOOL_NAME, RESERVED_NAMES } from '../tools.mjs';
 
 const MODULES = new Set(['anuncios', 'tableros']);
 export function probePaths(module, client, file) {
   if (module === 'herramienta') {
-    if (!CLIENT_ID.test(client ?? '') || !NOMBRE.test(file ?? '') || RESERVADOS.has(file)) throw new Error('invalid probe');
+    if (!CLIENT_ID.test(client ?? '') || !TOOL_NAME.test(file ?? '') || RESERVED_NAMES.has(file)) throw new Error('invalid probe');
     return [`/m/${file}/`, '/api/herramientas/v1'];
   }
-  if (!MODULES.has(module) || !CLIENT_ID.test(client ?? '')) throw new Error('sonda inválida');
+  if (!MODULES.has(module) || !CLIENT_ID.test(client ?? '')) throw new Error('invalid probe');
   if (module === 'anuncios') return [`/api/anuncios/v1/clients/${client}/series`, '/api/anuncios/v1/clients'];
-  if (typeof file !== 'string' || !/^[A-Za-z0-9._-]{1,200}$/.test(file) || file === '.' || file === '..') throw new Error('fichero inválido');
+  if (typeof file !== 'string' || !/^[A-Za-z0-9._-]{1,200}$/.test(file) || file === '.' || file === '..') throw new Error('invalid file');
   return [`/tableros/creatividades/${file}`, '/tableros/datos/anuncios.json'];
 }
 export async function probePerson(db, session, now = Date.now()) {
@@ -28,35 +28,35 @@ export async function probePerson(db, session, now = Date.now()) {
 }
 export async function startProbe({ db, key, module, client, file, registry, now = Date.now }) {
   const paths = probePaths(module, client, file), ids = [randomUUID(), randomUUID()], expiry = now() + 130_000;
-  const tool = module === 'herramienta' ? await registry?.activa(file) : null;
+  const tool = module === 'herramienta' ? await registry?.active(file) : null;
   return db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
     const expired = await tx.query('SELECT id FROM sonda_principales WHERE expires <= $1', [now()]);
     for (const row of expired) await removePrincipal(tx, row.id, now(), 'probe_expired');
     const [valid] = await tx.query("SELECT id FROM oiksys_clients WHERE id=$1 AND state='active'", [client]);
-    if (!valid) throw new Error('cliente de sonda inexistente o inactivo');
+    if (!valid) throw new Error('the client of the probe does not exist or is not active');
     if (module === 'herramienta') {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.tool_registry'))");
       const matches = await tx.query("SELECT id FROM tool_registry WHERE name=$1 AND state='active'", [file]);
-      if (!tool || tool.manifiesto.publicacion.nivel !== 'general' || matches.length !== 1 || matches[0].id !== tool.manifiesto.id) throw new Error('tool unavailable');
+      if (!tool || tool.manifest.publicacion.nivel !== 'general' || matches.length !== 1 || matches[0].id !== tool.manifest.id) throw new Error('tool unavailable');
     }
     for (const [index, id] of ids.entries()) {
-      if ((await tx.query('SELECT 1 FROM oiksys_users WHERE id=$1 UNION ALL SELECT 1 FROM identities WHERE user_id=$1', [id])).length) throw new Error('identificador ocupado');
+      if ((await tx.query('SELECT 1 FROM oiksys_users WHERE id=$1 UNION ALL SELECT 1 FROM identities WHERE user_id=$1', [id])).length) throw new Error('the identifier is taken');
       await tx.run('INSERT INTO sonda_principales VALUES ($1,$2,$3,$4)', [id, client, index === 0, expiry]);
       if (index === 0 && module !== 'herramienta') for (const app of ['anuncios', 'tableros']) {
         await tx.run('INSERT INTO permisos_persona VALUES ($1,$2,\'leer\',$3,\'sonda\',$4)', [id, app, JSON.stringify([client]), now()]);
         await tx.run("INSERT INTO permisos_audit (actor_id,scope,target_id,app,action,new_clients,changed_at) VALUES ('sonda','persona',$1,$2,'leer',$3,$4)", [id, app, JSON.stringify([client]), now()]);
       }
       if (index === 0 && tool) {
-        await tx.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,'sonda',$3)", [id, tool.manifiesto.id, now()]);
-        await tx.run("INSERT INTO permisos_audit (actor_id,scope,target_id,app,action,new_clients,changed_at) VALUES ('sonda','persona',$1,$2,'usar','true',$3)", [id, 'herramientas:' + tool.manifiesto.id, now()]);
+        await tx.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,'sonda',$3)", [id, tool.manifest.id, now()]);
+        await tx.run("INSERT INTO permisos_audit (actor_id,scope,target_id,app,action,new_clients,changed_at) VALUES ('sonda','persona',$1,$2,'usar','true',$3)", [id, 'herramientas:' + tool.manifest.id, now()]);
       }
       await tx.run("INSERT INTO oiksys_identity_audit (at,actor,action,user_id) VALUES ($1,'sonda','probe_created',$2)", [now(), id]);
     }
     const store = new SessionStore({ db: tx, key, now, ttl: 120_000 });
     const created = [];
     for (const id of ids) {
-      const session = await store.create({ provider: 'sonda', user: { id }, module, paths, file: file ?? null, toolId: tool?.manifiesto.id ?? null });
+      const session = await store.create({ provider: 'sonda', user: { id }, module, paths, file: file ?? null, toolId: tool?.manifest.id ?? null });
       await tx.run('INSERT INTO sonda_sesiones VALUES ($1,$2)', [session.id, id]);
       created.push(session);
     }

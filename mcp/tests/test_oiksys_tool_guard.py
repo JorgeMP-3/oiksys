@@ -19,10 +19,11 @@ pytestmark = pytest.mark.oiksys_guard
 
 
 @pytest.fixture(autouse=True)
-def enable_ads(monkeypatch):
+def enable_ads_and_crm(monkeypatch):
     from plane_mcp import anuncios
     from plane_mcp.config import get_settings
     monkeypatch.setattr(get_settings(), 'anuncios_tools', ','.join(anuncios.READS | anuncios.WRITES))
+    monkeypatch.setattr(get_settings(), 'oiksys_crm_providers', '{"crm-north": {"manual_only": true}}')
 
 
 PLANE = '11111111-1111-4111-8111-111111111111'

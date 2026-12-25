@@ -1,7 +1,8 @@
 #!/bin/sh
 # What compose.yaml really hands over to the container: mcp/deploy/render.sh DIR. Needs only Docker.
-# It writes in DIR what Compose makes of two .env files: all.json, with every setting that the guide names, each with its
-# own name as its value (all.env), and few.json, with only the addresses. tests/test_deploy_compose.py reads them.
+# It writes in DIR what Compose makes of three .env files: few.json, with only the addresses; all.json, with every setting
+# that the guide names, each with its own name as its value; and examples.json, with the lines the guide gives to copy.
+# tests/test_deploy_compose.py reads them.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 dir=$(CDPATH= cd -- "$1" && pwd)
@@ -18,7 +19,10 @@ EOF
   { sed -n '/^## Installation/,/^## Add a tool/p' "$root/mcp/README.md"; cat "$root/mcp/docs/tools.md"; } |
     grep -oE '\b(PLANE_MCP|OIKSYS_MCP|ANUNCIOS|FORWARDED)_[A-Z0-9_]+' | sort -u | sed 's/.*/&=value of &/'
 } > "$dir/all.env"
-for env in all few; do
+{ cat "$dir/few.env"
+  sed -nE 's/^ *((PLANE_MCP|OIKSYS_MCP|ANUNCIOS)_[A-Z0-9_]+=.*)$/\1/p' "$root/mcp/README.md" "$root/mcp/docs/tools.md"
+} > "$dir/examples.env"
+for env in few all examples; do
   docker run --rm --network none -v "$root/mcp/deploy:/deploy:ro" -v "$dir:/env:ro" --entrypoint /docker-compose "$compose" \
     -f /deploy/compose.yaml --env-file "/env/$env.env" config --format json > "$dir/$env.json"
 done

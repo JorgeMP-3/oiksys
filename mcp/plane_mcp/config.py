@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     oiksys_bff_token: str = Field(default='', repr=False)
     oiksys_crm_token_file: str = ''
     _oiksys_crm_token: str = PrivateAttr(default='')
+    # The providers of the CRM service and the rule of each one (crm_providers.py). Empty by default: no CRM tool.
+    oiksys_crm_providers: str = ''
     # Rate limits, high on purpose: fixed windows in ratebucket. To go back, set the variable to 60 (60 and 120 in
     # OAuth) and restart. Audit and permission checks do not depend on them.
     limite_plane_min: int = Field(default=6000, ge=1)        # each person's Plane token, and the cap for each workflow
@@ -158,6 +160,9 @@ class Settings(BaseSettings):
                 raise ValueError('Anuncios URL must be an origin without credentials, query or path')
         if tools and not (self.anuncios_service_url and self.anuncios_service_token_file):
             raise ValueError('ANUNCIOS_TOOLS requires ANUNCIOS_SERVICE_URL and ANUNCIOS_SERVICE_TOKEN_FILE')
+        # An invalid list stops the start: it is never read in part.
+        if self.crm_providers and not (self.oiksys_bff_url and self._oiksys_crm_token):
+            raise ValueError('PLANE_MCP_OIKSYS_CRM_PROVIDERS requires PLANE_MCP_OIKSYS_BFF_URL and PLANE_MCP_OIKSYS_CRM_TOKEN_FILE')
         if self.agents_v2_enabled and not self.oiksys_bff_url:
             raise ValueError('OikSys agents require the internal listener URL (OIKSYS_BFF_URL)')
         if self.eventos_enabled:
@@ -183,6 +188,11 @@ class Settings(BaseSettings):
         return parse_tools(self.anuncios_tools)
 
     @property
+    def crm_providers(self):
+        from plane_mcp.crm_providers import parse
+        return parse(self.oiksys_crm_providers)
+
+    @property
     def oiksys_crm_token(self):
         return self._oiksys_crm_token
 
@@ -196,7 +206,11 @@ def get_settings():
     if 'NEXO_FORMAT_APPROVALS_ENABLED' in os.environ:
         logging.getLogger(__name__).warning('NEXO_FORMAT_APPROVALS_ENABLED is now called OIKSYS_FORMAT_APPROVALS_ENABLED: '
                                             'this version is the last one that reads the old name')
-    return Settings()
+    settings = Settings()
+    if settings.oiksys_crm_token and not settings.crm_providers:
+        logging.getLogger(__name__).warning('The CRM tools are off: PLANE_MCP_OIKSYS_CRM_TOKEN_FILE is set, but '
+                                            'PLANE_MCP_OIKSYS_CRM_PROVIDERS names no provider')
+    return settings
 
 
 def encrypt(value: str) -> str:

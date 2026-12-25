@@ -66,9 +66,9 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
       comprobarCatalogo: async () => {},
       clients: async person => ({clientes: person === ANA ? [allowedClient.id] : []})
     };
-    const tools = {publicadas: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
+    const tools = {published: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
     const toolPermission = async (person, id) => person === ANA && id === allowedTool.id;
-    const adapters = searchAdapters({permisos: permissions, herramientas: tools, permisoHerramienta: toolPermission});
+    const adapters = searchAdapters({permissions, tools, toolPermission});
     const context = id => ({identity:{id, role:'paid', is_guest:false}, session:{tokens:{}}, query:'match'});
     return [await search(adapters, context(ANA)), await search(adapters, context(OWNER))];
   };

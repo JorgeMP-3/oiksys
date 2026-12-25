@@ -68,7 +68,7 @@ there are and what is not obvious from it.
 | `get_analysis_ad_link`, `link_analysis_ad`, `unlink_analysis_ad`, `get_analysis_verdict_settings`, `update_analysis_verdict_settings` | |
 | `list_analysis_comments`, `create_analysis_comment`, `update_analysis_comment`, `delete_analysis_comment` | |
 | `list_analysis_proposals`, `dismiss_analysis_proposal`, `apply_analysis_proposal`, `get_analysis_meta_write_preview` | Applying a proposal only computes a shadow plan. Both computing and retrieving the plan require edit permission. No tool changes Meta |
-| `list_crm_service_sources`, `preview_crm_source_mapping`, `apply_crm_source_mapping`, `preview_crm_capture`, `apply_crm_capture` | They need the CRM's own credential. Keep the same idempotency key when repeating. If moving a source stops its capture, the preview warns and the person has to accept it |
+| `list_crm_service_sources`, `preview_crm_source_mapping`, `apply_crm_source_mapping`, `preview_crm_capture`, `apply_crm_capture` | Offered only when the installation [names its CRM providers](../README.md#crm-providers), which are the values `provider` accepts. They need the CRM's own credential. Keep the same idempotency key when repeating. If moving a source stops its capture, the preview warns and the person has to accept it |
 
 Anuncios serves the ad tools enabled in `ANUNCIOS_TOOLS`. An unknown name prevents startup. Enable
 `apply_analysis_proposal` and `get_analysis_meta_write_preview` together. The CRM service has its own channel.
