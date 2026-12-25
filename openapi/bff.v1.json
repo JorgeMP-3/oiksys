@@ -4024,6 +4024,7 @@
       "post": {
         "operationId": "identidades.administrar",
         "summary": "Administrar vínculos de identidad",
+        "description": "Nadie puede dar de baja ni desvincular a un propietario o a sí mismo. La baja cierra las sesiones y deja sin validez los enlaces de emergencia. La reactivación exige volver a entrar.",
         "x-oiksys-sin-capacidad": "La orden puede modificar IAM y Plane; el campo efecto_externo de oiksys-capacidades.v1 no puede describir ambos efectos ni IAM. La respuesta tampoco tiene schema_version; no se publica una ficha engañosa.",
         "security": [
           {
