@@ -115,7 +115,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   function changes(row) {
     // Whoever may not ask for changes any more can still copy what they had written.
     const text = home.draftOf(row.key), may = row.actions.includes("changes"), submit = (event) => { event.preventDefault(); if (text.trim()) home.act("changes", row.key, { text: text.trim() }); else event.currentTarget.querySelector("textarea").focus(); };
-    return html`<form class="ok-fill" @submit=${submit}>
+    return html`<form class="ok-fill ok-writes-in" @submit=${submit}>
       <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" ?readonly=${!may || home.state().busy.has(row.key)} .value=${text} @input=${(event) => home.draft(row.key, event.target.value)}></textarea></label>
       <p class="ok-fill-note">${may ? t.draftHint : t.draftKept}</p>
       <div class="ok-fill-end">${button({ label: may ? T.cancel : t.discard, click: () => { home.draft(row.key, ""); set({ writing: false }); } })}${may ? button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row) }) : nothing}</div>

@@ -82,6 +82,17 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await own.waitFor({ state: "detached" });
   });
 
+  for (const [where, path] of [["Inicio", "/next/"], ["Piezas", "/next/estudio/"]]) open(`changes are asked for with the field and its buttons in one sight (${where})`, path, ".ok-row", async ({ page }) => {
+    await page.locator(".ok-row-main", { hasText: "Carrusel Brisa Line 239 €" }).first().click();
+    await page.evaluate(() => { const { focus } = HTMLElement.prototype; window.focused = []; HTMLElement.prototype.focus = function (how) { window.focused.push([this.tagName, how?.preventScroll ?? false]); focus.call(this, how); }; });
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
+    const own = page.locator(".ok-writes-in"), [field, send, out] = [await own.locator("textarea").boundingBox(), await own.locator("[type=submit]").boundingBox(), await own.getByRole("button", { name: "Cancelar" }).boundingBox()];
+    // Safari puts the middle of the field in the middle of what is seen: what goes with it has to be near.
+    const middle = field.y + field.height / 2, half = SEEN / 2;
+    for (const [what, box] of Object.entries({ field, send, out })) assert.ok(box.y > middle - half && box.y + box.height < middle + half - ADDRESS, `${what} is seen with the field: ${JSON.stringify(box)}`);
+    assert.deepEqual(await page.evaluate(() => window.focused.filter(([tag]) => tag === "TEXTAREA")), [["TEXTAREA", false]], "with preventScroll Safari leaves it under the keyboard");
+  });
+
   open("on its side, with a hand of height, there is still the field and its button", "/next/?nuevo=1", ".ok-new", async ({ page }) => {
     const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer"), low = 150;
     await title.focus();
