@@ -125,16 +125,27 @@ In the `.env` beside `deploy/compose.yaml`, inside single quotes so that Compose
 
 ```sh
 PLANE_MCP_OIKSYS_CRM_TOKEN_FILE=/run/secrets/plane-mcp/crm-token
-PLANE_MCP_OIKSYS_CRM_PROVIDERS='{"crm-north": {"lead_id_pattern": "[0-9]{8}"}, "crm-south": {"manual_only": true}}'
+PLANE_MCP_OIKSYS_CRM_PROVIDERS='{"crm-north": {"lead_id": {"characters": "digits", "length": 8}}, "crm-south": {"manual_only": true}}'
 ```
 
-The key is the identifier the CRM service knows the provider by, and it is sent as written: lowercase letters, digits,
-`-` and `_`, 64 characters at most. The rule says when `apply_crm_capture` may store the lead identifiers of its sources:
+The key is the identifier the CRM service knows the provider by, and it is sent as written. It starts with a
+lowercase letter or a digit, and goes on with those, `-` and `_`, 64 characters at most. The rule says when `apply_crm_capture` may store the lead identifiers of its sources:
 
 | Rule | A manual capture | Any other capture, or an unknown one |
 |---|---|---|
 | `"manual_only": true` | Accepted | Refused |
-| `"lead_id_pattern": "…"` | Accepted | Accepted if the regular expression matches each lead identifier from start to end. A row without one (`null`) is accepted |
+| `"lead_id": {"characters": "…", "length": …}` | Accepted | Accepted if each lead identifier has exactly that length and only those characters. A row without one (`null`) is accepted |
+
+`length` is a whole number from 1 to 256, and `characters` one of these:
+
+| `characters` | What it allows |
+|---|---|
+| `digits` | `0` to `9` |
+| `hex` | Digits and the letters `a` to `f`, lowercase or uppercase |
+| `letters_and_digits` | Digits and the letters `a` to `z`, lowercase or uppercase, without accents |
+
+Choose the narrowest one that fits. If the identifiers of a provider vary in length or have other characters, use
+`manual_only`.
 
 - List every provider the CRM service has sources of. If a client has a source of one that is not listed, reading that
   client's sources fails, and so does applying a capture.

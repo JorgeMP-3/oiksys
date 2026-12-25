@@ -25,7 +25,7 @@ SOURCE_ID = '66666666-6666-4666-8666-666666666666'
 CHANGE_ID = '77777777-7777-4777-8777-777777777777'
 TOKEN = 'opaque-preview-token'
 # Two invented providers: the leads of one have eight digits, and the other can only be trusted by hand.
-PROVIDERS = {'crm-north': {'lead_id_pattern': '[0-9]{8}'}, 'crm-south': {'manual_only': True}}
+PROVIDERS = {'crm-north': {'lead_id': {'characters': 'digits', 'length': 8}}, 'crm-south': {'manual_only': True}}
 CRM_TOOLS = ('list_crm_service_sources', 'preview_crm_source_mapping', 'apply_crm_source_mapping',
              'preview_crm_capture', 'apply_crm_capture')
 SOURCE = {'provider': 'crm-north', 'external_source_id': 'synthetic', 'source_name': 'Fuente demo', 'timezone_name': 'Europe/Madrid'}
@@ -333,7 +333,7 @@ def test_explicitly_manual_source_can_still_apply(client, crm, provider):
 
 
 @pytest.mark.parametrize('capture', [None, 'crmnav', 'unrecognised'])
-def test_unless_manual_an_identifier_that_breaks_the_pattern_is_refused_before_apply(client, crm, capture):
+def test_unless_manual_an_identifier_that_breaks_the_shape_is_refused_before_apply(client, crm, capture):
     crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'capture': capture, 'revision': 1}]
     apply = {'confirm_token': TOKEN, 'idempotency_key': KEY}
     good = CAPTURE['rows'][0]
@@ -446,7 +446,8 @@ def test_without_providers_the_tools_are_not_offered_and_nothing_is_sent(client,
 def test_three_providers_send_the_same_bytes_as_when_they_were_fixed_in_the_code(client, crm, providers):
     # The rules the code had: one provider with 24 hexadecimal digits and two that only count by hand. The bodies below
     # were recorded from that version, changing only the name of the provider.
-    providers({'crm-a': {'lead_id_pattern': '[0-9a-fA-F]{24}'}, 'crm-b': {'manual_only': True}, 'crm-c': {'manual_only': True}})
+    providers({'crm-a': {'lead_id': {'characters': 'hex', 'length': 24}}, 'crm-b': {'manual_only': True},
+               'crm-c': {'manual_only': True}})
     source = catalogue(client, crm['token'])['apply_crm_source_mapping']['inputSchema']['$defs']['Source']
     assert source['properties']['provider'] == {'enum': ['crm-a', 'crm-b', 'crm-c'], 'title': 'Provider', 'type': 'string'}
     assert list(source['properties']) == ['provider', 'external_source_id', 'source_name', 'timezone_name']
@@ -523,14 +524,35 @@ def test_the_connector_starts_with_the_providers_of_its_environment(monkeypatch,
     ('crm-north', 'not valid JSON'), ('["crm-north"]', 'JSON object'), ('{"CRM North": {"manual_only": true}}', 'identifier'),
     ('{"": {"manual_only": true}}', 'identifier'), ('{"crm-north": {}}', 'exactly one rule'), ('{"crm-north": null}', 'exactly one rule'),
     ('{"crm-north": {"manual_only": false}}', 'exactly one rule'), ('{"crm-north": {"manual_only": 1}}', 'exactly one rule'),
-    ('{"crm-north": {"lead_id_pattern": ""}}', 'exactly one rule'), ('{"crm-north": {"pattern": "[0-9]"}}', 'exactly one rule'),
-    ('{"crm-north": {"manual_only": true, "lead_id_pattern": "[0-9]"}}', 'exactly one rule'),
-    ('{"crm-north": {"lead_id_pattern": "[0-9"}}', 'regular expression'),
-    ('{"crm-north": {"manual_only": true}, "crm-north": {"lead_id_pattern": ".*"}}', 'repeats a key'),
+    ('{"crm-north": {"manual_only": true, "lead_id": {"characters": "digits", "length": 8}}}', 'exactly one rule'),
+    # A regular expression would start and trust anything, so there is no way to write one.
+    ('{"crm-north": {"lead_id_pattern": ".*"}}', 'exactly one rule'), ('{"crm-north": {"lead_id_pattern": ".+"}}', 'exactly one rule'),
+    ('{"crm-north": {"lead_id": ".*"}}', 'exactly one rule'), ('{"crm-north": {"lead_id": {}}}', 'needs "characters"'),
+    *((f'{{"crm-north": {{"lead_id": {shape}}}}}', 'needs "characters"') for shape in (
+        '{"characters": ".*", "length": 8}', '{"characters": ".+", "length": 8}', '{"characters": "any", "length": 8}',
+        '{"characters": "", "length": 8}', '{"characters": null, "length": 8}', '{"characters": ["digits"], "length": 8}',
+        '{"characters": "digits"}', '{"length": 8}', '{"characters": "digits", "length": 8, "or": "more"}',
+        '{"characters": "digits", "length": 0}', '{"characters": "digits", "length": -1}', '{"characters": "digits", "length": 257}',
+        '{"characters": "digits", "length": true}', '{"characters": "digits", "length": 8.0}', '{"characters": "digits", "length": "8"}',
+        '{"characters": "digits", "length": "1,"}', '{"characters": "digits", "length": null}', '{"characters": "digits", "length": [1, 256]}')),
+    ('{"crm-north": {"manual_only": true}, "crm-north": {"lead_id": {"characters": "hex", "length": 24}}}', 'repeats a key'),
 ])
 def test_a_list_that_cannot_be_read_stops_the_start(monkeypatch, tmp_path, settings_again, value, message):
     with pytest.raises(ValueError, match=message):
         start(monkeypatch, tmp_path, value)
+
+
+def test_every_shape_that_starts_refuses_another_length_and_other_characters():
+    from plane_mcp.crm_providers import CHARACTERS, MAX_LENGTH, parse, trusted
+    examples = {'digits': ('0123456789', 'a'), 'hex': ('0123456789abcdefABCDEF', 'g'), 'letters_and_digits': ('09azAZ', '-')}
+    assert set(examples) == set(CHARACTERS)
+    for characters, (allowed, other) in examples.items():
+        for length in range(1, MAX_LENGTH + 1):
+            rule = parse(json.dumps({'crm-north': {'lead_id': {'characters': characters, 'length': length}}}))['crm-north']
+            good = (allowed * length)[:length]
+            assert trusted(rule, 'crmnav', [good, None])
+            for bad in ('', good[1:], good + good[0], good[1:] + other, other + good[1:], good[1:] + '\n', good + '\n', good[1:] + '٣'):
+                assert not trusted(rule, 'crmnav', [good, bad]) and trusted(rule, 'manual', [bad])
 
 
 def test_providers_without_the_crm_service_stop_the_start(monkeypatch, tmp_path, settings_again):

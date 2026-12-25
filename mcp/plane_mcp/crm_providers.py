@@ -2,15 +2,18 @@
 
 PLANE_MCP_OIKSYS_CRM_PROVIDERS is a JSON object: the identifier the CRM service gives to each provider, and one rule.
 
-    {"crm-one": {"manual_only": true}, "crm-two": {"lead_id_pattern": "[0-9]{8}"}}
+    {"crm-one": {"manual_only": true}, "crm-two": {"lead_id": {"characters": "digits", "length": 8}}}
 
-`manual_only`: only a manual capture can be trusted. `lead_id_pattern`: in a capture that is not manual, every lead
-identifier has to match the whole regular expression. A provider without a rule stops the start: nothing is assumed.
+`manual_only`: only a manual capture can be trusted. `lead_id`: in a capture that is not manual, every lead identifier
+has exactly that length and only those characters. The shape is declared, not written as a regular expression, so that
+no value that starts can let any identifier through. A provider without a rule stops the start: nothing is assumed.
 """
 import json
 import re
 
 NAME = 'PLANE_MCP_OIKSYS_CRM_PROVIDERS'
+CHARACTERS = {'digits': '[0-9]', 'hex': '[0-9a-fA-F]', 'letters_and_digits': '[0-9a-zA-Z]'}
+MAX_LENGTH = 256  # the longest lead identifier the tools accept
 
 
 def _unique(pairs):
@@ -21,7 +24,7 @@ def _unique(pairs):
 
 
 def parse(raw):
-    """The rule of each provider, in the order given: a compiled pattern, or None if only manual captures count."""
+    """The rule of each provider, in the order given: the compiled shape, or None if only manual captures count."""
     if not raw.strip():
         return {}
     try:
@@ -39,13 +42,15 @@ def parse(raw):
         if rule.get('manual_only') is True:
             rules[provider] = None
             continue
-        pattern = rule.get('lead_id_pattern')
-        if not isinstance(pattern, str) or not pattern:
-            raise ValueError(f'{NAME}: {provider} needs exactly one rule, "manual_only": true or "lead_id_pattern"')
-        try:
-            rules[provider] = re.compile(pattern)
-        except (re.error, OverflowError, RecursionError):
-            raise ValueError(f'{NAME}: the lead_id_pattern of {provider} is not a valid regular expression') from None
+        shape = rule.get('lead_id')
+        if not isinstance(shape, dict):
+            raise ValueError(f'{NAME}: {provider} needs exactly one rule, "manual_only": true or "lead_id"')
+        characters, length = shape.get('characters'), shape.get('length')
+        if (set(shape) != {'characters', 'length'} or not isinstance(characters, str) or characters not in CHARACTERS
+                or type(length) is not int or not 1 <= length <= MAX_LENGTH):
+            raise ValueError(f'{NAME}: the lead_id of {provider} needs "characters", one of {", ".join(CHARACTERS)}, '
+                             f'and "length", a whole number from 1 to {MAX_LENGTH}')
+        rules[provider] = re.compile(f'{CHARACTERS[characters]}{{{length}}}')
     return rules
 
 
