@@ -8,6 +8,7 @@
 | Which changes come next, in what order and why | [Next steps](next-steps.md) |
 | How good work applications are made, and what serves OikSys | [Interface research](interface-research.md), before the design |
 | How to add an application | [One file per module](one-file-per-module.md) |
+| Which screens OikSys will have, what each button needs and how they are built | [The plan of the interface](interface-plan.md), not built |
 | Which check protects each operation | [Capability authorization](capability-authorization.md), an audit made in the previous repository |
 
 Each piece keeps its own guide: [the connector](../mcp/README.md), [the kit](../devkit/README.md) (in Spanish, for the people who build tools), [the example tool](../ejemplo/README.md) and [the example company](../deploy/example/README.md).
