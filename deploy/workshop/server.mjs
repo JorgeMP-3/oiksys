@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { renderWork, workRoutes } from "../work-routes.mjs";
+import { answerHelp, helpDesk } from "../example/help-data.mjs";
+import { menuDesk } from "../example/profile-data.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
 import { ClientRegistry } from "../../src/clientes.mjs";
@@ -66,12 +68,13 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   attachToolFixtures(t, dir, db);
   await publishTool(dir);
   const clients = await directory(db);
+  const menus = menuDesk((session) => server.pageFor(session));
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     buscador: true, herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
-  }, { db, renderFrame: renderWork("workshop", MATRIX), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
+  }, { db, renderFrame: renderWork("workshop", MATRIX, menus.configure), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -84,12 +87,19 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   });
   await workshopAdmin(server);
   const admin = adminRoutes({ transport, base });
+  const problems = helpDesk("workshop", { lucia: people.dueno, mateo: people.empleado });
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
   const work = workRoutes({ company: "workshop", server, base, transport, clients, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
     if (await work(req, res, url) || await admin(req, res, url)) return;
+    const who = () => fetch(base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }).then((response) => (response.ok ? response.json() : null));
+    // The menu each person puts in order: OikSys keeps it only with Plane (profile-data.mjs).
+    if (url.pathname.startsWith("/api/views/v1") && await menus.answer(req, res, url, await who())) return;
+    // The problems people tell: nothing of OikSys does it yet without Incidencias (help-data.mjs).
+    if (url.pathname.startsWith("/api/issues/"))
+      return answerHelp(problems, req, res, url, await who());
     const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);
