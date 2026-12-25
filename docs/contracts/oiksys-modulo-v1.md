@@ -153,7 +153,9 @@ and `dueno` as above, and:
 - An address of the application is `/api/<path>/` and one or more segments of
   `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most.
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
-  They are reserved: the portal reads none of them yet. `cliente` needs `por_cliente`.
+  The proposal uses `inicio` and `cliente` for a page with a per-client `leer` grant, as described in
+  [work rows and blocks](oiksys-work-v1.md#installed-applications). `cliente` needs `por_cliente`.
+  `busqueda` remains reserved.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
 - If two applications want the same name or path, the first valid one of `roles.json` keeps it.

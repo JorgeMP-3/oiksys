@@ -92,6 +92,17 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     const { label, href } = index.get(id);
     blocks.push({ id, label, href, simulated: false });
   }
+  // Only a live read grant enables a contribution. The module checks the specific client on each read.
+  for (const item of applications) {
+    const app = INSTALLED.get(item.id);
+    if (!app || !readable.has(item.id)) continue;
+    const { inicio, cliente } = app.manifest.interfaz, id = "app:" + item.id;
+    if (home && inicio) {
+      item.home = inicio;
+      sources.push(id);
+    }
+    if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente, simulated: false });
+  }
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "", roleId: role?.id ?? null }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,

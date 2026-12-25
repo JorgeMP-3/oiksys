@@ -10,7 +10,7 @@ startFrame();
 const may = (what) => (data.can ?? []).includes(what), blocks = (data.blocks ?? []).flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
-const reads = clientReads({ read, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
+const reads = clientReads({ read, blocks, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, drafts, beside: { figures: has("ads"), todos: has("todos"), later: has("todos") && may("later") } });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });

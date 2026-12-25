@@ -30,11 +30,11 @@ export function workPage(company, page) {
 
 // Over the page already written goes the strip of the proposal. It offers every role but the guest's, whose page has no
 // strip to come back from.
-export const renderWork = (company, matrix, configure = page => page) => (html, page) => {
-  const own = configure(workPage(company, page));
-  return withChoices(writeFrame(html, own), { current: own.person.role,
+export const presentWork = (company, matrix, html, own) =>
+  withChoices(writeFrame(html, own), { current: own.person.role,
     roles: [...matrix.roles.filter(role => role.id !== "client"), ...(company === "agency" ? [{ id: "sin", label: "" }] : [])] });
-};
+export const renderWork = (company, matrix, configure = page => page) => (html, page) =>
+  presentWork(company, matrix, html, configure(workPage(company, page)));
 
 const isWork = path => /^\/api\/(work\/v1\/|sections\/(?:plan|paid|studio(?:\/format-approvals)?|notifications)$|reception\/v1\/summary$|agentes\/v2\/notices(?:\/[^/]+\/read)?$)/.test(path)
   || path.startsWith("/pieces/") || path === "/demo/restart";
@@ -51,8 +51,8 @@ async function restoreClients(server, original, owner) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, projects, configure = page => page, mode = () => null }) {
-  const demo = workDemo({ company, clients, ids });
+export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
+  const demo = workDemo({ company, clients, ids, fixtures });
   const people = Object.values(ids);
   // Both the picker and a later write use the same directory as the recipient's own page.
   async function recipientScope(id) {
@@ -105,7 +105,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     const page = configure(workPage(company, await server.pageFor(session))), { data } = page;
     const { clients: visible } = await myClients(server.permisosStore, session.user, session.plane_connected);
     const entries = new Set(data.catalogue.flatMap(group => group.items.map(item => item.id)));
-    if (extra?.handles(path)) return extra.answer({ path, url, req, json, error, visible, entries, user: session.user });
+    if (extra?.handles(path)) return extra.answer({ path, url, req, res, json, error, visible, entries, page, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
     const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results"),

@@ -1,0 +1,33 @@
+# Veterinaria Tres Sauces
+
+A fictional, local installation for the interface proposal. From the repository root with the pinned
+dependencies installed, run `OIKSYS_INSTALLATION_DIR=deploy/clinic node deploy/clinic/server.mjs`.
+The server builds the portal into a temporary directory. Open <http://localhost:4395/>.
+Keep it local. Anybody who can reach the demo can become its owner. Everything is discarded on exit.
+
+| URL | Account | Directory and visits | Clinical notes | Incoming messages |
+|---|---|---|---|---|
+| [/next/?rol=admin](http://localhost:4395/next/?rol=admin) | Inés, management | All eight, administration | Yes | Yes |
+| [/next/?rol=vet](http://localhost:4395/next/?rol=vet) | Lara, vet | Five | Yes | No |
+| [/__entrar?quien=hugo](http://localhost:4395/__entrar?quien=hugo) | Hugo, vet | Four, by personal grant | Yes | No |
+| [/next/?rol=assistant](http://localhost:4395/next/?rol=assistant) | Alba, assistant | Three | No | No |
+| [/next/?rol=reception](http://localhost:4395/next/?rol=reception) | Elia, reception | All eight | No | Yes |
+
+Try the unclassified message in Inicio, the last and next visit on a patient's page, and the
+day and week at `/citas/`. Use the proposal strip to switch roles or restore the original work.
+Sign out for the entry screen and logo.
+
+- `site.json`, `public/brand/` and `theme.css` supply the identity and
+  [vocabulary](../../docs/contracts/installation-vocabulary.md).
+- `roles.json` sets the staff roles, order of menu entries and application eligibility.
+- [One manifest](modules/appointments/oiksys-modulo.json) connects the schedule, its entry,
+  home rows and patient summaries. Remove the manifest and restart to take them out.
+- `server.mjs` runs the real portal and seeds its directory and grants. `day.mjs` holds the fixtures.
+  `news.json` and `capabilities.json` are empty catalogues.
+- `appointments.mjs`, `book.mjs`, `appointments.es.mjs` and `public/consultation.*` implement
+  the read-only example application. It runs in the demo process, checks live permissions and
+  uses the frame's document renderer. A separately deployed application would run behind the
+  [identity proxy](../../docs/one-file-per-module.md).
+
+Run `node --test --test-global-setup=test-support/tmp.mjs tests/work-clinic.test.mjs tests/installation-vocabulary.test.mjs`
+and `OIKSYS_INSTALLATION_DIR=deploy/clinic node --test tests/frame-tokens.test.mjs` in the test container.

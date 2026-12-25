@@ -144,17 +144,18 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   }
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one) {
-    const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:");
+    const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:"), app = id.startsWith("app:");
     // A 401 that arrives here is of that module alone: `read` (work-frame.js) has seen that the session is open.
     const kind = answer?.kind === "ended" ? "down" : answer?.kind ?? "loading";
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
-    if (["omit", "link"].includes(kind) || (one.directoryOnly && id !== "todos") || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
+    if (["omit", "link"].includes(kind) || (one.directoryOnly && id !== "todos" && !app) || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
-    const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
+    const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient)}`
       : kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
+      : app ? html`<dl class="ok-about">${answer.items.map(item => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : id === "todos" ? todos(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>

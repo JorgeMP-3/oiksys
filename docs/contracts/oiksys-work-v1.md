@@ -1,6 +1,6 @@
 # What the application receives: `oiksys-work.v1`
 
-> **State: proposed.** It is what the pages of the [proposal](../interface-plan.md#5-the-proposal) read and write. The two
+> **State: proposed.** It is what the pages of the [proposal](../interface-plan.md#5-the-proposal) read and write. The three
 > example companies answer it. A real installation answers what already exists, and nothing else is offered to anybody.
 
 The pages of the application (the frame, Inicio, Clientes and Todo) decide nothing about permissions. The server says who
@@ -28,7 +28,7 @@ writeFrame(html, { person, menu, foot, search, data })
 
 | Field | What it is |
 |---|---|
-| `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
+| `person` | `{ name, role, roleId }`: the visible name, the label of the role or `""`, and its ID or `null` |
 | `menu` | The entries of this person **in their order**, already filtered. The page shows the first six, and the first four on the phone. The rest is in Todo |
 | `foot` | `all` (Todo), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
 | `search` | Whether the installation has the search box |
@@ -44,7 +44,7 @@ the order is applied: the active view of the person if the session offers views,
 `roles.json`. An order never adds an entry. Without a role, the order is that of the installation's file. A guest, or an
 account nobody has classified, does not get this page.
 
-An installed role may specify `menu` as a list of distinct section IDs, `clients` and `tool:<name>`. It includes
+An installed role may specify `menu` as a list of distinct section IDs, configured application IDs, `clients` and `tool:<name>`. It includes
 `home` and excludes future sections and the fixed foot. A bad name or unknown section stops startup. A valid tool
 name is resolved when the person opens the page, because publishing and retiring tools do not require a rebuild.
 Personal views refer to tools by stable ID. A reused tool name cannot revive a previous tool's place in a saved view.
@@ -85,6 +85,26 @@ The optional reads (tools, active view) have a time limit of 1 second between th
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
+
+### Installed applications
+
+A [manifest](oiksys-modulo-v1.md#installation-applications) with a page and a current per-client
+`leer` grant can contribute two optional reads. Each is independent. A missing grant, failed discovery
+or a missing endpoint leaves it out. Use the same portal origin and check each action and client again
+inside the application. No HTML or arbitrary link is accepted from a row.
+
+- `interfaz.inicio` becomes `home` on the application entry in the catalogue. When Inicio is available,
+  `sources` includes `app:<nombre>`. A GET to that address returns
+  `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
+  Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
+  `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
+- `interfaz.cliente` becomes `endpoint` on a block with ID `app:<nombre>`. A GET with `?client=<cl_…>`
+  returns `{schema_version: "oiksys-work.v1", client_id, items: [{label, text}]}`. Both fields are plain
+  strings. A mismatched client is an error. Empty items, 403 or 404 omit the block. The link opens
+  `ruta` with the same query. A directory-only entry may also have an independent grant from the
+  installation's module. The directory itself grants no access to the block.
+
+The [clinic](../../deploy/clinic/README.md) exercises both reads. Menu order never grants access.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -191,9 +211,9 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
 changed it, so the page says «Alguien».
 
-## 5. What the two example companies answer
+## 5. What the example companies answer
 
-`deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of both companies, the actions
+`deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of the examples, the actions
 above with their errors, and `restart()`, that leaves everything as at the beginning. An example server only has to call it before its own routes.
 
 | | Agency | Workshop |
@@ -202,6 +222,10 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 | `can` | By role: `approve` for who approves, `clients` for who administers, `later` for all | `todos`, `later`; `clients` for the manager |
 | `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
+
+The clinic supplies the same demo adapter with its own staff, to-dos and messages in `deploy/clinic/day.mjs`.
+Only management and reception see messages. All four roles get to-dos and the installed application's
+contributions within their individual scopes. The directory grants, clinical notes and visit grants are independent.
 
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
 - **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.

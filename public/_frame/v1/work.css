@@ -12,7 +12,7 @@
   --ok-figure-font: var(--ok-font);
   background: var(--ok-bg); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; word-spacing: 0.04em;
 }
-[data-ok-mode="dark"] .ok-work { --ok-soft: #23262e; }
+[data-ok-theme="oiksys"][data-ok-mode="dark"] .ok-work { --ok-soft: #23262e; }
 .ok-work :where(h1, h2, h3, p, ul, dl, dd, figure, blockquote, fieldset) { margin: 0; padding: 0; border: 0; }
 .ok-work :where(ul) { list-style: none; }
 .ok-work .ok-ic { width: 1.125rem; height: 1.125rem; stroke-width: 1.6; }
@@ -332,7 +332,7 @@
 .ok-block-wait i + i { height: 0.75rem; width: 36%; }
 @container ok-client (min-width: 44rem) {
   .ok-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ok-block-of:is([data-block="ads"], [data-block="attention"], [data-block="crm"], [data-block="todos"], [data-block^="tool:"]) { grid-column: 1 / -1; }
+  .ok-block-of:is([data-block="ads"], [data-block="attention"], [data-block="crm"], [data-block="todos"], [data-block^="tool:"], [data-block^="app:"]) { grid-column: 1 / -1; }
   .ok-figures { max-width: 40rem; }
 }
 /* The open client is what is being looked at: beside it, the list is only the names. */

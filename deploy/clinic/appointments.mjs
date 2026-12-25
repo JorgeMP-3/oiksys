@@ -1,0 +1,110 @@
+// The example's upstream. Nothing here is loaded by the portal's manifest reader.
+import { readFile } from "node:fs/promises";
+import { brandLockup } from "../../src/render-frame.mjs";
+import { workDocument } from "../../src/render-layout.mjs";
+import { esc } from "../../src/render.mjs";
+import { SITE } from "../../src/installation.mjs";
+import { MATRIX } from "../../src/installation-roles.mjs";
+import { CSP } from "../../src/serve.mjs";
+import { presentWork } from "../work-routes.mjs";
+import { addDays, book } from "./book.mjs";
+import t from "./appointments.es.mjs";
+
+const dateLabel = (day, options) => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "Europe/Madrid", ...options });
+const full = day => dateLabel(day, { weekday: "long", day: "numeric", month: "long" });
+const short = day => dateLabel(day, { day: "numeric", month: "short" });
+const validDay = date => /^20\d\d-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && addDays(date, 0) === date;
+const summary = item => item ? `${short(item.date)} · ${item.time} · ${item.reason}` : t.absent;
+const work = items => ({ schema_version: "oiksys-work.v1", items });
+
+function home({ today, items }) {
+  return work(items.filter(item => item.date === today).map(item => ({
+    id: item.id, title: t.arrival(item.name, item.time, item.preparation), due: today, client: item.client,
+    context: `${item.reason} · ${item.vet}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
+  })));
+}
+
+function record({ items, local }, id) {
+  const visits = items.filter(item => item.client.id === id);
+  if (!visits.length) return { ...work([]), client_id: id };
+  const last = visits.findLast(item => item.date + " " + item.time < local);
+  const next = visits.find(item => item.date + " " + item.time >= local);
+  return { ...work([
+    { label: t.patient, text: visits[0].species + " · " + visits[0].age },
+    { label: t.last, text: summary(last) },
+    { label: t.nextVisit, text: summary(next) },
+  ]), client_id: id };
+}
+
+function visit(item, selected) {
+  const { client, id, date, time, reason, vet, preparation, species, age, note } = item;
+  return `<li class="visit"${selected === id ? ' aria-current="true"' : ""}>
+    <time datetime="${date}T${time}">${time}</time>
+    <div><a class="ok-link" href="/next/clientes/?cliente=${encodeURIComponent(client.id)}">${esc(client.name)}</a>
+      <small>${esc(species)} · ${esc(age)}</small></div>
+    <div><b>${esc(reason)}</b>${preparation ? `<span class="ok-badge">${esc(preparation)}</span>` : ""}<small>${esc(vet)}</small></div>
+    ${note ? `<p><span>${t.note}</span> ${esc(note)}</p>` : ""}
+  </li>`;
+}
+
+function document(app, lockup, schedule, query, patient) {
+  const { today, items } = schedule, selected = items.find(item => item.id === query.get("item"));
+  const visits = patient ? items.filter(item => item.client.id === patient.id) : items;
+  const next = visits.find(item => item.date >= today);
+  const date = selected?.date ?? (validDay(query.get("fecha")) ? query.get("fecha") : patient && next ? next.date : today);
+  const weekly = query.get("vista") === "semana", step = weekly ? 7 : 1;
+  const monday = addDays(date, -((new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7));
+  const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  const on = day => visits.filter(item => item.date === day);
+  const link = (day, all = weekly) => "?" + new URLSearchParams({ fecha: day, ...(all && { vista: "semana" }), ...(patient && { client: patient.id }) });
+  const button = (offset, label) => `<a class="ok-btn is-sm" href="${esc(link(offset ? addDays(date, offset) : today))}">${label}</a>`;
+  const days = weekly ? week : [date];
+  const heading = weekly ? `${short(monday)} – ${short(week.at(-1))}` : full(date);
+  const main = `<div class="consultation">
+    ${patient ? `<p class="patient-filter"><b>${esc(patient.name)}</b> <a class="ok-link" href="${app.manifest.ruta}">${t.all}</a></p>` : ""}
+    <div class="date-bar">
+      <h2 class="ok-h2">${heading}</h2>
+      <nav aria-label="${t.dates}">${button(-step, t.previous)}${button(0, t.today)}${button(step, t.next)}</nav>
+    </div>
+    <nav class="date-strip" aria-label="${t.week}">${week.map(day => `<a href="${esc(link(day, false))}" aria-label="${full(day)}, ${t.count(on(day).length)}"${day === date && !weekly ? ' aria-current="date"' : ""}>
+      <span>${dateLabel(day, { weekday: "short" })}</span><b>${Number(day.slice(-2))}</b><small>${on(day).length || "·"}</small></a>`).join("")}</nav>
+    ${days.map(day => {
+      const rows = on(day);
+      return `<section class="schedule"><h3 class="ok-group">${day === today ? t.today : full(day)} <span>${t.count(rows.length)}</span></h3>
+        ${rows.length ? `<ol>${rows.map(item => visit(item, selected?.id)).join("")}</ol>` : `<p class="ok-quiet">${t.none}</p>`}</section>`;
+    }).join("")}
+  </div>`;
+  return workDocument({ site: SITE, lockup, current: app.id, title: app.label, main,
+    views: [{ id: "day", label: t.day, href: link(date, false) }, { id: "week", label: t.week, href: link(date, true) }],
+    script: "/consultation.js", styles: ["/consultation.css"] });
+}
+
+export async function appointments(app, permissions, clients) {
+  const mark = file => readFile(new URL("../../public/_frame/v1/brand/" + file, import.meta.url), "utf8");
+  const lockup = brandLockup({ site: SITE, mark: await mark("oiksys-mark-small.svg"), wordmark: await mark("oiksys-wordmark.svg") });
+  const { ruta, interfaz } = app.manifest;
+  const paths = [ruta, interfaz.inicio, interfaz.cliente, app.protected];
+  return {
+    handles: path => paths.includes(path),
+    async answer({ path, url, req, res, json, error, visible, entries, page, user }) {
+      if (req.method !== "GET") return error(405, "method_not_allowed");
+      if (!entries.has(app.id)) return error(403, "forbidden");
+      // The registry supplies the current names. The application's own grants decide which visits and notes are disclosed.
+      const [scope, notes] = await permissions.snapshot(async tx => [
+        await permissions.clients(user.id, app.id, "leer", tx),
+        await permissions.clients(user.id, app.id, "historia", tx),
+      ]);
+      if (!scope.todos && !scope.clientes.length) return error(403, "forbidden");
+      const patients = visible.filter(person => scope.clientes.includes(person.id));
+      const id = url.searchParams.get("client"), patient = patients.find(person => person.id === id);
+      if ((id !== null || path === interfaz.cliente) && !patient) return error(404, "not_found");
+      const schedule = book(clients, patients, new Set(notes.clientes));
+      if (path === interfaz.inicio) return json(200, home(schedule));
+      if (path === interfaz.cliente) return json(200, record(schedule, id));
+      if (path === app.protected) return json(200, schedule);
+      const html = document(app, lockup, schedule, url.searchParams, patient);
+      return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store",
+        "content-security-policy": CSP }).end(presentWork("clinic", MATRIX, html, page));
+    },
+  };
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "administrators": ["admin"],
+  "areas": [],
+  "departments": ["consultation", "reception"],
+  "departmentLabels": { "consultation": "Consulta", "reception": "Recepción" },
+  "applications": { "appointments": { "roles": ["admin", "vet", "assistant", "reception"] } },
+  "sections": [
+    { "id": "home", "label": "Inicio", "icon": "home", "group": "general", "status": "ready" },
+    { "id": "administration", "label": "Administración", "icon": "administration", "group": "departments", "status": "module", "href": "/equipo/" }
+  ],
+  "roles": [
+    { "id": "admin", "label": "Dirección", "menu": ["home", "clients", "appointments"], "access": { "home": "full", "administration": "full" } },
+    { "id": "vet", "label": "Veterinaria", "menu": ["home", "appointments", "clients"], "access": { "home": "full", "administration": "none" } },
+    { "id": "assistant", "label": "Auxiliar", "menu": ["home", "clients", "appointments"], "access": { "home": "full", "administration": "none" } },
+    { "id": "reception", "label": "Recepción", "menu": ["appointments", "home", "clients"], "access": { "home": "full", "administration": "none" } },
+    { "id": "client", "label": "Invitado", "access": { "home": "none", "administration": "none" } }
+  ]
+}

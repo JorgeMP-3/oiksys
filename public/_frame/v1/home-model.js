@@ -138,6 +138,16 @@ export function todoRows(value) {
   });
 }
 
+/** A manifest's interfaz.inicio. These rows open in their own application. No HTML, arbitrary URLs or writes. */
+export function applicationRows(value, app) {
+  const source = "app:" + app.id;
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
+  return value.items.filter(item => text(item?.id) && text(item.title)).map(item =>
+    row(source, item.id, "decision", { title: text(item.title), label: app.label, body: text(item.text),
+      client: clientOf(item.client), context: text(item.context), due: day(item.due),
+      href: app.href + "?item=" + encodeURIComponent(item.id), actions: ["open"] }));
+}
+
 /** What this person put off (GET /api/work/v1/later): the key of each row and the day it comes back. */
 export function laterOf(value) {
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("later");
