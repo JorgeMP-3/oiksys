@@ -68,7 +68,7 @@ ssh -L 4393:127.0.0.1:4393 <user>@<computer>
 
 ## Test it
 
-The [installation rehearsal](docs/install.md#rehearse-without-public-dns-or-outgoing-mail) runs separately on an empty Docker host. It binds ports 80 and 443, starts Authentik and checks TLS, invitations, second factors, permissions and removal in Chromium.
+Run `python3 deploy/server/test/site.py` for the installer checks after installing the Node.js dependencies. The [full installation rehearsal](docs/install.md#rehearse-without-public-dns-or-outgoing-mail) runs separately on a disposable Docker host. It binds ports 80 and 443 and starts Authentik. Only on that fresh lab, run `sudo node deploy/server/test/accounts.mjs --recovery` to exercise sign-in, permissions, account recovery and release changes in Chromium. It stops services and moves the installation during restore.
 
 One command runs every test of the three pieces:
 

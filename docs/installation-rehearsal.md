@@ -10,6 +10,8 @@ Immediately after the second clean install, the seven services including the lab
 
 For the second clean install, `docker system df` reported **3.82 GB** of Docker images and **1.19 GB** of build cache. These totals include layers from previous builds. Allow additional room for the Git checkout, previous releases, new data, overnight copies and the next image build.
 
+After the operator review we tested `e7454f7` on an empty installation directory with cached images. It took **5 minutes 33 seconds**. The seven services used **1,169 MiB** and state occupied **134 MiB**. Docker reported **4.05 GB** of images and **1.44 GB** of shared build cache on that host. All 25 public checks passed.
+
 ## Without a session
 
 The [boundary check](../deploy/server/test/boundary.py) verified the TLS chain and host names with Caddy's public lab CA certificate, the published Docker ports, private permissions on secret files and the notices inside the portal image. It also tried arbitrary identity headers on requests without a session.
@@ -36,18 +38,24 @@ The regular installer's HTTPS check refused Caddy's untrusted local certificate.
 
 ## Three browser sessions
 
-The [Chromium test](../deploy/server/test/accounts.mjs) used three separate browser contexts. Each person received a unique invitation, chose a randomly generated password, enrolled a time-based one-time password (TOTP) and used a fresh code to sign in. Screenshots exclude mail, passwords and enrolment. The test checked the matching text and HTML links in Mailpit, the absence of remote media in mail and the saved invitation role and expiry before activation.
+The [Chromium test](../deploy/server/test/accounts.mjs) began with three separate browser contexts. Each person received a unique invitation, chose a randomly generated password, enrolled a time-based one-time password (TOTP) and used a fresh code to sign in. Screenshots exclude mail, passwords and enrolment. The test checked the matching text and HTML links in Mailpit, the absence of remote media in mail and the saved invitation role and expiry before activation.
 
 | What the person saw | What the test checked |
 |---|---|
 | [Account sign-in](images/install/login.png) | The empty Authentik form shows the company name and logo. The button uses Archivo, square corners and the portal's blue. Both fonts were served from the accounts host. |
-| [Owner in Administración](images/install/owner.png) | The first invitation created the owner's access. From the portal menu the owner opened the local panel, sent both invitations and classified Luz as a guest. |
+| [Owner in Administración](images/install/owner.png) | The first invitation created the owner's access. From the portal menu the owner opened the local panel and invited Sol as **Equipo** and Luz as **Invitado**. The test read each saved membership before enrolment. |
 | [Sol, team member](images/install/employee.png) | Sol saw the team's home page and no administration entry. The panel and the roles and invitation APIs returned 403. |
 | [Luz, guest](images/install/guest.png) | Luz saw her guest page and the same three routes returned 403. |
 | [Source from Sol's profile](images/install/source.png) | Both Sol and Luz downloaded the archive through the link. Its SHA-256 matched the source used to build the running release. |
 | [Sol after removal](images/install/removed.png) | The owner confirmed the removal. Sol's next session check returned 401. Trying to sign in again using her existing Authentik session did not restore access. Luz retained her session. |
 
-The integrated directory used for this run supports reclassifying a test member. A separate [direct guest invitation](images/install/owner-guest.png) was exercised with `--direct-guest` in a temporary build joining `099dedf` and `3050a41`. The owner selected **Invitado** in the invitation form. The test verified that Luz was already a guest before enrolment and needed no change of membership. Both restricted users were denied administration. Sol's removal preserved Luz's session.
+The [operator review](https://github.com/JorgeMP-3/oiksys/pull/10#issuecomment-8069692955) found that a short password stalled enrolment. We reproduced the stall and silent re-entry after **Salir** on `4a8680a`. On the corrected flow the owner entered eight characters, saw the Spanish minimum-length explanation and finished on the same form without reloading.
+
+## Account recovery and sign-out
+
+The operator command refused to recover Sol's disabled account. It sent replacement links to the owner's and Luz's registered inboxes. Each previous portal session stopped working. The other person stayed signed in. Both people set a new password and TOTP device and retained their roles. The identity audit recorded both requests and both successful sends.
+
+The last step of the `e7454f7` drill exposed a timing issue. The profile could display **Salir** before it knew the session. Delaying the session response reproduced a lost first click. We updated to `c1d50f1`, which keeps the button disabled until the handler is ready, and repeated account recovery and sign-out in Chromium. With the profile response deliberately delayed, the first available click sent the logout request and the session check returned 401. For both the owner and the guest, **Entrar** in that same browser required credentials. The [form after sign-out](images/install/signed-out.png) matched the empty sign-in form byte for byte.
 
 ## Recovery
 
@@ -57,7 +65,7 @@ For an independent check, the original host was stopped and its **45,921,021-byt
 
 An earlier transfer in the opposite direction restored a 32,871,977-byte archive in 99 seconds. A separate pre-enrolment snapshot let us replay sign-in on that replacement server without copying passwords, factor seeds or browser cookies between browsers.
 
-The main pictures show the standalone portal after the directory and module catalogue were integrated. We installed `7ad0b7c` from empty state, upgraded to `d652728` for clearer sign-in text, resent the first invitation, enrolled all three people and removed Sol. The [administration panel after restart](images/install/restarted.png) distinguishes a completed invitation from current access. Sol remains disabled. The screenshot after restoring into an empty directory on the same host matched that panel byte for byte.
+The main pictures show the installation of `e7454f7` with direct guest invitations. The [administration panel after restart](images/install/restarted.png) distinguishes a completed invitation from current access. Sol remains disabled. The cold backup on that host was **36,324,273 bytes** with mode 600. After restoration into an empty directory, the administration panel screenshot matched the one after restart byte for byte.
 
 ## Release changes
 
