@@ -13,7 +13,7 @@ import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "./pg.mjs";
 import { tempDir } from "./tmp.mjs";
 
-const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
+import { MATRIX as matrix } from "../src/installation-roles.mjs";
 export const OWNER = "00000000-0000-4000-8000-000000000001", ANA = "00000000-0000-4000-8000-000000000002",
   BEA = "00000000-0000-4000-8000-000000000003", GUEST = "00000000-0000-4000-8000-000000000005";
 
@@ -68,7 +68,7 @@ export function fotoCatalogo() {
 
 // The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `raiz`: another folder of tools already published
 // (for example, by the kit); `catalogo`: another snapshot of the catalogue.
-export async function bff(t, { herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null } = {}) {
+export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null } = {}) {
   const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = built ?? join(directorio, "dist");
   if (!otraRaiz) await mkdir(raiz);
   if (construir) await build(dist, marca ? { marca } : {}); else if (!built) await mkdir(dist);
@@ -81,7 +81,7 @@ export async function bff(t, { herramientas = true, permiso, construir = false, 
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(raiz, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], matrix, workspace: "demo", buscador, newFrame, frameDefault, views,
+    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", buscador, newFrame, frameDefault, views,
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
     db, now, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.

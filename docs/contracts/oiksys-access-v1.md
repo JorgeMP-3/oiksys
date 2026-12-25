@@ -1,14 +1,13 @@
 # `oiksys.access.v1`: the access of each role to each section
 
 From the BFF, for the Administration panel (oiksys#140). The **sections** are still in the build
-(`content/roles.json`: rail, shell and `nav.json`). Only the **level** of each role changes here, in the sections that
+(the installation’s `roles.json`: rail, shell and `nav.json`). Only the **level** of each role changes here, in the sections that
 the BFF itself serves and checks with `canSee` (`/api/sections/*`): `home`, `plan`, `results`, `studio` and `paid`.
 That level is kept in the `bff` database (`role_access`), over the seed.
 
-**What it does not govern:** the modules (Anuncios, Tableros, Equipo, Administración, Webs…) stay fixed. `identity.v1`
-decides their entry in the proxy, and `can_manage_roles` (Ajustes → «Quién administra») that of Administración. The
-panel shows them read-only. Taking the matrix to the modules would be another step, with a change in the contract of
-`identity.v1`.
+External modules check access through `identity.v1` in the proxy. Administración uses `can_manage_roles`. Webs has
+a fixed section level in the installation. Its page and session API require that level as well as Webs' own permissions.
+The panel displays these fixed levels read-only.
 
 ## Reading and writing
 
@@ -40,7 +39,7 @@ that takes effect leaves a row in `role_access_audit`, which cannot be changed o
 
 ## Without the database
 
-If the BFF cannot read `role_access`, `canSee` uses the seed of `content/roles.json`. The seed never opens more than it
+If the BFF cannot read `role_access`, `canSee` uses the seed of the installation’s `roles.json`. The seed never opens more than it
 already did. A row with a role or a level that no longer exists, or with a section that is not the BFF's, does not
 count. No row can change the access to a module or to Administración.
 
@@ -50,3 +49,18 @@ Migration 7 only adds `role_access` and `role_access_audit`. The new binary need
 still accepts the database. Going back to a previous binary keeps the data but **ignores** what was edited: every role
 returns to the seed. If a section was closed from the panel, going back opens it again as the seed says, and that has to
 be weighed first.
+
+## Installation matrix
+
+The build, server and profile proposals use the same `roles.json` beside `site.json`. See [the example](../../deploy/example/roles.json).
+Old installations without this file keep the example matrix. An unreadable or malformed matrix stops startup and build.
+
+- Keep `version: 1`. IDs start with a lowercase ASCII letter and contain up to 41 lowercase letters, digits, underscores or hyphens. Keep them stable, as assignments and grants refer to them. Never recycle an ID.
+- Each role has an `id`, a Spanish `label` and an `access` map from section IDs to `full`, `partial` or `none`. An omitted level gives no access. Keep `admin` for an owner without an assignment and `client` for guests. Only the other roles and `admin` can be assigned. `administrators` lists the initial roles that can administer, empty by default. An explicit setting takes precedence.
+- `departments` lists IDs for profile proposals. `departmentLabels` can give Spanish names, otherwise the role label is used.
+- Keep the `home` section. Use existing page IDs for `ready`, local application paths for `module`, and `soon` for a closed section. Future sections stay out of the menu, views and editable levels, and the BFF denies their section reads. Removing a section removes its entry and excludes it from editing. Module permissions remain independent.
+- Optional `areas` groups menu sections by ID with a Spanish `label` and an ordered `entries` list. Use `[]` for a flat menu. Keep `home` and `plan` at the top and `administration` at the foot.
+- Distribute the public `/roles.json` with the kit beside the file selected by `OIKSYS_KIT_INSTALLATION`, or point `OIKSYS_INSTALLATION_DIR` at the installation. Empty directory settings are ignored. Only an absent file falls back to the packaged example IDs. An unreadable or malformed file stops group publication. Refresh the standalone snapshot with `node devkit/scripts/roles.mjs` after changing the example. A kit test checks it against the installation.
+
+- A team member **without an assigned role** retains access to installed, active `home`, `results`, `studio`, `paid` and `webs`. The client and tool lists still require their own permissions. The frame can show module links for that person based on explicit read grants. An assignment referring to a removed role gives no role-based access, including group tools.
+- Optional `menuLabels` maps an exact section label to its shorter display name. Changing the section label immediately ends the old alias. The example uses these aliases to preserve its existing menu. Both written onboarding guides follow the menu names and areas.

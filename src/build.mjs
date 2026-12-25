@@ -32,9 +32,9 @@ import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
 import { INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
+import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const readJson = async (path) => JSON.parse(await readFile(join(root, path), "utf8"));
 
 // The news of the installation (news.json in its directory). With "example": true they are only samples and the
 // news pages show their empty state instead.
@@ -105,7 +105,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   const contentText = (text) => installationText(marcar(text, marca)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
   const brand = marca === "Nexo" ? "nexo" : carpeta(marca);
   // Validate before deleting dist: a missing or invalid input cancels the whole build.
-  const plugins = await loadPlugins(pluginsFile), matrix = await readJson("content/roles.json");
+  const plugins = await loadPlugins(pluginsFile), matrix = MATRIX;
   const [apps, routes, news, logo, symbol, allGuides, issuesApp, websApp] = await Promise.all([
     readContent("content/apps.json"),
     readContent("content/connections.json"),
@@ -154,11 +154,14 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   // The portal's scripts write the name with markers; each output gets its own, before the versions are added.
   for (const file of await readdir(outDir, { recursive: true })) {
     if (!/\.(?:js|json|webmanifest)$/.test(file) || file.startsWith("vendor/")) continue;
-    const source = await readFile(join(outDir, file), "utf8");
+    let source = await readFile(join(outDir, file), "utf8");
+    // The browser and the BFF validate the same proposals. Ship only the two public lists to the browser.
+    if (file === "profile-model.js") source = source.replace('import { PROFILE_OPTIONS } from "../src/installation-roles.mjs";',
+      () => `const PROFILE_OPTIONS = ${JSON.stringify(PROFILE_OPTIONS)};`);
     // The installation's addresses too, from the same site.json.
     const own = file.endsWith(".js") ? installationScript(source) : source;
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), marcar(own, marca));
-    else if (own !== source) await writeFile(join(outDir, file), own);
+    else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
   }
   await writeFile(join(outDir, "art.css"), (await Promise.all(artCss.map(f => readFile(join(root, "public/art", f), "utf8")))).join("\n"));
   await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));

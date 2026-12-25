@@ -47,7 +47,7 @@ Administration, Help, the profile and signing out are part of the frame, not ent
 | `name` | 1 to 60 characters, unique among the author's views |
 | `description` | Optional, up to 280 characters |
 | `shared` | `false` by default. Any member of the team may share their own view |
-| `menu` | 1 to 40 entry IDs, no repeats. `home` is always present |
+| `menu` | 1 to 40 entry IDs, no repeats. `home` is always present. Closing Inicio in the panel hides its data blocks but keeps this fixed entry editable as part of the view |
 | `inicio` | 0 to 12 block IDs, no repeats |
 | `revision` | Starts at 1 and grows with every change; a write carries the revision it read |
 
@@ -68,9 +68,7 @@ The BFF resolves the active view on every read, in this order:
 
 1. The view the person chose (their own, or a shared one they follow), if it still exists and is theirs or still
    shared.
-2. The starting view that Administration mapped to the person's role: the BFF role ID (`role_assignments.role`:
-   `admin`, `management`, `studio`, `paid`, `accounts`, `agile`, `administration`), read from the base on each
-   request.
+2. The starting view that Administration mapped to the person's role: the installed role ID in `role_assignments.role`, read from the database on each request. The catalogue excludes closed or future sections, including Webs.
 3. The installation's default view.
 4. The built-in view: every entry the person may see, in the order of the frame, and the default blocks. This is
    exactly what a person sees with the flag off, so **nobody starts with an empty page**.
@@ -111,7 +109,7 @@ checks of `currentActor`), and for the last three rows that `can_manage_roles` s
 | `GET /active` | Team | `{ schema: "oiksys-views.v1", view, source, more }`: the resolved view already filtered for this person (§4), where it came from (`chosen`, `role`, `installation`, `builtin`) and the entries of «Más» |
 | `PUT /active` | Team | `{ view_id }` follows one of the person's views or a shared one; `{ view_id: null }` returns to the default |
 | `GET /` | Team | The person's own views, the shared ones and which is the default for the installation and for their role |
-| `GET /catalogue` | Team | The entries and blocks this person may use, with their titles, for the editor |
+| `GET /catalogue` | Team | The entries and blocks this person may use. Section titles use the same installed menu labels as the frame |
 | `POST /` | Team | Creates a view (`name`, `description`, `menu`, `inicio`, `shared`) |
 | `POST /<id>/copy` | Team | Copies a view the person can see into a private one |
 | `PUT /<id>` | Author, or who can manage roles | Replaces the view; `revision` must match or the answer is 409 with the current view. A view that is an installation or role default cannot be un-shared (409) until the default is moved |
