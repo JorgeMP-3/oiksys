@@ -31,7 +31,8 @@ export function meantBy(hash) {
 /** What this person has, from what the server wrote of them: an answer with `when` waits for it. */
 export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
-  return new Set([...can, ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
+  // `clients` is the page, which everybody of the team may have, and also the permission to register one.
+  return new Set([...can.map((id) => (id === "clients" ? "registry" : id)), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
     ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.problems ? ["problems"] : [])]);
 }
 /** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open, href, video, old } */

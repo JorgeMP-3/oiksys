@@ -34,7 +34,7 @@ export default {
     menu: ["account", "Ordenar tu menú", "Lo que usas, arriba", ["Abre Mi perfil y entra en «Tu menú».", "Sube, baja, pon o quita lo que quieras.", "Guarda. Lo que quites sigue en {all}."], { open: ["Ordenar mi menú", "perfil?ver=menu"] }],
     plane: ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Mi perfil y entra en «Plane».", "Pulsa «Conectar» y entra con tu cuenta."], { when: "connect_plane", open: ["Abrir Mi perfil", "perfil?ver=plane"] }],
     clave: ["account", "Crear una clave de acceso", "Para probar una herramienta con tus datos", ["Abre Mi perfil y entra en «Claves de acceso».", "Pulsa «Crear clave» y cópiala: no se vuelve a enseñar.", "Dura 8 horas. Puedes retirarla antes."], { when: "keys", open: ["Abrir las claves", "perfil?ver=claves"] }],
-    alta: ["admin", "Añadir una ficha en {clients}", "Y decir quién la ve", ["Abre {clients} y pulsa el botón de arriba a la derecha.", "Escribe el nombre y guarda.", "En Administración, di quién puede verla."], { when: "clients", open: ["Abrir {clients}", "clients"] }],
+    alta: ["admin", "Añadir una ficha en {clients}", "Y decir quién la ve", ["Abre {clients} y pulsa el botón de arriba a la derecha.", "Escribe el nombre y guarda.", "En Administración, di quién puede verla."], { when: "registry", open: ["Abrir {clients}", "clients"] }],
     persona: ["admin", "Dejar entrar a otra persona", "O cambiar lo que puede ver", ["Abre Administración.", "Busca a la persona, o invítala.", "Elige su puesto: de él sale lo que puede ver."], { when: "administration", open: ["Abrir Administración", "/equipo/"] }],
   },
 

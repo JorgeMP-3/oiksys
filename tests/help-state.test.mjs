@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
-import { guidesFor, meantBy } from "../public/_frame/v1/help-model.js";
+import { guidesFor, hasOf, meantBy } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
 
 function page({ write, installed = true, issues = [] } = {}) {
@@ -62,6 +62,13 @@ test("the answers use the words of each company, and nobody reads about what the
   assert.match(clinic, /Pacientes/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["approve", "keys", "connect_plane"]), /Aprobar una pieza.*Plane/);
+});
+
+test("only whoever registers clients reads how it is done, and only a company with problems reads how to tell one", () => {
+  const names = { who: "Ana", clients: "Clientes", all: "Menú", mine: "Te toca", arrived: "Avisos" }, page = { items: [{ id: "clients", label: "Clientes" }] };
+  const ids = (can, problems) => guidesFor({ guides: [], tools: {} }, hasOf({ catalogue: [page], can }, { problems }), names).flatMap((group) => group.items.map((one) => one.id));
+  assert.deepEqual([ids([], false).includes("alta"), ids(["clients"], false).includes("alta")], [false, true]);
+  assert.deepEqual([ids([], false).includes("problema"), ids([], true).includes("problema")], [false, true]);
 });
 
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
