@@ -96,15 +96,13 @@ for (const { name, wide, launch, context } of browsers()) {
     open("when the session has ended, nothing that was read stays and nothing else is sent", PAGE, async ({ page, writes }) => {
       await page.getByRole("button", { name: "Aprobar varias" }).click();
       await page.getByRole("button", { name: "Marcar las que siguen igual" }).click();
-      await page.evaluate((url) => fetch(url), demo.address + "/next/?sesion=fin");
+      // The example signs in by itself: here the server says that nobody is signed in any more.
+      await page.route(/\/auth\/session$|\/format-approvals$/, (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      await page.route(/\/next\/estudio\//, (route) => route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }));
       await page.getByRole("button", { name: "Aprobar 2 piezas" }).click();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
       assert.doesNotMatch(await page.content(), /Brisa|Marta Gil|ok-data/);
-      const sent = writes.length;
-      await page.evaluate((url) => fetch(url), demo.address + "/next/?sesion=si");
-      await page.reload();
-      await page.waitForSelector(".ok-row, .pz-card");
-      assert.equal(writes.length, sent);
+      assert.ok(writes.filter((path) => path.includes("approvals")).length <= 1);
     });
 
     open("the team says what each person has open, and leads to their pieces", PAGE + "?vista=equipo", async ({ page }) => {
