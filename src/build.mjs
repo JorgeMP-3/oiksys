@@ -19,7 +19,7 @@ import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
-import { IDENTITY_MODULES } from "./identity/jwt.mjs";
+import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { applicationsPage, guidesPage, newsroomPage, publicHomePage, searchIndex, videosManifest } from "./pages.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
@@ -30,9 +30,9 @@ import { connectClickupFramePage, connectCorreoFramePage, connectHubPage, connec
 import { NOMBRES, carpeta, marcar } from "./marca.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
+import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
 import { localHomePage, localGuestPage, localAdminPage } from "./render-local.mjs";
 import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
-import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -171,7 +171,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
       description: site.installation.name }));
   }
   await writeFile(join(outDir, "art.css"), (await Promise.all(artCss.map(f => readFile(join(root, "public/art", f), "utf8")))).join("\n"));
-  await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));
+  await writeFile(join(outDir, "roles.json"), publicRoles(BASE_MATRIX));
   // Contract v1 of the shell for the modules: the bar already painted, with the visible name of this output.
   await writeFile(join(outDir, "_shell/v1/nav.json"), JSON.stringify({ version: 1, rail: withBase(marcar(rail({ logo, site, matrix }), marca), basePath) }));
   await writeFile(join(outDir, "build-metadata.json"), JSON.stringify({ plugins: plugins?.source ?? null }));
@@ -266,7 +266,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   for (const section of matrix.sections.filter(s => s.status === "module"))
     pages[`_shell/no-disponible/${section.id}/index.html`] = unavailablePage({ section, site });
   for (const id of Object.keys(IDENTITY_MODULES)) {
-    const section = matrix.sections.find(s => s.status === "module" && s.href === `/${id}/`) ?? { id, label: id === "issues" ? "Incidencias" : id };
+    if (INSTALLED.get(id)?.page === false) continue;
+    const section = matrix.sections.find(s => s.status === "module" && s.href === `/${MODULE_PATHS[id] ?? id}/`) ?? { id, label: id === "issues" ? "Incidencias" : id };
     pages[`_shell/sin-acceso/${id}/index.html`] = forbiddenPage({ section, logo, site });
   }
 

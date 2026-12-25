@@ -1,5 +1,6 @@
 // Reads the catalogue of capabilities (capabilities.openapi.json) and leaves it as an easy list. The simulator, `devkit
 // comprobar` and `devkit preparar` (which writes each tool's types) use it.
+import { installedModules } from "../installation.mjs";
 import { BUILT_INS, ACTIONS, ACTION_OWNERS } from "../modules/catalogue.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -9,7 +10,6 @@ export const CATALOGUE_PATH = path.join(path.dirname(fileURLToPath(import.meta.u
 
 const FIELDS = ["id", "version", "dueno", "contrato", "permisos", "por_cliente", "estabilidad", "datos_personales"];
 const ID = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
-const PERMISSIONS = new Set(BUILT_INS.filter((m) => m.label).flatMap((m) => (m.actions ?? ACTIONS).map((action) => `${m.id}:${action}`)));
 
 /**
  * The catalogue as a list. Each capability keeps the field names of its contract (x-oiksys-capacidad, in Spanish), and
@@ -41,6 +41,9 @@ function resolve(document, node) {
 
 /** Errors in the shape of the catalogue. Empty if it is right. */
 export function validateCatalogue({ document, capabilities }) {
+  const { apps } = installedModules();
+  const owners = [...ACTION_OWNERS, ...apps.map(m => m.id)];
+  const permissions = new Set([...BUILT_INS, ...apps].filter(m => m.label).flatMap(m => (m.actions ?? ACTIONS).map(action => `${m.id}:${action}`)));
   const errors = [];
   if (document.info?.["x-oiksys-catalogo"] !== "oiksys-capacidades.v1") errors.push("info.x-oiksys-catalogo is not oiksys-capacidades.v1");
   const seen = new Set();
@@ -52,7 +55,7 @@ export function validateCatalogue({ document, capabilities }) {
     if (seen.has(pair)) errors.push(`${where}: repeated id and version ${pair}`);
     seen.add(pair);
     const action = c.tipo === 'accion', a = c.accion;
-    if (action ? c.metodo !== 'POST' || !ACTION_OWNERS.includes(c.dueno) || c.acceso !== 'persona' || c.visibilidad !== 'equipo' || c.estabilidad !== 'estable'
+    if (action ? c.metodo !== 'POST' || !owners.includes(c.dueno) || c.acceso !== 'persona' || c.visibilidad !== 'equipo' || c.estabilidad !== 'estable'
       || c.datos_personales !== false || typeof c.documento !== 'string' || !/^https:\/\//.test(c.documento)
       || !Array.isArray(c.consumidores) || !a || a.vista_previa !== true || a.confirmacion !== 'confirm_token'
       || a.idempotencia !== 'Idempotency-Key' || !Object.hasOwn(a, 'deshacer') || typeof a.auditoria !== 'string' || !a.auditoria.trim()
@@ -65,7 +68,7 @@ export function validateCatalogue({ document, capabilities }) {
     if (c.acceso === "propio") {
       if (!Array.isArray(c.permisos) || c.permisos.length || c.por_cliente !== false || c.datos_personales !== false)
         errors.push(`${where}: an own read has no permissions, no client and no personal data`);
-    } else if (!Array.isArray(c.permisos) || c.permisos.length === 0 || !c.permisos.every((p) => PERMISSIONS.has(p)))
+    } else if (!Array.isArray(c.permisos) || c.permisos.length === 0 || !c.permisos.every((p) => permissions.has(p)))
       errors.push(`${where}: permisos have to be app:action`);
     if (!["estable", "prueba"].includes(c.estabilidad)) errors.push(`${where}: estabilidad "${c.estabilidad}"`);
     if (typeof c.version !== "string" || !/^\d+$/.test(c.version)) errors.push(`${where}: version has to be a string with a number`);

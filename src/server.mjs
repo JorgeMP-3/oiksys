@@ -33,6 +33,7 @@ import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.
 import { NOMBRES, POR_DEFECTO, carpeta, nombreVisible } from "./marca.mjs";
 import { existsSync } from "node:fs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
+import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
 import { OidcError } from "./auth-oidc/client.mjs";
@@ -632,6 +633,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const [probe] = await db.query('SELECT expires FROM sonda_principales WHERE id=$1', [id]);
       return probe && probe.expires > now() ? false : membership.resolve(id, null, db, false, mode);
     },
+    applicationAllowed: (app, userId) => permisos.snapshot(async tx => {
+      const person = await permisos.person(userId, tx);
+      return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
+    }),
     clientesPanel: config.clientesPanel ?? '0', panelClients: (...args) => permisos.identityClients(...args),
     personalTokenActive: activeToken,
     capabilities: async userId => {
@@ -718,13 +723,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // with CORS). Only the .woff2 of those two folders: nothing else of /_frame/ is opened to another origin.
       if (herramientas && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
-      const data = asset?.data ?? await readFile(file);
+      // A restart can change the set of installed modules since the static build.
+      const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
+      const data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
       if (path === "/roles.json" && req.method === "GET") {
         res.setHeader("Content-Type", MIME[".json"]);
         res.setHeader("Accept-Ranges", "bytes");
         if (conditionalEtag(req, res, data)) return;
       }
-      return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", asset);
+      return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", dynamicRoles ? undefined : asset);
     } catch { await notFound(req, res); }
   }
   // «No encontrado». A navigation gets the page of the build (/404.html: static, no session, nothing of the person);

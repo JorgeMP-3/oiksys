@@ -51,12 +51,24 @@ test('configured identity requires explicit peers for every purpose and signs on
   assert.equal(await config.isInternalRequest({ socket: { remoteAddress: '127.0.0.9' },
     headers: { 'x-forwarded-for': '127.0.0.1' } }, 'proxy'), false);
   assert.equal(await config.isInternalRequest(request('127.0.0.1'), 'other'), false);
+  for (const legacy of [false, true]) {
+    const messages = [];
+    const stale = await loadIdentityConfig({ ...env,
+      OIKSYS_IDENTITY_MODULES: JSON.stringify({ ...JSON.parse(env.OIKSYS_IDENTITY_MODULES), ...(legacy && { cita: ['team'] }) }),
+      OIKSYS_IDENTITY_PEERS: JSON.stringify({ ...peers, cita: ['127.0.0.3'] }),
+    }, message => messages.push(message));
+    assert.deepEqual(stale.signer.modules, ['anuncios', 'tableros']);
+    assert.equal(stale.signer.allowsMember('cita', 'team'), false);
+    assert.equal(await stale.isInternalRequest(request('127.0.0.3'), 'cita'), false);
+    assert.ok(messages.some(message => message.includes('OIKSYS_IDENTITY_PEERS') && message.includes('cita')));
+    assert.equal(messages.some(message => message.includes('OIKSYS_IDENTITY_MODULES')), legacy);
+  }
   const redundant = await loadIdentityConfig({ ...env, OIKSYS_IDENTITY_PEERS: JSON.stringify({
     ...peers, proxy: ['127.0.0.1', '::ffff:127.0.0.1'],
   }) });
   assert.equal(await redundant.isInternalRequest(request('127.0.0.1'), 'proxy'), true);
   for (const invalid of [{}, { ...peers, proxy: ['0.0.0.0'] }, { ...peers, proxy: ['127.0.0.0/8'] },
-    { ...peers, anuncios: [] }, { ...peers, other: ['127.0.0.3'] }, { ...peers, anuncios: ['Anuncios A'] }, { ...peers, anuncios: ['http://anuncios-a'] }]) {
+    { ...peers, anuncios: [] }, { ...peers, equipo: ['127.0.0.3'] }, { ...peers, anuncios: ['Anuncios A'] }, { ...peers, anuncios: ['http://anuncios-a'] }]) {
     await assert.rejects(loadIdentityConfig({ ...env, OIKSYS_IDENTITY_PEERS: JSON.stringify(invalid) }));
   }
   await assert.rejects(loadIdentityConfig({ ...env, OIKSYS_IDENTITY_MODULES: 'anuncios,,tableros' }));
