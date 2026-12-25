@@ -6,8 +6,7 @@ import { createHash } from "node:crypto";
 import { auditLog } from "../src/registro.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { readFile } from "node:fs/promises";
-import { PGlite } from "@electric-sql/pglite";
-import { available, fromPglite, migrate, schemaVersion, splitStatements } from "../src/db.mjs";
+import { available, migrate, schemaVersion, splitStatements } from "../src/db.mjs";
 
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222";
 const ADMIN = "00000000-0000-4000-8000-000000000001";
@@ -185,9 +184,7 @@ test("permissions bridge: a cl_ that does not exist is denied before the wildcar
 // Migration 9 (#272) is applied on a database that is already at the previous one and has data, without touching
 // anything from before. It uses the real migrations of the tree: the chain 1…8 → 9.
 test("migration 9 is applied on a database at the previous version, with data, and does not touch what there was", async t => {
-  const base = await PGlite.create({ parsers: { 20: Number } });
-  t.after(() => base.close());
-  const db = fromPglite(base);
+  const db = await testDb(t, { empty: true });
   const all = await available();
   assert.equal(all.find(m => m.version === 9).name, "9_registro_clientes.sql");
   await db.tx(async tx => {
