@@ -59,7 +59,8 @@ test("what who administers saves changes for everybody, and goes back", { timeou
   assert.doesNotMatch(home, /tool:(?:muestra|ejemplo)/);
   assert.match(await page(admin, "/next/clientes/"), /<title>Obras · OikSys<\/title>/);
   assert.equal((await studio.json("/auth/session")).capabilities.format_approvals, studio.session.capabilities.format_approvals, "a name and a menu are not a permission");
-  for (const app of ["/crm/", "/anuncios/", "/tableros/", "/demo/"]) {
+  assert.equal((await studio.request("/crm/")).status, 302, "a disabled module stays closed");
+  for (const app of ["/anuncios/", "/tableros/", "/demo/"]) {
     const module = await page(studio, app);
     assert.match(module, /<option value="studio" selected>Mesa azul<\/option>/);
     assert.equal(module.match(/class="pr-strip"/g)?.length, 1);
