@@ -1,39 +1,29 @@
 // Inicio as a person uses it, in Chromium and in WebKit (the engine of Safari), on a computer and on a phone: the checks
 // of docs/interface-plan.md. Each test has a server of its own (test-support/work-server.mjs) with the invented rows.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { chromium, webkit } from "playwright-core";
 import { buildInterface } from "../src/build-interface.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { workServer } from "../test-support/work-server.mjs";
 
-const SIZES = { computer: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } };
 const PIECE = "pieces:00000000-0000-4000-8000-000000000001", row = (key) => `[data-key="${key}"]`;
 before(() => buildInterface());
 
-for (const engine of [chromium, webkit]) for (const [size, options] of Object.entries(SIZES)) {
-  describe(`${engine.name()}, ${size}`, { skip: !existsSync(engine.executablePath()) && `${engine.name()} is not installed`, concurrency: 4 }, () => {
+for (const { name, wide, launch, context } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed", concurrency: 4 }, () => {
+    const { viewport } = context;
     let browser;
-    before(async () => { browser = await engine.launch(); });
+    before(async () => { browser = await launch(); });
     after(() => browser?.close());
-    /** Opens a page of a company, and fails if the page says any error by itself. */
-    const open = (name, company, path, use) => test(name, async (t) => {
-      const server = await workServer(company), said = [], writes = [];
+    const open = (title, company, path, use) => test(title, async (t) => {
+      const server = await workServer(company);
       await new Promise((done) => server.listen(0, "127.0.0.1", done));
-      const context = await browser.newContext({ ...options, locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" }), page = await context.newPage(), origin = `http://127.0.0.1:${server.address().port}`;
-      t.after(async () => { await context.close(); server.closeAllConnections(); server.close(); });
-      page.setDefaultTimeout(6000);
-      page.on("pageerror", (error) => said.push(error.message));
-      page.on("request", (request) => request.method() === "POST" && writes.push(new URL(request.url()).pathname));
-      await page.goto(origin + path);
-      await page.waitForSelector(".ok-row, .ok-none, .ok-panel", { state: "attached" });
-      await use({ page, writes, origin, focused: () => page.evaluate(() => document.activeElement?.closest("[data-key]")?.dataset.key ?? document.activeElement?.className ?? "") });
-      assert.deepEqual(said, [], "the page has no errors");
+      t.after(() => { server.closeAllConnections(); server.close(); });
+      await openOn(t, { browser, context, origin: `http://127.0.0.1:${server.address().port}`, path, ready: ".ok-row, .ok-none, .ok-panel" }, use);
     });
-    const wide = size === "computer";
 
     open("the first row and its button are seen without moving the page, and nothing overflows", "agency", "/next/", async ({ page }) => {
-      const box = await page.locator(".ok-row-do button").first().boundingBox();
+      const box = await page.locator(".ok-row-do > :is(a, button)").first().boundingBox();
       assert.ok(box.y + box.height < 844 - 56, `the button ends at ${box.y + box.height}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       if (!wide) assert.ok(box.height >= 44, "a finger needs 44 px");
@@ -100,7 +90,7 @@ for (const engine of [chromium, webkit]) for (const [size, options] of Object.en
       const choice = page.getByRole(wide ? "menuitem" : "button", { name: /En una semana/ });
       await choice.waitFor();
       const box = await choice.boundingBox();
-      assert.ok(box.x >= 0 && box.x + box.width <= options.viewport.width && box.y + box.height <= options.viewport.height, "the list fits in the screen");
+      assert.ok(box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "the list fits in the screen");
       await page.keyboard.press("Escape");
       await choice.waitFor({ state: "detached" });
       assert.ok(await button.evaluate((node) => node === document.activeElement), "without choosing, the focus is back in the button");
@@ -174,7 +164,7 @@ for (const engine of [chromium, webkit]) for (const [size, options] of Object.en
       await page.getByRole("button", { name: "Guardar pendiente" }).click();
       assert.match(await page.getByRole("alert").innerText(), /Escribe qué hay que hacer/);
       await page.getByLabel("Qué hay que hacer").fill("Barnizar la mesa");
-      await page.getByLabel("Cliente").selectOption({ label: "Café de la Plazuela" });
+      await page.locator(".ok-fill").getByLabel("Cliente").selectOption({ label: "Café de la Plazuela" });
       await none();
       await page.getByRole("button", { name: "Guardar pendiente" }).click();
       await page.getByText("Barnizar la mesa").first().waitFor();

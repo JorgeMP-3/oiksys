@@ -1,0 +1,134 @@
+// Clientes as a person uses it in the example agency, with the real registry behind: in Chromium and in WebKit (the
+// engine of Safari), on a computer and on a phone. The clients of the registry are the same to read and to write.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { startExample } from "../deploy/example/server.mjs";
+import { OWNER } from "../test-support/herramientas.mjs";
+
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true, frame: "defecto", person: OWNER, news: "vacio" }); });
+after(() => demo?.close());
+
+const client = (page, name) => page.locator(".ok-client", { hasText: name });
+const back = async (page, wide) => { await (wide ? page.locator(".ok-panel-close").getByRole("button") : page.locator("[data-ok-back]")).click(); await page.waitForSelector(".ok-panel", { state: "detached" }); };
+
+for (const { name, wide, launch, context } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-client, .ok-none" }, async (tools) => {
+      // Each one starts with the clients of the example, whatever the one before did.
+      assert.equal((await tools.api("/demo/restart", "POST", {})).status, 200);
+      await tools.page.reload();
+      await tools.page.waitForSelector(".ok-client");
+      await use(tools);
+    }));
+
+    open("the list has the figures of each client, and says that they are invented", "/next/clientes/", async ({ page }) => {
+      assert.equal(await page.locator(".ok-client").count(), 5);
+      await page.waitForSelector(".ok-client-n");
+      assert.match(await client(page, "Grupo Ejemplo Sur").innerText(), /318/);
+      assert.match(await client(page, "Talleres de Prueba").innerText(), /Sin anuncios/, "what is not known is not a zero");
+      await page.getByText("Cifras simuladas").click();
+      assert.match(await page.locator(".ok-simulated p").innerText(), /inventadas/);
+    });
+
+    open("a client opens beside the list and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {
+      await page.getByLabel("Filtrar clientes").fill("ejemplo");
+      assert.equal(await page.locator(".ok-client").count(), 2);
+      await client(page, "Motor Ejemplo").getByRole("link").click();
+      await page.waitForSelector('[data-block="ads"] .ok-figures');
+      assert.equal(await page.locator("#ok-client-title").innerText(), "Motor Ejemplo");
+      assert.match(await page.title(), /^Motor Ejemplo/);
+      if (wide) {
+        await client(page, "Grupo Ejemplo Sur").getByRole("link").click();
+        await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Grupo Ejemplo Sur");
+        await page.goBack();
+        await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Motor Ejemplo");
+      }
+      await page.getByRole("combobox", { name: "Periodo" }).selectOption("last_7_days");
+      await page.waitForFunction(() => /^4\d/.test(document.querySelector('[data-block="ads"] .ok-figures dd')?.textContent));
+      await page.reload();
+      await page.waitForSelector('[data-block="ads"] .ok-figures');
+      assert.equal(await page.getByRole("combobox", { name: "Periodo" }).inputValue(), "last_7_days", "the period is kept");
+      await back(page, wide);
+      assert.equal(await page.getByLabel("Filtrar clientes").inputValue(), "ejemplo", "and the filter");
+      assert.equal(await focused(), await client(page, "Motor Ejemplo").getAttribute("data-key"));
+    });
+
+    open("a new name survives loading the page again, and can be taken back", "/next/clientes/", async ({ page }) => {
+      await client(page, "Prueba Hermanos").getByRole("link").click();
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      const field = page.getByLabel("Nombre del cliente");
+      assert.equal(await field.inputValue(), "Prueba Hermanos");
+      await field.fill("Hermanos Prueba");
+      await page.getByRole("button", { name: "Guardar nombre" }).click();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Hermanos Prueba");
+      await page.waitForSelector("[role=dialog]", { state: "detached" });
+      await page.reload();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Hermanos Prueba");
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await field.fill("Prueba Hermanos");
+      await page.getByRole("button", { name: "Guardar nombre" }).click();
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Hermanos Prueba");
+    });
+
+    open("when somebody changed it first, the page says so and what was written is still there", "/next/clientes/", async ({ page, api }) => {
+      await client(page, "Motor Ejemplo").getByRole("link").click();
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      const field = page.getByLabel("Nombre del cliente");
+      await field.fill("Motor Nuevo");
+      await page.waitForFunction(() => !document.querySelector("[role=dialog] [type=submit]").disabled);
+      const own = (await api("/api/admin/client-registry")).body.clients.find((one) => one.name === "Motor Ejemplo");
+      assert.equal((await api("/api/admin/client-registry/" + own.id, "PATCH", { version: own.version, name: "Motor de Otro" })).status, 200);
+      await page.getByRole("button", { name: "Guardar nombre" }).click();
+      assert.match(await page.getByRole("alert").innerText(), /ahora se llama «Motor de Otro»/);
+      assert.equal(await field.inputValue(), "Motor Nuevo");
+      await page.getByRole("button", { name: "Guardar nombre" }).click();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Motor Nuevo");
+    });
+
+    open("a new client is created, opened and archived, and archiving can be undone", "/next/clientes/", async ({ page }) => {
+      await page.getByRole("button", { name: "Nuevo cliente" }).click();
+      await page.getByRole("button", { name: "Crear cliente" }).click();
+      assert.match(await page.getByRole("alert").innerText(), /Escribe el nombre/);
+      await page.getByLabel("Nombre del cliente").fill("Autos de Alba");
+      await page.getByRole("button", { name: "Crear cliente" }).click();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Autos de Alba");
+      for (const again of [true, false]) {
+        await page.getByRole("button", { name: "Más acciones" }).click();
+        await page.getByRole(wide ? "menuitem" : "button", { name: "Archivar" }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Archivar" }).click();
+        await client(page, "Autos de Alba").waitFor({ state: "detached" });
+        if (!again) break;
+        await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+        await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Autos de Alba");
+      }
+    });
+
+    open("a block that fails says it beside the others, and can be asked again", "/next/clientes/", async ({ page }) => {
+      let down = true;
+      await page.route("**/api/anuncios/v1/clients/*/crm?*", (route) => (down ? route.fulfill({ status: 503, body: "{}" }) : route.continue()));
+      await client(page, "Grupo Ejemplo Sur").getByRole("link").click();
+      const crm = page.locator('[data-block="crm"]');
+      assert.match(await crm.getByRole("alert").innerText(), /no responde/);
+      await page.waitForSelector('[data-block="ads"] .ok-figures');
+      down = false;
+      await crm.getByRole("button", { name: "Reintentar" }).click();
+      await crm.locator("table").waitFor();
+    });
+
+    open("a role without the registry has no button, and one without an application has no block", "/next/clientes/?rol=accounts", async ({ page }) => {
+      assert.equal(await page.getByRole("button", { name: "Nuevo cliente" }).count(), 0);
+      await client(page, "Grupo Ejemplo Sur").getByRole("link").click();
+      await page.waitForSelector("#ok-client-title");
+      assert.equal(await page.getByRole("button", { name: "Más acciones" }).count(), 0);
+    });
+  });
+}

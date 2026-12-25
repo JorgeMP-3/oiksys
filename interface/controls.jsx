@@ -25,11 +25,21 @@ const listen = (tell) => { narrow.addEventListener("change", tell); return () =>
 /** Whether this screen is a phone's: menus and questions then rise from below. */
 export const useNarrow = () => useSyncExternalStore(listen, () => narrow.matches);
 
-/** A question or a short form: in the middle of a wide screen, and from below on a phone. */
+/**
+ * A question or a short form: in the middle of a wide screen, and from below on a phone. The kit gives the focus back
+ * only to a trigger of its own, and these are opened from anywhere: it goes back to what had it, or to the title.
+ */
 export function Ask({ open, onOpenChange, title, text, children, onCloseAutoFocus }) {
+  const from = useRef(null);
+  const giveBack = (event) => {
+    onCloseAutoFocus?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    (from.current?.isConnected && from.current !== document.body ? from.current : document.querySelector(".ok-panel-title") ?? document.querySelector(".ok-band-title"))?.focus({ preventScroll: true });
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="ok-ask" closeLabel={T.close} onCloseAutoFocus={onCloseAutoFocus} {...(text ? {} : { "aria-describedby": undefined })}>
+      <DialogContent className="ok-ask" closeLabel={T.close} onOpenAutoFocus={() => { from.current = document.activeElement; }} onCloseAutoFocus={giveBack} {...(text ? {} : { "aria-describedby": undefined })}>
         <DialogTitle className="ok-ask-title">{title}</DialogTitle>
         {text && <DialogDescription className="ok-ask-text">{text}</DialogDescription>}
         {children}

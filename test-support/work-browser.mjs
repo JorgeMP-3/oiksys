@@ -1,0 +1,34 @@
+// The two engines and the two sizes in which the screens people work in are tried, and a page opened in one of them
+// that fails if it says any error by itself.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { chromium, webkit } from "playwright-core";
+
+const SIZES = { computer: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } };
+
+/** Each engine on a computer and on a phone; without `launch` where the engine is not installed. */
+export const browsers = (sizes = Object.keys(SIZES)) => [chromium, webkit].flatMap((engine) => sizes.map((size) => ({
+  name: `${engine.name()}, ${size}`, wide: size === "computer", context: { ...SIZES[size], locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" },
+  launch: existsSync(engine.executablePath()) ? () => engine.launch() : null })));
+
+/**
+ * @param {{ browser: object, context: object, origin: string, path: string, ready: string }} o
+ * @param {(tools: { page: object, writes: string[], origin: string, focused: () => Promise<string>, api: (url: string, method?: string, body?: object) => Promise<{ status: number, body: any }> }) => Promise<void>} use
+ */
+export async function openOn(t, { browser, context, origin, path, ready }, use) {
+  const own = await browser.newContext(context), page = await own.newPage(), said = [], writes = [];
+  t.after(() => own.close());
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", (error) => said.push(error.message));
+  page.on("request", (request) => request.method() !== "GET" && writes.push(new URL(request.url()).pathname));
+  await page.goto(origin + path);
+  await page.waitForSelector(ready, { state: "attached" });
+  await use({ page, writes, origin,
+    focused: () => page.evaluate(() => document.activeElement?.closest("[data-key]")?.dataset.key ?? document.activeElement?.className ?? ""),
+    // Another tab of the same person.
+    api: (url, method = "GET", body) => page.evaluate(async ([to, how, what]) => {
+      const { csrf_token: token } = await (await fetch("/auth/session")).json(), answer = await fetch(to, { method: how, headers: { "content-type": "application/json", "x-csrf-token": token }, body: what && JSON.stringify(what) });
+      return { status: answer.status, body: await answer.json().catch(() => null) };
+    }, [url, method, body]) });
+  assert.deepEqual(said, [], "the page has no errors");
+}
