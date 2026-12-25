@@ -145,15 +145,8 @@ class MonthOfferClaim(SQLModel, table=True):
     status: str = 'preview'
 
 
-class CrmImportAttempt(SQLModel, table=True):
-    """A definite refusal cannot resolve another concurrent/uncertain POST."""
-    id: str = Field(default_factory=_uuid, primary_key=True)
-    action_id: str = Field(foreign_key='agentaction.id', index=True)
-    status: str = 'pending'
-
-
 class AnalysisLinkAttempt(SQLModel, table=True):
-    """Internal outcomes of POSTs sharing one native link request/action.
+    """Outcomes of attempts sharing the same ad link request.
 
     Pending also covers a lost response or a process restart. Only all-definite
     rejections can close the shared action as failed; success takes precedence.

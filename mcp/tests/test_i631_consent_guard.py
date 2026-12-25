@@ -55,7 +55,7 @@ def test_missing_or_invalid_v2_areas_deny_and_flag_off_is_legacy(monkeypatch):
         db.commit()
         monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', False)
         old = permissions.effective_permissions(db, CALL.user_id, CALL.connection_id)
-        assert old.levels == {'work': 'write', 'structure': 'read', 'analysis': 'write', 'grapheus': 'write'}
+        assert old.levels == {'work': 'write', 'structure': 'read', 'analysis': 'write'}
         monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', True)
         new = permissions.effective_permissions(db, CALL.user_id, CALL.connection_id)
         for area in ('mcp', 'crm', 'tableros'):

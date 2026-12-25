@@ -36,7 +36,7 @@ def test_both_names_reach_marca_metadata_and_new_sessions(client, cimd_document,
     assert names(client) == [nombre, nombre, nombre, f'{nombre} Issues identity']
     result = initialize(client)
     assert result['serverInfo']['name'] == result['serverInfo']['title'] == nombre
-    assert result['instructions'].startswith(f'{nombre} is the Empresa Ejemplo hub for Plane, Analysis, Grapheus and CRM. ')
+    assert result['instructions'].startswith(f'{nombre} is the Empresa Ejemplo hub for Plane, Anuncios and CRM. ')
     assert 'Nexo' not in result['instructions'] if nombre == 'OikSys' else 'OikSys' not in result['instructions']
 
 

@@ -346,6 +346,8 @@ def _leer_con(aviso: EventoAviso, proyecto: str | None):
         herramienta, argumentos = 'get_analysis_totals', {}
     else:  # fuente_crm: the dealer's results
         herramienta, argumentos = 'get_analysis_dealer_results', {}
+    if herramienta != 'get_work_item' and herramienta not in get_settings().anuncios_tool_set:
+        return None
     return {'herramienta': herramienta, 'argumentos': {'project_id': proyecto, **argumentos}}
 
 

@@ -96,7 +96,7 @@ def test_generador_exige_puerta_y_get_de_servicio_con_el_mismo_contrato():
     assert generar_gemelas.extraer(catalog, owner) == {}
 
 
-def test_flag_apagado_contra_main_07e80a5c411812da406ff617758519f27f6bb226(monkeypatch):
+def test_disabled_capabilities_keep_the_native_tool_contract(monkeypatch):
     async def scenario():
         class Identity:
             async def resolve(self, _): return Person(PERSON, GEN)
@@ -111,21 +111,17 @@ def test_flag_apagado_contra_main_07e80a5c411812da406ff617758519f27f6bb226(monke
         monkeypatch.setattr(get_settings(), 'capacidades', '0')
         rows = [tool.model_dump(mode='json', by_alias=True, exclude_none=True)
                 for tool in await bridge.server.list_tools()]
-        expected = json.loads((Path(__file__).parent / 'fixtures/catalogo/tools-list-main-07e80a5.json').read_text())
-        # #70 deliberately extends the Ads read parameters; retain the historical snapshot for everything else.
+        assert rows and not any(row['name'].startswith('cap_') for row in rows)
+        from plane_mcp import anuncios
+        monkeypatch.setattr(get_settings(), 'anuncios_tools', ','.join(anuncios.READS))
+        catalog = {tool.name: tool for tool in await bridge.server.list_tools()}
         from plane_mcp.mcp_server import ADS_CLIENT_READS
-        baseline = {tool['name']: tool for tool in expected}
-        for tool in rows:
-            if tool['name'] in ADS_CLIENT_READS:
-                prop = tool['inputSchema']['properties']['project_id']
-                schema = next((item for item in prop.get('anyOf', []) if item.get('type') == 'string'), prop)
-                assert schema['minLength'] == 29 and 'cl_' in schema['description']
-                tool['inputSchema']['properties']['project_id'] = baseline[tool['name']]['inputSchema']['properties']['project_id']
-            elif tool['name'] == 'get_analysis_workspace_wall':
-                prop = tool['inputSchema']['properties']['project_ids']
-                assert prop['items']['minLength'] == 29 and 'cl_' in prop['description']
-                tool['inputSchema']['properties']['project_ids'] = baseline[tool['name']]['inputSchema']['properties']['project_ids']
-        assert rows == expected
+        for name in ADS_CLIENT_READS & catalog.keys():
+            prop = catalog[name].input_schema['properties']['project_id']
+            schema = next((item for item in prop.get('anyOf', []) if item.get('type') == 'string'), prop)
+            assert schema['minLength'] == 29 and 'cl_' in schema['description']
+        prop = catalog['get_analysis_workspace_wall'].input_schema['properties']['project_ids']
+        assert prop['items']['minLength'] == 29 and 'cl_' in prop['description']
         called = []
         async def execute(name, arguments, context):
             called.append(name)

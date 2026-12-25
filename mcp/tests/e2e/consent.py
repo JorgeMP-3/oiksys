@@ -21,7 +21,7 @@ with httpx.Client(timeout=20,trust_env=False,follow_redirects=False) as browser:
     reference=re.search(r'name="request" value="([^"]+)"',response.text)[1]
     csrf=browser.cookies.get('csrftoken')
     response=browser.post(consent_url,data={'csrfmiddlewaretoken':csrf,'request':reference,'decision':'allow',
-                          'work':'write','structure':'write','analysis':'none','grapheus':'none'})
+                          'work':'write','structure':'write','analysis':'none'})
     # The consent leaves by Refresh, not 302: form-action 'self' blocks redirects after a POST (#522).
     assert response.status_code==200 and 'location' not in response.headers,(response.status_code,response.text)
     response=browser.get(response.headers['refresh'].split('url=',1)[1])

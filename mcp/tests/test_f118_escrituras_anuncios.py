@@ -1,9 +1,4 @@
-"""Writes: comments and discarding a proposal in Anuncios.
-
-Each tool, with its switch off, keeps writing in Analysis (a single writer for each effect); on, it writes in Anuncios
-through the connector's channel with the acting person, and Anuncios checks the permission again. The action stays in
-the agent's record of changes: applied if Anuncios accepts it, failed if it rejects it.
-"""
+"""Changes in Anuncios use the acting person and record the outcome."""
 import httpx
 import pytest
 from sqlmodel import Session, select
@@ -12,8 +7,8 @@ from plane_mcp import anuncios
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentAction
 
-from test_a8_anuncios import fake, token, call_error, PREFIX, ANALYSIS, ACTOR, TOKEN  # noqa: F401 (fixtures)
-from test_m3_tools import native, BASE, PROJECT, AD  # noqa: F401 (fixture)
+from test_a8_anuncios import fake, token, call_error, PREFIX, ACTOR, TOKEN  # noqa: F401 (fixtures)
+from plane_fixture import native, BASE, PROJECT, AD  # noqa: F401 (fixture)
 from test_oauth import _call
 
 COMMENT = "44444444-4444-4444-8444-444444444444"
@@ -105,20 +100,3 @@ def test_an_uncertain_write_stays_pending(client, token, writes, cause):
         writes["writes"][("POST", f"{PREFIX}/{PROJECT}/comments")] = (503, {"error": {"code": "unavailable"}})
     assert "may" in call_error(client, token, "create_analysis_comment", {**BASE, "body": "Hola"})
     assert actions_of("create_analysis_comment") == [("pending", None)]  # ni aplicada ni descartada
-
-
-@pytest.mark.parametrize("name,arguments,method,path", [
-    ("create_analysis_comment", {"body": "Hola"}, "POST", ANALYSIS + "comments/"),
-    ("update_analysis_comment", {"comment_id": COMMENT, "body": "Hola"}, "PUT", ANALYSIS + f"comments/{COMMENT}/"),
-    ("delete_analysis_comment", {"comment_id": COMMENT}, "DELETE", ANALYSIS + f"comments/{COMMENT}/"),
-    ("dismiss_analysis_proposal", {"proposal_id": PROPOSAL, "reason": "seasonal"}, "POST",
-     ANALYSIS + f"proposals/{PROPOSAL}/dismiss/"),
-])
-def test_switch_off_by_default_keeps_writing_to_analysis(client, token, native, writes, name, arguments, method, path):
-    from plane_mcp.anuncios import WRITES
-    assert name in WRITES
-    writes["switch"]()  # everything off, as in production while Analysis is the reference
-    native["routes"][(method, path)] = {"id": COMMENT, "state": "dismissed"}
-    _call(client, token, name, {**BASE, **arguments})
-    assert writes["calls"] == []
-    assert [(r.method, r.url.path) for r in native["calls"]][-1] == (method, path)

@@ -46,7 +46,7 @@ _heavy_people = set()
 _heavy_tasks = set()
 
 INSTRUCTIONS = (
-    "{marca} is the {company} hub for Plane, Analysis, Grapheus and CRM. "
+    "{marca} is the {company} hub for Plane, Anuncios and CRM. "
     "Plane manages projects, work items, cycles and modules. Start with whoami; "
     "list_projects gives project UUIDs for whats_happening. An identifier like NORTE-12 "
     "can also be resolved with get_work_item_by_identifier to obtain the piece and project UUIDs. "
@@ -59,9 +59,8 @@ INSTRUCTIONS = (
     "use detail=true for full data and follow next_cursor. Writes apply immediately and return "
     "an action_id; when the reply says undoable=true, list_my_changes and undo_change let you "
     "undo it while the changed content still matches. Use only the user's requested changes. "
-    "CRM mapping edits require preview_crm_mapping first and update_crm_mapping only after the person approves "
-    "the native impact. CRM undo_change also returns a preview first: repeat with its confirm_token only after approval. "
-    "Deleting a Paso and unlinking relations, cycle/module memberships, links or Analysis ads "
+    "Use preview_crm_source_mapping before apply_crm_source_mapping. Show the impact and obtain approval first. "
+    "Deleting a Paso and unlinking relations, cycle/module memberships, links or ads "
     "require allow_delete. These destructive tools return a preview and confirm_token first: show it to the user, "
     "then call with identical arguments and the token only after approval. Native Plane "
     "permissions and the person's consent limits apply to every call. A 403 denies this "
@@ -203,12 +202,16 @@ class CompactMCPServer(MCPServer):
         shared_clients = overlaps(*pairs[0])
         relation_scopes = dict(zip(('editar', 'borrar'), (overlaps(*pair) for pair in pairs[1:])))
 
+        enabled_ads = get_settings().anuncios_tool_set
+
         def visible(name):
+            if name in anuncios.READS | anuncios.WRITES and name not in enabled_ads:
+                return False
             # Undo gets its final permission from the record of the action, on each call.
             if name == 'undo_change':
                 return any(photo.scopes.get('mcp', {}).get(action) == '*'
                            and any(photo.scopes.get(app, {}).get(action) and bridge.connection_allows(call, app, 'editar')
-                                   for app in ('plane', 'crm', 'anuncios'))
+                                   for app in ('plane', 'anuncios'))
                            for action in ('editar', 'borrar'))
             policy = POLICIES.get(name)
             if not policy:
@@ -255,7 +258,7 @@ class CompactMCPServer(MCPServer):
             re.fullmatch(r'cap_[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*_v[1-9][0-9]*', name)) else 'invalid'
         targets = {}
         if isinstance(arguments, dict):
-            if name in ADS_CLIENT_READS and anuncios.enabled(name):
+            if name in ADS_CLIENT_READS:
                 client = arguments.get('project_id')
                 if isinstance(client, str) and re.fullmatch(r'cl_[0-9a-hjkmnp-tv-z]{26}', client):
                     targets['client_id'] = client
@@ -277,7 +280,7 @@ class CompactMCPServer(MCPServer):
                 if valid:
                     targets[key] = valid
             values = arguments.get('project_ids')
-            parse = _client_id if name == 'get_analysis_workspace_wall' and anuncios.enabled(name) else _uuid
+            parse = _client_id if name == 'get_analysis_workspace_wall' else _uuid
             if isinstance(values, list) and len(values) <= 20 and all(parse(value) for value in values):
                 targets['project_ids'] = [parse(value) for value in values]
         target = json.dumps(targets, separators=(',', ':'), sort_keys=True) if targets else None
@@ -311,7 +314,7 @@ class CompactMCPServer(MCPServer):
                 result = await self._call_authorized(name, arguments, context)
                 result_status = 'ok'
                 return result
-            if name == 'get_project_status':
+            if name == 'get_project_status' or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name)):
                 result_status = 'denied'
                 raise ToolError('Permission denied')
             from plane_mcp.consent_binding import current as current_binding
@@ -331,9 +334,9 @@ class CompactMCPServer(MCPServer):
                             raise ToolError('Permission denied')
                         # These owned undo helpers historically require write
                         # consent; their native guards and confirmation remain.
-                        destructive = action.undo_kind in ('delete_created', 'month_campaign', 'crm_import', 'unlink_analysis_ad')
+                        destructive = action.undo_kind in ('delete_created', 'month_campaign', 'unlink_analysis_ad')
                         access = 'write'
-                        app = 'crm' if action.undo_kind in ('crm_mapping', 'crm_import') else {
+                        app = {
                             'work': 'plane', 'structure': 'plane', 'analysis': 'anuncios'}.get(action.area)
                         if not app:
                             raise ToolError('Permission denied')
@@ -475,7 +478,7 @@ class CompactMCPServer(MCPServer):
                     settings = get_settings()
                     if person.user_id in _heavy_people or len(_heavy_people) >= settings.analysis_pesada_concurrencia:
                         result_status = 'heavy_busy'
-                        raise ToolError('Heavy Analysis is busy. Retry later.')
+                        raise ToolError('Ad reporting is busy. Retry later.')
                     _heavy_people.add(person.user_id)
                     async def execute_heavy():
                         try:
@@ -493,7 +496,7 @@ class CompactMCPServer(MCPServer):
                         result = await asyncio.wait_for(asyncio.shield(task), settings.analysis_pesada_timeout_s)
                     except TimeoutError:
                         result_status = 'heavy_timeout'
-                        raise ToolError('Heavy Analysis timed out. Retry later.') from None
+                        raise ToolError('Ad reporting timed out. Retry later.') from None
                 else:
                     result = await self._call_authorized(name, arguments, context)
             if isinstance(result, InputRequiredResult):
@@ -529,9 +532,6 @@ class CompactMCPServer(MCPServer):
             elicitation.mode.reset(confirmation_mode)
 
     async def _call_authorized(self, name, arguments, context=None):
-        if name == 'suggest_resources' and set(arguments) != {'workspace_slug', 'project_id', 'work_item_id'}:
-            # The SDK drops unknown top-level kwargs before calling a tool.
-            raise ToolError('suggest_resources accepts only workspace, project and work item identifiers.')
         if name in CRM_SERVICE_TOOLS:
             common = {'client_id', 'source'}
             mapping = common | {'expected'}
@@ -554,7 +554,7 @@ class CompactMCPServer(MCPServer):
                 raise ToolError('Invalid project status arguments.') from None
             # SDK argument errors include the rejected input value by default.
             # CRM captures may contain a mistakenly supplied contact field.
-            if (name in ('preview_crm_import', 'apply_crm_import') or name in CRM_SERVICE_TOOLS) and isinstance(exc.__cause__, ValidationError):
+            if name in CRM_SERVICE_TOOLS and isinstance(exc.__cause__, ValidationError):
                 raise ToolError('Invalid CRM import fields or limits; use the closed worker projection without personal data.') from None
             raise
         if not isinstance(result, CallToolResult) or result.structured_content is None:
@@ -832,16 +832,14 @@ class PlaneMCP:
             with Session(_engine) as session:
                 action = session.get(AgentAction, action_id)
                 if action and action.user_id == call.user_id and action.connection_id == call.connection_id:
-                    if action.undo_kind in ('crm_mapping', 'crm_import'):
-                        app = 'crm'
-                    elif action.area in ('work', 'structure'):
+                    if action.area in ('work', 'structure'):
                         app = 'plane'
                     elif action.area == 'analysis':
                         app = 'anuncios'
                     else:
                         app = None
                     if app:
-                        operation = 'borrar' if action.undo_kind in ('delete_created', 'month_campaign', 'crm_import', 'unlink_analysis_ad') else 'editar'
+                        operation = 'borrar' if action.undo_kind in ('delete_created', 'month_campaign', 'unlink_analysis_ad') else 'editar'
                         policy = (app, operation)
                         undo_projects = action_projects(action)
         if not call or not policy or not self._identity or not self._permissions or not isinstance(arguments, dict):
@@ -858,7 +856,7 @@ class PlaneMCP:
             return person, await self._permissions.check(person.user_id, 'mcp', policy[1], generation=person.generation)
         targets = [None]
         if name in PROJECT_SCOPED:
-            parse = _client_id if name in ADS_CLIENT_READS and anuncios.enabled(name) else _uuid
+            parse = _client_id if name in ADS_CLIENT_READS else _uuid
             target = parse(arguments.get('project_id'))
             if arguments.get('project_id') is not None and not target or not target and name not in OPTIONAL_PROJECT:
                 return person, False
@@ -871,7 +869,7 @@ class PlaneMCP:
             values = arguments.get('project_ids')
             if not isinstance(values, list) or not 1 <= len(values) <= 20:
                 return person, False
-            parse = _client_id if anuncios.enabled(name) else _uuid
+            parse = _client_id
             targets = [parse(value) for value in values]
             if not all(targets):
                 return person, False
@@ -1034,10 +1032,8 @@ class PlaneMCP:
             and (preview_route[1] == 'check' or isinstance(json, dict) and json.get('apply') is False))
         work_preview = work_preview or (area == 'work' and re.fullmatch(
             r'/api/v1/workspaces/[a-zA-Z0-9_-]+/projects/[0-9a-f-]{36}/month-campaign-offers/preview/', path))
-        grapheus_preview = (area == 'grapheus' and re.fullmatch(
-            r'/api/v1/workspaces/[a-zA-Z0-9_-]+/projects/[0-9a-f-]{36}/issues/[0-9a-f-]{36}/grapheus/external-masters/check/', path))
-        if read_only_post and not (method == 'POST' and access == 'read' and (work_preview or grapheus_preview)):
-            raise ToolError('Read-only POST is limited to the offer or external-master preview route')
+        if read_only_post and not (method == 'POST' and access == 'read' and work_preview):
+            raise ToolError('Read-only POST is limited to offer previews')
         if non_destructive_delete and method != 'DELETE':
             raise ToolError('A non-destructive DELETE declaration requires method DELETE')
         if area is None and (path not in ('/api/v1/users/me/', '/api/v1/users/me/context/') or method != 'GET'):
@@ -1071,10 +1067,6 @@ class PlaneMCP:
                                   entity_id=entity_id, undo_kind=kind, undo_data=data)
         actions.finish(action_id)
         return action_id
-
-    async def image(self, path):
-        """Trusted native Analysis bytes, always under Analysis read consent."""
-        return await call_api(self.check('analysis', 'read'), 'GET', path, image=True)
 
     async def structural(self, tool, args, confirm_token, *, area, access, preview, state, apply):
         call = self.check(area, access)

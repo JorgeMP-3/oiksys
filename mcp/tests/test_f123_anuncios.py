@@ -1,9 +1,4 @@
-"""`get_analysis_creative_patterns` served by Anuncios, behind its switch.
-
-Anuncios publishes the creative patterns in the Analysis shape, `analysis.creative-patterns.v1`, in the service twin of
-`GET /clients/{id}/creative-patterns` and `…/examples`, and checks the acting person's `anuncios · leer` again. The tool
-is called off (Analysis) and on (Anuncios), with the same fake Anuncios as test_a8_anuncios. Only synthetic data.
-"""
+"""Creative patterns and examples served by Anuncios."""
 import asyncio
 
 import httpx
@@ -12,8 +7,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from plane_mcp import anuncios
 from plane_mcp.config import get_settings
-from test_a8_anuncios import CLIENT, fake, token, both, call_error, PREFIX, ANALYSIS, PLANE_USER, PERSON, GEN  # noqa: F401
-from test_m3_tools import native, BASE, PROJECT  # noqa: F401
+from test_a8_anuncios import CLIENT, fake, token, read_ads, call_error, PREFIX, PLANE_USER, PERSON, GEN  # noqa: F401
+from plane_fixture import native, BASE, PROJECT  # noqa: F401
 from test_oauth import _call
 
 NAME = "get_analysis_creative_patterns"
@@ -24,9 +19,8 @@ EXAMPLES = {**ARGS, "view": "examples", "cohort_id": "b" * 64, "group_id": "c" *
 ROOT_PATH = f"{PREFIX}/{CLIENT}/creative-patterns"
 
 
-def patterns(origin="analysis"):
-    """The same read in both sources; Anuncios adds `ad_name` to each example."""
-    item = {"ad_id": "ad-1", **({"ad_name": "Anuncio sintético"} if origin == "anuncios" else {})}
+def patterns():
+    item = {"ad_id": "ad-1", "ad_name": "Anuncio sintético"}
     return {"schema": "analysis.creative-patterns.v1", "mode": "patterns",
             "scope": {"project_id": PROJECT, "business_line": "aldora:vn"}, "evidence_hash": "a" * 64,
             "ranking_allowed": False, "policy": {"interval": {"state": "method_pending"}},
@@ -38,13 +32,13 @@ def patterns(origin="analysis"):
 
 
 def test_same_reading_from_anuncios_with_the_same_query(client, token, native, fake):
-    before, after = both(client, token, native, fake, NAME, {**ARGS, "detail": True},
-                         {("GET", ANALYSIS + "creative-patterns/"): patterns()}, {ROOT_PATH: patterns("anuncios")})
+    after = read_ads(client, token, native, fake, NAME, {**ARGS, "detail": True},
+                     {ROOT_PATH: patterns()})
     item = after["cohorts"][0]["groups"][0]["examples"]["items"][0]
-    assert item.pop("ad_name") == "Anuncio sintético" and after == before
+    assert item["ad_name"] == "Anuncio sintético" and after == patterns()
     [request] = fake["calls"]
     assert request.url.path == ROOT_PATH
-    assert dict(request.url.params) == dict(native["calls"][0].url.params) == {
+    assert dict(request.url.params) == {
         "business_line": "aldora:vn", "from": "2026-10-01", "to": "2026-10-02", "feature": "vehicle",
         "temporal_basis": "confirmed_version", "label_basis": "effective", "sample_kind": "balanced",
         "data_origin": "real"}
@@ -52,17 +46,17 @@ def test_same_reading_from_anuncios_with_the_same_query(client, token, native, f
 
 def test_compact_from_anuncios_omits_only_the_per_ad_context(client, token, fake):
     fake["switch"](NAME)
-    fake["routes"][ROOT_PATH] = patterns("anuncios")
+    fake["routes"][ROOT_PATH] = patterns()
     result = _call(client, token, NAME, ARGS)
     cohort = result["cohorts"][0]
     assert "individual_context" not in cohort
     assert cohort["individual_context_read"] == {"omitted_rows": 1, "detail": True}
-    assert cohort["groups"] == patterns("anuncios")["cohorts"][0]["groups"]
+    assert cohort["groups"] == patterns()["cohorts"][0]["groups"]
 
 
 def test_examples_follow_the_cursor_on_anuncios(client, token, fake):
     fake["switch"](NAME)
-    value = {**patterns("anuncios"), "cohort_id": "b" * 64, "group_id": "c" * 64,
+    value = {**patterns(), "cohort_id": "b" * 64, "group_id": "c" * 64,
              "examples": {"count": 6, "returned_count": 5, "items": [{"ad_id": "ad-1"}], "next_cursor": "next"}}
     fake["routes"][ROOT_PATH + "/examples"] = value
     result = _call(client, token, NAME, {**EXAMPLES, "detail": True})
@@ -93,13 +87,6 @@ def test_anuncios_errors_keep_their_meaning(client, token, fake, status, code, p
     assert phrase in text and (status == 404 or "No data was returned" in text)
 
 
-def test_off_by_default_it_still_reads_analysis(client, token, native, fake):
-    assert NAME not in get_settings().anuncios_tool_set
-    native["routes"][("GET", ANALYSIS + "creative-patterns/")] = patterns()
-    _call(client, token, NAME, ARGS)
-    assert fake["calls"] == [] and native["calls"]
-
-
 @pytest.mark.oiksys_guard
 def test_panel_permission_and_anuncios_both_check(fake, monkeypatch):
     """The portal on each call: without `anuncios · leer`, Anuncios hears nothing; with it, Anuncios looks again."""
@@ -127,7 +114,7 @@ def test_panel_permission_and_anuncios_both_check(fake, monkeypatch):
             monkeypatch.setattr(bridge, "current_call", lambda: call)
             monkeypatch.setattr(bridge, "check", lambda area, access="read": call)
             fake["switch"](NAME)
-            fake["routes"][ROOT_PATH] = patterns("anuncios")
+            fake["routes"][ROOT_PATH] = patterns()
             arguments = {k: v for k, v in ARGS.items()}
             with pytest.raises(ToolError, match="Permission denied"):
                 await bridge.server.call_tool(NAME, arguments)

@@ -9,12 +9,12 @@ from uuid import UUID
 import pytest
 
 from test_oauth import _tokens, _register, _rpc
-from test_m3_tools import native, BASE, PROJECT  # noqa: F401 (fixture)
+from ad_reports import report
+from plane_fixture import BASE, PROJECT  # noqa: F401 (fixture)
 
 URI = 'ui://oiksys/resultados.html'
 DATOS = Path(__file__).resolve().parents[1] / 'web/src/widgets/resultados.js'
 NODE = shutil.which('node')  # The image has no Node: there web/widget-test.mjs covers it.
-PATH = f'/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/dealer-results/'
 
 
 def identity(number):
@@ -25,7 +25,7 @@ def _access(client):
     return _tokens(client, _register(client), 'person-a')['access_token']
 
 
-def _dealer(native, name='Concesionario Sintético', source='manual'):
+def _dealer(report, name='Concesionario Sintético', source='manual'):
     def month(key, orders):
         return {'month': key, 'orders': orders, 'metrics': {'from': key + '-01', 'to': key + '-30', 'connector': {'configured': True},
             'groups': [{'account_id': identity(100), 'currency': 'EUR', 'data_origin': 'real',
@@ -33,8 +33,8 @@ def _dealer(native, name='Concesionario Sintético', source='manual'):
                         'totals': {'account': {'spend': '1234.50', 'leads': 41, 'cpl': '30.11', 'ctr': '1.00'}},
                         'coverage': {'account': {'requested_days': 30, 'queried_days': 30, 'failed_days': 0,
                                                  'partial_days': 0, 'retained_rows': 0}}}]}}
-    native['routes'][('GET', PATH)] = {
-        'schema': 'analysis.dealer.v2', 'project_id': PROJECT, 'project_name': name,
+    report["response"] = {
+        'schema': 'oiksys-ads.dealer-results.v1', 'project_id': PROJECT, 'project_name': name,
         'accounts': [{'id': identity(100), 'external_account_id': 'act_1', 'name': 'Cuenta sintética'}],
         'current': month('2026-10', {'pedidos': 8, 'source': source, 'observed_at': '2026-10-14T10:00:00Z'}),
         'previous': month('2026-09', None)}
@@ -47,8 +47,8 @@ def test_dealer_results_links_the_results_widget(client):
     assert tool['annotations']['readOnlyHint']
 
 
-def test_the_dealer_result_is_unchanged_by_the_widget(client, native):
-    _dealer(native)
+def test_the_dealer_result_is_unchanged_by_the_widget(client, report):
+    _dealer(report)
     result = _rpc(client, _access(client), 'tools/call', {'name': 'get_analysis_dealer_results',
                   'arguments': {**BASE, 'month': '2026-10'}}).json()['result']
     assert not result.get('isError') and 'ui' not in (result.get('_meta') or {})
@@ -60,9 +60,9 @@ def test_the_dealer_result_is_unchanged_by_the_widget(client, native):
 
 
 @pytest.mark.skipif(not (NODE and DATOS.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
-def test_results_widget_paints_the_real_result_without_ids_or_emails(client, native):
+def test_results_widget_paints_the_real_result_without_ids_or_emails(client, report):
     """The model still gets the native result; the widget names accounts «Cuenta N» and cleans free text."""
-    _dealer(native, name=f'Cliente ana@example.test {identity(9)}', source=f'import_{identity(5)}')
+    _dealer(report, name=f'Cliente ana@example.test {identity(9)}', source=f'import_{identity(5)}')
     result = _rpc(client, _access(client), 'tools/call', {'name': 'get_analysis_dealer_results',
                   'arguments': {**BASE, 'month': '2026-10'}}).json()['result']
     structured = result['structuredContent']

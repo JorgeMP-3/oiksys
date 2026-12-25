@@ -221,7 +221,9 @@ def test_mas_de_un_lote_de_avisos_ajenos_no_esconde_el_propio(monkeypatch):
         session.commit()
     r = _cambios()
     assert [c['client_id'] for c in r['cambios']] == [CL_A] and r['next_cursor'] is None
-    assert r['cambios'][0]['leer_con'] == {'herramienta': 'get_analysis_dealer_results',
+    assert r['cambios'][0]['leer_con'] is None
+    monkeypatch.setattr(get_settings(), 'anuncios_tools', 'get_analysis_dealer_results')
+    assert _cambios()['cambios'][0]['leer_con'] == {'herramienta': 'get_analysis_dealer_results',
                                            'argumentos': {'project_id': P_A}}
 
 
@@ -342,7 +344,7 @@ def test_punta_a_punta_la_persona_solo_ve_lo_que_puede_leer(encendido, monkeypat
             # The permission is looked at again on each read: removed in the portal, it disappears at once.
             permisos['plane'] = {}
             assert {c['client_id'] for c in (await leer())['cambios']} == {CL_B}
-            # And the connection's consent: without the Analysis area, nothing from the CRM.
+            # And the connection's consent: without the analysis consent area, nothing from the CRM.
             with Session(_engine) as session:
                 session.add(AgentPolicy(user_id=PLANE, levels=json.dumps({'analysis': 'none'}), allow_delete=False))
                 session.commit()

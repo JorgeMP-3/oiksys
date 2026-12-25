@@ -1,4 +1,4 @@
-"""Reported MCP envelope/link failures reproduced through OAuth JSON-RPC."""
+"""Link metadata and undo over OAuth and JSON-RPC."""
 import json
 
 import httpx
@@ -6,26 +6,9 @@ import pytest
 
 from plane_mcp import plane
 from test_oauth import _register, _tokens, _call, _rpc
-from test_m3_tools import native, PROJECT, ITEM
+from plane_fixture import ITEM
 
 BASE = {'workspace_slug':'synthetic', 'project_id':'11111111-1111-4111-8111-111111111111', 'work_item_id':'33333333-3333-4333-8333-333333333333'}
-
-
-@pytest.mark.parametrize('tool,fields', [
-    ('start_grapheus_http_tracer', ('expected_revision','fields')),
-    ('save_grapheus_briefing', ('request_id','expected_revision','expected_issue_revision','resource_version_id','format','briefing_text','confirmed_fields','attachment_ids')),
-    ('prepare_grapheus_proposal', ('expected_revision','pipeline_version','provider','transition','briefing','briefing_hash','asset_ids')),
-    ('command_grapheus_briefing', ('request_id','expected_revision','action')),
-])
-def test_missing_envelope_fields_are_advertised_and_rejected_before_plane(client, native, tool, fields):
-    token = _tokens(client, _register(client), 'person-a')['access_token']
-    catalog = {t['name']:t for t in _rpc(client, token, 'tools/list').json()['result']['tools']}
-    schema = catalog[tool]['inputSchema']
-    body = schema['$defs'][schema['properties']['body']['$ref'].rsplit('/',1)[-1]]
-    assert set(fields) <= set(body['required'])
-    result = _rpc(client,token,'tools/call', {'name':tool,'arguments':{**BASE,'body':{}}}).json()['result']
-    assert result['isError'] and all(f in str(result) for f in fields)
-    assert native['calls'] == []
 
 
 @pytest.mark.parametrize('detail', [True,False])
@@ -66,12 +49,3 @@ def test_link_undo_only_accepts_an_auto_title_for_a_creation_without_a_title(cli
     assert bool(result.get('isError')) is conflict
     assert (link_path in simulated_plane['entities']) is conflict
     assert simulated_plane['entities'][parent_path] == parent
-
-
-def test_workspace_cpl_sort_reaches_native_without_client_grouping(client,native):
-    token = _tokens(client,_register(client),'person-a')['access_token']
-    _call(client,token,'get_analysis_workspace_wall',{'workspace_slug':'synthetic','project_ids':[PROJECT],
-        'filters':{'order':'cpl','group':''},'limit':10,'fields':['name','cpl','verdict']})
-    request = native['calls'][-1]
-    assert request.url.params['order'] == 'cpl' and request.url.params['group'] == ''
-    assert request.url.params['limit'] == '10'

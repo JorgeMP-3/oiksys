@@ -2,8 +2,8 @@
 import pytest
 
 from plane_mcp import anuncios
-from test_a8_anuncios import CLIENT, fake, token, call_error, PREFIX, ANALYSIS, ACCOUNT, DEFINITION
-from test_m3_tools import native, BASE, PROJECT
+from test_a8_anuncios import CLIENT, fake, token, call_error, PREFIX, ACCOUNT, DEFINITION
+from plane_fixture import native, BASE, PROJECT
 from test_oauth import _call
 
 
@@ -13,8 +13,8 @@ from test_oauth import _call
 ])
 def test_switch_and_permission(client, token, native, fake, name, args, suffix):
     assert name in anuncios.parse_tools(name)
-    _call(client, token, name, {**BASE, **args})
-    assert native['calls'][-1].url.path == ANALYSIS + suffix + '/'
+    assert call_error(client, token, name, {**BASE, **args})
+    assert not native["calls"]
     assert not fake['calls']
     fake['switch'](name)
     fake['status'] = 403

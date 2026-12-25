@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from test_oauth import _tokens, _register, _rpc
-from test_m3_tools import native  # noqa: F401 (fixture)
+from ad_reports import report  # noqa: F401 (fixture)
 from plane_mcp import apps
 
 PROJECT = '11111111-1111-4111-8111-111111111111'
@@ -144,11 +144,11 @@ def _node(module, function, value):
                           capture_output=True, text=True, timeout=30, check=True).stdout
 
 
-def _wall(client, native, rows):
-    from test_m3_tools import BASE, PROJECT
-    page = {'schema': 'analysis.wall.v1', 'project_id': PROJECT, 'project_name': 'Norte Sintética', 'count': len(rows),
+def _wall(client, report, rows):
+    from plane_fixture import BASE, PROJECT
+    page = {'schema': 'oiksys-ads.ads.v1', 'project_id': PROJECT, 'project_name': 'Norte Sintética', 'count': len(rows),
             'next_cursor': None, 'periods': [], 'results': rows, 'totals': []}
-    native['routes'][('GET', f'/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/')] = page
+    report["response"] = page
     return _rpc(client, _access(client), 'tools/call', {'name': 'get_analysis_wall', 'arguments': BASE}).json()['result']
 
 
@@ -160,8 +160,8 @@ def _wall_row(name):
             'metrics': [metric], 'verdict': {'class': 'good', 'source': 'jev'}}
 
 
-def test_the_wall_result_is_unchanged_by_the_widget(client, native):
-    result = _wall(client, native, [_wall_row('08/10 Cendra Ladera')])
+def test_the_wall_result_is_unchanged_by_the_widget(client, report):
+    result = _wall(client, report, [_wall_row('08/10 Cendra Ladera')])
     assert not result.get('isError') and 'ui' not in (result.get('_meta') or {})
     assert [block['type'] for block in result['content']] == ['text']
     assert json.loads(result['content'][0]['text']) == result['structuredContent']
@@ -170,9 +170,9 @@ def test_the_wall_result_is_unchanged_by_the_widget(client, native):
 
 
 @pytest.mark.skipif(not (NODE and DATOS_ANUNCIOS.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
-def test_ads_widget_paints_the_wall_figures_and_never_an_email_or_uuid(client, native):
+def test_ads_widget_paints_the_wall_figures_and_never_an_email_or_uuid(client, report):
     hidden = str(uuid4())
-    structured = _wall(client, native, [_wall_row('08/10 Cendra Ladera'), _wall_row(f'Para ana@example.test {hidden}'),
+    structured = _wall(client, report, [_wall_row('08/10 Cendra Ladera'), _wall_row(f'Para ana@example.test {hidden}'),
                                         _wall_row(hidden.upper())])['structuredContent']
     assert structured['results'][1]['name'].startswith('Para ana@example.test')
     shown = _node(DATOS_ANUNCIOS, 'anuncios', structured).replace('\u00a0', ' ')

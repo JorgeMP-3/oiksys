@@ -16,7 +16,7 @@ PIECE = {'id': 'p1', 'name': 'Story', 'client': {'id': 'c1', 'name': 'Cliente'},
          'href': '/demo/browse/NORTE-31/', 'date': '2026-10-21', 'start_date': None, 'target_date': '2026-10-21'}
 OFFER = {'work_item': {'id': 'p3', 'key': 'NORTE-7', 'name': 'Oferta', 'href': '/demo/browse/NORTE-7/'},
          'project': {'id': 'c1', 'identifier': 'NORTE'}, 'state': 'vencida', 'valid_until': '2026-03-31',
-         'active_ads': 2, 'ads': [{'id': 'a2', 'name': 'Anuncio', 'href': '/demo/projects/c1/analysis/?ad=a2'}]}
+         'active_ads': 2, 'ads': [{'id': 'a2', 'name': 'Anuncio', 'href': '/anuncios/?cliente=c1&anuncio=a2'}]}
 INTAKE = {'id': 'i1', 'channel': 'email', 'received_at': '2026-10-21T08:00:00Z', 'last_message_at': '2026-10-21T08:00:00Z',
           'title': 'Consulta', 'summary': None, 'sender': 'cliente.es', 'forwarded': False,
           'project': {'id': 'r1', 'identifier': 'RECEPAB12CD', 'name': 'Sin cliente'}, 'unassigned': True,
@@ -24,7 +24,7 @@ INTAKE = {'id': 'i1', 'channel': 'email', 'received_at': '2026-10-21T08:00:00Z',
 RECEPTION = {'schema_version': 'nexo-recepcion.v1', 'generated_at': '2026-10-21T09:00:00Z', 'workspace_slug': 'demo',
              'filters': {'project_ids': []}, 'total': 3, 'items': [INTAKE], 'next_cursor': {'items': None}}
 ALERT = {'project': {'id': 'c1', 'identifier': 'NORTE'}, 'ad': {'id': 'a1', 'name': 'Anuncio'},
-         'verdict': 'mal', 'value': 0.8, 'since': '2026-10-20T08:00:00Z', 'href': '/demo/projects/c1/analysis/?ad=a1'}
+         'verdict': 'mal', 'value': 0.8, 'since': '2026-10-20T08:00:00Z', 'href': '/anuncios/?cliente=c1&anuncio=a1'}
 
 
 def readers():

@@ -8,9 +8,9 @@ from plane_mcp.db import _engine
 from plane_mcp.models import AgentAction
 
 from plane_mcp import anuncios
-from test_a8_anuncios import fake, token, PREFIX, ANALYSIS
-from test_f117b_anuncios import anuncios_settings, analysis_settings, FIELDS
-from test_m3_tools import native, BASE, PROJECT
+from test_a8_anuncios import fake, token, PREFIX
+from test_f117b_anuncios import anuncios_settings, FIELDS
+from plane_fixture import native, BASE, PROJECT
 from test_oauth import _call, _rpc
 
 
@@ -38,12 +38,9 @@ def call(client, token, *, scope='project', values=None):
                  {**BASE, 'scope': scope, 'values': values or {'cpl_target': '30.00'}})
 
 
-def test_switch_off_preserves_analysis_and_on_translates(client, token, native, fake, service):
+def test_project_settings_translate_to_anuncios(client, token, native, fake, service):
     assert 'update_analysis_verdict_settings' in anuncios.parse_tools('update_analysis_verdict_settings')
-    native['routes'][('GET', ANALYSIS + 'verdict-settings/')] = analysis_settings()
-    native['routes'][('PUT', ANALYSIS + 'verdict-settings/')] = analysis_settings()
-    before = call(client, token)
-    assert service['calls'] == [] and native['calls'][-1].method == 'PUT'
+    assert not native['calls']
     fake['switch']('update_analysis_verdict_settings')
     result = call(client, token)
     assert [r.method for r in service['calls']] == ['GET', 'PUT']
@@ -55,7 +52,7 @@ def test_switch_off_preserves_analysis_and_on_translates(client, token, native, 
     assert body['values']['cpl_target'] == '30.00' and body['values']['warn_multiplier'] is None
     assert result['result']['project']['cpl_target'] == '30.00'
     assert result['result']['mine'] is None and result['result']['schema'] == 'oiksys-ads.verdict-settings.v1'
-    assert result['previous']['scope'] == before['previous']['scope'] == 'project'
+    assert result['previous']['scope'] == 'project'
     assert result['previous']['values']['cpl_target'] == '25.00' and result['undoable'] is False
 
 

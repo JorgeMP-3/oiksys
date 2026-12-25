@@ -1,27 +1,15 @@
-"""Four more analysis* reads served by Anuncios, each behind its switch.
-
-`get_analysis_wall_series`, `get_analysis_wall_readings`, `get_analysis_ingestion_health` and `list_analysis_proposals`.
-Each one is called off (Analysis) and on (Anuncios), with the same fake Anuncios as test_a8_anuncios. The differences
-Anuncios does not cover yet are written, one by one.
-"""
+"""Anuncios wall series, review cards, ingestion health and proposals."""
 import pytest
 
-from test_a8_anuncios import (CLIENT, fake, token, same_shape, both, call_error, PREFIX, ANALYSIS, ACCOUNT, DEFINITION, PERIOD,
-                              ANALYSIS_DEFINITION, analysis_wall, anuncios_wall, analysis_row)
-from test_m3_tools import native, BASE, PROJECT, AD
+from test_a8_anuncios import (CLIENT, fake, token, read_ads, call_error, PREFIX, ACCOUNT, DEFINITION, PERIOD,
+                              anuncios_wall)
+from plane_fixture import native, BASE, PROJECT, AD
 from test_oauth import _call
 
 PROPOSAL = "44444444-4444-4444-8444-444444444444"
 
 
 # get_analysis_wall_series ------------------------------------------------------------------------------------
-
-def analysis_wall_series(by=None):
-    group = {"currency": "EUR", "definition_id": DEFINITION, "definition": ANALYSIS_DEFINITION, "data_origin": "real",
-             "period": PERIOD, "account_ids": [ACCOUNT], **({"account_id": ACCOUNT} if by == "account" else {}),
-             "days": [{"date": "2026-11-01", "spend": "10.00", "leads": 1, "cpl": "10.00", "rows": 1}]}
-    return {"schema": "analysis.wall.series.v1", "project_id": PROJECT, "mode": "ads", **({"by": by} if by else {}),
-            "count": 1, "filters": {"period": "last_30_days"}, "generations": {}, "periods": [PERIOD], "groups": [group]}
 
 
 def anuncios_wall_series(by=None):
@@ -34,17 +22,15 @@ def anuncios_wall_series(by=None):
 
 
 @pytest.mark.parametrize("by", [None, "account"])
-def test_wall_series_same_shape(client, token, native, fake, by):
+def test_wall_series_projection(client, token, native, fake, by):
     filters = {"period": "last_30_days", **({"by": by} if by else {})}
-    before, after = both(client, token, native, fake, "get_analysis_wall_series", {**BASE, "filters": filters},
-                         {("GET", ANALYSIS + "wall/series/"): analysis_wall_series(by)},
-                         {f"{PREFIX}/{PROJECT}/wall/series": anuncios_wall_series(by),
+    after = read_ads(client, token, native, fake, "get_analysis_wall_series", {**BASE, "filters": filters},
+                     {f"{PREFIX}/{PROJECT}/wall/series": anuncios_wall_series(by),
                           f"{PREFIX}/{PROJECT}/ads": anuncios_wall()})
     # The series of the Anuncios wall does not bring the comparison window: it is missing, not assumed.
-    same_shape(before, after, subset=("definitions",), missing=("comparison_from", "comparison_to"))
-    assert after["schema"] == "oiksys-ads.wall-series.v1" and after.get("by") == before.get("by")
+    assert after["schema"] == "oiksys-ads.wall-series.v1" and after.get("by") == by
     point = after["groups"][0]["days"][0]
-    assert point == before["groups"][0]["days"][0] == {"date": "2026-11-01", "spend": "10.00", "leads": 1,
+    assert point == {"date": "2026-11-01", "spend": "10.00", "leads": 1,
                                                        "cpl": "10.00", "ctr": None}
     window = after["windows"][0]  # the timezone comes from the Anuncios inventory and the window, from its filters
     assert (window["timezone"], window["key"], window["from"], window["to"]) == ("Europe/Madrid", "last_30_days", "2026-10-03", "2026-11-01")
@@ -70,18 +56,11 @@ def test_wall_series_by_concept_is_an_error_not_a_summed_series(client, token, f
 
 # get_analysis_wall_readings ----------------------------------------------------------------------------------
 
-def analysis_readings():
-    row = {k: v for k, v in analysis_row().items() if k in ("id", "name", "account_id", "cohort", "metrics", "verdict",
-                                                             "effective_verdict", "ai", "external_ad_id")}
-    return {**analysis_wall(), "schema": "analysis.wall.readings.v1", "results": [{**row, "comment_count": 0}]}
 
-
-def test_wall_readings_same_shape(client, token, native, fake):
+def test_wall_readings_projection(client, token, native, fake):
     filters = {"ai": "disagree", "verdict": "bad"}
-    before, after = both(client, token, native, fake, "get_analysis_wall_readings", {**BASE, "filters": filters},
-                         {("GET", ANALYSIS + "wall/readings/"): analysis_readings()},
-                         {f"{PREFIX}/{PROJECT}/ads": anuncios_wall()})
-    same_shape(before, after, subset=("definitions", "effective_verdict"))
+    after = read_ads(client, token, native, fake, "get_analysis_wall_readings", {**BASE, "filters": filters},
+                     {f"{PREFIX}/{PROJECT}/ads": anuncios_wall()})
     row = after["results"][0]
     assert (row["id"], row["verdict"], row["ai"]) == (AD, "bad", {"judgement": "watch", "action": "Revisar la pieza"})
     # Anuncios does not count comments through this channel: it is missing, not zero.
@@ -92,12 +71,9 @@ def test_wall_readings_same_shape(client, token, native, fake):
 
 def test_wall_readings_fields(client, token, native, fake):
     fields = ["name", "verdict", "ai.judgement", "ai.action", "external_ad_id"]
-    before, after = both(client, token, native, fake, "get_analysis_wall_readings", {**BASE, "fields": fields},
-                         {("GET", ANALYSIS + "wall/readings/"): analysis_readings()},
-                         {f"{PREFIX}/{PROJECT}/ads": anuncios_wall()})
-    same_shape(before, after, subset=("definitions", "effective_verdict"))
-    keep = ("id", "name", "verdict", "ai", "external_ad_id")
-    assert [{k: r.get(k) for k in keep} for r in after["results"]] == [{k: r.get(k) for k in keep} for r in before["results"]]
+    after = read_ads(client, token, native, fake, "get_analysis_wall_readings", {**BASE, "fields": fields},
+                     {f"{PREFIX}/{PROJECT}/ads": anuncios_wall()})
+    assert after["results"][0]["id"] == AD and after["results"][0]["verdict"] == "bad"
 
 
 def test_wall_readings_rejects_filters_anuncios_does_not_serve(client, token, fake):
@@ -123,15 +99,11 @@ def anuncios_health():
 
 
 @pytest.mark.parametrize("account", [None, ACCOUNT])
-def test_ingestion_health_off_and_on(client, token, native, fake, account):
+def test_ingestion_health_query_and_result(client, token, native, fake, account):
     arguments = {**BASE, **({"account_id": account} if account else {})}
-    analysis = {"schema": "analysis.ingestion-health.v1", "project_id": PROJECT, "observed_at": "2026-11-03T10:00:00+00:00",
-                "data_origin": "real", "accounts": []}
-    before, after = both(client, token, native, fake, "get_analysis_ingestion_health", arguments,
-                         {("GET", ANALYSIS + "ingestion-health/"): analysis},
-                         {f"{PREFIX}/{PROJECT}/ingestion-health": anuncios_health()})
-    assert before == {**analysis, "observed_at": "2026-11-03T10:00:00Z"}  # the connector normalizes times to UTC
-    # The Anuncios shape is its own (`oiksys-ads.ingestion-health.v1`), with the Analysis envelope.
+    after = read_ads(client, token, native, fake, "get_analysis_ingestion_health", arguments,
+                     {f"{PREFIX}/{PROJECT}/ingestion-health": anuncios_health()})
+    # The Anuncios shape is its own (`oiksys-ads.ingestion-health.v1`), with the usual project fields.
     assert after["schema"] == "oiksys-ads.ingestion-health.v1" and "client_id" not in after
     assert (after["project_id"], after["mode"], after["data_origin"]) == (PROJECT, "ads", "real")
     [account_health] = after["accounts"]
@@ -159,36 +131,17 @@ def proposal():
     ({}, {"state": "proposed", "limit": "50"}),
     ({"state": "dismissed", "account_id": ACCOUNT, "limit": 10, "cursor": "20"},
      {"state": "dismissed", "account_id": ACCOUNT, "limit": "10", "cursor": "20"})])
-def test_proposals_off_and_on(client, token, native, fake, arguments, params):
-    analysis = {"schema_version": "analysis.proposals.v1", "project_id": PROJECT, "results": [proposal()],
-                "next_cursor": None, "can_decide": True}
+def test_proposals_query_and_result(client, token, native, fake, arguments, params):
     ours = {"schema_version": "oiksys-ads.propuestas.v1", "client_id": PROJECT, "results": [proposal()],
             "next_cursor": None, "can_decide": True}
-    before, after = both(client, token, native, fake, "list_analysis_proposals", {**BASE, **arguments},
-                         {("GET", ANALYSIS + "proposals/"): analysis},
-                         {f"{PREFIX}/{PROJECT}/proposals": ours})
-    same_shape(before, after, added=("mode",))
+    after = read_ads(client, token, native, fake, "list_analysis_proposals", {**BASE, **arguments},
+                     {f"{PREFIX}/{PROJECT}/proposals": ours})
     assert after["schema_version"] == "oiksys-ads.propuestas.v1" and after["results"] == [proposal()]
     [request] = fake["calls"]
     assert dict(request.url.params) == params
 
 
 # The switch -----------------------------------------------------------------------------------------------------------
-
-@pytest.mark.parametrize("name,arguments,route", [
-    ("get_analysis_wall_series", BASE, "wall/series/"),
-    ("get_analysis_wall_readings", BASE, "wall/readings/"),
-    ("get_analysis_ingestion_health", BASE, "ingestion-health/"),
-    ("list_analysis_proposals", BASE, "proposals/")])
-def test_each_switch_is_its_own_and_off_by_default(client, token, native, fake, name, arguments, route):
-    # With all the others on, this one stays on Analysis: each tool has its own name.
-    from plane_mcp.anuncios import READS
-    fake["switch"](*(READS - {name}))
-    native["routes"][("GET", ANALYSIS + route)] = (analysis_wall_series() if "series" in route else
-                                                   analysis_readings() if "readings" in route else
-                                                   {"results": [], "next_cursor": None})
-    _call(client, token, name, arguments)
-    assert fake["calls"] == [] and native["calls"]
 
 
 @pytest.mark.parametrize("name", ["get_analysis_wall_series", "get_analysis_wall_readings",

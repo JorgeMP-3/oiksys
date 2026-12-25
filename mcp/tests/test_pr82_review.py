@@ -42,6 +42,7 @@ def test_combined_reports_do_not_read_crm_when_crm_consent_is_none(monkeypatch,n
         invoked=[]
         async def backend(*a,**kw):
             b.check('analysis','read');invoked.append(True);return {'synthetic_combined_report':True}
+        monkeypatch.setattr(get_settings(), 'anuncios_tools', name)
         monkeypatch.setattr(b.server,'_call_authorized',backend)
         with pytest.raises(ToolError):await b.server.call_tool(name,{'project_id':PLANE})
         assert not invoked

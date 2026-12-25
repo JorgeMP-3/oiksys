@@ -1,4 +1,4 @@
-"""Ficha de oferta tools use the same versioned sheet as the app."""
+"""Offer tools use the same versioned sheet as the app."""
 from typing import Annotated, Any, Literal
 from typing_extensions import TypedDict
 from pydantic import ConfigDict, Field
@@ -110,7 +110,7 @@ async def attachments(bridge, path):
         if cursor in seen:
             break
         seen.add(cursor)
-    raise ToolError('Attachment pagination incomplete; use list_work_item_attachments to inspect this pieza')
+    raise ToolError('Attachment pagination incomplete; use list_work_item_attachments to inspect this piece')
 
 
 async def _read_sheet_and_legal(bridge, path):
@@ -124,7 +124,7 @@ async def _read_sheet_and_legal(bridge, path):
 
 
 async def read_offer_for_pieces(bridge, workspace_slug, project_id, work_item_id):
-    """Shared offer-sheet.v1 read for tools and the Grapheus campaign pack.
+    """Read the sheet and legal text at the same revision.
 
     Uses the caller's bridge, consent and native project permissions throughout.
     Publishable headline/legal text comes only from Plane's legal endpoint.
@@ -189,7 +189,7 @@ def register(server, bridge):
     @server.tool(annotations=READ, structured_output=True)
     async def check_offer(workspace_slug: Slug, project_id: Id, work_item_id: Id,
         fields: OfferFields, offer_type: OfferType | None = None, provenance: Provenance | None = None) -> dict[str, Any]:
-        """Valida cifras propuestas para la ficha de oferta sin guardar ni mezclarlas con datos guardados. calculations detecta descuadres, incluida TAE incorrecta y provided_legal frente a ficha/cálculos, y caracteres no admitidos por Grapheus. provenance opcional permite señalar probable_origins: entradas en duda compartidas por varios derivados con descuadre. incomplete indica ausencias. Nunca reescribe el legal aportado. Renting calcula total y coste por km si hay distancia, sin TIN/TAE. Nunca calcules cifras en el agente. offer_type opcional usa el tipo de la ficha/pieza; pásalo para probar otro tipo. Example: fields={"tae_pct":"10.58", ...}, offer_type='vo'."""
+        """Valida cifras propuestas para la ficha de oferta sin guardar ni mezclarlas con datos guardados. provenance opcional permite señalar probable_origins: entradas en duda compartidas por varios derivados con descuadre. incomplete indica ausencias. Nunca reescribe el legal aportado. Renting calcula total y coste por km si hay distancia, sin TIN/TAE. Nunca calcules cifras en el agente. offer_type opcional usa el tipo de la ficha/pieza; pásalo para probar otro tipo. Example: fields={"tae_pct":"10.58", ...}, offer_type='vo'."""
         bridge.check('work', 'read')
         path = item(workspace_slug, project_id, work_item_id) + 'offer/'
         kind = offer_type
@@ -228,7 +228,7 @@ def register(server, bridge):
         expected_attachment_hash: Annotated[str, Field(pattern=r'^[0-9a-f]{64}$')] | None = None,
         overwrite: Annotated[list[Annotated[str, Field(max_length=64)]], Field(max_length=40)] = [],
         offer_type: OfferType | None = None) -> dict[str, Any]:
-        """Extrae sin IA una simulación PDF My Way de Volkswagen Financial Services adjunta a esta pieza. Primero apply=false: revisa campos, página, cita, notas de derivación, unparsed e ignored. Un formato no reconocido no extrae nada. Todo entra attachment/doubt; los datos personales se enmascaran en el backend. apply=true requiere expected_revision y expected_attachment_hash del preview; no pisa valores salvo overwrite explícito. Aplicar registra action_id y undo por revisión. No descargues ni envíes el PDF ni su texto a un modelo, no completes ausencias ni calcules cifras en el agente."""
+        """Extrae sin IA los campos de una oferta de un PDF adjunto a esta pieza si el servidor reconoce el formato. Primero apply=false: revisa campos, página, cita, notas de derivación, unparsed e ignored. Un formato no reconocido no extrae nada. Todo entra attachment/doubt; los datos personales se enmascaran en el backend. apply=true requiere expected_revision y expected_attachment_hash del preview; no pisa valores salvo overwrite explícito. Aplicar registra action_id y undo por revisión. No descargues ni envíes el PDF ni su texto a un modelo, no completes ausencias ni calcules cifras en el agente."""
         bridge.check('work', 'write' if apply else 'read')
         if set(overwrite) - OfferFields.__annotations__.keys():
             raise ToolError('overwrite admite solo campos de la ficha de oferta')

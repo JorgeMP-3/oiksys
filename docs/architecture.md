@@ -82,6 +82,6 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 | `avisos`, `bandeja`, `piezas`, `muro` | Notices, inbox, pieces of design work, wall of ads |
 | `Estudio`, `Paid Media` | Sections of a marketing agency, the first kind of company OikSys was made for |
 | `Jev` | The automatic reading of ads. Whoever produces it is not here |
-| `Analysis`, `Grapheus` | Two earlier programs, retired |
+| `analysis` | Consent area and tool names used by the connector for Anuncios |
 | `sombra` (setting) | The new way runs beside the old one, only to compare |
 | `#946`, `oiksys-app#255` | Issues of the previous repository, which is private. They are kept as a trace, not as reading |

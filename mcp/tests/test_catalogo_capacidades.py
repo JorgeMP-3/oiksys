@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from plane_mcp.oiksys_tool_policies import CAPABILITIES, POLICIES, DISABLED_TOOLS, DYNAMIC_TOOLS
+from plane_mcp.oiksys_tool_policies import CAPABILITIES, POLICIES, DYNAMIC_TOOLS
 
 
 pytestmark = pytest.mark.oiksys_guard
@@ -16,7 +16,7 @@ def test_declaraciones_estan_en_catalogo():
     assert hashlib.sha256(source).hexdigest() == '82b81b14fdc018f13a685d7f01e1d6ccfb61544d07735329f6236999123fc6f4'
     keys = {f'{name}@{version}' for name, version in re.findall(
         r'^\| ([a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*) \| ([1-9][0-9]*) \|', source.decode(), re.M)}
-    assert CAPABILITIES.keys() == set(POLICIES) | DISABLED_TOOLS | DYNAMIC_TOOLS
+    assert CAPABILITIES.keys() == set(POLICIES) | DYNAMIC_TOOLS
     assert CAPABILITIES['get_analysis_totals'] and CAPABILITIES['create_analysis_comment']
     assert all(isinstance(ids, tuple) and len(ids) == len(set(ids)) and set(ids) <= keys
                for ids in CAPABILITIES.values())
@@ -33,7 +33,3 @@ def test_herramientas_crm_declaran_sus_rutas():
         'preview_crm_capture': ('crm.post-servicio-v1-imports-preview@1',),
         'apply_crm_capture': ('crm.get-servicio-v1-sources@1', 'crm.post-servicio-v1-imports-apply@1'),
     }
-    assert all(not CAPABILITIES[name] for name in (
-        'get_crm_mapping', 'preview_crm_mapping', 'update_crm_mapping',
-        'preview_crm_import', 'apply_crm_import',
-    ))

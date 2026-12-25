@@ -40,7 +40,7 @@ def alert_list(paid, name):
     if name not in paid:
         return paid  # the whole read is unavailable
     rows = paid[name]
-    # A reader's own unavailable object (no Analysis projects) passes through unchanged.
+    # A reader's own unavailable object (no projects with ads) passes through unchanged.
     return rows if isinstance(rows, dict) else {'generated_at': paid['generated_at'], 'items': rows,
                                                 'has_more': paid['next_cursor'][name] is not None}
 

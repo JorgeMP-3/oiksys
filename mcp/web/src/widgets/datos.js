@@ -7,7 +7,7 @@ const TONOS = { started: 'learn', completed: 'good' };
 // (`id_<uuid>`, `x<uuid>y`): without `\b`, which treats `_` and letters as part of the word.
 const CORREO = /[^\s@]+@[^\s@]+/g;
 const UUID = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/gi;
-// The connector cuts long names with «…» (the compact Analysis projection, at 48 characters): what is left of a UUID
+// The connector cuts long names with «…» (the compact ad projection, at 48 characters): what is left of a UUID
 // cut there is a run of eight or more hexadecimal characters or hyphens just before that final «…».
 const UUID_CORTADO = /[0-9a-f-]{8,}…$/i;
 const OCULTO = '…';

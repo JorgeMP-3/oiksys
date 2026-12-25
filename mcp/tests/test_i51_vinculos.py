@@ -8,7 +8,7 @@ from plane_mcp import anuncios
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentConnection, AgentPolicy
 from test_a8_anuncios import fake, token, PREFIX
-from test_m3_tools import native, PROJECT, ITEM, AD, EXECUTION, BASE
+from plane_fixture import native, PROJECT, ITEM, AD, EXECUTION, BASE
 from test_oauth import _call, _rpc
 
 CLIENT = 'cl_00000000000000000000000000'
@@ -92,11 +92,11 @@ def test_unlink_preview_binds_item_and_revision_and_token_key(client, token, fak
     ('link_analysis_ad', {'ad_id': AD, 'work_item_id': ITEM, 'expected_revision': 2, 'request_id': EXECUTION}),
     ('unlink_analysis_ad', {'ad_id': AD, 'expected_revision': 2, 'request_id': EXECUTION}),
 ])
-def test_switch_off_uses_analysis_and_on_denies_403(client, token, native, fake, links, name, args):
+def test_disabled_tools_make_no_requests_and_enabled_ones_respect_denials(client, token, native, fake, links, name, args):
     if name == 'unlink_analysis_ad':
         allow_delete()
-    _call(client, token, name, {**BASE, **args})
-    assert native['calls'] and not links['calls']
+    result = _rpc(client, token, 'tools/call', {'name': name, 'arguments': {**BASE, **args}}).json()['result']
+    assert result['isError'] and not native['calls'] and not links['calls']
     fake['switch'](name)
     links['status'] = 403
     result = _rpc(client, token, 'tools/call', {'name': name, 'arguments': {**BASE, **args}}).json()['result']

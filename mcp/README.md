@@ -56,7 +56,7 @@ with an invalid one. The required ones:
 | `FORWARDED_ALLOW_IPS` | The reverse proxy, the only one whose client address is believed |
 
 Optional parts stay closed until they are configured: the portal's own sign-in (`PLANE_MCP_NEXO_CLIENT_SECRET_FILE`,
-`PLANE_MCP_ISSUES_CLIENT_SECRET_FILE`), the ClickUp archive (`PLANE_MCP_CLICKUP_TOKEN_FILE`), reads served by
+`PLANE_MCP_ISSUES_CLIENT_SECRET_FILE`), the ClickUp archive (`PLANE_MCP_CLICKUP_TOKEN_FILE`), ad tools served by
 Anuncios (`ANUNCIOS_*`), CRM operations (`PLANE_MCP_OIKSYS_CRM_TOKEN_FILE`), events (`PLANE_MCP_EVENTOS_*`),
 capabilities (`OIKSYS_MCP_CAPACIDADES`) and agents with their own identity (`PLANE_MCP_AGENTS_V2_ENABLED`,
 `PLANE_MCP_AGENT_*`).
@@ -83,13 +83,13 @@ from plane_mcp.tools._common import Slug, Id, project
 def register(server, bridge):
     @server.tool(structured_output=True, annotations=READ)
     async def get_example(workspace_slug: Slug, project_id: Id) -> dict[str, Any]:
-        return await bridge.api(project(workspace_slug, project_id) + "example/", area="analysis")
+        return await bridge.api(project(workspace_slug, project_id) + "example/", area="work")
 ```
 
 - `bridge.api(path, params=None, *, area, access="read", method="GET", json=None, non_destructive_delete=False)` only
   takes absolute `/api/v1/` paths. It calls Plane with the person's own credential, checks what they allowed on every
   call and passes a denial on as a tool error. Credentials never enter a result.
-- `area` is `work`, `structure`, `analysis` or `grapheus`; `access` is `read`, `write` or `delete`. A method other than
+- `area` is `work`, `structure` or `analysis`; `access` is `read`, `write` or `delete`. A method other than
   GET needs at least `write`, and `DELETE` needs `delete`. If a `DELETE` keeps the content (restore, reset a
   preference), say so with `non_destructive_delete=True` in the code, never as an argument of the tool.
 - Every tool also needs its OikSys permission in [`plane_mcp/oiksys_tool_policies.py`](plane_mcp/oiksys_tool_policies.py).
@@ -101,23 +101,15 @@ def register(server, bridge):
 - Lists use `per_page <= 50` with `cursor`; `page(value, detail)` and `compact(value, detail)` shorten the answer. An
   unknown figure is `null`, never zero.
 
-## Pieces of design work
+## Anuncios
 
-Three read-only tools guide an agent through a piece. They need `work:read + grapheus:read`, never write, never start
-a paid operation and never return files:
-
-- `get_piece_guide(workspace_slug, project_id, work_item_id)`: where the piece stands, what blocks it and the next
-  step. In the words the agent receives:
-  **next_step es una sugerencia; la escritura solo tras confirmación explícita y con su preview**.
-- `inspect_creative(workspace_slug, project_id, work_item_id, subject)`: warnings about one exact file. No warnings
-  does not mean approved.
-- `suggest_resources(workspace_slug, project_id, work_item_id)`: up to three photographs of the approved kit. A person
-  chooses.
+`ANUNCIOS_TOOLS` is a comma-separated list of enabled ad tools. An empty list hides them all and rejects direct calls.
+Set `ANUNCIOS_SERVICE_URL` and `ANUNCIOS_SERVICE_TOKEN_FILE` before enabling any. The names containing `analysis` and the
+`analysis` consent area are part of the existing client contract. [The tool list](docs/tools.md#ads-and-results)
+describes the available operations.
 
 ## Tools for maintenance
 
-- `tools/comparar_anuncios.py`: compares the same reads through Analysis and through Anuncios before switching any
-  ([runbook](docs/runbooks/comparar-analysis-anuncios.md)).
 - `tools/generar_gemelas.py --repo <clone>`: rebuilds or, with `--check`, verifies `plane_mcp/catalogo/gemelas.json`, the
   list of capabilities the connector can read with its own credential. It reads a fixed commit of the previous
   repository, because the catalogue of the modules is not in this one yet.

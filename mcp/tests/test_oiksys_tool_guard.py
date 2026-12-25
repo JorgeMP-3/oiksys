@@ -13,9 +13,17 @@ from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.models import AgentAction, AgentConnection, OAuthToken, ToolAudit
 from plane_mcp.oiksys_identity import IdentityClient, Person
 from plane_mcp.oiksys_permissions import PermissionClient, PermissionSnapshot, RegistrySnapshot
-from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, MODULE_POLICIES, DISABLED_TOOLS, DYNAMIC_TOOLS, CAPABILITIES
+from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, MODULE_POLICIES, DYNAMIC_TOOLS, CAPABILITIES
 
 pytestmark = pytest.mark.oiksys_guard
+
+
+@pytest.fixture(autouse=True)
+def enable_ads(monkeypatch):
+    from plane_mcp import anuncios
+    from plane_mcp.config import get_settings
+    monkeypatch.setattr(get_settings(), 'anuncios_tools', ','.join(anuncios.READS | anuncios.WRITES))
+
 
 PLANE = '11111111-1111-4111-8111-111111111111'
 PERSON = '22222222-2222-4222-8222-222222222222'
@@ -30,19 +38,15 @@ def test_todas_las_herramientas_tienen_clasificacion(monkeypatch):
         monkeypatch.setattr(eventos_cambios, 'get_settings', lambda: SimpleNamespace(eventos_enabled=enabled))
         bridge = PlaneMCP()
         registered = {tool.name for tool in asyncio.run(MCPServer.list_tools(bridge.server))}
-        assert registered <= set(POLICIES) | DISABLED_TOOLS | DYNAMIC_TOOLS
+        assert registered <= set(POLICIES) | DYNAMIC_TOOLS
         assert registered <= CAPABILITIES.keys()
-        assert not (set(POLICIES) & DISABLED_TOOLS | set(POLICIES) & DYNAMIC_TOOLS | DISABLED_TOOLS & DYNAMIC_TOOLS)
+        assert not set(POLICIES) & DYNAMIC_TOOLS
 
 
 def test_vistas_previas_crm_anotan_efectos_y_exigen_permiso_de_edicion():
-    # Analysis signs the token without storing it; the CRM service keeps the token's fingerprint and the preview's
-    # snapshot.
     from mcp.server.mcpserver import MCPServer
     tools = {tool.name: tool for tool in asyncio.run(MCPServer.list_tools(PlaneMCP().server))}
     for name, solo_lectura in {
-        "preview_crm_import": True,
-        "preview_crm_mapping": True,
         "preview_crm_source_mapping": False,
         "preview_crm_capture": False,
     }.items():
@@ -67,8 +71,7 @@ def test_tools_list_filtra_por_persona_y_acepta_alcance_por_cliente(monkeypatch)
         monkeypatch.setattr(bridge, 'current_call', lambda: AgentCall(PLANE, 1, 'connection', 'client'))
         names = {tool.name for tool in await bridge.server.list_tools()}
         assert {'whoami', 'list_projects', 'get_work_item'} <= names
-        assert not {'create_work_item', 'get_analysis_totals', 'get_grapheus_resource', 'undo_change'} & names
-        assert not DISABLED_TOOLS & names
+        assert not {'create_work_item', 'get_analysis_totals', 'undo_change'} & names
         bridge._permissions.scopes = {'mcp': {'leer': '*'}, 'plane': {'leer': '*'}}
         assert 'get_work_item' in {tool.name for tool in await bridge.server.list_tools()}
         bridge._permissions.scopes = {'mcp': {'leer': '*'}, 'anuncios': {'leer': frozenset({PROJECT})},
@@ -105,7 +108,7 @@ def test_tools_list_rpc_deniega_si_falta_permiso_del_panel(client, monkeypatch):
     tools = _rpc(client, access, 'tools/list').json()['result']['tools']
     names = {tool['name'] for tool in tools}
     assert {'whoami', 'get_work_item'} <= names
-    assert not {'create_work_item', 'get_analysis_totals', 'get_grapheus_resource'} & names
+    assert not {'create_work_item', 'get_analysis_totals'} & names
 
 
 @pytest.mark.parametrize('name,action', [('add_relation', 'editar'), ('remove_relation', 'borrar')])
@@ -202,9 +205,9 @@ def test_bff_no_configurado_deniega_y_los_proyectos_sin_revisar_exigen_alcance_g
     assert 'search_work_items' in PROJECT_SCOPED
     assert 'tool_sin_entrada' not in POLICIES
     assert MODULE_POLICIES['get_analysis_ad'] == ('anuncios', 'leer')
-    assert POLICIES['confirm_analysis_meta_write'] == ('anuncios', 'editar')
+    assert POLICIES['apply_analysis_proposal'] == ('anuncios', 'editar')
     assert POLICIES['delete_analysis_comment'] == ('anuncios', 'borrar')
-    assert POLICIES['preview_crm_import'] == ('crm', 'editar')
+    assert POLICIES['preview_crm_capture'] == ('crm', 'editar')
 
 
 def test_undo_toma_el_destino_del_registro_propio_y_exige_borrar_si_borra():
@@ -303,8 +306,7 @@ def test_catalogo_completo_con_project_id_no_queda_global(client):
 
 
 @pytest.mark.parametrize('name,action', [('add_comment', 'editar'), ('create_cycle', 'editar'), ('get_page', 'leer'),
-                                        ('clone_month_campaign', 'editar'), ('update_month_campaign_offers', 'editar'),
-                                        ('inspect_creative', 'leer'), ('get_piece_guide', 'leer'), ('suggest_resources', 'leer')])
+                                        ('clone_month_campaign', 'editar'), ('update_month_campaign_offers', 'editar')])
 def test_miembro_sembrado_puede_usar_solo_su_proyecto(name, action):
     async def scenario():
         class Identity:
@@ -472,3 +474,38 @@ def test_identidad_sin_vinculo_no_queda_en_lista_negativa():
             status[0] = 200
             assert await client.resolve(PLANE) == Person(PERSON, GEN)
     asyncio.run(scenario())
+
+
+def test_disabled_ad_tools_are_neither_listed_nor_callable(client, monkeypatch):
+    from plane_mcp import anuncios
+    from plane_mcp.config import get_settings
+    from plane_mcp.main import mcp
+    from test_oauth import _tokens, _register, _rpc
+
+    class Identity:
+        async def resolve(self, value):
+            return Person(PERSON, GEN)
+
+    class Permissions:
+        async def snapshot(self, person):
+            return PermissionSnapshot('"synthetic"', {app: {'leer': '*', 'editar': '*', 'borrar': '*'}
+                for app in ('mcp', 'anuncios', 'crm')})
+
+    monkeypatch.setattr(mcp, '_identity', Identity())
+    monkeypatch.setattr(mcp, '_permissions', Permissions())
+    access = _tokens(client, _register(client), 'synthetic-person')['access_token']
+    settings = get_settings()
+    ads = anuncios.READS | anuncios.WRITES
+    assert ads == set(MODULE_POLICIES)
+    for enabled in (set(), {'get_analysis_ad'}, ads):
+        monkeypatch.setattr(settings, 'anuncios_tools', ','.join(enabled))
+        catalog = _rpc(client, access, 'tools/list').json()['result']['tools']
+        assert {tool['name'] for tool in catalog} & ads == enabled
+
+    monkeypatch.setattr(settings, 'anuncios_tools', '')
+    async def never_authorize(*args):
+        pytest.fail('A disabled tool must stop before resolving the person or calling a service')
+    monkeypatch.setattr(mcp, 'principal', never_authorize)
+    for name in sorted(ads):
+        response = _rpc(client, access, 'tools/call', {'name': name, 'arguments': {}}).json()['result']
+        assert response['isError'] and 'Permission denied' in str(response)
