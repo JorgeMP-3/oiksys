@@ -26,7 +26,10 @@ Blank rows leave the total unchanged. A row with just one number or an invalid v
 The tool asks for a missing number when leaving the row. If a write fails, the warning and retry action stay above the inputs.
 This full module also leaves a copy of pending edits with the box in this tab, if session storage is available.
 When the network returns, or the person opens the tool again, the tool retries against the last known revision.
-An edit by somebody else cannot be overwritten by this draft. Closing the tab or signing out clears the local copy.
+An edit from another screen is never overwritten without asking. While somebody writes, the notice offers «Ver las dos». It shows
+the measures that differ and the total of the saved list and of the one on this screen, and the person chooses which one stays.
+Opening the list again with a draft that conflicts asks the same. To try it, open the list on a computer and on a phone with the same
+account. Closing the tab or signing out clears the local copy.
 Wait for the saved notice before closing the tab.
 Return to the list or switch accounts to check that each person has their own draft.
 

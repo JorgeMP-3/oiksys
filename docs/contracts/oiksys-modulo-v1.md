@@ -153,8 +153,10 @@ and `dueno` as above, and:
 - An address of the application is `/api/<path>/` and one or more segments of
   `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most.
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
-  The proposal uses `inicio` and `cliente` for a page with a per-client `leer` grant, as described in
-  [work rows and blocks](oiksys-work-v1.md#installed-applications). `cliente` needs `por_cliente`.
+  [Work rows and blocks](oiksys-work-v1.md#installed-applications) says what each one answers. Both need `"menu": true`,
+  because a row opens the page, and an action called `leer`, because the portal asks only for whoever has it. `cliente` also
+  needs `por_cliente`; `inicio` does not. A manifest without what it needs is not valid, and the line in the output says what
+  is missing.
   `busqueda` remains reserved.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
