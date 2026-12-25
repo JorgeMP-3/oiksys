@@ -62,7 +62,9 @@ function insert([cm, count] = ["", ""]) {
 // Only the port handed over by the box can read or save this person's list. Serialise
 // writes and keep the latest edits while one is in flight.
 let port, revision, pending = false, inFlight = null, serial = 0;
-let stored, localId, localCopy = false, sent = null;
+let stored, localId, localCopy = false;
+// What was sent last, and every list whose answer never came: any of those may be the saved one.
+let sent = null, unanswered = [];
 // Another screen saved first. Nothing else is sent until the person chooses a list, and `revision` stays the one
 // this screen started from: if the draft is opened again, it meets the same question. `looking`: they asked to see both.
 let conflict = false, looking = false;
@@ -121,8 +123,8 @@ const same = (a, b) => !only(a, b).length && !only(b, a).length;
 function settle(saved) {
   const mine = written(values()), theirs = written(saved.rows);
   if (same(mine, theirs)) return keep(saved);
-  // The save reached the workshop and its answer did not reach this screen: nobody else has changed anything.
-  if (sent && same(sent, theirs)) return keep(saved, false);
+  // A save reached the workshop and its answer did not reach this screen: nobody else has changed anything.
+  if (unanswered.some(list => same(list, theirs))) return keep(saved, false);
   if (!looking) return notice("conflict", true);
   for (const [id, list, other, use] of [["#theirs", theirs, mine, () => { fill(saved.rows); keep(saved); }], ["#mine", mine, theirs, () => keep(saved, false)]]) {
     const own = only(list, other), equal = list.length - own.length, note = $(id + " .same");
@@ -150,6 +152,7 @@ function show(both) {
 /** From here on, this screen follows the saved list. `done`: it already has these measures. */
 function keep(saved, done = true) {
   ({ revision } = saved);
+  unanswered = [];
   conflict = looking = false;
   if (!done) return changed();
   calculate();
@@ -195,7 +198,10 @@ function receive({ data }) {
       conflict = true;
       ask();
     } else if (!revision) notice("load", true);
-    else notice(localCopy ? "failed" : "unsaved", true);
+    else {
+      unanswered.push(sent);
+      notice(localCopy ? "failed" : "unsaved", true);
+    }
     return;
   }
   if (conflict) return settle(data.datos);
@@ -205,6 +211,7 @@ function receive({ data }) {
     return;
   }
   revision = data.datos.revision;
+  unanswered = [];
   if (pending) return changed();
   remember("");
   notice(written(values()).length ? "saved" : "ready");
