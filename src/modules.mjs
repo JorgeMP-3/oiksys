@@ -21,6 +21,7 @@ const BUILT_INS = [
   ...SHARED.map(m => ({ ...m, ...portal[m.id] })),
 ];
 
+export const BUILT_IN_IDS = new Set(BUILT_INS.map(m => m.id));
 export const INSTALLED = new Map(APPLICATIONS.map(app => [app.id, app]));
 const modules = [...BUILT_INS, ...APPLICATIONS];
 export const RESERVED_NAMES = new Set([...RESERVED, ...APPLICATIONS.flatMap(m => [m.id, m.path])]);

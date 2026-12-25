@@ -1,7 +1,7 @@
 import { open, constants } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
-import { APPLICATIONS, CONFIGURED } from "../installation-roles.mjs";
+import { BUILT_IN_IDS, INSTALLED } from "../modules.mjs";
 import { createIdentitySigner } from './jwt.mjs';
 
 export async function loadIdentitySigner({ privateKeyFile, kid, modules }) {
@@ -67,18 +67,28 @@ export function createPeerCheck(peers, { resolve = name => lookup(name, { all: t
   };
 }
 
-export async function loadIdentityConfig(env = process.env) {
+export async function loadIdentityConfig(env = process.env, report = console.error) {
   const modules = JSON.parse(env.OIKSYS_IDENTITY_MODULES?.trim() || "{}");
   if (!modules || typeof modules !== 'object' || Array.isArray(modules)) throw new Error('invalid_identity_modules');
-  // Never let an old environment entry resurrect a withdrawn application.
-  for (const id of CONFIGURED) delete modules[id];
-  if (!Object.keys(modules).length && !(APPLICATIONS.length && env.OIKSYS_IDENTITY_KEY_FILE)) return undefined;
+  // Only legacy built-ins can be enabled by settings. Native applications always
+  // take their policy from the current installation, even after folder and key removal.
+  function inactive(setting, id) {
+    report("Ignoring " + setting + "." + JSON.stringify(id) + " because the application is not enabled in roles.json");
+  }
+  for (const id of Object.keys(modules)) {
+    if (BUILT_IN_IDS.has(id)) continue;
+    if (!INSTALLED.has(id)) inactive("OIKSYS_IDENTITY_MODULES", id);
+    delete modules[id];
+  }
+  if (!Object.keys(modules).length && !(INSTALLED.size && env.OIKSYS_IDENTITY_KEY_FILE)) return undefined;
   const peers = JSON.parse(env.OIKSYS_IDENTITY_PEERS ?? '{}');
   if (!peers || typeof peers !== "object" || Array.isArray(peers)) throw new Error("invalid_identity_peers");
-  for (const id of CONFIGURED) {
-    if (!APPLICATIONS.some(app => app.id === id)) delete peers[id];
+  for (const id of Object.keys(peers)) {
+    if (id === "proxy" || BUILT_IN_IDS.has(id) || INSTALLED.has(id)) continue;
+    inactive("OIKSYS_IDENTITY_PEERS", id);
+    delete peers[id];
   }
-  for (const { id } of APPLICATIONS) {
+  for (const id of INSTALLED.keys()) {
     modules[id] = ["team"];
     // The operator owns DNS and may override this service name for a rolling release.
     if (!Object.hasOwn(peers, id)) peers[id] = [id];
