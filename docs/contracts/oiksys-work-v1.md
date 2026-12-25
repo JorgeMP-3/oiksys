@@ -103,7 +103,10 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   is the full, short confirmation shown next to Undo, without repeating the row title.
   It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
   No URL is read from the item. On success the application returns `{revision, done}` with the
-  new version and omits the row on the next read. Undo posts `done: false` with that new version,
+  new version and omits the row on the next read. `done` is the one it was asked for and `revision` an integer: the page
+  looks at both before it says that it is done. A `200` with the opposite `done` is «No se ha guardado». One without them,
+  an empty body or a page of a proxy is «No se sabe si se ha guardado», and the person can check. In both the row stays.
+  What went wrong is said with [the same answers as any other button](#3-what-a-button-asks-for). Undo posts `done: false` with that new version,
   then refreshes the source. The application checks both read and write scopes, version and
   permission to undo. Without the explicit action the row only offers to open the application.
 - `interfaz.cliente` becomes `endpoint` on a block with ID `app:<nombre>`. A GET with `?client=<cl_…>`
