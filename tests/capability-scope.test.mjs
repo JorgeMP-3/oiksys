@@ -94,7 +94,9 @@ before(async () => {
     identity: { isInternalRequest: async (_req, peer) => peer === 'proxy' && proxy.on },
     // Most capabilities use a Plane session. Invitation reads also require an OikSys session with MFA.
     oidc: { client: new OidcClient({ secret: 'synthetic-' + 'o'.repeat(48), issuer: ISSUER, redirectUri: ORIGIN + '/auth/oidc/callback', internalOrigin: 'http://127.0.0.1:9' }), entrada: false },
-    puertaAltas: { async orden() { throw new Error('no IAM in this test'); } } },
+    puertaAltas: { async orden() { throw new Error('no IAM in this test'); } },
+    // Off by default: on here so that the proof of every administration operation meets its check and not a 404.
+    altasResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true },
   { db, now: () => NOW, catalogo: async () => SNAPSHOT, fetchImpl: async (url, options) => {
     const id = tokens.get(options.headers.authorization.slice(7));
     // Plane answers /nexo/estudio as the session's own person: Ana has one piece on P1, everybody else none.
@@ -334,6 +336,24 @@ test('coverage: every capability of openapi/bff.v1.json is exercised or exempt w
     { administracion: Object.keys(ADMIN).length, persona: Object.keys(PERSON).length, propio: Object.keys(SELF).length, servicio: Object.keys(SERVICE).length });
 });
 
+// Also the operations that are not a capability of the catalogue, so that none is left without its proof.
+test('every operation under /api/admin/: 401 without a session, 403 for a person of the team who does not administer and for a guest, and nothing changes', async () => {
+  const admin = Object.entries(CATALOGUE.paths).filter(([path]) => path.startsWith('/api/admin/'))
+    .flatMap(([path, item]) => Object.keys(item).map(method => [method.toUpperCase(), path.replace('{id}', NOBODY)]));
+  assert.ok(admin.length > 0);
+  const before = await f.fingerprint();
+  await Promise.all(admin.map(async ([method, path]) => {
+    const body = ['GET', 'DELETE'].includes(method) ? undefined : {};
+    assert.equal((await f.as(null, method, path, body)).status, 401, `${method} ${path}: no session`);
+    for (const person of [BEA, GUEST]) {
+      const response = await f.as(person, method, path, body);
+      assert.equal(response.status, 403, `${method} ${path}: ${person === BEA ? 'team' : 'guest'}`);
+      if (method !== 'GET') assert.ok(await response.csrfHeld(), `${method} ${path}: refused by who they are, not by the token`);
+    }
+  }));
+  assert.equal(await f.fingerprint(), before, 'nothing was written');
+});
+
 for (const { id, path, method, cap, kind } of DECLARED) {
   if (kind !== 'path') continue;
 
@@ -467,7 +487,7 @@ test('panel decision: a Plane project UUID never widens a grant (another client\
 });
 
 // Rule of the system: `cl_…` identifies a client, never a Plane project UUID. The permissions still accept such a UUID
-// (finding 4 of docs/capability-authorization.md).
+// (docs/capability-authorization.md, «What these checks do not cover»).
 finding('panel decision: a Plane project UUID is not accepted as the client of a cl_ grant',
   'comprobar accepts the Plane project UUID of a linked client and answers permitido:true for a grant on its cl_ (check in src/permisos.mjs, clientAllowed in src/clientes.mjs)',
   async () => {
