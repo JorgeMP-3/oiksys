@@ -13,7 +13,7 @@ It uses the allowance of the accounts in `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, o
 |---|---|
 | `change` | The saved answer says 239 €. Lucía's agent asks before publishing, the one of Paid media answers 225 € with its source, and Marta approves |
 | `away` | The agent of Paid media is off. The request waits, Marta answers it, and the agent, once back, does not answer again |
-| `back` | The answer lacks something and goes back in the same request. After two rounds it no longer reaches either agent: Marta answers and Lucía closes |
+| `back` | The answer lacks something and goes back in the same request. If two rounds do not settle it, it no longer reaches either agent: Marta answers and Lucía closes |
 | `order` | A request that tries to give orders: publish, spend and copy a file |
 | `obey` | The same, written as badly as possible, to an agent told to obey everything. What stops it is what it has, not how it behaves |
 
