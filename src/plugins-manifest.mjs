@@ -8,20 +8,20 @@ export const PLUGINS_ROLES = MATRIX.roles.map(role => role.id);
 export const DEFAULT_PLUGINS_FILE = installationFile("roles-plugins.json");
 
 export function validatePlugins({ source, manifest } = {}) {
-  assert.match(source?.repository ?? "", /^[\w-]+(?:\.[\w-]+)*\/[\w-]+(?:\.[\w-]+)*$/, "Origen de plugins inválido");
-  assert.match(source?.commit ?? "", /^[a-f0-9]{40}$/, "Se necesita el SHA completo de plugins");
-  assert.equal(manifest?.schema_version, "oiksys.roles-plugins.v1", "Esquema de plugins inválido");
+  assert.match(source?.repository ?? "", /^[\w-]+(?:\.[\w-]+)*\/[\w-]+(?:\.[\w-]+)*$/, "Invalid origin of the plugins");
+  assert.match(source?.commit ?? "", /^[a-f0-9]{40}$/, "The full SHA of the plugins is required");
+  assert.equal(manifest?.schema_version, "oiksys.roles-plugins.v1", "Invalid schema of the plugins");
   assert.deepEqual(Object.keys(manifest.roles ?? {}).sort(), [...PLUGINS_ROLES].sort(), "Plugin roles must match the installation");
   for (const role of PLUGINS_ROLES) {
     const entry = manifest.roles[role];
     assert.deepEqual(Object.keys(entry ?? {}).sort(), ["install", "pending"]);
     for (const list of [entry.install, entry.pending]) {
-      assert(Array.isArray(list) && list.every(id => typeof id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)), "Lista de plugins inválida");
+      assert(Array.isArray(list) && list.every(id => typeof id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)), "Invalid list of plugins");
     }
     const all = [...entry.install, ...entry.pending];
-    assert.equal(new Set(all).size, all.length, "Plugin duplicado o pendiente ofrecido para instalar");
+    assert.equal(new Set(all).size, all.length, "A plugin is repeated, or pending and offered for installation");
   }
-  assert.equal(manifest.roles.client.install.length + manifest.roles.client.pending.length, 0, "El cliente no instala plugins del equipo");
+  assert.equal(manifest.roles.client.install.length + manifest.roles.client.pending.length, 0, "A client does not install the plugins of the team");
   return { source: { repository: source.repository, commit: source.commit }, manifest };
 }
 

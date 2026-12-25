@@ -10,9 +10,9 @@ export function probePaths(module, client, file) {
     if (!CLIENT_ID.test(client ?? '') || !TOOL_NAME.test(file ?? '') || RESERVED_NAMES.has(file)) throw new Error('invalid probe');
     return [`/m/${file}/`, '/api/herramientas/v1'];
   }
-  if (!MODULES.has(module) || !CLIENT_ID.test(client ?? '')) throw new Error('sonda inválida');
+  if (!MODULES.has(module) || !CLIENT_ID.test(client ?? '')) throw new Error('invalid probe');
   if (module === 'anuncios') return [`/api/anuncios/v1/clients/${client}/series`, '/api/anuncios/v1/clients'];
-  if (typeof file !== 'string' || !/^[A-Za-z0-9._-]{1,200}$/.test(file) || file === '.' || file === '..') throw new Error('fichero inválido');
+  if (typeof file !== 'string' || !/^[A-Za-z0-9._-]{1,200}$/.test(file) || file === '.' || file === '..') throw new Error('invalid file');
   return [`/tableros/creatividades/${file}`, '/tableros/datos/anuncios.json'];
 }
 export async function probePerson(db, session, now = Date.now()) {
@@ -34,14 +34,14 @@ export async function startProbe({ db, key, module, client, file, registry, now 
     const expired = await tx.query('SELECT id FROM sonda_principales WHERE expires <= $1', [now()]);
     for (const row of expired) await removePrincipal(tx, row.id, now(), 'probe_expired');
     const [valid] = await tx.query("SELECT id FROM oiksys_clients WHERE id=$1 AND state='active'", [client]);
-    if (!valid) throw new Error('cliente de sonda inexistente o inactivo');
+    if (!valid) throw new Error('the client of the probe does not exist or is not active');
     if (module === 'herramienta') {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.tool_registry'))");
       const matches = await tx.query("SELECT id FROM tool_registry WHERE name=$1 AND state='active'", [file]);
       if (!tool || tool.manifest.publicacion.nivel !== 'general' || matches.length !== 1 || matches[0].id !== tool.manifest.id) throw new Error('tool unavailable');
     }
     for (const [index, id] of ids.entries()) {
-      if ((await tx.query('SELECT 1 FROM oiksys_users WHERE id=$1 UNION ALL SELECT 1 FROM identities WHERE user_id=$1', [id])).length) throw new Error('identificador ocupado');
+      if ((await tx.query('SELECT 1 FROM oiksys_users WHERE id=$1 UNION ALL SELECT 1 FROM identities WHERE user_id=$1', [id])).length) throw new Error('the identifier is taken');
       await tx.run('INSERT INTO sonda_principales VALUES ($1,$2,$3,$4)', [id, client, index === 0, expiry]);
       if (index === 0 && module !== 'herramienta') for (const app of ['anuncios', 'tableros']) {
         await tx.run('INSERT INTO permisos_persona VALUES ($1,$2,\'leer\',$3,\'sonda\',$4)', [id, app, JSON.stringify([client]), now()]);

@@ -167,7 +167,7 @@ export class ClientRegistry {
         if (this.outbox) await emitClient(tx, view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]), ["client_created", "plane_linked"], actor, at);
         report.push({ plane_project_id: project, id, action: "created", name });
       }
-      if (!apply) throw Object.assign(new Error("ensayo"), { rehearsal: true });
+      if (!apply) throw Object.assign(new Error("rehearsal"), { rehearsal: true });
     })();
     try { await this.db.tx(run); }
     catch (error) { if (!error.rehearsal) throw error; }

@@ -21,10 +21,10 @@ test("fixed internal origins and private external owner UUIDs at boot",async t=>
   // Inicio's hourly timing line (C1b): on unless the variable says 0.
   assert.equal(config.homeTiming,true); assert.equal((await loadConfig({...env,OIKSYS_BFF_HOME_TIMING:"1"})).homeTiming,true);
   assert.equal((await loadConfig({...env,OIKSYS_BFF_HOME_TIMING:"0"})).homeTiming,false);
-  await assert.rejects(()=>loadConfig({...env,NEXO_SLOT:"c"}),/Ranura/);
+  await assert.rejects(()=>loadConfig({...env,NEXO_SLOT:"c"}),/Invalid slot/);
   for(const extra of [{NEXO_PG_PASSWORD_FILE:undefined},{NEXO_PG_HOST:"oiksys-db;drop"},{NEXO_PG_PORT:"0"},{NEXO_PG_DATABASE:"bff;x"},{NEXO_PG_USER:"Bff Admin"}])
     await assert.rejects(()=>loadConfig({...env,...extra}));
-  await chmod(env.NEXO_PG_PASSWORD_FILE,0o644); await assert.rejects(()=>loadConfig(env),/privado/); await chmod(env.NEXO_PG_PASSWORD_FILE,0o600);
+  await chmod(env.NEXO_PG_PASSWORD_FILE,0o644); await assert.rejects(()=>loadConfig(env),/must be private/); await chmod(env.NEXO_PG_PASSWORD_FILE,0o600);
   assert.equal((await loadConfig({...env,NEXO_WEBS_DIR:"/srv/custom-webs"})).websDir,"/srv/custom-webs");
   for(const name of ["NEXO_PUBLIC_ORIGIN","NEXO_OAUTH_PUBLIC_ORIGIN","NEXO_OAUTH_ISSUER","NEXO_OAUTH_INTERNAL_ORIGIN","NEXO_OAUTH_CLIENT_ID","NEXO_OAUTH_RESOURCE","NEXO_OAUTH_SCOPE"])
     await assert.rejects(()=>loadConfig({...env,[name]:"https://elsewhere.invalid"}));
@@ -34,7 +34,7 @@ test("external secrets reject symlink, shared inode and readable group modes",as
   const {env,dir}=await external(t), alias=join(dir,"alias");
   await symlink(env.NEXO_TOKEN_KEY_FILE,alias); await assert.rejects(()=>loadConfig({...env,NEXO_TOKEN_KEY_FILE:alias}));
   await rm(alias);await link(env.NEXO_TOKEN_KEY_FILE,alias);await assert.rejects(()=>loadConfig({...env,NEXO_OWNER_IDS_FILE:alias}),/inode/);
-  await chmod(env.NEXO_TOKEN_KEY_FILE,0o640); await assert.rejects(()=>loadConfig(env),/privado/);
+  await chmod(env.NEXO_TOKEN_KEY_FILE,0o640); await assert.rejects(()=>loadConfig(env),/must be private/);
 });
 test("own login: off without its secret; with it, a configurable issuer and its own secret",async t=>{
   const {env,dir}=await external(t), secret=join(dir,"oidc");
@@ -47,7 +47,7 @@ test("own login: off without its secret; with it, a configurable issuer and its 
   assert.equal(other.issuer,"https://login.oiksys.example/application/o/oiksys-app/");assert.equal(other.internalOrigin,"http://192.0.2.60");
   await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:secret,NEXO_OIDC_ISSUER:"http://id.oiksys.example/application/o/oiksys-app/"}),/Issuer/);
   await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:env.NEXO_OAUTH_CLIENT_SECRET_FILE}),/inode/);
-  await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:secret}),/privado/);
+  await chmod(secret,0o640); await assert.rejects(()=>loadConfig({...env,NEXO_OIDC_CLIENT_SECRET_FILE:secret}),/must be private/);
 });
 test("permissions: with no file there is no service API; with it, private, valid and only with the identity of modules",async t=>{
   const dir=await tempDir(t,"nexo-permisos-"), file=join(dir,"servicios"), identity={isInternalRequest:()=>true};
@@ -55,8 +55,8 @@ test("permissions: with no file there is no service API; with it, private, valid
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"a".repeat(64),apps:["*"]}}),{mode:0o600});
   const env={OIKSYS_PERMISOS_SERVICES_FILE:file};
   assert.deepEqual([...(await loadPermissionsConfig(env,identity)).services.keys()],["mcp"]);
-  await assert.rejects(()=>loadPermissionsConfig(env,undefined),/identidad/);
-  await chmod(file,0o644); await assert.rejects(()=>loadPermissionsConfig(env,identity),/privado/); await chmod(file,0o600);
+  await assert.rejects(()=>loadPermissionsConfig(env,undefined),/without the identity/);
+  await chmod(file,0o644); await assert.rejects(()=>loadPermissionsConfig(env,identity),/must be private/); await chmod(file,0o600);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermissionsConfig(env,identity));
 });
 test("removed applications leave no credentials in either internal API and never block active services", async t => {
@@ -110,7 +110,7 @@ test('the gate requires the own login and a private token different from the OID
   const { env, dir } = await external(t), oidc = join(dir, 'oidc'), token = join(dir, 'altas');
   await writeFile(oidc, 'o'.repeat(48), { mode: 0o600 });
   await writeFile(token, 't'.repeat(48), { mode: 0o600 });
-  await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /sin login propio/);
+  await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /without the own login/);
   // The address of the login is the installation's: without it the BFF does not start.
   await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /OIKSYS_BFF_IAM_ORIGIN/);
   env.OIKSYS_BFF_IAM_ORIGIN = 'http://192.0.2.59:8082';
@@ -118,7 +118,7 @@ test('the gate requires the own login and a private token different from the OID
   assert.equal(config.iamGate.origin, 'http://192.0.2.59:8082');
   await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: oidc }), /inode/);
   await chmod(token, 0o644);
-  await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /privado/);
+  await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /must be private/);
 });
 
 test('catalogue: flag off by default and only admits 0 or 1', async t => {

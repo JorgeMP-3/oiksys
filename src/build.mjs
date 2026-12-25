@@ -238,5 +238,5 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
 if (import.meta.url === `file://${process.argv[1]}`) {
   await rm(join(root, "dist"), { recursive: true, force: true }); // Also the second output that versions before wrote.
   const { outDir, pages, example } = await build();
-  console.log(`${pages.length} páginas en ${outDir}${example ? " (noticias de ejemplo)" : ""}`);
+  console.log(`${pages.length} pages in ${outDir}${example ? " (example news)" : ""}`);
 }

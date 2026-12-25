@@ -12,7 +12,7 @@ export function equalSecret(left, right) {
 
 export class SessionStore {
   constructor({ db, key, now = Date.now, ttl = 8 * 3600_000 }) {
-    if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error("La clave externa debe contener 32 bytes");
+    if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error("The external key must be 32 bytes long");
     this.db = db;
     this.now = now;
     this.ttl = ttl;

@@ -115,5 +115,5 @@ export function createPortalServer({ dist = defaultDist } = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? 4321);
-  createPortalServer().listen(port, "127.0.0.1", () => console.log(`Portal en http://localhost:${port}/ (${defaultDist})`));
+  createPortalServer().listen(port, "127.0.0.1", () => console.log(`Portal at http://localhost:${port}/ (${defaultDist})`));
 }

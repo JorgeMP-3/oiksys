@@ -10,7 +10,7 @@ export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_A
 export class RoleStore {
   // settings: the settings of the platform (src/settings.mjs). Who administers comes from there.
   constructor(db, matrix, ownerIds, now = Date.now, settings = null) {
-    if (!Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Lista fija de propietarios inválida");
+    if (!Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Invalid fixed list of owners");
     this.db = db; this.matrix = matrix; this.owners = new Set(ownerIds); this.now = now; this.settings = settings;
   }
   async setting(key, fallback, handle = this.db) { return this.settings ? (await this.settings.values(handle))[key] : fallback; }

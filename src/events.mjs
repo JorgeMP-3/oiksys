@@ -65,9 +65,9 @@ const plain = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // Standard Webhooks: the secret is what follows `whsec_`, in base64.
 export function secretKey(secret) {
-  if (typeof secret !== "string" || !secret.startsWith("whsec_")) throw new Error("secreto");
+  if (typeof secret !== "string" || !secret.startsWith("whsec_")) throw new Error("secret");
   const text = secret.slice(6), bytes = Buffer.from(text, "base64");
-  if (!bytes.length || bytes.toString("base64") !== text) throw new Error("secreto");
+  if (!bytes.length || bytes.toString("base64") !== text) throw new Error("secret");
   return bytes;
 }
 export function sign(secret, id, timestamp, body) {
@@ -92,12 +92,12 @@ export function verify(secrets, { id, timestamp, firma: signature }, body, nowMs
 export function parseSecrets(text) {
   const data = JSON.parse(text);
   if (!plain(data) || data.schema !== SECRETS_SCHEMA || Object.keys(data).length !== 2 || !plain(data.suscripciones)
-    || !Object.keys(data.suscripciones).length) throw new Error("secretos de eventos inválidos");
+    || !Object.keys(data.suscripciones).length) throw new Error("invalid secrets of the events");
   const out = new Map();
   for (const [id, values] of Object.entries(data.suscripciones)) {
     if (!SUBSCRIPTION.test(id) || !Array.isArray(values) || values.length < 1 || values.length > 2 || new Set(values).size !== values.length)
-      throw new Error("secretos de eventos inválidos");
-    for (const v of values) { let n = 0; try { n = secretKey(v).length; } catch {} if (n !== 32) throw new Error("secretos de eventos inválidos"); }
+      throw new Error("invalid secrets of the events");
+    for (const v of values) { let n = 0; try { n = secretKey(v).length; } catch {} if (n !== 32) throw new Error("invalid secrets of the events"); }
     out.set(id, [...values]);
   }
   return out;

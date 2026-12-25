@@ -9,9 +9,9 @@
 // `deshacer <map>` withdraws exactly the links that that filling marked as created.
 // The map is a journal (one JSON line per entry, with fsync) that is opened before anything is written in Plane: if it
 // already exists, or cannot be created, the filling stops without touching Plane. For each link: GET (it is
-// still missing), «intento», POST and its result. Only a 201 «created» really received is «creado»: it is the only
+// still missing), `intento`, POST and its result. Only a 201 «created» really received is `creado`: it is the only
 // thing that `deshacer` withdraws. A 200 «exists» (somebody else created it between the GET and the POST) or a lost or
-// odd answer is «incierto»: it may be somebody else's, and it is never attributed from what a GET says. `deshacer` does
+// odd answer is `incierto`: it may be somebody else's, and it is never attributed from what a GET says. `deshacer` does
 // not withdraw an uncertain one or an intention left without a result: it lists them for a person to decide.
 import { open, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -21,10 +21,10 @@ import { IdentityMap } from "./identity-map.mjs";
 import { wanted, validLink, apply, PlaneLinkError } from "../plane-oidc-link.mjs";
 import { INSTALLATION } from "../installation.mjs";
 
-export const USAGE = `uso: node src/auth-oidc/plane-links.mjs comparar
-       node src/auth-oidc/plane-links.mjs copia <fichero>
-       node src/auth-oidc/plane-links.mjs rellenar <copia> <mapa>
-       node src/auth-oidc/plane-links.mjs deshacer <mapa>`;
+export const USAGE = `usage: node src/auth-oidc/plane-links.mjs comparar
+         node src/auth-oidc/plane-links.mjs copia <file>
+         node src/auth-oidc/plane-links.mjs rellenar <copy> <map>
+         node src/auth-oidc/plane-links.mjs deshacer <map>`;
 
 const key = link => `${link.subject}\n${link.plane_user_id}`;
 const tidy = links => links.map(({ subject, plane_user_id }) => ({ subject, plane_user_id }))
@@ -58,7 +58,7 @@ async function openJournal(path, header) {
     const dir = await open(dirname(path), constants.O_RDONLY);
     try { await dir.sync(); } finally { await dir.close(); }
   } catch (error) { await file.close(); throw error; }
-  return { anotar: append, cerrar: () => file.close() };
+  return { append, close: () => file.close() };
 }
 
 // Reads the journal: the header and, for each link, its last entry. A last line cut short (a stop while writing it) is
@@ -69,19 +69,19 @@ async function readJournal(path) {
   const values = [];
   for (const [i, line] of lines.entries()) {
     try { values.push(JSON.parse(line)); }
-    catch { if (i === lines.length - 1) break; throw new Error(`${path}: línea ${i + 1} rota`); }
+    catch { if (i === lines.length - 1) break; throw new Error(`${path}: line ${i + 1} is broken`); }
   }
   const [header, ...entries] = values;
-  if (header?.schema !== "oiksys.plane-links.v1" || header?.tipo !== "mapa") throw new Error(`${path}: no es un mapa del kit`);
+  if (header?.schema !== "oiksys.plane-links.v1" || header?.tipo !== "mapa") throw new Error(`${path}: it is not a map of the kit`);
   const states = new Map();
   for (const entry of entries) {
-    if (!validLink(entry) || !["intento", "creado", "existia", "incierto", "fallo"].includes(entry.paso)) throw new Error(`${path}: anotación rara`);
+    if (!validLink(entry) || !["intento", "creado", "existia", "incierto", "fallo"].includes(entry.paso)) throw new Error(`${path}: unexpected entry`);
     const k = key(entry);
     // «existia» comes from the earlier GET, with no attempt; what a POST resolves does not.
-    if (entry.paso !== "intento" && entry.paso !== "existia" && states.get(k)?.paso !== "intento") throw new Error(`${path}: resultado sin intento`);
+    if (entry.paso !== "intento" && entry.paso !== "existia" && states.get(k)?.paso !== "intento") throw new Error(`${path}: a result with no attempt`);
     states.set(k, { subject: entry.subject, plane_user_id: entry.plane_user_id, persona: entry.persona ?? states.get(k)?.persona, paso: entry.paso });
   }
-  return { cabecera: header, vinculos: [...states.values()] };
+  return { header, links: [...states.values()] };
 }
 
 const includesLink = (links, link) => links.some(l => key(l) === key(link));
@@ -89,7 +89,7 @@ const includesLink = (links, link) => links.some(l => key(l) === key(link));
 async function readLinks(path, field) {
   const value = JSON.parse(await readFile(path, "utf8"));
   const links = value?.[field];
-  if (value?.schema !== "oiksys.plane-links.v1" || !Array.isArray(links) || !links.every(validLink)) throw new Error(`${path}: no es un fichero del kit`);
+  if (value?.schema !== "oiksys.plane-links.v1" || !Array.isArray(links) || !links.every(validLink)) throw new Error(`${path}: it is not a file of the kit`);
   return value;
 }
 
@@ -97,7 +97,7 @@ export async function run(argv, { db, planeLink }) {
   const [order, ...args] = argv;
   const arity = { comparar: 0, copia: 1, rellenar: 2, deshacer: 1 };
   if (!Object.hasOwn(arity, order) || args.length !== arity[order]) return { code: 2, out: USAGE };
-  if (!planeLink) return { code: 2, out: "sin OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: el vínculo con Plane está apagado" };
+  if (!planeLink) return { code: 2, out: "no OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: the link with Plane is off" };
   const { client, appIssuer } = planeLink;
   const want = async () => [...wanted(await new IdentityMap({ db }).list(), appIssuer).values()];
   const meta = { schema: "oiksys.plane-links.v1", issuer: client.issuer, workspace: client.workspace };
@@ -109,12 +109,12 @@ export async function run(argv, { db, planeLink }) {
   if (order === "copia") {
     const links = tidy(await client.list());
     await writePrivate(args[0], { ...meta, links });
-    return { code: 0, out: `copia: ${links.length} vínculos en ${args[0]}` };
+    return { code: 0, out: `copia: ${links.length} links in ${args[0]}` };
   }
   if (order === "rellenar") {
     const copy = await readLinks(args[0], "links"), now = tidy(await client.list());
     if (copy.issuer !== client.issuer || copy.workspace !== client.workspace || JSON.stringify(tidy(copy.links)) !== JSON.stringify(now)) {
-      return { code: 1, out: "Plane ha cambiado desde la copia: haz otra copia y vuelve a comparar. No se ha escrito nada." };
+      return { code: 1, out: "Plane has changed since the copy: make another copy and compare again. Nothing was written." };
     }
     const rows = await new IdentityMap({ db }).list();
     const desired = [...wanted(rows, appIssuer).values()], { faltan: missing, sobran: extra } = compare(desired, now);
@@ -123,7 +123,7 @@ export async function run(argv, { db, planeLink }) {
       .map(r => [key(r), { id: r.id, generation: r.generation }]));
     let d;
     try { d = await openJournal(args[1], { ...meta, tipo: "mapa" }); }
-    catch (error) { return { code: 1, out: `no se puede abrir el mapa ${args[1]} (${error.code ?? error.message}): no se ha escrito nada en Plane` }; }
+    catch (error) { return { code: 1, out: `cannot open the map ${args[1]} (${error.code ?? error.message}): nothing was written in Plane` }; }
     const tally = { creados: 0, ya_estaban: 0 }, failures = [], uncertain = [];
     try {
       for (const wantedLink of missing) {
@@ -137,18 +137,18 @@ export async function run(argv, { db, planeLink }) {
             [appIssuer, link.subject, expected?.id ?? null, expected?.generation ?? null, link.plane_user_id]);
           if (!current) { failures.push({ plane_user_id: link.plane_user_id, error: "identidad_cambiada" }); return; }
           // The POST and its journal stay inside the same lock as withdrawing or deactivating.
-          if (present) { await d.anotar({ paso: "existia", ...link }); tally.ya_estaban++; return; }
-          await d.anotar({ paso: "intento", ...link });
+          if (present) { await d.append({ paso: "existia", ...link }); tally.ya_estaban++; return; }
+          await d.append({ paso: "intento", ...link });
           let step, error = null;
           try { step = (await client.create(link)) === "created" ? "creado" : "incierto"; }
           catch (e) { error = e instanceof PlaneLinkError ? e.code : "unexpected"; step = notWritten(e) ? "fallo" : "incierto"; }
-          await d.anotar({ paso: step, ...link, ...(error ? { error } : {}) });
+          await d.append({ paso: step, ...link, ...(error ? { error } : {}) });
           if (step === "creado") tally.creados++;
           else if (step === "fallo") failures.push({ plane_user_id: link.plane_user_id, error });
           else uncertain.push({ persona: link.persona, subject: link.subject, plane_user_id: link.plane_user_id, motivo: error ?? "exists" });
         });
       }
-    } finally { await d.cerrar(); }
+    } finally { await d.close(); }
     const afterwards = compare(await want(), await client.list());
     return { code: failures.length || uncertain.length ? 1 : 0, out: JSON.stringify({ ...tally, fallos: failures, inciertos: uncertain, sobran: extra.length,
       despues: { faltan: afterwards.faltan.length, sobran: afterwards.sobran.length, iguales: afterwards.iguales } }) };
@@ -156,8 +156,8 @@ export async function run(argv, { db, planeLink }) {
   // deshacer: only what that filling marked as created (a 201 of its own), with the whole trio (a 409 link_mismatch
   // does not touch another person's). An uncertain one or an intention with no result is never withdrawn: it is listed,
   // and the command exits with an error.
-  const { cabecera: header, vinculos: links } = await readJournal(args[0]);
-  if (header.issuer !== client.issuer || header.workspace !== client.workspace) return { code: 1, out: "el mapa es de otro issuer o workspace" };
+  const { header, links } = await readJournal(args[0]);
+  if (header.issuer !== client.issuer || header.workspace !== client.workspace) return { code: 1, out: "the map belongs to another issuer or workspace" };
   const created = links.filter(v => v.paso === "creado");
   const undecided = links.filter(v => v.paso === "incierto" || v.paso === "intento")
     .map(({ persona: person, subject, plane_user_id, paso: step }) => ({ persona: person ?? null, subject, plane_user_id, motivo: step === "intento" ? "sin_resultado" : "incierto" }));

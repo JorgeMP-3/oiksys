@@ -11,7 +11,7 @@ const PLANE = "00000000-0000-4000-8000-000000000002", ADMIN = "00000000-0000-400
 
 test("the CLI only reads: ver; any write shows the usage and touches nothing", async t => {
   const db = await testDb(t), map = new IdentityMap({ db });
-  assert.deepEqual(await run(["ver"], { db }), { code: 0, out: "sin personas" });
+  assert.deepEqual(await run(["ver"], { db }), { code: 0, out: "no people" });
   await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   const seen = JSON.parse((await run(["ver", PLANE], { db })).out);
   assert.equal(seen.issuer, ISSUER); assert.equal(seen.subject, SUB); assert.equal(seen.plane_user_id, PLANE);

@@ -49,7 +49,7 @@ test("local issue, single exchange and access without Authentik, with audit", as
   assert.equal(oidc.status, 503);
   assert.equal((await f.consume("x".repeat(43))).status, 400);
   assert.equal((await f.request("/auth/callback", { method: "POST", headers: { origin: "https://oiksys.example", "content-type": "application/json" }, body: JSON.stringify({ user_id: ADMIN }) })).status, 400);
-  await assert.rejects(f.issue(OTHER), /administración/);
+  await assert.rejects(f.issue(OTHER), /does not administer/);
   const code = await f.issue(ADMIN), rows = await f.db.query("SELECT * FROM emergency_codes");
   assert.equal(rows.length, 1); assert.notEqual(rows[0].id, code);
   assert.equal((await f.consume(code, "https://evil.test")).status, 403);
@@ -207,8 +207,8 @@ test("revoking an unused code only touches that code; expired it reads as expire
   f.advance(8 * 3600_000);
   assert.equal((await status(f.by(b.reference))).state, "expired");
   assert.equal((await close(f.by(b.reference))).state, "closed");
-  await assert.rejects(status(f.by("emg_0000000000000000")), /desconocida/);
-  await assert.rejects(close(f.by("emg_x")), /no válida/);
+  await assert.rejects(status(f.by("emg_0000000000000000")), /unknown reference/);
+  await assert.rejects(close(f.by("emg_x")), /invalid reference/);
 });
 
 // The redeem of the image before this one, verbatim: it ignores the issuance.
@@ -303,13 +303,13 @@ test("the command status|close|revoke|pending runs on the database alone and pri
   for (const secret of [code, cookie.split("=")[1], KEY.toString("base64url")]) assert.ok(!closed.out[0].includes(secret));
   const refused = await run(revoke, reference);
   assert.equal(refused.exit, 1);
-  assert.equal(JSON.parse(refused.out[0]).refused, "ya canjeado: cierra su sesión");
-  assert.deepEqual(refused.err, ["ya canjeado: cierra su sesión"]);
-  assert.deepEqual((await run(status, "emg_0000000000000000")).err, ["referencia desconocida"]);
+  assert.equal(JSON.parse(refused.out[0]).refused, "already redeemed: close its session");
+  assert.deepEqual(refused.err, ["already redeemed: close its session"]);
+  assert.deepEqual((await run(status, "emg_0000000000000000")).err, ["unknown reference"]);
   assert.deepEqual(JSON.parse((await run(pending)).out[0]).closed, 1);
   // A driver error is not echoed.
   const broken = await operate(status, reference, { open: async () => ({ query: async () => { throw new Error("password=secret host=x"); }, close: async () => {} }),
-    out: () => assert.fail("no output"), err: line => assert.equal(line, "base no disponible o error interno") });
+    out: () => assert.fail("no output"), err: line => assert.equal(line, "database not available or internal error") });
   assert.equal(broken, 1);
 });
 
@@ -322,7 +322,7 @@ test("status, close and revoke only read the configuration of the database and d
     const run = spawnSync(process.execPath, ["src/auth-oidc/emergency.mjs", action, "emg_0123456789abcdef"], { env, encoding: "utf8" });
     assert.equal(run.status, 1, action);
     assert.equal(run.stdout, "", action);
-    assert.equal(run.stderr, "configuración de la base no disponible\n", action);
+    assert.equal(run.stderr, "database configuration not available\n", action);
   }
   // With the database configuration complete and still no key file, it gets as far as the database (closed port here).
   const { createServer } = await import("node:net");
@@ -333,7 +333,7 @@ test("status, close and revoke only read the configuration of the database and d
     env: { PATH: process.env.PATH, NEXO_PG_HOST: "127.0.0.1", NEXO_PG_PORT: String(port), NEXO_PG_PASSWORD_FILE: password } });
   assert.equal(reached.status, 1);
   assert.equal(reached.stdout, "");
-  assert.equal(reached.stderr, "base no disponible o error interno\n", "past the configuration: no key file was needed");
+  assert.equal(reached.stderr, "database not available or internal error\n", "past the configuration: no key file was needed");
   assert.ok(!reached.stderr.includes("synthetic-password"));
   const usage = spawnSync(process.execPath, ["src/auth-oidc/emergency.mjs", "close", "emg_x"], { env, encoding: "utf8" });
   assert.equal(usage.status, 2);

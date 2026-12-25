@@ -5,14 +5,14 @@ export class IamGateError extends Error {
 
 export class IamGate {
   constructor({ token, origin, fetchImpl = fetch }) {
-    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new Error("Token de puerta inválido");
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new Error("Invalid token of the IAM gate");
     const url = new URL(origin);
     if (url.origin !== origin || url.username || url.password || !["http:", "https:"].includes(url.protocol))
-      throw new Error("Origen de puerta inválido");
+      throw new Error("Invalid origin of the IAM gate");
     this.token = token; this.origin = origin; this.fetch = fetchImpl;
   }
   async send(order, data) {
-    if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover"].includes(order)) throw new Error("Orden inválida");
+    if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover"].includes(order)) throw new Error("Invalid order");
     let response;
     try {
       response = await this.fetch(this.origin + "/" + order, { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),

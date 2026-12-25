@@ -41,7 +41,7 @@ export function connect({ host, port, database, user, password }) {
 export async function available(directory = MIGRATIONS) {
   const found = (await readdir(directory)).filter(name => name.endsWith(".sql")).sort((a, b) => parseInt(a) - parseInt(b));
   if (found.some((name, index) => !/^\d+_/.test(name) || parseInt(name) !== index + 1))
-    throw new Error("las migraciones tienen que ir numeradas 1, 2, 3… sin huecos");
+    throw new Error("the migrations must be numbered 1, 2, 3… with no gaps");
   return found.map(name => ({ version: parseInt(name), name }));
 }
 
@@ -87,8 +87,8 @@ export async function migrate(db, directory = MIGRATIONS) {
       if (version > current) break;
       const recorded = history.get(version);
       if (recorded !== null && recorded !== fingerprint)
-        throw new MigrationHistoryError(`La migración ${name} no coincide con el historial de esta base de datos. ` +
-          "Restaura el archivo original y añade una migración nueva para cualquier cambio.");
+        throw new MigrationHistoryError(`Migration ${name} does not match the history of this database. ` +
+          "Restore the original file and add a new migration for any change.");
     }
     for (const { version, name, fingerprint, statements } of migrations) {
       if (version <= current) {
@@ -123,10 +123,10 @@ export async function ready(db) { return await schemaVersion(db) >= REQUIRED_SCH
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { loadDatabaseConfig } = await import("./config.mjs");
   const order = process.argv[2];
-  if (!["migrar", "version"].includes(order)) { console.error("uso: node src/db.mjs migrar|version"); process.exit(2); }
+  if (!["migrar", "version"].includes(order)) { console.error("usage: node src/db.mjs migrar|version"); process.exit(2); }
   const db = connect(await loadDatabaseConfig());
   try {
     if (order === "version") console.log(await schemaVersion(db));
-    else { const applied = await migrate(db); console.log("aplicadas:", applied.length ? applied.join(", ") : "ninguna; el esquema ya estaba al día"); }
+    else { const applied = await migrate(db); console.log("applied:", applied.length ? applied.join(", ") : "none; the schema was already up to date"); }
   } finally { await db.close(); }
 }

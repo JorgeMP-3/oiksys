@@ -1786,10 +1786,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   loadConfig().then(async config => {
     const server = createBffServer(config);
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
-    if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("esquema"); }
+    if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("schema"); }
     installLastResort();
-    server.listen(config.port, config.host, () => console.log("Nexo BFF listo"));
+    server.listen(config.port, config.host, () => console.log("Nexo BFF ready"));
     const stop = () => server.close(() => process.exit(0));
     process.on("SIGTERM", stop); process.on("SIGINT", stop);
-  }).catch(() => { console.error("No se pudo iniciar Nexo: revisar configuración externa"); process.exitCode = 1; });
+  }).catch(() => { console.error("Nexo could not start: check the external configuration"); process.exitCode = 1; });
 }
