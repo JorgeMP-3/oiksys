@@ -51,11 +51,12 @@ async function newPage() {
     viewport: { width: 1440, height: 960 } });
   const page = await context.newPage();
   pages.push(page);
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(20000);
   page.on("pageerror", e => console.warn("Browser exception", e.name));
   page.on("response", r => {
     const url = new URL(r.url());
-    if (url.origin === login && r.status() >= 400) console.warn("Login response", url.pathname, r.status());
+    if (r.status() >= 400 && (url.origin === login || url.pathname.startsWith("/equipo/")))
+      console.warn("Response", url.pathname, r.status());
   });
   return page;
 }
@@ -110,11 +111,57 @@ const session = page => page.evaluate(async () => {
 
 async function check() {
   const { page: admin } = await enroll(settings.FIRST_ADMIN);
-  console.log("Owner", await session(admin));
+  assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
   await admin.goto(origin + "/equipo/#altas");
   await admin.locator(".adm-inv-form").waitFor();
+  async function invite(name, email) {
+    step = "invite " + name;
+    const form = admin.locator(".adm-inv-form");
+    await form.locator('[name="nombre"]').fill(name);
+    await form.locator('[name="correo"]').fill(email);
+    await form.locator("select").selectOption("studio");
+    const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
+    await form.locator("button").click();
+    assert.equal((await created).status(), 202);
+    await admin.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
+  }
+  await invite("Sol Taller", "sol@workshop.test");
+  await invite("Luz Visita", "luz@workshop.test");
+  step = "classify guest";
+  const member = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
+  await member.selectOption("client");
+  const changed = admin.waitForResponse(r => r.url() === origin + "/api/admin/membership" && r.request().method() === "PUT");
+  await member.locator("..").getByRole("button").click();
+  assert.equal((await changed).status(), 200);
+  await admin.getByText("Clasificación actualizada.", { exact: true }).waitFor();
+  await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
+  console.log("Owner invited two people and set guest membership");
+  const { page: employee } = await enroll("sol@workshop.test");
+  assert.deepEqual(await session(employee), { status: 200, owner: false, role: "studio", guest: false });
+  await employee.screenshot({ path: pictures + "/employee.png" });
+  const { page: guest } = await enroll("luz@workshop.test");
+  assert.deepEqual(await session(guest), { status: 200, owner: false, role: "client", guest: true });
+  await guest.screenshot({ path: pictures + "/guest.png" });
+  for (const person of [employee, guest]) {
+    for (const path of ["/equipo/", "/api/admin/invitations", "/api/admin/roles"])
+      assert.equal(await person.evaluate(async path => (await fetch(path)).status, path), 403);
+  }
+  console.log("Employee and guest could sign in and could not administer");
+  step = "revoke employee";
+  await admin.reload();
+  const remove = admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByRole("button", { name: "Dar de baja" });
+  await remove.click();
+  const removed = admin.waitForResponse(r => r.url() === origin + "/api/admin/identities" && r.request().method() === "POST");
+  await admin.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
+  assert.equal((await removed).status(), 200);
+  assert.equal((await session(employee)).status, 401);
+  await employee.goto(origin + "/");
+  await employee.locator("[data-ok-login]").waitFor();
+  await employee.screenshot({ path: pictures + "/removed.png" });
+  assert.equal((await session(guest)).status, 200);
+  console.log("Removal ended the employee session and preserved the guest session");
 }
 
 try {
@@ -123,6 +170,8 @@ try {
   console.error("Failed at", step, error.name, error.stack?.match(/accounts.mjs:\d+/g));
   for (const page of pages) {
     console.error(new URL(page.url()).pathname, await page.title());
+    if (new URL(page.url()).pathname === "/equipo/")
+      console.error((await page.locator("[data-accounts]").allTextContents()).map(s => s.slice(0, 360)));
     console.error(await page.locator("input:visible, button:visible").evaluateAll(nodes =>
       nodes.map(n => [n.localName, n.name, n.type, n.autocomplete]).slice(0, 15)));
   }

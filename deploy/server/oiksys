@@ -11,6 +11,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 
 STATE = Path("/var/lib/oiksys")
@@ -99,24 +100,25 @@ def setup(args):
         path.chmod(0o755 if path.is_dir() else 0o644)
 
 
-def stage():
+def stage(destination=RELEASE):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
-    RELEASE.mkdir()
-    archive = RELEASE / "source.tar.gz"
+    destination.mkdir()
+    archive = destination / "source.tar.gz"
     run("git", "archive", "--format=tar.gz", "-o", archive, revision, cwd=REPO)
-    run("tar", "-xzf", archive, "-C", RELEASE)
-    (RELEASE / "revision").write_text(revision)
+    run("tar", "-xzf", archive, "-C", destination)
+    (destination / "revision").write_text(revision)
     # Only the committed source tree enters the image builder.
-    build()
+    build(destination)
 
 
-def build():
-    with (RELEASE / "source.tar.gz").open("rb") as source:
-        run("docker", "build", "-t", "oiksys-local:" + revision(), "-f", "deploy/server/Dockerfile", "-", stdin=source)
+def build(destination=RELEASE):
+    with (destination / "source.tar.gz").open("rb") as source:
+        run("docker", "build", "-t", "oiksys-local:" + revision(destination),
+            "-f", "deploy/server/Dockerfile", "-", stdin=source)
 
 
-def revision():
-    return (RELEASE / "revision").read_text().strip()
+def revision(destination=RELEASE):
+    return (destination / "revision").read_text().strip()
 
 
 def compose(*args):
@@ -130,23 +132,108 @@ def compose(*args):
 
 def start():
     config = json.loads(SETTINGS.read_text())
+    if subprocess.run(["docker", "image", "inspect", "oiksys-local:" + revision()],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        build()
     compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
             *(["mailbox"] if config["LAB"] == "1" else []))
     dist = STATE / "dist"
-    dist.mkdir(exist_ok=True)
-    os.chown(dist, 1000, 1000)
-    # The portal build replaces dist. Give it a writable parent inside an ephemeral container.
-    run("docker", "run", "--rm", "--network=none", "-v", f"{SITE}:/site:ro",
-        "-v", f"{dist}:/output", "oiksys-local:" + revision(), "node", "--input-type=module", "-e",
-        "import {buildAll} from './src/build.mjs'; import {cp} from 'node:fs/promises'; "
-        "await buildAll('/tmp/build'); await cp('/tmp/build', '/output', {recursive:true})")
     admin = STATE / "admin"
-    shutil.copytree(RELEASE / "modulos/equipo/web", admin, dirs_exist_ok=True)
-    (admin / "installation.js").write_text(
-        f'export const LOGIN = "https://{config["LOGIN"]}";\nexport const PLANE = null;\n')
+    if not dist.exists() or not admin.exists():
+        with tempfile.TemporaryDirectory(dir=STATE) as folder:
+            os.chown(folder, 1000, 1000)
+            run("docker", "run", "--rm", "--network=none", "-v", f"{SITE}:/site:ro",
+                "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "--input-type=module", "-e",
+                "import {buildAll} from './src/build.mjs'; await buildAll('/output/dist')")
+            panel = Path(folder) / "admin"
+            shutil.copytree(RELEASE / "modulos/equipo/web", panel)
+            (panel / "installation.js").write_text(
+                f'export const LOGIN = "https://{config["LOGIN"]}";\nexport const PLANE = null;\n')
+            for path in (dist, admin):
+                if path.exists():
+                    shutil.rmtree(path)
+                (Path(folder) / path.name).rename(path)
     compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
     compose("up", "-d", "--wait", "--wait-timeout", "120")
     print("Portal https://" + config["PORTAL"] + " · " + revision())
+
+
+def backup(target):
+    if target.resolve().is_relative_to(STATE) or target.exists():
+        sys.exit("Choose a new backup file outside the installation.")
+    # One cold snapshot includes both databases, IAM grants, keys, TLS state and the exact code.
+    # Hard-link the completed archive, so a failed backup never replaces an earlier one.
+    with tempfile.NamedTemporaryFile(dir=target.parent) as output:
+        try:
+            compose("down", "--timeout", "60")
+            run("tar", "--numeric-owner", "-C", STATE.parent, "-czf", "-", STATE.name, stdout=output)
+            os.fsync(output.fileno())
+            os.link(output.name, target)
+        finally:
+            compose("up", "-d", "--wait", "--wait-timeout", "300")
+    print("Private backup written to", target)
+
+
+def restore(source):
+    if STATE.exists():
+        sys.exit("Restore needs an empty host.")
+    if source.stat().st_mode & 0o077:
+        sys.exit("Only restore a private archive (mode 600).")
+    with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
+        run("tar", "--numeric-owner", "-C", folder, "-xpzf", source)
+        candidate = Path(folder) / STATE.name
+        if not (candidate / "settings.json").is_file() or not (candidate / "postgres").is_dir():
+            sys.exit("Incomplete archive.")
+        candidate.rename(STATE)
+    start()
+
+
+def switch(rollback):
+    previous = STATE / "previous"
+    with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
+        candidate = previous if rollback else Path(folder) / "candidate"
+        if rollback:
+            if not candidate.is_dir():
+                sys.exit("No previous release.")
+        else:
+            stage(candidate)
+        if revision(candidate) == revision():
+            sys.exit("Already running that revision.")
+        # A PostgreSQL major upgrade needs a separate data migration. Keep this command
+        # to compatible application releases, including additive portal migrations.
+        def infrastructure(path):
+            manifest = (path / "deploy/server/compose.yaml").read_text()
+            return sorted(re.findall(r"^\s*image: (.*@sha256:[a-f0-9]{64})$", manifest, re.M))
+        if infrastructure(candidate) != infrastructure(RELEASE):
+            sys.exit("Infrastructure versions differ. Use a migration plan.")
+        compose("down", "--timeout", "60")
+        # A failed Compose invocation or interruption must leave a durable recovery tree.
+        old = STATE / "recovery"
+        if old.exists():
+            sys.exit("A previous switch was interrupted. Check the recovery folder first.")
+        RELEASE.rename(old)
+        candidate.rename(RELEASE)
+        try:
+            rebuild()
+        except (Exception, KeyboardInterrupt):
+            print("Release failed. Returning to the previous version.", file=sys.stderr)
+            try:
+                compose("down", "--timeout", "60")
+            finally:
+                RELEASE.rename(candidate)
+                old.rename(RELEASE)
+            rebuild()
+            raise
+        if previous.exists():
+            shutil.rmtree(previous)
+        old.rename(previous)
+
+
+def rebuild():
+    for path in (STATE / "dist", STATE / "admin"):
+        if path.exists():
+            shutil.rmtree(path)
+    start()
 
 
 def main():
@@ -163,7 +250,9 @@ def main():
     install.add_argument("--smtp-user")
     install.add_argument("--smtp-port", type=int, default=587)
     install.add_argument("--sender")
-    for action in ("start", "stop", "status", "resend"):
+    for action in ("backup", "restore"):
+        commands.add_parser(action).add_argument("archive", type=Path)
+    for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
     if os.getuid() != 0:
@@ -175,6 +264,12 @@ def main():
         setup(args)
         stage()
         start()
+    elif args.action == "backup":
+        backup(args.archive)
+    elif args.action == "restore":
+        restore(args.archive)
+    elif args.action in ("update", "rollback"):
+        switch(args.action == "rollback")
     elif args.action == "start":
         start()
     elif args.action == "resend":
