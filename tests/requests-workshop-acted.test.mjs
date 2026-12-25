@@ -37,4 +37,13 @@ test("the acted agent of the workshop finds the new drawing, or leaves it to its
     assert.notEqual(now.draft?.text, other.answer.text);
   }
   assert.equal((await send("/api/requests/v1/my-agent", asks.headers)).acted, true);
+
+  // Whoever has another client does not see this one anywhere in the portal, not even its name.
+  const apart = await login("delivery");
+  for (const path of ["/api/requests/v1/board", "/api/requests/v1/home", "/api/bff/v1/clientes", "/api/bff/v1/my-clients", "/api/bff/v1/buscar?q=balda", "/next/", "/next/clientes/"]) {
+    const answer = await fetch(demo.address + path, { headers: { cookie: apart.headers.cookie } }), text = await answer.text();
+    assert.equal(answer.status, 200, path);
+    assert.ok(!text.includes(saved.client_id) && !/Papel de Río|balda/i.test(text), path);
+  }
+  await apart.get(change.id, 404);
 });

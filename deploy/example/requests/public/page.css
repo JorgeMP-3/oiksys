@@ -13,20 +13,20 @@
 @media (min-width: 45rem) { .rq-ball:not([data-mine]) { background: var(--ok-surface); } }
 
 /* An answer, wherever it shows: what it says, who says it, from where, and whether it holds today. */
-.rq-card { display: grid; gap: 0.5rem; padding: 0.875rem 1rem 1rem; border: 1px solid var(--ok-line); background: var(--ok-surface); }
+.rq-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.875rem 1rem 1rem; border: 1px solid var(--ok-line); background: var(--ok-surface); }
 .rq-card > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
 .rq-card > header h3 { color: var(--ok-fg-2); }
 .rq-card-do { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.25rem; }
-.rq-holds { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 500; white-space: nowrap; }
-.rq-holds::before { content: ""; width: 0.5rem; height: 0.5rem; border: 1.5px solid var(--ok-line-strong); border-radius: 50%; }
+.rq-holds { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 500; }
+.rq-holds::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border: 1.5px solid var(--ok-line-strong); border-radius: 50%; }
 .rq-holds[data-holds="true"] { color: var(--ok-good); }
 .rq-holds[data-holds="true"]::before { border-color: currentColor; background: currentColor; }
 .rq-holds[data-holds="false"] { color: var(--ok-bad); }
 .rq-holds[data-holds="false"]::before { border-color: currentColor; border-radius: 0; height: 1.5px; border-width: 0 0 1.5px; }
-.rq-source { display: grid; gap: 0.25rem; color: var(--ok-fg); font-size: var(--ok-t-small); overflow-wrap: anywhere; }
+.rq-source { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; color: var(--ok-fg); font-size: var(--ok-t-small); overflow-wrap: anywhere; }
 .rq-source > p > span { color: var(--ok-fg-3); }
 .rq-source > p > span::after { content: ":"; }
-.rq-sheet > summary { width: max-content; color: var(--ok-link); font-weight: 500; list-style: none; cursor: pointer; }
+.rq-sheet > summary { width: fit-content; color: var(--ok-link); font-weight: 500; list-style: none; cursor: pointer; }
 .rq-sheet > summary::-webkit-details-marker { display: none; }
 .rq-sheet > p { margin-top: 0.375rem; padding: 0.625rem 0.75rem; background: var(--ok-surface-2); font-size: var(--ok-t-small); }
 @media (max-width: 59.99rem) { .rq-sheet > summary { margin-block: -0.5rem; padding-block: 0.75rem; } }
@@ -49,11 +49,11 @@
 
 /* The thread. One line joins what each one did. */
 .rq-thread { padding-top: 0.25rem; }
-.rq-thread ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.rq-thread ol { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .rq-thread li { position: relative; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: 0.75rem; padding-bottom: 1.5rem; }
 .rq-thread li:last-child { padding-bottom: 0; }
 .rq-thread li:not(:last-child)::before { content: ""; position: absolute; top: 2rem; bottom: 0.25rem; left: calc(0.875rem - 0.5px); width: 1px; background: var(--ok-line); }
-.rq-thread li > div { display: grid; gap: 0.5rem; min-width: 0; }
+.rq-thread li > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
 .rq-thread time { margin-top: -0.375rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .rq-mark { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 0 0 1px var(--ok-line); font-size: 0.6875rem; font-weight: var(--ok-strong); }
 /* An agent has another shape than a person, besides its name. */
@@ -64,7 +64,7 @@
 .rq-line .ok-simulated { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .rq-line .ok-simulated > summary, .rq-agent-top .ok-simulated > summary, .rq-order .ok-simulated > summary { text-decoration: underline dotted; text-underline-offset: 0.25em; }
 .rq-line .ok-simulated[open], .rq-agent-top .ok-simulated[open] { flex-basis: 100%; }
-.rq-said { display: grid; gap: 0.5rem; }
+.rq-said { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
 .rq-order { display: grid; gap: 0.5rem; }
 .rq-order .ok-simulated { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 
@@ -83,6 +83,7 @@
 .rq-have .rq-text, .rq-found .rq-text { font-size: var(--ok-t-body); }
 .rq-found li > p:first-child { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
 .is-new .ok-btn, .is-request .ok-btn { max-width: 100%; }
+.ok-work .rq-card-do .ok-btn { height: auto; min-height: var(--ok-h); white-space: normal; }
 
 /* ── Tu agente ── */
 .rq-agent { display: grid; gap: 1.25rem; max-width: 44rem; padding: 1.25rem var(--ok-gutter) 2rem; }

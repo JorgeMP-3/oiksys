@@ -40,7 +40,7 @@ export async function seed({ db, roleStore, permisosStore: store }, { people, ar
     const assignment = await roleStore.confirm(owner, user_id, team.role);
     if (assignment.status !== 200) throw new Error("Cannot seed request roles");
     // Somebody with a single client has it in the whole portal: their role would name the others.
-    const directory = only ? CLIENT_MODULES.filter(app => app !== "requests") : ["clientes"];
+    const directory = ["clientes", ...(only ? CLIENT_MODULES.filter(app => app !== "requests") : [])];
     if (user_id !== OWNER) for (const app of directory) changes.push({ kind: "persona", user_id, app, action: "leer", clients: scope });
     const actions = ["leer", "ask", "close"];
     if (key === team.lead) actions.push("answer", "approve");

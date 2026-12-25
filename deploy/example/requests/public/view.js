@@ -42,7 +42,7 @@ function savedList() {
   return html`<p class="ok-filter"><label><span class="ok-sr">${T.search}</span><input type="search" .value=${q} maxlength="80" placeholder=${T.search} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => { state.q = event.target.value; draw(); }}></label></p>
     <p class="ok-sr" role="status">${q ? T.found(found.length) : ""}</p>
     ${found.length ? split.filter(([, rows]) => rows.length).map(([id, rows]) => html`<section aria-label=${T.savedGroups[id]}><h2 class="ok-group">${T.savedGroups[id]} <span>${rows.length}</span></h2>
-      <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => detailRow({ key: one.id, sign: SIGNS[one.kind], href: rowHref(one), open: state.place.open === one.id, toggle: openRow(one), context: one.answer.text, when: day(one.answer.last_confirmed_at) }))}</ul></section>`)
+      <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => detailRow({ key: one.id, sign: SIGNS[one.kind], title: one.subject, href: rowHref(one), open: state.place.open === one.id, toggle: openRow(one), context: one.answer.text, when: day(one.answer.last_confirmed_at) }))}</ul></section>`)
       : empty(T.empty.none, noneMore())}`;
 }
 
@@ -168,7 +168,7 @@ function requestPanel() {
   const settled = ["answered", "closed"].includes(one.state), saved = settled && one.answer && !one.reference && !superseded, own = form?.id === one.id && (form.name === "more" ? one.next_action === "close" : ["answer", "approve"].includes(one.next_action)) ? form.name : null;
   const forms = { reply: own === "reply", more: own === "more" }, old = before(one), now = superseded ? one.reference.answer : one.answer;
   const href = clientPageOf(one.client_id, PAGES.clients), name = clientName(board, one.client_id);
-  return detailPanel({ section: "request", kind: T.kinds[one.kind], sign: SIGNS[one.kind], close, actions: actionsOf(one, { changed, saved, forms }), body: html`
+  return detailPanel({ section: "request", kind: T.kinds[one.kind], sign: SIGNS[one.kind], title: one.subject, close, actions: actionsOf(one, { changed, saved, forms }), body: html`
     ${problemOf()}
     ${one.next_action === "approve" ? proposalCard(one, { correcting: forms.reply }) : superseded || (saved && one.state === "closed") ? nothing : html`<p class="rq-ball" ?data-mine=${Boolean(one.next_action)} data-doing=${doing(one, mine) ?? nothing}>${ballWords(one, board, mine)}</p>`}
     ${changed && old ? html`<section class="rq-change"><h3>${T.changed.title}</h3>${one.next_action ? nothing : html`<p class="rq-by">${T.changed.why}</p>`}

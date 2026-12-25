@@ -19,7 +19,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   const open = (title, path, ready, use) => test(title, (t) => openOn(t, { browser, context: { ...context, viewport: PAGE }, origin: demo.address, path, ready: ".rq-guide[open]" }, async (o) => {
     await o.page.locator(".rq-guide").getByRole("button", { name: "Cerrar" }).click();
     await o.page.waitForSelector(ready);
-    await use(o);
+    // The guide opens by itself only while nobody has begun: whatever happens, the next one finds the first day.
+    try { await use(o); } finally { await o.api("/api/requests/v1/demo", "POST", { restart: true }); }
   }));
   const whole = async (page, what, field, from, to) => {
     const box = await field.boundingBox();
@@ -63,6 +64,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).waitFor();
   });
 
+  open("each answer that is kept says what it is about", "/requests/?rol=video&ver=respondidas", ".ok-row", async ({ page }) => {
+    const names = await page.locator(".ok-row-main > b").allInnerTexts();
+    assert.ok(names.length > 1 && names.every((name) => name.trim()), JSON.stringify(names));
+    await page.locator(".ok-row-main").first().click();
+    assert.equal(await page.locator(".ok-panel-title").innerText(), names[0]);
+  });
+
   open("what is written to one's agent has its button in the same sight", "/requests/?rol=video&ver=agente", ".rq-write", async ({ page }) => {
     const own = page.locator(".rq-write");
     await near(own.locator("textarea"), { send: own.getByRole("button", { name: "Enviar" }) });
@@ -91,6 +99,7 @@ for (const { name, wide, launch, context } of browsers(["phone", "computer"])) d
     await page.goto(demo.address + "/requests/?rol=paid");
     for (const [what, [{ item }, text, , label]] of Object.entries(asked)) {
       await page.goto(demo.address + "/requests/?item=" + item.id);
+      await page.locator(".ok-panel-title", { hasText: item.subject }).waitFor();
       const card = page.locator("[data-proposal]"), approve = page.locator(".ok-panel-do").getByRole("button", { name: label, exact: true });
       await card.waitFor();
       const from = await page.evaluate(() => document.querySelector(".rq-strip").getBoundingClientRect().bottom), button = await approve.boundingBox(), to = wide ? size.height : button.y;
