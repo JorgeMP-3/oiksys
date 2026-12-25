@@ -137,7 +137,7 @@ async function check() {
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
-  await admin.locator('a[href="/equipo/"]').first().click();
+  await admin.locator('a[href="/equipo/"]:visible').first().click();
   await admin.goto(origin + "/equipo/#altas");
   await admin.locator("[data-panel][data-local]").waitFor();
   await admin.locator(".adm-inv-form").waitFor();
@@ -176,6 +176,8 @@ async function check() {
   await source(guest);
   await employee.locator("a[data-ok-me]").click();
   await source(employee);
+  await employee.locator('a[href^="/source/"]').scrollIntoViewIfNeeded();
+  await employee.screenshot({ path: pictures + "/source.png" });
   for (const person of [employee, guest]) {
     for (const path of ["/equipo/", "/api/admin/invitations", "/api/admin/roles"])
       assert.equal(await person.evaluate(async path => (await fetch(path)).status, path), 403);
@@ -189,8 +191,11 @@ async function check() {
   await admin.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
   assert.equal((await removed).status(), 200);
   assert.equal((await session(employee)).status, 401);
-  await employee.goto(origin + "/");
+  step = "try the removed account with the same SSO session";
+  await employee.goto(origin + "/auth/oidc/login");
+  await employee.waitForURL(url => url.origin === origin && url.searchParams.get("aviso") === "sin-vinculo");
   await employee.locator("[data-ok-login]").waitFor();
+  assert.equal((await session(employee)).status, 401);
   await employee.screenshot({ path: pictures + "/removed.png" });
   assert.equal((await session(guest)).status, 200);
   console.log("Removal ended the employee session and preserved the guest session");

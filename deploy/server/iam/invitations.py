@@ -116,7 +116,8 @@ def handle(path, data):
                                        attributes={"invitation": request_id})
             issue(user, request_id)
         check(user.email == email and user.name == name and user.is_active)
-        return {"subject": str(user.uuid), "completada": user.last_login is not None}
+        return {"subject": str(user.uuid), "completada": user.last_login is not None,
+                "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
     if path == "/anular":
         check(set(data) == {"solicitud"})
         user = users.filter(attributes__invitation=identifier(data["solicitud"])).first()
@@ -124,8 +125,9 @@ def handle(path, data):
             check(user.last_login is None)
             reset(user)
             user.is_active = False
-            user.email = ""
+            user.email = user.name = ""
             user.username = "cancelled-" + str(user.uuid)
+            user.attributes = {"invitation": user.attributes["invitation"]}
             user.save()
         return {"ok": True}
     user = users.filter(uuid=identifier(data.get("subject"))).first()
@@ -133,6 +135,7 @@ def handle(path, data):
     if path == "/reenviar":
         check(set(data) == {"subject", "solicitud"})
         issue(user, identifier(data["solicitud"]))
+        return {"ok": True, "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
     else:
         # The installation requires TOTP for everyone. Lifting a role requirement
         # can never weaken this independent site-wide minimum.

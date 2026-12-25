@@ -27,8 +27,9 @@ after a successful commit sends no second message.
 - `POST /api/admin/invitations/<id>/retry`: 202. Only for a `rejected` one that reached the limit (`retryable`): it goes
   back to the operation that used it up (invite, resend or cancel), with its same key and the counter at zero, audited as
   `retry_requested`. The limit stays. A refusal of IAM («correo ocupado») is not retried: 409.
-- Cancelling frees the address in IAM: inviting the same address again, with another request, creates another account
-  (the cancelled one, which never signed in, is deleted). An active account, or one that has signed in, still holds it.
+- Cancelling frees the address in IAM. Inviting the same address again, with another request, creates another account.
+  The standalone adapter removes the name, address, password, factors and tokens. It retains a disabled record of the
+  original request so a late retry cannot issue a new invitation. An active account, or one that has signed in, still holds the address.
 - `GET /api/admin/mfa`: `{schema_version: "oiksys.mfa.v1", required_people: [user_id, ...]}`. `PUT` with
   `{user_id, required}` sets or lifts the individual obligation; lifting it only returns to the policy of the role.
   `mfa.roles` is changed through `oiksys.config.v1`. Whoever administers always needs a factor.
