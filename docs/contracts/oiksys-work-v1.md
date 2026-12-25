@@ -99,6 +99,10 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
   Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
+  **Inicio takes at most 200 items of one application.** Of a longer answer it keeps those for the soonest day, then the
+  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. What is
+  longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
+  `context`, 60 for `label` and 2,000 for `text`.
   An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
   This offers a reversible action in the list and the detail. `label` names the button and `past`
   is the full, short confirmation shown next to Undo, without repeating the row title.
