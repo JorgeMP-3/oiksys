@@ -11,4 +11,5 @@ Not for merging. They ran inside a container, with `9ee0cf6` in `/srv/m` and `in
 | `inv27.mjs` | Inviting a guest: who can, what is stored, and what the guest gets later |
 | `pages27.mjs` | 48 or so saved addresses, opened by each person of a running demo |
 | `look27.mjs`, `ws27.mjs`, `sheet27.mjs` | The agency and the workshop in a browser, and the pictures |
+| `join27.mjs` | The join `15bebaf`: two invented applications from a manifest next to `clientes · leer`, in the portal, the simulator and the connector |
 | `real27.sh`, `entry.mjs`, `again27.mjs` | An installation made with `docs/without-plane.md` on PostgreSQL, and the emergency link opened there twice. Needs `review/pr-14/idp.mjs`, and `entry.js` and `menu-model.js` as Git joins them from PR 20 |
