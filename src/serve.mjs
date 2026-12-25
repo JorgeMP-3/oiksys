@@ -4,15 +4,14 @@ export const REPORTING_ENDPOINTS = 'csp="/api/bff/v1/csp-informes"';
 // The built files on their own, with the CSP of the portal and no session: a preview, and what the tests of a page open.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ASSET_VERSION_LENGTH } from "./asset-hash.mjs";
-import { POR_DEFECTO, carpeta } from "./marca.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
-const defaultDist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
+const defaultDist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "oiksys");
 // A single range of bytes (bytes=a-b, a- or -n), as a <video> asks for it to jump to a chapter.
 export function byteRange(header, size) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
@@ -116,8 +115,5 @@ export function createPortalServer({ dist = defaultDist } = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? 4321);
-  // With the two outputs of buildAll, that of the name asked for (oiksys#10): PORTAL_MARCA=Nexo to see the other.
-  const branded = join(defaultDist, carpeta(process.env.PORTAL_MARCA ?? POR_DEFECTO));
-  const dist = existsSync(branded) ? branded : defaultDist;
-  createPortalServer({ dist }).listen(port, "127.0.0.1", () => console.log(`Portal en http://localhost:${port}/ (${dist})`));
+  createPortalServer().listen(port, "127.0.0.1", () => console.log(`Portal en http://localhost:${port}/ (${defaultDist})`));
 }

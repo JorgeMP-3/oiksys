@@ -57,8 +57,8 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const dist = await tempDir(t, "frame-profile-stored-");
-  await build(dist, { marca: "OikSys" });
-  const f = await bff(t, { dist, newFrame: true, frameDefault: true }), cookie = await f.sesion(ANA);
+  await build(dist);
+  const f = await bff(t, { dist }), cookie = await f.sesion(ANA);
   const { csrf_token: csrf } = await (await f.pedir("/auth/session", cookie)).json();
   const write = { origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" };
   const stored = async () => (await (await f.pedir("/api/profile", cookie)).json()).profile;

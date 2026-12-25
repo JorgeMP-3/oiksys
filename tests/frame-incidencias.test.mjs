@@ -61,7 +61,7 @@ test("el marcado: el documento del marco, sin estilos en línea ni el nombre a m
 
 test("/next/incidencias/ existe solo con el marco encendido y con sesión; /incidencias/ no cambia", async (t) => {
   assert.equal(PAGES.incidencias, "/next/incidencias/");
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   assert.equal((await off.pedir("/next/incidencias/", await off.sesion(ANA))).status, 404, "con el marco apagado no existe");
   const noSession = await on.pedir("/next/incidencias/", undefined, { redirect: "manual" });
@@ -91,7 +91,7 @@ const ITEMS = [{ repo: PLANE, number: 12, title: "El tablero <b>no</b> guarda", 
 
 test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesión terminada y el doble envío", async (t) => {
   const dist = await tempDir(t, "frame-issues-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   assert.ok((await readFile(join(dist, "next/incidencias/index.html"), "utf8")).includes("data-ok-ix"), "la página construida trae el sitio del guion");
   const before = globalThis.setInterval;
   t.after(() => { globalThis.setInterval = before; for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });

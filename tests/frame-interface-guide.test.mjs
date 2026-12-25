@@ -33,7 +33,7 @@ test("la guía existe solo en el marco nuevo: con el marco encendido y con sesi�
   assert.ok(!Object.values(PAGES).includes(INTERFACE_GUIDE), "no es una entrada del menú ni entra en la tabla del cambio");
   assert.deepEqual(frameRoute(INTERFACE_GUIDE, { enabled: false, live: true }), { status: 404 });
   assert.deepEqual(frameRoute("/next/guias/interfaz", { enabled: true, live: true }), { location: INTERFACE_GUIDE });
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   assert.equal((await off.pedir(INTERFACE_GUIDE, await off.sesion(ANA))).status, 404);
   const noSession = await on.pedir(INTERFACE_GUIDE, undefined, { redirect: "manual" });

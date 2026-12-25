@@ -49,7 +49,7 @@ test("Mi perfil: what depends on the person comes hidden, and each role has the 
 test("in a browser: what each person sees of all that", { skip: !browserModule && "needs the pinned browser", timeout: 180_000 }, async (t) => {
   const { chromium } = await import(browserModule);
   const dist = await tempDir(t, "frame-carried-"), browser = await chromium.launch({ headless: true });
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const server = createPortalServer({ dist }); server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); });
   const base = `http://127.0.0.1:${server.address().port}`;

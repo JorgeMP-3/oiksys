@@ -55,7 +55,7 @@ test("the read: one request to the route of the contract; everything that is not
 
 test("built: the model with the name of the product in place, and «sin acceso» only asks for it after the bridge", async (t) => {
   const dist = await tempDir(t, "frame-admins-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const frame = join(dist, "_frame/v1");
   const model = await import(pathToFileURL(join(frame, "admins-model.js")).href), built = (await import(pathToFileURL(join(frame, "es.js")).href)).default;
   const node = { textContent: built.standIn.denied.text[0] };

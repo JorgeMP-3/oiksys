@@ -14,7 +14,7 @@ const fixture=JSON.parse(await readFile(new URL("./fixtures/planificador/noviemb
 // With PLANNER_CAPTURES=<folder> it also saves the screenshots (light and dark, desktop and phone).
 test("Planificador: marca, modelo y concesionario, mes anterior al lado, efecto de la decisión y fallo sin cifras viejas",{skip:!browserModule},async t=>{
   const {chromium}=await import(browserModule),dir=await tempDir(t, "nexo-planner-");
-  await build(dir,{marca:"OikSys"});const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});
+  await build(dir);const server=createPortalServer({dist:dir}),browser=await chromium.launch({headless:true});
   server.listen(0,"127.0.0.1");await once(server,"listening");
   t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
   for(const [width,height] of [[1440,1000],[390,844]])for(const theme of ["light","dark"]){

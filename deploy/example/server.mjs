@@ -6,7 +6,6 @@
 // which stay until they are changed; each one also accepts what the code beside it says:
 //   ?datos=ok|vacio|muchos            every source at once: normal, nothing, or a lot
 //   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
-//   ?marco=defecto|previa             the new interface as the default one, or beside the old one
 //   ?rol=<id>|sin|si                  the role of the session (content/roles.json), or none confirmed
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
 //   ?proyectos= ?perfil= ?permisos= ?mias= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=
@@ -275,7 +274,7 @@ function anuncios(path) {
 // ?buscador=ok|no|vacio|parcial|503|401|429|429-una|lento|bff: `parcial` has more clients than fit and tools that fail;
 // `429` is the request limit on every search (Retry-After: 1) and `429-una`, on every other one, so the retry answers.
 let myClientsMode = "ok";
-let limited = false, linkMode = "ok", searchMode = "ok", frameMode = "previa", roleMode = "si", profileMode = "ok", adminsMode = "ok";
+let limited = false, linkMode = "ok", searchMode = "ok", roleMode = "si", profileMode = "ok", adminsMode = "ok";
 let projectsMode = "si", slowMs = 0;
 let permissionsMode = "ok", toolsMode = "ok";
 const ADMINS = { ok: ["Ana Ruiz", "Luis Pardo"], uno: ["Ana Ruiz"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
@@ -335,7 +334,6 @@ async function answer(req, res) {
   if (url.searchParams.has("buscador")) searchMode = url.searchParams.get("buscador");
   if (url.searchParams.has("vistas")) viewsMode = url.searchParams.get("vistas");
   if (viewsMode !== "si" && /^\/api\/views\/v1(\/|$)/.test(url.pathname)) return res.writeHead(404, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: { code: "not_found" } }));
-  if (url.searchParams.has("marco")) frameMode = url.searchParams.get("marco");
   if (url.searchParams.has("noticias")) newsMode = url.searchParams.get("noticias");
   if (url.searchParams.has("rol")) roleMode = url.searchParams.get("rol");
   if (url.searchParams.has("lento")) { const wait = url.searchParams.get("lento"); slowMs = wait === "si" ? 4000 : Math.min(Number(wait) || 0, 30_000); }
@@ -525,7 +523,7 @@ async function answer(req, res) {
   const { upstream, headers } = await transport.forward(req, f.base);
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnPlane(text, demoOrigin(req));
-  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode, "OikSys")));
+  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   // The synthetic person has no Plane behind: their projects are put into the session the page reads.
   if (url.pathname === "/auth/session" && upstream.ok) {
     const session = await upstream.json();
@@ -533,22 +531,22 @@ async function answer(req, res) {
     const user = { ...session.user, ...(roleMode === "sin" ? { role: null } : roleMode === "si" ? {} : { role: roleMode }),
       plane_role: projectsKnown ? session.user.plane_role : null,
       projects: projectsKnown && projectsMode !== "ninguno" ? PROJECTS : [] };
-    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(frameMode === "defecto" ? { frame_default: true } : {}), ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
+    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
   }
   return respond(req, res, url, upstream, headers, mine);
 }
 
 /**
  * Starts the example company and answers with its address and how to stop it.
- * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, frame?: "defecto"|"previa", person?: string, news?: string, views?: string, key?: Buffer }} [o]
+ * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "no", names } = {}) {
   const closers = [], t = { after: (fn) => closers.push(fn) };
-  f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: true, marca: "OikSys", names,
+  f = await bff(t, { construir: !dist, dist, buscador: true, views: true, names,
     permiso: () => publishedMode === "ok", catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
-  [frameMode, newsMode, viewsMode] = [frame, news, views];
+  [newsMode, viewsMode] = [news, views];
   await publishExamples();
   transport = demoTransport("oiksys-example", person => f.sesion(person));
   return listenDemo(answer, port, host, closers);
@@ -556,7 +554,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const dist = fileURLToPath(new URL("../../dist/oiksys/", import.meta.url));
-  if (!existsSync(join(dist, "index.html"))) { console.error("The portal is not built yet. Run: pnpm build"); process.exit(1); }
+  if (!existsSync(join(dist, "next/index.html"))) { console.error("The portal is not built yet. Run: pnpm build"); process.exit(1); }
   // The example tool has packages of its own and its build is not in git. Without it (no network, for instance) the rest
   // starts the same, with the stand-in in its place.
   const tool = new URL("../../example/", import.meta.url);
@@ -566,7 +564,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in example/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, signIn: true, frame: "defecto", person: OWNER, views: "si",
+  const example = await startExample({ port, host, dist, signIn: true, person: OWNER, views: "si",
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

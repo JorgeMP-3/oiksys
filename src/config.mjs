@@ -1,6 +1,7 @@
 import { MATRIX } from "./installation-roles.mjs";
 import { open } from "node:fs/promises";
-import { constants } from "node:fs";
+import { constants, existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, loginScope } from "./oauth-client.mjs";
 import { UUID } from "./roles.mjs";
@@ -12,6 +13,10 @@ import { OidcClient, ISSUER as OIDC_ISSUER, INTERNAL_ORIGIN as OIDC_INTERNAL_ORI
 import { PuertaAltas } from "./auth-oidc/puerta-altas.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
+
+// The built portal. A setting that names the folder above it, as when there was one output for each name, still works.
+const builtPortal = (dir = fileURLToPath(new URL("../dist/", import.meta.url))) =>
+  existsSync(join(dir, "oiksys")) ? join(dir, "oiksys") : dir;
 
 export async function privateFile(path) {
   if (!path) throw new Error("Falta archivo externo requerido");
@@ -237,6 +242,6 @@ export async function loadConfig(env = process.env) {
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
   return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, altasResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, puertaAltas, permisos, clientRegistry, clientesPanel, planeLink, planeAutolink, eventos, eventosSalida, capacidades, buscador, views, herramientas, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.NEXO_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.NEXO_SLOT ?? null, version: env.NEXO_VERSION ?? null,
-    dist: env.NEXO_DIST_DIR ?? fileURLToPath(new URL("../dist/", import.meta.url)),
+    dist: builtPortal(env.NEXO_DIST_DIR),
     matrix: MATRIX };
 }

@@ -8,7 +8,7 @@ import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 test("#420: /equipo/ se llama «Administración» en la barra, su página y «no disponible», sin ninguna «Equipo» visible", async t => {
-  const out = await tempDir(t, "nombre-admin-"); await build(out, { marca: "OikSys" });
+  const out = await tempDir(t, "nombre-admin-"); await build(out);
   const read = (p) => readFile(join(out, p), "utf8");
   const nav = JSON.parse(await read("_shell/v1/nav.json")).rail;
   assert.match(nav, /<a href="\/equipo\/" data-section="administration"[^>]*title="Administración"[^>]*>.*?<span>Administración<\/span><\/a>/);

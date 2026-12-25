@@ -134,7 +134,7 @@ test("with the mark the content of the module paints with the tokens of the fram
 // What the build serves as the v1 shell.css and pre.js: the source of each, byte for byte, and after it the block
 // for the first paint. `stored` is this browser's storage; the page is a v1 module page before anything is painted.
 async function served(t) {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   const get = async (path) => (await f.pedir(path)).text();
   return { f, get, css: await get("/_shell/v1/shell.css"), pre: await get("/_shell/v1/pre.js") };
 }
@@ -304,7 +304,7 @@ test("if in the end the v1 bar is due (frame off, bridge down, guest), the page 
 });
 
 test("the BFF serves the bridge with a single sheet and pre.js inside a module; it asks before touching the page", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   // What the bridge asks for besides the frame's own modules (which the browser keeps: their addresses carry the
   // hash of their content): one stylesheet with the three it needs, in order, and pre.js as a function of a module.
   const script = await (await f.pedir("/_frame/v1/bridge.js")).text();
@@ -486,7 +486,7 @@ function assertPutBack(page, why) {
 }
 
 test("the bridge puts the new rail whole or leaves the v1 page as it was, also if it fails after touching it", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   const realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; for (const name of ["document", "localStorage", "chromeLoads", "matchMedia", "addEventListener", "oiksysTheme"]) delete globalThis[name]; });
 

@@ -38,7 +38,7 @@ async function setup(t, { marca = "Nexo" } = {}) {
 }
 
 test("#187: the side bar with a late session keeps Buscar and CLS 0 at 1280 px in both themes", { skip: !browserModule }, async t => {
-  const { open } = await setup(t, { marca: "OikSys" });
+  const { open } = await setup(t);
   for (const theme of ["light", "dark"]) for (const path of ["/bienvenida/", "/aplicaciones/", "/guias/", "/conexiones/", "/incidencias/", "/shell/"]) {
     const { promise: sessionReady, resolve: releaseSession } = Promise.withResolvers();
     const { page, errors } = await open(path, { height: 844, role: "admin", delay: 0, sessionReady, theme });
@@ -134,7 +134,7 @@ test("Shell: the same side bar; the departments change the view without reloadin
 });
 
 test("#420: the active section stays in view inside the bar, also at 1280 × 720", { skip: !browserModule }, async t => {
-  const { open } = await setup(t, { marca: "OikSys" });
+  const { open } = await setup(t);
   for (const [path, id] of [["/_shell/no-disponible/administration/", "administration"], ["/shell/#webs", "webs"]])
     for (const [width, height] of [[1440, 900], [1280, 900], [1280, 720]]) {
       const { page, errors } = await open(path, { width, height, role: "admin", delay: 0 });

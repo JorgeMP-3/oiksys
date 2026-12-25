@@ -224,7 +224,7 @@ test("the address of Clientes: the period of a client and the filter of the list
 // ── The built script on a fake page ─────────────────────────────────────────────────────────────────────────────
 test("Clientes on a page: the requests it makes and what each block shows", async (t) => {
   const dist = await tempDir(t, "frame-clients-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch", "history"]) delete globalThis[name]; });
   // The history of the page: an address pushed or replaced becomes the page's, as in a browser.
   const written = [];

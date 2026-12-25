@@ -27,7 +27,7 @@ const REWORDED = { "/next/guias/movil/": [
 const DROPPED = { "/next/apps/crm/": ["Ver estado"], "/next/guias/movil/": ["En el móvil"] };
 
 test("cada ficha de aplicación y cada guía escrita es una página del marco, con las palabras de hoy", async (t) => {
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   // Every sheet and written guide the build writes for today's shell is in pages.js, and nothing else is.
   const today = [...(await readdir(join(on.dist, "apps"))).map((id) => `/next/apps/${id}/`), "/next/guias/webs/", "/next/guias/movil/"].sort();
@@ -78,7 +78,7 @@ test("cada ficha de aplicación y cada guía escrita es una página del marco, c
 });
 
 test("los botones de una ficha y de una guía llevan a las páginas del marco", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true }), cookie = await f.sesion(ANA);
+  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA);
   const main = async (address) => mainOf(await (await f.pedir(address, cookie)).text());
   const buttons = (html) => [...html.matchAll(/<a class="ok-btn[^"]*" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
   // CRM opens only its sheet: no button at all. The MCP's is its guide in the frame; Correo's adds the AI guide.
@@ -95,7 +95,7 @@ test("los botones de una ficha y de una guía llevan a las páginas del marco", 
 });
 
 test("Aplicaciones y Guías del marco enlazan las fichas y las guías del marco, Webs e Incidencias", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true }), cookie = await f.sesion(ANA);
+  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA);
   const apps = hrefs(mainOf(await (await f.pedir(PAGES.aplicaciones, cookie)).text()));
   for (const [key, address] of SHEETS.filter(([key]) => key.startsWith("app-"))) assert.ok(apps.includes(address), key);
   assert.ok(apps.includes(PAGES.webs) && apps.includes(PAGES.incidencias));

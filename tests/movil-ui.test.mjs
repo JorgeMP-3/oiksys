@@ -22,7 +22,7 @@ const NOTIFICATIONS = { schema_version: "nexo-notificaciones.v1", href: "/demo/n
 
 async function setup(t) {
   const directory = await tempDir(t, "movil-ui-");
-  await build(directory, { marca: "OikSys" });
+  await build(directory);
   const server = createPortalServer({ dist: directory }); server.listen(0, "127.0.0.1"); await once(server, "listening");
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(r => server.close(r)); });

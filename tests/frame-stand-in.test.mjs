@@ -17,7 +17,7 @@ const TAG = '<script type="module" src="/_frame/v1/denied.js"></script>\n';
 const scripts = (html) => [...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]);
 
 test("«no disponible»: página con forma de módulo, con la hoja del marco oculta junto al aviso v1", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true }), cookie = await f.sesion(ANA);
+  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA);
   const answer = await f.pedir("/_shell/no-disponible/ads/", cookie), html = await answer.text();
   assert.equal(answer.status, 200, "el código lo pone el proxy; el BFF sigue sirviendo la página");
   // The host of the rail with no rail in the markup: /_shell/v1/shell.js paints the v1 rail or calls the bridge.
@@ -58,7 +58,7 @@ test("«sin acceso»: el documento de hoy más una etiqueta de script, también 
   assert.equal(page.replace(TAG, ""), today, "nada más cambia en el documento");
   assert.ok(page.indexOf(TAG) < page.indexOf("</head>"));
 
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   const html = await (await f.pedir("/_shell/sin-acceso/crm/", await f.sesion(ANA))).text();
   assert.match(html, /<title>CRM · Sin acceso · /, "de donde denied.js lee el nombre del módulo");
   assert.ok(scripts(html).includes("/_frame/v1/denied.js"));
@@ -71,7 +71,7 @@ test("«sin acceso»: el documento de hoy más una etiqueta de script, también 
 });
 
 test("denied.js: sin la marca no pide ni toca nada; con ella, solo una persona del equipo llega al puente", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   // denied.js has no import or export of its own: outside a package Node would take it for CommonJS and run it once.
   await writeFile(join(f.dist, "package.json"), '{ "type": "module" }');
   const script = pathToFileURL(join(f.dist, "_frame/v1/denied.js")).href;

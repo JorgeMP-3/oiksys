@@ -279,7 +279,7 @@ test("content prose: another installation's build names its own hosts at every p
   await symlink(join(root, "node_modules"), join(dir, "node_modules"));
   await writeFile(join(dir, "deploy/example/site.json"), JSON.stringify(otherSite(structuredClone(site))));
   await writeFile(join(dir, "deploy/example/news.json"), JSON.stringify({ items: [] }));
-  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", 'import { build } from "./src/build.mjs"; await build(process.cwd() + "/dist", { marca: "OikSys" });'], { cwd: dir });
+  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", 'import { build } from "./src/build.mjs"; await build(process.cwd() + "/dist");'], { cwd: dir });
   const outputs = [];
   for (const file of await readdir(join(dir, "dist"), { recursive: true }))
     if (/\.(?:html|js|json)$/.test(file)) outputs.push(await readFile(join(dir, "dist", file), "utf8"));

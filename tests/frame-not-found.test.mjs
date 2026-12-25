@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const navigate = { headers: { accept: "text/html,application/xhtml+xml", "sec-fetch-mode": "navigate" } };
 
 test("una navegación a lo que no existe recibe la página «no encontrado»; lo demás, el texto de siempre", async (t) => {
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   const pages = [[on, "/next/no-portada/", cookie], [on, "/no-existe/", cookie], [on, "/next/noticias/x", undefined], [off, "/next/", await off.sesion(ANA)], [off, "/next/incidencias/", undefined]];
   for (const [f, path, who] of pages) {

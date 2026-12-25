@@ -58,7 +58,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
   const root = await tempDir(t, "workshop-"), dist = join(root, "portal"), dir = join(root, "tools");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const db = await testDb(t);
   attachToolFixtures(t, dir, db);
   await publishTool(dir);
@@ -67,7 +67,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    newFrame: true, frameDefault: true, herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
+    herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
   }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");

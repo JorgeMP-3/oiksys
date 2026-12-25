@@ -63,7 +63,7 @@ const TRAVERSALS = ["/_frame/v1/fonts/..%2Fpre.js", "/_frame/v1/fonts/..%2Fframe
 // throws), `framed` whether it has a parent, `name` the name of its window, `stored` what the storage holds.
 async function served(t) {
   const { bff } = await import("../test-support/herramientas.mjs");
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   return { f, pre: await (await f.pedir("/_shell/v1/pre.js")).text(), framePre: await (await f.pedir("/_frame/v1/pre.js")).text() };
 }
 function documentWith(pre, { storage = "closed", framed = true, name = "", stored = {} } = {}) {

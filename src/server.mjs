@@ -30,8 +30,6 @@ import { Membership } from "./membership.mjs";
 import { sectionParams } from "./sections.mjs";
 import { approvalRequest, approvalResponse } from "./format-approvals.mjs";
 import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
-import { NOMBRES, POR_DEFECTO, carpeta, nombreVisible } from "./marca.mjs";
-import { existsSync } from "node:fs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
 import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES } from './modules.mjs';
@@ -148,14 +146,7 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 const unsent = error => error instanceof OAuthError && error.code === "upstream_unreachable";
 
 export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogo = catalogoEmpaquetado, permisoHerramienta, setTimer = setInterval, clearTimer = clearInterval, timingLog } = {}) {
-  // With dist/oiksys and dist/nexo (buildAll), each request gets that of the visible name (oiksys#10). A dist with a
-  // single output is served as it is.
-  const branded = NOMBRES.every(nombre => existsSync(join(config.dist, carpeta(nombre))));
-  // Each output is walked from its root: the rules of guias/ and api/ are relative to it.
-  const assets = branded ? new Map(NOMBRES.flatMap(nombre => [...publicAssets(join(config.dist, carpeta(nombre)))]))
-    : publicAssets(config.dist);
-  const nombre = SERVICES.plane ? nombreVisible({ fetchImpl, now }) : () => POR_DEFECTO;
-  const distRoot = async () => branded ? join(config.dist, carpeta(await nombre())) : config.dist;
+  const assets = publicAssets(config.dist);
   // All the state lives in PostgreSQL: two instances with the same key share sessions, CSRF and flows.
   const cspInformes = colectorCsp(now);
   const allowSearch = searchRateLimit(now);
@@ -706,7 +697,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     return true;
   }
   async function staticFile(req, res, path, team = false) {
-    const root = await realpath(await distRoot());
+    const root = await realpath(config.dist);
     let file = resolve(root, "." + path);
     if (file !== root && !file.startsWith(root + sep)) return res.writeHead(404).end();
     try {
@@ -734,7 +725,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // anything else (a script, a stylesheet, a fetch) gets the plain text as always.
   async function notFound(req, res) {
     const navigation = ["GET", "HEAD"].includes(req.method) && (req.headers["sec-fetch-mode"] === "navigate" || /\btext\/html\b/.test(req.headers.accept ?? ""));
-    const page = navigation ? await readFile(join(await distRoot(), "404.html")).catch(() => null) : null;
+    const page = navigation ? await readFile(join(config.dist, "404.html")).catch(() => null) : null;
     if (!page) return res.writeHead(404).end("No encontrado");
     res.writeHead(404, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);

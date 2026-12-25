@@ -47,7 +47,7 @@ const API = {
 
 async function setup(t) {
   const { chromium } = await import(browserModule), directory = await tempDir(t, "equipo-movil-");
-  await build(directory, { marca: "OikSys" });
+  await build(directory);
   const server = createPortalServer({ dist: directory }); server.listen(0, "127.0.0.1"); await once(server, "listening");
   const browser = await chromium.launch({ headless: true });
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(r => server.close(r)); });

@@ -321,7 +321,7 @@ test("the BFF: without the flag, 404 with and without a session; the rest, as al
 });
 
 test("the BFF with the flag: sign-in with no session, frame with a session, and nothing else under /next/", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   const entry = await f.pedir("/next/");
   assert.equal(entry.status, 200);
   const entryHtml = await entry.text();
@@ -435,7 +435,7 @@ test("Noticias in the new frame: by months, the most recent first, with a filter
 });
 
 test("the BFF with the flag serves Noticias in the new frame only with a team session", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   const without = await f.pedir("/next/noticias/");
   assert.deepEqual([without.status, without.headers.get("location")], [302, "/next/?next=%2Fnext%2Fnoticias%2F"]);
   assert.equal((await f.pedir("/next/noticias", await f.sesion(ANA))).headers.get("location"), "/next/noticias/");
@@ -480,7 +480,7 @@ test("Guías in the new frame: a main video, a group per tool, the written ones 
 });
 
 test("the BFF with the flag serves Guías in the new frame, with its versioned script", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/guias/")).headers.get("location"), "/next/?next=%2Fnext%2Fguias%2F");
   const html = await (await f.pedir("/next/guias/", await f.sesion(ANA))).text();
   assert.match(html, /data-ok-current="guias"/);
@@ -552,7 +552,7 @@ test("Mi perfil in the new frame: the theme and the mode are chosen in Aspecto, 
   assert.match(html, /<button class="ok-btn" type="button" data-ok-logout>Salir<\/button>/);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   // The BFF serves it only with a session, like the other ported pages.
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/perfil/")).headers.get("location"), "/next/?next=%2Fnext%2Fperfil%2F");
   const page = await f.pedir("/next/perfil/", await f.sesion(ANA));
   assert.equal(page.status, 200);
@@ -616,7 +616,7 @@ test("the report: why it could not be read and how its rows are named", () => {
 test("Results serves the seven-day default and reads that comparison through the BFF", async (t) => {
   const data = { schema_version: "nexo-resultados.v1", report: { project_name: "Test group", sources: [] } };
   const expected = { workspace: "demo", project_id: ANA, from: "2026-11-13", to: "2026-11-19", compare_from: "2026-11-06", compare_to: "2026-11-12" };
-  const f = await bff(t, { construir: true, newFrame: true, planeFetch: (url) => {
+  const f = await bff(t, { construir: true, planeFetch: (url) => {
     const params = new URL(url).searchParams;
     if (params.has("granularity") || Object.entries(expected).some(([key, value]) => params.get(key) !== value))
       return Response.json({ error: { code: "read_limit" } }, { status: 409 });
@@ -657,7 +657,7 @@ test("Planificador in the new frame: the empty board that plan.js fills in, with
 });
 
 test("the BFF with the flag serves the Planificador in the new frame, with its script and today's model", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/planificador/")).headers.get("location"), "/next/?next=%2Fnext%2Fplanificador%2F");
   const html = await (await f.pedir("/next/planificador/", await f.sesion(ANA))).text();
   assert.match(html, /data-ok-current="plan"/);
@@ -732,7 +732,7 @@ test("the lists of a department: what is missing is not empty, and each row says
 });
 
 test("the BFF with the flag serves Paid Media and Estudio in the new frame", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/paid-media/")).headers.get("location"), "/next/?next=%2Fnext%2Fpaid-media%2F");
   const html = await (await f.pedir("/next/paid-media/", await f.sesion(ANA))).text();
   assert.match(html, /data-ok-current="paid"/);
@@ -767,7 +767,7 @@ function saidIn(html) {
 }
 
 test("the BFF with the flag serves Cómo se conecta and the guides of connectors in the new frame, with the same as the usual ones", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true }), cookie = await f.sesion(ANA);
+  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA);
   const pages = { "/conexiones/": "conexiones", "/conectar/": "guias", "/conectar/plane/": "guias", "/conectar/correo/": "guias", "/conectar/clickup/": "guias" };
   for (const [today, current] of Object.entries(pages)) {
     const next = "/next" + today;
@@ -849,7 +849,7 @@ test("Webs in the new frame: today's screen, with its site, its sheet and the cl
 });
 
 test("the BFF with the flag serves Webs in the new frame, with today's module versioned; the API of Webs does not change", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/webs/")).headers.get("location"), "/next/?next=%2Fnext%2Fwebs%2F");
   assert.equal((await f.pedir("/next/webs")).headers.get("location"), "/next/webs/");
   const cookie = await f.sesion(ANA), html = await (await f.pedir("/next/webs/", cookie)).text();

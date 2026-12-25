@@ -144,7 +144,7 @@ async def receive(request: Request):
             session.rollback()
             return error()
         data = json.loads(pending.request_data)
-    return JSONResponse({'marca': await branding.product_name(), 'client_name': data['client_name'], 'csrf': csrf}, headers=HEADERS)
+    return JSONResponse({'marca': branding.NAME, 'client_name': data['client_name'], 'csrf': csrf}, headers=HEADERS)
 
 
 @router.post('/oauth/connect/consent')

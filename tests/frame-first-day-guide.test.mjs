@@ -30,7 +30,7 @@ test("the guide exists only in the new frame, with a session, and is the first o
   assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { enabled: false, live: true }), { status: 404 });
   assert.deepEqual(frameRoute("/next/guias/primer-dia", { enabled: true, live: true }), { location: FIRST_DAY_GUIDE });
   assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { enabled: true, live: true }), { file: FIRST_DAY_GUIDE + "index.html", session: true });
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   assert.equal((await off.pedir(FIRST_DAY_GUIDE, await off.sesion(ANA))).status, 404);
   const noSession = await on.pedir(FIRST_DAY_GUIDE, undefined, { redirect: "manual" });
@@ -113,7 +113,7 @@ test("each application: the modules of the matrix in the order of the menu, plus
 
 test("«Sin acceso» names who administers when the BFF says so; if not, the usual sentence stays", async (t) => {
   const dist = await tempDir(t, "frame-first-day-guide-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const html = await readFile(join(dist, "next/guias/primer-dia/index.html"), "utf8");
   const [, template, today] = html.match(/<p data-ok-admins-named="([^"]+)">([^<]+)<\/p>/) ?? [];

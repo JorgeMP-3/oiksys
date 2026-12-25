@@ -1,4 +1,4 @@
-// Generates the static site in dist/ from content/ and public/.
+// Generates the static site in dist/oiksys/ from content/ and public/.
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { hashOf } from "./asset-hash.mjs";
 import { existsSync } from "node:fs";
@@ -20,7 +20,7 @@ import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
 import { architectureModel } from "./architecture.mjs";
 import { architectureText } from "./render-architecture.mjs";
 import { connectClickupFramePage, connectCorreoFramePage, connectHubPage, connectPlaneFramePage, connectionsPage } from "./render-frame-connect.mjs";
-import { NOMBRES, carpeta, marcar } from "./marca.mjs";
+import { withNames } from "./product-name.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
@@ -51,7 +51,8 @@ export function guidesWithVideos(guides, hasVideo) {
 export const VERSIONED = ["pre.js", "tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
-const POR_MARCA = new RegExp(`([^\\\\/]+)\\.(${NOMBRES.map(carpeta).join("|")})\\.webp$`);
+// A poster that shows the name of the product: an installation made for the versions with two names has one for each.
+const NAMED_POSTER = /([^\\/]+)\.(oiksys|nexo)\.webp$/;
 
 export function versionAssets(html, versions) {
   let out = html;
@@ -59,11 +60,9 @@ export function versionAssets(html, versions) {
   return out;
 }
 
-// One output with one visible name.
-export async function build(outDir = join(root, "dist"), { pluginsFile = process.env.NEXO_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public"), marca = "Nexo" } = {}) {
-  marcar("", marca); // An unknown name cancels before anything is touched.
+export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = process.env.NEXO_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public") } = {}) {
   // The installation's addresses in the prose too, from the same site.json.
-  const contentText = (text) => installationText(marcar(text, marca)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
+  const contentText = (text) => installationText(withNames(text)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
   // Validate before deleting dist: a missing or invalid input cancels the whole build.
   // An installation without Plane, mail or the password manager has neither the catalogue of applications nor its guides.
   const complete = SERVICES.plane && SERVICES.correo && SERVICES.vault;
@@ -78,9 +77,7 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   const site = JSON.parse(contentText(JSON.stringify(SITE)));
   const guides = guidesWithVideos(allGuides, (video) => existsSync(join(installationPublic, "guias/video", `${video}.mp4`)));
   // The OikSys mark of the new frame: inlined so its pieces follow light and dark (oiksys-frame.v1).
-  const [mark, wordmark, frameMark] = await Promise.all(["oiksys-mark-small.svg", "oiksys-wordmark.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()
-    // The inlined mark is labelled with the visible name of this output, like every other text of the page.
-    .replace('aria-label="OikSys"', 'aria-label="{marca}"')));
+  const [mark, wordmark, frameMark] = await Promise.all(["oiksys-mark-small.svg", "oiksys-wordmark.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()));
   // OikSys goes first, with the company that uses it under it; the company's own logo is for the entry page.
   const frameBrand = brandLockup({ site, mark, wordmark }), logoPath = installation(site).logo;
   const frameCompany = companyLogo({ site, logo: logoPath && await readFile(join(installationPublic, logoPath), "utf8") });
@@ -100,14 +97,14 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   await rm(outDir, { recursive: true, force: true });
   await cp(join(root, "public"), outDir, { recursive: true });
   // The installation's own files (logo, tab icons, recordings) go on top of the product's.
-  if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !source.endsWith("-sin-musica.mp4") && !POR_MARCA.test(source) });
-  // A poster that shows the visible name has one version per output: <video>.<marca>.webp is published as <video>.webp.
+  if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !source.endsWith("-sin-musica.mp4") && !NAMED_POSTER.test(source) });
+  // <video>.oiksys.webp is published as <video>.webp, and the one of the earlier name is not.
   const videoDir = join(installationPublic, "guias/video");
   for (const file of existsSync(videoDir) ? await readdir(videoDir) : []) {
-    const [, video, own] = POR_MARCA.exec(file) ?? [];
-    if (own === carpeta(marca)) await cp(join(videoDir, file), join(outDir, "guias/video", `${video}.webp`));
+    const [, video, own] = NAMED_POSTER.exec(file) ?? [];
+    if (own === "oiksys") await cp(join(videoDir, file), join(outDir, "guias/video", `${video}.webp`));
   }
-  // The portal's scripts write the name with markers; each output gets its own, before the versions are added.
+  // The portal's scripts write the names with markers. They are put in place before the versions are added.
   for (const file of await readdir(outDir, { recursive: true })) {
     if (!/\.(?:js|json|webmanifest)$/.test(file)) continue;
     let source = await readFile(join(outDir, file), "utf8");
@@ -116,7 +113,7 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
       () => `const PROFILE_OPTIONS = ${JSON.stringify(PROFILE_OPTIONS)};`);
     // The installation's addresses too, from the same site.json.
     const own = file.endsWith(".js") ? installationScript(source) : source;
-    if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), marcar(own, marca));
+    if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), withNames(own));
     else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
   }
   if (!SERVICES.plane) {
@@ -168,7 +165,7 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
     const team = join(outDir, "equipo");
     await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
     await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;\n`);
-    await writeFile(join(team, "marca.js"), marcar('export const MARCA = "{marca}";\n', marca));
+    await writeFile(join(team, "marca.js"), withNames('export const MARCA = "{marca}";\n'));
     pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
   }
   // The sheet of each application and the written guides (src/render-frame-sheets.mjs), one for each of pages.js.
@@ -196,8 +193,8 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   // leaves first, so a release never mixes two versions. The icons are one set (src/icons.mjs).
   const frameDir = join(outDir, "_frame/v1");
   await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\nexport const APP_ICONS = ${JSON.stringify(APP_ICONS)};\n`);
-  // What a module's page needs to put the frame around itself (mount.js), with this output's visible name.
-  await writeFile(join(frameDir, "frame.json"), marcar(JSON.stringify(frameManifest(common)), marca));
+  // What a module's page needs to put the frame around itself (mount.js), with the visible name in place.
+  await writeFile(join(frameDir, "frame.json"), withNames(JSON.stringify(frameManifest(common))));
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's
   // default theme travels with it, so a module's page does not flash the other theme.
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${await readFile(join(frameDir, "pre.js"), "utf8")}`);
@@ -229,21 +226,15 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
     const file = join(outDir, path);
     await mkdir(dirname(file), { recursive: true });
     // A frame page names every module its entry script will import, with the address the import itself carries.
-    const document = await withPreloads(versionAssets(marcar(html, marca), versions), outDir);
+    const document = await withPreloads(versionAssets(withNames(html), versions), outDir);
     assertCspSafeHtml(document, path);
     await writeFile(file, document);
   }
   return { outDir, pages: Object.keys(pages), example: Boolean(news.example) };
 }
 
-// For the BFF: one output per visible name, dist/oiksys and dist/nexo; the server serves that of the setting.
-export async function buildAll(distDir = join(root, "dist"), options = {}) {
-  await rm(distDir, { recursive: true, force: true });
-  const results = [];
-  for (const marca of NOMBRES) results.push(await build(join(distDir, carpeta(marca)), { ...options, marca }));
-  return results;
-}
-
 if (import.meta.url === `file://${process.argv[1]}`) {
-  for (const { outDir, pages, example } of await buildAll()) console.log(`${pages.length} páginas en ${outDir}${example ? " (noticias de ejemplo)" : ""}`);
+  await rm(join(root, "dist"), { recursive: true, force: true }); // Also the second output that versions before wrote.
+  const { outDir, pages, example } = await build();
+  console.log(`${pages.length} páginas en ${outDir}${example ? " (noticias de ejemplo)" : ""}`);
 }
