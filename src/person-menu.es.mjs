@@ -5,7 +5,7 @@ import { catalogue } from "../public/_frame/v1/client-words.js";
 
 export default catalogue({
   home: "Tus tareas y avisos.",
-  clients: "Fichas y pendientes.",
+  clients: "Tus clientes y sus pendientes.",
   plan: "Las campañas del mes.",
   studio: "Revisa, aprueba y publica.",
   results: "Cifras, alertas y ofertas.",
