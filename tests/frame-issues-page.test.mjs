@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import test from "node:test";
 import { build } from "../test-support/build.mjs";
-import { bff, ANA } from "../test-support/herramientas.mjs";
+import { bff, ANA } from "../test-support/tools.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import { issuesPage } from "../src/render-frame-issues.mjs";
@@ -61,11 +61,11 @@ test("the markup: the document of the frame, with no inline styles or name writt
 
 test("/next/incidencias/ exists only with the frame on and with a session; /incidencias/ does not change", async (t) => {
   assert.equal(PAGES.incidencias, "/next/incidencias/");
-  const on = await bff(t, { construir: true });
-  const cookie = await on.sesion(ANA);
-  const noSession = await on.pedir("/next/incidencias/", undefined, { redirect: "manual" });
+  const on = await bff(t, { buildPages: true });
+  const cookie = await on.signIn(ANA);
+  const noSession = await on.request("/next/incidencias/", undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fincidencias%2F"]);
-  const served = await on.pedir("/next/incidencias/", cookie);
+  const served = await on.request("/next/incidencias/", cookie);
   assert.equal(served.status, 200);
   const html = await served.text();
   // A page of the frame: its document and its own versioned script.
@@ -73,12 +73,12 @@ test("/next/incidencias/ exists only with the frame on and with a session; /inci
   assert.doesNotMatch(html, /\{marca\}|\{MARCA\}|data-oiksys-shell|_shell\/v1|incidencias\.(?:js|css)|\sstyle=|<style/i);
   const src = /<script type="module" src="(\/_frame\/v1\/issues\.js\?v=[0-9a-f]{16})"/.exec(html)?.[1];
   assert.ok(src, "the page does not load a versioned issues.js");
-  const script = await (await on.pedir(src, cookie)).text();
+  const script = await (await on.request(src, cookie)).text();
   for (const path of ["./page.js", "./es.js", "./dom.js", "./issues-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  assert.equal((await on.pedir("/_frame/v1/issues-model.js", cookie)).status, 200);
+  assert.equal((await on.request("/_frame/v1/issues-model.js", cookie)).status, 200);
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/, "the text goes in as text");
   // The usual address leads here, with whatever the person wrote after it.
-  const usual = await on.pedir("/incidencias/?repo=x", cookie, { redirect: "manual" });
+  const usual = await on.request("/incidencias/?repo=x", cookie, { redirect: "manual" });
   assert.deepEqual([usual.status, usual.headers.get("location")], [302, "/next/incidencias/?repo=x"]);
 });
 

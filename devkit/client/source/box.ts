@@ -1,9 +1,9 @@
-// @oiksys/cliente · the transport of leer() inside OikSys. Written by the kit (./devkit preparar): do not edit by hand.
+// @oiksys/client · the transport of readCapability() inside OikSys. Written by the kit (./devkit preparar): do not edit by hand.
 //
 // In OikSys the tool runs in an isolated frame (oiksys-caja.v1): no cookies, no network and no access to the page that
 // frames it. It does not call OikSys: it asks the shell for each read through a MessagePort the shell hands over on
 // load, and the shell makes it with the session of whoever is looking, only if the capability is in the published
-// manifest. Locally, against the simulator, there is no frame and leer() still uses fetch.
+// manifest. Locally, against the simulator, there is no frame and readCapability() still uses fetch.
 
 export type BoxAnswer =
   | { v: 1; id: string; ok: true; status: number; datos: unknown }
@@ -15,32 +15,34 @@ type BoxDocument = { querySelector(s: string): { classList: { remove(c: string):
 export function dropBarInBox(d: BoxDocument | undefined = (globalThis as unknown as { document?: BoxDocument }).document): void {
   if (inBox() && d) d.querySelector(".ox-app[data-oiksys-shell]")?.classList.remove("ox-app");
 }
-dropBarInBox(); // when @oiksys/cliente loads: the tool does not have to remember
+dropBarInBox(); // when @oiksys/client loads: the tool does not have to remember
 
 type BoxWindow = {
   parent: unknown;
   addEventListener(type: "message", f: (e: MessageEvent) => void): void;
   removeEventListener(type: "message", f: (e: MessageEvent) => void): void;
 };
-export type Contexto = { lugar: "pagina" | "inicio" | "cliente"; alto: "s" | "m" | "l" | null; cliente: string | null };
+/** Where the tool is: its own page, or a block of Inicio (`home`) or of the page of a client. */
+export type ToolContext = { place: "page" | "home" | "client"; size: "s" | "m" | "l" | null; client: string | null };
+const PLACES = { inicio: "home", cliente: "client" } as const;
 type Channel = { port: Promise<MessagePort>; pending: Map<string, (r: BoxAnswer) => void>; next: number };
-let current: Contexto | undefined;
-const listeners = new Set<(value: Contexto) => void>();
-const waiting: ((value: Contexto) => void)[] = [];
+let current: ToolContext | undefined;
+const listeners = new Set<(value: ToolContext) => void>();
+const waiting: ((value: ToolContext) => void)[] = [];
 function receiveContext(data: any): void {
   if (data?.tipo !== "contexto") return;
-  const b = data.bloque;
-  if (b !== null && (!b || !["inicio", "cliente"].includes(b.lugar) || !["s", "m", "l"].includes(b.alto))) return;
+  const b = data.bloque as { lugar: keyof typeof PLACES; alto: "s" | "m" | "l" } | null;
+  if (b !== null && (!b || !Object.hasOwn(PLACES, b.lugar) || !["s", "m", "l"].includes(b.alto))) return;
   if (b?.lugar === "cliente" ? typeof data.cliente !== "string" || !/^cl_[a-zA-Z0-9_-]+$/.test(data.cliente) : data.cliente !== null) return;
-  current = { lugar: b?.lugar ?? "pagina", alto: b?.alto ?? null, cliente: data.cliente };
+  current = { place: b ? PLACES[b.lugar] : "page", size: b?.alto ?? null, client: data.cliente };
   for (const resolve of waiting.splice(0)) resolve(current);
   for (const listener of listeners) listener(current);
 }
-export function contexto(): Promise<Contexto> {
-  if (!inBox()) return Promise.resolve({ lugar: "pagina", alto: null, cliente: null });
+export function toolContext(): Promise<ToolContext> {
+  if (!inBox()) return Promise.resolve({ place: "page", size: null, client: null });
   return current ? Promise.resolve(current) : new Promise(resolve => waiting.push(resolve));
 }
-export function alCambiarContexto(cb: (value: Contexto) => void): () => void {
+export function onContextChange(cb: (value: ToolContext) => void): () => void {
   listeners.add(cb);
   return () => { listeners.delete(cb); };
 }
@@ -77,7 +79,7 @@ function channelOf(w: BoxWindow): Channel {
 }
 
 /**
- * Listens for the port from the moment @oiksys/cliente loads: the shell sends it when the frame finishes loading, often
+ * Listens for the port from the moment @oiksys/client loads: the shell sends it when the frame finishes loading, often
  * before the first read, and a message without a listener is lost.
  */
 export function listenForBox(w: BoxWindow | undefined = (globalThis as unknown as { window?: BoxWindow }).window): void {
@@ -91,9 +93,9 @@ export async function askBox(
   params: Record<string, string | number | boolean>,
   signal?: AbortSignal,
   w: BoxWindow = (globalThis as unknown as { window: BoxWindow }).window,
-  body?: { accion: unknown },
+  body?: { action: unknown },
 ): Promise<BoxAnswer> {
-  return sendToBox(body ? { ejecutar: { capacidad: capability, params, cuerpo: body.accion } }
+  return sendToBox(body ? { ejecutar: { capacidad: capability, params, cuerpo: body.action } }
     : Object.keys(params).length ? { capacidad: capability, params } : { capacidad: capability }, signal, w);
 }
 

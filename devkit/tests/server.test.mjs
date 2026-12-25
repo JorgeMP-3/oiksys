@@ -33,8 +33,8 @@ test('router exposes only health without an identity', async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    assert.equal((await fetch(`${base}/api/m/notas/salud`)).status, 200);
-    assert.equal((await fetch(`${base}/api/m/notas/notas`)).status, 401);
+    assert.equal((await fetch(`${base}/api/m/notes/salud`)).status, 200);
+    assert.equal((await fetch(`${base}/api/m/notes/notes`)).status, 401);
     assert.equal((await fetch(`${base}/api/m/otro/salud`)).status, 404);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });

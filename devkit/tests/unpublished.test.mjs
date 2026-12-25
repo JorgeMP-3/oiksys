@@ -31,12 +31,12 @@ test("unpublished capabilities are marked and opt-in only; builds and checks fai
     assert.ok(!published["capabilities.ts"].includes(JSON.stringify(cap.id)));
     assert.ok(files["simulator.ts"].includes(`${JSON.stringify(cap.id)}: { version:`));
   }
-  assert.match(files["simulator.ts"], /"anuncios.muro".*publicada: false/);
-  assert.match(files["simulator.ts"], /"clientes.listar".*publicada: false/);
+  assert.match(files["simulator.ts"], /"anuncios.muro".*published: false/);
+  assert.match(files["simulator.ts"], /"clientes.listar".*published: false/);
   assert.doesNotMatch(files["simulator.ts"], /"anuncios.totales"|"crm.resultados"/);
   assert.match(files["capabilities.ts"], /__OIKSYS_SIM_UNPUBLISHED__/);
   execFileSync(path.join(root, "devkit"), ["preparar", tool, "--no-publicadas"]);
-  assert.match(readFileSync(path.join(tool, "oiksys/cliente/simulator.ts"), "utf8"), /"anuncios.muro".*publicada: false/);
+  assert.match(readFileSync(path.join(tool, "oiksys/client/simulator.ts"), "utf8"), /"anuncios.muro".*published: false/);
   assert.ok(existsSync(path.join(tool, ".oiksys-dev-unpublished")));
   const manifest = JSON.parse(readFileSync(path.join(tool, "oiksys-modulo.json"), "utf8"));
   manifest.capacidades.push({ id: "anuncios.muro", version: "1" }, { id: "clientes.listar", version: "1" });
@@ -46,12 +46,12 @@ test("unpublished capabilities are marked and opt-in only; builds and checks fai
   assert.match(result.stdout, /anuncios.muro.*aún no publicada/);
   assert.match(result.stdout, /clientes.listar.*aún no publicada/);
   const { herramienta } = await import(pathToFileURL(path.join(tool, "oiksys/vite.mjs")));
-  const plugin = herramienta().find((item) => item.name === "oiksys-herramienta");
+  const plugin = tool().find((item) => item.name === "oiksys-tool");
   assert.equal(plugin.config({}, { command: "serve" }).define.__OIKSYS_SIM_UNPUBLISHED__, "true");
   assert.equal(plugin.config({}, { command: "serve" }).server.host, "127.0.0.1");
   assert.throws(() => plugin.config({}, { command: "build" }), /--no-publicadas/);
   execFileSync(path.join(root, "devkit"), ["preparar", tool]);
-  assert.equal(existsSync(path.join(tool, "oiksys/cliente/simulator.ts")), false);
-  assert.doesNotMatch(readFileSync(path.join(tool, "oiksys/cliente/capabilities.ts"), "utf8"), /anuncios\.muro|clientes\.listar|__OIKSYS_SIM_UNPUBLISHED__/);
+  assert.equal(existsSync(path.join(tool, "oiksys/client/simulator.ts")), false);
+  assert.doesNotMatch(readFileSync(path.join(tool, "oiksys/client/capabilities.ts"), "utf8"), /anuncios\.muro|clientes\.listar|__OIKSYS_SIM_UNPUBLISHED__/);
   assert.equal(plugin.config({}, { command: "serve" }).define.__OIKSYS_SIM_UNPUBLISHED__, "false");
 });

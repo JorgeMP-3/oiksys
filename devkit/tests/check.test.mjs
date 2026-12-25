@@ -64,16 +64,16 @@ test("a read by a path written by hand, with fetch or of an undeclared capabilit
   assert.match(e, /usa fetch\(\)/);
   assert.match(e, /ruta de OikSys a mano/);
   copyExample();
-  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const work = () => leer("plane.encargos", { client_id: "cl_x" });\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const work = () => readCapability("plane.encargos", { client_id: "cl_x" });\n`);
   assert.match((await errorsOf(dir)).reads, /«plane\.encargos», que no está en las capacidades del manifiesto/);
   copyExample();
-  appendFileSync(path.join(dir, "src", "data.ts"), `\nconst id = "crm.resultados";\nexport const x = () => leer(id as "crm.resultados");\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nconst id = "crm.resultados";\nexport const x = () => readCapability(id as "crm.resultados");\n`);
   assert.match((await errorsOf(dir)).reads, /id que no es literal/);
 });
 
 test('actions must be declared and tests must check cancellation and stale preview', () => {
   copyExample();
-  appendFileSync(path.join(dir, 'src', 'data.ts'), '\nexport const change = () => ejecutar("simulador.marcar", {}, {});\n');
+  appendFileSync(path.join(dir, 'src', 'data.ts'), '\nexport const change = () => proposeAction("simulador.marcar", {}, {});\n');
   const manifest = { capacidades: [] };
   assert.match(checkReads(dir, manifest).errors.join(' '), /no está en las capacidades/);
   manifest.capacidades.push({ id: 'simulador.marcar', version: '1' });
@@ -125,11 +125,11 @@ test("nothing from a CDN and nothing inline", async () => {
   copyExample();
   edit("index.html", (t) => t.replace("</head>", `<script src="https://cdn.example.com/lib.js"></script><style>b{}</style></head>`));
   const e = (await errorsOf(dir))["no-cdn"];
-  assert.match(e, /otro servidor/);
+  assert.match(e, /otro server/);
   assert.match(e, /<style> en línea/);
   copyExample();
   edit("src/index.css", (t) => `@import url("https://fonts.example.com/x.css");\n${t}`);
-  assert.match((await errorsOf(dir))["no-cdn"], /src\/index\.css:1 apunta a otro servidor/);
+  assert.match((await errorsOf(dir))["no-cdn"], /src\/index\.css:1 apunta a otro server/);
 });
 
 test("dependencies without an exact version, without a lockfile or with install scripts", async () => {
@@ -153,7 +153,7 @@ test("secrets", async () => {
 
 test("the oiksys/ folder is not edited by hand", async () => {
   copyExample();
-  edit("oiksys/cliente/read.ts", (t) => t.replace('credentials: "same-origin"', 'credentials: "include"'));
+  edit("oiksys/client/read.ts", (t) => t.replace('credentials: "same-origin"', 'credentials: "include"'));
   assert.match((await errorsOf(dir)).oiksys, /oiksys\/cliente\/read\.ts no coincide/);
 });
 

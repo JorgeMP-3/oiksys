@@ -1,11 +1,11 @@
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@oiksys/ui";
-import { useCapacidad, type Estado, type Respuestas } from "@oiksys/cliente";
+import { useCapability, type ReadState, type CapabilityAnswers } from "@oiksys/client";
 import es from "./es";
 
 export type VisibleClient = { id: string; name: string };
 
 /** The two figures of a client. An unknown one is «—», never zero. */
-export function Figures({ ads, crm }: { ads: Estado<Respuestas["anuncios.totales"]>; crm: Estado<Respuestas["crm.resultados"]> }) {
+export function Figures({ ads, crm }: { ads: ReadState<CapabilityAnswers["anuncios.totales"]>; crm: ReadState<CapabilityAnswers["crm.resultados"]> }) {
   const waiting = (state: string) => state === "error" ? es.unavailable : es.loading;
   return <>
     <TableCell>{ads.estado !== "listo" ? waiting(ads.estado) : !ads.datos.groups.length ? es.noData : ads.datos.groups.map((group, i) => <div key={i}>{group.definition_id}: {group.current?.leads ?? "—"} {es.results}</div>)}</TableCell>
@@ -14,8 +14,8 @@ export function Figures({ ads, crm }: { ads: Estado<Respuestas["anuncios.totales
 }
 
 function ClientRow({ client }: { client: VisibleClient }) {
-  const ads = useCapacidad("anuncios.totales", { client_id: client.id, period: "last_30_days" });
-  const crm = useCapacidad("crm.resultados", { client_id: client.id, period: "last_30_days" });
+  const ads = useCapability("anuncios.totales", { client_id: client.id, period: "last_30_days" });
+  const crm = useCapability("crm.resultados", { client_id: client.id, period: "last_30_days" });
   return <TableRow><TableCell>{client.name}</TableCell><Figures ads={ads} crm={crm} /></TableRow>;
 }
 
