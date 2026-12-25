@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { lstat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import { isBuildDiagnostic } from "../herramientas/bundle.mjs";
 import { publish } from "../herramientas/publish.mjs";
 
 export async function exampleAdmin(directory, portal) {
@@ -20,7 +21,7 @@ export async function exampleAdmin(directory, portal) {
       const result = await publish({ db: portal.server.db, root: portal.raiz }, JSON.parse(text));
       res.writeHead(200).end(JSON.stringify(result));
     } catch (error) {
-      res.writeHead(400).end(/^[a-z_]+$/.test(error.message) ? error.message : "publication_failed");
+      res.writeHead(400).end(/^[a-z_]+$/.test(error.message) || isBuildDiagnostic(error.message) ? error.message : "publication_failed");
     }
   });
   server.listen(join(directory, "tools.sock"));

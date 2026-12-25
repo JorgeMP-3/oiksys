@@ -132,7 +132,8 @@ script that imports them. Computed paths still need testing in a running tool. U
 its development dependencies as above for the TypeScript parser.
 It cannot establish that an old build came from the reviewed source. The reviewer must build it fresh.
 On `review_digest_mismatch`, obtain the exact reviewed files or request a new review. Never substitute
-the digest of a different copy. On `missing_asset`, check the whole `dist/` directory, including `assets/`.
+the digest of a different copy. On `missing_asset`, the reported path is the file containing the reference.
+Check the whole `dist/` directory, including `assets/`.
 Publishing also checks the active registry, UUID and conflicting area titles.
 A personal tool stays local. A group tool requires both an eligible role and a grant. For a full module (B2),
 the command manages the **web bundle only** and requires `OIKSYS_BFF_HERRAMIENTAS_B2=1`. Its server,
@@ -142,9 +143,12 @@ An update must match the current name and UUID. It preserves grants and refuses 
 existing version. To go back, update with the exact earlier reviewed build and its recorded digest. Withdrawal retires the UUID and
 archives the folder under `.retired-<uuid>`. If the connection fails, restore it and repeat `withdraw` with the same
 UUID. The tool stays closed once the registry commits, even if its folder still has its public name. The retry
-finishes archiving it. Reusing the name creates a new UUID without old grants. An old withdrawal cannot retire it.
+finishes archiving it. Reusing the name creates a new UUID without old grants. With the old archive in place,
+another withdrawal of its UUID returns `retired` and leaves the new tool alone.
 The registry commits before the active link switches. The command rechecks the publication under a database
-lock before the final rename. If registration or activation is interrupted, the earlier version remains active.
+lock before the final rename. If a concurrent cleanup removed any of the staged files, it copies the build
+again and requires the same reviewed digest. If registration or activation is interrupted before the switch,
+the earlier version remains active.
 Restore connectivity or disk access and repeat the same command with the same digest. The next publication or
 update removes leftover `.incoming-…` copies and empty `.pending-<uuid>` folders without an active registration.
 Leave pending folders in place so the command can resume a first publication. Do not withdraw a working

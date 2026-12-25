@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadDatabaseConfig, loadToolsConfig } from "../../src/config.mjs";
 import { connect, ready } from "../../src/db.mjs";
-import { stageBundle } from "./bundle.mjs";
+import { isBuildDiagnostic, stageBundle } from "./bundle.mjs";
 import { publish } from "./publish.mjs";
 
 function example(directory, operation) {
@@ -53,6 +53,6 @@ try { console.log(JSON.stringify(await main(process.argv.slice(2)))); }
 catch (error) {
   // Never print database details, connection strings or manifest contents.
   const reason = error.code ?? error.message;
-  console.error(/^[a-zA-Z0-9_: ()|.-]+$/.test(reason) ? reason : "publication_failed");
+  console.error(/^[a-zA-Z0-9_: ()|.-]+$/.test(reason) || isBuildDiagnostic(reason) ? reason : "publication_failed");
   process.exitCode = 1;
 }

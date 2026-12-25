@@ -10,6 +10,12 @@ import { bundleDigest } from "../../src/tool-registry.mjs";
 
 const FILE = "oiksys-modulo.json";
 const check = (ok, code) => { if (!ok) throw new Error(code); };
+// Only a relative path from the validated build may accompany an error code.
+export function isBuildDiagnostic(message) {
+  const match = /^(?:missing_asset|invalid_build): (.+)$/.exec(message);
+  return !!match && match[1].split("/").every(part => SEGMENT.test(part));
+}
+
 async function regularFile(path) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
@@ -23,11 +29,12 @@ function resources(path, route, files) {
   const origin = "https://portal.invalid";
   const base = new URL(route + path, origin);
   return value => {
-    const url = new URL(value, base);
+    const url = URL.parse(value, base);
+    check(url, "invalid_build: " + path);
     if (url.protocol === "data:") return;
-    check(url.origin === origin, "invalid_build");
+    check(url.origin === origin, "invalid_build: " + path);
     if (/^\/(?:_shell\/v1\/|_frame\/v1\/|brand\/|(?:styles\.css|nexo-ui\.css|manifest\.webmanifest)$)/.test(url.pathname)) return;
-    check(url.pathname.startsWith(route) && files.has(url.pathname.slice(route.length)), "missing_asset");
+    check(url.pathname.startsWith(route) && files.has(url.pathname.slice(route.length)), "missing_asset: " + path);
   };
 }
 
@@ -53,19 +60,22 @@ function checkDocument(html, resource) {
 // nested imports, cycles and lazy chunks without following a graph recursively.
 async function checkScript(bytes, path, resource) {
   const { default: ts } = await import("typescript");
+  const invalid = "invalid_build: " + path;
   const source = ts.createSourceFile(path, bytes.toString("utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
-  check(!source.parseDiagnostics.length, "invalid_build");
-  function visit(node) {
+  check(!source.parseDiagnostics.length, invalid);
+  // A minifier can emit thousands of calls in one deeply nested comma expression.
+  const pending = [source];
+  while (pending.length) {
+    const node = pending.pop();
     let specifier;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) specifier = node.moduleSpecifier;
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) specifier = node.arguments[0];
     if (specifier && ts.isStringLiteralLike(specifier)) {
-      check(/^(?:\.\.?\/|\/|[a-z][a-z0-9+.-]*:)/i.test(specifier.text), "invalid_build");
+      check(/^(?:\.\.?\/|\/|[a-z][a-z0-9+.-]*:)/i.test(specifier.text), invalid);
       resource(specifier.text);
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, child => { pending.push(child); });
   }
-  visit(source);
 }
 
 async function copyBuild(source, target, files, documents, prefix = "") {
@@ -117,7 +127,8 @@ export async function stageBundle(root, source, b2) {
     for (const path of files) if (extname(path).toLowerCase() === ".js")
       await checkScript(await regularFile(join(dist, path)), path, resources(path, manifest.ruta, files));
     check(!checkSecrets(stage).errors.length, "secret_in_bundle");
-    check(!checkBuild(stage, manifest).errors.length, "invalid_build");
+    const build = checkBuild(stage, manifest);
+    check(!build.errors.length, build.firstInvalidFile ? "invalid_build: " + build.firstInvalidFile : "invalid_build");
     await rename(join(stage, FILE), join(dist, FILE));
     return { manifest, dist, digest: await bundleDigest(dist), cleanup };
   } catch (error) {

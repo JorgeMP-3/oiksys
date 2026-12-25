@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, rename, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
@@ -70,10 +70,10 @@ test("the administrator publishes, updates and retires a reviewed build in a run
   await save("1.0.0", "<p>Otra</p>");
   await assert.rejects(cli("update", id, src, await review(src)), /tool_bundle_collision/);
   await save("1.1.0", "<script>bad()</script>");
-  await assert.rejects(cli("update", id, src, first), /invalid_build/);
+  await assert.rejects(cli("update", id, src, first), /invalid_build: index\.html/);
   await save("1.1.0", '<script type="module" src="/m/libreta/assets/main.js"></script>');
-  await assert.rejects(review(src), /missing_asset/);
-  await assert.rejects(cli("update", id, src, first), /missing_asset/);
+  await assert.rejects(review(src), /missing_asset: index\.html/);
+  await assert.rejects(cli("update", id, src, first), /missing_asset: index\.html/);
   await save("1.1.0", "<p>Primera</p>");
   await assert.rejects(cli("update", id, src, first), /review_digest_mismatch/);
   await save("1.1.0", "<p>Segunda</p>");
@@ -88,7 +88,7 @@ test("the administrator publishes, updates and retires a reviewed build in a run
   assert.equal((await document()).status, 404);
   const second = await cli("publish", src, next);
   assert.notEqual(second.id, id);
-  await assert.rejects(cli("withdraw", id), /tool_identity_mismatch/);
+  assert.deepEqual(await cli("withdraw", id), { id, name: "libreta", state: "retired" });
   assert.equal((await document()).status, 404);
 });
 
@@ -180,6 +180,10 @@ test("withdrawal can be repeated after a lost reply and an unavailable database"
   assert.equal((await publish({ db, root }, operation)).state, "retired");
   const replacement = await publish({ db, root }, first);
   assert.notEqual(replacement.id, id);
+  assert.equal((await publish({ db, root }, operation)).state, "retired");
+  assert.equal((await reader.active("libreta")).manifest.id, replacement.id);
+  // Without an archive the old UUID cannot claim the new publication, even with identical bytes.
+  await rename(archive, join(root, "backup"));
   await assert.rejects(publish({ db, root }, operation), /tool_identity_mismatch/);
   assert.equal((await reader.active("libreta")).manifest.id, replacement.id);
 });
@@ -228,6 +232,32 @@ test("another publisher between registration and activation cannot break a revie
   assert.equal((await new PublishedTools({ db, dir: root }).active("libreta")).manifest.id, id);
 });
 
+test("an interrupted cleanup cannot activate part of an update or cost the old version its grants", async t => {
+  const root = await tempDir(t, "partial-"), src = await tempDir(t, "review-"), db = await testDb(t);
+  const save = await source(src), reader = new PublishedTools({ db, dir: root });
+  await save("1.0.0", "Primera");
+  const { id } = await publish({ db, root }, { command: "publish", source: src, digest: await review(src) });
+  await db.run("INSERT INTO permisos_herramientas_rol VALUES ('paid',$1,true,'admin',0)", [id]);
+  await save("1.1.0", "Segunda");
+  const update = { command: "update", id, source: src, digest: await review(src) };
+  const interleaved = changeSource => ({ ...db, async tx(callback) {
+    const result = await db.tx(callback);
+    this.tx = db.tx;
+    const stage = (await readdir(root)).find(name => name.startsWith(".incoming-"));
+    await unlink(join(root, stage, "dist/index.html"));
+    if (changeSource) await save("1.1.0", "Otra");
+    return result;
+  } });
+  await assert.rejects(publish({ db: interleaved(true), root }, update), /review_digest_mismatch/);
+  assert.equal(String((await reader.file("libreta", "index.html")).data), "Primera");
+  await save("1.1.0", "Segunda");
+  assert.equal((await publish({ db: interleaved(false), root }, update)).id, id);
+  assert.equal(String((await reader.file("libreta", "index.html")).data), "Segunda");
+  assert.equal((await reader.active("libreta")).manifest.id, id);
+  assert.deepEqual(await db.query("SELECT permitido FROM permisos_herramientas_rol WHERE herramienta=$1", [id]), [{ permitido: true }]);
+  assert.deepEqual(await readdir(root), ["libreta"]);
+});
+
 test("a later publication collects abandoned staging directories and keeps resumable registrations", async t => {
   const root = await tempDir(t, "cleanup-"), src = await tempDir(t, "review-"), db = await testDb(t);
   const save = await source(src);
@@ -260,8 +290,8 @@ test("check and publish resolve imports from the importing script without runnin
   for (const code of ['import "./missing.js";', 'import { x } from "./missing.js";',
     'export * from "./missing.js";', 'import( /* chunk */ "./missing.js");', 'import(`./missing.js`);']) {
     await writeFile(script, code);
-    await assert.rejects(review(src), /missing_asset/);
-    await assert.rejects(publish({ db, root }, { command: "publish", source: src, digest: "a".repeat(64) }), /missing_asset/);
+    await assert.rejects(review(src), /missing_asset: assets\/other\.js/);
+    await assert.rejects(publish({ db, root }, { command: "publish", source: src, digest: "a".repeat(64) }), /missing_asset: assets\/other\.js/);
   }
   await writeFile(script, [
     'import "/m/libreta/assets/main.js#cycle";',
@@ -273,6 +303,20 @@ test("check and publish resolve imports from the importing script without runnin
   await writeFile(join(src, "dist/shared.js"), "export const x = 1;");
   const digest = await review(src);
   assert.equal((await publish({ db, root }, { command: "publish", source: src, digest })).digest, digest);
+});
+
+test("check accepts long comma expressions and identifies the script that fails", async t => {
+  const src = await tempDir(t, "scripts-"), save = await source(src);
+  await save("1.0.0", '<script type="module" src="./assets/main.js"></script>');
+  await mkdir(join(src, "dist/assets"));
+  const script = join(src, "dist/assets/main.js");
+  const calls = "f(),".repeat(10000);
+  await writeFile(script, calls + "f();");
+  assert.match(await review(src), /^[a-f0-9]{64}$/);
+  await writeFile(script, calls + 'import("./missing.js");');
+  await assert.rejects(review(src), /missing_asset: assets\/main\.js/);
+  await writeFile(script, 'import "https://cdn.example/other.js";');
+  await assert.rejects(review(src), /invalid_build: assets\/main\.js/);
 });
 
 test("strict publisher umask does not limit the portal reader", async t => {

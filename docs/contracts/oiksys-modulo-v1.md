@@ -132,8 +132,9 @@ included. It never gives access, and does not take a `personal` tool. Both revie
 and JavaScript imports and re-exports with literal paths in the build. They never execute its scripts.
 
 Withdrawal closes the UUID in the registry before archiving the folder. Repeat `withdraw` with that UUID after
-an interruption. It finishes the archive or confirms the retirement. If another active UUID has the name, the
-command returns `tool_identity_mismatch` and leaves that publication alone.
+an interruption. It finishes the archive or confirms the retirement with `retired` if the archive already
+exists. If another active UUID has the name and the archive is missing, the command returns
+`tool_identity_mismatch`. In either case it leaves the new publication alone.
 
 ## Installation applications
 

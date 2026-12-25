@@ -38,14 +38,18 @@ async function withdraw(db, dir, id) {
   const registry = new ToolRegistry(db);
   const archive = (retry = true) => db.tx(async tx => {
     await registry.lock(tx);
-    const [tool] = await tx.query(`SELECT r.name FROM tool_registry r WHERE r.id=$1 AND r.state='retired'
-      AND NOT EXISTS (SELECT 1 FROM tool_registry live WHERE live.name=r.name AND live.state='active')`, [id]);
+    const [tool] = await tx.query(`SELECT r.name,
+      EXISTS (SELECT 1 FROM tool_registry live WHERE live.name=r.name AND live.state='active') AS reused
+      FROM tool_registry r WHERE r.id=$1 AND r.state='retired'`, [id]);
     if (!tool || !TOOL_NAME.test(tool.name)) throw new Error("tool_identity_mismatch");
     const folder = join(dir, tool.name), target = join(dir, ".retired-" + id);
+    const result = { id, name: tool.name, state: "retired" };
+    const archived = await exists(target);
+    if (archived?.isDirectory()) return result;
+    if (archived || tool.reused) throw new Error("tool_identity_mismatch");
     const info = await exists(folder);
     if (info) {
       if (!info.isDirectory()) throw new Error("invalid_tool_directory");
-      if (await exists(target)) throw new Error("tool_identity_mismatch");
       if (retry) {
         // A retired name alone is not evidence that a leftover directory belongs to this UUID.
         const version = await readlink(join(folder, "actual")).catch(() => null);
@@ -57,7 +61,7 @@ async function withdraw(db, dir, id) {
       }
       await rename(folder, target);
     }
-    return { id, name: tool.name, state: "retired" };
+    return result;
   });
   const changed = await registry.retire(id).catch(async error => {
     await archive().catch(() => {});
@@ -136,9 +140,12 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
         await registry.lock(tx);
         await checkCurrent(tx, manifest);
         if (await registry.resolve(name, version, digest, tx) !== toolId) throw new Error("tool_identity_mismatch");
-        // Another publisher may have cleaned the staging copy between the two
-        // transactions. Rebuild only from the same reviewed bytes.
-        if (!await exists(bundle.dist)) await stage();
+        // A competing cleanup can stop halfway through deleting dist. Recheck
+        // every byte under the lock and only rebuild from the reviewed source.
+        if (!(await exists(bundle.dist))?.isDirectory() || await bundleDigest(bundle.dist) !== reviewed) {
+          await bundle.cleanup();
+          await stage();
+        }
         const { dist } = bundle;
         const destination = first ? pending(toolId) : folder;
         if (!(await exists(destination))?.isDirectory()) throw new Error("invalid_tool_directory");
