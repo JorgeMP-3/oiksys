@@ -518,8 +518,8 @@ async function answer(req, res) {
   const headers = Object.fromEntries([...upstream.headers].filter(([name]) => !["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(name)));
   const cookies = upstream.headers.getSetCookie().map(browserCookie);
   if (cookies.length) headers["set-cookie"] = cookies;
-  // The proxy in front, if there is one, says whether the browser came by https.
-  const mine = (text) => withOwnPlane(text, `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`);
+  // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
+  const here = `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`, mine = (text) => withOwnPlane(text, here);
   if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode, "OikSys")));
   // The synthetic person has no Plane behind: their projects are put into the session the page reads.
   if (url.pathname === "/auth/session" && upstream.ok) {
@@ -531,7 +531,7 @@ async function answer(req, res) {
     return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(frameMode === "defecto" ? { frame_default: true } : {}), ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
   }
   // The BFF writes its public origin in the policy of a tool and of the page that frames it; here that is this address.
-  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, `http://${req.headers.host}`);
+  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, here);
   if (/^text\/html/.test(headers["content-type"]) || url.pathname === "/_frame/v1/frame.json") return res.writeHead(upstream.status, headers).end(mine(await upstream.text()));
   res.writeHead(upstream.status, headers).end(Buffer.from(await upstream.arrayBuffer()));
 }

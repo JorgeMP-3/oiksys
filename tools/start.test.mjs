@@ -2,6 +2,7 @@
 // corner, a menu that leads somewhere, and the example tool showing its clients inside the portal. pnpm test start builds the portal and the tool first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { get } from "node:http";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
@@ -21,6 +22,18 @@ function start(t) {
     });
     child.on("exit", () => { clearTimeout(late); reject(new Error(`It ended before it was ready:\n${output}`)); });
   });
+}
+
+/** What the server answers to a browser that came by https://demo.example.test, through a proxy that says so. */
+async function fromProxy(address, path, cookie = "") {
+  const { statusCode, headers, body } = await new Promise((resolve, reject) => {
+    get(address + path, { headers: { host: "demo.example.test", "x-forwarded-proto": "https", accept: "text/html", cookie } }, (answer) => {
+      let text = "";
+      answer.setEncoding("utf8").on("data", (chunk) => { text += chunk; }).on("end", () => resolve({ statusCode: answer.statusCode, headers: answer.headers, body: text }));
+    }).on("error", reject);
+  });
+  // The first visit signs in and comes back to the same page.
+  return statusCode === 302 && !cookie ? fromProxy(address, path, headers["set-cookie"][0].split(";")[0]) : { headers, body };
 }
 
 test("pnpm start: the owner's home page and the example tool with its clients", async (t) => {
@@ -84,6 +97,13 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     await page.getByText("Aquí se abre CRM").waitFor();
     await page.locator('[data-ok-menu] [aria-current="page"]', { hasText: "CRM" }).waitFor();
     await close();
+  });
+
+  await t.test("behind a proxy with https, a tool may still be shown in its page and Plane is at the same address", async () => {
+    const tool = await fromProxy(address, "/m/ejemplo/"), home = await fromProxy(address, "/next/"), policy = tool.headers["content-security-policy"];
+    assert.match(policy, /frame-src https:\/\/demo\.example\.test\/m\/ejemplo\//);
+    assert.ok(!policy.includes("http://"), policy);
+    assert.ok(home.body.includes('data-ok-plane="https://demo.example.test"'));
   });
 
   for (const [name, viewport] of SIZES)
