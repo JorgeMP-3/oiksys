@@ -1,4 +1,4 @@
-"""Client of the Anuncios service for the analysis* reads.
+"""Anuncios client for ad reports and changes.
 
 The connector calls the proxy's internal listener (`/api/anuncios/servicio/v1`) with its `mcp` Bearer and, in
 `X-Oiksys-Actuante`, the person who has just passed its guard. Anuncios checks `anuncios · leer` for that client again:
@@ -42,7 +42,7 @@ MAX_IMAGE = 1_000_000
 
 transport = None  # tests put the fake Anuncios here
 # The person who passed the connector's guard in this call. `call_tool` sets it and it only lives as long as the call.
-actuante = ContextVar('anuncios_actuante', default=None)
+acting_person = ContextVar('anuncios_acting_person', default=None)
 
 
 def parse_tools(raw):
@@ -204,7 +204,7 @@ async def send(bridge, method, path, body=None):
 
 def _headers(path):
     """The connector's Bearer and the acting person of this call; the path is always relative to the service."""
-    person = actuante.get()
+    person = acting_person.get()
     if person is None or not getattr(person, 'user_id', None):
         raise ToolError('Permission denied')
     if path and (not path.startswith('/') or '..' in path or '//' in path):
@@ -237,7 +237,7 @@ async def get(bridge, path, params=None, *, image=False, root=False):
 
     `root`: the path hangs from the service and not from `/clients` (the wall of several clients, `/wall`)."""
     bridge.check('analysis', 'read')
-    person = actuante.get()
+    person = acting_person.get()
     if person is None or not getattr(person, 'user_id', None):
         raise ToolError('Permission denied')
     if path and (not path.startswith('/') or '..' in path or '//' in path):

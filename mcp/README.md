@@ -110,7 +110,7 @@ describes the available operations.
 
 ## Tools for maintenance
 
-- `tools/generar_gemelas.py --repo <clone>`: rebuilds or, with `--check`, verifies `plane_mcp/catalogo/gemelas.json`, the
+- `tools/generate_twins.py --repo <clone>`: rebuilds or, with `--check`, verifies `plane_mcp/catalogo/twins.json`, the
   list of capabilities the connector can read with its own credential. It reads a fixed commit of the previous
   repository, because the catalogue of the modules is not in this one yet.
 - `tools/project-status/generate.py`: writes the project status that `get_project_status` returns, from a summary file

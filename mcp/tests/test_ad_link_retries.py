@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from plane_mcp import anuncios
-from test_a8_anuncios import fake, CLIENT, PREFIX
+from test_anuncios_reads import fake, CLIENT, PREFIX
 from test_oauth import _register, _tokens, _call, _rpc
 from plane_fixture import BASE, PROJECT, AD
 

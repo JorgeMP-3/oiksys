@@ -4,7 +4,7 @@ import pytest
 from test_oauth import _register, _tokens, _call
 from ad_reports import report
 from plane_fixture import AD, BASE, PROJECT
-from test_a8_anuncios import CLIENT
+from test_anuncios_reads import CLIENT
 from test_m3_analysis_compact import wall_page
 from plane_mcp.tools._analysis_review import public_readings
 

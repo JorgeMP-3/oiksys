@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from plane_mcp import anuncios
-from test_a8_anuncios import CLIENT, fake, token, PREFIX, anuncios_ad, anuncios_wall
+from test_anuncios_reads import CLIENT, fake, token, PREFIX, anuncios_ad, anuncios_wall
 from plane_fixture import native, BASE, PROJECT
 from test_oauth import _call
 

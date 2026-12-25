@@ -23,7 +23,7 @@ from mcp_types import CallToolResult, InputRequiredResult, TextContent, ToolAnno
 from sqlmodel import Session
 from starlette.concurrency import run_in_threadpool
 
-from plane_mcp import tokens, permissions, confirm, tools, marca, elicitation, apps, project_status
+from plane_mcp import tokens, permissions, confirm, tools, branding, elicitation, apps, project_status
 from plane_mcp.db import _engine
 from plane_mcp.identity import AgentCall
 from plane_mcp.models import AgentConnection, AgentAction, ToolAudit, DelegatedReadAudit
@@ -34,7 +34,7 @@ from plane_mcp.installation import COMPANY
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
-from plane_mcp import oiksys_listings, anuncios, eventos, capacidades, delegated_plane, agent_principal, agent_assertion
+from plane_mcp import oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
 
 crm_person = ContextVar('crm_person', default=None)
@@ -46,7 +46,7 @@ _heavy_people = set()
 _heavy_tasks = set()
 
 INSTRUCTIONS = (
-    "{marca} is the {company} hub for Plane, Anuncios and CRM. "
+    "{brand} is the {company} hub for Plane, Anuncios and CRM. "
     "Plane manages projects, work items, cycles and modules. Start with whoami; "
     "list_projects gives project UUIDs for whats_happening. An identifier like NORTE-12 "
     "can also be resolved with get_work_item_by_identifier to obtain the piece and project UUIDs. "
@@ -80,8 +80,8 @@ REMOVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHin
 UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
 
 
-def instructions(nombre):
-    return INSTRUCTIONS.replace('{marca}', nombre).replace('{company}', COMPANY)
+def instructions(product_name):
+    return INSTRUCTIONS.replace('{brand}', product_name).replace('{company}', COMPANY)
 
 
 class TokenVerifier:
@@ -234,10 +234,10 @@ class CompactMCPServer(MCPServer):
             return bool(scope) if name in PROJECT_SCOPED or name in CRM_SERVICE_TOOLS or name in oiksys_listings.CATALOGS or name == 'get_analysis_workspace_wall' else scope == '*'
 
         result = [tool for tool in tools_available if visible(tool.name)]
-        if get_settings().capacidades == '1' and bridge._capacidades:
-            entries = await bridge._capacidades.available(person.user_id)
-            eligible = capacidades.eligible(entries, photo, capacidades.twins())
-            result.extend(capacidades.tool(name, *pair) for name, pair in eligible.items()
+        if get_settings().capacidades == '1' and bridge._capabilities:
+            entries = await bridge._capabilities.available(person.user_id)
+            eligible = capabilities.eligible(entries, photo, capabilities.twins())
+            result.extend(capabilities.tool(name, *pair) for name, pair in eligible.items()
                           if all(bridge.connection_allows(call, p.split(':')[0], 'leer') for p in pair[0]['permisos']))
         return result
 
@@ -302,7 +302,7 @@ class CompactMCPServer(MCPServer):
         registry_unavailable = False
         scope_token = None
         crm_token = None
-        actuante_token = None
+        acting_person_token = None
         confirmation_request = elicitation.request.set((name, arguments))
         confirmation_mode = elicitation.mode.set(None)
         try:
@@ -357,13 +357,13 @@ class CompactMCPServer(MCPServer):
                 if name in ('get_analysis_dealer_results', 'get_analysis_crm_gap_alert'):
                     require_consent('crm', 'read')
             if get_settings().capacidades == '1' and isinstance(name, str) and name.startswith('cap_'):
-                if not call or not bridge._identity or not bridge._permissions or not bridge._capacidades:
+                if not call or not bridge._identity or not bridge._permissions or not bridge._capabilities:
                     result_status = 'denied'
                     raise ToolError('Permission denied')
                 person = await bridge.principal(call)
                 photo = await bridge._permissions.snapshot(person.user_id) if person else None
-                entries = await bridge._capacidades.available(person.user_id) if photo else []
-                selected = capacidades.eligible(entries, photo, capacidades.twins()).get(name) if photo else None
+                entries = await bridge._capabilities.available(person.user_id) if photo else []
+                selected = capabilities.eligible(entries, photo, capabilities.twins()).get(name) if photo else None
                 if selected and not all(bridge.connection_allows(call, p.split(':')[0], 'leer')
                                         for p in selected[0]['permisos']):
                     selected = None
@@ -379,8 +379,8 @@ class CompactMCPServer(MCPServer):
                     audit.person_id, audit.permission_etag = person.user_id, photo.etag
                     session.add(audit)
                     session.commit()
-                actuante_token = anuncios.actuante.set(person)
-                value = await capacidades.invoke(bridge, person, *selected, arguments)
+                acting_person_token = anuncios.acting_person.set(person)
+                value = await capabilities.invoke(bridge, person, *selected, arguments)
                 result_status = 'ok'
                 return CallToolResult(content=[TextContent(type='text', text=json.dumps(value, separators=(',', ':'), ensure_ascii=False))],
                                       structured_content=value)
@@ -421,7 +421,7 @@ class CompactMCPServer(MCPServer):
                     raise ToolError('indica project_id: tu acceso es por proyecto')
                 raise ToolError('Permission denied')
             # Anuncios receives as the acting person the one who has just passed this guard, never another.
-            actuante_token = anuncios.actuante.set(person)
+            acting_person_token = anuncios.acting_person.set(person)
             if not listing:
                 project = _uuid(arguments.get('project_id'))
                 target_project = _uuid(arguments.get('target_project_id'))
@@ -447,11 +447,11 @@ class CompactMCPServer(MCPServer):
                     audit.registry_revision = registry.revision
                     session.add(audit)
                     session.commit()
-                events_token = eventos.alcance.set((call, photo, registry))
+                events_token = events.scope.set((call, photo, registry))
                 try:
                     result = await self._call_authorized(name, arguments, context)
                 finally:
-                    eventos.alcance.reset(events_token)
+                    events.scope.reset(events_token)
             elif name in oiksys_listings.CATALOGS or listing and name in oiksys_listings.MULTI | oiksys_listings.CLICKUP:
                 registry = await bridge.registry_for_listing()
                 if registry is None:
@@ -516,8 +516,8 @@ class CompactMCPServer(MCPServer):
                 current_projects.reset(scope_token)
             if crm_token is not None:
                 crm_person.reset(crm_token)
-            if actuante_token is not None:
-                anuncios.actuante.reset(actuante_token)
+            if acting_person_token is not None:
+                anuncios.acting_person.reset(acting_person_token)
             with Session(_engine) as session:
                 audit = session.get(ToolAudit, audit_id)
                 audit.result = result_status
@@ -589,14 +589,14 @@ class PlaneToolServer(CompactMCPServer):
 
 class PlaneMCP:
     def __init__(self):
-        self.server = PlaneToolServer(name=marca.DEFAULT, title=marca.DEFAULT, version='1.0.0',
-                instructions=instructions(marca.DEFAULT), log_level='WARNING', token_verifier=TokenVerifier(),
+        self.server = PlaneToolServer(name=branding.DEFAULT, title=branding.DEFAULT, version='1.0.0',
+                instructions=instructions(branding.DEFAULT), log_level='WARNING', token_verifier=TokenVerifier(),
                 extensions=[apps.extension()],
                 auth=AuthSettings(issuer_url=tokens.issuer(), resource_server_url=tokens.resource_url(),
                                   required_scopes=[tokens.SCOPE], validate_token_resource=True))
         self.server._oiksys_bridge = self
         self.server.middleware.append(elicitation.remember_capability)
-        self._identity = self._permissions = self._capacidades = None
+        self._identity = self._permissions = self._capabilities = None
         self._principal_counts = {'match': 0, 'mismatch': 0, 'unresolved': 0}
         self._crm_http = None
         self._target = None
@@ -620,7 +620,7 @@ class PlaneMCP:
             if settings.oiksys_bff_url and settings.oiksys_bff_token:
                 self._identity, self._permissions = IdentityClient(http), PermissionClient(http)
                 if settings.capacidades == '1':
-                    self._capacidades = capacidades.Client(http)
+                    self._capabilities = capabilities.Client(http)
             self._target = target
             try:
                 yield
@@ -629,7 +629,7 @@ class PlaneMCP:
                     await self._crm_http.aclose()
                     self._crm_http = None
                 self._target = None
-                self._identity = self._permissions = self._capacidades = None
+                self._identity = self._permissions = self._capabilities = None
 
     async def agent_call(self, server, access, name, arguments, context=None):
         """One OikSys agent call (oiksys.agents.v2 §5); every failure is one opaque denial."""
@@ -986,17 +986,17 @@ class PlaneMCP:
         except (ToolError, ValueError, TypeError):
             return None
 
-    def show_as(self, nombre):
+    def show_as(self, product_name):
         # Stateless HTTP builds each session's initialize from these three attributes
         # (create_initialization_options), so new sessions carry the current name.
         server = self.server._lowlevel_server
-        server.name = server.title = nombre
-        server.instructions = instructions(nombre)
+        server.name = server.title = product_name
+        server.instructions = instructions(product_name)
 
     async def __call__(self, scope, receive, send):
         if self._target is None:
             raise RuntimeError('MCP lifespan is not running')
-        self.show_as(await marca.nombre())
+        self.show_as(await branding.product_name())
         await self._target(scope, receive, send)
 
     def current_call(self):

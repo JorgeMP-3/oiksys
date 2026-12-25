@@ -7,7 +7,7 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlmodel import Session
 
-from plane_mcp import consent_v2_backfill as migration, permissions, capacidades
+from plane_mcp import consent_v2_backfill as migration, permissions, capabilities
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
 from plane_mcp.identity import AgentCall
@@ -160,20 +160,20 @@ def test_v1_plane_capabilities_require_work_even_with_analysis_write(monkeypatch
         class Catalog:
             async def available(self, _):
                 values = []
-                for key, twin in capacidades.twins().items():
+                for key, twin in capabilities.twins().items():
                     name, version = key.rsplit('@', 1)
                     values.append({**twin['meta'], 'id': name, 'version': version, 'metodo': 'GET',
                                    'ruta': twin['ruta'], 'descripcion': 'Synthetic',
                                    'alcance': {'todos': True, 'clientes': []}})
                 return values
         bridge = PlaneMCP()
-        bridge._identity, bridge._permissions, bridge._capacidades = Identity(), Panel(), Catalog()
+        bridge._identity, bridge._permissions, bridge._capabilities = Identity(), Panel(), Catalog()
         monkeypatch.setattr(bridge, 'current_call', lambda: CALL)
         invoked = []
         async def invoke(*args):
             invoked.append(True)
             return {}
-        monkeypatch.setattr(capacidades, 'invoke', invoke)
+        monkeypatch.setattr(capabilities, 'invoke', invoke)
         for name, args in [('cap_plane.encargos_v1', {'client_id': CLIENT}),
                            ('cap_plane.encargo_v1', {'client_id': CLIENT, 'work_item_id': GEN})]:
             with pytest.raises(ToolError):
@@ -204,18 +204,18 @@ def test_backfill_is_idempotent_reversible_and_preserves_explicit_levels(tmp_pat
 
 def test_crm_event_uses_the_crm_ceiling_only_in_v2(monkeypatch):
     from types import SimpleNamespace
-    from plane_mcp import eventos
+    from plane_mcp import events
     class Registry:
         def allows(self, scope, client): return scope == '*' and client == CLIENT
     photo = SimpleNamespace(scopes={'crm': {'leer': '*'}})
-    aviso = SimpleNamespace(app='crm', cliente=CLIENT)
+    notice = SimpleNamespace(app='crm', client_id=CLIENT)
     levels = {'analysis': 'read', 'crm': 'none'}
     monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', False)
-    assert eventos.permitido(aviso, photo, Registry(), levels)
+    assert events.allowed(notice, photo, Registry(), levels)
     monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', True)
-    assert not eventos.permitido(aviso, photo, Registry(), levels)
+    assert not events.allowed(notice, photo, Registry(), levels)
     levels = {'analysis': 'none', 'crm': 'read'}
-    assert eventos.permitido(aviso, photo, Registry(), levels)
+    assert events.allowed(notice, photo, Registry(), levels)
 
 
 def test_v1_has_no_tableros_tool_or_capability_twin():
@@ -223,4 +223,4 @@ def test_v1_has_no_tableros_tool_or_capability_twin():
     assert all(app != 'tableros' for app, _ in POLICIES.values())
     assert all(twin['meta']['dueno'] != 'tableros'
                and not any(p.startswith('tableros:') for p in twin['meta']['permisos'])
-               for twin in capacidades.twins().values())
+               for twin in capabilities.twins().values())

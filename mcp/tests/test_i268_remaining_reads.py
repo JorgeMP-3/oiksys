@@ -7,7 +7,7 @@ from plane_mcp import anuncios
 from plane_mcp.identity import AgentCall
 from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.oiksys_identity import Person
-from test_a8_anuncios import CLIENT, PREFIX, fake, token
+from test_anuncios_reads import CLIENT, PREFIX, fake, token
 from plane_fixture import BASE, PROJECT, AD, native
 from test_oauth import _call, _rpc
 

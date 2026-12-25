@@ -31,11 +31,11 @@ GEN = '33333333-3333-4333-8333-333333333333'
 PROJECT = '44444444-4444-4444-8444-444444444444'
 
 
-def test_todas_las_herramientas_tienen_clasificacion(monkeypatch):
+def test_every_tool_has_a_policy(monkeypatch):
     from mcp.server.mcpserver import MCPServer
-    from plane_mcp.tools import eventos_cambios
+    from plane_mcp.tools import client_changes
     for enabled in (False, True):
-        monkeypatch.setattr(eventos_cambios, 'get_settings', lambda: SimpleNamespace(eventos_enabled=enabled))
+        monkeypatch.setattr(client_changes, 'get_settings', lambda: SimpleNamespace(eventos_enabled=enabled))
         bridge = PlaneMCP()
         registered = {tool.name for tool in asyncio.run(MCPServer.list_tools(bridge.server))}
         assert registered <= set(POLICIES) | DYNAMIC_TOOLS
@@ -43,7 +43,7 @@ def test_todas_las_herramientas_tienen_clasificacion(monkeypatch):
         assert not set(POLICIES) & DYNAMIC_TOOLS
 
 
-def test_vistas_previas_crm_anotan_efectos_y_exigen_permiso_de_edicion():
+def test_crm_previews_declare_side_effects_and_require_edit_access():
     from mcp.server.mcpserver import MCPServer
     tools = {tool.name: tool for tool in asyncio.run(MCPServer.list_tools(PlaneMCP().server))}
     for name, solo_lectura in {
@@ -58,7 +58,7 @@ def test_vistas_previas_crm_anotan_efectos_y_exigen_permiso_de_edicion():
             assert annotations["idempotentHint"] is False
 
 
-def test_tools_list_filtra_por_persona_y_acepta_alcance_por_cliente(monkeypatch):
+def test_tools_list_filters_by_person_and_accepts_client_scope(monkeypatch):
     async def scenario():
         class Identity:
             async def resolve(self, value): return Person(PERSON, GEN)
@@ -94,7 +94,7 @@ def test_tools_list_filtra_por_persona_y_acepta_alcance_por_cliente(monkeypatch)
     asyncio.run(scenario())
 
 
-def test_tools_list_rpc_deniega_si_falta_permiso_del_panel(client, monkeypatch):
+def test_tools_list_rpc_denies_missing_panel_permission(client, monkeypatch):
     from plane_mcp.main import mcp
     from test_oauth import _tokens, _register, _rpc
     class Identity:
@@ -113,7 +113,7 @@ def test_tools_list_rpc_deniega_si_falta_permiso_del_panel(client, monkeypatch):
 
 @pytest.mark.parametrize('name,action', [('add_relation', 'editar'), ('remove_relation', 'borrar')])
 @pytest.mark.parametrize('source_read', [False, True])
-def test_relaciones_exigen_lectura_del_origen_y_del_destino(monkeypatch, name, action, source_read):
+def test_relations_require_read_access_to_both_ends(monkeypatch, name, action, source_read):
     async def scenario():
         destination = '55555555-5555-4555-8555-555555555555'
         related = '66666666-6666-4666-8666-666666666666'
@@ -152,7 +152,7 @@ def test_relaciones_exigen_lectura_del_origen_y_del_destino(monkeypatch, name, a
     asyncio.run(scenario())
 
 
-def test_guard_autoriza_vinculo_y_ambos_permisos_antes_de_llamar_y_audita(monkeypatch):
+def test_guard_checks_link_and_both_permissions_before_execution_and_audits(monkeypatch):
     async def scenario():
         requests, downstream = [], []
         grants = {'mcp': True, 'plane': True}
@@ -196,7 +196,7 @@ def test_guard_autoriza_vinculo_y_ambos_permisos_antes_de_llamar_y_audita(monkey
     asyncio.run(scenario())
 
 
-def test_bff_no_configurado_deniega_y_los_proyectos_sin_revisar_exigen_alcance_global():
+def test_unconfigured_bff_denies_and_unreviewed_projects_need_global_scope():
     bridge = PlaneMCP()
     call = AgentCall(PLANE, 1, 'connection', 'client')
     assert asyncio.run(bridge.authorize(call, 'get_work_item', {'project_id': PROJECT})) == (None, False)
@@ -210,7 +210,7 @@ def test_bff_no_configurado_deniega_y_los_proyectos_sin_revisar_exigen_alcance_g
     assert POLICIES['preview_crm_capture'] == ('crm', 'editar')
 
 
-def test_undo_toma_el_destino_del_registro_propio_y_exige_borrar_si_borra():
+def test_undo_uses_own_record_target_and_requires_delete_when_deleting():
     async def scenario():
         checked = []
         class Identity:
@@ -236,7 +236,7 @@ def test_undo_toma_el_destino_del_registro_propio_y_exige_borrar_si_borra():
     asyncio.run(scenario())
 
 
-def test_informe_multicliente_y_datos_crm_exigen_todos_los_permisos():
+def test_multi_client_reports_and_crm_data_require_all_permissions():
     async def scenario():
         other = '55555555-5555-4555-8555-555555555555'
         checked = []
@@ -258,7 +258,7 @@ def test_informe_multicliente_y_datos_crm_exigen_todos_los_permisos():
     asyncio.run(scenario())
 
 
-def test_borrar_exige_permiso_vigente_consentimiento_y_confirmacion(client, simulated_plane, monkeypatch):
+def test_deletion_requires_current_permission_consent_and_confirmation(client, simulated_plane, monkeypatch):
     from plane_mcp.main import mcp
     from plane_mcp.tokens import digest
     from test_oauth import _tokens, _register, _call, _rpc
@@ -296,7 +296,7 @@ def test_borrar_exige_permiso_vigente_consentimiento_y_confirmacion(client, simu
     assert attempt({**delete, 'confirm_token': preview['confirm_token']})['isError']
 
 
-def test_catalogo_completo_con_project_id_no_queda_global(client):
+def test_no_project_id_tool_has_global_scope(client):
     from test_oauth import _tokens, _register, _rpc
     access = _tokens(client, _register(client), 'person-a')['access_token']
     tools = _rpc(client, access, 'tools/list').json()['result']['tools']
@@ -307,7 +307,7 @@ def test_catalogo_completo_con_project_id_no_queda_global(client):
 
 @pytest.mark.parametrize('name,action', [('add_comment', 'editar'), ('create_cycle', 'editar'), ('get_page', 'leer'),
                                         ('clone_month_campaign', 'editar'), ('update_month_campaign_offers', 'editar')])
-def test_miembro_sembrado_puede_usar_solo_su_proyecto(name, action):
+def test_seeded_member_can_use_only_their_own_project(name, action):
     async def scenario():
         class Identity:
             async def resolve(self, _): return Person(PERSON, GEN)
@@ -321,7 +321,7 @@ def test_miembro_sembrado_puede_usar_solo_su_proyecto(name, action):
     asyncio.run(scenario())
 
 
-def test_duplicar_exige_leer_origen_y_editar_destino():
+def test_copy_requires_source_read_and_destination_edit():
     async def scenario():
         destination = '55555555-5555-4555-8555-555555555555'
         grants = {('leer', PROJECT), ('editar', destination)}
@@ -338,7 +338,7 @@ def test_duplicar_exige_leer_origen_y_editar_destino():
     asyncio.run(scenario())
 
 
-def test_migracion_de_acciones_anade_alcance_en_base_antigua(tmp_path):
+def test_migration_adds_action_scope_to_existing_database(tmp_path):
     from sqlalchemy import create_engine
     from plane_mcp.migrations import action_projects_column
     engine = create_engine('sqlite:///' + str(tmp_path / 'state.sqlite'))
@@ -354,7 +354,7 @@ def test_migracion_de_acciones_anade_alcance_en_base_antigua(tmp_path):
         assert conn.exec_driver_sql('SELECT projects FROM agentaction ORDER BY id').all() == [(None,), (None,)]
 
 
-def test_destino_resuelto_del_importador_se_comprueba_antes_de_usarlo(monkeypatch):
+def test_importer_target_is_checked_before_use(monkeypatch):
     async def scenario():
         calls = []
         class Identity:
@@ -372,7 +372,7 @@ def test_destino_resuelto_del_importador_se_comprueba_antes_de_usarlo(monkeypatc
     asyncio.run(scenario())
 
 
-def test_accuracy_por_proyecto_y_error_claro_en_agregado_global(monkeypatch):
+def test_project_accuracy_and_explicit_error_for_global_aggregate(monkeypatch):
     async def scenario():
         class Identity:
             async def resolve(self, _): return Person(PERSON, GEN)
@@ -394,7 +394,7 @@ def test_accuracy_por_proyecto_y_error_claro_en_agregado_global(monkeypatch):
 
 
 
-def test_omitido_que_entra_recupera_el_mcp_sin_reconectar(monkeypatch):
+def test_returning_member_reconnects_automatically(monkeypatch):
     """A person seeded in advance, from before their first sign-in until they can use a project.
 
     The person sin_identidad is linked from the start: the portal resolves them before they sign in (200), but without a
@@ -458,7 +458,7 @@ def test_omitido_que_entra_recupera_el_mcp_sin_reconectar(monkeypatch):
     asyncio.run(scenario())
 
 
-def test_identidad_sin_vinculo_no_queda_en_lista_negativa():
+def test_missing_identity_link_is_not_cached():
     """Another case (sin_vinculo): a 404 is not kept; as soon as there is a link, it resolves."""
     async def scenario():
         status = [404]

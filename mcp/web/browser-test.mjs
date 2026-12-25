@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { once } from 'node:events';
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
-test('conexión: áreas, niveles y formulario con CSRF', { skip: !browserModule }, async t => {
+test('connection form preserves permission levels and sends CSRF protection', { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());

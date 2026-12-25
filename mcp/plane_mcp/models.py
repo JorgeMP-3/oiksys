@@ -195,22 +195,24 @@ class ConnectConsent(SQLModel, table=True):
     expires_at: int
 
 
-class EventoAviso(SQLModel, table=True):
+class EventNotice(SQLModel, table=True):
     """A thin `oiksys.eventos.v1` notice received from Eventos. Never the body: only the envelope and the `datos` the
     catalogue admits. Kept for 30 days, the contract's minimum (§8.5) to discard repeated notices by `id`."""
+    # Existing state files use the table and column names from the Eventos wire format.
+    __tablename__ = 'eventoaviso'
     id: str = Field(primary_key=True)  # ev_…: the idempotency key
-    tipo: str = Field(index=True)
-    version_tipo: int
+    event_type: str = Field(index=True, sa_column_kwargs={'name': 'tipo'})
+    type_version: int = Field(sa_column_kwargs={'name': 'version_tipo'})
     app: str  # app of oiksys.permisos.v1 that governs reading it
-    entidad_tipo: str
-    entidad_id: str = Field(index=True)
-    cliente: str | None = Field(default=None, index=True)
-    secuencia: int | None = None
-    actor_tipo: str
+    entity_type: str = Field(sa_column_kwargs={'name': 'entidad_tipo'})
+    entity_id: str = Field(index=True, sa_column_kwargs={'name': 'entidad_id'})
+    client_id: str | None = Field(default=None, index=True, sa_column_kwargs={'name': 'cliente'})
+    sequence: int | None = Field(default=None, sa_column_kwargs={'name': 'secuencia'})
+    actor_type: str = Field(sa_column_kwargs={'name': 'actor_tipo'})
     actor_via: str
-    ocurrido_en: datetime = Field(index=True)
-    datos: str  # JSON with the known fields of the type
-    recibido_en: datetime = Field(default_factory=_now, index=True)
+    occurred_at: datetime = Field(index=True, sa_column_kwargs={'name': 'ocurrido_en'})
+    data: str = Field(sa_column_kwargs={'name': 'datos'})  # JSON with the known fields of the type
+    received_at: datetime = Field(default_factory=_now, index=True, sa_column_kwargs={'name': 'recibido_en'})
 
 
 class PendingConsentCancellation(SQLModel, table=True):

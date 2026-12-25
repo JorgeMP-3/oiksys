@@ -1,7 +1,7 @@
 """Anuncios heatmaps retain hourly semantics through MCP/OAuth."""
 from ad_reports import report
 from plane_fixture import BASE, PROJECT
-from test_a8_anuncios import fake
+from test_anuncios_reads import fake
 from test_oauth import _register, _tokens, _call
 
 

@@ -28,7 +28,7 @@ def bridge_fixture(monkeypatch,levels,events=False):
         async def allows(self,*a,**kw):return True
         async def snapshot(self,p):return PermissionSnapshot('"synthetic"',{a:{'leer':'*','editar':'*','borrar':'*'} for a in ['plane','anuncios','crm','tableros','mcp']})
         async def registry(self):
-            from test_eventos_suscriptor import CL_A
+            from test_event_subscription import CL_A
             return RegistrySnapshot(1,frozenset({CL_A}),{},frozenset())
     b=PlaneMCP();b._identity=Identity();b._permissions=Permissions();monkeypatch.setattr(b,'current_call',lambda:call)
     return b,call
@@ -50,11 +50,11 @@ def test_combined_reports_do_not_read_crm_when_crm_consent_is_none(monkeypatch,n
 
 @pytest.mark.parametrize('modern', [False, True])
 def test_event_notices_respect_new_connection_area_none(monkeypatch, modern):
-    from test_eventos_suscriptor import _aviso,CL_A
+    from test_event_subscription import _notice,CL_A
     async def scenario():
         b,call=bridge_fixture(monkeypatch,{'plane':'none','anuncios':'none','crm':'none','tableros':'none','mcp':'read'},events=True)
         monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', modern)
-        with Session(_engine) as db:db.add(_aviso(CL_A,datetime.now(timezone.utc)));db.commit()
+        with Session(_engine) as db:db.add(_notice(CL_A,datetime.now(timezone.utc)));db.commit()
         result=await b.server.call_tool('list_client_changes',{'since':datetime.now(timezone.utc).date().isoformat()})
         assert result.structured_content['cambios']==[], 'CRM notice escaped a crm=none connection'
     asyncio.run(scenario())
