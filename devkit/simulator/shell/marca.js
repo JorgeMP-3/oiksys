@@ -1,7 +1,7 @@
 // Pretend shell · marca.js: the visible name in the {marca} and {MARCA} placeholders (contract oiksys-shell.v1).
 (() => {
-  const marca = "OikSys"; // the tests of a tool change this very line to try another name
-  const applyBrand = (t) => String(t).replaceAll("{MARCA}", marca.toUpperCase()).replaceAll("{marca}", marca);
+  const name = "OikSys"; // the tests of a tool change this very line to try another name
+  const applyBrand = (t) => String(t).replaceAll("{MARCA}", name.toUpperCase()).replaceAll("{marca}", name);
   globalThis.oiksysMarcar = applyBrand;
   const paint = (root) => {
     for (const el of root.querySelectorAll?.("[data-oiksys-marca]") ?? []) el.textContent = applyBrand(el.dataset.oiksysMarca);

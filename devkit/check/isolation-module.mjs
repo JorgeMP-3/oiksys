@@ -10,7 +10,7 @@ process.once('message', async ({ dir, manifest, identity, meUrl }) => {
     const pg = new PGlite();
     const adapt = (client) => ({ query: async (sql, params = []) => client.query(sql, params) });
     const db = { ...adapt(pg), transaction: (fn) => pg.transaction((tx) => fn(adapt(tx))), close: () => pg.close() };
-    const { start } = await import(pathToFileURL(path.join(dir, 'servidor', 'index.ts')).href);
+    const { start } = await import(pathToFileURL(path.join(dir, 'server', 'index.ts')).href);
     const local = await start({ db, manifest, identity, meUrl });
     process.send({ port: local.port });
     process.on('message', async (message) => {

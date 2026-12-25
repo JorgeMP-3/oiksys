@@ -1,4 +1,4 @@
-// The transport of leer() inside OikSys (oiksys-caja.v1), without a browser: a fake window with its top page and a real
+// The transport of readCapability() inside OikSys (oiksys-caja.v1), without a browser: a fake window with its top page and a real
 // MessageChannel. The shell's side is in the portal (public/herramientas/rele.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -55,7 +55,7 @@ test("a port that arrives before the first read is not lost: it listens from the
   const v = fakeWindow(), shell = new MessageChannel();
   t.after(() => shell.port1.close());
   shell.port1.onmessage = (e) => shell.port1.postMessage({ v: 1, id: e.data.id, ok: true, status: 200, datos: { gasto: 2 } });
-  listenForBox(v.w); // what @oiksys/cliente does on load
+  listenForBox(v.w); // what @oiksys/client does on load
   assert.equal(v.listeners.size, 1);
   v.arrive({ source: v.top, data: { v: 1, tipo: "oiksys-caja.v1/puerto" }, ports: [shell.port2] });
   await new Promise((r) => setTimeout(r, 20)); // the tool takes a while to ask
@@ -81,18 +81,18 @@ test("cancelling before the port arrives rejects at once and asks for nothing la
   assert.deepEqual(received, [], "the cancelled one does not reach the shell");
 });
 
-// The real leer(), with a test catalogue: inside a frame, not even a configured base opens a way to fetch.
-test("leer(): inside a frame always through the box, also with a base set", async (t) => {
+// The real readCapability(), with a test catalogue: inside a frame, not even a configured base opens a way to fetch.
+test("readCapability(): inside a frame always through the box, also with a base set", async (t) => {
   const { mkdtempSync, readFileSync, writeFileSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const path = await import("node:path");
-  const source = new URL("../client/source/", import.meta.url), dir = mkdtempSync(path.join(tmpdir(), "devkit-leer-"));
+  const source = new URL("../client/source/", import.meta.url), dir = mkdtempSync(path.join(tmpdir(), "devkit-read-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const f of ["read.ts", "box.ts", "es.ts"])
     writeFileSync(path.join(dir, f), readFileSync(new URL(f, source), "utf8").replace(/from "\.\/(capabilities|box|es)"/g, 'from "./$1.ts"'));
   writeFileSync(path.join(dir, "capabilities.ts"),
-    'export const CAPACIDADES = { "clientes.listar": { ruta: "/api/anuncios/v1/clients", query: [] }, "anuncios.probar": { ruta: "/api/anuncios/v1/action", query: [], tipo: "accion" } } as const;\n' +
-    "export type IdCapacidad = keyof typeof CAPACIDADES; export type Parametros = Record<IdCapacidad, Record<string, never>>; export type Respuestas = Record<IdCapacidad, unknown>;\n");
+    'export const CAPABILITIES = { "clientes.listar": { path: "/api/anuncios/v1/clients", query: [] }, "anuncios.probar": { path: "/api/anuncios/v1/action", query: [], kind: "action" } } as const;\n' +
+    "export type CapabilityId = keyof typeof CAPABILITIES; export type CapabilityParams = Record<CapabilityId, Record<string, never>>; export type CapabilityAnswers = Record<CapabilityId, unknown>;\n");
   const v = fakeWindow(), shell = new MessageChannel(), requested = [];
   t.after(() => shell.port1.close());
   shell.port1.onmessage = (e) => shell.port1.postMessage({ v: 1, id: e.data.id, ok: true, status: 200, datos: { by: "box" } });
@@ -100,12 +100,12 @@ test("leer(): inside a frame always through the box, also with a base set", asyn
   t.after(() => { globalThis.window = before.window; globalThis.fetch = before.fetch; });
   globalThis.window = v.w;
   globalThis.fetch = async (url) => { requested.push(String(url)); return Response.json({ by: "fetch" }); };
-  const { leer, configurarTransporte } = await import(path.join(dir, "read.ts"));
-  configurarTransporte({ base: "https://oiksys.example", cabeceras: { "x-test": "1" } });
-  const read = leer("clientes.listar");
+  const { readCapability, configureTransport } = await import(path.join(dir, "read.ts"));
+  configureTransport({ base: "https://oiksys.example", headers: { "x-test": "1" } });
+  const read = readCapability("clientes.listar");
   v.arrive({ source: v.top, data: { v: 1, tipo: "oiksys-caja.v1/puerto" }, ports: [shell.port2] });
   assert.deepEqual(await read, { by: "box" });
-  await assert.rejects(leer('anuncios.probar'), error => error.code === 'capacidad_no_es_lectura');
+  await assert.rejects(readCapability('anuncios.probar'), error => error.code === 'capacidad_no_es_lectura');
   assert.deepEqual(requested, [], "no fetch");
 });
 
@@ -126,7 +126,7 @@ test("own API: sends the contract message on the shell port", async (t) => {
   const v = fakeWindow(), shell = new MessageChannel(), original = globalThis.window;
   globalThis.window = v.w;
   t.after(() => { globalThis.window = original; shell.port1.close(); });
-  const request = { metodo: "POST", ruta: "/notas", consulta: {}, cuerpo: { texto: "note" } };
+  const request = { metodo: "POST", ruta: "/notes", consulta: {}, cuerpo: { text: "note" } };
   let received;
   shell.port1.onmessage = (e) => { received = e.data; shell.port1.postMessage({ v: 1, id: e.data.id, ok: true, status: 201, datos: { ok: true } }); };
   const pending = askOwn(request);
@@ -144,29 +144,29 @@ test('action uses the box message and receives only the result envelope', async 
     shell.port1.postMessage(error ? { v: 1, id: event.data.id, ok: false, status: 409, code: error }
       : { v: 1, id: event.data.id, ok: true, status: 200, datos: { resumen: 'Done' } });
   };
-  const pending = askBox('anuncios.probar', { target: 'one' }, undefined, v.w, { accion: { value: 1 } });
+  const pending = askBox('anuncios.probar', { target: 'one' }, undefined, v.w, { action: { value: 1 } });
   v.arrive({ source: v.top, data: { v: 1, tipo: 'oiksys-caja.v1/puerto' }, ports: [shell.port2] });
   assert.deepEqual((await pending).datos, { resumen: 'Done' });
   assert.deepEqual(received, { v: 1, id: 'l1', ejecutar: { capacidad: 'anuncios.probar', params: { target: 'one' }, cuerpo: { value: 1 } } });
-  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { accion: { error: 'cancelada_por_persona' } })).code, 'cancelada_por_persona');
-  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { accion: { error: 'vista_previa_desactualizada' } })).code, 'vista_previa_desactualizada');
+  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { action: { error: 'cancelada_por_persona' } })).code, 'cancelada_por_persona');
+  assert.equal((await askBox('anuncios.probar', {}, undefined, v.w, { action: { error: 'vista_previa_desactualizada' } })).code, 'vista_previa_desactualizada');
 });
 
-test("contexto: receives the size of the frame and tells the changes", async t => {
+test("toolContext: receives the size of the frame and tells the changes", async t => {
   const v = fakeWindow(), shell = new MessageChannel(), old = globalThis.window;
   t.after(() => { globalThis.window = old; shell.port1.close(); });
   globalThis.window = v.w;
-  const { listenForBox, contexto, alCambiarContexto } = await import(`../client/source/box.ts?context-test`);
+  const { listenForBox, toolContext, onContextChange } = await import(`../client/source/box.ts?context-test`);
   listenForBox(v.w);
   v.arrive({ source: v.top, data: { v: 1, tipo: "oiksys-caja.v1/puerto" }, ports: [shell.port2] });
-  const changes = [], stop = alCambiarContexto(x => changes.push(x));
+  const changes = [], stop = onContextChange(x => changes.push(x));
   shell.port1.postMessage({ tipo: "contexto", bloque: { id: "sales", lugar: "cliente", alto: "m" }, cliente: "cl_123" });
-  assert.deepEqual(await contexto(), { lugar: "cliente", alto: "m", cliente: "cl_123" });
+  assert.deepEqual(await toolContext(), { place: "client", size: "m", client: "cl_123" });
   shell.port1.postMessage({ tipo: "contexto", bloque: { id: "sales", lugar: "cliente", alto: "s" }, cliente: "cl_456" });
   await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(changes.length, 2); assert.equal(changes[1].alto, "s");
+  assert.equal(changes.length, 2); assert.equal(changes[1].size, "s");
   stop();
   shell.port1.postMessage({ tipo: "contexto", bloque: null, cliente: null });
   await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(changes.length, 2); assert.deepEqual(await contexto(), { lugar: "pagina", alto: null, cliente: null });
+  assert.equal(changes.length, 2); assert.deepEqual(await toolContext(), { place: "page", size: null, client: null });
 });

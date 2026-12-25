@@ -1,50 +1,50 @@
 // Tests against the OikSys simulator, with its test people (the kit's simulator/people.json).
-import { configurarTransporte, leer, type ErrorOikSys } from "@oiksys/cliente";
+import { configureTransport, readCapability, type OikSysError } from "@oiksys/client";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { conSimulador } from "../oiksys/pruebas.mjs";
+import { startSimulator } from "../oiksys/testing.mjs";
 import { View } from "./App";
 import es from "./es";
 
-let sim: Awaited<ReturnType<typeof conSimulador>>;
+let sim: Awaited<ReturnType<typeof startSimulator>>;
 beforeAll(async () => {
-  sim = await conSimulador();
+  sim = await startSimulator();
 });
-afterAll(() => sim.cerrar());
+afterAll(() => sim.close());
 
 describe("resumen-clientes against the simulator", () => {
   it("shows the clients to whoever has them", async () => {
-    configurarTransporte(sim.como("ana"));
-    const datos = await leer("bff.clientes");
-    expect(datos.clients.length).toBeGreaterThan(0);
-    const html = renderToString(<View state={{ estado: "listo", datos }} />);
-    expect(html).toContain(datos.clients[0].name);
+    configureTransport(sim.as("ana"));
+    const data = await readCapability("bff.clientes");
+    expect(data.clients.length).toBeGreaterThan(0);
+    const html = renderToString(<View state={{ status: "ready", data }} />);
+    expect(html).toContain(data.clients[0].name);
   });
 
   it("shows neither clients nor an empty list while it loads", () => {
-    const html = renderToString(<View state={{ estado: "cargando" }} />);
+    const html = renderToString(<View state={{ status: "loading" }} />);
     expect(html).toContain('data-slot="skeleton"');
     expect(html).not.toContain(es.none.title);
   });
 
   it("shows nothing without permission", async () => {
-    configurarTransporte(sim.como("carla"));
-    const datos = await leer("bff.clientes");
-    expect(datos.clients).toEqual([]);
-    expect(renderToString(<View state={{ estado: "listo", datos }} />)).toContain(es.none.title);
+    configureTransport(sim.as("carla"));
+    const data = await readCapability("bff.clientes");
+    expect(data.clients).toEqual([]);
+    expect(renderToString(<View state={{ status: "ready", data }} />)).toContain(es.none.title);
   });
 
   it("does not let a guest company in", async () => {
-    configurarTransporte(sim.como("invitado"));
-    const error = (await leer("bff.clientes").catch((e) => e)) as ErrorOikSys;
+    configureTransport(sim.as("invitado"));
+    const error = (await readCapability("bff.clientes").catch((e) => e)) as OikSysError;
     expect(error.status).toBe(403);
-    expect(renderToString(<View state={{ estado: "error", error }} />)).toContain(es.noAccess.title);
+    expect(renderToString(<View state={{ status: "error", error }} />)).toContain(es.noAccess.title);
   });
 
   it("says that OikSys does not answer, and shows no zeros", async () => {
-    configurarTransporte(sim.como("ana", { fallo: "identidad" }));
-    const error = (await leer("bff.clientes").catch((e) => e)) as ErrorOikSys;
-    expect(error.noDisponible).toBe(true);
-    expect(renderToString(<View state={{ estado: "error", error }} />)).toContain(es.down.title);
+    configureTransport(sim.as("ana", { fault: "identidad" }));
+    const error = (await readCapability("bff.clientes").catch((e) => e)) as OikSysError;
+    expect(error.unavailable).toBe(true);
+    expect(renderToString(<View state={{ status: "error", error }} />)).toContain(es.down.title);
   });
 });

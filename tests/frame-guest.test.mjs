@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { ANA, GUEST, bff } from "../test-support/herramientas.mjs";
+import { ANA, GUEST, bff } from "../test-support/tools.mjs";
 import { guestView } from "../public/_frame/v1/guest-model.js";
 import T from "../public/_frame/v1/es.js";
 
@@ -49,22 +49,22 @@ test("a session or a permission that cannot be read shows no project", () => {
 });
 
 test("the BFF serves the page of a guest at any address, and to nobody else", async (t) => {
-  const f = await bff(t, { construir: true }), guest = await f.sesion(GUEST), team = await f.sesion(ANA);
+  const f = await bff(t, { buildPages: true }), guest = await f.signIn(GUEST), team = await f.signIn(ANA);
   for (const path of ["/", "/next/", "/next/planificador/", "/tu-proyecto/", "/noticias/", "/guias/", "/_shell/sin-acceso/nada/"]) {
-    let response = await f.pedir(path, guest);
+    let response = await f.request(path, guest);
     // An address of before goes first to its page of the frame, as for anybody.
-    if (response.status === 302) response = await f.pedir(response.headers.get("location"), guest);
+    if (response.status === 302) response = await f.request(response.headers.get("location"), guest);
     const html = await response.text();
     assert.equal(response.status, 200, path);
     assert.match(html, /<div class="ok-guest" data-ok-guest /, path);
     assert.doesNotMatch(html, /data-ok-menu|data-ok-search|href="\/(?!_frame|brand|manifest)/, path + ": no rail, no search and no address of the team");
   }
   // Its file is no address of its own, for a guest or for the team, and the address clients had leads the team to Inicio.
-  for (const who of [guest, team]) assert.equal((await f.pedir("/next/invitado/", who)).status, 404);
-  const moved = await f.pedir("/tu-proyecto/", team);
+  for (const who of [guest, team]) assert.equal((await f.request("/next/invitado/", who)).status, 404);
+  const moved = await f.request("/tu-proyecto/", team);
   assert.deepEqual([moved.status, moved.headers.get("location")], [302, "/next/"]);
   // Without a session, the entry.
-  assert.doesNotMatch(await (await f.pedir("/next/")).text(), /data-ok-guest/);
+  assert.doesNotMatch(await (await f.request("/next/")).text(), /data-ok-guest/);
 });
 
 test("in a browser: projects as text, the Plane guide, no reads of the team, and the way out", { skip: !browserModule && "needs the pinned browser" }, async (t) => {
@@ -72,7 +72,7 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
   t.after(() => browser.close());
   const dist = await tempDir(t, "frame-guest-");
   await build(dist);
-  const f = await bff(t, { dist }), cookie = await f.sesion(GUEST);
+  const f = await bff(t, { dist }), cookie = await f.signIn(GUEST);
   for (const width of [1280, 360]) {
     const context = await browser.newContext({ viewport: { width, height: 860 }, locale: "es-ES" }), page = await context.newPage(), asked = [], errors = [];
     let answer = session({ projects: [{ id: P1, name: 'Uno <img src=x onerror="alert(1)">' }, { id: P2, name: "Dos" }] });
@@ -82,7 +82,7 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
       const url = new URL(route.request().url());
       if (url.pathname === "/auth/session") return route.fulfill(answer ? { json: answer } : { status: 401, json: { error: { code: "authentication_required" } } });
       if (url.pathname === "/auth/logout") return route.fulfill({ json: {} });
-      const response = await f.pedir(url.pathname + url.search, cookie);
+      const response = await f.request(url.pathname + url.search, cookie);
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
     await page.goto(f.base + "/next/noticias/");

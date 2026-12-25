@@ -6,7 +6,7 @@ import { cp, readdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import test from "node:test";
-import { bff } from "../test-support/herramientas.mjs";
+import { bff } from "../test-support/tools.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const CSRF = "synthetic-csrf", BINDING = "33333333-3333-4333-8333-333333333333";
@@ -122,7 +122,7 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
 function pending() { let release; const promise = new Promise((resolve) => { release = resolve; }); return { wait: () => promise, answer: (status, body) => release([status, body]) }; }
 
 test("Mi perfil in the frame: access to the WhatsApp agent, running the built script", async (t) => {
-  const f = await bff(t, { construir: true });
+  const f = await bff(t, { buildPages: true });
   // The fake page has the hooks of the real one.
   const built = await readFile(join(f.dist, "next/perfil/index.html"), "utf8");
   for (const hook of ["data-ok-whatsapp hidden", "data-ok-logout", 'data-ok-current="perfil"', 'src="/_frame/v1/profile.js']) assert.ok(built.includes(hook), `the built page no longer brings ${hook}`);
