@@ -22,7 +22,7 @@ CENDRA = {"key": "cendra", "name": "Cendra"}
 def line(status, brand=None):
     if status != "recognized":
         return {"status": status, "key": None, "brand": None, "activity": None}
-    return {"status": "recognized", "key": f"{brand['key']}:vn", "brand": brand, "activity": {"key": "vn", "name": "VN"}}
+    return {"status": "recognized", "key": f"{brand['key']}:cursos", "brand": brand, "activity": {"key": "cursos", "name": "Cursos"}}
 
 
 def ad(n, business_line, campaign_brand):
