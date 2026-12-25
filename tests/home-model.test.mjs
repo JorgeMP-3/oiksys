@@ -21,6 +21,14 @@ test("a piece is decided only by whoever approves, and never its own", () => {
   const [one, own] = pieceRows(value, { link, approves: true });
   assert.deepEqual(one.actions, ["review", "approve", "changes", "later", "openPlane"]);
   assert.deepEqual([own.blocked, own.actions.includes("approve")], ["author", false]);
+  const [none] = pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ ...value.to_review[0], can: [] }] }, { link, approves: true });
+  assert.deepEqual(none.actions, ["later", "openPlane"], "the server says that nothing may be done with it now");
+});
+
+test("a conversation and a to-do have only the buttons the server gives", () => {
+  const talk = (own) => receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [{ id: "r1", title: "Hola", ...own }] })[0].actions, todo = (own) => todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Lijar", ...own }] })[0].actions;
+  assert.deepEqual([talk({}), talk({ can: ["classify"] }), talk({ client_name: "Uno" }), talk({ client_name: "Uno", can: ["seen"] })], [["later"], ["classify", "later"], ["later"], ["seen", "later"]]);
+  assert.deepEqual([todo({ can: ["done", "assign"] }), todo({ revision: 1, can: ["done", "assign"] })], [["later"], ["done", "later", "assign"]]);
 });
 
 test("a list that is not the one of the contract is a failure, never an empty list", () => {

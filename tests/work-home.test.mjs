@@ -105,6 +105,41 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(row("tasks:t1"));
     });
 
+    open("the second of two quick presses does not reach the row that comes up", "agency", "/next/", async ({ page, writes }) => {
+      const box = await page.locator(row("tasks:t1")).getByRole("button", { name: "Hecho" }).boundingBox(), at = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.click(...at);
+      await page.waitForSelector(row("tasks:t1"), { state: "detached" });
+      await page.mouse.click(...at);
+      await page.waitForTimeout(600);
+      assert.deepEqual(writes, ["/api/work/v1/tasks/t1/done"]);
+      await page.locator(row("tasks:t2")).getByRole("button", { name: "Hecho" }).click();
+      await page.waitForSelector(row("tasks:t2"), { state: "detached" });
+    });
+
+    open("a link to something already resolved opens the list as always, with one line that says it", "agency", "/next/?abre=tasks:t99", async ({ page }) => {
+      const line = page.getByText("Esto ya no está pendiente.");
+      await line.waitFor();
+      assert.equal(await page.locator(".ok-panel").count(), 0);
+      assert.ok(await page.locator(row("tasks:t1")).isVisible());
+      assert.ok(await page.getByRole("link", { name: /Te toca/ }).isVisible());
+      assert.doesNotMatch(page.url(), /abre=/);
+      await page.locator(".ok-note-close").click();
+      await line.waitFor({ state: "detached" });
+    });
+
+    open("what is given to another person leaves the list, and can be taken back", "workshop", "/next/", async ({ page }) => {
+      const first = page.locator(".ok-row").first(), key = await first.getAttribute("data-key");
+      await first.locator(".ok-row-main").click();
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Asignar a Mateo Lino" }).click();
+      await page.waitForSelector(row(key), { state: "detached" });
+      assert.match(await page.locator(".ok-done").innerText(), /Se lo has pasado a Mateo Lino/);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await page.waitForSelector(row(key));
+      await page.reload();
+      await page.waitForSelector(row(key));
+    });
+
     open("two rows at the same time do not get in each other's way", "agency", "/next/", async ({ page }) => {
       await page.evaluate((rows) => { for (const one of rows) document.querySelector(`${one} .ok-row-do > button`).click(); }, ["tasks:t1", "tasks:t2"].map(row));
       for (const key of ["tasks:t1", "tasks:t2"]) await page.waitForSelector(row(key), { state: "detached" });
@@ -120,8 +155,11 @@ for (const { name, wide, launch, context } of browsers()) {
         await page.evaluate((url) => fetch(url), `${origin}/next/?guardar=ok`);
         if (!way) return;
         await own.getByRole("button", { name: way }).click();
-        if (way === "Reintentar") await own.waitFor({ state: "detached" });
-        else { await own.getByRole("alert").waitFor({ state: "detached" }); assert.equal(writes.length, 1, "checking does not send it again"); }
+        if (way === "Reintentar") return own.waitFor({ state: "detached" });
+        await own.getByText("No se guardó.").waitFor();
+        assert.equal(writes.length, 1, "checking does not send it again");
+        await own.getByRole("button", { name: "Reintentar" }).click();
+        await own.waitFor({ state: "detached" });
       });
     }
 
@@ -176,17 +214,41 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(row("notifications:n3"));
     });
 
-    open("whoever does not see the client is taken off, and does not come back by themselves", "workshop", "/next/?nuevo=1", async ({ page }) => {
-      const who = page.getByLabel("Quién lo hace"), client = page.locator(".ok-fill").getByLabel("Cliente"), chosen = () => who.evaluate((node) => node.selectedOptions[0].textContent);
+    open("whoever does not see the client stays chosen, it is said, and it is not saved for nobody", "workshop", "/next/?nuevo=1", async ({ page, writes }) => {
+      const who = page.getByLabel("Quién lo hace"), client = page.locator(".ok-fill").getByLabel("Cliente"), chosen = () => who.evaluate((node) => node.selectedOptions[0].textContent), save = page.getByRole("button", { name: "Guardar pendiente" });
       await who.locator("option", { hasText: "Mateo" }).waitFor({ state: "attached" });
-      await client.selectOption({ label: "Café de la Plazuela" });
+      await page.getByLabel("Qué hay que hacer").fill("Medir la balda");
       await who.selectOption({ label: "Mateo Lino" });
       await client.selectOption({ label: "Librería Papel de Río" });
-      assert.equal(await who.locator("option", { hasText: "Mateo" }).count(), 0);
-      assert.equal(await chosen(), "Nadie");
+      assert.match(await page.getByRole("alert").innerText(), /Mateo Lino no puede ver este cliente/);
+      assert.equal(await chosen(), "Mateo Lino");
+      await save.click();
+      assert.deepEqual([writes, await chosen()], [[], "Mateo Lino"]);
       await client.selectOption({ label: "Café de la Plazuela" });
-      assert.equal(await chosen(), "Nadie");
-      assert.equal(await who.locator("option", { hasText: "Mateo" }).count(), 1);
+      assert.equal(await page.getByRole("alert").count(), 0);
+      await save.click();
+      await page.getByText("Se lo has pasado a Mateo Lino").waitFor();
+    });
+
+    open("until it is known who there is, a new to-do is for whoever writes it", "workshop", "/next/", async ({ page }) => {
+      await page.route("**/api/work/v1/people", (route) => route.fulfill({ status: 503, json: {} }));
+      await page.goto(page.url() + "?nuevo=1");
+      const client = page.locator(".ok-fill").getByLabel("Cliente");
+      await client.locator("option", { hasText: "Café" }).waitFor({ state: "attached" });
+      await client.selectOption({ label: "Café de la Plazuela" });
+      assert.equal(await page.getByLabel("Quién lo hace").evaluate((node) => node.selectedOptions[0].textContent), "Lucía Roble");
+    });
+
+    open("pressing again after a lost answer leaves one to-do", "workshop", "/next/?nuevo=1", async ({ page, api }) => {
+      // The server saves it, and the answer never arrives.
+      await page.route("**/api/work/v1/todos", async (route) => { if (route.request().method() !== "POST") return route.fallback(); await route.fetch(); await route.abort(); }, { times: 1 });
+      await page.getByLabel("Qué hay que hacer").fill("Medir la balda");
+      await page.getByRole("button", { name: "Guardar pendiente" }).click();
+      await page.getByText("No se sabe si se ha guardado.").waitFor();
+      await page.getByRole("button", { name: "Guardar pendiente" }).click();
+      await page.waitForSelector(".ok-panel", { state: "detached" });
+      const { body } = await api("/api/work/v1/todos");
+      assert.equal(body.items.filter((one) => one.title === "Medir la balda").length, 1);
     });
 
     open("in the workshop, a new to-do, and the word Plane nowhere", "workshop", "/next/", async ({ page, focused }) => {

@@ -78,6 +78,91 @@ test("a new name goes with the version that was seen; if somebody was first, it 
   assert.equal(clients.state().done.undo.name, "Otro");
 });
 
+test("the name that is written over is the one of now, even if the page was showing another", async () => {
+  const registry = [{ id: ID(1), name: "Uno de Otro", state: "active", version: 4 }];
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), registry });
+  await clients.start();
+  await clients.ask("rename");
+  const { form } = clients.state();
+  assert.deepEqual([form.name, form.problem.kind, form.version, clients.client().name], ["Uno de Otro", "renamed", 4, "Uno de Otro"]);
+  await clients.save();
+  assert.deepEqual([clients.state().form.problem.kind, sent.length], ["same", 0]);
+});
+
+test("a name that is already there is said before there are two, and after a lost answer it is the one just created", async () => {
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }, { id: ID(5), name: "Cinco", state: "archived", version: 2 }];
+  const { clients, sent, list } = setup({ registry, answers: [{ status: 201, body: { id: ID(6), name: "uno", version: 1 } }] });
+  await clients.start();
+  await clients.ask("create");
+  clients.type("uno ");
+  await clients.save();
+  assert.deepEqual([clients.state().form.problem.kind, clients.state().form.problem.archived, sent.length], ["repeated", false, 0]);
+  await clients.save();
+  assert.equal(sent.length, 1, "whoever presses again wants another one");
+  await clients.ask("create");
+  clients.type("Cinco");
+  await clients.save();
+  assert.equal(clients.state().form.problem.archived, true);
+  clients.type("Seis");
+  await clients.save();
+  assert.equal(clients.state().form.problem.kind, "unknown");
+  registry.push({ id: ID(7), name: "Seis", state: "active", version: 1 });
+  list([{ id: ID(7), name: "Seis", plane: null }]);
+  await clients.save();
+  assert.deepEqual([sent.length, clients.state().form, clients.client().name], [2, null, "Seis"], "it is not sent again");
+});
+
+test("what was archived is seen when it is asked for, and comes back", async () => {
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }, { id: ID(5), name: "Cinco", state: "archived", version: 2 }];
+  const { clients, sent } = setup({ registry, answers: [{ status: 200, body: { id: ID(5), name: "Cinco", state: "active", version: 3 } }] });
+  await clients.start();
+  assert.equal(clients.state().archived, null);
+  await clients.archived(true);
+  assert.deepEqual(clients.state().archived.rows.map((one) => one.name), ["Cinco"]);
+  registry[1] = { ...registry[1], state: "active" };
+  await clients.recover(clients.state().archived.rows[0]);
+  assert.deepEqual([sent[0][2], clients.state().archived.rows, clients.state().done.action, clients.state().chosen.id], [{ version: 2, state: "active" }, [], "recover", ID(5)]);
+});
+
+test("from an address that is of no client, the way back is the list", async () => {
+  const { clients, query } = setup({ search: "?cliente=nadie" });
+  await clients.start();
+  assert.equal(clients.state().chosen.kind, "unknown");
+  clients.open(null);
+  assert.deepEqual([clients.state().chosen.kind, query()], ["list", ""]);
+});
+
+test("whoever loses a client while it is open is left with nothing of it", async () => {
+  const { clients, list } = setup({ search: "?cliente=" + ID(1), answers: [{ status: 403, body: {} }] });
+  await clients.start();
+  list([{ id: ID(2), name: "Dos", plane: null }]);
+  assert.equal((await clients.add("Medir", "me")).kind, "denied");
+  assert.deepEqual([clients.client(), clients.state().list.clients.map((one) => one.name)], [null, ["Dos"]]);
+});
+
+test("when the version cannot be read, it says so and can be read again; nothing is sent without it", async () => {
+  let down = true;
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], reads = { then: (yes, no) => (down ? no(new Error()) : yes(registry)) };
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), registry: reads });
+  await clients.start();
+  await clients.ask("rename");
+  clients.type("Primero");
+  assert.equal(clients.state().form.version, null);
+  down = false;
+  await clients.again();
+  assert.deepEqual([clients.state().form.name, clients.state().form.version, sent.length], ["Primero", 3, 0]);
+});
+
+test("taking something back twice asks for it once", async () => {
+  const ok = (version) => ({ status: 200, body: { id: ID(1), name: "Primero", version } }), { clients, sent } = setup({ search: "?cliente=" + ID(1), answers: [ok(4), ok(5), ok(6)] });
+  await clients.start();
+  await clients.ask("rename");
+  clients.type("Primero");
+  await clients.save();
+  await Promise.all([clients.undo(), clients.undo()]);
+  assert.equal(sent.length, 2);
+});
+
 test("without an answer it is not known whether it was saved, and it is not sent again by itself", async () => {
   const { clients, sent } = setup();
   await clients.start();

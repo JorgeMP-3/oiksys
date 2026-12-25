@@ -67,7 +67,7 @@ export function pieceRows(value, { link, approves = false }) {
   const items = Array.isArray(value.to_review) ? value.to_review : value.to_review?.items;
   if (!Array.isArray(items)) invalid("studio");
   return (approves ? items : []).filter((item) => text(item?.work_item?.name)).map((item) => {
-    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked;
+    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && (!Array.isArray(item.can) || can.has("approve"));
     const id = text(item.approval?.execution_id) || nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, text(item.format)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
       author: text(item.author?.display_name), since: item.since ?? null, preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id ? blocked || null : null, href: link(item.work_item.href), out: true,
@@ -79,10 +79,10 @@ export function pieceRows(value, { link, approves = false }) {
 export function receptionRows(value) {
   if (value?.schema_version !== "oiksys.reception.summary.v1" || !Array.isArray(value.items)) invalid("reception");
   return Object.assign(value.items.filter((item) => text(item?.id)).map((item) => {
-    const channel = t.channels[item.channel] ?? t.sources.reception, client = text(item.client_name) && !item.unassigned ? { id: null, name: text(item.client_name) } : null;
+    const channel = t.channels[item.channel] ?? t.sources.reception, can = canOf(item), client = text(item.client_name) && !item.unassigned ? { id: null, name: text(item.client_name) } : null;
     const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: text(item.sender_display), href: null };
-    return client ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: ["seen", "later"] })
-      : row("reception", item.id, "decision", { ...own, context: [t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: ["classify", "later"] });
+    return client ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: [...(can.has("seen") ? ["seen"] : []), "later"] })
+      : row("reception", item.id, "decision", { ...own, context: [t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: [...(can.has("classify") ? ["classify"] : []), "later"] });
   }), { next: text(value.next_cursor) || null });
 }
 
@@ -133,7 +133,7 @@ export function agentRows(notices) {
 export function todoRows(value) {
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("todos");
   return value.items.filter((item) => text(item?.id) && text(item.title) && !item.done).map((item) => {
-    const client = clientOf(item.client), can = canOf(item);
+    const client = clientOf(item.client), can = item.revision == null ? new Set() : canOf(item);
     return row("todos", item.id, "work", { title: text(item.title), client, context: client?.name ?? "", due: day(item.due), body: text(item.note), people: peopleOf(item.assignee ? [item.assignee] : []), revision: item.revision ?? null, actions: [...(can.has("done") ? ["done"] : []), "later", ...(can.has("assign") ? ["assign"] : [])] });
   });
 }

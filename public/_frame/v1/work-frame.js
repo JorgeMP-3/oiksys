@@ -13,22 +13,24 @@ export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent 
 
 let over;
 /**
- * A 401: when the session has ended, nothing this page had read stays on screen, and the server answers the same address
- * with the sign in, which comes back here. A module can say 401 of its own with the session open: then only it fails.
+ * Whether the page is still of whoever is signed in. When the session has ended, or it is another person's now, nothing
+ * this page had read stays on screen, and the server answers the same address with the sign in or with their own page.
+ * A module can say 401 of its own with the session open: then only it fails.
  * @returns {Promise<boolean>}
  */
-export const ended = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store" }).then(({ status }) => {
-  if (status !== 401) return (over = null, false);
+export const ended = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store" }).then(async (response) => {
+  if (response.status !== 401 && !another(response.ok ? await response.json() : null)) return (over = null, false);
   document.body.replaceChildren();
   location.reload();
   return true;
-}, () => (over = null, false)));
+}).catch(() => (over = null, false)));
+const another = (session) => Boolean(data.person?.id && session?.user?.id && session.user.id !== data.person.id);
 const closed = new Promise(() => {});
 export const read = (...asked) => get(...asked).catch(async (error) => { if (error.status === 401 && await ended()) return closed; throw error; });
 
 // The session, asked once and only when something needs it: a write needs its token.
 let asked;
-export const session = () => (asked ??= read("/auth/session").catch((error) => { asked = null; throw error; }));
+export const session = () => (asked ??= read("/auth/session").then(async (own) => (another(own) && await ended() ? closed : own)).catch((error) => { asked = null; throw error; }));
 export const csrf = async () => (await session()).csrf_token;
 const write = sender(csrf);
 export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
@@ -57,10 +59,11 @@ function person() {
   const menus = $$("[data-ok-who]");
   // The one of Mi perfil comes off from the server: here it already works.
   for (const button of $$("[data-ok-logout]")) button.disabled = false;
-  const mark = () => { for (const button of $$("[data-ok-mode-set]")) button.setAttribute("aria-pressed", String(button.dataset.okModeSet === document.documentElement.dataset.okMode)); };
+  const look = document.documentElement.dataset, LOOK = "[data-ok-mode-set], [data-ok-theme-set]", chosen = ({ dataset: { okModeSet: mode, okThemeSet: theme } }) => (theme ? { theme } : { mode });
+  const mark = () => { for (const button of $$(LOOK)) { const { theme, mode } = chosen(button); button.setAttribute("aria-pressed", String(theme ? theme === look.okTheme : mode === look.okMode)); } };
   document.addEventListener("click", (event) => {
-    const mode = event.target.closest("[data-ok-mode-set]"), out = event.target.closest("[data-ok-logout]");
-    if (mode) globalThis.oiksysTheme?.set({ mode: mode.dataset.okModeSet });
+    const set = event.target.closest(LOOK), out = event.target.closest("[data-ok-logout]");
+    if (set) globalThis.oiksysTheme?.set(chosen(set));
     if (out) leave(out);
     for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
@@ -90,12 +93,17 @@ function search() {
 
 /**
  * Nothing of one person is left for the next. A page the browser keeps to go back to is kept empty, and asked again
- * when somebody comes back to it; so is the one of somebody who has signed out in another tab.
+ * when somebody comes back to it; so is the one of somebody who has signed out in another tab, and the one that is still
+ * open when another person has signed in: their page tells the others, and each one asks again when it is looked at.
  */
 export function guard() {
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; });
   addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } });
   addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } });
+  const others = "BroadcastChannel" in globalThis && data.person?.id ? new BroadcastChannel("ok:person") : null;
+  others?.addEventListener("message", (event) => { if (event.data !== data.person.id) ended(); });
+  others?.postMessage(data.person.id);
+  for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => { if (!document.hidden) ended(); });
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
