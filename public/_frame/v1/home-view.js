@@ -29,10 +29,12 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
-  // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again.
-  const readLists = () => Promise.all([
-    ui.people || !data.sources?.some((id) => ["tasks", "todos"].includes(id)) ? null : read("/api/work/v1/people").then((body) => set({ people: (body.people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })) }), () => {}),
-    ui.clients ? null : read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), () => {}),
+  // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again; with
+  // `all`, both are, and what this person may not see any more leaves.
+  const none = (name) => (error) => { if ([403, 404].includes(error?.status)) set({ [name]: [] }); };
+  const readLists = (all = false) => Promise.all([
+    (ui.people && !all) || !data.sources?.some((id) => ["tasks", "todos"].includes(id)) ? null : read("/api/work/v1/people").then((body) => set({ people: (body.people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })) }), none("people")),
+    ui.clients && !all ? null : read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), none("clients")),
   ]).then(() => set({ tried: true }));
 
   // ── The list ──────────────────────────────────────────────────────────────
@@ -113,7 +115,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   // The button is with the others of the panel; what it still needs, here, and it says so when it is pressed without it.
   const classifyAs = (row) => { if (ui.client) return home.act("classify", row.key, { client: ui.client, name: ui.clients?.find((one) => one.id === ui.client)?.name }); if (ui.clients) set({ problem: t.pickClient }); place.querySelector(".ok-pick input")?.focus(); };
   const classify = () => html`<div class="ok-fill">
-      <fieldset aria-describedby=${ui.problem ? "ok-pick-problem" : nothing}><legend>${t.classify}</legend>${ui.problem ? problemLine(ui.problem, nothing, "ok-pick-problem") : nothing}${!ui.clients && ui.tried ? problemLine(t.noClients, html`<button type="button" @click=${readLists}>${T.retry}</button>`) : nothing}${ui.clients?.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id, problem: "" })}><span>${one.name}</span></label>`)}</fieldset>
+      <fieldset aria-describedby=${ui.problem ? "ok-pick-problem" : nothing}><legend>${t.classify}</legend>${ui.problem ? problemLine(ui.problem, nothing, "ok-pick-problem") : nothing}${!ui.clients && ui.tried ? problemLine(t.noClients, html`<button type="button" @click=${() => readLists()}>${T.retry}</button>`) : nothing}${ui.clients?.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id, problem: "" })}><span>${one.name}</span></label>`)}</fieldset>
       <p class="ok-fill-note">${t.pickUnknown}</p>
     </div>`;
 
@@ -233,4 +235,5 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   for (const change of ["online", "offline"]) addEventListener(change, draw);
   onNarrow(draw);
   draw();
+  return { again: () => seen.together && readLists(true) };
 }

@@ -141,6 +141,29 @@ test("what cannot be read again after a no is not on screen, and what was writte
   assert.deepEqual([home.find("pieces:e1"), home.find("pieces:e2").id, home.state().open, home.state().gone], [null, "e2", null, { who: "", text: "Falta el logotipo", unsure: true }]);
 });
 
+test("whoever comes back to the tab sees what they may see now, and what they have just done is not undone", async () => {
+  let list = items("Uno", "Dos"), wait = null;
+  const { home, rows } = await setup({ search: "?abre=todos:d2", answers: [{ status: 200, body: { revision: 2 } }], sources: { todos: async () => { const now = list; await wait; return now; } } });
+  list = list.slice(0, 1);
+  await home.fresh();
+  assert.deepEqual([rows(), home.state().open, home.state().gone], [["d1"], null, { who: "" }]);
+  let done;
+  wait = new Promise((resolve) => { done = resolve; });
+  const reading = home.fresh();
+  await home.act("done", "todos:d1");
+  done();
+  await reading;
+  assert.deepEqual(rows(), [], "what was read before it was done does not bring it back");
+});
+
+test("coming back reads as many pages as were on screen", async () => {
+  const page = (id, next) => Object.assign(items("Uno").map((row) => ({ ...row, id, key: "todos:" + id })), { next });
+  const { home, rows } = await setup({ sources: { todos: async (from) => (from ? page("d2", null) : page("d1", "2")) } });
+  await home.load("todos", true);
+  await home.fresh();
+  assert.deepEqual(rows(), ["d1", "d2"]);
+});
+
 test("while nobody knows whether it was saved, pressing again looks and does not send", async () => {
   const { home, sent } = await setup({ answers: [undefined, { status: 200, body: {} }] });
   await home.act("done", "todos:d1");

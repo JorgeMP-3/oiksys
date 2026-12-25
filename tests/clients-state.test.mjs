@@ -182,6 +182,28 @@ test("a to-do that nobody knows whether it was saved is looked at before it is s
   assert.deepEqual([sent.length, clients.state().problems.size, clients.state().done.action], [2, 0, "left"]);
 });
 
+test("a client taken from somebody who does nothing leaves when they come back to the tab", async () => {
+  const { clients, list, asked } = setup({ search: "?cliente=" + ID(1) });
+  await clients.start();
+  await tick();
+  clients.draft("Medir");
+  list([{ id: ID(2), name: "Dos", plane: null }]);
+  await Promise.all([clients.fresh(), clients.fresh()]);
+  assert.deepEqual([clients.client(), clients.state().list.clients.map((one) => one.name), clients.draftOf()], [null, ["Dos"], "Medir"]);
+  list([{ id: ID(1), name: "Uno", plane: "p1" }]);
+  const seen = [], stop = clients.subscribe(() => seen.push(clients.answer("ads")?.kind));
+  await clients.fresh();
+  stop();
+  assert.ok(seen.includes("loading"), "nothing of before was kept");
+  asked.length = 0;
+  list(Object.assign(new Error(), { status: 503 }));
+  await clients.fresh();
+  assert.deepEqual([clients.client().name, asked], ["Uno", []], "that it cannot be read just now is not a no");
+  list(Object.assign(new Error(), { status: 403 }));
+  await clients.fresh();
+  assert.deepEqual(clients.state().list, { kind: "denied", clients: [] });
+});
+
 test("the draft that goes is the one of the client it was saved for", async () => {
   const waits = [], { clients } = setup({ search: "?cliente=" + ID(1), send: () => new Promise((resolve) => waits.push(resolve)) });
   await clients.start();
