@@ -554,7 +554,7 @@ ${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data
 </section>
 <section class="ok-section" aria-labelledby="ok-s-session">
 <h2 class="ok-h2" id="ok-s-session">${esc(t.session)}</h2>
-<p><button class="ok-btn" type="button" data-ok-logout>${esc(f.logout)}</button></p>
+<p><button class="ok-btn" type="button" data-ok-logout disabled>${esc(f.logout)}</button></p>
 ${sourceLink()}
 </section>` });
 }

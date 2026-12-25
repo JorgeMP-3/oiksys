@@ -164,8 +164,15 @@ async function source(page) {
 
 async function signOut(admin) {
   step = "sign out of both the portal and Authentik";
+  // Make a slow profile session deterministic. The button must only become usable once wired.
+  await admin.route(origin + "/auth/session", async route => {
+    await wait(500);
+    await route.continue();
+  }, { times: 1 });
   await admin.locator("a[data-ok-me]").click();
+  const signedOut = admin.waitForResponse(r => r.url() === origin + "/auth/logout" && r.request().method() === "POST");
   await admin.locator("[data-ok-logout]").click();
+  assert.equal((await signedOut).status(), 200);
   await admin.locator("[data-ok-login]").waitFor();
   assert.equal((await session(admin)).status, 401);
   await admin.locator("[data-ok-login]").click();
