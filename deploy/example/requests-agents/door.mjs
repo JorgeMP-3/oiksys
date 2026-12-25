@@ -19,7 +19,7 @@ const FIELDS = {
     "Look at what is already written: closed answers, guide excerpts, and the clients you can work with, with their id. Use it before asking."],
   ask: [{ client_id: text("The client it is about, as search gives it", 80), to: { type: "string", enum: ["video", "paid"], description: "The area that has to answer" },
     kind: { type: "string", enum: ["question", "assignment", "problem"] }, subject: text("One line", 160), text: text("What is needed and what for", 4000),
-    due: text("YYYY-MM-DD, only if there is a date", 10), previous_id: text("The id of the saved answer this is about, if you are asking whether it still holds", 80) }, ["client_id", "to", "kind", "subject", "text"], "Ask another area for something. It is answered later: do not wait for it."],
+    due: text("YYYY-MM-DD, only if there is a date", 10), previous_id: text("The id of the saved answer this is about, if there is one", 80) }, ["client_id", "to", "kind", "subject", "text"], "Ask another area for something. It is answered later: do not wait for it."],
   pending: [{}, [], "What is waiting for you: requests to your area, and answers to what you asked."],
   answer: [{ id, text: text("The answer", 4000), source: text("Where it comes from: the document and its section", 300) }, ["id", "text", "source"],
     "Answer a request to your area. A person of your area reviews it before anybody else sees it."],
@@ -73,13 +73,22 @@ export async function openDoor({ server, limit = 20, host = "127.0.0.1", port = 
     return { status: 200, data: { turn: { credential: own, expires_at: new Date(until).toISOString() }, quota: quota(area) } };
   }
 
+  /**
+   * What the model reads. A saved answer says what held on its day, and a model takes it as good unless the answer
+   * itself says that nobody has confirmed it since: with these two fields, Claude asked before publishing 4 times of 4,
+   * and without them 0 of 4. Their place is the server. `sample` is for the screen, and made it doubt the data.
+   */
+  const told = ({ sample: _, ...row }) => row.state === "closed" && row.answer && !row.replaced_by
+    ? { ...row, answer: { ...row.answer, last_confirmed_at: row.answer.created_at, holds_today: null } } : row;
+  const readable = data => ({ ...data, ...(data.item && { item: told(data.item) }), ...(data.items && { items: data.items.map(told) }) });
+
   async function mcp(credential, { method, params = {} }) {
     if (method === "initialize") return { result: { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "oiksys-requests", version: "1" } } };
     if (method === "ping") return { result: {} };
     if (method === "tools/list") return { result: { tools: TOOLS } };
     if (method !== "tools/call" || !ACTIONS.includes(params.name)) return { error: { code: -32601, message: "There is no such action" } };
     const { status, data } = await act(credential, { ...params.arguments, action: params.name });
-    return { result: { content: [{ type: "text", text: JSON.stringify(data) }], isError: status !== 200 } };
+    return { result: { content: [{ type: "text", text: JSON.stringify(status === 200 ? readable(data) : data) }], isError: status !== 200 } };
   }
 
   const http = createServer(async (req, res) => {
