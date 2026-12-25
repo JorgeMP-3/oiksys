@@ -1,0 +1,67 @@
+// «Tu empresa» against the example's server (deploy/example/company-data.mjs): who gets in, what a save changes for
+// everybody, what a preview may do and which logo is admitted.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { crc32, deflateSync } from "node:zlib";
+import { account } from "../test-support/work-pages.mjs";
+import { cleanPng } from "../deploy/example/company-data.mjs";
+import { startExample } from "../deploy/example/server.mjs";
+
+const API = "/api/company/v1";
+const part = (type, data = Buffer.alloc(0)) => { const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(body.length + 8); out.writeUInt32BE(data.length); body.copy(out, 4); out.writeUInt32BE(crc32(body), body.length + 4); return out; };
+function png({ width = 4, height = 2, pixels, extra = [], after = "" } = {}) {
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width); head.writeUInt32BE(height, 4); head.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), part("IHDR", head), ...extra, part("IDAT", deflateSync(pixels ?? Buffer.alloc((width * 4 + 1) * height))), part("IEND"), Buffer.from(after)]);
+}
+
+test("only the pixels of a logo stay", () => {
+  const clean = cleanPng(png({ extra: [part("tEXt", Buffer.from("note\0<script>alert(1)</script>"))], after: "<html><script>alert(1)</script>" }));
+  assert.deepEqual([clean.width, clean.height], [4, 2]);
+  assert.deepEqual(clean.png, png(), "nothing else is kept");
+  const cut = png(), wrong = Buffer.from(png());
+  wrong[20] ^= 1;
+  for (const [name, bytes] of Object.entries({ svg: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), empty: Buffer.alloc(0), cut: cut.subarray(0, 50), changed: wrong,
+    huge: png({ width: 30_000, height: 30_000, pixels: Buffer.alloc(10) }), "less than it says": png({ pixels: Buffer.alloc(3) }), "more than it says": png({ pixels: Buffer.alloc(5_000_000) }) }))
+    assert.throws(() => cleanPng(bytes), { status: 422 }, name);
+});
+
+test("what who administers saves changes for everybody, and goes back", { timeout: 120_000 }, async (t) => {
+  const demo = await startExample({ port: 0 });
+  t.after(demo.close);
+  const admin = await account(demo.address, "admin"), studio = await account(demo.address, "studio"), page = async (who, path) => (await who.request(path)).text();
+  const first = await admin.json(API), PUT = (company, revision, status = 200, more = {}) => admin.json(API, { revision, company, ...more }, status, "PUT");
+  assert.equal(first.revision, 1);
+  for (const ask of [[API], [API, {}, 403, "PUT"], [API + "/preview", {}, 403], [API + "/back", {}, 403]]) await studio.json(ask[0], ask[1], 403, ask[3]);
+  assert.equal((await fetch(demo.address + API)).status, 401);
+
+  const roles = { ...first.company.roles, studio: { label: "Recepción", menu: ["home", "plan"] } };
+  const next = { ...first.company, name: "Pérez & Hijos", noun: { singular: "obra", plural: "obras", gender: "f" }, roles, off: ["crm"], logo: { png: png({ width: 300, height: 60 }).toString("base64"), on: "light" }, colour: "#b4235a" };
+  const { id } = await admin.json(API + "/preview", { company: next });
+  const seen = await page(admin, `/next/?vista=${id}.studio`);
+  assert.match(seen, /Pérez &amp; Hijos/);
+  assert.match(seen, /Recepción/);
+  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción/, "a preview is of whoever looks");
+  const from = await fetch(demo.address + "/api/admin/client-registry", { method: "POST", headers: { referer: `${demo.address}/next/?vista=${id}.admin` } });
+  assert.equal(from.status, 503, "nothing is written from a preview");
+
+  for (const [wrong, why] of [[{ name: "<b>x</b>" }, "name"], [{ colour: "#ffee00" }, "colour"], [{ logo: { png: Buffer.from("<svg/>").toString("base64") } }, null]]) {
+    const { error } = await PUT({ ...next, ...wrong }, 1, 422);
+    if (why) assert.equal(error.part, why);
+  }
+  const saved = await PUT(next, 1, 200, { request_id: "one" });
+  assert.deepEqual([saved.revision, saved.company.name, saved.last.parts.length], [2, "Pérez & Hijos", 6]);
+  assert.equal((await PUT(next, 1, 200, { request_id: "one" })).revision, 2, "sent twice, saved once");
+  assert.equal((await PUT(next, 1, 409, { request_id: "two" })).error.code, "version_conflict");
+  const home = await page(studio, "/next/"), nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(home)[1];
+  assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Inicio", "Plan"]);
+  assert.match(home, /Pérez &amp; Hijos/);
+  assert.match(await page(admin, "/next/clientes/"), /<title>Obras · OikSys<\/title>/);
+  assert.equal((await studio.json("/auth/session")).capabilities.format_approvals, studio.session.capabilities.format_approvals, "a name and a menu are not a permission");
+  const logo = await fetch(demo.address + saved.company.logo.src);
+  assert.deepEqual([logo.headers.get("content-type"), logo.headers.get("x-content-type-options"), logo.headers.get("content-security-policy")], ["image/png", "nosniff", "default-src 'none'; sandbox"]);
+
+  const back = await admin.json(API + "/back", { revision: 2, version: 1 });
+  assert.deepEqual(back.company, first.company);
+  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción/);
+});
