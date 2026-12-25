@@ -30,6 +30,7 @@ import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
+import { answerKeys } from "./profile-data.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
@@ -235,7 +236,7 @@ const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ej
 let issuesMode = "ok";
 const issues = helpDesk("agency", Object.fromEntries(["ana", "luis", "marta"].map((key) => [key, { id: ids[key], name: directoryNames[ids[key]] }])));
 
-let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
+let newsMode = "vacio", viewsMode = "no", publishedMode = "ok", keysMode = "ok";
 // What the server was started with (startExample).
 const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
@@ -395,6 +396,12 @@ async function answer(req, res) {
   if (url.pathname.startsWith("/api/issues/")) {
     const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }).then((response) => (response.ok ? response.json() : null));
     return answerHelp(issues, req, res, url, session, issuesMode);
+  }
+  // The access keys of Mi perfil: an installation switches them on, and this one keeps them in the same store.
+  if (url.searchParams.has("claves")) keysMode = url.searchParams.get("claves");
+  if (url.pathname.startsWith("/api/bff/v1/personal-tokens")) {
+    const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }).then((response) => (response.ok ? response.json() : null));
+    if (await answerKeys(f.server.db, req, res, url, session, keysMode)) return;
   }
   const { upstream, headers } = await transport.forward(req, f.base);
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.

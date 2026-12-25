@@ -17,7 +17,8 @@ if (meant) address.replace(addressOf(location.search, { ver: meant.ver, abrir: m
 
 const help = createHelp({ read, send, address, drafts, offered, projects: about.projects });
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
-let guides = guidesFor(about, hasOf(data, about), T.problems.anyone), who = T.problems.anyone;
+const clients = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? "";
+let guides = guidesFor(about, hasOf(data, about), T.problems.anyone, clients), who = T.problems.anyone;
 
 // The page a person comes from, to say it with the problem: its name, never what was open in it.
 const from = (() => { try { const { origin, pathname } = new URL(document.referrer); return origin === location.origin && pathname !== location.pathname ? (data.catalogue ?? []).flatMap((group) => group.items).find((item) => item.href.split("?")[0] === pathname)?.label ?? null : null; } catch { return null; } })();
@@ -40,7 +41,7 @@ const view = mountHelp(place, { help, about, news, data, guides: () => guides, w
 await help.load();
 if (meant?.form && help.state().me?.createRepos.length) tell();
 // Who administers, by name: until it is known, the sentence without names.
-readAdministrators().then((names) => { const named = namedSentence("{who}", names, WORDS); if (named) { who = named; guides = guidesFor(about, hasOf(data, about), who); view.draw(); } });
+readAdministrators().then((names) => { const named = namedSentence("{who}", names, WORDS); if (named) { who = named; guides = guidesFor(about, hasOf(data, about), who, clients); view.draw(); } });
 // A problem somebody has just shared, or solved, shows without loading the page.
 const again = () => document.hidden || help.state().form || help.state().busy || help.load({ quiet: true });
 document.addEventListener("visibilitychange", again);

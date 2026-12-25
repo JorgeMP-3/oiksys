@@ -34,9 +34,10 @@ export function hasOf(data, about) {
     ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), "problems"]);
 }
 /** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open, href, video, old } */
-export function guidesFor(about, has, who) {
+export function guidesFor(about, has, who, clients = "") {
+  const say = (text) => text.replaceAll("{who}", who).replaceAll("{clients}", clients);
   const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
-    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title, about: text, steps: steps.map((step) => step.replace("{who}", who)), points: more.points === true, open: more.open ?? null }));
+    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: more.open ? [say(more.open[0]), more.open[1]] : null }));
   const names = { ...T.groups, ...about.tools };
   return [...Object.keys(T.groups), ...Object.keys(about.tools).filter((id) => id !== "nexo" && id !== "incidencias")]
     .map((id) => ({ id, name: names[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);
