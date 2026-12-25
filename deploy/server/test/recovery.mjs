@@ -7,6 +7,13 @@ import { resolve } from "node:path";
 const state = "/var/lib/oiksys";
 const revision = () => readFileSync(state + "/release/revision", "utf8").trim();
 
+function deliver(cursor = "") {
+  return execFileSync("docker", ["exec", "-i", "-e", "OIKSYS_BFF_EVENTOS_SALIDA=1",
+    "oiksys-portal-1", "node", "--input-type=module", "-", cursor], {
+    input: readFileSync(new URL("./events.mjs", import.meta.url)), encoding: "utf8",
+  });
+}
+
 export async function rehearse(check) {
   assert.equal(JSON.parse(readFileSync(state + "/settings.json")).LAB, "1");
   const scratch = mkdtempSync("/var/lib/oiksys-test-"), original = revision();
@@ -22,12 +29,15 @@ export async function rehearse(check) {
   await verify("restarted");
 
   const archive = scratch + "/backup.tar.gz";
+  const cursor = deliver();
   run(cli, "backup", archive);
   assert.equal(statSync(archive).mode & 0o077, 0);
   run(cli, "stop");
   // Move the entire installation out of the way, without reusing any data or certificates.
   renameSync(state, scratch + "/original");
   run(cli, "restore", archive);
+  deliver(cursor);
+  console.log("The restored reader received the first new event exactly once");
   await verify("restored");
 
   // A local, disposable Git repository supplies the next release and a bad one.
