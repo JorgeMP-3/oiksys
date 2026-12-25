@@ -23,7 +23,7 @@ test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un 
   const dist = await tempDir(t, "frame-semantics-");
   await build(dist);
   const pages = await pagesOf(dist);
-  assert.deepEqual(Object.values(PAGES).filter((address) => !pages.some(([at]) => at === address)), [], "todas las de pages.js están");
+  assert.deepEqual(Object.values(PAGES).filter((address) => !pages.some(([at]) => at === address)), [PAGES.noticias, PAGES.incidencias], "todas las de pages.js están, salvo las que llevan a Ayuda");
   const titles = new Map();
   for (const [address, html] of pages) {
     assert.match(html, /<html[^>]*\slang="es"/, address);
@@ -54,7 +54,7 @@ test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un 
 test("los puntos de referencia del marco: la barra lateral, su navegación y la barra de arriba, cada uno con su nombre", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
   await build(dist);
-  const html = await readFile(join(dist, "next/noticias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
+  const html = await readFile(join(dist, "next/guias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
   // A page of the portal: each navigation has a name of its own, so a list of landmarks never says the same thing twice.
   const names = [...html.matchAll(/<nav class="ok-(?:menu|bar)[^"]*" aria-label="([^"]+)">/g)].map((found) => found[1]);
   assert.deepEqual([names.length, new Set(names).size], [3, 3], names.join(", "));
@@ -122,14 +122,14 @@ test("la ficha de una aplicación dice que es una ficha: su nombre solo también
 
 test("lo que pintan los scripts: tablas con nombre en una caja que es un grupo, Plan del mes sin saltar del h1 al h3 y un solo aviso cuando cae la lectura de los avisos", async () => {
   const source = async (name) => readFile(new URL(`../public/_frame/v1/${name}`, import.meta.url), "utf8");
-  const [inicio, profile, report, plan] = await Promise.all(["inicio.js", "profile.js", "report.js", "plan.js"].map(source));
+  const [inicio, profile, report, plan] = await Promise.all(["inicio.js", "profile-view.js", "report.js", "plan.js"].map(source));
   // Inicio's clients table has its own name: its heading also holds the period and two links.
   // The box is tableBox of dom.js: a group with the table's name, a keyboard stop while it can scroll.
   assert.match(inicio, /tableBox\(\{ "aria-label": t\.tableName \},\s*phoneRows\(el\("table", \{ class: "ok-table", "aria-label": t\.tableName \}/);
   assert.match(await source("dom.js"), /el\("div", \{ class: "ok-table-wrap", role: "group", \.\.\.attrs \}, table\)/);
   assert.doesNotMatch(inicio, /"aria-labelledby": "ok-s-clients"/);
-  assert.match(profile, /tableBox\(\{ "aria-labelledby": "ok-permissions-caption" \}, phoneRows\(el\("table", \{ class: "ok-table", "aria-labelledby": "ok-permissions-caption" \}/);
-  assert.match(profile, /el\("caption", \{ id: "ok-permissions-caption", text: p\.tableTitle \}/);
+  // Mi perfil says what a person sees with lists, not with a table that a phone has to scroll.
+  assert.doesNotMatch(profile, /<table/);
   assert.ok(report.includes('el("div", { class: "ok-table-wrap", tabindex: "0", role: "group", "aria-label": caption },\n    el("table", { class: "ok-table is-dense" }, el("caption"'));
   for (const script of [inicio, profile, report]) assert.doesNotMatch(script, /ok-table-wrap[^)]*role: "region"/);
   // Herramientas: the page has no heading between its title and the list of tools, so a tool's name is a second
