@@ -574,6 +574,17 @@ It goes after piece 4 and before 11. It touches no file of the interface, so it 
 
 They do not coincide. Both have the frame, Inicio, Clientes and Menú. But #22 (`22b66d6`, 139 files, +7,219 −1,696) still carries what serves to try the proposal: the strip of choices, the buttons that explain why they do not work, the to-dos of the example and the pictures of pieces. And it lacks what the proposal has corrected since: the keyboard of an iPhone over what is being written, and the list of Clientes that says what waits. **Recommended:** #22 takes the content of piece 0 and keeps its number and its conversation.
 
+### To read and try the first two
+
+In the branch of the piece: `pnpm install --frozen-lockfile`, `pnpm build`, and `pnpm start` for the agency (<http://localhost:4393/>) or `pnpm start:workshop` for the company without Plane (<http://localhost:4394/>). `?rol=studio`, `?rol=paid` or `?rol=carpentry` after `/next/` changes who is looking.
+
+| | Piece 0 | Piece 1 |
+|---|---|---|
+| Read | Its three commits, in order. Each message says where to start | Its commit, from `help-model.js` |
+| In the agency | Approve a piece from Inicio. Open a client, and go back with the browser. Open Menú, and Plan or Webs from it: the same frame around the page of before | Open Ayuda, find a guide, tell a problem and see it in the list. Open `/next/noticias/`: it leads to Ayuda |
+| In the workshop | Nothing names Plane. The owner creates a client and opens it | Ayuda has its guides, and no «Contar un problema» |
+| Must not be found | A button that does nothing, a dotted one, «Más tarde», «Tu empresa» | Guías, Noticias or Incidencias in Menú |
+
 ### How the branches are made
 
 ```sh
