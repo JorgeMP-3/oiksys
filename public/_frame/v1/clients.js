@@ -6,8 +6,9 @@ import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { planeLink } from "./work-model.js";
 import { sender } from "./work-actions.js";
-import { mountClients } from "./app/clients.js";
 
+// The kit takes its time to start, more in a phone: the reads do not wait for it (the page already asks for its files).
+const drawing = import("./app/clients.js");
 startFrame();
 const may = (what) => (data.can ?? []).includes(what), blocks = data.blocks ?? [], has = (id) => blocks.some((block) => block.id === id);
 const at = (query) => location.pathname + (query === "?" ? "" : query);
@@ -26,5 +27,5 @@ clients.subscribe(show);
 show();
 top.offer(may("clients"));
 addEventListener("popstate", clients.moved);
-mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients") });
 clients.start();
+(await drawing).mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients") });

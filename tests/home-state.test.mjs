@@ -71,3 +71,17 @@ test("what decides has no screen, and what draws asks for nothing", async () => 
   for (const name of ["home-model", "home-state", "clients-model", "clients-reads", "clients-state", "work-actions"]) assert.doesNotMatch(await text(`public/_frame/v1/${name}.js`), /\bdocument\b|from "react"|innerHTML/, name);
   for (const name of (await readdir(at("interface"))).filter((one) => one.endsWith(".jsx"))) assert.doesNotMatch(await text("interface/" + name), /\bfetch\(|\/auth\/session|innerHTML = /, name);
 });
+
+test("the first list comes at once, and does not wait for a source that takes too long", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let answer;
+  const slow = new Promise((resolve) => { answer = resolve; }), home = createHome({ sources: { todos: async () => items("Uno"), pieces: () => slow }, send: async () => ({ status: 200, body: {} }), address: { search: () => "", push() {}, replace() {} } });
+  const all = home.start();
+  await new Promise(setImmediate);
+  assert.deepEqual([home.state().together, home.state().sources.todos.kind], [false, "ready"]);
+  t.mock.timers.tick(900);
+  assert.deepEqual([home.state().together, home.state().sources.pieces.kind], [true, "loading"]);
+  answer(items("Tarde"));
+  await all;
+  assert.equal(home.state().sources.pieces.rows.length, 1);
+});

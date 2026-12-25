@@ -12,7 +12,8 @@ const t = T.frame, s = F.search;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // The icon of the tab goes with the look the installation opens with, as in the rest of the pages (render-frame.mjs).
-const head = ({ title, theme, logo, script, styles = [] }, icons = logo && theme === "company" ? "/brand" : "/_frame/v1/brand") => `<!doctype html>
+// `kit`: the files a page asks for by itself once it runs, so that the browser has them before.
+const head = ({ title, theme, logo, script, styles = [], kit = [] }, icons = logo && theme === "company" ? "/brand" : "/_frame/v1/brand") => `<!doctype html>
 <html lang="es" data-ok-theme-default="${theme}">
 <head>
 <meta charset="utf-8">
@@ -30,6 +31,7 @@ const head = ({ title, theme, logo, script, styles = [] }, icons = logo && theme
 <link rel="stylesheet" href="/_frame/v1/frame.css">
 <link rel="stylesheet" href="/_frame/v1/work.css">
 ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
+${kit.map((name) => `<link rel="modulepreload" href="/_frame/v1/app/${name}.js">`).join("\n")}
 <script type="module" src="${script}"></script>
 </head>`;
 
@@ -67,9 +69,9 @@ const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
  * @param {boolean} [o.fresh]  false on a page that has not changed yet: the band says so
  * @param {string} o.main  the content, already escaped; of a page that has not changed, its whole <main>
  */
-export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true }) {
+export function workDocument({ site, lockup, current, title, script, styles, kit, main, views = [], action = null, fresh = true }) {
   const { name, theme, logo } = installation(site), home = esc(t.home(name));
-  return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
+  return `${head({ title: `${title} · OikSys`, theme, logo, script, styles, kit })}
 <body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
 <div class="ok-frame">
 <aside class="ok-side" id="ok-rail">
@@ -80,10 +82,10 @@ export function workDocument({ site, lockup, current, title, script, styles, mai
 ${person("side")}
 </aside>
 <div class="ok-page">
-<header class="ok-crown">
+<section class="ok-crown" aria-label="${esc(t.crown)}">
 <a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
 ${person("top")}
-</header>
+</section>
 <header class="ok-band">
 <a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${esc(title)}</span></a>
 ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p class="ok-band-title" aria-hidden="true">${esc(title)}</p>`}<span class="ok-band-count" data-ok-count></span>
@@ -106,10 +108,10 @@ ${main}
 
 const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"], ["later", "?ver=tarde"]];
 /** Inicio: what waits for the person. The list and the open item are drawn by interface/home.jsx in its place. */
-export const homePage = (o) => workDocument({ ...o, current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/app/kit.css"],
+export const homePage = (o) => workDocument({ ...o, current: "home", title: T.titles.home, script: "/_frame/v1/home.js", kit: ["home", "kit"], styles: ["/_frame/v1/app/kit.css"],
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), action: { id: "new-todo", label: T.todo.new }, main: `<div class="ok-app-root" data-ok-home></div>` });
 /** Clientes: the list, and beside it the open one (interface/clients.jsx). */
-export const clientsPage = (o) => workDocument({ ...o, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/app/kit.css"],
+export const clientsPage = (o) => workDocument({ ...o, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", kit: ["clients", "kit"], styles: ["/_frame/v1/app/kit.css"],
   action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });
 /** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */
 export const allPage = (o) => workDocument({ ...o, current: "all", title: T.titles.all, script: "/_frame/v1/all.js",

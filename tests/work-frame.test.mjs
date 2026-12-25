@@ -44,6 +44,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     });
 
     open("the search finds a page of the whole list and a client", "/next/", async ({ page }) => {
+      await page.waitForSelector(".ok-row");
       await page.keyboard.press("/");
       await page.keyboard.type("bandeja");
       await page.getByRole("option", { name: /Bandeja/ }).waitFor();
@@ -78,7 +79,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.goBack();
         await page.waitForLoadState();
         await page.waitForFunction(() => !document.body.hidden);
-        assert.doesNotMatch(await page.locator("body").innerText(), /Olga Ejemplo/, page.url());
+        assert.equal(await page.locator(".ok-who.is-side .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
+        assert.equal(await page.locator("[data-key='tasks:t1']").count(), 0, "a row of the one before");
       }
       await page.goto(origin + "/next/?rol=admin");
     });

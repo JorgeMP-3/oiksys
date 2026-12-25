@@ -5,6 +5,10 @@
 import { listsOf, flat, nextTo, placeOf, addressOf } from "./home-model.js";
 import { perform, needsOf, undoable, undoOf, LEAVES } from "./work-actions.js";
 
+// Each source answers when it can. What arrives in this time is shown at once, so that no row moves under a finger;
+// what takes longer joins the list when it comes, and nobody waits for it.
+const TOGETHER = 900;
+
 /**
  * @param {object} o
  * @param {Record<string, (from?: string) => Promise<object[] & { next?: string }>>} o.sources  one read per source, that gives rows; each fails alone
@@ -15,7 +19,7 @@ import { perform, needsOf, undoable, undoOf, LEAVES } from "./work-actions.js";
  */
 export function createHome({ sources, later, send, address, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
   const listeners = new Set();
-  let state = { ...placeOf(address.search()), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), laterKnown: !later,
+  let state = { ...placeOf(address.search()), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
     busy: new Set(), problems: new Map(), done: null, focus: null, drafts: {} };
   let lists = listsOf([], state.later, { now: now() });
   const set = (change) => {
@@ -42,7 +46,10 @@ export function createHome({ sources, later, send, address, drafts = { get: () =
     set({ sources: { ...state.sources, [id]: answer } });
   }
   async function start() {
-    await Promise.all([...Object.keys(sources).map((id) => load(id)), later?.().then((known) => set({ later: known, laterKnown: true }), () => set({ laterKnown: true }))]);
+    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
+    await Promise.all([...Object.keys(sources).map((id) => load(id)), later?.().then((known) => set({ later: known }), () => {})]);
+    clearTimeout(limit);
+    show();
   }
 
   function go(place, { replace = false } = {}) {

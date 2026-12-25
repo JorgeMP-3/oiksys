@@ -14,8 +14,9 @@ export const CANONICAL = {
 
 // Pages that only the new frame has: no address of today's shell leads to them, so they have no canonical one and
 // no redirect. Clientes (#948) is the list of the person's clients and the page of one; Herramientas (#1240) is the
-// gallery of the team tools the person may use; Bandeja (#1237) is what is waiting for the person.
-export const FRAME_OWN = Object.freeze(["clients", "tools", "tray"]);
+// gallery of the team tools the person may use; Bandeja (#1237) is what is waiting for the person; Todo is the list of
+// everything they may open.
+export const FRAME_OWN = Object.freeze(["clients", "tools", "tray", "all"]);
 
 // Addresses of today's shell that are nobody's canonical one and still must not show the old look once the frame is
 // the default: path → the page of pages.js they lead to. /shell/ is today's Inicio with a session (its fragments,

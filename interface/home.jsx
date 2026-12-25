@@ -79,6 +79,7 @@ function List({ home, view, open, notes, clients }) {
     const links = [...event.currentTarget.querySelectorAll(".ok-row-main")], next = links[links.indexOf(event.target.closest(".ok-row-main")) + step];
     if (next) { event.preventDefault(); next.focus(); }
   };
+  if (!state.together) return <section className="ok-list-area" aria-label={t.views[view]} aria-busy>{view === "mine" && <Notes notes={notes} />}<Loading /></section>;
   return (
     <section className="ok-list-area" aria-label={t.views[view]} aria-busy={waiting} onKeyDown={move}>
       {view === "mine" && <Notes notes={notes} />}
@@ -178,7 +179,8 @@ function Home({ home, data, load, notes }) {
   const state = useSyncExternalStore(home.subscribe, home.state), root = useRef(null), [people, setPeople] = useState([]), [clients, setClients] = useState([]);
   const lists = home.lists(), row = state.open ? home.find(state.open) : null, shown = row && { ...row, ...[...flat(lists, "mine"), ...lists.later].find((one) => one.key === row.key) };
   const loading = Object.values(state.sources).some((source) => source.kind === "loading");
-  useEffect(() => { load.people().then(setPeople, () => {}); load.clients().then(setClients, () => {}); }, [load]);
+  // Who there is to assign to and which clients there are, once the rows are in sight: only the buttons need them.
+  useEffect(() => { if (!state.together) return; load.people().then(setPeople, () => {}); load.clients().then(setClients, () => {}); }, [load, state.together]);
   // After an action the focus goes to the next row, or to the title of the page when none is left.
   useEffect(() => {
     if (!state.focus || state.open) return;
