@@ -123,14 +123,14 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
 
   // Mi perfil: the guide names its sections as the page does, and in the page's order.
   const profile = await readFile(join(root, "src/render-frame.mjs"), "utf8");
-  const order = ["ok-s-role", "ok-s-permissions", "ok-s-look", "ok-s-app-prefs", "ok-s-views", "ok-s-agent", "ok-s-view-as", "ok-s-prefs", "ok-s-second", "ok-s-session"].map((id) => profile.indexOf(`id="${id}"`));
+  const order = ["ok-s-role", "ok-s-permissions", "whoSeesWhat(matrix, {", "ok-s-look", "ok-s-app-prefs", "ok-s-views", "ok-s-agent", "ok-s-view-as", "ok-s-prefs", "ok-s-second", "ok-s-stored", "ok-s-session"].map((id) => profile.indexOf(id.startsWith("ok-") ? `id="${id}"` : `\n\${${id}`));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "el orden de los apartados de Mi perfil");
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"'));
-  const sections = [T.role.title, T.permissions.title, T.profile.look, T.profile.apps, T.views.title, T.agent.title, T.profile.viewAs.title, T.profile.prefs, T.profile.secondFactor.title, T.profile.session];
+  const sections = [T.role.title, T.permissions.title, T.whoSees.title, T.profile.look, T.profile.apps, T.views.title, T.agent.title, T.profile.viewAs.title, T.profile.prefs, T.profile.secondFactor.title, T.stored.title, T.profile.session];
   assert.deepEqual([...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), sections);
-  assert.deepEqual(sections, ["Tu rol", "Lo que puedes ver y hacer", "Aspecto", "Preferencias de las aplicaciones", "Mi vista", "Mi agente", "Ver como", "Preferencias", "Segundo factor", "Sesión"]);
+  assert.deepEqual(sections, ["Tu rol", "Lo que puedes ver y hacer", "Quién ve qué", "Aspecto", "Preferencias de las aplicaciones", "Mi vista", "Mi agente", "Ver como", "Preferencias", "Segundo factor", "Lo que {marca} guarda de tu perfil", "Sesión"]);
   // Every section of the page is in the guide: a new one there fails here.
-  assert.equal((profile.slice(profile.indexOf('id="ok-s-role"'), profile.indexOf('id="ok-s-session"')).match(/<h2 class="ok-h2" id="ok-s-/g) ?? []).length + 2, sections.length, "el primero y el último quedan fuera del corte");
+  assert.equal((profile.slice(profile.indexOf('id="ok-s-role"'), profile.indexOf('id="ok-s-session"')).match(/<h2 class="ok-h2" id="ok-s-/g) ?? []).length + 3, sections.length, "el primero y el último quedan fuera del corte, y «Quién ve qué» lo escribe whoSeesWhat");
   // Mi vista is in the page only where Views are on (OIKSYS_BFF_VIEWS; the page keeps it hidden until then), and
   // the guide's row follows the same signal of the session; what it says is what the section says.
   assert.match(profile, /id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
