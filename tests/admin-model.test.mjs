@@ -1,0 +1,93 @@
+// Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { addressOf, adoptionOf, asks, groupOf, locked, mayDo, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
+import { ACTIONS, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
+
+const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`, client = (letter) => "cl_" + letter.repeat(26), ME = id(1), ANA = id(2), NEW = id(3);
+const NORTH = client("a"), SOUTH = client("b");
+const permitsWith = (exceptions) => permitsOf({
+  schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer", "editar", "borrar"], apps: [{ id: "crm", label: "CRM", por_cliente: true }, { id: "tableros", label: "Tableros", por_cliente: true }],
+  templates: { studio: { crm: { leer: [NORTH] } } }, exceptions: { [ANA]: exceptions },
+});
+const permits = permitsWith({ crm: { leer: [NORTH, SOUTH] }, tableros: { editar: [SOUTH] } });
+const ana = { kind: "person", id: ANA, name: "Ana", role: "studio", status: "in", departures: [] };
+
+test("what somebody sees says why: theirs, by their role, or taken away", () => {
+  const why = reasons(permits, ana);
+  assert.deepEqual(why.given.map((line) => [line.thing.id, line.action, line.value]), [["crm", "leer", [NORTH, SOUTH]], ["tableros", "editar", [SOUTH]]]);
+  assert.deepEqual(why.role, []);
+  assert.deepEqual(seen(why), ["CRM", "Tableros"]);
+  const taken = reasons(permitsWith({ crm: { leer: [] } }), ana);
+  assert.deepEqual(taken.taken.map((line) => line.thing.id), ["crm"]);
+  assert.deepEqual(taken.given, []);
+  // Nothing written: they have what their role has. Something that cannot be understood gives nothing.
+  assert.deepEqual(reasons(permitsWith({}), ana).role.map((line) => line.value), [[NORTH]]);
+  assert.deepEqual(reasons(permitsWith({ crm: { leer: "everything" } }), ana).given, []);
+});
+
+test("giving a permission adds what is ticked and nothing else", () => {
+  const form = { target: ana, thing: "tableros", actions: ["editar"], scope: "some", clients: [NORTH], give: true };
+  assert.deepEqual(permitValues(permits, form).map(({ action, value }) => [action, [...value].sort()]), [["editar", [NORTH, SOUTH]]]);
+  const [, sent, method] = ACTIONS.permit.ask(form, { permits });
+  assert.equal(method, "PUT");
+  assert.deepEqual(sent, { version: 4, changes: [{ kind: "persona", user_id: ANA, app: "tableros", action: "editar", clients: [NORTH, SOUTH] }] });
+});
+
+test("the same as the role is kept as «like the role», and every change knows its way back", () => {
+  const crm = thingOf(permits, "crm");
+  assert.equal(permitChange(permits, ana, crm, "leer", [NORTH]).clients, null);
+  assert.deepEqual(permitBack(permits, ana, crm, "leer").clients, [NORTH, SOUTH]);
+  const take = { target: ana, thing: "crm", actions: ["leer"], changes: [permitChange(permits, ana, crm, "leer", null)] };
+  assert.deepEqual(ACTIONS.permit.undo(take, { permits }), ["permit", { target: ana, changes: [permitBack(permits, ana, crm, "leer")] }]);
+});
+
+test("the people: who owns, who waits for a role, who has not come in and who lost their access", () => {
+  const people = peopleOf({
+    roles: { users: [{ id: ME, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }, { id: ANA, display_name: "Ana", role: null, is_owner: false, is_guest: false }, { id: NEW, display_name: "Nora", role: "studio", is_owner: false, is_guest: false }, { id: id(4), display_name: "Iván", role: "studio", is_owner: false, is_guest: false }] },
+    accounts: { identities: [{ id: ME, status: "active", issuer: "https://login.example/", subject: "1" }, { id: id(4), status: "disabled", issuer: "https://login.example/", subject: "4" }] },
+    invites: { invitations: [{ id: id(5), user_id: NEW, state: "sent", email: "nora@ejemplo.example" }] },
+  }, { me: { id: ME }, issuer: "https://login.example/", local: false });
+  assert.deepEqual(people.map((one) => [one.name, one.status, groupOf(one, null)]), [["Ana", "plane", "asks"], ["Iván", "out", "out"], ["Nora", "invited", "invited"], ["Olga", "in", "team"]]);
+  assert.equal(asks(people[0], null), "role");
+  // Nobody takes away their own access nor that of the owner.
+  assert.equal(mayDo(people[3], { id: ME, owner: true, role: "admin" }, { accounts: true, departures: true, local: false }).off, false);
+});
+
+test("what did not answer is «not known», never «without an account»", () => {
+  const [one] = peopleOf({ roles: { users: [{ id: ANA, display_name: "Ana", role: "studio", is_owner: false, is_guest: false }] }, accounts: null }, { me: { id: ME } });
+  assert.equal(one.status, "unknown");
+  assert.equal(one.plane, undefined);
+});
+
+test("nobody changes their own permissions unless they own the portal", () => {
+  const target = { kind: "person", id: ME };
+  assert.equal(locked({ id: ME, owner: false, role: "management" }, target), true);
+  assert.equal(locked({ id: ME, owner: true, role: "admin" }, target), false);
+  assert.equal(locked(null, target), true);
+});
+
+test("the settings of a company are the ones it has", () => {
+  const config = { settings: [{ key: "administran.roles", type: "roles", value: ["admin"] }] };
+  assert.deepEqual(topicsOf({ config, tokens: false, local: true, agents: false }).map((one) => one.id), ["company", "admins"]);
+  assert.deepEqual(settingChanges(config.settings, { "administran.roles": ["admin"] }), {});
+});
+
+test("the address leads to the same place, also from the tabs of the old page", () => {
+  assert.deepEqual(placeOf(addressOf({ view: "roles", open: "studio" })), { view: "roles", open: "studio" });
+  assert.equal(placeOfTab("#permisos").view, "people");
+  assert.equal(placeOfTab("#registro").view, "record");
+});
+
+test("a plan of adoption that is not right does nothing", () => {
+  assert.equal(adoptionOf("{"), null);
+  const link = { issuer: "https://login.example/", subject: "a", plane_user_id: ANA };
+  assert.equal(adoptionOf(JSON.stringify({ schema: "oiksys-team.adopcion.v1", ejecucion: "e1", enlaces: [link, link] })), null);
+  assert.equal(adoptionOf(JSON.stringify({ schema: "oiksys-team.adopcion.v1", ejecucion: "e1", enlaces: [link] })).length, 1);
+});
+
+test("the reason of a refusal is read in both shapes of error", () => {
+  assert.equal(whyNot(403, { error: "own_permissions" }).kind, "own");
+  assert.equal(whyNot(403, { error: { code: "mfa_required" } }).kind, "secondFactor");
+  assert.deepEqual(whyNot(400, { error: { code: "invalid_invitation", field: "correo" } }), { kind: "invalid", field: "email" });
+});
