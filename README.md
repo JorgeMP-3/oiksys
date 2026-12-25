@@ -56,7 +56,9 @@ pnpm start
 
 When it says `OikSys is ready`, open <http://localhost:4393/>. You are already signed in as Olga Ejemplo, who owns the invented company. To stop it, press `Ctrl+C`. What you changed is gone: every start is a new one. [The example company](deploy/example/README.md) explains how to see it as another person, with a source that fails, or with a company of your own.
 
-To use another port: `PORT=5000 pnpm start`.
+To use another port, run `PORT=5000 pnpm start`.
+
+For [Taller Veta](deploy/workshop/README.md), the workshop without Plane, run `pnpm start:workshop` and open <http://localhost:4394/>. This command builds its own temporary copy. See [setting up a company without Plane](docs/without-plane.md) for a persistent installation.
 
 **If it runs on another computer**, it only answers on that one. Bring its port to yours over SSH, leave that terminal open and use the same address:
 
@@ -96,7 +98,7 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 
 | Part | What it tests |
 |---|---|
-| `start` | The portal and the example tool are built, the example company starts and, in a real browser, its owner sees the home page and the tool with its clients |
+| `start` | Both companies start. A browser checks the agency and its tool, then the workshop on a computer and phone as its owner, employee and guest |
 | `portal` | The server and the pages, many of them in a real browser |
 | `connector` | The connector, without network, and the views it shows inside a chat |
 | `kit` | The commands of the kit, and whole tools created, checked and built with it |
@@ -106,8 +108,8 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 
 | Skipped tests | What they need |
 |---|---|
-| `owned … harness`, `fixture` or `catalog required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
-| `monorepo`, `overlay` or `Native Grapheus routes`, in the connector | The source code of that Plane |
+| `owned … harness`, `fixture` or `real MinIO required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
+| `overlay`, in the connector | The source code of that Plane |
 | `needs Node and web/`, in the connector | Nothing: the same checks run in another place of the same part |
 | `Grapheus congelado` | Nothing: that block of the portal is retired |
 | `previous BFF source fixture` | A copy of an older version of the server |
@@ -122,7 +124,8 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 | `public/` | What the browser loads. `_frame/v1` is the interface; `_shell/v1` is the older one, still used by tools and modules |
 | `content/` | The texts and catalogues of the product, in Spanish |
 | `modulos/` | What the portal needs of two modules: Equipo (the Administración page) and Eventos (notices between pieces) |
-| `deploy/example/` | The invented company: name, logo, colours, news and data |
+| `deploy/example/` | The invented agency with Plane |
+| `deploy/workshop/` | The invented carpentry workshop with its own roles, clients and cutting calculator |
 | `mcp/` | The connector for agents |
 | `devkit/` | The kit to build tools |
 | `ejemplo/` | A tool made with the kit, kept as a person would keep theirs |

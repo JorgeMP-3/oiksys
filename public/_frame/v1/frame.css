@@ -373,6 +373,7 @@
 .ok .ok-item { display: grid; grid-template-columns: 0.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; padding: 0.8125rem 0; border-bottom: 1px solid var(--ok-line); }
 /* The marker sits on the first line of the title, also when the title wraps. */
 .ok .ok-item::before { content: ""; align-self: start; width: 0.5rem; height: 0.5rem; margin-top: 0.4375rem; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ok-line-strong); }
+.ok [data-local-clients] .ok-item::before { align-self: center; margin-top: 0; }
 .ok .ok-item.is-now::before { background: var(--ok-accent); box-shadow: inset 0 0 0 1.5px var(--ok-on-accent-soft); }
 .ok .ok-list > .ok-item:last-child { border-bottom: 0; }
 /* What is late: the marker and the group's name take the tone; the words say it («Con retraso»). */
@@ -664,7 +665,7 @@
   .ok .ok-dg-tall { display: block; }
   .ok .ok-app { grid-template-columns: minmax(0, 1fr); }
   .ok .ok-main { padding: 0 var(--ok-sp-2) var(--ok-sp-2); }
-  .ok .ok-btn.ok-menu-btn { display: inline-flex; }
+  .ok .ok-btn.ok-menu-btn:not([hidden]) { display: inline-flex; }
   /* The bar stays at the top while the page scrolls, so the menu is always at hand: opaque, above the content and
      under the drawer and its scrim (40 and 39). */
   .ok .ok-top { position: sticky; top: 0; z-index: 30; flex-wrap: wrap; gap: var(--ok-sp-2); padding-block: var(--ok-sp-2); background: var(--ok-bg); }

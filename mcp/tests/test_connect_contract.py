@@ -15,7 +15,7 @@ H = lambda: {'Origin': tokens.issuer()}
 def post(client, value):
     return client.post('/oauth/connect/receive', json={'assertion': value}, headers=H()).status_code
 
-def test_tiempos_kid_typ(client, connect_fixture):
+def test_times_key_id_and_type(client, connect_fixture):
     request, sign = connect_fixture
     client.cookies.set('__Host-mcp-connect', request, path='/')
     now = int(time.time())
@@ -30,7 +30,7 @@ def test_tiempos_kid_typ(client, connect_fixture):
     assert post(client, jwt.encode(claims, other, algorithm='RS256', headers={'typ': 'oiksys.mcp-connect.v1+jwt', 'kid': 'sintetica'})) == 400
     assert post(client, jwt.encode(claims, other, algorithm='RS256', headers={'typ': 'oiksys.mcp-connect.v1+jwt', 'kid': 'otra'})) == 400
 
-def test_typ_identity_rechazado(client, connect_fixture, monkeypatch):
+def test_identity_type_is_rejected(client, connect_fixture, monkeypatch):
     request, sign = connect_fixture
     client.cookies.set('__Host-mcp-connect', request, path='/')
     # An identity.v1 token (a different typ) with the same key does not work.
@@ -42,7 +42,7 @@ def test_typ_identity_rechazado(client, connect_fixture, monkeypatch):
     bad = base64.urlsafe_b64encode(json.dumps(h).encode()).rstrip(b'=').decode() + '.' + payload + '.' + sig
     assert post(client, bad) == 400
 
-def test_cookie_y_origin(client, connect_fixture):
+def test_cookie_and_origin(client, connect_fixture):
     request, sign = connect_fixture
     assert post(client, sign()) == 403                                             # no cookie
     client.cookies.set('__Host-mcp-connect', secrets.token_urlsafe(32), path='/')
@@ -54,14 +54,14 @@ def test_cookie_y_origin(client, connect_fixture):
     assert post(client, a) == 200
     assert post(client, sign()) == 400                                             # a second assertion, the same request
 
-def test_cerrado_404(client):
+def test_disabled_returns_404(client):
     assert not get_settings().connect_enabled
     assert client.get('/oauth/connect/receive').status_code == 404
     assert client.post('/oauth/connect/receive', json={}).status_code == 404
     assert client.post('/oauth/connect/consent', data={}).status_code == 404
     assert client.get('/oauth/connect/assets/x.js').status_code == 404
 
-def test_authorize_abierto_redirige_al_shell(client, monkeypatch, tmp_path):
+def test_enabled_authorization_redirects_to_shell(client, monkeypatch, tmp_path):
     s = get_settings()
     monkeypatch.setattr(s, 'connect_enabled', True)
     cid = _register(client)
@@ -78,7 +78,7 @@ def test_authorize_abierto_redirige_al_shell(client, monkeypatch, tmp_path):
     assert r.headers.get('cache-control', '').startswith('no-store')
 
 
-def test_primera_parte_con_interruptor_abierto_permanece_en_plane(client, nexo_enabled, monkeypatch):
+def test_enabled_first_party_stays_in_plane(client, nexo_enabled, monkeypatch):
     monkeypatch.setattr(get_settings(), 'connect_enabled', True)
     response, _ = authorize_nexo(client)
     assert response.status_code == 302
@@ -89,7 +89,7 @@ def test_primera_parte_con_interruptor_abierto_permanece_en_plane(client, nexo_e
     assert '__Host-mcp-connect=' not in response.headers.get('set-cookie', '')
 
 
-def test_repeticion_no_consulta_al_bff(client, connect_fixture, monkeypatch):
+def test_replay_skips_bff(client, connect_fixture, monkeypatch):
     request, sign = connect_fixture
     client.cookies.set('__Host-mcp-connect', request, path='/')
     calls = []

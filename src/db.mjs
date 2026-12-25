@@ -72,8 +72,12 @@ export async function migrate(db, directory = MIGRATIONS) {
   await db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.migraciones'))");
     await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
-      version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
-    await tx.query("ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS fingerprint text");
+      version integer PRIMARY KEY, name text NOT NULL, fingerprint text, applied_at timestamptz NOT NULL DEFAULT now())`);
+    // Even ADD COLUMN IF NOT EXISTS requests an exclusive lock behind readers
+    // such as pg_dump. Only the first legacy upgrade needs that lock.
+    const columns = await tx.query(`SELECT 1 FROM pg_attribute
+      WHERE attrelid = 'schema_migrations'::regclass AND attname = 'fingerprint' AND NOT attisdropped`);
+    if (!columns.length) await tx.query("ALTER TABLE schema_migrations ADD COLUMN fingerprint text");
     const rows = await tx.query("SELECT version, fingerprint FROM schema_migrations ORDER BY version");
     const current = rows.at(-1)?.version ?? 0;
     const history = new Map(rows.map(row => [row.version, row.fingerprint]));

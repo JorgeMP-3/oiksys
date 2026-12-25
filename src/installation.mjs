@@ -1,4 +1,4 @@
-// The public addresses of this installation (oiksys#612 row 39): the core does not hard-code the company that runs
+// The public addresses of this installation: the core does not hard-code the company that runs
 // it. They come from the same settings the frame reads, site.json ("installation", plus "workspaceSlug" and
 // "mcpUrl"), which the build and the BFF image both carry. Each value is checked once, at start: an address that is
 // not an exact https origin stops the BFF instead of falling back to another one, and nothing here is ever taken from
@@ -24,26 +24,31 @@ function httpsOrigin(value, name) {
 export function installationAddresses(site) {
   const settings = site?.installation ?? {};
   const origin = httpsOrigin(settings.origin, "origin"), login = httpsOrigin(settings.login, "login");
-  const plane = httpsOrigin(settings.plane, "plane");
+  // Absence is explicit in the file. Empty, null or malformed addresses are configuration errors.
+  const optional = (object, key) => Object.hasOwn(object, key) ? httpsOrigin(object[key], key) : null;
+  const plane = optional(settings, "plane");
   // Vista serves the Webs previews on its own host; the mail connector is where each person prepares their mailbox.
-  const vista = httpsOrigin(settings.vista, "vista"), correo = httpsOrigin(site?.correoUrl, "correoUrl");
+  const vista = plane ? httpsOrigin(settings.vista, "vista") : optional(settings, "vista"), correo = optional(site, "correoUrl");
   // The password manager the guides send people to.
-  const vault = httpsOrigin(site?.vaultUrl, "vaultUrl");
+  const vault = optional(site, "vaultUrl");
   // The MCP's address keeps its path (/mcp); the URL itself is checked before its origin is taken, so a blob: URL or one
   // with a user, query or fragment stops the start instead of being normalized into an origin.
-  let url = null;
-  try { url = new URL(site?.mcpUrl); } catch { /* invalid below */ }
-  if (typeof site?.mcpUrl !== "string" || !url || url.protocol !== "https:" || url.href !== site.mcpUrl
-      || url.username || url.password || url.search || url.hash) throw new Error("Invalid installation mcpUrl");
-  const mcp = httpsOrigin(url.origin, "mcpUrl");
-  const workspace = site?.workspaceSlug;
-  if (typeof workspace !== "string" || !/^[\w-]+$/.test(workspace)) throw new Error("Invalid installation workspaceSlug");
+  let mcp = null;
+  if (plane || Object.hasOwn(site, "mcpUrl")) {
+    let url = null;
+    try { url = new URL(site.mcpUrl); } catch { /* invalid below */ }
+    if (typeof site.mcpUrl !== "string" || !url || url.protocol !== "https:" || url.href !== site.mcpUrl
+        || url.username || url.password || url.search || url.hash) throw new Error("Invalid installation mcpUrl");
+    mcp = httpsOrigin(url.origin, "mcpUrl");
+  }
+  const workspace = plane ? site?.workspaceSlug : null;
+  if (plane && (typeof workspace !== "string" || !/^[\w-]+$/.test(workspace))) throw new Error("Invalid installation workspaceSlug");
   return Object.freeze({
     origin, host: new URL(origin).host,
     // The BFF's own login callback and the issuer of the identity it signs for the modules: the installation itself.
     oidcCallback: origin + "/auth/oidc/callback", identityIssuer: origin,
     login, loginIssuer: login + LOGIN_APP, planeLoginIssuer: login + LOGIN_PLANE, secondFactor: login + SECOND_FACTOR,
-    plane, workspace, mcp, vista, vistaHost: new URL(vista).host, correo, vault,
+    plane, workspace, mcp, vista, vistaHost: vista && new URL(vista).host, correo, vault,
   });
 }
 
@@ -54,6 +59,7 @@ export const INSTALLATION_DIR = process.env.OIKSYS_INSTALLATION_DIR ? resolve(pr
 export const installationFile = name => join(INSTALLATION_DIR, name);
 export const SITE = JSON.parse(readFileSync(installationFile("site.json"), "utf8"));
 export const INSTALLATION = installationAddresses(SITE);
+export const SERVICES = Object.freeze({ plane: !!INSTALLATION.plane, correo: !!INSTALLATION.correo, vault: !!INSTALLATION.vault });
 
 // The company's name in the texts of the pages: {company}, or {COMPANY} in capitals. It goes into HTML, JSON and
 // scripts as it is, so only plain names are accepted.
@@ -81,6 +87,7 @@ const TEXT_KEYS = [...SCRIPT_KEYS, "vault", "workspace"];
 export function installationText(text, addresses = INSTALLATION) {
   return text.replace(TEXT_ADDRESS, (_, key, host) => {
     if (!TEXT_KEYS.includes(key)) throw new Error("Unknown installation address in content: " + key);
+    if (addresses[key] === null) return "";
     return host ? new URL(addresses[key]).host : addresses[key];
   });
 }

@@ -10,16 +10,16 @@ import httpx
 import pytest
 
 from test_oauth import _tokens, _register, _rpc
-from test_m3_tools import native  # noqa: F401 (fixture)
+from ad_reports import report  # noqa: F401 (fixture)
 from plane_mcp import apps
 
 PROJECT = '11111111-1111-4111-8111-111111111111'
 BUILT = Path('/service/plane_mcp/widgets/piezas.html')  # Only inside the image; tests mount the repo.
-DATOS = Path(__file__).resolve().parents[1] / 'web/src/widgets/datos.js'
-VITE_WIDGETS = DATOS.parents[2] / 'vite.widgets.config.mjs'
+DATA_MODULE = Path(__file__).resolve().parents[1] / 'web/src/widgets/work-item-data.js'
+VITE_WIDGETS = DATA_MODULE.parents[2] / 'vite.widgets.config.mjs'
 # The widgets the server serves, one per linked tool; the build must make exactly these.
 SERVED = sorted({uri.removeprefix('ui://oiksys/').removesuffix('.html') for uri in apps.TOOLS.values()})
-DATOS_ANUNCIOS = DATOS.with_name('datos-anuncios.js')
+AD_MODULE = DATA_MODULE.with_name('ad-data.js')
 NODE = shutil.which('node')  # The image has no Node: there the widget's own suite (web/widget-test.mjs) covers it.
 
 
@@ -92,9 +92,9 @@ def test_the_tool_result_is_unchanged_by_the_widget(client, simulated_plane, mon
     assert row['state']['name'] == 'En diseño' and row['assignees'][0]['display_name'] == 'ana'
 
 
-@pytest.mark.skipif(not (NODE and DATOS.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
+@pytest.mark.skipif(not (NODE and DATA_MODULE.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
 def test_widget_never_paints_an_email_or_uuid_used_as_a_name(client, simulated_plane, monkeypatch):
-    """The model still gets the native names; the widget's single cleaner (datos.js `visible`) hides them."""
+    """The model still gets the native names; the widget's single cleaner (work-item-data.js `visible`) hides them."""
     hidden = str(uuid4())
     item = {'id': str(uuid4()), 'name': f'Enviar a ana@example.test el {hidden}', 'sequence_id': 12,
             'state': {'id': str(uuid4()), 'name': hidden, 'group': 'started', 'color': '#3366ff'},
@@ -106,14 +106,14 @@ def test_widget_never_paints_an_email_or_uuid_used_as_a_name(client, simulated_p
                           {'id': str(uuid4()), 'display_name': 'Luis Sintético'}]}
     structured = _whats_happening(client, monkeypatch, item)['structuredContent']
     assert structured['results'][0]['assignees'][0]['display_name'] == 'ana@example.test'
-    script = ("import { piezas } from %s; let entrada = '';"
-              "process.stdin.on('data', d => entrada += d).on('end', () => "
-              "process.stdout.write(JSON.stringify(piezas(JSON.parse(entrada)))));") % json.dumps(DATOS.as_uri())
+    script = ("import { workItems } from %s; let input = '';"
+              "process.stdin.on('data', d => input += d).on('end', () => "
+              "process.stdout.write(JSON.stringify(workItems(JSON.parse(input)))));") % json.dumps(DATA_MODULE.as_uri())
     shown = subprocess.run([NODE, '--input-type=module', '-e', script], input=json.dumps(structured),
                            capture_output=True, text=True, timeout=30, check=True).stdout
-    row, = json.loads(shown)['filas']
-    assert (row['nombre'], row['estado']) == ('Enviar a … el …', None)
-    assert row['responsables'] == ['id_…', 'x…y', '…_n', 'Luis Sintético']  # a UUID glued to `_` or a letter too
+    row, = json.loads(shown)['rows']
+    assert (row['name'], row['state']) == ('Enviar a … el …', None)
+    assert row['assignees'] == ['id_…', 'x…y', '…_n', 'Luis Sintético']  # a UUID glued to `_` or a letter too
     assert '@' not in shown and not re.search(r'[0-9a-f]{8}-?[0-9a-f]{4}', shown, re.I)
 
 
@@ -137,18 +137,18 @@ def test_built_widget_is_one_self_contained_document(name):
 
 
 def _node(module, function, value):
-    script = ("import { %s } from %s; let entrada = '';"
-              "process.stdin.on('data', d => entrada += d).on('end', () => "
-              "process.stdout.write(JSON.stringify(%s(JSON.parse(entrada)))));") % (function, json.dumps(module.as_uri()), function)
+    script = ("import { %s } from %s; let input = '';"
+              "process.stdin.on('data', d => input += d).on('end', () => "
+              "process.stdout.write(JSON.stringify(%s(JSON.parse(input)))));") % (function, json.dumps(module.as_uri()), function)
     return subprocess.run([NODE, '--input-type=module', '-e', script], input=json.dumps(value),
                           capture_output=True, text=True, timeout=30, check=True).stdout
 
 
-def _wall(client, native, rows):
-    from test_m3_tools import BASE, PROJECT
-    page = {'schema': 'analysis.wall.v1', 'project_id': PROJECT, 'project_name': 'Norte Sintética', 'count': len(rows),
+def _wall(client, report, rows):
+    from plane_fixture import BASE, PROJECT
+    page = {'schema': 'oiksys-ads.ads.v1', 'project_id': PROJECT, 'project_name': 'Norte Sintética', 'count': len(rows),
             'next_cursor': None, 'periods': [], 'results': rows, 'totals': []}
-    native['routes'][('GET', f'/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/')] = page
+    report["response"] = page
     return _rpc(client, _access(client), 'tools/call', {'name': 'get_analysis_wall', 'arguments': BASE}).json()['result']
 
 
@@ -160,8 +160,8 @@ def _wall_row(name):
             'metrics': [metric], 'verdict': {'class': 'good', 'source': 'jev'}}
 
 
-def test_the_wall_result_is_unchanged_by_the_widget(client, native):
-    result = _wall(client, native, [_wall_row('08/10 Cendra Ladera')])
+def test_the_wall_result_is_unchanged_by_the_widget(client, report):
+    result = _wall(client, report, [_wall_row('08/10 Cendra Ladera')])
     assert not result.get('isError') and 'ui' not in (result.get('_meta') or {})
     assert [block['type'] for block in result['content']] == ['text']
     assert json.loads(result['content'][0]['text']) == result['structuredContent']
@@ -169,16 +169,16 @@ def test_the_wall_result_is_unchanged_by_the_widget(client, native):
     assert (row['name'], row['spend'], row['leads'], row['cpl'], row['verdict']) == ('08/10 Cendra Ladera', '1234.50', 40, '30.86', 'good')
 
 
-@pytest.mark.skipif(not (NODE and DATOS_ANUNCIOS.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
-def test_ads_widget_paints_the_wall_figures_and_never_an_email_or_uuid(client, native):
+@pytest.mark.skipif(not (NODE and AD_MODULE.is_file()), reason='needs Node and web/; the image runs web/widget-test.mjs instead')
+def test_ads_widget_paints_the_wall_figures_and_never_an_email_or_uuid(client, report):
     hidden = str(uuid4())
-    structured = _wall(client, native, [_wall_row('08/10 Cendra Ladera'), _wall_row(f'Para ana@example.test {hidden}'),
+    structured = _wall(client, report, [_wall_row('08/10 Cendra Ladera'), _wall_row(f'Para ana@example.test {hidden}'),
                                         _wall_row(hidden.upper())])['structuredContent']
     assert structured['results'][1]['name'].startswith('Para ana@example.test')
-    shown = _node(DATOS_ANUNCIOS, 'anuncios', structured).replace('\u00a0', ' ')
+    shown = _node(AD_MODULE, 'ads', structured).replace('\u00a0', ' ')
     painted = json.loads(shown)
-    assert [row['nombre'] for row in painted['filas']] == ['08/10 Cendra Ladera', 'Para … …', 'Sin nombre']
-    assert painted['filas'][0]['grupos'] == [{'gasto': '1235 €', 'leads': '40', 'cpl': '30,86 €'}]
-    assert painted['filas'][0]['veredicto'] == {'nombre': 'Bien', 'tono': 'good'}
-    assert (painted['cliente'], painted['ventana'], painted['hayMas']) == ('Norte Sintética', '1 oct 2026 – 14 oct 2026', False)
+    assert [row['name'] for row in painted['rows']] == ['08/10 Cendra Ladera', 'Para … …', 'Sin nombre']
+    assert painted['rows'][0]['groups'] == [{'spend': '1235 €', 'leads': '40', 'cpl': '30,86 €'}]
+    assert painted['rows'][0]['verdict'] == {'name': 'Bien', 'tone': 'good'}
+    assert (painted['client'], painted['dateRange'], painted['hasMore']) == ('Norte Sintética', '1 oct 2026 – 14 oct 2026', False)
     assert '@' not in shown and not re.search(r'[0-9a-f]{8}-?[0-9a-f]{4}', shown, re.I)

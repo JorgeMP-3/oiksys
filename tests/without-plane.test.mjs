@@ -1,0 +1,151 @@
+// Load the BFF in the workshop installation. Node's test runner isolates each test file in its own process.
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { tempDir } from "../test-support/tmp.mjs";
+
+process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
+const { buildAll } = await import("../src/build.mjs");
+const { loadConfig } = await import("../src/config.mjs");
+const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
+const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
+const { parseServices, tokenHash } = await import("../src/permisos.mjs");
+const { ClientRegistry } = await import("../src/clientes.mjs");
+const { createBffServer } = await import("../src/server.mjs");
+const { testDb } = await import("../test-support/pg.mjs");
+const owner = randomUUID(), issuer = INSTALLATION.loginIssuer;
+const installed = { plane: false, correo: false, vault: false };
+
+test("only omission switches off an integration and a configured Plane still needs a workspace", () => {
+  assert.deepEqual(SERVICES, installed);
+  for (const value of ["", null, "http://insecure.example", "https://bad.example/path"]) {
+    for (const key of ["correoUrl", "vaultUrl"]) assert.throws(() => installationAddresses({ ...SITE, [key]: value }));
+    assert.throws(() => installationAddresses({ ...SITE, installation: { ...SITE.installation, plane: value } }));
+  }
+  const installation = { ...SITE.installation, plane: "https://tasks.example", vista: "https://vista.example" };
+  const mcpUrl = "https://agents.example/mcp";
+  assert.throws(() => installationAddresses({ ...SITE, installation, mcpUrl }), /workspaceSlug/);
+  assert.equal(installationAddresses({ ...SITE, installation, mcpUrl, workspaceSlug: "shop" }).plane, installation.plane);
+});
+
+async function configFor(t) {
+  const dir = await tempDir(t, "own-login-"), env = { NEXO_OIDC_ENTRADA: "1", NEXO_DIST_DIR: dir };
+  for (const [file, value] of Object.entries({
+    NEXO_TOKEN_KEY_FILE: randomBytes(32), NEXO_OWNER_IDS_FILE: JSON.stringify([owner]),
+    NEXO_PG_PASSWORD_FILE: randomBytes(32).toString("hex"), NEXO_OIDC_CLIENT_SECRET_FILE: randomBytes(32).toString("hex"),
+  })) {
+    env[file] = join(dir, file);
+    await writeFile(env[file], value, { mode: 0o600 });
+  }
+  await assert.rejects(loadConfig({ ...env, NEXO_OIDC_ENTRADA: "0" }), /Enable OIDC/);
+  await assert.rejects(loadConfig({ ...env, NEXO_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
+  const config = await loadConfig(env);
+  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel, config.frameDefault],
+    [undefined, null, "1", "1", true]);
+  return config;
+}
+
+test("own login checks the directory, owner MFA, current classification and per-client permissions on every request", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  // A production build served from dist/ must not ask the connector for a brand name.
+  await buildAll(join(config.dist, "published"));
+  config.dist = join(config.dist, "published");
+  await map.firstOwner(issuer, "initial", owner);
+  await assert.rejects(map.firstOwner(issuer, "other", randomUUID()), /directory_not_empty/);
+  const worker = (await map.createUser(issuer, "joiner", owner)).id;
+  // Even an old non-guest row and an existing grant cannot classify someone.
+  await db.run("INSERT INTO identities VALUES ($1,'Mateo',false)", [worker]);
+  const registry = new ClientRegistry(db);
+  const one = await registry.create(owner, { name: "First" }, async () => true);
+  const two = await registry.create(owner, { name: "Second" }, async () => true);
+  for (const [person, client] of [[owner, one], [worker, two]])
+    await db.run("INSERT INTO permisos_persona VALUES ($1,'crm','leer',$2,$3,0)", [person, JSON.stringify([client.id]), owner]);
+
+  // The fake issuer supplies the claims. Flow state, cookies, callback and permissions use the production BFF.
+  let claims;
+  config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }), exchange: async () => claims };
+  config.buscador = true;
+  const credential = randomBytes(32).toString("hex");
+  config.identity = { signer: {}, isInternalRequest: async (req, purpose) => purpose === "proxy" };
+  config.permisos = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["crm"] } })) };
+  const external = [];
+  const server = createBffServer(config, { db, fetchImpl: async url => { external.push(url); throw new Error("external request"); } });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const get = (path, cookie = "") => fetch(base + path, { redirect: "manual", headers: { cookie } });
+  async function login(subject, mfa = true, refused = "") {
+    claims = { issuer, subject, name: "Lucía", mfa };
+    const start = await get("/auth/oidc/login");
+    assert.equal(start.status, 302);
+    const state = new URL(start.headers.get("location"), base).searchParams.get("state");
+    const result = await get("/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }),
+      start.headers.get("set-cookie").split(";")[0]);
+    if (refused) return assert.equal(result.headers.get("location"), "/?aviso=" + refused);
+    const cookie = result.headers.getSetCookie().find(c => c.startsWith("__Host-nexo="));
+    assert.ok(cookie);
+    return cookie.split(";")[0];
+  }
+  const session = async cookie => (await get("/auth/session", cookie)).json();
+  const clients = async cookie => (await (await get("/api/bff/v1/my-clients", cookie)).json()).clients.map(c => c.id);
+  assert.deepEqual(await (await get("/auth/metodos")).json(), { plane: false, propio: true, unico: true });
+  await login("stranger", true, "sin-vinculo");
+  await login("initial", false, "segundo-factor");
+  const admin = await login("initial"), employee = await login("joiner");
+  const who = await session(admin);
+  assert.deepEqual(who.installed, installed);
+  assert.equal((await (await get("/manifest.webmanifest", admin)).json()).start_url, "./next/");
+  const adminPage = await get("/equipo/", admin);
+  assert.equal(adminPage.status, 200);
+  assert.match(await adminPage.text(), /data-local/);
+  assert.equal((await get("/equipo/", employee)).status, 403);
+  assert.equal((await get("/api/admin/invitations", admin)).status, 404);
+  assert.equal(who.capabilities.invitations, false);
+  assert.equal(who.user.is_owner, true);
+  assert.equal((await session(employee)).user.is_guest, true);
+  for (const path of ["/auth/login", "/api/webs", "/auth/plane/connect", "/auth/callback", "/api/sections/plan", "/api/bff/v1/my-pieces"])
+    assert.equal((await get(path, admin)).status, 404, path);
+  assert.equal((await get("/api/bff/v1/my-clients", employee)).status, 403);
+  const classify = async (member_type, user_id = worker, cookie = admin) => fetch(base + "/api/admin/membership", { method: "PUT",
+    headers: { origin: INSTALLATION.origin, cookie, "content-type": "application/json", "x-csrf-token": (await session(cookie)).csrf_token },
+    body: JSON.stringify({ user_id, member_type }) });
+  const { people } = await (await get("/api/admin/membership", admin)).json();
+  assert.equal(people.find(p => p.user_id === owner).is_owner, true);
+  assert.equal(people.find(p => p.user_id === worker).is_owner, false);
+  assert.equal((await classify("client", owner)).status, 400);
+  assert.equal((await classify("team")).status, 200);
+  assert.equal((await session(employee)).user.is_guest, false);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [worker, owner]);
+  assert.equal((await session(employee)).user.can_manage_roles, true);
+  assert.equal((await classify("client", owner, employee)).status, 400);
+  assert.equal((await session(admin)).user.can_manage_roles, true);
+  assert.deepEqual(await db.query("SELECT * FROM local_membership_audit WHERE user_id=$1 AND new_type='client'", [owner]), []);
+  await db.run("DELETE FROM role_assignments WHERE user_id=$1", [worker]);
+  assert.deepEqual(await clients(admin), [one.id]);
+  assert.deepEqual(await clients(employee), [two.id]);
+  const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
+  assert.deepEqual((await search("First")).resultados, []);
+  assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
+  const connector = async (persona, cliente) => {
+    const params = new URLSearchParams({ persona, app: "crm", accion: "leer", cliente });
+    const answer = await fetch(base + "/internal/permisos/v1/comprobar?" + params, { headers: { authorization: "Bearer " + credential } });
+    assert.equal(answer.status, 200);
+    return (await answer.json()).permitido;
+  };
+  for (const id of [owner, worker]) for (const client of [one, two])
+    assert.equal(await connector(id, client.id), (id === owner) === (client === one));
+  assert.equal((await classify("client")).status, 200);
+  assert.equal((await session(employee)).user.is_guest, true);
+  assert.equal(await connector(worker, two.id), false);
+  await db.run("UPDATE local_membership_mode SET mode='0' WHERE id=1");
+  assert.equal((await get("/auth/session", employee)).status, 503);
+  await db.run("UPDATE local_membership_mode SET mode='1' WHERE id=1");
+  await map.setStatus(worker, "disabled", owner);
+  assert.equal((await get("/auth/session", employee)).status, 401);
+  assert.deepEqual(external, []);
+});

@@ -86,10 +86,10 @@ const doorplate = (name, logo) => logo || (name ? `<div class="ok-inst"><span cl
 const seg = (label, attr, values) => `<div class="ok-seg" role="group" aria-label="${esc(label)}">${Object.entries(values).map(([id, text]) => `<button type="button" ${attr}="${id}" aria-pressed="false">${esc(text)}</button>`).join("")}</div>`;
 
 /**
- * @param {{ site: object, lockup: string, mark: string, company?: string }} o  lockup: brandLockup; mark: the large disc
+ * @param {{ site: object, lockup: string, mark: string, company?: string, ownOnly?: boolean }} o  lockup: brandLockup; mark: the large disc
  *   (public/_frame/v1/brand/oiksys-mark.svg); company: the company's logo (companyLogo), or "".
  */
-export function entryPage({ site, lockup, mark, company = "" }) {
+export function entryPage({ site, lockup, mark, company = "", ownOnly = false }) {
   const t = T.entry, { name, theme, logo } = installation(site);
   const notices = Object.entries(t.notices).map(([id, text]) => `<div class="ok-alert is-warn" role="alert" data-ok-notice="${id}" hidden><div>${esc(text)}</div></div>`).join("\n");
   return `${head({ title: t.title, theme, logo, styles: ["/_frame/v1/entry.css"], script: "/_frame/v1/entry.js" })}
@@ -108,8 +108,8 @@ ${doorplate(name, company)}
 <p>${esc(t.text)}</p>
 ${notices}
 <div class="ok-entry-actions">
-<a class="ok-btn is-primary is-lg" href="/auth/oidc/login" data-ok-login hidden>${esc(t.login)} <span class="ok-btn-mark" aria-hidden="true">→</span></a>
-<a class="ok-btn is-primary is-lg" href="/auth/login" data-ok-login-plane>${esc(t.loginPlane)}</a>
+<a class="ok-btn is-primary is-lg" href="/auth/oidc/login" data-ok-login${ownOnly ? "" : " hidden"}>${esc(t.login)} <span class="ok-btn-mark" aria-hidden="true">→</span></a>
+${ownOnly ? "" : `<a class="ok-btn is-primary is-lg" href="/auth/login" data-ok-login-plane>${esc(t.loginPlane)}</a>`}
 </div>
 <p class="ok-entry-small">${esc(t.first)}</p>
 ${name ? `<p class="ok-entry-foot">${esc(t.foot)} ${esc(name)}</p>` : ""}
@@ -416,23 +416,23 @@ ${GROUPS.filter((g) => apps.some((a) => a.group === g.id)).map(group).join("\n")
  * this browser. The rest of today's profile (proposed role, applications, the WhatsApp agent) stays on today's page.
  * @param {{ site: object, lockup: string }} o
  */
-export function profilePage({ site, lockup }) {
+export function profilePage({ site, lockup, local = false, guides = true }) {
   const t = T.profile, f = T.frame, a = T.agent;
   const field = (label, attr, values) => `<div class="ok-field"><span class="ok-field-label">${esc(label)}</span>${seg(label, attr, values)}</div>`;
   return frameDocument({ site, lockup, title: t.pageTitle, current: "perfil", back: "/#perfil", script: "/_frame/v1/profile.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 </header>
-<div class="ok-section" data-ok-profile-plane hidden></div>
-<section class="ok-section" data-ok-personal-tokens hidden></section>
+${local ? "" : `<div class="ok-section" data-ok-profile-plane hidden></div>
+<section class="ok-section" data-ok-personal-tokens hidden></section>`}
 <section class="ok-section" aria-labelledby="ok-s-role">
 <h2 class="ok-h2" id="ok-s-role">${esc(T.role.title)}</h2>
 <div class="ok-card ok-block" data-ok-role-form aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
 </section>
-<section class="ok-section" aria-labelledby="ok-s-permissions" data-ok-permissions-section>
+${local ? "" : `<section class="ok-section" aria-labelledby="ok-s-permissions" data-ok-permissions-section>
 <h2 class="ok-h2" id="ok-s-permissions">${esc(T.permissions.title)}</h2>
 <p class="ok-meta" data-ok-permissions-lede>${esc(T.permissions.lede)}</p>
 <div class="ok-card ok-block" data-ok-permissions aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
-</section>
+</section>`}
 <section class="ok-section" aria-labelledby="ok-s-look">
 <h2 class="ok-h2" id="ok-s-look">${esc(t.look)}</h2>
 <div class="ok-card ok-form">
@@ -448,7 +448,7 @@ ${field(f.mode, "data-ok-mode-set", f.modes)}
 <p class="ok-meta">${esc(T.views.lede)}</p>
 <div class="ok-block" data-ok-views aria-busy="true"></div>
 </section>
-<section class="ok-section" aria-labelledby="ok-s-agent">
+${!guides ? "" : `<section class="ok-section" aria-labelledby="ok-s-agent">
 <h2 class="ok-h2" id="ok-s-agent">${esc(a.title)}</h2>
 <div class="ok-form">
 <div class="ok-card ok-block">
@@ -460,7 +460,7 @@ ${a.guides.map(([href, title, text]) => `<li class="ok-item"><div><a class="ok-i
 </div>
 <div class="ok-card ok-block" data-ok-whatsapp hidden></div>
 </div>
-</section>
+</section>`}
 <section class="ok-section" aria-labelledby="ok-s-prefs" data-ok-old hidden>
 <h2 class="ok-h2" id="ok-s-prefs">${esc(t.prefs)}</h2>
 <p class="ok-meta">${esc(t.prefsText)}</p>

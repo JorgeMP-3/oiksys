@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "administrators": ["admin"],
+  "areas": [],
+  "departments": ["carpentry", "office"],
+  "departmentLabels": { "carpentry": "Carpintería", "office": "Oficina" },
+  "sections": [
+    { "id": "home", "label": "Inicio", "icon": "home", "group": "general", "status": "ready" },
+    { "id": "administration", "label": "Administración", "icon": "administration", "group": "departments", "status": "module", "href": "/equipo/" }
+  ],
+  "roles": [
+    { "id": "admin", "label": "Encargada", "access": { "home": "full", "administration": "full" } },
+    { "id": "carpentry", "label": "Carpintería", "access": { "home": "full", "administration": "none" } },
+    { "id": "client", "label": "Invitado", "access": { "home": "none", "administration": "none" } }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Expose native review facts; classification and eligibility stay with Plane."""
+"""Expose native review facts; classification and eligibility stay with Anuncios."""
 
 
 def review_attention(group, effective=None):
@@ -20,18 +20,19 @@ def review_attention(group, effective=None):
             **({"effective_verdict": effective} if effective else {})}
 
 
-def review_ad_url(workspace_slug, project_id, ad_id, selection=None):
-    if not workspace_slug or not project_id or not ad_id:
+def review_ad_url(registry, project_id, ad_id, selection=None):
+    """Use the same client and ad parameters as the portal's notification links."""
+    from urllib.parse import urlencode
+    from plane_mcp.installation import PORTAL_ORIGIN
+    from plane_mcp.oiksys_permissions import _uuid
+    client = registry.canonical(project_id) if registry else None
+    ad = _uuid(ad_id)
+    if not client or not client.startswith("cl_") or not ad:
         return None
-    if isinstance(project_id, str) and project_id.startswith('cl_'):
-        return None  # A client ID is not a Plane project URL.
-    from urllib.parse import quote, urlencode
-    from plane_mcp.config import get_settings
-    base = get_settings().plane_public_url.rstrip("/")
-    slug, project, ad = (quote(str(value), safe="") for value in (workspace_slug, project_id, ad_id))
+    if _uuid(project_id) and registry.current.get(client) != _uuid(project_id):
+        return None
     period = {key: selection[key] for key in ("period", "from", "to") if (selection or {}).get(key) is not None}
-    query = "?" + urlencode(period) if period else ""
-    return f"{base}/{slug}/projects/{project}/analysis/{ad}{query}"
+    return PORTAL_ORIGIN + "/anuncios/?" + urlencode({"cliente": client, "anuncio": ad, **period})
 
 
 def public_readings(value):

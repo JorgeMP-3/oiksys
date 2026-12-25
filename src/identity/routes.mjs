@@ -135,6 +135,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     const session = local.tokens?.provider === 'sonda'
       ? { ...local, user: await probePerson(db, local, now()) } : await authenticate(req, res);
     if (!session || session.id !== local.id || !UUID.test(session.user?.id)) fail(401, 'authentication_required');
+    // An unclassified account may see the guest landing page but cannot obtain a module assertion.
+    if (sourceMode === 'local' && membership && await membership(session.user.id) === null) fail(403, 'module_forbidden');
     const value = readIdentity(session.user);
     if (membershipMode && await membershipMode() !== sourceMode) fail(503, 'identity_unavailable');
     // see_clients comes from the setting in force (personas.incluir_clientes), and only for whoever administers (#225).

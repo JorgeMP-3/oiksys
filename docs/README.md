@@ -4,6 +4,7 @@
 |---|---|
 | How to install, back up, restore and update a standalone server | [Installation guide](install.md) and [the rehearsal](installation-rehearsal.md) |
 | What each piece does, how they talk and what the names mean | [How it is built](architecture.md) |
+| How to set up a company with its own accounts and no Plane | [Installation without Plane](without-plane.md) |
 | What a piece promises to the others | [Contracts](contracts/README.md) |
 | Which pieces and tests have not come from the previous repository | [What is not here](not-included.md) |
 | Which changes come next, in what order and why | [Next steps](next-steps.md) |
