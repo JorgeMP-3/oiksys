@@ -200,9 +200,9 @@ export async function startFrame({ session: known, signal, guestPage = false } =
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
-  // Clients keep today's page: the new frame is for the team until their view is ported.
+  // The guest page shares the frame but never leaves the team navigation mark in a shared browser.
   if (Boolean(user.is_guest) !== guestPage) { location.replace("/"); return null; }
-  remember(true);
+  remember(!guestPage);
   // What belongs to the time both frames live side by side (the preview line of the top bar, the way to today's
   // preferences in Mi perfil) comes hidden in the markup, so the default state never flashes it.
   if (!guestPage && !frameIsDefault(session)) for (const node of document.querySelectorAll("[data-ok-old]")) node.hidden = false;
