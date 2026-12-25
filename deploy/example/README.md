@@ -28,7 +28,7 @@ OIKSYS_INSTALLATION_DIR=../my-company pnpm build
 OIKSYS_INSTALLATION_DIR=../my-company pnpm start
 ```
 
-The people, the clients and the figures come from [`server.mjs`](server.mjs), whichever folder you use. The first `pnpm start` also builds [the example tool](../../ejemplo/README.md), which is then at `/m/ejemplo/`; after changing it, build it again with `pnpm build` in its folder.
+The people, the clients and the figures come from [`server.mjs`](server.mjs), whichever folder you use. The first `pnpm start` also builds [the example tool](../../example/README.md), which is then at `/m/ejemplo/`; after changing it, build it again with `pnpm build` in its folder.
 
 ![The example tool inside the portal, with its three clients](../../docs/images/example-tool-desktop.png)
 

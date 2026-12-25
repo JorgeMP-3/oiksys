@@ -5,7 +5,7 @@
 //     portal      tests/, with a real PostgreSQL when Docker is there
 //     connector   mcp/, inside its own image; its widgets, in a real browser
 //     kit         devkit/, creating and checking whole tools
-//     example     ejemplo/, with its own dependencies
+//     example     example/, with its own dependencies
 //
 // It ends with one line that says which version was tested, when and with what result, and keeps it in
 // test-results/history.log next to the whole output of each part. It fails if a test fails, if a part breaks or if a
@@ -88,7 +88,7 @@ const nodeTests = text => ({
 
 const HOW = {
   async start() {
-    const cwd = path.join(ROOT, "ejemplo");
+    const cwd = path.join(ROOT, "example");
     const ok = await run("start", "pnpm", ["build"]) && await run("start", "pnpm", ["install", "--frozen-lockfile"], { cwd })
       && await run("start", "pnpm", ["build"], { cwd }) && await run("start", "node", ["--test", "tools/start.test.mjs"]);
     return { ok, ...nodeTests(readLog("start")) };
@@ -108,7 +108,7 @@ const HOW = {
   },
   async kit() { return { ok: await run("kit", "npm", ["test"], { cwd: path.join(ROOT, "devkit") }), ...nodeTests(readLog("kit")) }; },
   async example() {
-    const cwd = path.join(ROOT, "ejemplo");
+    const cwd = path.join(ROOT, "example");
     const ok = await run("example", "pnpm", ["install", "--frozen-lockfile"], { cwd }) && await run("example", "pnpm", ["test"], { cwd });
     const text = readLog("example"), count = what => number(text, new RegExp(`^\\s*Tests .*?(\\d+) ${what}`, "gm")), skipped = count("skipped");
     return { ok, passed: count("passed"), failed: count("failed"), skipped: skipped ? [{ n: skipped, reason: "see test-results/example.log" }] : [] };
