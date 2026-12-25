@@ -4,7 +4,6 @@ import text from './es.json' with { type: 'json' };
 import { loadConfig } from './src/config.mjs';
 import { connect, migrate } from './src/db.mjs';
 import { IdentityMap } from './src/auth-oidc/identity-map.mjs';
-import { seedMembership } from './src/membership.mjs';
 
 const config = await loadConfig();
 const db = connect(config.database);
@@ -21,14 +20,7 @@ try {
     const { subject } = await config.puertaAltas.orden('invitar', {
       solicitud: id, correo: process.env.FIRST_ADMIN, nombre: text.owner, admin: true,
     });
-    await db.tx(async tx => {
-      const map = new IdentityMap({ db: tx });
-      await tx.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1,'active',$2)", [id, Date.now()]);
-      await map.audit(tx, id, 'user_created', id);
-      await map.bind(tx, issuer, subject, id, id);
-      await tx.run('INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,false)', [id, text.owner]);
-      await seedMembership(tx);
-    });
+    await new IdentityMap({ db }).firstOwner(issuer, subject, id);
   }
 } catch (error) {
   console.error('Portal setup failed:', error.code ?? error.name);

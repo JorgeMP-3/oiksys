@@ -1,7 +1,6 @@
 // OikSys frame v1 · interface strings, Spanish. One place for the server-rendered pages and for the scripts.
 // {marca} is the visible product name; the build puts it in (src/marca.mjs).
 export default {
-  sourceCode: "Código fuente de esta versión",
   // The guest page /tu-proyecto/ (public/client.js).
   guestPage: {
     // With clients off, who has never entered through Plane and is not a known client finishes signing in (#1436).
@@ -171,6 +170,7 @@ export default {
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña.",
     },
   },
+  sourceCode: "Código fuente de esta versión",
   frame: {
     title: "Inicio · {marca}",
     nav: "Navegación de {marca}",

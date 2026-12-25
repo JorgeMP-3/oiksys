@@ -47,9 +47,16 @@ const browser = await chromium.launch({ args: [
 ] });
 let step = "start";
 const pages = [];
+const external = new Set();
 async function newPage() {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "es-ES",
     viewport: { width: 1440, height: 960 } });
+  await context.route(/^https?:/, route => {
+    const target = new URL(route.request().url()).origin;
+    if (target === origin || target === login) return route.continue();
+    external.add(target);
+    return route.abort();
+  });
   const page = await context.newPage();
   pages.push(page);
   page.setDefaultTimeout(20000);
@@ -101,7 +108,7 @@ async function enroll(email) {
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
   await page.waitForTimeout(750);
-  return { page, password, seed };
+  return page;
 }
 
 const session = page => page.evaluate(async () => {
@@ -127,7 +134,7 @@ async function source(page) {
 }
 
 async function check() {
-  const { page: admin } = await enroll(settings.FIRST_ADMIN);
+  const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
   await admin.locator('a[href="/equipo/"]').first().click();
@@ -159,10 +166,10 @@ async function check() {
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited two people and set guest membership");
-  const { page: employee } = await enroll("sol@workshop.test");
+  const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });
-  const { page: guest } = await enroll("luz@workshop.test");
+  const guest = await enroll("luz@workshop.test");
   assert.deepEqual(await session(guest), { status: 200, owner: false, role: "client", guest: true });
   await guest.screenshot({ path: pictures + "/guest.png" });
   step = "check the source archive";
@@ -205,6 +212,7 @@ async function check() {
 
 try {
   await check();
+  assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
   console.error("Failed at", step, error.name, error.stack?.match(/accounts.mjs:\d+/g));
   for (const page of pages) {

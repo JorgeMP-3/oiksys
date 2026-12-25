@@ -91,12 +91,7 @@ def setup(args):
         "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
                          "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys"},
     })
-    roles = json.loads(Path(__file__).with_name("roles.json").read_text())
-    write_json(SITE / "roles.json", roles)
-    write_json(SITE / "roles-plugins.json", {
-        "source": {"repository": "local/plugins", "commit": "0"*40},
-        "manifest": {"schema_version": "oiksys.roles-plugins.v1", "roles": {
-            role["id"]: {"install": [], "pending": []} for role in roles["roles"]}}})
+    shutil.copyfile(Path(__file__).with_name("roles.json"), SITE / "roles.json")
     for path in [SITE, *SITE.rglob("*")]:
         path.chmod(0o755 if path.is_dir() else 0o644)
 
