@@ -13,6 +13,7 @@ Use the full commit ID from the release you reviewed when prompted. On a private
 ```sh
 git clone https://github.com/JorgeMP-3/oiksys.git
 cd oiksys
+printf 'Reviewed commit ID? '
 read -r revision
 git switch --detach "$revision"
 ```
@@ -76,6 +77,7 @@ Use a maintenance window. Keep the old checkout available. Make a backup, check 
 ```sh
 sudo deploy/server/oiksys backup /root/before-update.tar.gz
 git fetch origin
+printf 'Reviewed commit ID? '
 read -r revision
 git switch --detach "$revision"
 sudo deploy/server/oiksys update
@@ -84,6 +86,8 @@ sudo deploy/server/oiksys update
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. This retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
 
 ## Rehearse without public DNS or outgoing mail
+
+See the [measured installation, network checks and browser screenshots](installation-rehearsal.md).
 
 Use an empty, isolated Docker host. This mode requires `.test` names. Caddy issues local certificates and a private Mailpit instance receives mail. The inbox has no published port and is cleared when its container is replaced.
 
