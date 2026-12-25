@@ -8,7 +8,7 @@ The portal, the connector and the kit are here. These other pieces stayed in the
 |---|---|
 | Anuncios, CRM, Tableros, Recepción, agents | Their entries of the menu open «no está disponible». In the example company, the figures the portal reads from Anuncios are invented |
 | A Plane with the additions the connector and some screens use | The example company answers for it. The connector starts, but nobody can sign in |
-| The command that publishes a tool (`deploy/herramientas`) | The kit takes a tool as far as the proposal. The gallery of the example company shows a stand-in and, once built, [the example tool](../ejemplo/README.md) |
+| Running a B2 tool’s database and server | [The publisher](../deploy/herramientas/README.md) manages reviewed web bundles and their identities |
 | Incidencias (the module) | The page is here; the example company answers for the module |
 | Eventos (the module) | The server's side is here, with the four files of the module its tests use |
 | Equipo (the module's service) | Its page, Administración, is here; the example company answers for the service |

@@ -86,7 +86,7 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     db, now, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
-      return permiso(personId, tool?.name);
+      return permiso(personId, tool?.name, toolId, tx);
     } : undefined, catalogo: async () => catalogo(),
     fetchImpl: async (url, options) => {
       if (ownerFetch && String(url).startsWith('http://proxy:8081/')) return ownerFetch(url, options);

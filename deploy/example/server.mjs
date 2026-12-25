@@ -25,6 +25,7 @@ import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
+import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
@@ -556,13 +557,17 @@ async function answer(req, res) {
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, frame?: "defecto"|"previa", person?: string, news?: string, views?: string, key?: Buffer }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names, adminDir } = {}) {
+  const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: true, marca: "OikSys", names,
-    permiso: () => publishedMode === "ok", catalogo: catalogoEmpaquetado });
+    permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
+      || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)), catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];
   await publishExamples();
+  for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
+  if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   const front = createServer((req, res) => answer(req, res).catch((error) => {
     console.error(req.method, req.url.split("?")[0], error);
     if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" });
@@ -588,7 +593,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in ejemplo/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, signIn: true, frame: "defecto", person: OWNER, views: "si",
+  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, frame: "defecto", person: OWNER, views: "si",
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

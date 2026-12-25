@@ -4,12 +4,10 @@ import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync, mkdirSync, ex
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { comprobarManifiesto, comprobarBuild, areaWarnings } from "../comprobar/comprobar.mjs";
-// Inside the OikSys repository these tests also check the portal's validator (src/) and, once it is there, the
-// publication tooling (deploy/herramientas). A kit on its own has neither: the portal's check is left out and the
-// publication tests are skipped.
+// The isolated kit has no portal or publisher. Inside this repository a missing publisher fails both tests.
 const inCore = existsSync(new URL("../../src/herramientas.mjs", import.meta.url));
 const validarManifiesto = inCore ? (await import(new URL("../../src/herramientas.mjs", import.meta.url).href)).validarManifiesto : null;
-const coreOnly = { skip: !existsSync(new URL("../../deploy/herramientas/", import.meta.url)) && "needs deploy/herramientas, the publication tooling, which is not in this repository yet" };
+const coreOnly = { skip: !inCore && "requires the portal repository" };
 
 const source = new URL("../plantillas/herramienta-ligera/", import.meta.url);
 const block = { id: "resumen", titulo: "Resumen", lugar: "inicio", documento: "bloques/resumen.html", alto: "m" };
@@ -69,12 +67,14 @@ test("bundle validates each block document as a served HTML file", coreOnly, asy
   const { spawnSync } = await import("node:child_process");
   const dir = mkdtempSync(path.join(tmpdir(), "block-bundle-")); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const m = JSON.parse(readFileSync(new URL("../plantillas/herramienta-ligera/oiksys-modulo.json", import.meta.url)));
-  Object.assign(m, { nombre: "demo-test", ruta: "/m/demo-test/", publicacion: { nivel: "general" }, bloques: [block] });
+  Object.assign(m, { nombre: "demo-test", titulo: "Prueba", descripcion: "Prueba de bloques.", ruta: "/m/demo-test/",
+    dueno: { nombre: "Persona", correo: "persona@oiksys.example" }, publicacion: { nivel: "general" }, bloques: [block] });
   writeFileSync(path.join(dir, "oiksys-modulo.json"), JSON.stringify(m));
   mkdirSync(path.join(dir, "dist", "bloques"), { recursive: true });
   writeFileSync(path.join(dir, "dist", "index.html"), "<!doctype html>");
-  const check = () => spawnSync(process.execPath, [new URL("../../deploy/herramientas/validar-bundle.mjs", import.meta.url).pathname, dir, "--dist"], { encoding: "utf8" });
-  assert.match(check().stderr, /falta el documento/);
+  const cli = path.resolve(import.meta.dirname, "../../deploy/herramientas/tool.mjs");
+  const check = () => spawnSync(process.execPath, [cli, "check", dir], { encoding: "utf8" });
+  assert.match(check().stderr, /missing_document/);
   const file = path.join(dir, "dist", block.documento);
   writeFileSync(file, "<p>Bien</p>"); assert.equal(check().status, 0);
   for (const bad of ["<script>alert(1)</script>", '<script src="https://evil.invalid/x.js"></script>', '<template shadowrootmode="open"></template>', Buffer.from([0xff])]) {
@@ -104,21 +104,19 @@ test("area snapshot collision only warns", () => {
 });
 
 test("publication preflight detects conflicting active area titles", coreOnly, async t => {
-  const { spawnSync } = await import("node:child_process");
   const { symlinkSync } = await import("node:fs");
   const dir = mkdtempSync(path.join(tmpdir(), "published-areas-")); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const version = path.join(dir, "otra", "1.0.0"); mkdirSync(version, { recursive: true });
   symlinkSync("1.0.0", path.join(dir, "otra", "actual"));
   writeFileSync(path.join(version, "oiksys-modulo.json"), JSON.stringify({ area: { id: "ventas", titulo: "Ventas" } }));
-  const toml = readFileSync(new URL("../../deploy/herramientas/publicar.toml", import.meta.url), "utf8");
-  const script = toml.match(/\$EN python3 -c '([\s\S]*?)' "\$RAIZ" "\$NOMBRE" "\$AREA"/)[1];
-  const check = (area, name = "nueva") => spawnSync("python3", ["-c", script, dir, name, Buffer.from(JSON.stringify(area)).toString("base64")], { encoding: "utf8" });
-  assert.equal(check({ id: "ventas", titulo: "Ventas" }).status, 0);
-  assert.match(check({ id: "ventas", titulo: "Comercial" }).stderr, /ya tiene otro título/);
-  assert.equal(check({ id: "ventas", titulo: "Comercial" }, "otra").status, 0);
-  assert.equal(check(null).status, 0);
+  const { checkArea } = await import(path.resolve(import.meta.dirname, "../../deploy/herramientas/bundle.mjs"));
+  const area = { id: "ventas", titulo: "Ventas" }, conflict = { ...area, titulo: "Comercial" };
+  await checkArea(dir, "nueva", area);
+  await assert.rejects(checkArea(dir, "nueva", conflict), /area_title_conflict/);
+  await checkArea(dir, "otra", conflict);
+  await checkArea(dir, "nueva", null);
   writeFileSync(path.join(version, "oiksys-modulo.json"), "bad json");
-  assert.notEqual(check({ id: "ventas", titulo: "Ventas" }).status, 0);
+  await assert.rejects(checkArea(dir, "nueva", area));
 });
 
 test("a declared block requires its own no-permission test", async t => {
