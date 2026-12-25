@@ -350,6 +350,13 @@ def start():
     print("Portal https://" + config["PORTAL"] + " · " + revision())
 
 
+def check_database():
+    # The pinned PostgreSQL 18 image enables page checksums at initdb. This
+    # read-only check also refuses a cluster that was not shut down cleanly.
+    compose("run", "--rm", "--no-deps", "-T", "postgres", "pg_checksums",
+            "--check", "-D", "/var/lib/postgresql/18/docker")
+
+
 def backup(target):
     if target.resolve().is_relative_to(STATE) or target.exists():
         sys.exit("Choose a new backup file outside the installation.")
@@ -358,6 +365,7 @@ def backup(target):
     marker.write_text("backup")
     try:
         compose("down")
+        check_database()
         try:
             cold.publish(STATE, target)
         except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
@@ -386,6 +394,7 @@ def restore(source):
         (candidate / cold.INVENTORY).unlink()
         candidate.rename(STATE)
         try:
+            check_database()
             start()
         except BaseException:
             try:
