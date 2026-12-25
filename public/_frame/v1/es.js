@@ -220,6 +220,7 @@ export default {
     notices: {
       "sin-vinculo": "Tu cuenta de {marca} existe, pero todavía no tiene acceso al equipo. Pide a un administrador que la enlace y vuelve a entrar.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
+      "sesion-terminada": "Tu sesión ha terminado. Al entrar vuelves a esta página, con lo que tenías a medio escribir.",
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
       // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.
       "emergencia-no-valida": "El enlace de emergencia no es válido o ha caducado.",

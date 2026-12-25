@@ -14,9 +14,9 @@ export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-h
 /** A label, underlined with dots when what it does needs something that does not exist yet. */
 export const label = (needs, text) => (needs ? html`<span class="ok-needs">${text}</span>` : text);
 
-/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, needs?: string | null, type?: string, disabled?: boolean, popup?: string }} o  `only`: the icon alone, with the label for who cannot see it */
-export const button = ({ label: name, click, variant, icon: sign, only = false, needs = null, type = "button", disabled = false, popup }) => html`<button
-  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${only ? name : nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
+/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, needs?: string | null, type?: string, disabled?: boolean, popup?: string, about?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row */
+export const button = ({ label: name, click, variant, icon: sign, only = false, needs = null, type = "button", disabled = false, popup, about }) => html`<button
+  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${about ? `${name}: ${about}` : only ? name : nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
   @click=${click}>${sign ? icon(sign) : nothing}${only ? nothing : label(needs, name)}</button>`;
 export const linkButton = ({ label: name, href, out = false, variant }) => html`<a class="ok-btn ${variant ? "is-" + variant : ""}" href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${name}</a>`;
 
@@ -29,6 +29,12 @@ export function walk(event) {
   const links = [...event.currentTarget.querySelectorAll(".ok-row-main")], next = links[links.indexOf(own) + step];
   if (next) { event.preventDefault(); next.focus(); }
 }
+/** The first arrow, before anything has the focus, enters the list. */
+export const enter = (place) => document.addEventListener("keydown", (event) => {
+  if (!["ArrowDown", "j"].includes(event.key) || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]") || !(document.activeElement === document.body || document.activeElement?.matches(".ok-band-title"))) return;
+  const first = place.querySelector(".ok-list-area .ok-row-main");
+  if (first) { event.preventDefault(); first.focus(); }
+});
 const SETTLE = 500;
 /**
  * When a row leaves, the next one comes up under the finger: for half a second, a press there does nothing, so the second

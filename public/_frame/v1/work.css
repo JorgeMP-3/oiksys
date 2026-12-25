@@ -254,6 +254,13 @@
   .ok-row-wait { display: block; opacity: 0; transition: opacity var(--ok-dur) var(--ok-ease); }
   .ok-row:is(:hover, :focus-within) .ok-row-wait, .ok-row-wait:has([aria-expanded="true"]) { opacity: 1; }
 }
+/* What has the focus is never under the bands of the page. */
+.ok-work :is(.ok-row, .ok-client, .ok-todos) :is(a, button) { scroll-margin-block: 7rem 8rem; }
+/* With very large type there is no room beside the title: what to do goes under it. */
+@container ok-list (max-width: 17rem) {
+  .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr); row-gap: 0.5rem; }
+  .ok-row-do { grid-column: 2; justify-self: start; }
+}
 /* With room, a row is one line: what it is, whose it is, when and what to do. */
 @container ok-list (min-width: 56.25rem) {
   .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr) 4.5rem 8rem; min-height: 3rem; }

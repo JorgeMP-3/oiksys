@@ -2,6 +2,7 @@
 // and what went wrong with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place; what
 // is half written lives in this browser until it is sent.
+import T from "./es-work.js";
 import { listsOf, flat, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
 import { perform, needsOf, todoMaker, undoable, undoOf, LEAVES } from "./work-actions.js";
 
@@ -21,7 +22,7 @@ const TOGETHER = 900;
 export function createHome({ sources, later, send, address, me, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
   const listeners = new Set(), make = todoMaker(send, drafts);
   let state = { ...placeOf(address.search()), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
-    busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, drafts: {} };
+    busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, drafts: {}, read: null };
   let lists = listsOf([], state.later, { now: now() });
   const set = (change) => {
     state = { ...state, ...change };
@@ -47,7 +48,7 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     // 403 and 404: this person or this company does not have that source, and nothing is said about it. A 401 that
     // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
     const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null }), (error) => (more ? { ...state.sources[id], failed: true } : [403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: state.sources[id].rows }));
-    set({ sources: { ...state.sources, [id]: answer } });
+    set({ sources: { ...state.sources, [id]: answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
     stillThere();
   }
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */
@@ -161,6 +162,10 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...placeOf(address.search()), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
+    /** The network is back: what could not be read is asked for again. */
+    back: () => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id))),
+    /** Everything in the lists, for the search box. */
+    found: () => ["mine", "arrived", "later"].flatMap((view) => flat(lists, view).map((row) => ({ title: row.title, url: addressOf("", { view, open: row.key }), context: T.home.views[view] }))),
   };
 }
 
