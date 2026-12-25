@@ -1,5 +1,5 @@
-// OikSys frame v1 · the notice of Inicio for who has no confirmed role (docs/contracts/oiksys-frame-v1.md,
-// «Tu rol»): frame.js asks for this file only for that person, so nobody else pays for it. It reads the person's
+// OikSys frame v1 · the notice of Inicio for who has no confirmed role: frame.js asks for this file
+// only for that person, so nobody else pays for it. It reads the person's
 // proposal (GET /api/profile) and sends them to Mi perfil: to propose a role, or to see the one that is waiting.
 import T from "./es.js";
 import PAGES from "./pages.js";

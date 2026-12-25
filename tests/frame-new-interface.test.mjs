@@ -1,4 +1,4 @@
-// The line of Inicio for the first days of the new interface (oiksys-frame.v1, «The line of the first week»): one
+// The line of Inicio for the first days of the new interface: one
 // sentence and the link to the written guide, until the day the installation names and until the person closes it.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

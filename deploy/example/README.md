@@ -20,6 +20,25 @@ An **installation** is one folder like this one.
 | `roles-plugins.json` | Which agent plugins each role gets |
 | `capabilities.json` | What the team's tools may read |
 
+### `site.json`
+
+An address is `https://` and a host, without a path or a final slash. The portal does not start with one that is not. An optional service that is missing is left out of the menus and the texts.
+
+| Field | What it says | Without it |
+|---|---|---|
+| `installation.name` | The name of the company: letters, numbers, spaces, `.`, `·` and `-`, 60 at most | It does not start |
+| `installation.origin`, `installation.login` | The address of the portal, and that of the accounts service | It does not start |
+| `installation.plane`, with `workspaceSlug` and `planeUrl` | The address of Plane, its workspace, and the same address for the links | [An installation without Plane](../../docs/without-plane.md) |
+| `installation.vista` | The address that shows the previews of Webs. Required with Plane | There is no Webs |
+| `installation.theme` | What everybody meets first: `oiksys` or `company`, the one of `theme.css` | `oiksys` |
+| `installation.logo` | The logo of the company in the entry page: an SVG under `/brand/`, which is the folder `public/brand/` | None |
+| `installation.newInterfaceUntil` | Until which day Inicio says that the interface is new, `YYYY-MM-DD` | It does not say it |
+| `mcpUrl` | The address of the connector, with its path. Required with Plane | No connector |
+| `correoUrl`, `vaultUrl` | The address where each person prepares their mail for agents, and that of the password manager | Not installed |
+| `devkitUrl` | Where the kit to make tools is. The gallery of tools links to it | No link |
+| `issuesEnabled`, with `issueProjects` | Whether there is Incidencias, and the name to show for each repository | No Incidencias |
+| `news` | The repositories on GitHub whose releases `node src/news.mjs` writes in `news.json` | That command does not work |
+
 To try your own company, copy the folder, change the files and build with it:
 
 ```sh

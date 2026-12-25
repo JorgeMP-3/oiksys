@@ -11,7 +11,9 @@ import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
-import PAGES from "../public/_frame/v1/pages.js";
+import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
+import { opening } from "../public/_frame/v1/pieces-model.js";
+import { planState } from "../public/_frame/v1/plan-model.js";
 import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { currentMonth, monthName } from "../public/planner-model.js";
 import { clientsPage } from "../src/render-frame.mjs";
@@ -71,12 +73,21 @@ test("Anuncios and the list: matched by oiksys_id, or by id when that is an OikS
   assert.deepEqual([[no(403)], [no(403), no(403)], [no(403), no(404)], [no(403), yes], [no(503)], []].map(everyDenied), [true, true, false, false, false, false]);
 });
 
-test("the contract says where a client found by the search box goes, and «Ver todos» of Inicio", async () => {
-  const contract = await (await import("node:fs/promises")).readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
-  const section = (title) => contract.slice(contract.indexOf(`\n## ${title}\n`), contract.indexOf("\n## ", contract.indexOf(`\n## ${title}\n`) + 4));
-  assert.match(section("Search"), /`\/next\/clientes\/\?cliente=<cl_>`, `clientPageOf`/);
-  assert.match(section("Clientes"), /«Ver todos» to the list/);
-  assert.match(section("Print"), /`\[data-ok-clients-crumb\]`,\s+`\[data-ok-client-open\]`/);
+test("the addresses the contract lets a module link are pages of the portal, and what follows them is read by those pages", async () => {
+  const contract = await readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
+  const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
+  assert.deepEqual(linked, [
+    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
+    [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
+  ]);
+  assert.equal(clientPageOf("cl_sur", PAGES.clients), linked[0].join("").replace("<cl_…>", "cl_sur"));
+  assert.equal(opening(linked[1][1].replace("<uuid>", P1)).who, P1);
+  assert.equal(opening("?mias=1").who, "1");
+  assert.equal(planState(`${PAGES.plan}${linked[2][1]}`).view, "areas");
+  const source = (file) => readFile(new URL(`../public/_frame/v1/${file}`, import.meta.url), "utf8");
+  assert.ok((await source("webs.js")).includes('new URLSearchParams(location.search).get("web")'));
+  const fragment = (await source("issues.js")).match(/const link = \/(.+)\/\.exec\(location\.hash\)/)?.[1];
+  assert.match("#ver=empresa/portal/7", new RegExp(fragment));
 });
 
 test("the figure columns and the dates of a period: only from what the answers bring", () => {

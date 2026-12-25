@@ -321,7 +321,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.equal(page.posts().length, 1);
   });
 
-  // «Without a Plane link» (oiksys-frame.v1): the lists read Plane with the person's account.
+  // No Plane link (oiksys-frame.v1, «What the server says»): the lists read Plane with the person's account.
   await t.test("la lectura responde 409 plane_link_required: qué falta y cómo se arregla, sin «Reintentar»; un 503 sigue siendo una caída", async (t) => {
     const title = "Falta conectar tu cuenta de Plane", buttons = (page) => page.alerts().flatMap((box) => box.querySelectorAll("button")).length;
     async function answered(status, body) {

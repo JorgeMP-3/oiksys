@@ -54,8 +54,7 @@ module does not set, remove or rely on them.
 
 The browser asks again for the sheet and the scripts on each load (`no-cache`) and does not store the rest: a change
 reaches the modules on their next load. What a module may count on is what this page says; removing or renaming any of
-it is `/_shell/v2/`, and `v1` stays while a module uses it. `/_shell/v1/nav.json`, the bar of the previous interface, was
-withdrawn on 2026-12-25: only that interface's `shell.js` asked for it, and today's takes the menu from the frame.
+it is `/_shell/v2/`, and `v1` stays while a module uses it.
 
 ## Visible name
 
