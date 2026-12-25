@@ -29,6 +29,7 @@ import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
+import { planAnswer } from "./plan-data.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
@@ -70,27 +71,6 @@ async function publishExamples() {
 }
 let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "verified", entryMode = "propio";
 let approveMode = "ok";
-// The board of the Planificador (GET /api/sections/planner): the fixture of its tests, in the workspace of the
-// synthetic person. ?planificador=ok|vacio|403|404|grande|503.
-const PLANNER = JSON.parse((await readFile(new URL("../../tests/fixtures/planificador/noviembre.json", import.meta.url), "utf8")).replaceAll('"/ejemplo/', '"/demo/'));
-function planner(query) {
-  const failure = { 403: [403, "forbidden"], 404: [404, "not_found"], grande: [409, "read_limit"], 503: [503, "request_failed"] }[plannerMode];
-  if (failure) return [failure[0], { error: { code: failure[1] } }];
-  const month = query.get("month") ?? PLANNER.month;
-  // Limited to one project (the page of a client): the fixture's rows of the project that stands for it.
-  if (query.has("project_id")) {
-    const own = "00000000-0000-4000-8000-0000000000a" + (PROJECTS.findIndex(project => project.id === query.get("project_id")) + 1);
-    const only = (rows) => (own && plannerMode !== "vacio" ? rows.filter((row) => row.project_id === own) : []);
-    return [200, { ...PLANNER, month, projects: PLANNER.projects.filter((entry) => entry.project.id === own), current: only(PLANNER.current), previous: only(PLANNER.previous), next_cursor: {} }];
-  }
-  if (plannerMode === "muchos" && month === PLANNER.month) {
-    const more = (rows) => Array.from({ length: rows.length * 8 }, (_, i) => { const row = structuredClone(rows[i % rows.length]), n = Math.floor(i / rows.length);
-      if (n) { row.work_item.id = row.work_item.id.slice(0, -4) + String(1000 + i); row.work_item.key = `${row.work_item.key}-${n}`; row.work_item.name = `${row.work_item.name} · ${n + 1}`; }
-      return row; });
-    return [200, { ...PLANNER, current: more(PLANNER.current), previous: more(PLANNER.previous) }];
-  }
-  return [200, plannerMode === "vacio" || month !== PLANNER.month ? { ...PLANNER, month, previous_month: new Date(Date.parse(month + "-01T00:00:00Z") - 86400_000).toISOString().slice(0, 7), current: [], previous: [], next_cursor: {} } : PLANNER];
-}
 // The projects of the synthetic person and a report (GET /api/sections/results). ?resultados=ok|vacio|403|grande|503.
 function results(query) {
   if (resultsMode === "403") return [403, { error: { code: "forbidden" } }];
@@ -205,25 +185,9 @@ function clientBlocks(clients) {
       const project = url.searchParams.get("project_id");
       if (project && !visible.some(client => client.plane_project_id === project)) return error(404, "not_found");
       if (!plan) return json(...results(url.searchParams));
-      const [status, value] = planner(url.searchParams);
-      if (status !== 200) return json(status, value);
-      return json(200, projectPlan(value, visible));
+      return json(...planAnswer({ query: url.searchParams, mode: plannerMode, projects: PROJECTS, visible, names: directoryNames, ids }));
     },
   };
-}
-
-function projectPlan(value, visible) {
-  const links = new Map(PROJECTS.map((project, i) => ["00000000-0000-4000-8000-0000000000a" + (i + 1),
-    visible.find(client => client.plane_project_id === project.id)]));
-  const rows = list => list.filter(row => links.get(row.project_id)).map(row => {
-    const client = links.get(row.project_id);
-    return { ...row, project_id: client.plane_project_id, client: { id: client.id, name: client.name } };
-  });
-  return { ...value, current: rows(value.current), previous: rows(value.previous),
-    projects: value.projects.filter(item => links.get(item.project.id)).map(item => {
-      const client = links.get(item.project.id);
-      return { ...item, project: { ...item.project, id: client.plane_project_id, name: client.name } };
-    }) };
 }
 
 let myClientsMode = "ok", linkMode = "ok", searchMode = "ok", profileMode = "ok", adminsMode = "ok";
