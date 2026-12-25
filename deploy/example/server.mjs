@@ -258,7 +258,7 @@ async function answer(req, res) {
   if (url.searchParams.has("plan")) planMode = url.searchParams.get("plan");
   // The notices of the departments (nexo-avisos.v1). ?avisos=ok|vacio|503.
   if (url.searchParams.has("avisos")) noticesMode = url.searchParams.get("avisos");
-  // The person's account without its Plane link (oiksys-frame.v1, «Plane section connection»): every read of Plane says so.
+  // The person's account without its Plane link (oiksys-frame.v1, «What the server says»): every read of Plane says so.
   if (linkMode !== "ok" && req.method === "GET" && url.pathname.startsWith("/api/sections/"))
     return res.writeHead(409, { "content-type": "application/json", "cache-control": "private, no-store" })
       .end(JSON.stringify({ error: { code: "plane_link_required", ...(linkMode === "falta" ? { connect: "/auth/plane/connect" } : {}) } }));
@@ -313,6 +313,9 @@ async function answer(req, res) {
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
   if (await admin(req, res, url)) return;
   if (await work(req, res, url)) return url.pathname === "/demo/restart" && res.statusCode === 200 ? webs.restart() : undefined;
+  // The page of a module is behind the sign-in, as the proxy serves it.
+  if (/^\/__modulo(-v1)?\/$/.test(url.pathname) && !(await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } })).ok)
+    return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>

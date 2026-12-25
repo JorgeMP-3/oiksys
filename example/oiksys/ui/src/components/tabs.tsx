@@ -2,7 +2,7 @@ import * as React from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { cn, focusRing } from "../cn";
 
-/* Tabs in two shapes, with what is chosen in ink and never in yellow:
+/* Tabs in two shapes, with what is chosen in ink and never in the accent:
    - "segmented" (default): the shell's segmented control (.ox-seg), to change view.
    - "line": the shell's underlined row (.ox-tabs), for the sections of a page. */
 type Variant = "segmented" | "line";

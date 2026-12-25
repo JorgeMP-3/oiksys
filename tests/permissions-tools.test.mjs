@@ -68,7 +68,7 @@ test('administration: a single catalogue, atomic writes and audit/versions', asy
   assert.equal((await f.put([role(true,'no-publicada'),{kind:'rol',role:'paid',app:'crm',action:'leer',clients:'*'}])).status,400);
   assert.equal((await f.store.read(f.owner)).body.version,beforeInvalid, 'no partial change');
   assert.equal((await f.put([role(true)],null)).status,503);
-  await assert.rejects(f.store.read(f.owner,{publicadas:async()=>{throw new Error('sin registro');}}));
+  await assert.rejects(f.store.read(f.owner,{publicadas:async()=>{throw new Error('no register');}}));
   const personal={publicadas:async()=>[{id:TOOL,nombre:TOOL_NAME,titulo:'Personal',publicacion:{nivel:'personal'}}]};
   const orphaned = (await f.store.read(f.owner,personal)).body;
   assert.ok(orphaned.herramientas.some(item => item.id === TOOL && item.state === 'unpublished'));
@@ -96,7 +96,7 @@ test('a failure of the database goes up; a person who has just become a guest ke
   await f.roles.seen({id:GUEST,display_name:'Invitada',is_guest:true});
   assert.deepEqual(await f.db.query('SELECT permitido FROM permisos_herramientas_persona WHERE user_id=$1',[GUEST]),[]);
   assert.equal(await f.store.puedeUsarHerramienta(GUEST,TOOL),false);
-  const broken={query:async()=>{throw new Error('sin base');}};
+  const broken={query:async()=>{throw new Error('no database');}};
   await assert.rejects(f.store.puedeUsarHerramienta(ANA,TOOL,broken));
 });
 

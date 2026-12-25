@@ -32,7 +32,7 @@ def register(server, bridge):
     @server.tool(structured_output=True, annotations=WRITE)
     async def apply_work_item_step_template(workspace_slug: Slug, project_id: Id, work_item_id: Id,
                                             piece_type: Literal['vn', 'vo', 'video']) -> dict[str, Any]:
-        """Apply the workspace's VN, VO or Vídeo Pasos template, as in Plane's button. Also fills an empty description and sets the piece type. Existing Pasos are preserved (applied=false); it still sets the type, but leaves the description unchanged. Top-level pieces only; undoable=false. Example: piece_type='vn'."""
+        """Apply the workspace's Pasos template for the selected piece type, as in Plane. Also fills an empty description and sets the piece type. Existing Pasos are preserved (applied=false); it still sets the type, but leaves the description unchanged. Top-level pieces only; undoable=false. Example: piece_type='video'."""
         return await logged(bridge, tool='apply_work_item_step_template', area='work', method='POST',
             path=step_path(workspace_slug, project_id, work_item_id) + 'apply-template/',
             payload={'piece_type': piece_type}, full_result=True,

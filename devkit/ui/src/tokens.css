@@ -96,13 +96,15 @@
   --text-caps--letter-spacing: var(--ox-ls-caps);
   --text-caps--font-weight: var(--ox-w-semibold);
 
-  /* The brand's radii with Tailwind's names: rounded-s and rounded-l already mean «start» and «left». xs 4 · sm 6 · md
-     8 (controls) · lg 12 (cards) · xl 16 (dialogs); rounded-full for pills. */
+  /* The system's corners with Tailwind's names: rounded-s and rounded-l already mean «start» and «left». md, controls ·
+     lg, cards · xl, dialogs · pill, badges and faces. The shell says how square they are; rounded-full only for a dot or
+     a switch, round in any look. */
   --radius-xs: var(--ox-r-xs);
   --radius-sm: var(--ox-r-s);
   --radius-md: var(--ox-r-m);
   --radius-lg: var(--ox-r-l);
   --radius-xl: var(--ox-r-xl);
+  --radius-pill: var(--ox-r-pill);
 
   --shadow-1: var(--ox-sh-1);
   --shadow-2: var(--ox-sh-2);

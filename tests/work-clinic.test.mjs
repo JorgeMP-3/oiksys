@@ -139,15 +139,15 @@ test("five people, four jobs, one directory and separate appointment and clinica
     assert.deepEqual(details.items.map(item => item.label), ["Paciente", "Última cita", "Próxima cita"]);
     assert.ok(details.items.every(item => item.text && !item.text.includes("Sin cita")));
   }
-  const pipo = clients.find(client => client.name.startsWith("Pipo"));
-  await assistant.json(record(pipo), undefined, 404);
+  const dog = clients.find(client => client.name.startsWith("Pipo"));
+  await assistant.json(record(dog), undefined, 404);
   await vet.json(summary, undefined, 403);
   const { people: recipients } = await admin.json("/api/work/v1/people");
   assert.equal(recipients.length, 5);
   const other = await account(demo.address, "vet");
   await other.request("/__entrar?quien=hugo");
   assert.equal((await other.json(registry)).clients.length, 4);
-  assert.ok((await other.json(visits)).items.some(item => item.client.id === pipo.id));
+  assert.ok((await other.json(visits)).items.some(item => item.client.id === dog.id));
 
   const message = (await reception.json(summary)).items.find(item => item.unassigned);
   const kira = clients.find(client => client.name.startsWith("Kira"));
@@ -155,7 +155,7 @@ test("five people, four jobs, one directory and separate appointment and clinica
   assert.equal((await admin.json(summary)).items.some(item => item.unassigned), false);
   const inbox = clientReads({ read: reception.json }).block("reception");
   assert.equal((await inbox.read(kira)).rows[0].body, message.text);
-  assert.equal((await inbox.read(pipo)).kind, "empty");
+  assert.equal((await inbox.read(dog)).kind, "empty");
   await vet.json(summary + "?client=" + kira.id, undefined, 403);
   await assistant.json(summary + "?client=" + kira.id, undefined, 403);
   await admin.json("/demo/restart", {});

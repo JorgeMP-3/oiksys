@@ -81,7 +81,7 @@ test('HTTP flag closes all routes before authentication, and enabled routes chec
   for (const [path,method] of [['','GET'],['','POST'],['/active','GET'],['/active','PUT'],['/catalogue','GET'],['/defaults','PUT'],[`/${id}/copy`,'POST'],[`/${id}`,'PUT'],[`/${id}`,'DELETE']])
     for (const session of [false,true]) assert.equal((await off.request('/api/views/v1'+path,method,{},session)).status,404);
   const on=await server(t,true);
-  // The frame asks for the person's view only on this signal of the session (oiksys-frame.v1, «Views»).
+  // The frame asks for the person's view only on this signal of the session (oiksys-frame.v1, «What the server says»).
   assert.equal((await (await off.request('/auth/session')).json()).views,undefined);
   assert.equal((await (await on.request('/auth/session')).json()).views,true);
   // A guest (a client's account: Plane role 5) never gets the signal, with Views on or off: the frame is the team's.

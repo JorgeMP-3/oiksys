@@ -1,5 +1,5 @@
-// The entry page of the new frame and an old link to a section (oiksys-frame.v1, «An old link to a section, without
-// a session»; oiksys-app#850): /#results reaches the entry with its fragment, and the sign-in must come back to
+// The entry page of the frame and an old link to a section (oiksys-frame.v1, «Addresses»):
+// /#results reaches the entry with its fragment, and the sign-in must come back to
 // that section's page. The built entry.js runs here on a fake page.
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
@@ -37,6 +37,6 @@ test("the sign-in returns to the page of the section that the old link asked for
   assert.deepEqual(await entry({ search: "?next=%2Fnext%2Fnoticias%2F", hash: "#results" }), to("/next/noticias/"));
   assert.deepEqual(await entry({ search: "?next=https%3A%2F%2Fevil.example%2F", hash: "#results" }), to("/next/resultados/"));
   assert.deepEqual(await entry({ search: "?next=%2F%2Fevil.example%2F" }), to("/next/"));
-  // Without the own login only Plane's link exists, with the same way back.
+  // Without the installation's own login only Plane's link exists, with the same way back.
   assert.equal((await entry({ hash: "#studio" }, false)).plane, "/auth/login?next=%2Fnext%2Festudio%2F");
 });

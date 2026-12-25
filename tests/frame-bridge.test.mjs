@@ -158,7 +158,8 @@ test("the BFF serves the bridge with one stylesheet, and the shell of the module
   assert.match(script, /^import \{ guard, startFrame, T \} from "\.\/work-frame\.js\?v=[0-9a-f]+";$/m);
   assert.match(script, /sheet\("work\.css\?v=[a-f0-9]{16}"\)/);
   assert.match(script, /sheet\("bridge\.all\.css\?v=[a-f0-9]{16}"\)/);
-  assert.equal(script.match(/^import /gm).length, 1);
+  assert.match(script, /^import \{ ask \} from "\.\/session\.js\?v=[0-9a-f]+";$/m);
+  assert.equal(script.match(/^import /gm).length, 2);
   const sheets = await Promise.all(["tokens.css", "frame.css", "work.css"].map((name) => get(`/_frame/v1/${name}`)));
   assert.equal(await get("/_frame/v1/bridge.all.css"), sheets.join("\n"));
   // No static import: the module's own content never waits for the rail.

@@ -1,5 +1,6 @@
-import { session } from "./page.js";
-import { menuReady } from "./shell.js";
+// OikSys frame v1 · the Inicio of an installation without projects (src/render-local.mjs).
+import { menuReady, startFrame } from "./shell.js";
+import { pageOfFragment } from "./menu-model.js";
 import { el, read } from "./dom.js";
 import { mountQuick } from "./inicio.js";
 import { quickAccess } from "./views-model.js";
@@ -8,6 +9,11 @@ import T from "./es.js";
 import PAGES from "./pages.js";
 
 const find = selector => document.querySelector(selector);
+// An old link to a part of the previous interface (/shell/#perfil, /movil/#cliente) goes to its page instead of starting
+// Inicio, as in frame.js.
+const moved = pageOfFragment(location.hash, PAGES);
+if (moved) location.replace(moved);
+const session = moved ? null : await startFrame();
 if (session) {
   find("[data-local-greeting]").textContent = T.local.greeting(session.user.display_name?.split(" ")[0]);
   find("[data-local-date]").textContent = new Intl.DateTimeFormat("es-ES", { dateStyle: "full" }).format(new Date());

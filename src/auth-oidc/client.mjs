@@ -6,7 +6,7 @@ import { INSTALLATION } from "../installation.mjs";
 
 export const ISSUER = INSTALLATION.loginIssuer;
 // Where the token exchange and the keys are asked: the login's own address, or the private one of the installation
-// (NEXO_OIDC_INTERNAL_ORIGIN).
+// (OIKSYS_OIDC_INTERNAL_ORIGIN).
 export const INTERNAL_ORIGIN = INSTALLATION.login;
 export const CLIENT_ID = "oiksys-app";
 export const CALLBACK = INSTALLATION.oidcCallback;
