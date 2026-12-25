@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 
 SERVER = Path(__file__).resolve().parents[1]
@@ -84,6 +84,27 @@ class Installation(unittest.TestCase):
         self.assertEqual((self.state / "secrets/owners").read_bytes(), owners)
         self.assertEqual(calls, ["original", "original", "database"])
         self.assertEqual(self.ops["revision"](), "original")
+
+    @patch("os.getuid", return_value=0)
+    @patch("fcntl.flock")
+    @patch("os.chown")
+    def test_install_command_and_advice_before_first_boot(self, *_):
+        self.addCleanup(os.umask, os.umask(0o077))
+        calls = []
+        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda: None,
+                                      detach=lambda: None, start=lambda: calls.append("started"))
+        args = ["oiksys", "install", self.args.portal, self.args.login, self.args.name,
+                self.args.owner, str(self.args.logo), "--lab"]
+        with patch("sys.argv", args):
+            self.ops["main"]()
+        self.assertEqual(calls, ["started"])
+        with patch("sys.argv", ["oiksys", "resend"]), self.assertRaisesRegex(SystemExit, "oiksys start"):
+            self.ops["main"]()
+        output = StringIO()
+        with patch("sys.argv", ["oiksys", "status"]), redirect_stdout(output):
+            self.ops["main"]()
+        self.assertIn("oiksys start", output.getvalue())
+        self.assertNotIn("recover", output.getvalue())
 
     def test_repeating_install_resumes_saved_settings_and_refuses_a_different_owner(self):
         calls = []

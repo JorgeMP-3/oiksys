@@ -334,6 +334,9 @@ async function recover(admin, guest, id) {
 
 async function check() {
   await checkPasswordPolicy();
+  step = "check the original invitation after restarting delivery";
+  execFileSync("docker", ["restart", "oiksys-invitations-1"], { stdio: "pipe" });
+  cli("start");
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";

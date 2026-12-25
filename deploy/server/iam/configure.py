@@ -87,18 +87,26 @@ def flow(name, title, kind, stages, guard=None):
     obj, _ = Flow.objects.update_or_create(slug=slug, defaults=dict(
         name=slug, title=title, designation=kind, background="",
         authentication="require_authenticated" if kind == "authorization" else "none"))
-    FlowStageBinding.objects.filter(target=obj).delete()
-    for order, item in enumerate(stages, 1):
-        if not guard:
+    bindings = FlowStageBinding.objects.filter(target=obj)
+    if not guard:
+        bindings.delete()
+        for order, item in enumerate(stages, 1):
             FlowStageBinding.objects.create(target=obj, stage=item, order=order * 10)
-            continue
-        deny = stage(DenyStage, "expired", deny_message=TEXT["expired"])
+        return obj
+    # The activation plan stored with a mailed link references these bindings
+    # by ID. A restart during first installation must keep those references.
+    keep = []
+    deny = stage(DenyStage, "expired", deny_message=TEXT["expired"])
+    for order, item in enumerate(stages, 1):
         for step, negate in [(deny, True), (item, False)]:
-            binding = FlowStageBinding.objects.create(
+            binding, _ = FlowStageBinding.objects.update_or_create(
                 target=obj, stage=step, order=order * 10 - int(negate),
-                evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all")
-            PolicyBinding.objects.create(target=binding, policy=guard, order=0, negate=negate,
-                                         failure_result=False)
+                defaults=dict(evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all"))
+            policy, _ = PolicyBinding.objects.update_or_create(target=binding, policy=guard, order=0,
+                                                               defaults=dict(negate=negate, failure_result=False))
+            PolicyBinding.objects.filter(target=binding).exclude(pk=policy.pk).delete()
+            keep.append(binding.pk)
+    bindings.exclude(pk__in=keep).delete()
     return obj
 
 

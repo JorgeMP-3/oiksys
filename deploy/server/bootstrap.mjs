@@ -16,7 +16,11 @@ try {
   const issuer = config.oidc.client.issuer;
   const [owner] = await db.query(`SELECT u.status, i.subject FROM oiksys_users u
     LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2 WHERE u.id=$1`, [id, issuer]);
-  if (action === 'recover') {
+  if (!owner && (action === 'resend' || action === 'status') &&
+      !(await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length) {
+    console.warn(text.continueInstall);
+    if (action === 'resend') process.exitCode = 1;
+  } else if (action === 'recover') {
     await recover(db, config, process.env.FIRST_ADMIN, process.env.RECOVERY_ACCOUNT);
     console.log(text.recoverySent);
   } else if (action === 'resend') {
