@@ -100,7 +100,7 @@ test("each block: what a failure of its owner does, and what it shows for each a
   assert.deepEqual(adsBlockOf({ groups: [] }), { kind: "empty" });
   assert.deepEqual(adsBlockOf(null), { kind: "down" });
   for (const metric of ["spend", "leads"]) { const unread = totals(100, 10); unread.groups[0].current[metric] = null; assert.deepEqual(adsBlockOf(unread), { kind: "down" }); }
-  assert.deepEqual(adsBlockOf(totals(300, 0)).figures.cpl, null);
+  assert.deepEqual(adsBlockOf(totals(300, 0)).groups[0].figures.cpl, null);
   // CRM: each status says why; a total the CRM did not give is null, never zero; sources apart.
   for (const status of ["unlinked", "no_window", "not_in_crm"]) assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status, sources: [] }), { kind: "why", status });
   assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [] }), { kind: "empty" });
@@ -125,12 +125,19 @@ test("each block: what a failure of its owner does, and what it shows for each a
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [{ work_item: {} }], to_review: [] }, link, "Sin nombre").pending.items[0].name, "Sin nombre");
 });
 
+// The same week with a second account, in dollars, that has data of two of its seven days.
+const twoCurrencies = (euros) => { const [group] = PHONE.totals.groups, coverage = (days_with_rows) => ({ requested_days: 7, days_with_rows, failed_days: 0 });
+  return { ...PHONE.totals, groups: [{ ...group, coverage: coverage(euros) }, { ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: {}, coverage: coverage(2) }] }; };
 test("the days without data are said, and what asks for a look: the verdicts of Jev and the adverts, never a zero nobody gave", () => {
-  assert.deepEqual(coverageOf(PHONE.totals), { days: 6, of: 7 });
-  const covered = (...groups) => coverageOf({ groups: groups.map(([days_with_rows, requested_days]) => ({ coverage: { days_with_rows, requested_days } })) });
-  // The group with most days missing; none when every day has data, or when Anuncios does not say.
-  assert.deepEqual([covered([30, 30]), covered([28, 30], [10, 30], [30, 30]), covered([null, 30]), covered(["28", 30])], [null, { days: 10, of: 30 }, null, null]);
-  for (const body of [null, {}, { groups: "x" }, { groups: [null, {}] }]) assert.equal(coverageOf(body), null);
+  assert.deepEqual(coverageOf(PHONE.totals.groups[0]), { days: 6, of: 7 });
+  const covered = (days_with_rows, requested_days) => coverageOf({ coverage: { days_with_rows, requested_days } });
+  // None when every day has data, or when Anuncios does not say.
+  assert.deepEqual([covered(30, 30), covered(10, 30), covered(null, 30), covered("28", 30)], [null, { days: 10, of: 30 }, null, null]);
+  for (const group of [null, undefined, {}, { coverage: null }]) assert.equal(coverageOf(group), null);
+  // Each currency keeps its figures and its own days, in the order Anuncios gives them: the larger one may be complete.
+  for (const [euros, missing] of [[6, { days: 6, of: 7 }], [7, null]]) assert.deepEqual(
+    adsBlockOf(twoCurrencies(euros)).groups.map((group) => [group.figures.currency, group.figures.spend, group.figures.leads, group.missing]),
+    [["EUR", 812.4, 37, missing], ["USD", 120, 4, { days: 2, of: 7 }]]);
 
   const shown = attentionOf(PHONE.ads);
   assert.deepEqual(shown.verdicts, [{ id: "bad", count: 1 }, { id: "warn", count: 2 }, { id: "insufficient", count: 2 }, { id: "good", count: 6 }, { id: "unknown", count: 1 }]);
@@ -683,6 +690,24 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     await settled();
     await page.answer(looks("cl_sur", "period=month"), 200, { ...NO_ADS, kpis: { by_verdict: { good: 4 } } });
     assert.ok(look.textContent.includes("En rumbo4" + T.attention.none));
+  });
+
+  await t.test("a client with two currencies: each with its figures and its own days without data, and none under the other's", async () => {
+    const WEEK = clientPeriodOf("?periodo=last_7_days").query;
+    const lines = async (euros) => {
+      const page = await opened("?cliente=cl_sur&periodo=last_7_days");
+      await page.answer(MINE, 200, MY);
+      await page.answer(`${API}/clients/cl_sur/totals?${WEEK}`, 200, twoCurrencies(euros));
+      return page.find((node) => ["H3", "DL"].includes(node.tagName) || node.attrs?.has("data-ok-coverage"), page.block("ads"))
+        .map((node) => node.textContent.replaceAll("\u00a0", " "));
+    };
+    const [euroTitle, euroFigures, euroDays, dollarTitle, dollarFigures, dollarDays, ...rest] = await lines(6);
+    assert.deepEqual([euroTitle, euroDays, dollarTitle, dollarDays, rest], ["Gasto en EUR", "Cifras incompletas: con datos 6 de 7 días.", "Gasto en USD", "Cifras incompletas: con datos 2 de 7 días.", []]);
+    assert.match(euroFigures, /Leads37.*Gasto812,40 €.*Coste por lead21,96 €/);
+    assert.match(dollarFigures, /Leads4.*Gasto120,00 US\$.*Coste por lead30,00 US\$/);
+    // The larger one is complete: nothing is said of its days.
+    const whole = await lines(7);
+    assert.deepEqual([whole.length, whole[0], whole[2], whole[4]], [5, "Gasto en EUR", "Gasto en USD", "Cifras incompletas: con datos 2 de 7 días."]);
   });
 
   await t.test("a page whose blocks are all denied says so; a 401 of the BFF ends the session", async () => {

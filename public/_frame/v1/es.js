@@ -1036,8 +1036,9 @@ export default {
     noPlane: "Este cliente no tiene un proyecto de Plane en el que estés: aquí no salen su plan ni sus piezas.",
     ads: { title: "Anuncios", source: "Según Anuncios, frente al periodo anterior equivalente", open: "Abrir en Anuncios",
       spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en anuncios en este periodo.", down: "Anuncios no responde ahora.",
-      coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.`,
-      otherGroups: "Hay cifras en otra moneda o forma de contar que no entran aquí: míralas en Anuncios." },
+      // One block of figures per currency, when there are several.
+      group: (currency) => `Gasto en ${currency}`,
+      coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
     // The verdict of Jev on each advert, in the words Anuncios uses.
     attention: { title: "Lo que pide una mirada", source: "Según Jev, en Anuncios", open: "Ver sus anuncios",
       verdicts: { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin lectura de Jev" }, doubt: "Jev duda",
