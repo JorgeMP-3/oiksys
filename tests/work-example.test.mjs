@@ -1,4 +1,4 @@
-import { account, examplePages } from "../test-support/work-pages.mjs";
+import { account, checkGuest } from "../test-support/work-pages.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -21,8 +21,7 @@ const order = {
 };
 
 test("agency sessions, registry, work, restricted previews and browser-specific failures", { timeout: 120000 }, async t => {
-  const dist = await examplePages(t);
-  const demo = await startExample({ port: 0, dist });
+  const demo = await startExample({ port: 0, frame: "defecto" });
   t.after(demo.close);
   const accounts = {}, users = new Set();
   for (const [role, labels] of Object.entries(order)) {
@@ -36,11 +35,12 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
     assert.equal(data.can.includes("approve"), a.session.capabilities.format_approvals);
     assert.equal(data.catalogue.flatMap(group => group.items).some(item => item.id === "administration"), data.can.includes("clients"));
     assert.equal((await a.json(list)).clients.length, count[role], role);
+    await a.checkLinks({ html, data });
     users.add(data.person.id);
   }
   assert.equal(users.size, Object.keys(order).length);
   const guest = await account(demo.address, "client");
-  assert.equal(await (await guest.request("/next/")).text(), "guest");
+  await checkGuest(guest);
   await guest.json(tasks, undefined, 403);
   const { admin, paid, agile } = accounts;
   const { view } = await paid.json("/api/views/v1", { name: "Mine", menu: ["home", "clients"] }, 201);

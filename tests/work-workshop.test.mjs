@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { account, examplePages } = await import("../test-support/work-pages.mjs");
+const { account, checkGuest } = await import("../test-support/work-pages.mjs");
 const { startWorkshop } = await import("../deploy/workshop/server.mjs");
 
 test("workshop home, client scope, concurrent changes and a guest with no menu", { timeout: 120000 }, async t => {
-  const demo = await startWorkshop({ port: 0, dist: await examplePages(t) });
+  const demo = await startWorkshop({ port: 0 });
   t.after(demo.close);
   const manager = await account(demo.address, "admin"), worker = await account(demo.address, "carpentry");
   for (const person of [manager, worker]) {
@@ -20,11 +20,11 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
     assert.equal(data.person.id, person.session.user.id);
     assert.equal(person.session.views, undefined);
     assert.doesNotMatch(html, /\bPlane\b|connect_plane|\/next\/bandeja\//);
-    assert.equal((await person.request("/m/cortes/")).status, 200);
+    await person.checkLinks({ html, data });
   }
   for (const role of ["client", "pendiente"]) {
     const person = await account(demo.address, role);
-    assert.equal(await (await person.request("/next/")).text(), "guest");
+    await checkGuest(person);
     for (const path of ["/api/work/v1/todos", "/api/work/v1/people", "/api/work/v1/later", "/api/bff/v1/my-clients"]) {
       assert.equal((await person.request(path)).status, 403);
     }
