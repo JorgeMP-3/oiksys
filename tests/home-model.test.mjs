@@ -63,8 +63,8 @@ test("work, decisions and signals are yours; what somebody said has arrived; wha
 
 test("what this person has made and another has to approve comes last, and does not count as theirs", () => {
   const piece = (id, own) => ({ work_item: { name: id }, author: { display_name: "Ana" }, client: { id: "cl_1", name: "Uno" }, approval: { execution_id: id }, can: ["approve"], ...own });
-  const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
-  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti"]]]);
+  const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("campaign", { approval: null, blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti", "Uno · Hecha por ti"]]], "also a campaign, which is approved in Plane");
   assert.equal(countOf(lists), 1);
 });
 
