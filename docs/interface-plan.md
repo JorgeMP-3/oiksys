@@ -259,7 +259,7 @@ The first only reads, so it does not wait for anybody to decide whether OikSys w
 
 ## 4. The technical base
 
-[The comparison](interface-foundation.md) measures six ways and recommends one. This section says what the plan takes from it, where it goes further and what would change it. The owner does not need to choose here: it is tried in the proposal and decided with what comes out.
+[The comparison](interface-foundation.md) considers six options. It tested native controls (A), React with the kit (C) and Basecoat (E) on the same list. It tried `lit-html` (B) only on a small filter and dialog. The two options that keep part of the application mounted between pages (D and F) were assessed without building them. The proposal tests C in Inicio and Clientes before deciding.
 
 ### What is proposed
 
@@ -278,9 +278,11 @@ With at most nine entries the menu does not need to scroll, so there is no posit
 
 **One look.** Before putting the kit in the portal, its colours, type, corners and sizes have to be those of the frame. Today they are of the previous look (Rubik and yellow). `src/frame-first-paint.css` already translates 43 values; sizes, touch heights and corners are missing. It is done once and also changes the tools.
 
-### Why the kit, and not our own controls
+### Why try the kit first
 
-The comparison has the same list passing the same eleven checks with 205 lines made by hand, page and menu, and with 148 made with the kit. The difference is the menu, which would be ours, and that there would be two sets of controls that behave differently. What weighs most here is not the lines. **The aim of OikSys is that anybody makes applications for it with the kit**, and a kit the portal itself does not use falls behind: it has already happened, with its previous look.
+**The tools already use the kit.** Using the same controls in the portal gives the people who build tools the same fixes and improvements. Maintaining a second implementation risks the two drifting apart, as happened with the previous look.
+
+The [trial list](interface-foundation.md#the-same-task-in-each-library) alone cannot show a saving. Its 205 native lines include a reusable 72-line menu. The kit's 148 omit shared styles and build configuration. Count shared work once across Inicio and Clientes and check how many other controls the pages actually reuse.
 
 What the plan rules out is going on drawing by hand where people write:
 
@@ -293,16 +295,19 @@ What the plan rules out is going on drawing by hand where people write:
 | By hand, piece by piece | 39 | Everything |
 | With `lit-html` (option B) | 15 | Everything |
 
-React does what `lit-html` does. So if the kit does not pay off, **the way back is B and not A**: five files of a free library, copied as they are and without a build step, 5.7 kB compressed.
+If the kit does not pay off, **use `lit-html` (B) for rendering**. Its five files can be copied as they are, without a build step, at 5.7 kB compressed.
 
 ### What it costs
 
 | | |
 |---|---|
-| To download | Some 110 kB of JavaScript, compressed, the first time, for that list. Less than the two typefaces of today (130 kB). Later it comes from the browser |
+| To download | About 110 kB of compressed JavaScript for the trial list on the first visit. The browser can reuse unchanged files on later visits |
+| To start | Each fresh document using the kit starts React and mounts the controls again, even with cached files |
 | To build | A build step for the portal (Vite, which the kit already uses), and importing `devkit/ui/src` from the same repository, without a copy |
 | To correct | After «Más tarde», the kit's menu returns the focus to its button and not to the row. The comparison already corrected it, with 15 lines in the page and none in the kit. The dialog needs the form of a sheet from below for the phone |
 | What stays double | Button, field, dialog and table exist in HTML and in the kit. Both take their values from one file, and a test photographs them side by side |
+
+In the [reviewer's warm-cache comparison](interface-foundation.md#startup-with-cached-files) at 390 × 844, median time from the first byte of HTML to the animation frame after the first row entered the document was **243 ms with the kit and 188 ms native** in Chromium. With a 4× CPU slowdown it was **779 and 580 ms**. In WebKit it was **375 and 262 ms**. Compare within each pair. The shared machine was busy, and only Chromium had simulated network latency. These figures include other page startup work. The probe did not measure when a row could be tapped or run on a physical iPhone.
 
 ### What is thrown away, and what stays
 
@@ -319,11 +324,11 @@ Resumen, Aplicaciones and Galería also go as pages.
 
 At the end of the proposal, with Inicio and Clientes made, each drawn once, with the kit. **The kit stays if the three are true:**
 
-1. **It leaves less code to maintain.** What was written for the kit (adapters, corrections, packaging) takes fewer lines than the controls the two pages take from it. A menu of our own is 72. The others are estimated, and the count says which.
+1. **It leaves less code to maintain.** The adapters, styles, corrections and packaging added for the kit take fewer lines than implementing the controls the two pages reuse. Count each shared item once and mark estimates.
 2. **It works.** It passes the eleven checks of the comparison, in Chromium and in WebKit, and those of [section 6](#checks-that-are-the-same-for-every-piece). It passes the eleven in the trial list. Here it has to pass them in Inicio, with its real rows, before drawing Clientes.
-3. **It is not slower.** On the owner's iPhone, from pressing an entry of the menu to being able to press a row, it is not noticeably slower than today.
+3. **It is not slower.** On the owner's iPhone, from pressing an entry of the menu to being able to press a row, it is not noticeably slower than today. Also time the kit separately on warm visits, from starting its entry script to the first interactive row. Record waits for data so a faster server-rendered menu or different response times cannot hide a slow startup.
 
-If one fails, the two pages are drawn again with `lit-html`, over the same models, actions and styles. The menu and the sheet would come from Basecoat, or be ours.
+If one fails, draw both pages with `lit-html` over the same models, actions and styles. Try Basecoat's scripts with our own CSS for controls such as the menu. Check the mobile sheet separately. The comparison tested the menu alone, without `lit-html`.
 
 **Why it is not drawn both ways.** None of the three needs a second drawing: they compare with the controls that are saved, with a list of checks and with today. The comparison already drew the same list by hand, with the kit and with Basecoat, and the test above, of a smaller screen, adds `lit-html`. What stays unknown is how many lines a whole page would have with `lit-html`.
 
@@ -341,9 +346,7 @@ It would go to a permanent application (option D) only if people need something 
 
 A test holds it: the first three run in Node without a browser and import neither React nor the kit, and the components make no request.
 
-**Where this differs from the comparison.** There, the kit is tried on Bandeja, in third place, and compared later on a second page. Here Bandeja is a part of Inicio, so the trial comes forward to the proposal, with two pages.
-
-**Why not Basecoat** (option E), a library of ready-made controls without React. The comparison has tried it and it is a serious alternative: 6 kB of JavaScript for that list and not 109, without a build step, and its menu also works inside a tool made with React. It is not the first choice because its style sheet (35 kB) changes the rest of the page, its menu needed help to stay on the screen, and the tools, which already use the kit, would have to change controls for there to be only one set. If the kit fails, its controls are tried before writing our own.
+**Why not Basecoat first?** Existing tools already use the kit. Starting with Basecoat (E) would mean maintaining another set of controls or migrating those tools. Basecoat works without React and its menu also worked inside a React tool. The [list](interface-foundation.md#the-same-task-in-each-library) needed about 6 kB of compressed JavaScript. With a placement adjustment and a check that recognises the active option through `aria-activedescendant`, it passed all eleven checks with either stylesheet. The optional prebuilt sheet changes scrolling. The fallback uses Basecoat's scripts with local styles, which took 19 lines of CSS for the menu.
 
 ## 5. The proposal
 
@@ -529,11 +532,11 @@ The rest is chosen by trying the proposal: the type, the button on the phone, an
 
 ### How it was measured
 
-On 2026-12-25, in a disposable container and with invented data. The machine was shared with other agents, so **no time in milliseconds is given**: only what is there or not, and the jumps.
+The plan's own checks used invented data in a disposable container on 2026-12-25. They measured what appeared and what moved. The startup times in section 4 come from a separate review.
 
 - **The first image and the jumps:** `integration` at `c6f70c3`, theme `oiksys`, signed in as the person of Paid Media, at 1440 × 900 and 390 × 844. Each page five times, coming from Mi perfil, and the middle value. The first image is what the first `requestAnimationFrame` with a menu in the document sees. The jumps are the sum of `layout-shift`, which only Chromium gives.
 - **The menu of the server:** the same commit with a change that was not kept. It asked the portal itself for the session, the roles and the tools, so its cost is not that of the real one, and it took the levels from `roles.json`, so it does not prove the list of section 2. Personal views, the tool pages and Administración were not tried.
 - **The selection that is lost, the approval of three formats, creating a client and a problem:** by hand, with Playwright, in the example.
 - **The three ways of drawing:** 30 rows, two selected, one open with a text and something unfolded. An answer arrives with a new row above, one less and one changed, and two more letters are typed. Chromium and WebKit give the same. Lines without blanks or comments, all three written by the same hand. `lit-html` 3.3.1, licence BSD-3-Clause.
 - **What the server can do:** read in the routes, the contracts and the tools of the connector, on `integration` at `24b9278`, `JorgeMP-3/one-interface` at `13fdee6` and #14 at `a7bd0e2`. The additions to Plane have not been read.
-- **The figures of the kit and of Basecoat:** those of the comparison at `6b850d8`, not repeated here.
+- The kit and Basecoat figures come from the [comparison at `6b850d8`](https://github.com/JorgeMP-3/oiksys/blob/6b850d8c201164aecd3b76dda865f75f7b324020/docs/interface-foundation.md) and its [second review](https://github.com/JorgeMP-3/oiksys/tree/2e4a46d6a9fcd718398b7ab820e3e76579d8ac63/review/pr-4/round-2).
