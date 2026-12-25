@@ -25,7 +25,7 @@ const PENDING = [
   "test-support/frame-muestra/", "test-support/herramientas.mjs", "tests/frame-incidencias.test.mjs",
 ];
 // Not ours, or made by a program.
-const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.git)(\/|$)/;
+const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const allowed = new Set(Object.keys(ALLOWED));
@@ -53,7 +53,7 @@ test("every entry of the pending list still has something to translate", async (
 
 test("a sentence is told by its words, not by one name of a contract or one word of both languages", () => {
   for (const text of ["dada de baja", "ya no había nada", "tampoco en los efectivos", "quitar permiso", "sin sesión",
-    "permisos: el PUT valida y audita", "px de ancho"]) assert.notDeepEqual(spanishText(text), [], text);
+    "permisos: el PUT valida y audita", "px de ancho", "alta, lectura y revisión: the link in force and what a module sees"]) assert.notDeepEqual(spanishText(text), [], text);
   for (const text of ["no", "a normal total", "the audit goes with kind cliente", "it does not open for whoever has agente · administrar",
     "only `mostrar` changes", "it says «Volver a Inicio»", "sin_correo stays empty", "GET /api/inicio/avisos answers 404",
     "the final idea of the panel", "409 version_conflict"]) assert.deepEqual(spanishText(text), [], text);

@@ -70,7 +70,7 @@ test("the markup: the section goes after «Tu rol», with its sentence and no na
   assert.doesNotMatch(html, /\sstyle=|<style/);
 });
 
-test("Lo que puedes ver y hacer in a page: the table, the names on demand, the tools, and every failure said", async (t) => {
+test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, the tools, and every failure said", async (t) => {
   const dist = await tempDir(t, "frame-permissions-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });

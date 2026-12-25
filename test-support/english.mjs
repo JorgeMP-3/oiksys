@@ -20,16 +20,16 @@ const plain = (word) => word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "
 // Quoted text, code between backticks, addresses, routes, settings and dotted names are not prose.
 const prose = (text) => text.replace(/«[^»]*»|“[^”]*”|"[^"\n]*"|`[^`]*`/g, " ").replace(/\S*[/_@=:<>{}$#.][\w/_@=:<>{}$#*.…-]+\S*/g, " ");
 
-/** The Spanish words of a sentence when they are at least as many as the English ones; none otherwise. */
+/** The Spanish words of a sentence when they are at least as many as the English ones or three go together; none otherwise. */
 export function spanishText(text, allowed = new Set()) {
-  const found = []; let other = 0;
+  const found = []; let other = 0, together = 0, most = 0;
   for (const word of prose(text).match(/\p{L}+/gu) ?? []) {
     const w = plain(word);
     if (NEUTRAL.has(w) || allowed.has(w) || (w.length === 1 && w !== "y")) continue;
-    if (SMALL_SPANISH.has(w) || /[áéíóúñ]/i.test(word) || (SPANISH.has(w) && !ENGLISH.has(w))) found.push(word);
-    else if (SMALL_ENGLISH.has(w) || (ENGLISH.has(w) && !SPANISH.has(w))) other++;
+    if (SMALL_SPANISH.has(w) || /[áéíóúñ]/i.test(word) || (SPANISH.has(w) && !ENGLISH.has(w))) { found.push(word); most = Math.max(most, ++together); }
+    else { together = 0; if (SMALL_ENGLISH.has(w) || (ENGLISH.has(w) && !SPANISH.has(w))) other++; }
   }
-  return found.length >= other ? found : [];
+  return found.length >= other || most >= 3 ? found : [];
 }
 
 /** The Spanish words inside a name of the code: `tareasDe`, `MAX_AVISOS`, `alta-invitada`. A word of both languages passes. */

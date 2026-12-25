@@ -71,7 +71,7 @@ test("the landmarks of the frame: the side bar, its navigation and the top bar, 
   assert.equal(report.split('role: "status", text: t.ready').length - 1, 1);
   assert.ok(report.indexOf('role: "status", text: t.ready') < report.indexOf('el("h2", { class: "ok-h2" }, report.project_name'));
   assert.match(await readFile(join(dist, "_frame/v1/es.js"), "utf8"), /ready: "Informe cargado\."/);
-  // Cómo se conecta: the map has its own heading, for who cannot see it, before the headings of its layers.
+  // «Cómo se conecta»: the map has its own heading, for who cannot see it, before the headings of its layers.
   const connections = await readFile(join(dist, "next/conexiones/index.html"), "utf8");
   // Its ownership table is named by the heading above it, «Quién es dueño de qué».
   const owner = /<h3 class="ok-item-title" id="(ok-c-where-\d+)">Quién es dueño de qué<\/h3>/.exec(connections)?.[1];

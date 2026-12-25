@@ -2057,7 +2057,7 @@ async function agentsPerson(f) {
   };
 }
 
-test("agente · administrar: Agentes asks for the second factor whatever the session is; the rest is still open", async t => {
+test("`agente` · `administrar`: Agentes asks for the second factor whatever the session is; the rest is still open", async t => {
   const f = await fixture(t, withAgents()), { request, login, claims, sessionCookie, connect } = f;
   const { own, template } = await agentsPerson(f);
   claims.amr = ["pwd"];

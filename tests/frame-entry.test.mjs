@@ -728,7 +728,7 @@ test("the BFF serves Paid Media and Estudio", async (t) => {
 
 // --- «Cómo se conecta» and the connector guides --------------------------------------------------------------
 
-test("the BFF serves Cómo se conecta and the guides of the connectors", async (t) => {
+test("the BFF serves «Cómo se conecta» and the guides of the connectors", async (t) => {
   const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA), guest = await f.sesion(GUEST);
   const pages = { "/next/conexiones/": "conexiones", "/next/conectar/": "guias", "/next/conectar/plane/": "guias", "/next/conectar/correo/": "guias", "/next/conectar/clickup/": "guias" };
   for (const [next, current] of Object.entries(pages)) {
