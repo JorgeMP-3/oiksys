@@ -936,6 +936,13 @@ hands the page to `bridge.js` when this browser carries the mark of the new fram
   guide. Today's `/guias/` ignores the mark. A video recorded again loses it.
 - The bridge is temporary. A module that links `mount.js` does not use it, and it is removed with `oiksys-shell.v1`.
 
+### Saved addresses
+
+A signed-in user denied access to the local administration panel or Webs receives the frame's static
+403 page with a link back to Inicio. A missing Webs installation serves the 404 page. These responses
+are private and uncached. They do not load a team menu or the protected page.
+The Webs checks also apply to `/webs/` and the page's `index.html` address.
+
 ### The stand-in pages
 
 «No disponible» (`/_shell/no-disponible/<section>/`, what the proxy serves with 503 when a module does not answer)

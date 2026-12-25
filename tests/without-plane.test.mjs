@@ -13,6 +13,7 @@ const { buildAll } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
+const { issueForInstallation } = await import("../src/auth-oidc/emergencia.mjs");
 const { parseServices, tokenHash } = await import("../src/permisos.mjs");
 const { ClientRegistry } = await import("../src/clientes.mjs");
 const { createBffServer } = await import("../src/server.mjs");
@@ -103,10 +104,29 @@ test("own login checks the directory, owner MFA, current classification and per-
   const adminPage = await get("/equipo/", admin);
   assert.equal(adminPage.status, 200);
   assert.match(await adminPage.text(), /data-local/);
-  assert.equal((await get("/equipo/", employee)).status, 403);
+  for (const [path, status] of [["/equipo/", 403], ["/webs/", 404], ["/next/webs/", 404]]) {
+    const page = await fetch(base + path, { headers: { cookie: employee, accept: "text/html" } });
+    assert.equal(page.status, status);
+    assert.equal(page.headers.get("cache-control"), "private, no-store");
+    const html = await page.text();
+    assert.match(html, status === 403 ? /No tienes permiso para entrar aquí/ : /Esta página no existe/);
+    assert.match(html, /data-ok-home/);
+    assert.doesNotMatch(html, /data-ok-menu|data-local|\bPlane\b/);
+  }
   assert.equal((await get("/api/admin/invitations", admin)).status, 404);
   assert.equal(who.capabilities.invitations, false);
   assert.equal(who.user.is_owner, true);
+  // A standalone owner has no legacy team flag. The command and the redemption route must agree.
+  assert.equal((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [owner]))[0].is_guest, true);
+  const { code } = await issueForInstallation(db, config, owner);
+  await assert.rejects(issueForInstallation(db, config, worker), /administración/);
+  const redeem = () => fetch(base + "/auth/callback", { method: "POST",
+    headers: { origin: INSTALLATION.origin, "content-type": "application/json" }, body: JSON.stringify({ emergency: code }) });
+  const recovery = await redeem();
+  assert.equal(recovery.status, 200);
+  const recovered = await session(recovery.headers.get("set-cookie").split(";")[0]);
+  assert.equal(recovered.user.can_manage_roles, true);
+  assert.equal((await redeem()).status, 400);
   assert.equal((await session(employee)).user.is_guest, true);
   for (const path of ["/auth/login", "/api/webs", "/auth/plane/connect", "/auth/callback", "/api/sections/plan", "/api/bff/v1/my-pieces"])
     assert.equal((await get(path, admin)).status, 404, path);
@@ -139,13 +159,60 @@ test("own login checks the directory, owner MFA, current classification and per-
   };
   for (const id of [owner, worker]) for (const client of [one, two])
     assert.equal(await connector(id, client.id), (id === owner) === (client === one));
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [worker, owner]);
   assert.equal((await classify("client")).status, 200);
+  await assert.rejects(issueForInstallation(db, config, worker), /administración/);
   assert.equal((await session(employee)).user.is_guest, true);
   assert.equal(await connector(worker, two.id), false);
   await db.run("UPDATE local_membership_mode SET mode='0' WHERE id=1");
   assert.equal((await get("/auth/session", employee)).status, 503);
+  await assert.rejects(issueForInstallation(db, config, owner), /membership_mode_unavailable/);
   await db.run("UPDATE local_membership_mode SET mode='1' WHERE id=1");
   await map.setStatus(worker, "disabled", owner);
   assert.equal((await get("/auth/session", employee)).status, 401);
   assert.deepEqual(external, []);
+});
+
+test("a guest invitation is never a team account, even before delivery or after a first sign-in", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  await map.firstOwner(issuer, "initial", owner);
+  const subject = randomUUID();
+  let invitation;
+  config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
+    exchange: async () => ({ issuer, subject, name: "Inés Oliva", mfa: false }) };
+  config.puertaAltas = { orden: async (operation, body) => {
+    assert.equal(operation, "invitar");
+    invitation = body.solicitud;
+    assert.equal(body.admin, false);
+    return { subject };
+  } };
+  const server = createBffServer(config, { db });
+  assert.equal(await server.membershipReady, true);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const login = await server.sessionStore.create({ provider: "oidc", issuer, subject: "initial", user: { id: owner }, mfa: true });
+  const cookie = "__Host-nexo=" + login.cookie;
+  const { csrf_token } = await (await fetch(base + "/auth/session", { headers: { cookie } })).json();
+  const response = await fetch(base + "/api/admin/invitations", { method: "POST",
+    headers: { cookie, origin: INSTALLATION.origin, "content-type": "application/json", "x-csrf-token": csrf_token },
+    body: JSON.stringify({ nombre: "Inés Oliva", correo: "ines@veta.example", role: "client" }) });
+  assert.equal(response.status, 202);
+  const { id, user_id: created } = await response.json();
+  assert.equal(id, invitation);
+  assert.deepEqual(await db.query("SELECT new_type FROM local_membership_audit WHERE user_id=$1", [created]), [{ new_type: "client" }]);
+  assert.equal((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [created]))[0].is_guest, true);
+  assert.deepEqual(await db.query("SELECT role FROM role_assignments WHERE user_id=$1", [created]), []);
+  const start = await fetch(base + "/auth/oidc/login", { redirect: "manual" });
+  const state = new URL(start.headers.get("location"), base).searchParams.get("state");
+  const callback = await fetch(base + "/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }),
+    { redirect: "manual", headers: { cookie: start.headers.get("set-cookie").split(";")[0] } });
+  const sessionCookie = callback.headers.getSetCookie().find(c => c.startsWith("__Host-nexo="));
+  assert.ok(sessionCookie);
+  const guest = path => fetch(base + path, { headers: { cookie: sessionCookie.split(";")[0] } });
+  const { user } = await (await guest("/auth/session")).json();
+  assert.deepEqual([user.id, user.is_guest, user.role], [created, true, "client"]);
+  for (const path of ["/api/bff/v1/my-clients", "/api/admin/membership"])
+    assert.equal((await guest(path)).status, 403);
 });

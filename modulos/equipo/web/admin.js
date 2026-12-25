@@ -157,7 +157,11 @@ async function accounts(section, me, notice = "", pending = false) {
   // is uncertain, the new table comes out with no actions until a check asked for by hand.
   const lock = () => section.querySelectorAll("button, select").forEach(node => { node.disabled = true; });
   const reload = result => { window.dispatchEvent(new Event("equipo:bajas-cambiadas")); return accounts(section, me, result.message, !result.settled); };
-  if (!local || localSession?.capabilities?.invitations) await invitations(section, me, options, pending, lock, reload, () => mine === generation);
+  if (!local || localSession?.capabilities?.invitations) {
+    // The guest role is available only at invitation time, never as a role assigned to a team member.
+    const guest = local && matrix.body.roles.find(role => role?.id === "client" && typeof role.label === "string");
+    await invitations(section, me, guest ? [...options, guest] : options, pending, lock, reload, () => mine === generation);
+  }
   if (mine !== generation) return;
   for (const row of rows) {
     const tr = el("tr"); tr.dataset.status = row.status;

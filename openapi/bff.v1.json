@@ -5241,7 +5241,8 @@
                     "type": "string"
                   },
                   "role": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Team role from the installation. Without Plane, client creates a guest directly with no team role."
                   }
                 },
                 "required": [

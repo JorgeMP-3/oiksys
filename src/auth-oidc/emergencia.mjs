@@ -6,6 +6,15 @@ import { SessionStore, randomToken, tokenHash } from "../session-store.mjs";
 import { UUID, RoleStore } from "../roles.mjs";
 import { INSTALLATION } from "../installation.mjs";
 import { SettingsStore } from "../ajustes.mjs";
+import { Membership } from "../membership.mjs";
+
+// The command reads the same live classification as redemption. It must never switch the portal's current mode.
+export function issueForInstallation(db, config, userId) {
+  const settings = new SettingsStore(db, config.matrix);
+  const roles = new RoleStore(db, config.matrix, config.ownerIds, Date.now, settings);
+  roles.membership = new Membership(db, config.membershipMode);
+  return emit({ db, roles, userId });
+}
 
 export async function emergencyPerson(db, roles, id) {
   if (typeof id !== "string" || !UUID.test(id)) return null;
@@ -27,7 +36,7 @@ async function locked(db, fn) {
   });
 }
 
-// Each issuance has a non-secret reference (#1544): printed apart from the link, stored with the code, the session and the
+// Each issuance has a non-secret reference, printed apart from the link, stored with the code, the session and the
 // audit rows. With it, one issuance is read, its session closed or its unused code revoked; nothing else is touched.
 export const REFERENCE = /^emg_[0-9a-f]{16}$/;
 const newReference = () => "emg_" + randomBytes(8).toString("hex");
@@ -201,8 +210,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const config = await loadConfig(), db = connect(config.database);
     try {
       if (!await ready(db)) throw new Error("esquema sin migrar");
-      const settings = new SettingsStore(db, config.matrix), roles = new RoleStore(db, config.matrix, config.ownerIds, Date.now, settings);
-      const { code, reference } = await emit({ db, roles, userId: first });
+      const { code, reference } = await issueForInstallation(db, config, first);
       // The reference goes to stderr: stdout stays the link alone, which only the browser of the owner receives.
       console.error("referencia: " + reference);
       console.log(INSTALLATION.origin + "/#emergencia=" + code);
