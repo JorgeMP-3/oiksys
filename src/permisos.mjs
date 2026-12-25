@@ -56,14 +56,18 @@ export class PermisosStore {
   }
   // Rows that are no longer valid (a role, app or action that left the catalogue, a badly formed scope) do not count:
   // they deny.
-  async templates(handle = this.db, role = null) {
-    const out = {}, rows = await handle.query(`SELECT role, app, action, clients FROM permisos_rol${role ? " WHERE role=$1" : ""}`, role ? [role] : []);
+  async templateRows(handle = this.db, role = null) {
+    const tree = {}, invalidRoles = new Set();
+    const rows = await handle.query(`SELECT role, app, action, clients FROM permisos_rol${role ? " WHERE role=$1" : ""}`, role ? [role] : []);
     for (const row of rows) {
+      if (!app(row.app) || !actionsFor(row.app).includes(row.action)) continue;
       const value = stored(row.app, row.clients);
-      if (value !== undefined && actionsFor(row.app).includes(row.action) && this.editable.some(r => r.id === row.role)) put(out, row.role, row.app, row.action, value);
+      if (value === undefined) invalidRoles.add(row.role);
+      else if (this.editable.some(r => r.id === row.role)) put(tree, row.role, row.app, row.action, value);
     }
-    return out;
+    return { tree, invalidRoles };
   }
+  async templates(handle = this.db, role = null) { return (await this.templateRows(handle, role)).tree; }
   // An exception that exists but cannot be understood (a scope unreadable after a migration, a row put by hand) is not
   // a missing exception: it denies ([]) and never falls back to the template of the role. It comes out in `invalid` so
   // that the panel sees it and can repair it.
@@ -418,8 +422,7 @@ export class PermisosStore {
     if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
     const { invalid } = await this.exceptionRows(tx, userId.toLowerCase());
     if (invalid.length) throw new Error("permisos_no_disponibles");
-    const rows = await tx.query("SELECT role, app, action, clients FROM permisos_rol WHERE role=$1", [person.role]);
-    if (rows.some(row => app(row.app) && actionsFor(row.app).includes(row.action) && stored(row.app, row.clients) === undefined))
+    if (person.role && (await this.templateRows(tx, person.role)).invalidRoles.has(person.role))
       throw new Error("permisos_no_disponibles");
     const revision = await tx.query("SELECT revision FROM oiksys_client_registry");
     if (revision.length !== 1) throw new Error("registro_no_disponible");

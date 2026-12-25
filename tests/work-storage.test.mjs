@@ -146,6 +146,21 @@ test("people and writes use the intersection of live clients, even with no role 
   assert.equal((await db.query("SELECT done FROM work_todos"))[0].done, false);
 });
 
+test("a recipient whose client directory cannot be read is not offered, even with a separate personal grant", async t => {
+  const { db, a, as, scope, create } = await setup(t);
+  const item = await create(owner, { client_id: a });
+  await scope(employee, [a]);
+  await db.run("UPDATE permisos_rol SET clients=$1 WHERE role='carpentry'", [JSON.stringify(["invalid"])]);
+  await as(employee, "/api/bff/v1/my-clients", undefined, 503);
+  await as(employee, todos, undefined, 503);
+  assert.equal((await as(owner, people)).people.some(person => person.id === employee), false);
+  const failed = await as(owner, prefix(item.id) + "/assign", { revision: 1, person_id: employee }, 403);
+  assert.equal(failed.error.code, "recipient_unavailable");
+  await db.run("DELETE FROM permisos_rol WHERE role='carpentry'");
+  await as(owner, prefix(item.id) + "/assign", { revision: 1, person_id: employee });
+  assert.equal((await as(employee, todos)).items[0].id, item.id);
+});
+
 test("a revocation after authentication but before the last byte prevents the write", async t => {
   const { as, create, a, db, sessions, servers, scope } = await setup(t);
   const { id } = await create(employee, { client_id: a });
