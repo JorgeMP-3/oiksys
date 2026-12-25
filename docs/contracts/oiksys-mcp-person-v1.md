@@ -1,9 +1,32 @@
-# oiksys.mcp-person.v1
+# The person behind a connection: `oiksys.mcp-person.v1`
 
-Approved ecosystem contract. The MCP reads the current OikSys person with `GET /internal/identity/v1/people/<person_id>/mcp`. The endpoint is disabled by default (`OIKSYS_BFF_MCP_PERSON=0`) and is available only on the internal listener, from the MCP peer, with a service Bearer explicitly granted `identidad:person`. Neither `apps: ["*"]` nor `identidad:resolve` grants this scope.
+The connector knows who is connected only by the `sub` of the assertion of
+[`oiksys.mcp-connect.v1`](oiksys-mcp-connect-v1.md), never by an argument of a call. With this route it asks the portal
+who that person is now. Off by default: `OIKSYS_BFF_MCP_PERSON=1` opens it.
 
-An active person returns `{schema_version: "oiksys.mcp-person.v1", user_id, status: "active", member_type, display_name, plane}`. `member_type` is `team` or `client`; `display_name` is a string and never an email. `plane` is null without a link, or `{linked: true, plane_user_id, generation}` for the current explicit link. A missing or disabled person returns 404; invalid credentials return 401, missing scope 403 and an unavailable source 503. Responses are private and not stored by intermediaries. The MCP may cache a successful response for at most 15 seconds measured from the start of the request, and must never authorize with a stale response.
+`GET /internal/identity/v1/people/<person_id>/mcp`, only through the internal listener (the peer `proxy`), with the
+credential of a service that has the scope `identidad:person`. No other scope gives it, `apps: ["*"]` included.
 
-The person comes from the verified `oiksys.mcp-connect.v1` assertion's `sub`, never a caller-supplied argument. The Plane UUID remains native design context and is not the MCP principal. Permissions are separately checked against `oiksys.permisos.v1`. The older Plane-to-person bridge remains for legacy Plane OAuth connections until their migration has been reviewed and completed.
+```json
+{"schema_version": "oiksys.mcp-person.v1", "user_id": "<uuid>", "status": "active", "member_type": "team",
+ "display_name": "Ana", "plane": {"linked": true, "plane_user_id": "<uuid>", "generation": "<uuid>"}}
+```
 
-When the MCP switches back from `person` to `plane`, connections with a current matching Plane subject remain usable. A connection created without a Plane link has no Plane subject and is denied in `plane` mode; it is retained and works again in `person` mode, or after the person links Plane and reconnects (oiksys#592).
+- `member_type` is `team` or `client`. `display_name` may be empty and is never an address.
+- `plane` is `null` without a link. `generation` changes each time the link is made again.
+
+| Answer | When |
+|---|---|
+| 400 `invalid_request` | Not a UUID, or it carries parameters |
+| 401 `invalid_service` | No valid credential |
+| 403 `scope_forbidden` | The service does not have `identidad:person` |
+| 404 `not_found` | The person does not exist or is not active; or it is off, or not the internal listener |
+| 405 `method_not_allowed` | Not a `GET` |
+| 503 `unavailable` | It cannot be read, or it is not known whether they are of the team |
+
+The connector may keep an answer for 15 seconds from the start of its request, and never authorizes with an older one.
+The answer gives no permission: that is asked of [`oiksys.permisos.v1`](oiksys-permisos-v1.md).
+
+The connector uses this route with `OIKSYS_MCP_PRINCIPAL=person`. With `plane`, the default, it knows the person by their
+Plane account: a connection made by somebody without a link to Plane is denied then, and is valid again when it goes back
+to `person` or when they link Plane and connect again.

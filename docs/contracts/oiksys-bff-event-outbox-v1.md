@@ -1,24 +1,35 @@
-# BFF event outbox diagnostics
+# Events the portal sends: its outbox
 
-`GET /internal/eventos/v1/salida/oiksys` may add `horizon` to the existing
-`oiksys.eventos.salida.v1` response. Consumers must tolerate its absence. It describes
-committed rows after the **returned** cursor in the same snapshot as the page:
-`blocked_count` counts rows at or beyond the cluster snapshot horizon, capped at
-100 (100 means 100 or more);
-`blocked_age_s` is the age of the first blocked row in `(txid, seq)` order, or zero;
-and `oldest_unread_age_s` is the age of the first unread row in that order, or zero.
-Ages are whole seconds from each row's transaction timestamp, clamped to zero. They
-are approximate: transaction start order can differ from XID order, so these ages
-can differ from the strict minimum `creado_en` by the duration of a transaction.
-The signal
-uses only BFF data and requires no statistics role.
+Each change of a client in the registry is published as an event, and the application Eventos reads them one page at a
+time. The event is written in the same transaction as the change: there is no change without its event, nor the other
+way round. `OIKSYS_BFF_EVENTOS_SALIDA=1` turns it on; off, which is the default, no event is written and the route is 404.
 
-Eventos includes the blocked age in its source lag. Its existing `leido_en`
-column stores the effective lag baseline rather than the literal polling time
-when blocked; the baseline persists across restarts. At 60 seconds blocked it
-reports `horizon_blocked`; when an unread row is at least 23 days old it reports
-`retention_risk` and logs a warning. Both are cleared by a healthy subsequent
-page. The health endpoint counts these as source errors. The warning leaves seven
-days before the nominal 30-day retention, but cannot guarantee recovery if polling
-stops or the warning is not acted on. A 410 still requires recovery from a fresh
-snapshot. Other producers may omit the diagnostic.
+`GET /internal/eventos/v1/salida/oiksys?desde=<cursor>&limite=<n>`, only through the internal listener (the peer
+`proxy`), with `Authorization: Bearer …`, whose SHA-256 is in `OIKSYS_BFF_EVENTOS_SALIDA_SHA256`.
+
+```json
+{ "schema_version": "oiksys.eventos.salida.v1", "cursor": "…", "hay_mas": false,
+  "horizon": { "blocked_count": 0, "blocked_age_s": 0, "oldest_unread_age_s": 0 },
+  "eventos": [{
+    "schema_version": "oiksys.eventos.v1", "id": "ev_…", "tipo": "oiksys.cliente.cambiado", "version_tipo": 2,
+    "emisor": "oiksys", "origen": "salida",
+    "entidad": { "tipo": "cliente", "id": "cl_…", "cliente": "cl_…" }, "secuencia": 3,
+    "actor": { "tipo": "persona", "id": "<uuid>", "via": "web" },
+    "ocurrido_en": "2026-11-05T13:35:10.000Z", "correlacion": null,
+    "datos": { "acciones": ["client_renamed"], "estado": "active", "link_version": 2, "proyecto_plane": "<uuid>" } }] }
+```
+
+- `desde` is the `cursor` of the previous page; without it, from the oldest event kept. `limite`, from 1 to 500, 100 by
+  default. The cursor is opaque. A page never skips an event: one that is still being written waits for a later page.
+- `secuencia` is the `version` of the client. `datos` has no name. A change that no person made has
+  `actor: {"tipo": "desconocido", "id": null, "via": "servicio"}`.
+- Events are kept for 30 days. A cursor older than what is kept gives 410 `cursor_expired`: whoever reads takes the
+  whole registry again ([`oiksys.client-registry.v1`](oiksys-client-registry-v1.md)) and starts without a cursor.
+
+**`horizon` (optional)** says whether events are waiting after the returned cursor because another transaction of the
+database is still open. `blocked_count`, how many, where 100 means 100 or more; `blocked_age_s`, the age of the first
+one, in seconds; `oldest_unread_age_s`, that of the first one not read yet. They are zero if there are none, and the
+ages are approximate.
+
+Errors, `{"error": {"code": "…"}}`: 400 `invalid_request`, 401 `invalid_service`, 404 `not_found`, 405
+`invalid_request`, 410 `cursor_expired` and 503 `unavailable`.

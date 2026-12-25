@@ -13,6 +13,9 @@ In OikSys the login gives the identity and the panel gives the permissions. So *
 `anuncios · leer` on that client in `oiksys.permisos.v1`**. The address comes only from the own login (decision 1),
 never from Plane. A person is always identified by `(iss, sub)` or by their OikSys ID, **never by the address**.
 
+The allowed actions for a client-scoped application come from its active permission catalogue, including the
+[installation manifest](oiksys-modulo-v1.md#installation-applications).
+
 ## Reading, for services
 
 The transport is that of the service API of `oiksys.permisos.v1`:
