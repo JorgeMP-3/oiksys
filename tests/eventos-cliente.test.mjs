@@ -64,7 +64,26 @@ for event in json.load(sys.stdin): validator.validate(event)
   assert.ok(old.id !== client.id);
 });
 
-test('stable rows: an earlier transaction confirmed late is not lost', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requiere Postgres con conexiones independientes'}, async t => {
+test('one event per page across transaction IDs 9 and 10, including the pruning cursor', async t => {
+  const db = await testDb(t);
+  await db.query(`INSERT INTO eventos_salida (id,tipo,version_tipo,entidad_id,secuencia,sobre,txid,creado_en)
+    SELECT 'event' || n, 'test', 1, 'client', n, jsonb_build_object('n', n), n::text::xid8, now() - interval '31 days'
+    FROM generate_series(9, 10) AS n`);
+  const first = await leerSalida(db, null, 1);
+  assert.deepEqual(first.eventos, [{ n: 9 }]);
+  assert.equal(first.hay_mas, true);
+  const second = await leerSalida(db, first.cursor, 1);
+  assert.deepEqual(second.eventos, [{ n: 10 }]);
+  assert.equal(second.hay_mas, false);
+
+  await podarSalida(db);
+  await assert.rejects(leerSalida(db, first.cursor, 1), /cursor_expired/);
+  const after = await leerSalida(db, null, 1);
+  assert.equal(after.cursor, second.cursor);
+  assert.deepEqual(after.eventos, []);
+});
+
+test('stable rows: an earlier transaction confirmed late is not lost', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requires independent PostgreSQL connections'}, async t => {
   const db = await testDb(t);
   const inicio = await leerSalida(db, null, 10);
   let release, ready, failed;
@@ -171,7 +190,7 @@ test('horizon diagnostics remain bounded with retained read history', {skip: !pr
   await db.query(`INSERT INTO eventos_salida (id,tipo,version_tipo,entidad_id,secuencia,sobre,creado_en)
     SELECT 'history-' || n, 'bulk', 1, 'history-' || n, n, '{}'::jsonb, now() - interval '24 days'
     FROM generate_series(1,100000) AS n`);
-  const [last] = await db.query('SELECT txid::text,seq FROM eventos_salida ORDER BY txid DESC,seq DESC LIMIT 1');
+  const [last] = await db.query('SELECT txid::text,seq FROM eventos_salida ORDER BY eventos_salida.txid DESC,seq DESC LIMIT 1');
   const cursor = Buffer.from(`${last.txid}.${last.seq}`).toString('base64url');
   let release, ready, failed;
   const started = new Promise((resolve, reject) => { ready = resolve; failed = reject; });
