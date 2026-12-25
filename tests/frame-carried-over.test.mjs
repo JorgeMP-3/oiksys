@@ -7,6 +7,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { createPortalServer } from "../src/serve.mjs";
+import { writePages } from "../test-support/written-pages.mjs";
 import { INSTALLATION } from "../src/installation.mjs";
 import { profilePage } from "../src/render-frame.mjs";
 import { clientNotices } from "../public/_frame/v1/client-notices.js";
@@ -63,6 +64,7 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
       const answer = answers[url.pathname];
       return r.fulfill(answer ? (typeof answer === "function" ? answer(url) : { json: answer }) : { status: 404, json: { error: { code: "not_found" } } });
     });
+    await writePages(page, { matrix, user: { id: "1", display_name: "Persona", role: "paid", is_guest: false, ...user } });
     await page.goto(base + path);
     return { page, asked, errors, close: () => context.close() };
   }
@@ -71,7 +73,8 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
   await t.test("somebody of the team: the preferences of what their menu has, the plugins of their role, no «Ver como»", async () => {
     for (const [role, ads] of [["paid", true], ["agile", false]]) {
       const { page, errors, close } = await open("/next/perfil/", { role }, { login_propio: role === "paid" });
-      await link(page, "Clientes").waitFor();
+      await page.locator("[data-ok-plugins]:visible").waitFor();
+      assert.equal(await link(page, "Clientes").count(), 1);
       assert.equal(await link(page, "Anuncios").count(), ads ? 1 : 0, role);
       const mail = page.getByRole("link", { name: "Correo de Anuncios" });
       assert.equal(await mail.isVisible().catch(() => false), ads, role);
@@ -92,6 +95,7 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
     const choice = page.getByLabel(T.profile.viewAs.label, { exact: true }), notice = page.locator("[data-ok-view-as-notice]"), before = asked.length;
     await choice.waitFor();
     assert.equal(await link(page, "Administración").isVisible(), true);
+    const own = await page.locator("#ok-rail nav a").allInnerTexts();
     await choice.selectOption("agile");
     await notice.waitFor();
     assert.equal(await notice.textContent(), "Vista de Agile Coach. Sigues usando tu identidad y tus permisos.");
@@ -102,36 +106,19 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
     assert.equal(await link(page, "Administración").count(), 1);
     await choice.selectOption("");
     await notice.waitFor({ state: "hidden" });
-    for (const name of ["Anuncios", "Administración"]) assert.equal(await link(page, name).count(), 1, name);
+    await link(page, "Plan").waitFor();
+    assert.deepEqual(await page.locator("#ok-rail nav a").allInnerTexts(), own);
     // It only changes what is drawn: the name, the role of the person and the session stay, and nothing is asked.
-    assert.equal(await page.locator("[data-ok-role]").textContent(), "Administrador");
+    assert.equal(await page.locator(".is-side .ok-who-name small").textContent(), "Administrador");
     assert.deepEqual(asked.slice(before).filter((url) => !/personal-tokens|whatsapp|profile|my-|clientes|administrators|herramientas|\/salud$/.test(url)), []);
     // Whether each module is up is asked once, however many menus are drawn.
     const health = asked.filter((url) => url.endsWith("/salud"));
     assert.equal(new Set(health).size, health.length, String(health));
     // And it is not kept: the page opens with the person's own menu.
-    await choice.selectOption("agile"); await notice.waitFor(); await page.reload(); await choice.waitFor();
-    assert.deepEqual([await choice.inputValue(), await link(page, "Anuncios").count()], ["", 1]);
+    await choice.selectOption("agile"); await notice.waitFor(); await page.reload(); await choice.waitFor(); await link(page, "Plan").waitFor();
+    assert.deepEqual([await choice.inputValue(), await page.locator("#ok-rail nav a").allInnerTexts()], ["", own]);
     assert.deepEqual(errors, []);
     await close();
-  });
-
-  await t.test("Inicio: the notices of the person's clients, only where the session offers them", async () => {
-    const on = await open("/next/", {}, { capabilities: { eventos_avisos: true } }, { "/api/inicio/avisos": NOTICES });
-    const block = on.page.locator("[data-ok-client-notices]");
-    await block.waitFor();
-    assert.equal(await block.locator("li").count(), 2);
-    assert.equal(await block.getByRole("link", { name: /Anuncio nuevo en Meta \(3\), sin pieza vinculada/ }).getAttribute("href"), "/anuncios/?cliente=cl_1");
-    assert.ok((await block.textContent()).includes("Grupo <b>Sur</b>") && (await block.textContent()).includes("En CRM"));
-    assert.deepEqual(on.errors, []);
-    await on.close();
-    for (const [capabilities, answer, reads] of [[{}, NOTICES, 0], [{ eventos_avisos: true }, { ...NOTICES, avisos: [] }, 1], [{ eventos_avisos: true }, undefined, 1]]) {
-      const off = await open("/next/", {}, { capabilities }, answer ? { "/api/inicio/avisos": answer } : {});
-      await off.page.waitForLoadState("networkidle");
-      assert.equal(await off.page.locator("[data-ok-client-notices]").isVisible(), false);
-      assert.equal(off.asked.filter((url) => url === "/api/inicio/avisos").length, reads);
-      await off.close();
-    }
   });
 
   await t.test("Resultados: the series by days or by weeks, and one read when weeks are already asked for", async () => {

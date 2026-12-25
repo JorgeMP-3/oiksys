@@ -39,7 +39,7 @@ test("la guía pide una sesión y no está en pages.js", async (t) => {
   const served = await on.pedir(INTERFACE_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   // A native page of the frame: its rail in the markup, Guías as the menu entry, page.js, no v1 stylesheet.
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
   assert.match(html, /<title>La interfaz nueva · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "ni puente, ni estilos en línea, ni marcadores sin poner");

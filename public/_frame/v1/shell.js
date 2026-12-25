@@ -158,10 +158,14 @@ async function writtenAgain() {
   const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: "same-origin", cache: "no-store" })).text(), "text/html");
   for (const part of [".ok-menu:not(.is-foot)", ".ok-menu.is-foot", ".ok-bar"]) { const now = $(part), next = page.querySelector(part); if (now && next) now.replaceChildren(...next.childNodes); }
 }
-// «Ver como»: the entries another role would have, in the order of that role.
+// «Ver como»: the entries another role would have, in the order of that role, in the menu and in the bar of the phone.
 function writtenAs(menu, role) {
   const all = [...menu.top, ...menu.areas.flatMap((area) => area.items)], order = menuSource.matrix.roles.find((one) => one.id === role)?.menu, mine = order ? order.map((id) => all.find((item) => item.id === id)).filter(Boolean) : all;
   $(".ok-menu:not(.is-foot)").replaceChildren(el("ul", {}, ...mine.slice(0, 6).map((item) => link(item))));
+  // «Todo» is everybody's, and always the last of the bar.
+  const bar = $(".ok-bar ul"), manages = $(`.ok-menu.is-foot a[href="${ownMenu.foot.find(({ id }) => id === "administration")?.href}"]`);
+  bar?.replaceChildren(...mine.slice(0, 4).map((item) => link(item)), bar.lastElementChild);
+  if (manages) manages.parentElement.hidden = !menu.foot.some(({ id }) => id === "administration");
 }
 function drawMenu(menu) {
   if (written) return;

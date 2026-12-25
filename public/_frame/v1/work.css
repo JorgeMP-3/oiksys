@@ -7,7 +7,7 @@
 .ok-work {
   --ok-soft: color-mix(in srgb, var(--ok-bg) 78%, var(--ok-surface));
   --ok-hair: color-mix(in srgb, var(--ok-line) 70%, var(--ok-surface));
-  --ok-band: 3.5rem; --ok-views-h: 2.75rem; --ok-bar-h: 0px; --ok-gutter: 1.5rem;
+  --ok-band: 3.5rem; --ok-views-h: 2.8125rem; --ok-bar-h: 0px; --ok-gutter: 1.5rem;
   --ok-strong: 650; --ok-title-size: var(--ok-t-title); --ok-title-font: var(--ok-font); --ok-title-weight: 650; --ok-title-stretch: 100%; --ok-title-tracking: -0.012em;
   --ok-figure-font: var(--ok-font);
   background: var(--ok-bg); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; word-spacing: 0.04em;
@@ -21,7 +21,7 @@
 
 /* ── The frame ──────────────────────────────────────────────────────────── */
 .ok-side { display: none; }
-.ok-page { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 100dvh; background: var(--ok-surface); }
+.ok-page { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: calc(100dvh - var(--ok-strip, 0px)); background: var(--ok-surface); }
 .ok-stage { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .ok-app-root { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
@@ -83,7 +83,7 @@
 .ok-bar a:focus-visible { outline-offset: -4px; }
 
 @media (max-width: 59.99rem) {
-  .ok-work { --ok-bar-h: calc(3.5rem + env(safe-area-inset-bottom)); }
+  .ok-work { --ok-bar-h: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
   .ok-page { padding-bottom: var(--ok-bar-h); }
   .ok-work { --ok-gutter: 1rem; --ok-title-size: 1.375rem; }
   .ok-work .ok-band-end .ok-search-box { position: static; }
@@ -94,6 +94,7 @@
   .ok-work .ok-search-box[data-open] .ok-search { width: 100%; border: 0; padding: 0; outline: 0; font-size: 1rem; }
   .ok-work .ok-search-box[data-open] .ok-search-close { display: inline-flex; }
   .ok-work .ok-search kbd { display: none; }
+  .ok-crown > .ok-brand { min-height: 2.75rem; }
   .ok-work .ok-band-end { margin-right: -0.625rem; }
   .ok-work .ok-band-end:has(.ok-band-action:not([hidden])) { margin-right: 0; }
   .ok-work .ok-search-panel { top: 100%; left: 0; right: 0; max-height: calc(100dvh - var(--ok-band)); border-width: 1px 0; border-radius: 0; }
@@ -295,6 +296,8 @@
 .ok-simulated { position: relative; }
 .ok-simulated > summary { list-style: none; cursor: pointer; }
 .ok-simulated > summary::-webkit-details-marker { display: none; }
+/* Room for the finger, without moving what is around. */
+@media (max-width: 59.99rem) { .ok-work :is(.ok-simulated, .ok-shot figcaption) summary { margin-block: -0.8125rem; padding-block: 0.8125rem; } }
 .ok-simulated > p { max-width: 32rem; padding-top: 0.25rem; }
 .ok-block-of > header > .ok-simulated[open] { order: 1; flex-basis: 100%; }
 .ok-scroll { min-width: 0; overflow-x: auto; }
@@ -388,7 +391,6 @@
 /* ── A tool of the team, in its box ─────────────────────────────────────── */
 .ok-stage > iframe { flex: 1; width: 100%; border: 0; background: var(--ok-surface); }
 .ok-stage > [data-caja-cerrada] { padding: 3rem var(--ok-gutter); color: var(--ok-fg-3); }
-@media (max-width: 59.99rem) { .ok-stage > iframe { min-height: calc(100dvh - var(--ok-band) - 3.25rem - var(--ok-bar-h) - var(--ok-strip, 0px)); } }
 
 /* ── Writing ────────────────────────────────────────────────────────────── */
 .ok-fill { display: grid; gap: 0.875rem; }

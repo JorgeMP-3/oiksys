@@ -129,7 +129,10 @@ for (const { name, wide, launch, context } of browsers()) {
       await client(page, "Grupo Ejemplo Sur").getByRole("link").click();
       await page.waitForSelector("#ok-client-title");
       await page.getByRole("button", { name: "Más acciones" }).click();
-      assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Copiar su referencia"]);
+      // A menu on a computer and a panel on a phone.
+      const choices = page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button');
+      await choices.filter({ visible: true }).first().waitFor();
+      assert.deepEqual(await choices.filter({ visible: true }).allInnerTexts(), ["Copiar su referencia"]);
     });
   });
 }

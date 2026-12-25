@@ -51,7 +51,7 @@ test("el modelo de quien administra: lectura, por compartir, acceso, nombres y a
 
 test("el marcado: el documento del marco, sin estilos en línea ni el nombre a mano, con su guion", () => {
   const html = issuesPage({ site: { title: "x", issuesEnabled: true, issueProjects: { [PLANE]: "Plane" }, installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="1" data-ok-current="incidencias">\n<div class="ok-app">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="1" data-ok-current="incidencias">\n<div class="ok-frame">/);
   assert.match(html, /<h1 class="ok-h1">Incidencias<\/h1><p class="ok-lede">Pide algo en un proyecto y consulta las incidencias que te han compartido\.<\/p>/);
   assert.match(html, /<div data-ok-ix data-ok-projects="\{&quot;empresa-ejemplo\/plane&quot;:&quot;Plane&quot;\}" aria-busy="true"><div class="ok-state" role="status"><p>Comprobando tu acceso a Incidencias…<\/p>/);
   assert.equal(html.split("data-ok-ix").length - 1, 1);

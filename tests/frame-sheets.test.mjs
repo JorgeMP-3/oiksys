@@ -34,10 +34,10 @@ test("every application of the catalogue and every written guide has its page, w
 
     // A document of the frame: its rail and top bar, its menu entry, its <main>; nothing of a module's page.
     const current = key.startsWith("app-") ? "aplicaciones" : "guias";
-    assert.match(html, new RegExp(`<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="${current}">\\n<div class="ok-app">\\n<aside class="ok-rail"`), address);
+    assert.match(html, new RegExp(`<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="${current}">\\n<div class="ok-frame">\\n<aside class="ok-side"`), address);
     assert.ok(main.startsWith('<main class="ok-sheet" id="ok-main" tabindex="-1">'), address);
     assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"], address);
-    assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/tokens.css", "/_frame/v1/frame.css"], address);
+    assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/work.css"], address);
     assert.doesNotMatch(html, /data-oiksys-shell|class="ox-|\/_shell\/|\sstyle=|<style|\son[a-z]+=|\{marca\}|\{MARCA\}/i, address);
     // The way back to Aplicaciones or Guías, and the page's name.
     assert.match(main, new RegExp(`<ol class="ok-crumbs"><li><a href="${PAGES[current]}">${current === "guias" ? "Guías" : "Aplicaciones"}</a></li><li aria-current="page">[^<]+</li></ol>`), address);

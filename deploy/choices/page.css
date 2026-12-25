@@ -1,7 +1,7 @@
 /* The strip of the proposal and the options that are not the ones of the product (choices.mjs). It is black, over the
    page and not part of it. The dotted line has here the colour it has in the page (--ok-pencil, work.css). */
 .ok-work { --ok-strip: 2.25rem; }
-.pr-strip { position: relative; z-index: 45; display: flex; align-items: center; gap: 1rem; height: 2.25rem; padding: 0 0.25rem 0 1.25rem; background: #0b0b0f; color: #fff; font: 400 var(--ok-t-small) / 1.3 var(--ok-font); }
+.pr-strip { position: relative; z-index: 45; display: flex; align-items: center; gap: 1rem; height: var(--ok-strip); padding: 0 0.25rem 0 1.25rem; background: #0b0b0f; color: #fff; font: 400 var(--ok-t-small) / 1.3 var(--ok-font); }
 [data-ok-mode="dark"] .pr-strip { background: #262932; }
 .pr-strip p { margin: 0; }
 .pr-strip > p { min-width: 0; overflow: hidden; color: rgb(255 255 255 / 0.76); text-overflow: ellipsis; white-space: nowrap; }
@@ -9,11 +9,11 @@
 .pr-short { display: none; }
 [data-ok-missing="no"] .pr-strip > p b { text-decoration: none; }
 .pr-strip details { margin-left: auto; }
-.pr-strip summary { display: flex; align-items: center; height: 2.25rem; padding: 0 1rem; font-weight: 600; list-style: none; cursor: pointer; }
+.pr-strip summary { display: flex; align-items: center; height: var(--ok-strip); padding: 0 1rem; font-weight: 600; list-style: none; cursor: pointer; }
 .pr-strip summary::-webkit-details-marker { display: none; }
 .pr-strip summary:hover, .pr-strip [open] > summary { background: rgb(255 255 255 / 0.14); }
 .pr-strip :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
-.pr-panel { position: absolute; top: 100%; right: 0; display: grid; gap: 1rem; width: 23rem; max-height: calc(100dvh - 2.25rem); overflow-y: auto; padding: 1rem 1.25rem 1.25rem; background: #0b0b0f; }
+.pr-panel { position: absolute; top: 100%; right: 0; display: grid; gap: 1rem; width: 23rem; max-height: calc(100dvh - var(--ok-strip)); overflow-y: auto; padding: 1rem 1.25rem 1.25rem; background: #0b0b0f; }
 [data-ok-mode="dark"] .pr-panel { background: #262932; }
 .pr-panel fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; border: 0; }
 .pr-panel :is(legend, label) { padding: 0; color: rgb(255 255 255 / 0.76); font-size: var(--ok-t-small); }
@@ -25,10 +25,11 @@
 .pr-panel select { width: 100%; color-scheme: dark; }
 .pr-panel option { background: #0b0b0f; color: #fff; }
 .pr-panel p { display: flex; align-items: center; gap: 0.75rem; color: rgb(255 255 255 / 0.76); }
-@media (max-width: 59.99rem) { .pr-strip { padding-left: 1rem; } }
+@media (max-width: 59.99rem) { .ok-work { --ok-strip: 2.75rem; } .pr-strip { padding-left: 1rem; } }
 @media (max-width: 44.99rem) {
   .pr-long { display: none; }
   .pr-short { display: block; }
+  .ok-work[data-ok-open] { --ok-strip: 0px; }
   .ok-work[data-ok-open] .pr-strip { display: none; }
   .pr-panel { width: 100%; }
   .pr-panel :is(button, select) { min-height: 2.75rem; font-size: 1rem; }
