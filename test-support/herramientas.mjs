@@ -68,11 +68,12 @@ export function fotoCatalogo() {
 
 // The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `raiz`: another folder of tools already published
 // (for example, by the kit); `catalogo`: another snapshot of the catalogue.
-export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null } = {}) {
+export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null, team = [] } = {}) {
   const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = built ?? join(directorio, "dist");
   if (!otraRaiz) await mkdir(raiz);
   if (construir) await build(dist, marca ? { marca } : {}); else if (!built) await mkdir(dist);
   const tokens = new Map(), roles = { [ANA]: 15, [BEA]: 15, [GUEST]: 5, [OWNER]: 20 };
+  for (const id of team) roles[id] = 15;
   const db = await testDb(t);
   fixtureRegistries.set(raiz, db);
   t.after(() => fixtureRegistries.delete(raiz));

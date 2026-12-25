@@ -328,7 +328,7 @@ const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
 let transport;
 
-async function answer(req, res) {
+async function answer(req, res, people) {
   const url = new URL(req.url, "http://localhost");
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
@@ -481,7 +481,7 @@ async function answer(req, res) {
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
-  if (await transport.enter(req, res, url, options, PEOPLE)) return;
+  if (await transport.enter(req, res, url, options, people)) return;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
@@ -547,10 +547,10 @@ async function answer(req, res) {
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, frame?: "defecto"|"previa", person?: string, news?: string, views?: string, key?: Buffer }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names, adminDir } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names, adminDir, extension } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
-  f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: true, marca: "OikSys", names,
+  f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: true, marca: "OikSys", names, team: extension?.team,
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)), catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
@@ -559,7 +559,12 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
-  return listenDemo(answer, port, host, closers);
+  const people = { ...PEOPLE, ...extension?.people };
+  const handle = await extension?.mount(f, transport);
+  return listenDemo(async (req, res) => {
+    if (handle && await handle(req, res)) return;
+    return answer(req, res, people);
+  }, port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

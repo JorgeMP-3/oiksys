@@ -1,0 +1,112 @@
+import { allowedClients } from "../../../src/clientes.mjs";
+import { equalSecret, randomToken } from "../../../src/session-store.mjs";
+import { demoOrigin } from "../../demo.mjs";
+import { actor, names, people, seed } from "./fixtures.mjs";
+import { createBoard, deny, missing, Rejection, validate } from "./board.mjs";
+
+const root = "/api/requests/v1/";
+const agentPath = root + "agent";
+
+async function scopeFor(store, tx, who) {
+  const id = who.person_id, person = await store.person(id, tx);
+  if (person?.member_type !== "team") deny();
+  await store.comprobarCatalogo(id, tx);
+  const clients = await tx.query(`SELECT c.id, c.name, c.state,
+    ARRAY(SELECT project_id::text FROM oiksys_plane_owners WHERE client_id=c.id) AS plane_history
+    FROM oiksys_clients c`);
+  const app = person.permisos.requests;
+  let read = allowedClients(app?.leer, clients).clientes;
+  if (who.agent) {
+    const subject = await store.agent(who.id, tx);
+    if (subject.state !== "active" || person.permisos.mcp?.leer !== "*") deny();
+    const personal = allowedClients(subject.permisos.requests?.leer, clients).clientes;
+    read = read.filter(client => personal.includes(client));
+  }
+  const grants = { leer: read };
+  for (const action of ["ask", "answer", "approve", "close"]) {
+    const granted = allowedClients(app?.[action], clients).clientes;
+    const blocked = who.agent && (action === "approve" || person.permisos.mcp?.editar !== "*");
+    grants[action] = blocked ? [] : read.filter(client => granted.includes(client));
+  }
+  return { actor: who, grants, clients: clients.filter(c => read.includes(c.id)).map(({ id, name }) => ({ id, name })) };
+}
+
+function unauthorized() { throw new Rejection(401, "unauthorized"); }
+function invalid() { throw new Rejection(400, "invalid_request"); }
+async function body(req) {
+  if (req.method !== "POST" || req.headers["content-type"]?.split(";")[0] !== "application/json") invalid();
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > 32768) invalid();
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString()); }
+  catch { invalid(); }
+}
+
+function send(res, status, data) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff" }).end(JSON.stringify(data));
+}
+
+export function createExtension() {
+  const agents = { video: randomToken(), paid: randomToken(), accounts: randomToken() };
+  const run = createBoard();
+  return { people, names, agents, team: [people.accounts, people.colleague], async mount(f, transport) {
+    const store = f.server.permisosStore;
+    await seed(f.server);
+
+    async function route(req, path) {
+      if (path === "/api/requests/health" && req.method === "GET" && !req.headers.authorization) return { ok: true };
+      let who, command;
+      if (path === agentPath) {
+        const key = Object.keys(agents).find(k => equalSecret(req.headers.authorization, "Bearer " + agents[k]));
+        if (!key || req.headers.cookie !== undefined) unauthorized();
+        who = actor(key, true);
+        command = validate(await body(req), true);
+      } else {
+        // Never forward a bearer to the example's passwordless person switch,
+        // other simulated services or the BFF, even alongside a valid cookie.
+        if (req.headers.authorization !== undefined) deny();
+        const get = req.method === "GET", detail = /^\/api\/requests\/v1\/threads\/([a-z0-9-]{1,80})$/.exec(path);
+        if (get ? !(detail || path === root + "board") : ![root + "person", root + "simulate"].includes(path)) missing();
+        const input = get ? null : await body(req);
+        const session = await fetch(f.base + "/auth/session", { redirect: "error",
+          headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });
+        if (session.status === 401) unauthorized();
+        if (!session.ok) throw new Rejection(503, "unavailable");
+        const { user, csrf_token } = await session.json();
+        if (!get && (req.headers.origin !== demoOrigin(req) || !equalSecret(req.headers["x-csrf-token"], csrf_token))) deny();
+        const key = Object.keys(people).find(k => people[k] === user.id);
+        const simulate = path === root + "simulate";
+        if (!key || user.is_guest !== false || (simulate && !Object.hasOwn(agents, key))) deny();
+        who = actor(key, simulate);
+        if (simulate) who.simulated = true;
+        command = get ? (detail ? { action: "search", id: detail[1] } : { action: "board" }) : validate(input, simulate);
+      }
+      return store.snapshot(async tx => {
+        const scope = await scopeFor(store, tx, who);
+        if (command.action === "ask") {
+          const destination = await scopeFor(store, tx, actor(command.to));
+          if (!destination.grants.approve.includes(command.client_id)) missing();
+        }
+        return run(scope, command);
+      });
+    }
+
+    return async (req, res) => {
+      const url = new URL(req.url, "http://localhost");
+      if (!url.pathname.startsWith("/api/requests/") && req.headers.authorization === undefined) return false;
+      try {
+        if (url.pathname !== req.url) invalid();
+        send(res, 200, await route(req, url.pathname));
+      } catch (error) {
+        if (error instanceof Rejection) send(res, error.status, error.body);
+        else send(res, 503, { error: { code: "unavailable" } });
+      }
+      return true;
+    };
+  } };
+}
