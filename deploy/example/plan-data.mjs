@@ -5,12 +5,14 @@
 import { shiftMonth as shift } from "../../public/planner-model.js";
 
 const DAY_MS = 86400_000, DEFINITION = "00000000-0000-4000-8000-0000000000d1";
-const dayOf = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(date);
+export const dayOf = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(date);
 const plus = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
 const lastDay = (month) => plus(shift(month, 1) + "-01", -1);
 
 // Each campaign: the month it is in, counted from this one, and its client in the order of the directory. `from` is the
 // one of the month before that it goes on from; `due` and `until`, days from today; without `until`, the end of its month.
+// Plan and the running ads in Resultados refer to this same expired offer.
+export const expiredDays = 4;
 const LIVE = { group: "completed", phase: null };
 const CAMPAIGNS = [
   // Two months ago
@@ -32,7 +34,7 @@ const CAMPAIGNS = [
   { n: 121, at: 0, client: 0, name: "Vídeo de la nueva carta", video: true, until: 21, order: "new_campaign", phase: "producing", due: -3, who: ["marta"], ads: [0, 0] },
   { n: 122, at: 0, client: 0, name: "Brunch de fin de semana", until: 37, order: "new_campaign", phase: "final_review", due: 3, who: ["marta"], ads: [0, 0] },
   { n: 123, at: 0, client: 0, name: "Taller de cocina de invierno", until: 37, legal: "faltan_datos", doubts: 2, from: 113, order: "clone", phase: "producing", due: 5, who: ["luis"], ads: [0, 0] },
-  { n: 124, at: 0, client: 0, name: "Menú de temporada", until: -4, from: 111, order: "clone", ...LIVE, ads: [3, 3], due: -20, result: [734.2, 46] },
+  { n: 124, at: 0, client: 0, name: "Menú de temporada", until: -expiredDays, from: 111, order: "clone", ...LIVE, ads: [3, 3], due: -20, result: [734.2, 46] },
   { n: 125, at: 0, client: 0, name: "Reservas de grupo", until: 21, from: 112, order: "modify_price", ...LIVE, ads: [2, 2], due: -21, result: [688.4, 52] },
   { n: 126, at: 0, client: 1, name: "Curso intensivo de inglés", until: 37, from: 116, order: "modify_elements", phase: "production", due: 4, who: ["luis"], ads: [0, 0] },
   { n: 127, at: 0, client: 1, name: "Becas para familias", missing: true, due: 11, group: "unstarted", phase: null, who: [], ads: [0, 0] },

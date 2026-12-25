@@ -46,6 +46,10 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   const { admin, paid, agile } = accounts;
   const feed = await admin.json("/api/sections/paid");
   assert.ok(feed.ready_to_publish.items.length && feed.stats.items.length && feed.alerts.items.length && feed.offer_alerts.items.length);
+  const plans = await admin.json("/api/sections/planner");
+  const expired = plans.current.find(row => row.offer.expired && row.ads.active === 3);
+  assert.equal(feed.offer_alerts.items[0].valid_until, expired.offer.valid_until);
+  for (const row of feed.stats.items) assert.equal(Number(row.cpl), Number(row.spend) / row.leads);
   const piece = feed.ready_to_publish.items.find(item => item.preview);
   assert.equal((await admin.request(piece.preview.src)).headers.get("content-type"), "image/webp");
   await agile.json("/api/sections/paid", undefined, 403);
