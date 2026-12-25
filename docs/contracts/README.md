@@ -14,9 +14,9 @@ A contract says what one piece promises to another: the address, the fields, the
 
 | Contract | What it promises | State |
 |---|---|---|
-| [`oiksys-identity-v1`](oiksys-identity-v1.md) | The signed pass of 15 seconds and what a module can ask about a person | In force |
+| [`oiksys-identity-v1`](oiksys-identity-v1.md) | The signed pass of 15 seconds, what a module can ask about a person, and who is of the team | In force |
 | [`oiksys-mcp-person-v1`](oiksys-mcp-person-v1.md) | What the connector can ask about a person | Off: `OIKSYS_BFF_MCP_PERSON` |
-| [`oiksys-invitaciones-v1`](oiksys-invitaciones-v1.md) | Invitations and the second factor | Needs the accounts service |
+| [`oiksys-invitaciones-v1`](oiksys-invitaciones-v1.md) | Invitations, the second factor, and the gateway to the accounts service | Needs that gateway: `OIKSYS_BFF_IAM_ORIGIN` |
 | [`oiksys-token-personal-v1`](oiksys-token-personal-v1.md) | A personal key, read-only, to try a tool with real data | Off: `OIKSYS_BFF_TOKEN_PERSONAL` |
 | [`oiksys-directorio-v1`](oiksys-directorio-v1.md) | Who receives the mail of a module | In force |
 
@@ -24,7 +24,7 @@ A contract says what one piece promises to another: the address, the fields, the
 
 | Contract | What it promises | State |
 |---|---|---|
-| [`oiksys-permisos-v1`](oiksys-permisos-v1.md) | Permissions by person, application, client and action | In force |
+| [`oiksys-permisos-v1`](oiksys-permisos-v1.md) | Permissions by person, application, client and action, and how a service asks for them | In force |
 | [`oiksys-permisos-herramientas-v1`](oiksys-permisos-herramientas-v1.md) | Permission to use each tool | In force |
 | [`oiksys-access-v1`](oiksys-access-v1.md) | Which sections each role sees | In force |
 | [`oiksys-client-registry-v1`](oiksys-client-registry-v1.md) | The identifier of each client and its link with Plane | In force |
@@ -36,15 +36,15 @@ A contract says what one piece promises to another: the address, the fields, the
 | Contract | What it promises | State |
 |---|---|---|
 | [`oiksys-bff-respuestas-v1`](oiksys-bff-respuestas-v1.md) | The common shape of the answers | In force |
-| [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients a person can see | In force |
-| [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | The same, for the list and the page of a client | In force |
+| [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients whose ads a person can see | In force |
+| [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
 | [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
-| [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | On; `OIKSYS_BFF_VIEWS=0` turns it off |
+| [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | On with Plane; `OIKSYS_BFF_VIEWS=0` turns it off |
 | [`nexo-webs-v1`](nexo-webs-v1.md) | Pages under preparation: versions and decisions | In force |
 | [`oiksys-jev-lectura-v1`](oiksys-jev-lectura-v1.md) | The settings of the automatic reading of ads | Whoever produces it is not here |
 

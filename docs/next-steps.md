@@ -52,7 +52,7 @@ The command that publishes a tool comes with this step. Its two tests in the kit
 
 None of these is urgent. The first two are good first tasks.
 
-1. **Finish the change to English.** The tests of the portal are done. What is left is on the pending list of `tests/english.test.mjs`, which says for each folder how many texts and names remain: `src/`, `modulos/`, `public/`, the connector, the kit and the example. Some folder names are still in Spanish too (`ejemplo/`, `modulos/`, `devkit/pruebas/`).
+1. **Finish the change to English.** The tests of the portal are done. What is left is on the pending list of `tests/english.test.mjs`, which says for each folder how many texts and names remain: `src/`, `modulos/`, `public/`, the connector, the kit and the example. Two folder names are still in Spanish too (`modulos/`, `devkit/simulador/`).
 2. **Rewrite the comments that only point at an issue of the previous repository,** so that the reason is in the comment. The same check counts them; none is left in the tests of the portal.
 3. **Split `src/server.mjs`:** 1,757 lines with nearly all the routes. By area, with no change in what it answers.
 4. **An automatic check of style and common mistakes** (a linter). There is none for JavaScript or Python.
