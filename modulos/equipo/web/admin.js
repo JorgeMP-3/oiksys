@@ -712,7 +712,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
     if (read.herramientas.length) grid.append(el("h3", "adm-perm-t", "Herramientas"));
     for (const tool of read.herramientas) {
       const row = el("div", "adm-perm-app"), head = el("div", "adm-perm-name"), box = el("div", "adm-perm-cell");
-      head.append(el("h3", "adm-perm-t", tool.titulo), el("p", "adm-help", `${tool.nombre} · ${tool.id} · ${{ published: "Publicada", unpublished: "Sin publicar", retired: "Retirada", orphan: "Sin vincular" }[tool.state]}`)); row.append(head);
+      head.append(el("h3", "adm-perm-t", tool.titulo), el("p", "adm-help", `${tool.nombre} · ${{ published: "Publicada", unpublished: "Sin publicar", retired: "Retirada", orphan: "Sin vincular" }[tool.state]}`)); row.append(head);
       const label = el("label", "adm-perm-action", "Usar"), select = el("select");
       select.id = `perm-${mode}-herramienta-${tool.id}`; label.htmlFor = select.id;
       const field = mode === "rol" ? "herramientas_roles" : "herramientas_personas", tree = draft[field];
@@ -871,8 +871,9 @@ async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
     el("p", "adm-help", "Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes y ajustes. No se puede cambiar ni borrar."), status);
-  const [first, matrix, config, perms] = await Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISOS_URL)]);
-  const labels = { roles: new Map(), settings: new Map(), apps: new Map() };
+  const [first, matrix, config, perms, registry] = await Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISOS_URL), call("/api/admin/client-registry")]);
+  const labels = { roles: new Map(), settings: new Map(), apps: new Map(), clients: new Map() };
+  try { for (const client of parseRegistryClients(registry.body)) labels.clients.set(client.id, client.name); } catch {}
   for (const app of Array.isArray(perms.body?.apps) ? perms.body.apps : []) if (typeof app?.id === "string" && typeof app.label === "string") labels.apps.set(app.id, app.label);
   try { for (const role of parseMatrix(matrix.body)) labels.roles.set(role.id, role.label); } catch {}
   labels.sections = new Map((Array.isArray(matrix.body?.sections) ? matrix.body.sections : [])

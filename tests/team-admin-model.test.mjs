@@ -341,6 +341,9 @@ test("audit: the changes of permissions are told in plain words", () => {
   const labels = { roles: new Map([["paid", "Paid"]]), apps: new Map([["anuncios", "Anuncios"], ["mcp", "Agentes (MCP)"]]) };
   assert.equal(describe(entries[0], labels), "Ana cambió la plantilla del rol Paid en Anuncios · Leer: nada → todos los clientes");
   assert.equal(describe(entries[1], labels), "Ana cambió la excepción de Bea en Agentes (MCP) · Editar: todos los clientes → como su rol");
+  // A client is named, as in the rest of the page; one that is no longer in the registry keeps the start of its id.
+  const some = { at: 1, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: ["cl_one"], after: ["cl_one", "cl_two"] };
+  assert.match(describe(some, { clients: new Map([["cl_one", "Café de la Plazuela"]]) }), /1 cliente: Café de la Plazuela → 2 clientes: Café de la Plazuela, cliente cl_two$/);
 });
 
 test("permissions: «Algunos clientes» stays chosen with no client ticked and lets the first be ticked, from nothing, inherited or all", () => {

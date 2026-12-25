@@ -294,7 +294,7 @@ export const LEVEL = { full: "completo", partial: "parcial", none: "sin acceso" 
 const who = p => p ? p.name || "Sin nombre" : "Alguien";
 const shown = (value, role) => value === true ? "sí" : value === false ? "no" : value === null || value === undefined ? "nada"
   : Array.isArray(value) ? value.map(role).join(", ") || "nadie" : String(value);
-// labels: { roles: Map(id → name), settings: Map(key → label) }, if they are known.
+// labels: { roles: Map(id → name), settings: Map(key → label), clients: Map(id → name) }, if they are known.
 export function describe(entry, labels = {}) {
   const role = id => id ? labels.roles?.get(id) ?? id : "sin rol";
   if (entry.kind === "membresia") {
@@ -322,7 +322,7 @@ export function describe(entry, labels = {}) {
     const subject = entry.scope === "rol" ? `la plantilla del rol ${role(entry.role)}` : entry.scope === "agente"
       ? ES.agentPermissions.auditSubject(entry.target?.name || entry.target?.id || "—") : `la excepción de ${who(entry.target)}`;
     const value = v => v === null || v === undefined ? (entry.scope === "persona" ? "como su rol" : "nada")
-      : entry.operation === "usar" && typeof v === "boolean" ? v ? "sí" : "no" : scopeLabel(v);
+      : entry.operation === "usar" && typeof v === "boolean" ? v ? "sí" : "no" : scopeLabel(v, labels.clients);
     return `${who(entry.actor)} cambió ${subject} en ${app} · ${action}: ${value(entry.before)} → ${value(entry.after)}`;
   }
   const verb = IDENTITY_ACTIONS[entry.action], by = entry.kind === "identidad" && !entry.actor ? ES.audit.host : who(entry.actor);

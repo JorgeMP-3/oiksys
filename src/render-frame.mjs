@@ -242,7 +242,7 @@ ${fresh}<div data-ok-role-notice hidden></div>
 <h2 class="ok-h2" id="ok-s-apps">${esc(i.apps.title)} <span class="ok-meta">${esc(i.apps.text)}</span></h2>
 <div class="ok-grid is-pairs" data-ok-apps data-ok-plane="${esc(plane)}"></div>
 </section>
-<section class="ok-section" aria-labelledby="ok-agent-notices-title" data-agent-notices hidden><div class="ok-h2"><h2 class="ok-h2" id="ok-agent-notices-title">${esc(T.agentNotices.title)}</h2><a class="ok-link" href="${esc(PAGES.tray)}?ver=todo#avisos">${esc(i.tray)}</a></div><ul class="ok-list is-plain" data-agent-notices-list></ul></section>
+<section class="ok-section" aria-labelledby="ok-agent-notices-title" data-agent-notices hidden><div class="ok-h2"><h2 class="ok-h2" id="ok-agent-notices-title">${esc(T.agentNotices.title)}</h2><a class="ok-link" href="${esc(PAGES.tray)}?ver=todo#avisos">${esc(i.tray)}</a></div><div class="ok-card"><ul class="ok-list is-plain" data-agent-notices-list></ul></div></section>
 <section class="ok-section" aria-labelledby="ok-s-client-notices" data-ok-client-notices hidden>
 <h2 class="ok-h2" id="ok-s-client-notices">${esc(i.clientNotices.title)}</h2>
 <ul class="ok-list" data-ok-client-notices-list></ul>

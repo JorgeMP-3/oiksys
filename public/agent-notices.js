@@ -18,18 +18,18 @@ export async function readAgentNotices() {
 }
 export function mountAgentNotices({ section, list, csrf, text }) {
   let generation = 0;
-  const node = (tag, text) => { const element = document.createElement(tag); element.textContent = text; return element; };
+  const node = (tag, text, look = '') => { const element = document.createElement(tag); element.className = look; element.textContent = text; return element; };
   async function load() {
     const current = ++generation;
     try {
       const notices = await readAgentNotices();
       if (current !== generation) return;
       const rows = notices.map(notice => {
-        const row = document.createElement('li');
-        row.append(node('strong', notice.title), node('p', notice.body), node('small', notice.agent_name));
-        if (notice.link) { const link = node('a', text.open); link.href = notice.link; row.append(' ', link); }
+        const row = node('li', '', 'ok-item'), actions = node('div', '', 'ok-app-actions');
+        row.append(node('strong', notice.title, 'ok-item-title'), node('p', notice.body), node('small', notice.agent_name, 'ok-meta'));
+        if (notice.link) { const link = node('a', text.open, 'ok-btn is-sm'); link.href = notice.link; actions.append(link); }
         if (!notice.read) {
-          const button = node('button', text.markRead); button.type = 'button';
+          const button = node('button', text.markRead, 'ok-btn is-sm'); button.type = 'button';
           button.addEventListener('click', async () => {
             button.disabled = true;
             try {
@@ -41,8 +41,9 @@ export function mountAgentNotices({ section, list, csrf, text }) {
               await load();
             } catch { button.disabled = false; button.textContent = text.retryRead; }
           });
-          row.append(' ', button);
+          actions.append(button);
         }
+        if (notice.link || !notice.read) row.append(actions);
         return row;
       });
       list.replaceChildren(...(rows.length ? rows : [node('li', text.empty)]));
