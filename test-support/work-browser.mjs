@@ -35,3 +35,10 @@ export async function openOn(t, { browser, context, origin, path, ready }, use) 
     }, [url, method, body]) });
   assert.deepEqual(said, [], "the page has no errors");
 }
+
+/** The person looks at another tab for `ms` and comes back. It says what is seen at that very moment. */
+export const away = (page, ms) => page.evaluate((long) => {
+  const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); };
+  set(true); Date.now = () => now() + long; set(false); Date.now = now;
+  return { stage: getComputedStyle(document.querySelector(".ok-stage")).visibility, band: getComputedStyle(document.querySelector(".ok-band-title")).visibility, untitled: document.title === "OikSys" };
+}, ms);

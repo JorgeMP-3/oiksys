@@ -156,7 +156,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const own = help.state().form, repos = help.state().me?.createRepos ?? [];
     if (!own) return nothing;
     const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form;
-    return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
+    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
       <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
       ${repos.length > 1 ? html`<label><span>${f.where}</span><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></label>` : nothing}

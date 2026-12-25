@@ -2,7 +2,8 @@
 // «Checks that are the same for every piece»), in the example agency and in both engines.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import EVERY from "../public/_frame/v1/pages.js";
+import { away, browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 import { OWNER } from "../test-support/herramientas.mjs";
 
@@ -146,31 +147,76 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.notEqual(await page.title(), name);
     });
 
-    open("after more than a minute out of sight, nothing is seen until it has been read again", "/next/", async ({ page }) => {
-      await page.waitForSelector(".ok-row");
-      const session = "**/auth/session", row = page.locator(".ok-row").first();
-      const back = (ms) => page.evaluate((away) => {
-        const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); };
-        set(true); Date.now = () => now() + away; set(false); Date.now = now;
-        return [getComputedStyle(document.querySelector(".ok-row b")).visibility, getComputedStyle(document.querySelector(".ok-band-title")).visibility, document.title === "OikSys"];
-      }, ms);
-      let answer; const held = new Promise((done) => { answer = done; }), title = await page.title();
-      await page.route(session, async (route) => { await held; await route.continue(); });
-      assert.deepEqual(await back(30_000), ["visible", "visible", false], "a moment away changes nothing");
-      assert.deepEqual(await back(61_000), ["hidden", "visible", true], "the frame stays");
-      answer();
+    open("after more than a minute out of sight, any page is loaded again and nothing of before is seen", "/next/", async ({ page, origin }) => {
+      let answer, loads = 0, tried = 0;
+      page.on("load", () => { loads++; });
+      for (const path of new Set(Object.values(EVERY))) {
+        const there = await page.goto(origin + path, { waitUntil: "load" });
+        // A page of a tool keeps its own work, and one that this person does not have is another page.
+        if (!there.ok() || new URL(page.url()).pathname !== path || await page.locator("html[data-ok-frame]").count() || !await page.locator(".ok-stage").count()) continue;
+        const held = new Promise((done) => { answer = done; });
+        await page.waitForFunction(() => document.readyState === "complete" && document.querySelector(".ok-band-title"));
+        await page.route("**/auth/session", async (route) => { await held; await route.continue(); });
+        loads = 0;
+        assert.deepEqual(await away(page, 30_000), { stage: "visible", band: "visible", untitled: false }, `${path}: a moment away changes nothing`);
+        assert.deepEqual(await away(page, 61_000), { stage: "hidden", band: "visible", untitled: true }, `${path}: only the frame stays`);
+        assert.equal(loads, 0, `${path}: nothing is loaded before knowing that it is still theirs`);
+        const again = page.waitForEvent("load");
+        answer();
+        await again;
+        await page.unroute("**/auth/session");
+        await page.waitForFunction(() => !document.body.hasAttribute("data-ok-covered") && document.title !== "OikSys");
+        tried++;
+      }
+      assert.ok(tried > 12, `${tried} pages`);
+    });
+
+    open("back after more than a minute, it says when nobody answers, and what does not answer covers nothing else", "/next/", async ({ page }) => {
+      const session = "**/auth/session", row = page.locator('[data-key^="pieces:"]').first();
       await row.waitFor();
-      assert.equal(await page.title(), title);
-      await page.unroute(session);
-      // Nobody answers: it says so, and it can be asked again.
       await page.route(session, (route) => route.abort());
-      await back(61_000);
+      await away(page, 61_000);
       await page.getByText("No se ha podido volver a leer esta pantalla.").waitFor();
       assert.equal(await row.isVisible(), false);
       await page.unroute(session);
-      await page.getByRole("button", { name: "Reintentar" }).click();
-      await row.waitFor();
+      // The notices never answer: the rest is there as when the page is opened.
+      await page.route("**/api/sections/notifications", () => {});
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reintentar" }).click()]);
+      await row.waitFor({ timeout: 6000 });
       assert.equal(await page.locator(".ok-covered").count(), 0);
+    });
+
+    open("back after more than a minute, what is half written stays alone until it is saved or left", "/next/", async ({ page, api }) => {
+      const me = await page.evaluate(() => JSON.parse(document.querySelector("#ok-data").textContent).person.id);
+      const { body } = await api("/api/work/v1/todos", "POST", { title: "Una frase", client_id: null, due: null, assignee_id: me, request_id: crypto.randomUUID() });
+      const item = page.locator(`[data-key="todos:${body.item.id}"]`), box = page.getByRole("dialog"), says = page.getByText("Lo demás se vuelve a leer cuando termines esto."), written = () => box.getByLabel("Qué hay que hacer");
+      await page.reload();
+      const write = async (text) => {
+        if (!await page.locator(".ok-panel").count()) await item.locator(".ok-row-main").click();
+        await page.getByRole("button", { name: "Más acciones" }).click();
+        await page.getByRole("menuitem", { name: "Editar" }).click();
+        await written().fill(text);
+        await away(page, 61_000);
+        await says.waitFor();
+        await page.waitForTimeout(1200);
+        assert.deepEqual([await written().inputValue(), await written().isEditable(), await item.isVisible()], [text, true, false]);
+      };
+      await write("Una frase a medias");
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Dejarlo sin guardar" }).click()]);
+      await item.waitFor();
+      assert.equal(await page.getByText("Una frase a medias").count(), 0);
+      await write("Una frase entera");
+      await Promise.all([page.waitForEvent("load"), box.getByRole("button", { name: "Guardar" }).click()]);
+      await page.getByText("Una frase entera").first().waitFor();
+    });
+
+    open("back after more than a minute, the page is where it was", "/next/", async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 500 });
+      await page.waitForSelector(".ok-row");
+      const y = await page.evaluate(() => { scrollTo(0, 260); return scrollY; });
+      assert.ok(y > 100, `it can be scrolled: ${y}`);
+      await Promise.all([page.waitForEvent("load"), away(page, 61_000)]);
+      await page.waitForFunction((at) => Math.abs(scrollY - at) < 2, y);
     });
 
     open("«Lo ve» as somebody else tells no page that another person has signed in", "/next/empresa/", async ({ page, origin }) => {

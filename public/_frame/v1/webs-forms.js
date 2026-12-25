@@ -161,7 +161,7 @@ export function forms(webs, data) {
       if (dialog === question) question.draw();
     }
     const question = ask({ title: t.title, text: t.about(web.name), body: (done) => html`
-      <div class="ok-fill"><p>${t.once}</p><label><span>${t.value}</span>
+      <div class="ok-fill" data-ok-once><p>${t.once}</p><label><span>${t.value}</span>
         <input data-webs-secret type=${visible ? "text" : "password"} autocomplete="off" readonly .value=${token}></label>
         <div class="ok-web-pickers">${button({ label: visible ? t.hide : t.show, click: () => { visible = !visible; question.draw(); } })}${button({ label: t.copy, click: copy })}</div>
         <p role="status">${feedback}</p>${button({ label: t.done, variant: "primary", click: done })}</div>`,

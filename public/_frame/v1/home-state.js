@@ -4,7 +4,7 @@
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
 import { listsOf, flat, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
-import { copyOf, onTheWay, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
+import { copyOf, lastAsked, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o
@@ -19,7 +19,7 @@ import { copyOf, onTheWay, perform, needsOf, todoMaker, undoable, undoOf, LEAVES
  * @param {string} [o.me]  who this list is of: what is given to somebody else leaves it
  */
 export function createHome({ sources, later, finished, outcome, send, address, me, writes = true, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
-  const { last, track, ended } = onTheWay();
+  const last = lastAsked();
   const listeners = new Set(), make = todoMaker(send, drafts), place = () => { const asked = placeOf(address.search()); return { ...asked, form: asked.form && writes }; };
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
     busy: new Set(), problems: new Map(), finished: null, done: null, gone: null, focus: null, drafts: {}, read: null };
@@ -47,8 +47,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   async function leftAgain() {
     const { gone } = state;
     if (!gone || gone.unsure) return;
-    const { outcome: _, ...rest } = gone, unnamed = { ...rest, who: "" }, sure = strict, still = last("outcome");
-    const said = !outcome ? (sure ? unnamed : gone) : await decided(left).then((known) => (known ? { ...rest, outcome: known } : unnamed), (error) => (sure || [403, 404].includes(error?.status) ? unnamed : gone));
+    const { outcome: _, ...rest } = gone, unnamed = { ...rest, who: "" }, still = last("outcome");
+    const said = !outcome ? gone : await decided(left).then((known) => (known ? { ...rest, outcome: known } : unnamed), (error) => ([403, 404].includes(error?.status) ? unnamed : gone));
     if (still() && state.gone === gone && said !== gone) set({ gone: said });
   }
   // So is the title of what was just done, with taking it back. Nobody can tell that of something given away or deleted,
@@ -104,20 +104,14 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   }
 
   // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
-  let looking = null, again = false, strict = false;
-  /** Reads everything again, when somebody comes back to the tab, and shows it at once: no row moves twice. With `sure`, what cannot be read again does not stay. */
-  function fresh(sure = false) {
-    // The first read may still be on its way: with `sure` it was asked for before they left, and it counts for nothing.
-    if (!state.together && !sure) return Promise.resolve();
+  let looking = null, again = false;
+  /** Reads everything again, when somebody comes back to the tab, and shows it at once: no row moves twice. */
+  function fresh() {
+    if (!state.together) return Promise.resolve();
     again = true;
-    strict ||= sure;
-    return looking ??= (async () => { while (again) { again = false; await look(); } })().finally(() => { looking = null; strict = false; });
+    return looking ??= (async () => { while (again) { again = false; await look(); } })().finally(() => { looking = null; });
   }
   async function look() {
-    // What was asked for before they left, or done, is answered first: it would put back what this is about to take away.
-    if (strict) await ended();
-    // The name in what was just done, and taking it back, are of a minute ago. What was not saved is their own, and is still said.
-    if (strict && state.done && state.done.action !== "unsaved") set({ done: null });
     const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading");
     const [known, , , ...found] = await Promise.all([later ? later().catch(() => null) : null, state.finished && readFinished(), leftAgain(), ...ids.map(async (id) => {
       try {
@@ -125,7 +119,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
         const all = { kind: "ready", rows: [], next: null, all: null, pages: 0 };
         do { const some = await sources[id](all.next ?? undefined); Object.assign(all, { rows: [...all.rows, ...some.filter((row) => !all.rows.some((one) => one.key === row.key))], next: some.next ?? null, all: some.all ?? null, pages: all.pages + 1 }); } while (all.next && all.pages < (before[id].pages ?? 1));
         return all;
-      } catch (error) { return failed(error, strict ? [] : before[id].rows); }
+      } catch (error) { return failed(error, before[id].rows); }
     })]);
     // What the person has done meanwhile in a source is newer than what was read of it.
     const kept = ids.map((id, i) => [id, found[i]]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
@@ -281,7 +275,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   }
 
   return {
-    start: track(start), load: track(load), fresh, go, act: track(act), undo: track(undo), check: track(check), finished: finished && track(readFinished), reopen: track(reopen), create: track(create), draft, draftOf, find,
+    start, load, fresh, go, act, undo, check, finished: finished && readFinished, reopen, create, draft, draftOf, find,
     state: () => state, lists: () => lists,
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
@@ -291,7 +285,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     late: () => flat(withHeld(), state.view).length - flat(lists, state.view).length,
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** The network is back: what could not be read is asked for again. */
-    back: track(() => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id)))),
+    back: () => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id))),
     /** Everything in the lists, for the search box. */
     found: () => ["mine", "arrived", "later"].flatMap((view) => flat(lists, view).map((row) => ({ title: row.title, url: addressOf("", { view, open: row.key }), context: T.home.views[view] }))),
   };

@@ -182,7 +182,7 @@ export function mountCompany(place, { company, needs }) {
     render(html`<div class="ok-split is-company" data-side ?data-looking=${looking}>
       <section class="ok-list-area ok-company" aria-label=${T.form}>
         ${history()}${trouble()}
-        <form class="ok-fill" novalidate data-view=${view} @submit=${(event) => { event.preventDefault(); company.save(); }}>${VIEWS[view]()}</form>
+        <form class="ok-fill" novalidate data-ok-kept data-view=${view} @submit=${(event) => { event.preventDefault(); company.save(); }}>${VIEWS[view]()}</form>
         ${pending()}
       </section>
       ${looks()}

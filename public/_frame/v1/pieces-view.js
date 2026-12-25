@@ -175,7 +175,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   // ── The open piece: the panel of Inicio ───────────────────────────────────
   function changes(row) {
     const text = pieces.draftOf(row.key), send = (event) => { event.preventDefault(); if (text.trim()) pieces.act("changes", row.key, { text: text.trim() }); else event.currentTarget.querySelector("textarea").focus(); };
-    return html`<form class="ok-fill" @submit=${send}>
+    return html`<form class="ok-fill" data-ok-kept @submit=${send}>
       <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" .value=${text} @input=${(event) => pieces.draft(row.key, event.target.value)}></textarea></label>
       <p class="ok-fill-note">${t.draftHint}</p>
       <div class="ok-fill-end">${button({ label: T.cancel, click: () => { pieces.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row), disabled: pieces.state().busy.has(row.key) })}</div>

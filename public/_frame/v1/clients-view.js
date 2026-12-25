@@ -152,7 +152,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
         ${why ? problemLine(problemText(why), why.kind === "unknown" ? html`<button type="button" @click=${() => clients.finish(row)}>${a.check}</button>` : nothing) : nothing}
       </li>`;
     })}</ul>`}
-    <form class="ok-add" @submit=${add}>
+    <form class="ok-add" data-ok-kept @submit=${add}>
       <label><span class="ok-sr">${t.todos.add}</span><input type="text" maxlength="200" enterkeyhint="done" placeholder=${t.todos.add} .value=${ui.text} @input=${(event) => { Object.assign(ui, { text: event.target.value, problem: null }); clients.draft(ui.text); draw(); }}></label>
       ${ui.text.trim() ? button({ label: t.todos.save, type: "submit", needs: "todos" }) : nothing}
     </form>

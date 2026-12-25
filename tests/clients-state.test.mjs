@@ -218,49 +218,27 @@ test("a client taken from somebody who does nothing leaves when they come back t
   assert.deepEqual(clients.state().list, { kind: "denied", clients: [] });
 });
 
-test("after more than a minute away what was just done is not named any more", async () => {
-  const { clients } = setup({ search: "?cliente=" + ID(1) });
-  await clients.start();
-  clients.tell("rename", "Uno");
-  await clients.fresh();
-  assert.equal(clients.state().done.title, "Uno");
-  await clients.fresh(true);
-  assert.equal(clients.state().done, null);
-  clients.tell("unsaved", "Medir");
-  await clients.fresh(true);
-  assert.equal(clients.state().done.title, "Medir", "what was not saved is their own");
-});
-
 test("what was still on its way when somebody left does not bring back a client that was taken from them", async () => {
   // The list that is read after saving, and the one that is read on coming back: the first may be answered the last.
   const all = { clients: [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }], missing: null }, left = { ...all, clients: all.clients.slice(1) };
-  for (const [sure, order] of [[false, [0, 1]], [false, [1, 0]], [true, [0, 1]]]) {
+  for (const order of [[0, 1], [1, 0]]) {
     const waits = [];
     let first = true;
     const { clients } = setup({ answers: [{ status: 200, body: { id: ID(2), name: "Dos", version: 4 } }], read: () => (first ? (first = false, Promise.resolve(all)) : new Promise((done) => { waits.push(done); })) });
     await clients.start();
     clients.recover({ id: ID(2), name: "Dos", version: 3 });
     await tick();
-    const reading = clients.fresh(sure);
-    // After more than a minute the second question waits for the first one to end: there is no other order.
+    const reading = clients.fresh();
     for (const one of order) { await tick(); waits[one](one ? left : all); }
     await reading;
     await tick();
-    assert.deepEqual(clients.state().list.clients.map((client) => client.name), ["Dos"], `${sure} ${order}`);
+    assert.deepEqual(clients.state().list.clients.map((client) => client.name), ["Dos"], `${order}`);
   }
-  // The very first read, that nobody had answered when they left.
-  const waits = [], page = setup({ read: () => new Promise((done) => { waits.push(done); }) }).clients, starting = page.start(), looking = page.fresh(true);
-  await tick();
-  waits[0](all);
-  await tick();
-  waits[1](left);
-  await Promise.all([starting, looking]);
-  assert.deepEqual(page.state().list.clients.map((client) => client.name), ["Dos"]);
   // The names of what was archived, asked for just before leaving.
   const asked = [], { clients } = setup({ registry: () => new Promise((done, fail) => { asked.push({ done, fail }); }) });
   await clients.start();
   clients.archived(true);
-  const reading = clients.fresh(true);
+  const reading = clients.fresh();
   await tick();
   asked[0].done([{ id: ID(3), name: "Tres", state: "archived", version: 1 }]);
   await tick();
@@ -379,8 +357,6 @@ test("the list says what waits for this person from every source, and that somet
   answer = async () => { throw new Error("down"); };
   await clients.fresh();
   assert.deepEqual([said()[0], clients.workDown()], [[["mine", "t1"]], true], "what was read stays, and it says that something is missing");
-  await clients.fresh(true);
-  assert.deepEqual([said()[0], clients.workDown()], [[], true], "after more than a minute nothing stays that could not be read again");
   answer = async () => [row("tasks", "t2", 1)];
   await clients.readWork();
   assert.deepEqual([said()[0], clients.workDown()], [[["mine", "t2"]], false]);
