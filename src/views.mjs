@@ -4,6 +4,7 @@
 // reads it, every write is checked against the writer's own catalogue, and no API reads a view to decide access.
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
+import { sectionName } from "../public/_frame/v1/menu-model.js";
 
 export const VIEWS_SCHEMA = "oiksys-views.v1";
 export const LIMITS = { views: 50, name: 60, description: 280, menu: 40, inicio: 12 };
@@ -44,7 +45,9 @@ export async function forgetPerson(tx, ids) {
 export function entryVisible(matrix, person, levels, id) {
   const section = matrix.sections.find(s => s.id === id);
   if (!section || section.status === "soon" || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
-  if (!person.role) return ["home", "results", "studio", "paid", "webs"].includes(id);
+  // Every saved view needs its home entry. Its data blocks still require their own section level.
+  if (id === "home") return true;
+  if (!person.role) return ["results", "studio", "paid", "webs"].includes(id);
   return ["full", "partial"].includes(levels?.[id]);
 }
 
@@ -81,10 +84,10 @@ export class ViewsStore {
     const order = this.matrix.areas ? ["home", "plan", ...this.matrix.areas.flatMap(area => area.entries)] : FRAME_ORDER;
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];
-    const entries = ordered.map(s => ({ id: s.id, title: s.label, kind: s.status === "module" ? "module" : "section" }));
+    const entries = ordered.map(s => ({ id: s.id, title: sectionName(this.matrix, s), kind: s.status === "module" ? "module" : "section" }));
     for (const tool of tools) entries.push({ id: `tool:${tool.id}`, title: tool.title, kind: "tool", path: tool.path });
     const seen = new Set(entries.map(e => e.id));
-    const blocks = BLOCKS.filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
+    const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
     return { entries, blocks, entryIds: seen, blockIds: new Set(blocks.map(b => b.id)) };
   }
 

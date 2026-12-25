@@ -278,3 +278,39 @@ test('the block catalogue: org.work is offered to who sees Estudio, in the order
   // The built-in view of who sees it lists it between the day and the clients.
   assert.deepEqual((await store.active(a,[])).body.view.inicio.slice(3,6), ['plane.notifications','org.work','ads.clients']);
 });
+
+test('the view editor uses the same installed names as the menu', async t => {
+  const { menuFor } = await import('../public/_frame/v1/menu-model.js');
+  const { store } = await setup(t);
+  const names = async () => {
+    const { entries } = await store.catalogue(a, []);
+    const menu = menuFor({ matrix: store.matrix, user: a });
+    const labels = new Map([...menu.top, ...menu.areas.flatMap(area => area.items)].map(item => [item.id, item.label]));
+    for (const entry of entries) assert.equal(entry.title, labels.get(entry.id), entry.id);
+    return Object.fromEntries(entries.map(entry => [entry.id, entry.title]));
+  };
+  const agency = await names();
+  assert.deepEqual([agency.plan, agency.studio, agency.paid], ['Plan', 'Piezas', 'Resumen']);
+  store.matrix = structuredClone(matrix);
+  store.matrix.sections.find(s => s.id === 'plan').label = 'Agenda';
+  assert.equal((await names()).plan, 'Agenda');
+});
+
+test('with Inicio closed a team member can create and edit views, without restoring any closed blocks', async t => {
+  const { request, db } = await server(t, true, { person: B });
+  await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)", [B,A]);
+  const path = '/api/views/v1';
+  const view = { name: 'Personal', menu: ['home','paid'], inicio: [], shared: false };
+  const original = await request(path, 'POST', view);
+  assert.equal(original.status, 201);
+  const { view: saved } = await original.json();
+  await db.run("INSERT INTO role_access VALUES ('paid','home','none',$1,1)", [A]);
+  const catalogue = await (await request(path + '/catalogue')).json();
+  assert.equal(catalogue.entries[0].id, 'home');
+  assert.ok(!catalogue.blocks.some(block => block.id === 'work.today'));
+  assert.equal((await request(path, 'POST', { ...view, name: 'Other' })).status, 201);
+  assert.equal((await request(path, 'POST', { ...view, menu: ['paid'] })).status, 400);
+  const change = { ...view, revision: saved.revision, menu: ['home','ads'] };
+  assert.equal((await request(path + '/' + saved.id, 'PUT', change)).status, 200);
+  assert.equal((await request('/api/sections/plan')).status, 403);
+});
