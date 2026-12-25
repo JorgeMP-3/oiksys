@@ -1,0 +1,69 @@
+// OikSys frame v1 · the Spanish text of Ayuda: its views, the answers written for the people who use OikSys, and the
+// problems they tell. `{who}` is who administers, by name. An answer with `when` is only for whoever has that
+// (help-model.js), so nobody reads about something they, or their company, do not have.
+const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+
+export default {
+  title: "Ayuda", tell: "Contar un problema",
+  views: { guides: "Guías", problems: "Problemas", news: "Novedades" },
+  filter: "Buscar en la ayuda", only: (name) => `Solo ${name}.`, all: "Ver todo",
+  noMatch: "Nada con esas palabras", noMatchAbout: "Prueba con otra, o cuéntalo y te contestan.", noMatchAsk: "Prueba con otra palabra.",
+  ask: "¿No está aquí?", askWho: "Pregúntaselo a {who}.", askAnyone: "Pregúntaselo a quien administra.",
+  connections: ["Cómo se conecta cada aplicación", "El mapa técnico, para quien administra"],
+  steps: "Pasos", open: "Abrir", whole: "Guía completa", video: "Vídeo", chapters: "Partes del vídeo", old: "Se grabó con la interfaz anterior.", captions: "Español",
+  unknown: ["Esa guía ya no está", "Búscala por otra palabra en la lista."],
+  groups: { first: "Lo primero", work: "Tu trabajo", account: "Tu cuenta", admin: "Si administras" },
+
+  // [group, title, what it is for, steps, { when, open: [label, page or address] }]
+  answers: {
+    sitios: ["first", "Qué hay en cada sitio", "Inicio, Clientes, Todo y tu nombre", ["En Inicio está lo que te toca hacer y lo que ha llegado.", "En Clientes, todo lo de cada cliente junto, venga de la aplicación que venga.", "En Todo, lo demás que puedes abrir, aunque no esté en tu menú.", "En tu nombre, el aspecto, tu menú y la salida."], { points: true }],
+    buscar: ["first", "Encontrar algo deprisa", "Una página, un cliente o una herramienta", ["Pulsa la lupa, arriba. En el ordenador también vale Ctrl K, o ⌘ K en un Mac.", "Escribe parte del nombre.", "Elige el resultado."], { when: "search" }],
+    falta: ["first", "Falta algo que deberías ver", "Un cliente, una aplicación o un botón", ["Abre Mi perfil y entra en «Qué puedes ver».", "Mira si aparece ahí y con qué clientes.", "Pide lo que falte a {who}."], { open: ["Ver qué puedes ver", "perfil?ver=permisos"] }],
+    problema: ["first", "Contar un problema y seguirlo", "Cuando algo no funciona o no se entiende", ["Pulsa «Contar un problema», arriba.", "Di qué ha pasado. Con una frase basta.", "Mira en «Problemas» en qué quedó."], { when: "problems" }],
+    iphone: ["first", "Instalarlo en un iPhone", "Con su icono, como otra aplicación", ["Abre esta página en Safari.", "Pulsa Compartir, el cuadrado con la flecha hacia arriba.", "Elige «Añadir a pantalla de inicio».", "Pulsa «Añadir»."]],
+    android: ["first", "Instalarlo en un Android", "Con su icono, como otra aplicación", ["Abre esta página en Chrome.", "Pulsa el menú de los tres puntos, arriba a la derecha.", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».", "Confírmalo."]],
+    inicio: ["work", "Qué sale en Inicio y cuándo se va", "«Te toca» y «Ha llegado»", ["«Te toca» es lo que espera por ti: trabajo, decisiones y lo que va mal.", "Sigue ahí hasta que está resuelto.", "«Ha llegado» es lo que te cuentan otras personas y tus agentes.", "Se va cuando pulsas «Visto»."], { points: true, open: ["Abrir Inicio", "home"] }],
+    aprobar: ["work", "Aprobar una pieza", "Viéndola antes", ["En Inicio, abre la pieza que espera tu revisión.", "Mírala y pulsa «Aprobar».", "Confírmalo. Se guarda tu nombre.", "Si la has hecho tú, la aprueba otra persona."], { when: "approve", open: ["Abrir Inicio", "home"] }],
+    cliente: ["work", "Ver todo lo de un cliente", "Lo que sabe cada aplicación de él", ["Abre Clientes y elige uno.", "Cada bloque dice de qué aplicación viene.", "Con «Abrir» sigues en esa aplicación."], { open: ["Abrir Clientes", "clients"] }],
+    herramienta: ["work", "Abrir una herramienta del equipo", "Las que ha hecho tu empresa", ["Abre Todo.", "Baja hasta «Herramientas del equipo».", "Elige una. Se abre aquí mismo."], { when: "tool", open: ["Abrir Todo", "all"] }],
+    crear: ["work", "Crear una herramienta", "Con ayuda de un agente", ["Abre Todo y pulsa «Crear una herramienta».", "Sigue los pasos de esa página."], { when: "tools", open: ["Ver cómo", "tools"] }],
+    aspecto: ["account", "Ponerlo en claro o en oscuro", "Se recuerda en este navegador", ["Pulsa tu nombre.", "Elige «Claro» u «Oscuro»."], { open: ["Abrir Mi perfil", "perfil"] }],
+    menu: ["account", "Ordenar tu menú", "Lo que usas, arriba", ["Abre Mi perfil y entra en «Tu menú».", "Sube, baja, pon o quita lo que quieras.", "Guarda. Lo que quites sigue en Todo."], { open: ["Ordenar mi menú", "perfil?ver=menu"] }],
+    plane: ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Mi perfil y entra en «Plane».", "Pulsa «Conectar» y entra con tu cuenta."], { when: "connect_plane", open: ["Abrir Mi perfil", "perfil?ver=plane"] }],
+    clave: ["account", "Crear una clave de acceso", "Para probar una herramienta con tus datos", ["Abre Mi perfil y entra en «Claves de acceso».", "Pulsa «Crear clave» y cópiala: no se vuelve a enseñar.", "Dura 8 horas. Puedes retirarla antes."], { when: "keys", open: ["Abrir las claves", "perfil?ver=claves"] }],
+    alta: ["admin", "Dar de alta un cliente", "Y decir quién lo ve", ["En Clientes, pulsa «Nuevo cliente».", "Escribe su nombre y créalo.", "En Administración, di quién puede verlo."], { when: "clients", open: ["Abrir Clientes", "clients"] }],
+    persona: ["admin", "Dejar entrar a otra persona", "O cambiar lo que puede ver", ["Abre Administración.", "Busca a la persona, o invítala.", "Elige su puesto: de él sale lo que puede ver."], { when: "administration", open: ["Abrir Administración", "/equipo/"] }],
+  },
+
+  problems: {
+    states: { open: "Abierto", closed: "Resuelto" }, groups: { open: "Abiertos", closed: "Resueltos" },
+    none: ["No has contado ningún problema", "Si algo no funciona o no se entiende, cuéntalo. Aquí verás en qué queda."], noneAdmin: ["Nadie ha contado ningún problema", "Cuando alguien cuente uno, saldrá aquí."],
+    down: ["No se han podido cargar los problemas", "Lo que contaste está guardado."], part: "No se han podido leer todos. Puede faltar alguno.",
+    denied: ["Tu cuenta no puede contar problemas", "Pide acceso a {who}."], readOnly: "Puedes leer problemas, pero no contarlos. Pide acceso a {who}.", anyone: "quien administra",
+    more: "Ver más", mine: "Lo contaste tú", by: (name) => `Lo contó ${name}`, updated: (when) => `Cambió ${when}`, noText: "Sin más detalle.", unread: "No se ha podido abrir.",
+    unknown: ["No encontramos ese problema", "Puede que aún no lo hayan compartido contigo."], reply: (name) => (name ? `Respuesta de ${name}` : "Respuesta"), list: "Todos los problemas",
+    solve: "Marcar como resuelto", solveTitle: "¿Está resuelto?", solveText: "Quien lo contó verá que está resuelto y lo que escribas.", solveLabel: "Qué se ha hecho", did: { tell: "Problema contado", solve: "Resuelto", share: "Compartido", grant: "Ya puede leerlo", revoke: "Ya no puede leerlo", person: "Permisos guardados", added: "Añadida. Di qué puede hacer", drop: "Quitada de la lista" },
+  },
+  form: {
+    title: "Qué ha pasado", titleHint: "No me deja guardar un cliente", body: "Más detalle, si ayuda", bodyHint: "Qué hacías y qué esperabas que pasara", where: "Dónde", page: (name) => `Decir que estaba en ${name}`, pageLine: (name) => `Página: ${name}`,
+    send: "Enviar", missing: "Di qué ha pasado, con una frase.", failed: "No se ha enviado. Lo que has escrito sigue aquí.", unknown: "No se sabe si ha llegado. Puedes enviarlo otra vez: no saldrá dos veces.", denied: "Ya no tienes permiso para contar problemas.",
+  },
+  admin: {
+    share: "Por compartir", shareAbout: "Quien lo contó aún no puede leerlo aquí.", shareWith: (name) => `Compartir con ${name}`, shareShort: "Compartir",
+    people: "Quién puede contarlos y leerlos", add: "Añadir a alguien", addTitle: "¿A quién añades?", choose: "Elige a una persona", teamDown: "No se ha podido leer el equipo.",
+    access: { none: "Sin acceso", create: (list) => `Cuenta en ${list}`, read: "Solo lee" }, reads: (n) => (n ? `lee ${many(n, "problema", "problemas")}` : "no lee ninguno"),
+    pending: "Sin cuenta enlazada", pendingAbout: "Tenían acceso antes. Añádelas otra vez y quítalas de aquí.", pendingWhy: { "sin-entrada-plane": "Nunca entró con Plane", "sin-vinculo-oiksys": "Su cuenta de Plane no es de nadie de aquí", colision: "Su cuenta choca con la de otra persona" }, pendingOther: "Sin enlazar", drop: "Quitar",
+    activity: "Actividad", sending: (who, where) => `${who} está enviando un problema de ${where}. Si no llega, búscalo en GitHub antes de repetirlo.`,
+    actions: { "issue.create.requested": (who) => `${who} empezó a contar un problema`, "issue.created": (who) => `${who} contó un problema`, "issue.grant": (who, to) => `${who} lo compartió con ${to}`, "issue.revoke": (who, to) => `${who} dejó de compartirlo con ${to}`, "user.permissions": (who, to) => `${who} cambió los permisos de ${to}`, "pending.dropped": (who, to) => `${who} quitó el permiso antiguo de ${to}` },
+    person: "Permisos", active: "Puede entrar en Problemas", repos: "Puede contar problemas de", save: "Guardar permisos", readsTitle: "Lo que puede leer", noReads: "Nada todavía.", revoke: "Quitar", revokeOne: (name) => `Quitar ${name}`,
+    grant: "Dar a leer otro", grantProject: "Dónde", grantNumber: "Número", grantCheck: "Comprobar", grantSave: "Dar a leer", grantMissing: "Escribe el número del problema.",
+  },
+  news: { house: "Aviso", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
+  // What does not exist yet, said where it is pressed.
+  needs: {
+    problems: "Necesita que OikSys guarde los problemas y avise a quien administra. Hoy solo se puede con Incidencias, que los lleva a GitHub.",
+    problemOwn: "Necesita que Incidencias deje leer lo que uno mismo cuenta. Hoy solo se ve cuando alguien lo comparte contigo.",
+    problemReply: "Necesita que Incidencias traiga la respuesta. Hoy solo dice si está abierto o cerrado.",
+    problemSolve: "Necesita que OikSys pueda cerrar un problema y contestar. Hoy se hace en GitHub.",
+  },
+};

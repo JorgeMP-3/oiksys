@@ -8,9 +8,8 @@ export default {
   tools: "Las herramientas del equipo y cómo crear una.",
   plane: "Proyectos, tareas y conversaciones del equipo.",
   aplicaciones: "Para qué sirve cada aplicación.",
-  guias: "Cómo usar el portal y sus aplicaciones.",
-  noticias: "Novedades del equipo y de sus aplicaciones.",
-  incidencias: "Cuenta un problema y consulta cómo va.",
+  guias: "Cómo se hace cada cosa, lo que has contado y las novedades.",
+  incidencias: "Cuando algo no funciona o no se entiende.",
   conexiones: "Cómo se comunican las aplicaciones.",
   perfil: "Tu cuenta, aspecto y preferencias.",
 };

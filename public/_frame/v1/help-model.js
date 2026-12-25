@@ -1,0 +1,67 @@
+// OikSys frame v1 · Ayuda, without the DOM: which answers are for this person, what a search leaves, and what an old
+// address meant. The problems keep the rules of the module `issues` (issues-model.js).
+import { fold } from "./search-model.js";
+import T from "./es-help.js";
+
+export const VIEWS = { guides: null, problems: "problemas", news: "novedades" };
+/** Where the page is: the view, the open item and the kind (`?tipo=`, kept from the pages Ayuda takes in). */
+export function placeOf(search, offered = Object.keys(VIEWS)) {
+  const query = new URLSearchParams(search), view = Object.keys(VIEWS).find((id) => VIEWS[id] === query.get("ver"));
+  return { view: view && offered.includes(view) ? view : "guides", open: query.get("abrir"), kind: query.get("tipo"), filter: (query.get("buscar") ?? "").slice(0, 80) };
+}
+export function addressOf(search, change) {
+  const query = new URLSearchParams(search);
+  for (const [name, value] of Object.entries(change)) value ? query.set(name, value) : query.delete(name);
+  return query.toString() ? `?${query}` : "";
+}
+
+// Two guides of before that were only a recording of the previous interface: the answer that took their place.
+const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios" };
+/** What a fragment of the earlier pages meant: a guide of the search box, one problem, the form, or who may tell them. */
+export function meantBy(hash) {
+  const text = decodeURIComponent(String(hash).replace(/^#/, "")), guide = /^v-([a-z0-9-]+)$/.exec(text)?.[1], problem = /^ver=([\w.-]+\/[\w.-]+\/[1-9][0-9]*)$/.exec(text)?.[1];
+  if (guide) return { ver: null, abrir: NOW[guide] ?? guide };
+  if (problem) return { ver: VIEWS.problems, abrir: problem };
+  if (text === "crear") return { ver: VIEWS.problems, abrir: null, form: true };
+  if (text === "admin") return { ver: VIEWS.problems, abrir: null };
+  return null;
+}
+
+/** What this person has, from what the server wrote of them: an answer with `when` waits for it. */
+export function hasOf(data, about) {
+  const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
+  return new Set([...can, ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
+    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), "problems"]);
+}
+/** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open, href, video, old } */
+export function guidesFor(about, has, who) {
+  const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
+    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title, about: text, steps: steps.map((step) => step.replace("{who}", who)), points: more.points === true, open: more.open ?? null }));
+  const names = { ...T.groups, ...about.tools };
+  return [...Object.keys(T.groups), ...Object.keys(about.tools).filter((id) => id !== "nexo" && id !== "incidencias")]
+    .map((id) => ({ id, name: names[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);
+}
+const OWN = Object.keys(T.groups);
+/** What is left with the words asked and the kind of the address. «nexo» was the kind of the guides of OikSys itself. */
+export function matching(groups, text, kind) {
+  const words = fold(text).split(/\s+/).filter(Boolean), kept = (id) => !kind || id === kind || (kind === "nexo" && OWN.includes(id));
+  return groups.filter((group) => kept(group.id)).map((group) => ({ ...group, items: group.items.filter((guide) => { const said = fold([group.name, guide.title, guide.about, ...guide.steps].join(" ")); return words.every((word) => said.includes(word)); }) })).filter((group) => group.items.length);
+}
+export const kindName = (kind, groups, news) => (kind === "nexo" ? "OikSys" : groups.find((group) => group.id === kind)?.name ?? (kind === "house" ? T.news.house : news.find((item) => item.app === kind)?.name) ?? null);
+
+/** The news by month, newest first: [{ key, name, items }]. */
+export function byMonth(news, kind) {
+  const months = [];
+  for (const item of news.filter((one) => !kind || (one.app ?? "house") === kind)) {
+    const at = new Date(item.date), key = item.date.slice(0, 7), name = `${T.news.months[at.getUTCMonth()]} de ${at.getUTCFullYear()}`;
+    if (months.at(-1)?.key !== key) months.push({ key, name: name[0].toUpperCase() + name.slice(1), items: [] });
+    months.at(-1).items.push(item);
+  }
+  return months;
+}
+
+export const keyOf = ({ repo, number }) => `${repo}/${number}`;
+export function problemAt(key) {
+  const [, repo, number] = /^([\w.-]+\/[\w.-]+)\/([1-9][0-9]*)$/.exec(key ?? "") ?? [];
+  return repo ? { repo, number: Number(number) } : null;
+}

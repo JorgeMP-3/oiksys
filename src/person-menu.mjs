@@ -5,6 +5,7 @@ import { HELP, sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import H from "../public/_frame/v1/es-help.js";
 import about from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
@@ -52,10 +53,10 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const home = see("home");
   if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
   if (gallery) pages.push(entry("tools", T.frame.entries.tools, PAGES.tools));
-  for (const [id, , icon] of HELP) {
-    if (id === "incidencias" ? !SITE.issuesEnabled : !full && id !== "noticias") continue;
-    pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
-  }
+  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
+  pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
+  if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
+  if (full) for (const [id, , icon] of HELP.filter(([one]) => ["aplicaciones", "conexiones"].includes(one))) pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
   for (const tool of tools) {
@@ -71,7 +72,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
-  const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.help ?? (full ? PAGES.guias : PAGES.noticias))];
+  const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.guias)];
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);
 

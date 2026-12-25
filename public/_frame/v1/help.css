@@ -1,0 +1,49 @@
+/* OikSys frame v1 · Ayuda: what the lists and the open item of work.css do not have. */
+.ok-work .is-only button { padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.ok-row.is-plain { min-height: 0; }
+.ok-row.is-plain > .ok-older { grid-column: 1 / -1; justify-self: start; margin-inline: 0; margin-block: 0; }
+.ok-row.is-plain:hover { background: none; }
+.ok-help-end { display: grid; gap: 1rem; padding: 1.5rem var(--ok-gutter) 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-help-end > p b { color: var(--ok-fg); font-weight: 500; }
+.ok-help-end > a { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; border-top: 1px solid var(--ok-hair); color: var(--ok-fg-2); text-decoration: none; }
+.ok-help-end > a :is(b, small) { display: block; font-size: var(--ok-t-small); font-weight: 400; }
+.ok-help-end > a small { color: var(--ok-fg-3); }
+.ok-help-end > a:hover b { color: var(--ok-link); }
+
+/* The steps of an answer: the number apart, so that the eye finds where it was. */
+.ok-steps { display: grid; max-width: 38rem; margin: 0; padding: 0; border-top: 1px solid var(--ok-line); list-style: none; counter-reset: step; }
+.ok-steps li { position: relative; padding: 0.75rem 0 0.75rem 2rem; border-bottom: 1px solid var(--ok-line); font-size: 1rem; line-height: 1.45; counter-increment: step; }
+.ok-steps li::before { content: counter(step); position: absolute; left: 0; width: 1.25rem; color: var(--ok-fg-3); font-variant-numeric: tabular-nums; }
+.ok-steps.is-points li { padding-left: 0; }
+.ok-steps.is-points li::before { content: none; }
+.ok-film { display: grid; gap: 0.5rem; max-width: 40rem; }
+.ok-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--ok-line); background: #000; }
+.ok-film figcaption { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-parts { display: grid; margin: 0; padding: 0; list-style: none; }
+.ok-parts button { display: flex; gap: 0.75rem; width: 100%; min-height: 2.75rem; align-items: center; padding: 0; border: 0; border-bottom: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 400 var(--ok-t-body) / 1.3 var(--ok-font); text-align: left; cursor: pointer; }
+.ok-parts button:hover { color: var(--ok-link); }
+.ok-parts span { width: 2.25rem; color: var(--ok-fg-3); font-variant-numeric: tabular-nums; }
+
+.is-help .ok-quiet > * + *::before { content: "·"; margin: 0 0.375rem; color: var(--ok-fg-3); font-weight: 400; }
+.ok-state-word { font-weight: var(--ok-strong); color: var(--ok-fg); }
+.ok-state-word[data-state="closed"] { color: var(--ok-good); }
+.ok .ok-prose.ok-help-text { max-width: 38rem; margin: 0; color: var(--ok-fg); font-size: 1rem; line-height: 1.5; }
+.ok .ok-prose.ok-help-text h4 { font-size: inherit; }
+.ok-help-pair { display: flex; gap: 0.5rem; }
+
+.ok-said-when::first-letter { text-transform: uppercase; }
+/* A long text has air above its first line: in work.css the rule of every field takes it away. */
+.ok-work .ok-fill textarea { padding-block: 0.625rem; }
+
+/* A box to tick in a short form: work.css gives every field the whole width. */
+.ok-work .ok-fill .ok-pick input[type="checkbox"] { flex: none; width: 1.25rem; min-width: 0; min-height: 0; height: 1.25rem; padding: 0; accent-color: var(--ok-accent); }
+.ok-work .ok-panel .ok-fill :is(input:not([type="checkbox"]), select) { background: var(--ok-surface); }
+
+@media (max-width: 44.99rem) {
+  /* The three views fit without moving them sideways. */
+  .ok-work[data-ok-current="help"] .ok-views { gap: 1.25rem; }
+}
+@media (min-width: 60rem) {
+  .ok-steps li, .ok .ok-prose.ok-help-text { font-size: var(--ok-t-body); line-height: 1.55; }
+  .ok-parts button { min-height: 2.25rem; }
+}

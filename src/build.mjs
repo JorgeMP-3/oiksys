@@ -10,9 +10,8 @@ import { forbiddenPage, guestForbiddenPage, unavailablePage } from "./render-sta
 import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-sheets.mjs";
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
-import { issuesPage } from "./render-frame-issues.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, guidesPage, installation, newsPage, notFoundPage, plannerPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, plannerPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles, videosManifest } from "./guides.mjs";
@@ -28,6 +27,7 @@ import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
+import { helpPage } from "./render-help.mjs";
 import { COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -50,7 +50,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "help.js", "help.css", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.
@@ -143,9 +143,8 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage(common),
-    "next/noticias/index.html": newsPage({ ...common, news, apps: complete ? apps : [] }),
+    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? apps : [], guides: complete ? guides : null }),
     "next/perfil/index.html": profilePage({ ...common, matrix, plugins, local: !SERVICES.plane, guides: complete }),
-    ...(site.issuesEnabled ? { "next/incidencias/index.html": issuesPage(common) } : {}),
     ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
     ...(SERVICES.plane ? {
       "next/planificador/index.html": plannerPage(common),
@@ -157,7 +156,6 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     } : {}),
     ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectCorreoFramePage(common) } : {}),
     ...(complete ? {
-      "next/guias/index.html": guidesPage({ ...common, guides }),
       "next/guias/interfaz/index.html": interfaceGuidePage({ ...common, matrix }),
       "next/guias/primer-dia/index.html": firstDayGuidePage({ ...common, matrix }),
       "next/aplicaciones/index.html": appsPage({ ...common, apps: [...apps, ...extra], guides }),
@@ -209,7 +207,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   // Without a theme of the company there is only one to choose, also for a browser that kept the other.
   const pre = await readFile(join(frameDir, "pre.js"), "utf8");
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${COMPANY_THEME ? pre : pre.replace('["oiksys", "company"]', '["oiksys"]')}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css", "help.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.

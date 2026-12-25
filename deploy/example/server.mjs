@@ -29,6 +29,7 @@ import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
+import { answerHelp, helpDesk } from "./help-data.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
@@ -230,30 +231,9 @@ let myClientsMode = "ok", linkMode = "ok", searchMode = "ok", profileMode = "ok"
 let projectsMode = "si", slowMs = 0;
 const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ejemplo"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
 
-// Incidencias (/api/issues/*, the module `issues`, which is not here): a synthetic person with two incidences
-// shared, or who administers, as the module answers. ?incidencias=ok|vacio|admin|403|503|401|falla.
-let issuesMode = "ok", issueNumber = 40;
-const ISSUE_REPOS = ["empresa-ejemplo/plane", "empresa-ejemplo/portal"];
-const ISSUES = [{ repo: ISSUE_REPOS[0], number: 12, title: "El tablero no guarda el orden de las columnas", state: "open" }, { repo: ISSUE_REPOS[1], number: 7, title: "Falta el botón de exportar en Resultados", state: "closed" }];
-const issueUsers = [{ id: "p-ana", label: "Ana Nueva", active: true, createRepos: [ISSUE_REPOS[0]], grants: [{ repo: ISSUE_REPOS[0], number: 12 }], revision: 3 }, { id: "p-luis", label: "Luis Pardo", active: true, createRepos: [], grants: [], revision: 1 }];
-function issues(path, query, data) {
-  if (["401", "403", "503"].includes(issuesMode)) return [Number(issuesMode), { error: issuesMode === "403" ? "Tu cuenta no tiene acceso a Incidencias. Pide acceso al administrador." : "unavailable" }];
-  const admin = issuesMode === "admin";
-  if (path === "me") return [200, { id: "p-ana", label: "Ana Nueva", admin, createRepos: admin ? ISSUE_REPOS : [ISSUE_REPOS[0]], grants: issuesMode === "vacio" || admin ? [] : ISSUES.map(({ repo, number }) => ({ repo, number })) }];
-  if (path === "issues") return [200, { items: ISSUES, nextOffset: null }];
-  if (path === "issue") {
-    const found = ISSUES.find((one) => one.repo === query.get("repo") && one.number === Number(query.get("number"))) ?? { repo: query.get("repo"), number: Number(query.get("number")), title: "Incidencia de ejemplo", state: "open" };
-    return [200, { ...found, updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), body: "Al mover una columna y recargar, vuelve a su sitio.\n\n## Pasos\n\n1. Abrir el tablero\n2. Mover «En curso»\n3. Recargar\n\n```\nPUT /columns 409\n```\n\n---\nCreada desde OikSys por Luis Pardo · 00000000-0000-4000-8000-000000000002." }];
-  }
-  if (path === "create") return issuesMode === "falla" ? [502, { error: "GitHub no ha respondido. Vuelve a intentarlo en unos minutos." }] : [200, { repo: data.repo, number: ++issueNumber }];
-  if (path === "admin") return [200, { users: issueUsers, repositories: ISSUE_REPOS, pending: [{ email: "antigua@example.com", motivo: "sin-entrada-plane", active: true, createRepos: [ISSUE_REPOS[0]], grants: [] }],
-    requests: [], activity: [{ at: new Date(Date.now() - 3_600_000).toISOString(), action: "issue.created", actor: "p-luis", repo: ISSUE_REPOS[0], number: 31 }, { at: new Date(Date.now() - 86_400_000).toISOString(), action: "issue.grant", actor: "p-ana", target: "p-ana", repo: ISSUE_REPOS[0], number: 12 }] }];
-  const user = issueUsers.find((one) => one.id === data?.id);
-  if (path === "admin/grant" && user) { user.grants = user.grants.filter((g) => g.repo !== data.repo || g.number !== data.number).concat(data.allow ? [{ repo: data.repo, number: data.number }] : []); user.revision++; return [200, { ok: true }]; }
-  if (path === "admin/user") { if (user) Object.assign(user, { active: data.active, createRepos: data.createRepos, revision: user.revision + 1 }); else issueUsers.push({ id: data.id, label: data.label, active: false, createRepos: [], grants: [], revision: 1 }); return [200, { ok: true }]; }
-  if (path === "admin/pending") return [200, { ok: true }];
-  return [404, { error: "No existe." }];
-}
+// Incidencias (/api/issues/*, the module `issues`, which is not here): help-data.mjs. ?incidencias=ok|vacio|admin|403|503|401|falla.
+let issuesMode = "ok";
+const issues = helpDesk("agency", Object.fromEntries(["ana", "luis", "marta"].map((key) => [key, { id: ids[key], name: directoryNames[ids[key]] }])));
 
 let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 // What the server was started with (startExample).
@@ -413,15 +393,13 @@ async function answer(req, res) {
   }
   if (url.searchParams.has("incidencias")) issuesMode = url.searchParams.get("incidencias");
   if (url.pathname.startsWith("/api/issues/")) {
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const [status, body] = issues(url.pathname.slice("/api/issues/".length), url.searchParams, chunks.length ? JSON.parse(Buffer.concat(chunks)) : null);
-    return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
+    const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }).then((response) => (response.ok ? response.json() : null));
+    return answerHelp(issues, req, res, url, session, issuesMode);
   }
   const { upstream, headers } = await transport.forward(req, f.base);
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnPlane(text, demoOrigin(req));
-  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
+  if (url.pathname === "/next/guias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && ["uno", "vacio", "sin-plane"].includes(myClientsMode)) {
     const value = await upstream.json();
     if (myClientsMode === "sin-plane") {
