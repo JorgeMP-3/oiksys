@@ -8,6 +8,7 @@
 //   client.
 // Off (OIKSYS_BFF_EVENTOS=0, by default) both paths give 404 and nothing is written; only what was left from when it
 // was on is pruned, after 30 days.
+import T from "./es.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { CLIENT_ID } from "./clientes.mjs";
 
@@ -37,19 +38,19 @@ const isDate = v => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.
 // «bff-inicio-anuncios off» does not depend only on Eventos delivering well.
 export const TYPES = {
   "crm.resultados.actualizados@1": {
-    suscripcion: "bff-inicio-crm", app: "crm", titulo: "Resultados del CRM actualizados",
+    suscripcion: "bff-inicio-crm", app: "crm", titulo: T.events.crmUpdated,
     detalle: d => ({ origen: ["manual", "crmnav"].includes(d?.origen) ? d.origen : null,
       desde: isDate(d?.desde) ? d.desde : null, hasta: isDate(d?.hasta) ? d.hasta : null }),
     // The CRM has no page per client yet: the module is opened.
     enlace: () => "/crm/",
   },
   "anuncios.cliente.hueco_crm_detectado@1": {
-    suscripcion: "bff-inicio-anuncios", app: "anuncios", accion: "editar", titulo: "Meta ≠ CRM: faltan leads en el CRM",
+    suscripcion: "bff-inicio-anuncios", app: "anuncios", accion: "editar", titulo: T.events.leadsMissing,
     detalle: d => ({ desde: isDate(d?.desde) ? d.desde : null, hasta: isDate(d?.hasta) ? d.hasta : null }),
     enlace: client => "/anuncios/?" + new URLSearchParams({ cliente: client }),
   },
   "anuncios.anuncio.detectado@1": {
-    suscripcion: "bff-inicio-anuncios", app: "anuncios", titulo: "Anuncio nuevo en Meta",
+    suscripcion: "bff-inicio-anuncios", app: "anuncios", titulo: T.events.newAd,
     detalle: d => ({ con_encargo: typeof d?.con_encargo === "boolean" ? d.con_encargo : null }),
     enlace: (client, ref) => {
       const params = new URLSearchParams({ cliente: client }), uuid = ref.id.startsWith("anuncios:") ? ref.id.slice(9) : "";
