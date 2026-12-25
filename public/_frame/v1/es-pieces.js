@@ -26,7 +26,7 @@ export default {
   link: ["Tu cuenta no está conectada con Plane", "Las piezas se guardan allí. Conéctala una vez y vuelves aquí."], linkAsk: ["Tu cuenta no está conectada con Plane", "Las piezas se guardan allí. Pídeselo a quien administra."], connect: "Conectar",
   noProjects: ["Aún no estás en ningún proyecto de Plane", "Cuando alguien te añada a uno, sus piezas saldrán aquí."],
   // Approving several, seeing each one.
-  sheet: { text: "Marca las que están bien. Quien prepara los anuncios las verá como listas para publicar, con tu nombre.", pick: "Está bien", all: "Marcar todas", none: "Desmarcar todas",
+  sheet: { text: "Marca las que están bien. Quien prepara los anuncios las verá como listas para publicar, con tu nombre.", pick: "Está bien", all: "Marcar todas", calm: "Marcar las que siguen igual", none: "Desmarcar todas",
     approve: (n) => `Aprobar ${plural(n, "pieza", "piezas")}`, nothing: "Marca alguna pieza", limit: "Hasta 20 de una vez.", skipped: (n) => `${plural(n, "pieza en revisión no sale", "piezas en revisión no salen")} aquí: las tuyas las aprueba otra persona y las propuestas se deciden en Plane.`,
     did: (n) => plural(n, "pieza", "piezas"), failed: (n) => `${plural(n, "no se ha aprobado", "no se han aprobado")}: el motivo está en cada una.` },
   // The version in front, and what has arrived after it.

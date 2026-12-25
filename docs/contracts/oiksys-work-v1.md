@@ -112,6 +112,15 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
 
+**What Piezas adds to a piece** (new, answered only by the example; without each field the page does not mention it):
+
+- `version: { n, at, by }`: which version is the one read. `approval` still carries what the server compares.
+- `news: [{ kind: "message" | "change", by | from, text, at }]`: what has arrived after that version, or after the approval in
+  `ready_to_publish`: a message of the client, a change that somebody made in what was asked for.
+- `changes: { text, by, at }` in `pending`: what was asked to change. `preview` in the three lists.
+- `undo_until`, in each result of an approval and in `ready_to_publish` (with `execution_id` and `approved_by`): until when this
+  person can take it back. A server that cannot know whether the piece has already gone out does not send it.
+
 `preview.src` is an address **of the portal** (the CSP admits no other), that asks for the permission again.
 
 ### New reads
@@ -153,6 +162,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }` | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |
+| «Deshacer», after an approval | `/api/work/v1/pieces/<execution id>/undo` | `{}`. 200 when it waits for review again; 409 `taken` when the time has gone by, somebody has picked it up or it was approved by another person | New |
 | «Aprobar» | `/api/sections/studio/format-approvals` | The one of today, with one item | Today |
 | «Nuevo pendiente» | `/api/work/v1/todos` | `{ title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty | New |
 

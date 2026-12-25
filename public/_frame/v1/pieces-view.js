@@ -123,7 +123,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     const back = () => pieces.go({ sheet: false });
     return html`<section class="ok-list-area pz-sheet" aria-labelledby="pz-sheet-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !state.open) back(); }}>
       <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-sheet-title" tabindex="-1">${P.many}</h2><p>${s.text}${rows.length > pieces.most ? ` ${s.limit}` : nothing}</p>
-        ${rows.length ? html`<button class="ok-older" type="button" ?disabled=${working} @click=${pieces.markAll}>${all ? s.none : s.all}</button>` : nothing}</header>
+        ${rows.length ? html`<button class="ok-older" type="button" ?disabled=${working} @click=${pieces.markAll}>${all ? s.none : pieces.calm().length < rows.length ? s.calm : s.all}</button>` : nothing}</header>
       ${!rows.length ? empty(P.empty.sheet, button({ label: P.back, click: back })) : html`<ul class="pz-cards">${repeat(rows, (row) => row.key, (row) => { const on = marked.has(row.key), problem = state.problems.get(row.key), waits = busy.has(row.key);
         return html`<li class="pz-card" data-key=${row.key} ?data-on=${on} ?data-busy=${waits} ?data-open=${state.open === row.key}>
           <label><span class="pz-shot">${row.preview ? html`<img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
@@ -184,7 +184,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: false }); };
     const plane = has("openPlane") && row.href, alone = !has("approve");
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${t.sources.pieces}${row.version ? html`, ${label("version", P.version(row.version.n))}` : nothing}</p>
+      <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}<span>${t.sources.pieces}${row.version ? html`, ${label("version", P.version(row.version.n))}` : nothing}</span></p>
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
         <span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span></header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>

@@ -1,0 +1,105 @@
+// Piezas as a person uses it in the example agency: in Chromium and in WebKit (the engine of Safari), on a computer and on
+// a phone. What it remembers and what it sends is tried without a browser in pieces-state.test.mjs.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { startExample } from "../deploy/example/server.mjs";
+import { OWNER } from "../test-support/herramientas.mjs";
+
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
+after(() => demo?.close());
+
+const PAGE = "/next/estudio/", row = (page, name) => page.locator(".ok-row", { hasText: name }), figures = (page) => page.locator(".pz-path b").allInnerTexts().then((all) => all.join());
+const steps = (page, value) => page.waitForFunction((want) => [...document.querySelectorAll(".pz-path b")].map((one) => one.textContent).join() === want, value);
+
+for (const { name, wide, launch, context } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-row, .pz-person, .pz-card, .ok-empty" }, async (tools) => {
+      assert.equal((await tools.api("/demo/restart", "POST", {})).status, 200);
+      await tools.page.reload();
+      await tools.page.waitForSelector(".ok-row, .pz-person, .pz-card");
+      await use(tools);
+    }));
+
+    open("a piece is approved seeing its version and what has arrived after it, the next one opens, and it can be taken back", PAGE, async ({ page, writes }) => {
+      assert.equal(await figures(page), "4,5,6,3");
+      await row(page, "Vídeo testimonio de taller").locator("a").first().click();
+      const panel = page.locator(".ok-panel");
+      assert.match(await panel.innerText(), /versión 1[\s\S]*Ha llegado después de la versión 1[\s\S]*música del cierre/);
+      assert.equal(await page.evaluate(() => document.activeElement.id), "ok-panel-title");
+      await panel.getByRole("button", { name: "Aprobar" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Aprobar la versión 1" }).click();
+      await page.locator("#ok-panel-title", { hasText: "Carrusel Nova de ocasión" }).waitFor();
+      assert.deepEqual(writes.filter((path) => path.includes("approvals")), ["/api/sections/studio/format-approvals"]);
+      await steps(page, "4,5,5,4");
+      await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+      await steps(page, "4,5,6,3");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    });
+
+    open("several are approved seeing each one, and what has something new is not marked with the rest", PAGE, async ({ page, writes }) => {
+      await page.getByRole("button", { name: "Aprobar varias" }).click();
+      await page.getByRole("button", { name: "Marcar las que siguen igual" }).click();
+      assert.equal(await page.locator(".pz-card[data-on]").count(), 2);
+      assert.equal(await page.locator(".pz-card[data-on] .pz-news").count(), 0);
+      await page.getByRole("button", { name: "Aprobar 2 piezas" }).click();
+      await steps(page, "4,5,4,5");
+      assert.equal(writes.filter((path) => path.includes("approvals")).length, 1);
+      assert.doesNotMatch(page.url(), /aprobar/);
+    });
+
+    open("changes are asked for saying what fails, and what is written survives a refresh", PAGE, async ({ page }) => {
+      await row(page, "Vídeo de neumáticos").locator("a").first().click();
+      await page.locator(".ok-panel").getByRole("button", { name: "Pedir cambios" }).click();
+      await page.keyboard.type("La fecha no se lee");
+      await page.reload();
+      await page.locator(".ok-panel textarea").waitFor();
+      assert.equal(await page.locator(".ok-panel textarea").inputValue(), "La fecha no se lee");
+      await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
+      await row(page, "Vídeo de neumáticos").filter({ hasText: "Cambios pedidos" }).waitFor();
+      await row(page, "Vídeo de neumáticos").locator("a").first().click();
+      assert.match(await page.locator(".ok-said-text").innerText(), /La fecha no se lee/);
+      if (wide) await page.keyboard.press("Escape"); else await page.locator("[data-ok-back]").click();
+      await page.waitForSelector(".ok-panel", { state: "detached" });
+    });
+
+    open("mine, a colleague's and a client's are one gesture each, and the address says it", PAGE, async ({ page }) => {
+      await page.getByRole("button", { name: "Mías" }).click();
+      await page.waitForFunction(() => document.querySelectorAll(".ok-row").length === 1);
+      assert.match(page.url(), /mias=1/);
+      await page.goBack();
+      await page.waitForFunction(() => document.querySelectorAll(".ok-row").length > 5);
+      await page.getByLabel("De quién").selectOption({ label: "Luis Pardo" });
+      await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => one.textContent.includes("Luis Pardo")));
+      await page.getByLabel("Cliente").selectOption({ label: "Concesionario Norte" });
+      await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => /Norte.*Luis/s.test(one.textContent)));
+      const names = await page.locator(".ok-row b").allInnerTexts();
+      await page.goto(page.url());
+      await page.waitForSelector(".ok-row");
+      assert.deepEqual(await page.locator(".ok-row b").allInnerTexts(), names, "a copied link opens the same");
+    });
+
+    open("the team says what each person has open, and leads to their pieces", PAGE + "?vista=equipo", async ({ page }) => {
+      await page.locator(".pz-person", { hasText: "Marta Gil" }).getByRole("link").click();
+      await page.waitForURL(/persona=/);
+      await page.waitForFunction(() => document.querySelector(".ok-row") && [...document.querySelectorAll(".ok-row-context")].every((one) => one.textContent.includes("Marta Gil")));
+    });
+  });
+}
+
+test("who only prepares the adverts sees what is ready to publish, and nothing else", { skip: browsers()[0].launch ? false : "the engine is not installed" }, async (t) => {
+  const browser = await browsers()[0].launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext(), page = await context.newPage(), said = [];
+  page.on("pageerror", (error) => said.push(error.message));
+  await page.goto(demo.address + "/next/todo/?rol=admin");
+  assert.equal(await page.evaluate(async () => { const { csrf_token: token } = await (await fetch("/auth/session")).json(), { version } = await (await fetch("/api/admin/access")).json(); return (await fetch("/api/admin/access", { method: "PUT", headers: { "content-type": "application/json", "x-csrf-token": token }, body: JSON.stringify({ version, changes: [{ role: "paid", section: "studio", level: "none" }] }) })).status; }), 200);
+  await page.goto(demo.address + PAGE + "?rol=paid");
+  await page.waitForSelector(".ok-row");
+  assert.deepEqual([await page.locator(".ok-group").count(), await page.locator(".ok-row").count(), await page.locator(".pz-path").count(), await page.locator(".ok-views").count()], [1, 3, 0, 0]);
+  assert.deepEqual(said, []);
+});
