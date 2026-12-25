@@ -218,7 +218,7 @@ export async function startFrame({ session: known, signal } = {}) {
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
   // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
-  if (user.is_guest !== false) { location.replace("/"); return null; }
+  if (user.is_guest) { location.replace("/"); return null; }
   remember(true);
   // What belongs to the time both frames live side by side (the preview line of the top bar, the way to today's
   // preferences in Mi perfil) comes hidden in the markup, so the default state never flashes it.
