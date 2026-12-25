@@ -181,7 +181,7 @@ test("with no session only the sign-in; each page returns after signing in and t
   const result=await f.request(callback,{headers:{cookie:flow}}),cookie=result.headers.getSetCookie().find(s=>s.startsWith("__Host-nexo=")).split(";")[0];
   assert.equal(result.status,303);assert.equal(result.headers.get("location"),"/next/aplicaciones/");
   assert.equal(await (await f.authenticated(cookie,"/next/aplicaciones/")).text(),"team apps");
-  assert.equal(await (await f.authenticated(cookie,"/next/incidencias/")).text(),"team issues");
+  assert.equal((await f.authenticated(cookie,"/next/incidencias/")).headers.get("location"),"/next/guias/?ver=problemas");
   for(const path of ["/next/","/next/index.html"])assert.equal(await (await f.authenticated(cookie,path)).text(),"private home template",path);
   const video=await f.authenticated(cookie,"/guias/video/x.mp4");
   assert.equal(video.status,200);assert.equal(video.headers.get("cache-control"),"private, max-age=3600, must-revalidate");assert.equal(await video.text(),"video");
@@ -215,14 +215,16 @@ test("a native guest gets their page before any team HTML; native membership, no
   const presentation=await (await f.authenticated(member.cookie,"/auth/session")).json();
   assert.equal(presentation.user.role,"client");assert.equal(presentation.user.is_guest,false);
   const before=f.calls.length;
-  for(const path of ["/next/","/next/index.html","/next/aplicaciones/","/next/noticias/","/next/guias/","/no-existe/"]){
+  for(const path of ["/next/","/next/index.html","/next/aplicaciones/","/next/guias/","/no-existe/"]){
     const page=await f.authenticated(guest.cookie,path,{headers:{"if-none-match":"*"}});
     assert.equal(page.status,200,path);assert.equal(await page.text(),"guest page template");
     assert.equal(page.headers.get("cache-control"),"private, no-store");assert.equal(page.headers.get("etag"),null);
   }
   assert.ok(f.calls.slice(before).every(call=>call.path==="/nexo/me"),"no section is asked for");
   assert.equal(await (await f.authenticated(member.cookie,"/next/")).text(),"private home template");
-  assert.equal(await (await f.authenticated(owner.cookie,"/next/noticias/")).text(),"team news");
+  // Noticias is a view of Ayuda: its address leads there, for a guest too, who gets their own page in it.
+  for(const {cookie} of [owner,guest]) assert.equal((await f.authenticated(cookie,"/next/noticias/")).headers.get("location"),"/next/guias/?ver=novedades");
+  assert.equal(await (await f.authenticated(owner.cookie,"/next/guias/")).text(),"team guides");
   const assetCalls=f.calls.length;
   assert.equal(await (await f.authenticated(guest.cookie,"/agent-notices.js")).text(),"public script");
   assert.equal(f.calls.length,assetCalls,"a public file does not ask who the person is");
