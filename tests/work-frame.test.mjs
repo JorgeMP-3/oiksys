@@ -8,7 +8,7 @@ import { OWNER } from "../test-support/herramientas.mjs";
 
 const PAGES = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/", "/next/perfil/", "/next/guias/"], WIDTHS = [1440, 1024, 768, 390];
 let demo;
-before(async () => { demo = await startExample({ port: 0, signIn: true, frame: "defecto", person: OWNER, news: "vacio" }); });
+before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
 after(() => demo?.close());
 
 for (const { name, launch, context } of browsers(["computer"])) {

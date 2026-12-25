@@ -7,7 +7,7 @@ import { startExample } from "../deploy/example/server.mjs";
 import { OWNER } from "../test-support/herramientas.mjs";
 
 let demo;
-before(async () => { demo = await startExample({ port: 0, signIn: true, frame: "defecto", person: OWNER, news: "vacio" }); });
+before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
 after(() => demo?.close());
 
 const client = (page, name) => page.locator(".ok-client", { hasText: name });

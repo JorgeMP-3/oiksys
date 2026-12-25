@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 export async function checkDemoSession(t, start) {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
-  const demo = await start({ port: 0, frame: "defecto" });
+  const demo = await start({ port: 0 });
   t.after(demo.close);
   const login = await fetch(demo.address + "/__entrar", { redirect: "manual" });
   const cookie = login.headers.getSetCookie()[0].split(";")[0];

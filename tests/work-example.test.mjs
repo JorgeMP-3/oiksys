@@ -21,7 +21,7 @@ const order = {
 };
 
 test("agency sessions, registry, work, restricted previews and browser-specific failures", { timeout: 120000 }, async t => {
-  const demo = await startExample({ port: 0, frame: "defecto" });
+  const demo = await startExample({ port: 0 });
   t.after(demo.close);
   const accounts = {}, users = new Map();
   for (const [role, labels] of Object.entries(order)) {
