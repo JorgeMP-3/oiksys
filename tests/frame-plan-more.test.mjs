@@ -25,7 +25,7 @@ const MANY = { ...PLANNER, current: eight(PLANNER.current), previous: eight(PLAN
 
 test("Plan del mes: three pieces per cell and the rest behind «Ver N más»", async (t) => {
   const dist = await tempDir(t, "frame-plan-more-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of GLOBALS) delete globalThis[name]; });
   const session = { user: { id: "1", role: "accounts", display_name: "Ana", is_guest: false, projects: [] }, capabilities: {}, csrf_token: "csrf", workspace: { slug: "demo" } };
   async function opened(value) {

@@ -1,23 +1,25 @@
-// The two documents of the new frame (#946): the entry page without a session and the frame with one.
+// The documents of the frame: the entry page without a session and, with one, each page of the portal.
 // Built once per visible name, like the rest of the site; what depends on the person arrives through
 // /_frame/v1/frame.js. No inline styles or scripts (CSP), and no text outside public/_frame/v1/es.js.
 import T from "../public/_frame/v1/es.js";
 import { sourceLink } from "./source-link.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { CANONICAL_PATHS } from "./frame-pages.mjs";
+import { CANONICAL } from "./frame-pages.mjs";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
+import { appIcon } from "./icons.mjs";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
-import { WRITTEN_GUIDES, clock } from "./pages.mjs";
+import { WRITTEN_GUIDES, clock } from "./guides.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
-import { INSTALLATION } from "./installation.mjs";
+import { workDocument } from "./render-layout.mjs";
+import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const THEMES = ["oiksys", "company"];
-// A link to a page of today that already lives in the frame goes to the frame's.
-const TODAY = { ...Object.fromEntries(Object.entries(CANONICAL_PATHS).filter(([address]) => address !== "/").map(([address, key]) => [address, PAGES[key]])), "/shell/#webs": PAGES.webs };
-export const framed = (href) => TODAY[href] ?? href;
+// The content (content/*.json, es.js) names pages by their usual address: the link goes straight to the page.
+const USUAL = Object.fromEntries(Object.entries(CANONICAL).filter(([key]) => key !== "home").map(([key, address]) => [address, PAGES[key]]));
+export const framed = (href) => USUAL[href] ?? href;
 
 // The company that runs this installation and its default theme (content/site.json, "installation").
 export function installation(site) {
@@ -81,8 +83,7 @@ const head = ({ title, theme, styles = [], script, logo = "" }, icons = logo && 
 <link rel="stylesheet" href="/_frame/v1/tokens.css">
 <link rel="stylesheet" href="/_frame/v1/frame.css">
 ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
-<script type="module" src="${script}"></script>
-</head>`;
+${script ? `<script type="module" src="${script}"></script>\n` : ""}</head>`;
 
 export { head as documentHead };
 
@@ -144,23 +145,17 @@ ${LENS}
 </div>
 </div>`;
 
-// Where the frame's own links go while it lives beside today's shell: the `home` of pages.js.
-export const FRAME_HOME = PAGES.home;
-
 /**
  * The frame around a page: the rail (with its scrim) and the top bar. The same markup serves the pages the build
  * renders (frameDocument) and the pages of modules, which receive it through /_frame/v1/frame.json (mount.js).
- * @param {{ site: object, lockup: string, back?: string }} o  back: today's page of the same thing; with it, the
- *   top bar carries the «preview» line of the pages under /next/ and the way back. The line is `hidden`, as is
- *   anything else marked `data-ok-old` (what only makes sense while today's pages are still there): shell.js shows
- *   it unless the session says the frame is the default (`frame_default`), so the default state never flashes it.
+ * @param {{ site: object, lockup: string }} o
  */
-export function frameChrome({ site, lockup, back = "" }) {
+export function frameChrome({ site, lockup }) {
   const t = T.frame, { name, plane } = installation(site), home = esc(t.home(name));
   const skeleton = `<span class="ok-skel"></span><br><span class="ok-skel"></span><br><span class="ok-skel"></span>`;
   const rail = `<aside class="ok-rail" id="ok-rail" aria-label="${esc(t.rail)}">
 <a class="ok-skip ok-btn is-primary is-sm" href="#ok-main" data-ok-skip>${esc(t.skip)}</a>
-<a class="ok-brand" href="${FRAME_HOME}" aria-label="${home}">${lockup}</a>
+<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
 <div data-ok-menu data-ok-plane="${esc(plane)}" role="navigation" aria-label="${esc(t.nav)}" aria-busy="true">${skeleton}</div>
 <div class="ok-rail-foot">
 <div data-ok-menu-foot></div>
@@ -170,10 +165,9 @@ export function frameChrome({ site, lockup, back = "" }) {
 <button class="ok-scrim" type="button" hidden><span class="ok-sr">${esc(t.closeMenu)}</span></button>`;
   const top = `<div class="ok-top" role="banner">
 ${menuButton(t)}
-<a class="ok-brand ok-top-brand" href="${FRAME_HOME}" aria-label="${home}">${lockup}</a>
+<a class="ok-brand ok-top-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
 ${searchBox(T.search)}
 <a class="ok-top-me" href="${PAGES.perfil}" title="${esc(t.profile)}" data-ok-top-me><span class="ok-avatar" aria-hidden="true" data-ok-top-initials></span><span class="ok-sr">${esc(t.profile)}</span></a>
-${back ? `<p class="ok-meta ok-top-grow" data-ok-old hidden>${esc(t.preview)}&nbsp;<a class="ok-link" data-ok-back href="${esc(back)}">${esc(t.back)}</a></p>` : ""}
 </div>`;
   return { rail, top };
 }
@@ -185,58 +179,41 @@ export function frameManifest({ site, lockup }) {
 }
 
 /**
- * «Not found», what the BFF answers to a navigation that leads nowhere: a page of the frame's look with no rail
- * (it is also served without a session and with the frame off), the product's mark, what happened and the way
- * back. outside.js points that way to the frame's Inicio for a browser that is using the new frame.
+ * A page of the frame's look with no rail and no script: the product's mark, what happened and the way back. For who
+ * may have no session or no menu.
+ * @param {{ site: object, lockup: string, title: string, heading: string, text: string[], home: string }} o
  */
-export function notFoundPage(common) {
-  return outsidePage(common, T.notFound);
-}
-
-export function accessDeniedPage(common) {
-  const { denied, home } = T.standIn;
-  return outsidePage(common, { title: denied.generic, heading: denied.generic, text: denied.text, home });
-}
-
-function outsidePage({ site, lockup }, t) {
+export function outsidePage({ site, lockup, title, heading, text, home }) {
   const { theme, logo } = installation(site);
-  return `${head({ title: t.title, theme, logo, script: "/_frame/v1/outside.js" })}
+  return `${head({ title, theme, logo })}
 <body class="ok">
 <main class="ok-outside">
 ${lockup}
-<h1 class="ok-outside-title">${esc(t.heading)}</h1>
-${t.text.map((line) => `<p>${esc(line)}</p>`).join("\n")}
-<a class="ok-btn is-primary" href="/" data-ok-home>${esc(t.home)}</a>
+<h1 class="ok-outside-title">${esc(heading)}</h1>
+${text.map((line) => `<p>${esc(line)}</p>`).join("\n")}
+<a class="ok-btn is-primary" href="/">${esc(home)}</a>
 </main>
 </body>
 </html>
 `;
 }
+
+/** «Not found», what the BFF answers to a navigation that leads nowhere, with or without a session. */
+export const notFoundPage = ({ site, lockup }) => outsidePage({ site, lockup, ...T.notFound });
+
+/** «No access», what the BFF answers with a 403 to a navigation of a person whose permissions do not reach that page. */
+export const accessDeniedPage = ({ site, lockup }) => outsidePage({ site, lockup, ...T.noAccess });
 
 /**
- * A whole page of the shell inside the frame. `current` is the menu entry it belongs to; `main` is its content,
- * already escaped; `script` is its module script, which starts the frame (shell.js) and then its own content;
- * `back` is today's page of the same thing, for the way back while both frames live side by side.
+ * A whole page of the shell inside the frame the server writes for each person (render-layout.mjs), with its content as
+ * it was. `current` is the menu entry it belongs to; `main` is its content,
+ * already escaped; `script` is its module script, which starts the frame (shell.js) and then its own content.
  */
-export function frameDocument({ site, lockup, title, current, main, script, back = "/", styles = [], panel = false }) {
-  const { theme, logo } = installation(site), { rail, top } = frameChrome({ site, lockup, back });
-  return `${head({ title, theme, logo, styles, script })}
-<body class="ok" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
-<div class="ok-app">
-${rail}
-<div class="ok-main">
-${top}
-<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">
-${main}
-</main>
-</div>
-</div>
-</body>
-</html>
-`;
+export function frameDocument({ site, lockup, title, current, main, script, styles = [], panel = false }) {
+  return workDocument({ site, lockup, current, title: title.split(" · ")[0], script, styles, fresh: false, main: `<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">\n${main}\n</main>` });
 }
 
-// Inicio is the panel (oiksys → planes/2026-11-interfaz-nueva/direccion.md, «Inicio is the panel»; #1234): one strip
+// Inicio is the panel: one strip
 // of notices, what the person has to do and what happened in their pieces, the open work of their organisation,
 // then how their clients are doing and what has come in. On a phone, one column in that order.
 export function framePage({ site, lockup }) {
@@ -300,7 +277,7 @@ const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", 
 
 /**
  * Noticias: the house notices and the releases of each application, as they were published, newest first and by
- * month. Same data as today's page (content/news.json, read with `gh` at build time); the example file is never shown.
+ * month. The data is the installation's news.json, which src/news.mjs reads with `gh`; the example file is never shown.
  * @param {{ site: object, lockup: string, news: { example?: boolean, items: object[] }, apps: { id: string, name: string }[] }} o
  */
 export function newsPage({ site, lockup, news, apps }) {
@@ -326,7 +303,7 @@ ${list.map(entry).join("\n")}
 </ol>
 </section>`;
   const empty = `<div class="ok-state"><b>${esc(t.empty[0])}</b><p>${esc(t.empty[1])}</p></div>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "noticias", back: "/noticias/", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "noticias", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 ${kinds.length > 1 ? filter(t.filter, [["all", t.all], ...kinds.map((kind) => [kind, kind === "house" ? t.house : name(kind)])]) : ""}
 </header>
@@ -337,8 +314,8 @@ ${items.length ? months.map(month).join("\n") : empty}` });
 const CLOSE = `<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
 /**
- * Guías: the videos of each tool, recorded by the team, and the written guides. Same data as today's page
- * (content/guides.json and /guias/videos.json); nothing of a video is downloaded until the person presses it.
+ * Guías: the videos of each tool, recorded by the team, and the written guides (content/guides.json and
+ * /guias/videos.json); nothing of a video is downloaded until the person presses it.
  * @param {{ site: object, lockup: string, guides: { tools: Record<string, string>, guides: object[] } }} o
  */
 export function guidesPage({ site, lockup, guides }) {
@@ -366,9 +343,9 @@ ${g.guide ? `<a class="ok-link" href="${esc(framed(g.guide))}">${esc(t.writtenGu
 ${list.map((g) => card(g, { level: 4 })).join("\n")}
 </div>
 </section>`;
-  // «Tu primer día» and «La interfaz nueva» exist only in the new frame: first of the written guides here, not in today's list.
+  // «Tu primer día» and «La interfaz nueva» go first of the written guides.
   const written = [["primer-dia", T.firstDay.title, T.firstDay.card, FIRST_DAY_GUIDE], ["interfaz", T.interfaceGuide.title, T.interfaceGuide.card, INTERFACE_GUIDE], ...WRITTEN_GUIDES].map(([, title, text, href]) => `<li class="ok-item"><div><a class="ok-item-title" href="${esc(framed(href))}">${esc(title)}</a><p>${esc(text)}</p></div></li>`).join("\n");
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", back: "/guias/", script: "/_frame/v1/guides.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", script: "/_frame/v1/guides.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 ${filter(t.filter, [["all", t.all], ...Object.entries(guides.tools).filter(([tool]) => guides.guides.some((g) => g.tool === tool))])}
 </header>
@@ -396,9 +373,8 @@ ${written}
 export const GUIDE_OF = { plane: "plane", correo: "correo", mcp: "claude", clickup: "clickup", issues: "incidencias" };
 
 /**
- * Aplicaciones: what each tool does, what it is used for and how to get in. Same data as today's page
- * (content/apps.json, plus Incidencias and Webs), in the same groups, named for what they hold now; the full
- * sheet of each one is today's.
+ * Aplicaciones: what each tool does, what it is used for and how to get in (content/apps.json, plus
+ * Incidencias and Webs). Each one has its own sheet (render-frame-sheets.mjs).
  * @param {{ site: object, lockup: string, apps: object[], guides: { guides: object[] } }} o  apps: the catalogue and the extra ones.
  */
 export function appsPage({ site, lockup, apps, guides }) {
@@ -407,7 +383,7 @@ export function appsPage({ site, lockup, apps, guides }) {
   const card = (a) => {
     const href = resolveUrl(a.url, site), host = a.host ?? hostOf(href), guide = guideById[GUIDE_OF[a.id]];
     return `<article class="ok-card ok-app-card" id="app-${esc(a.id)}" aria-labelledby="app-${esc(a.id)}-t">
-<header class="ok-app-head"><img src="/brand/apps/${esc(a.id)}.svg" alt="" width="40" height="40"><div><h3 class="ok-item-title" id="app-${esc(a.id)}-t">${esc(a.name)}</h3><p class="ok-meta">${esc(a.tagline)}</p>${host ? `<p class="ok-meta ok-num">${esc(host)}</p>` : ""}</div></header>
+<header class="ok-app-head">${appIcon(a.id)}<div><h3 class="ok-item-title" id="app-${esc(a.id)}-t">${esc(a.name)}</h3><p class="ok-meta">${esc(a.tagline)}</p>${host ? `<p class="ok-meta ok-num">${esc(host)}</p>` : ""}</div></header>
 <p>${esc(a.what)}</p>
 ${list(a.uses)}
 <div class="ok-app-more"><details class="ok-more"><summary>${esc(t.steps)}</summary>${list(a.steps, "ol")}</details>
@@ -421,7 +397,7 @@ ${list(a.uses)}
 ${apps.filter((a) => a.group === g.id).map(card).join("\n")}
 </div>
 </section>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "aplicaciones", back: "/aplicaciones/", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "aplicaciones", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 <a class="ok-link" href="${PAGES.conexiones}">${esc(t.map)}</a>
 </header>
@@ -479,7 +455,7 @@ ${pending.length ? `<h4 class="ok-label">${esc(a.plugins.pending)}</h4>${list(pe
 </div>`;
   };
   const field = (label, attr, values) => `<div class="ok-field"><span class="ok-field-label">${esc(label)}</span>${seg(label, attr, values)}</div>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "perfil", back: "/#perfil", script: "/_frame/v1/profile.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "perfil", script: "/_frame/v1/profile.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 </header>
 ${local ? "" : `<div class="ok-section" data-ok-profile-plane hidden></div>
@@ -498,7 +474,7 @@ ${whoSeesWhat(matrix, { plane: !local })}
 <h2 class="ok-h2" id="ok-s-look">${esc(t.look)}</h2>
 <div class="ok-card ok-form">
 <div class="ok-form-row">
-${field(f.theme, "data-ok-theme-set", f.themes)}
+${COMPANY_THEME ? field(f.theme, "data-ok-theme-set", f.themes) : ""}
 ${field(f.mode, "data-ok-mode-set", f.modes)}
 </div>
 <p class="ok-hint">${esc(t.lookHint)}</p>
@@ -537,11 +513,6 @@ ${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data
 <p class="ok-alert" role="status" data-ok-view-as-notice hidden></p>
 </div>
 </section>` : ""}
-<section class="ok-section" aria-labelledby="ok-s-prefs" data-ok-old hidden>
-<h2 class="ok-h2" id="ok-s-prefs">${esc(t.prefs)}</h2>
-<p class="ok-meta">${esc(t.prefsText)}</p>
-<p><a class="ok-btn" href="/#perfil">${esc(t.prefsOpen)}</a></p>
-</section>
 <section class="ok-section" aria-labelledby="ok-s-second" data-ok-second-factor hidden>
 <h2 class="ok-h2" id="ok-s-second">${esc(t.secondFactor.title)}</h2>
 <p class="ok-meta">${esc(t.secondFactor.text)}</p>
@@ -561,12 +532,12 @@ ${sourceLink()}
 
 /**
  * Resultados: compare two periods of a project. The form is built here; the projects of the person and the
- * report arrive through /_frame/v1/report.js, from the same request as today's page.
+ * report arrive through /_frame/v1/report.js, from GET /api/sections/results.
  */
 export function resultsPage({ site, lockup }) {
   const t = T.results;
   const date = (name, label) => `<div class="ok-field"><label for="ok-r-${name}">${esc(label)}</label><input class="ok-input" id="ok-r-${name}" name="${name}" type="date" required></div>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "results", back: "/#results", script: "/_frame/v1/report.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "results", script: "/_frame/v1/report.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><p class="ok-label">${esc(T.frame.groups.paid)}</p><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 </header>
 <form class="ok-card is-sunk ok-form" data-ok-report-form aria-describedby="ok-r-limit">
@@ -591,11 +562,11 @@ export function resultsPage({ site, lockup }) {
 
 /**
  * Planificador: the campaigns of the month by brand, model and dealer. The page is the frame of the board;
- * /_frame/v1/plan.js fills it from the same reading as today's page, and every piece opens in Plane.
+ * /_frame/v1/plan.js fills it from GET /api/sections/planner, and every piece opens in Plane.
  */
 export function plannerPage({ site, lockup }) {
   const t = T.plan, { plane } = installation(site);
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "plan", back: "/#plan", script: "/_frame/v1/plan.js", panel: true, main: `<div data-ok-plan data-ok-plane="${esc(plane)}">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "plan", script: "/_frame/v1/plan.js", panel: true, main: `<div data-ok-plan data-ok-plane="${esc(plane)}">
 <header class="ok-ph">
 <div class="ok-ph-main"><div class="ok-plan-heading"><h1 class="ok-h1">${esc(t.title)}</h1><nav class="ok-seg" aria-label="${esc(t.viewsLabel)}" data-ok-plan-views></nav></div><p class="ok-lede" data-ok-plan-lede>${esc(t.lede)}</p></div>
 <div class="ok-filters" data-ok-plan-nav><div class="ok-seg" role="group" aria-label="${esc(t.month)}" data-ok-plan-months></div><button class="ok-btn is-sm" type="button" data-ok-plan-refresh>${esc(t.refresh)}</button></div>
@@ -617,13 +588,13 @@ export function plannerPage({ site, lockup }) {
 }
 
 /**
- * Clientes (#948): one address for the list of the person's clients and, with ?cliente=<cl_…>, the page of one. The
+ * Clientes: one address for the list of the person's clients and, with ?cliente=<cl_…>, the page of one. The
  * page is only the place; /_frame/v1/clients.js reads the list and decides which of the two it is, and each block of
  * a client asks its owner. Nothing of the address is written here.
  */
 export function clientsPage({ site, lockup }) {
   const t = T.clients, { plane } = installation(site);
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "clients", back: "/", script: "/_frame/v1/clients.js", panel: true, main: `<div data-ok-clients data-ok-plane="${esc(plane)}">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "clients", script: "/_frame/v1/clients.js", panel: true, main: `<div data-ok-clients data-ok-plane="${esc(plane)}">
 <header class="ok-ph">
 <div class="ok-ph-main"><p class="ok-label" data-ok-clients-crumb hidden><a class="ok-link" href="${esc(PAGES.clients)}">${esc(t.back)}</a></p><h1 class="ok-h1" data-ok-clients-title>${esc(t.title)}</h1><p class="ok-lede" data-ok-clients-lede>${esc(t.lede)}</p></div>
 </header>
@@ -633,7 +604,7 @@ export function clientsPage({ site, lockup }) {
 }
 
 /**
- * Bandeja (#1237, first cut): what is waiting for the person, from the sources Inicio already reads. The page is the
+ * Bandeja (first cut): what is waiting for the person, from the sources Inicio already reads. The page is the
  * place: the two views (their links work without the script's help as addresses), the list of «Para mí» and the three
  * sections of «Todo», which /_frame/v1/tray.js fills. A section the person may not read is hidden by the script.
  */
@@ -644,7 +615,7 @@ export function trayPage({ site, lockup }) {
 <p class="ok-meta">${esc(t.sections[id].text)}</p>
 <div class="ok-card ok-tray-body" data-ok-tray-body aria-busy="true"><span class="ok-skel"></span></div>
 </section>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "tray", back: "/", script: "/_frame/v1/tray.js", main: `<div data-ok-tray data-ok-plane="${esc(plane)}">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "tray", script: "/_frame/v1/tray.js", main: `<div data-ok-tray data-ok-plane="${esc(plane)}">
 <header class="ok-ph">
 <div class="ok-ph-main"><div class="ok-plan-heading"><h1 class="ok-h1">${esc(t.title)}</h1><nav class="ok-seg" aria-label="${esc(t.viewsLabel)}"><a href="${esc(PAGES.tray)}" data-ok-tray-view="mine">${esc(t.views.mine)}</a><a href="${esc(PAGES.tray)}?ver=todo" data-ok-tray-view="all">${esc(t.views.all)}</a></nav></div><p class="ok-lede">${esc(t.lede)}</p></div>
 </header>
@@ -659,7 +630,7 @@ ${section("notices", "avisos")}
 }
 
 /**
- * Herramientas, the gallery (#1240): the team tools the person may use and how to make one. The page is only the
+ * Herramientas, the gallery: the team tools the person may use and how to make one. The page is only the
  * place and the fixed steps of «Crea la tuya»; /_frame/v1/tools.js reads the list (the menu's own read) and shows the
  * steps to the team, never to a guest. The kit's address is the installation's (site.devkitUrl); without one the
  * steps stand without a link.
@@ -667,7 +638,7 @@ ${section("notices", "avisos")}
  */
 export function toolsPage({ site, lockup }) {
   const t = T.gallery, kit = typeof site?.devkitUrl === "string" && /^https:\/\/[^\s"'<>]+$/.test(site.devkitUrl) ? site.devkitUrl : "";
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "tools", back: "/", script: "/_frame/v1/tools.js", panel: true, main: `<div data-ok-gallery>
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "tools", script: "/_frame/v1/tools.js", panel: true, main: `<div data-ok-gallery>
 <header class="ok-ph">
 <div class="ok-ph-main"><p class="ok-label">${esc(t.area)}</p><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 </header>
@@ -687,33 +658,33 @@ ${kit ? `<div class="ok-app-actions"><a class="ok-btn is-sm" href="${esc(kit)}" 
 }
 
 /**
- * Webs inside the frame: the page only brings the place; today's /webs.js fills it (list, versions, preview,
+ * Webs inside the frame: the page only brings the place; /webs.js fills it (list, versions, preview,
  * decisions, publish key and administration), through /_frame/v1/webs.js.
  * @param {{ site: object, lockup: string }} o
  */
 export function websPage({ site, lockup }) {
   const t = T.webs;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "webs", back: "/#webs", script: "/_frame/v1/webs.js", styles: ["/_frame/v1/webs.css"], main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "webs", script: "/_frame/v1/webs.js", styles: ["/_frame/v1/webs.css"], main: `<header class="ok-ph">
 <div class="ok-ph-main"><p class="ok-label">${esc(T.frame.groups.studio)}</p><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
 </header>
 <div class="ok-webs" data-ok-webs aria-busy="true"></div>` });
 }
 
-// The pages of a department: section of the BFF → menu entry, address of today's page and its lists, in order.
-// Estudio › Piezas is the flow of a piece (#1236): its columns in the order of the flow, and creative performance as
+// The pages of a department: section of the BFF → its lists, in order.
+// Estudio › Piezas is the flow of a piece: its columns in the order of the flow, and creative performance as
 // a second view of the same page (?vista=rendimiento).
-const DEPARTMENTS = { paid: { back: "/#paid", blocks: ["ready", "stats", "alerts", "offer_alerts"] }, studio: { back: "/#studio", blocks: ["todo", "doing", "review", "approved"] } };
+const DEPARTMENTS = { paid: { blocks: ["ready", "stats", "alerts", "offer_alerts"] }, studio: { blocks: ["todo", "doing", "review", "approved"] } };
 
 /**
  * The page of a department (Paid Media, Estudio): the filters and one card per list. Paid Media is filled by
- * /_frame/v1/dept.js from GET /api/sections/paid, the same request as today's page. Estudio is filled by
+ * /_frame/v1/dept.js from GET /api/sections/paid. Estudio is filled by
  * /_frame/v1/pieces.js: the columns of the flow from GET /api/sections/studio and, for who may read Paid Media,
  * `ready_to_publish` of GET /api/sections/paid. The columns follow one another in the document, so the keyboard
  * and a narrow screen go through them in the order of the flow.
  * @param {{ site: object, lockup: string, section: "paid" | "studio" }} o
  */
 export function departmentPage({ site, lockup, section }) {
-  const t = T.dept, own = t[section], { back, blocks } = DEPARTMENTS[section], { plane } = installation(site), studio = section === "studio";
+  const t = T.dept, own = t[section], { blocks } = DEPARTMENTS[section], { plane } = installation(site), studio = section === "studio";
   const select = (name, label, options) => `<div class="ok-field is-inline"><label for="ok-d-${name}">${esc(label)}</label><span class="ok-select"><select id="ok-d-${name}" name="${name}">${options.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join("")}</select></span></div>`;
   // A column of the flow says how many pieces it holds beside its heading; pieces.js writes it. The approved column
   // and the second view wait hidden until the script knows whether they are for this person and this address.
@@ -729,7 +700,7 @@ ${studio ? track(key) : ""}<h2 class="ok-h2" id="ok-b-${key}">${count ? `<span>$
   const cards = studio
     ? [...blocks.map((key) => block(key, own.columns[key], { count: true, hidden: key === "approved", next: own.more })), block("performance", own.performance, { hidden: true })]
     : blocks.map((key) => block(key, own.blocks[key]));
-  return frameDocument({ site, lockup, title: own.pageTitle, current: section, back, script: studio ? "/_frame/v1/pieces.js" : "/_frame/v1/dept.js", panel: true, main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: own.pageTitle, current: section, script: studio ? "/_frame/v1/pieces.js" : "/_frame/v1/dept.js", panel: true, main: `<header class="ok-ph">
 <div class="ok-ph-main"><p class="ok-label">${esc(own.area)}</p><h1 class="ok-h1">${esc(own.title)}</h1><p class="ok-lede">${esc(own.lede)}</p></div>${studio ? `
 <nav class="ok-app-actions" data-ok-pieces-views aria-label="${esc(own.views)}"><a class="ok-btn is-sm" href="?vista=rendimiento" data-ok-view="performance">${esc(own.performanceLink)}</a><a class="ok-btn is-sm" href="./" data-ok-view="flow" hidden>${esc(own.flowLink)}</a></nav>` : ""}
 </header>

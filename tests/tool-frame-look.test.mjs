@@ -63,7 +63,7 @@ const TRAVERSALS = ["/_frame/v1/fonts/..%2Fpre.js", "/_frame/v1/fonts/..%2Fframe
 // throws), `framed` whether it has a parent, `name` the name of its window, `stored` what the storage holds.
 async function served(t) {
   const { bff } = await import("../test-support/herramientas.mjs");
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   return { f, pre: await (await f.pedir("/_shell/v1/pre.js")).text(), framePre: await (await f.pedir("/_frame/v1/pre.js")).text() };
 }
 function documentWith(pre, { storage = "closed", framed = true, name = "", stored = {} } = {}) {
@@ -106,17 +106,14 @@ test("dentro de la caja, el pre.js servido toma el aspecto del nombre del marco:
     assert.deepEqual([{ ...tool.dataset }, tool.sandbox.oiksysTheme, tool.listeners.size, tool.observers.length], [today, undefined, 0, 0], JSON.stringify(name));
   }
   // The name is not read where there is storage (a page of ours, framed or not), nor in a document that is not framed.
-  const good = "ok:frame=next;theme=oiksys;mode=dark";
-  for (const where of [{ storage: "open", framed: true }, { storage: "open", framed: false }, { storage: "closed", framed: false }]) {
-    const page = documentWith(pre, { ...where, name: good });
-    assert.deepEqual([{ ...page.dataset }, page.sandbox.oiksysTheme], [today, undefined], JSON.stringify(where));
-  }
-  // With the mark, as always, plus the look; a name there is not even looked at. The v1 rail takes both back.
-  const marked = documentWith(pre, { storage: "open", framed: false, name: "ok:frame=next;theme=company;mode=dark", stored: { "ok:frame": "next", "ok:theme": "oiksys", "ok:mode": "light" } });
-  assert.deepEqual({ ...marked.dataset }, { nexoJs: "", okFrame: "next", okLook: "next", okThemeDefault: fallback, okTheme: "oiksys", okMode: "light", theme: "light" });
-  delete marked.dataset.okFrame;
-  for (const observer of [...marked.observers]) observer.fn([], observer);
-  assert.deepEqual([{ ...marked.dataset }, marked.sandbox.oiksysTheme], [today, undefined]);
+  // A page of ours that is not framed takes the theme and the mode this browser keeps, and waits for the rail.
+  const good = "ok:frame=next;theme=company;mode=dark", own = { nexoJs: "", okFrame: "next", okLook: "next", okThemeDefault: fallback, okTheme: fallback, okMode: "light", theme: "light" };
+  const framed = documentWith(pre, { storage: "open", framed: true, name: good });
+  assert.deepEqual([{ ...framed.dataset }, framed.sandbox.oiksysTheme], [today, undefined]);
+  for (const storage of ["open", "closed"])
+    assert.deepEqual({ ...documentWith(pre, { storage, framed: false, name: good }).dataset }, own, storage);
+  const kept = documentWith(pre, { storage: "open", framed: false, name: good, stored: { "ok:theme": "oiksys", "ok:mode": "dark", "ok:search": "1" } });
+  assert.deepEqual({ ...kept.dataset }, { ...own, okTheme: "oiksys", okMode: "dark", theme: "dark", okSearchBar: "1" });
 });
 
 test("el bloque de primer pintado casa con el aspecto y no con la marca: el hueco del raíl sigue siendo de la marca", async (t) => {
@@ -126,19 +123,13 @@ test("el bloque de primer pintado casa con el aspecto y no con la marca: el huec
   // Every rule of the block needs data-ok-look; the only one that also needs the mark is the place of the search bar.
   const all = selectors(block);
   for (const selector of all) assert.match(selector, /^(:root)+\[data-ok-look="next"\]/, selector);
-  assert.deepEqual(all.filter((selector) => selector.includes("data-ok-frame")), [':root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app:not(:has(> .ox-rail)) > .ox-main']);
-  // The v1 sheet itself keeps the rail's place for the mark and knows nothing of the look: a tool in its box
-  // (the look, no mark) gets no empty column and no bar's gap.
-  assert.doesNotMatch(source, /data-ok-look/);
-  assert.equal(selectors(source).filter((selector) => selector.includes("data-ok-frame")).length, 4);
+  assert.deepEqual(all.filter((selector) => selector.includes("data-ok-frame")), [':root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app > .ox-main']);
+  // The sheet of the shell itself knows nothing of the look nor of the mark: a tool in its box gets no empty column.
+  assert.doesNotMatch(source, /data-ok-(?:look|frame)/);
   // The fonts the built block names are served to another origin, as a tool's frame needs.
   const fonts = [...new Set([...block.matchAll(/url\("\.\.\/\.\.\/(_frame\/v1\/fonts\/[a-z0-9.-]+\.woff2(?:\?v=[0-9a-f]+)?)"\)/g)].map((m) => "/" + m[1]))];
   assert.ok(fonts.length >= 2);
   for (const font of fonts) { const answer = await f.pedir(font); assert.deepEqual([answer.status, answer.headers.get("access-control-allow-origin")], [200, "*"], font); }
-  // The bridge sets the look too (an older cached pre.js did not) and gives it back if it fails.
-  const bridge = await (await f.pedir("/_frame/v1/bridge.js")).text();
-  assert.match(bridge, /const ROOT_STATE = \["okLook", /);
-  assert.match(bridge, /if \(!globalThis\.oiksysTheme\) pre\(\);\n[^\n]*\n[^\n]*\n    root\.dataset\.okLook = "next";/);
 });
 
 test("la política de la herramienta admite las fuentes del marco y nada más de /_frame/; la regla solo abre a otro origen los .woff2 de sus dos carpetas", async (t) => {

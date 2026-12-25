@@ -11,7 +11,7 @@ const browserModule = process.env.PROFILE_BROWSER_MODULE;
 test("Plan: real-browser switch, deep links, themes and 360px without horizontal scroll", { skip: !browserModule && "needs the pinned browser", timeout: 120_000 }, async (t) => {
   const { chromium } = await import(browserModule);
   const dist = await tempDir(t, "plan-browser-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const fixture = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url)));
   const asked = [], errors = [], mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png" };
   const server = createServer(async (req, res) => {

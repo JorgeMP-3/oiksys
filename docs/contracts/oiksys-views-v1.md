@@ -56,11 +56,16 @@ The first of these that exists, looked at on each read:
 1. The one the person chose: theirs, or a shared one that they follow.
 2. The one given to their role.
 3. The one given to the whole installation.
-4. The portal's own: everything they may see, in the order of the frame.
+4. The portal's own: everything they may see, in the order of the frame. Where the role of the installation has a `menu`,
+   its entries in that order.
 
 To follow a view is to point at it: its changes arrive. To copy it is to have a private one of one's own.
 
 What a view does not list stays where the frame has it. A view never takes away a place the person has.
+
+In the [interface of `oiksys-work.v1`](oiksys-work-v1.md) the server writes the menu of the person in this order on each
+page, and what a view does not list is in «Todo». Its Inicio is one list: it draws none of the blocks of a view, which
+are kept and still accepted.
 
 ## The API
 

@@ -3,16 +3,14 @@ import { BUILT_INS as SHARED, RESERVED, CLIENT_MODULES as CLIENTS, ACTION_OWNERS
 export { ACTIONS } from "../devkit/modules/catalogue.mjs";
 import { SERVICES } from "./installation.mjs";
 
-// Portal-only policy and historical display and identity orders.
+// Portal-only policy and the historical order of the identities.
 const portal = {
-  plane: { agent: true, tile: 1 },
-  anuncios: { agent: true, tile: 2, audience: 1 },
-  crm: { agent: true, tile: 3, audience: 4 },
-  tableros: { agent: true, tile: 4, audience: 2 },
-  equipo: { tile: 5, tileId: "administracion", audience: 3 },
+  plane: { agent: true },
+  anuncios: { agent: true, audience: 1 },
+  crm: { agent: true, audience: 4 },
+  tableros: { agent: true, audience: 2 },
+  equipo: { audience: 3 },
   issues: { audience: 5 },
-  correo: { tile: 6 },
-  mcp: { tile: 7 },
 };
 const BUILT_INS = SHARED.map(m => ({ ...m, ...portal[m.id] }));
 
@@ -33,7 +31,6 @@ export const MODULE_PAGES = modules.filter(m => m.page).map(m => m.path ?? m.id)
 export const MODULE_PATHS = Object.freeze(Object.fromEntries(modules.filter(m => m.path).map(m => [m.id, m.path])));
 const audiences = [...BUILT_INS.filter(m => m.page).toSorted((a, b) => a.audience - b.audience), ...APPLICATIONS];
 export const IDENTITY_MODULES = Object.freeze(Object.fromEntries(audiences.map(m => [m.id, Object.freeze(["team"])])));
-export const NEXUS_ORDER = BUILT_INS.filter(m => m.tile).sort((a, b) => a.tile - b.tile).map(m => m.tileId ?? m.id);
 
 // The installer supplies upstream addresses. A descriptor can only name paths inside its own namespace.
 export const ROUTES = APPLICATIONS.map(({ id, path, page, health, protected: probe, timeout }) =>

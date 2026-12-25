@@ -3,7 +3,7 @@
   "group": "equipo",
   "name": "Incidencias",
   "tagline": "Pide algo en un proyecto y sigue las incidencias que te compartan",
-  "url": "/issues/",
+  "url": "/incidencias/",
   "action": "Abrir Incidencias",
   "what": "Incidencias permite avisar de errores en las apps mediante GitHub. Usa la identidad de {marca} y los permisos asignados.",
   "uses": [

@@ -21,12 +21,6 @@
   font-weight: 100 800;
   font-display: swap;
 }
-@font-face {
-  font-family: "OK Rubik";
-  src: url("/brand/rubik-latin-variable.woff2") format("woff2");
-  font-weight: 300 900;
-  font-display: swap;
-}
 
 /* Same in every theme. Sizes are in rem so they follow the person's text size. */
 :root {

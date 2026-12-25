@@ -9,15 +9,10 @@ const failure = code => ({
   approval_unavailable: "La aprobación no está disponible ahora.",
 }[code] ?? "La pieza ha cambiado o no se puede aprobar. Revísala en Plane.");
 
-// The classes of what it paints: those of today's shell. The new frame (oiksys-frame.v1) passes its own in `ui`; what
-// is selected, confirmed and sent does not depend on them.
-const UI = { choice: "shell-format-choice", result: "shell-approval-result", actions: "shell-approval-actions", button: "btn", count: "shell-small",
-  dialog: "shell-approval-dialog", cancel: "btn btn-outline", confirm: "btn" };
-
-// The candidates come only from approval in to_review: never from href/id or from siblings.
-export function mountFormatApprovals({ content, candidates, session, send, isCurrent, ui = {} }) {
+// The candidates come only from approval in to_review: never from href/id or from siblings. `ui`: the classes of what
+// it paints, which are the page's; what is selected, confirmed and sent does not depend on them.
+export function mountFormatApprovals({ content, candidates, session, send, isCurrent, ui: cls }) {
   if (!session?.capabilities?.format_approvals) return;
-  const cls = { ...UI, ...ui };
   const seen = new Set(), choices = [];
   for (const { item, row, name } of candidates) {
     const approval = item.approval;

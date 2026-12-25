@@ -13,7 +13,7 @@ An **installation** is one folder like this one.
 | File | What it says |
 |---|---|
 | `site.json` | The company's name, logo, theme and addresses |
-| `theme.css` | Its colours and type, light and dark. The tests check that the text can be read |
+| `theme.css` | Its colours and type, light and dark. The tests check that the text can be read. Without this file the portal has only the look of OikSys |
 | `public/` | Its own files: logo and icons in `brand/`, and the recordings of the guides in `guias/video/`, if it has them |
 | `news.json` | The news of the portal |
 | `roles.json` | Roles, departments, menu sections and initial access. [Format and compatibility](../../docs/contracts/oiksys-access-v1.md#installation-matrix) |
@@ -46,8 +46,14 @@ Add these to any address while it runs; they stay until you change them:
 |---|---|
 | `/__entrar?quien=ana` | The portal as Ana, who works in Paid Media (`dueno`: the owner; `invitado`: a client) |
 | `/__salir` | The sign-in page |
+| `/next/?rol=admin` | A new session for that role. Also `management`, `studio`, `paid`, `accounts`, `agile`, `administration`, `sin` (one client grant, no role) and `client` (guest) |
+| `/next/?guardar=409` | Simulate conflicting writes in Inicio and Clientes. Also `403`, `503`, `perdido` (connection lost) and `ok` (restore writes) |
 | `/next/?datos=vacio` | Nothing to do (`muchos`: a lot; `ok`: back to normal) |
 | `/next/noticias/?noticias=ok` | Invented news of several kinds instead of those of `news.json` (`muchas`: forty) |
 | `/next/?plan=503` | One source that does not answer |
 
-The full list is at the top of [`server.mjs`](server.mjs).
+**The strip at the top** of the pages of the application is only of the two example companies, while the owner chooses. «Probar» changes the type, where the main button is on a phone, whether what does not exist yet is marked, the role and what happens when saving. Each choice also goes in the address (`?letra=web`, `?boton=abajo`, `?falta=no`), so two can be compared side by side. It lives in [`deploy/choices`](../choices/choices.mjs), which the product does not know, and is deleted with the options that are not chosen.
+
+The role and write switches apply to this browser. The work and registry are shared across browsers.
+The [example accounts](directory.mjs) use the portal's actual directory and permissions.
+See the [work contract](../../docs/contracts/oiksys-work-v1.md#5-what-the-two-example-companies-answer) for the reset and [`server.mjs`](server.mjs) for other switches.

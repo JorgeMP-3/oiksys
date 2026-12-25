@@ -9,7 +9,7 @@ import { createBffServer } from "../src/server.mjs";
 import { validarManifiesto } from "../src/herramientas.mjs";
 import { ToolRegistry, bundleDigest } from "../src/tool-registry.mjs";
 import { build } from "./build.mjs";
-import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
+import { APPROVAL_SCOPE, INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "./pg.mjs";
 import { tempDir } from "./tmp.mjs";
 
@@ -68,11 +68,11 @@ export function fotoCatalogo() {
 
 // The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `raiz`: another folder of tools already published
 // (for example, by the kit); `catalogo`: another snapshot of the catalogue.
-export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, newFrame = false, frameDefault = false, views = false, marca = null, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null } = {}) {
+export async function bff(t, { rolesMatrix = matrix, herramientas = true, permiso, construir = false, dist: built = null, names = {}, raiz: otraRaiz = null, catalogo = fotoCatalogo, buscador = false, views = false, key = randomBytes(32), now = Date.now, acciones = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame, clientesPanel } = {}) {
   const directorio = await tempDir(t, "herr-bff-"), raiz = otraRaiz ?? join(directorio, "herramientas"), dist = built ?? join(directorio, "dist");
   if (!otraRaiz) await mkdir(raiz);
-  if (construir) await build(dist, marca ? { marca } : {}); else if (!built) await mkdir(dist);
-  const tokens = new Map(), roles = { [ANA]: 15, [BEA]: 15, [GUEST]: 5, [OWNER]: 20 };
+  if (construir) await build(dist); else if (!built) await mkdir(dist);
+  const tokens = new Map(), roles = { [ANA]: 15, [BEA]: 15, [GUEST]: 5, [OWNER]: 20, ...members };
   const db = await testDb(t);
   fixtureRegistries.set(raiz, db);
   t.after(() => fixtureRegistries.delete(raiz));
@@ -81,9 +81,10 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(raiz, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", buscador, newFrame, frameDefault, views,
+    ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", buscador, clientesPanel,
+    get views() { return typeof views === "function" ? views() : views; },
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
-    db, now, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
+    db, now, renderFrame, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
       return permiso(personId, tool?.name, toolId, tx);
@@ -93,7 +94,7 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
       if (planeFetch && ["/nexo/estudio?", "/nexo/resultados?"].some(path => String(url).startsWith(INTERNAL_ORIGIN + path))) return planeFetch(url, options);
       if (url !== INTERNAL_ORIGIN + "/nexo/me?workspace=demo") return new Response("{}", { status: 503 });
       const id = tokens.get(options.headers.authorization.slice(7));
-      return Response.json({ schema_version: "nexo-me.v1", user: { id, display_name: names[id] ?? "Persona" }, workspace: { slug: "demo", role: roles[id] }, projects: [] });
+      return Response.json({ schema_version: "nexo-me.v1", user: { id, display_name: names[id] ?? "Persona" }, workspace: { slug: "demo", role: roles[id] }, projects: projects(id) });
     },
   });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
@@ -105,7 +106,7 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     const token = randomUUID(); tokens.set(token, id);
     // The sample provider has no refresh endpoint. Keep its credentials valid through the last refresh window.
     const expires_at = now() + (ttl ? ttl + 60_000 : 3600_000);
-    return (await server.sessionStore.create({ access_token: token, refresh_token: "r", expires_at, user: { id } }, ttl)).cookie;
+    return (await server.sessionStore.create({ access_token: token, ...(approvals ? { scope: APPROVAL_SCOPE } : {}), refresh_token: "r", expires_at, user: { id } }, ttl)).cookie;
   }
   const pedir = (ruta, cookie, opciones = {}) => fetch(base + ruta, { redirect: "manual", ...opciones, headers: { ...(cookie ? { cookie: `__Host-nexo=${cookie}` } : {}), ...opciones.headers } });
   return { server, raiz, base, sesion, pedir, dist };

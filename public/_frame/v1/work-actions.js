@@ -1,0 +1,75 @@
+// OikSys frame v1 · what every button of Inicio and Clientes does: its name, what it asks the server for, what it still
+// needs, and each way it can fail. One list for the row, the panel, the menu and, later, ⌘K. No DOM and no React here
+// (tests/home-state.test.mjs). A request is sent once: when nobody knows whether it was saved, it says so and the
+// person checks; it is never sent again by itself.
+import T from "./es-work.js";
+
+const own = (row) => `/api/work/v1/${row.source}/${encodeURIComponent(row.id)}`;
+const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });
+
+// What each action needs that OikSys does not have today, by the source of the row (es-work.js → needs). None: it works.
+const NEEDS = {
+  done: { tasks: "plane", todos: "todos" }, assign: { tasks: "plane", todos: "todos" }, seen: { notifications: "plane", agents: "agents", reception: "reception" },
+  later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" },
+};
+export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[action]?.any ?? null;
+
+/** The request of each action: where, and what. `input` is what the person chose or wrote. */
+const REQUESTS = {
+  done: (row, { undo = false } = {}) => [`${own(row)}/done`, versioned(row, { done: !undo })],
+  assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
+  // The module of the agents has its own route for this, and it cannot be taken back.
+  seen: (row, { undo = false } = {}) => (row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
+  later: (row, { until }) => [`${own(row)}/later`, { until }],
+  back: (row) => [`${own(row)}/later`, { until: null }],
+  classify: (row, { client }) => [`${own(row)}/classify`, { client_id: client }],
+  changes: (row, { text }) => [`${own(row)}/changes`, { text, approval: row.approval }],
+  approve: (row, { request }) => ["/api/sections/studio/format-approvals", { request_id: request, items: [row.approval] }],
+};
+// Which of them take the row off the list, and which can be taken back afterwards.
+export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve"]);
+export const undoable = (action, row) => ["done", "later"].includes(action) || (action === "seen" && row.source !== "agents");
+/** The action that takes back another one, as [action, input]. */
+export const undoOf = (action) => (action === "later" ? ["back", {}] : [action, { undo: true }]);
+
+/** Why it was not done, from the status and the code of the answer. */
+export function problemOf(status, body) {
+  const code = body?.error?.code;
+  if (status === 401) return { kind: "session" };
+  if (status === 409) return { kind: "changed", who: typeof body?.error?.by === "string" ? body.error.by : "", item: body?.item ?? null };
+  if (status === 404) return { kind: "gone" };
+  if (code === "recipient_unavailable") return { kind: "recipient" };
+  if (status === 403) return { kind: "denied" };
+  if (code === "result_unknown") return { kind: "unknown" };
+  return { kind: "down" };
+}
+const APPROVAL = { author_cannot_approve: "author", unresolved_annotations: "annotations", not_found: "gone", insufficient_scope: "denied", approval_unavailable: "down", source_unavailable: "down" };
+/** The answer of an approval says it piece by piece: a 200 can still be a no. Any other code: the piece has changed. */
+function approvalProblem(body, request) {
+  const result = body?.schema_version === "nexo-format-approvals.v1" && body.request_id === request && Array.isArray(body.results) ? body.results[0] : null;
+  if (!result) return { kind: "unknown" };
+  return result.status === "approved" ? null : { kind: APPROVAL[result.error?.code] ?? "changed", who: "" };
+}
+
+/**
+ * @param {(url: string, body: object) => Promise<{ status: number, body: any }>} send  rejects when no answer came
+ * @returns {Promise<{ ok: true, body: any } | { ok: false, problem: { kind: string, who?: string, item?: object } }>}
+ */
+export async function perform(send, action, row, input = {}, { uuid = () => crypto.randomUUID() } = {}) {
+  const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
+  let answer;
+  try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
+  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : problemOf(answer.status, answer.body);
+  return problem ? { ok: false, problem } : { ok: true, body: answer.body };
+}
+
+/** What the problem offers next: trying again, reading again, or nothing. */
+export const wayOut = (problem) => ({ down: "retry", unknown: "check" }[problem.kind] ?? null);
+export const problemText = (problem) => (problem.kind === "changed" ? T.problems.changed(problem.who) : T.problems[problem.kind] ?? T.problems.down);
+
+/** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
+export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST") => {
+  const response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(timeout),
+    headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
+  return { status: response.status, body: await response.json().catch(() => null) };
+};

@@ -3,7 +3,7 @@ import { posix, join } from "node:path";
 import { hashOfBytes } from "./asset-hash.mjs";
 
 const FRAME = "/_frame/v1";
-const IMPORT = /(?:\bfrom\s+|\bimport\(\s*(?:new URL\(\s*)?|^\s*import\s+)(["'])(\.{1,2}\/[\w./-]+\.js)(?:\?v=[0-9a-f]+)?\1/gm;
+const IMPORT = /(?:\bfrom\s*|\bimport\(\s*(?:new URL\(\s*)?|^\s*import\s+)(["'])(\.{1,2}\/[\w./-]+\.js)(?:\?v=[0-9a-f]+)?\1/gm;
 
 // Rewrite leaves before hashing their importers. Re-running this on a built predecessor also replaces its old hashes.
 export async function versionFrameAssets(outDir, entries) {

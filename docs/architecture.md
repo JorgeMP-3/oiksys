@@ -60,11 +60,11 @@ The installation’s `roles.json` defines roles, the sections of the menu and de
 
 ## The interface
 
-The interface is **the frame** (`public/_frame/v1`), at the addresses under `/next/`. An installation without Plane always opens it. One with Plane needs `OIKSYS_BFF_NEW_FRAME=1`, and `OIKSYS_BFF_FRAME_DEFAULT=1` so that the other addresses lead to it. Without them it still opens the pages that came before, which are being removed.
+The interface is **the frame** (`public/_frame/v1`), at the addresses under `/next/`. The addresses people already know, such as `/guias/`, and those of the previous interface, such as `/movil/`, lead to their page: `src/frame-pages.mjs` lists them.
 
-What stays from those pages is **the shell** (`public/_shell/v1`): the colours and the bar that tools and modules load while they run. Its [contract](contracts/oiksys-shell-v1.md) says what they can rely on.
+**The shell** (`public/_shell/v1`) is what tools and modules load while they run: it gives their pages the look of OikSys and asks the frame for the menu. Its [contract](contracts/oiksys-shell-v1.md) says what they can rely on.
 
-The build writes the portal twice, `dist/oiksys` and `dist/nexo`, one for each name it has had. The server serves the one of the name in its settings. Nexo was the first.
+The build writes the portal in `dist/oiksys`, with one name, OikSys, which is in `src/product-name.mjs`. The company's name, logo, theme and content come from its installation.
 
 ## Names you will meet
 

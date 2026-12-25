@@ -32,11 +32,5 @@
       apply();
       return this.get();
     },
-    // Takes this script back (bridge.js, when the new rail cannot be put on a v1 page): no listener and no object
-    // are left. The attributes it set on <html> are restored by whoever knows what they were.
-    release() {
-      system.removeEventListener("change", apply);
-      delete globalThis.oiksysTheme;
-    },
   };
 })();

@@ -3,8 +3,8 @@ export function crearConfirmador(documento, marco, tituloHerramienta) {
   return (vista, signal) => new Promise(resolve => {
     if (abierto || signal.aborted) return resolve(false);
     abierto = true;
-    const dialogo = documento.createElement('dialog');
-    const title = documento.createElement('h2'); title.id = 'caja-accion-titulo'; title.textContent = `${tituloHerramienta}: ${vista.titulo}`;
+    const dialogo = documento.createElement('dialog'); dialogo.className = 'ok-ask';
+    const title = documento.createElement('h2'); title.id = 'caja-accion-titulo'; title.className = 'ok-ask-title'; title.textContent = `${tituloHerramienta}: ${vista.titulo}`;
     dialogo.setAttribute('aria-labelledby', title.id);
     const resumen = documento.createElement('p'); resumen.textContent = vista.resumen;
     const detalles = documento.createElement('dl');
@@ -15,7 +15,9 @@ export function crearConfirmador(documento, marco, tituloHerramienta) {
     }
     const aceptar = documento.createElement('button'), cancelar = documento.createElement('button');
     aceptar.textContent = 'Confirmar'; cancelar.textContent = 'Cancelar';
-    dialogo.append(title, resumen, detalles, aceptar, cancelar); documento.body.append(dialogo);
+    aceptar.className = 'ok-btn is-primary'; cancelar.className = 'ok-btn'; resumen.className = 'ok-ask-text';
+    const final = documento.createElement('div'); final.className = 'ok-ask-end'; final.append(cancelar, aceptar);
+    dialogo.append(title, resumen, detalles, final); documento.body.append(dialogo);
     marco.inert = true;
     const terminar = resultado => {
       if (!abierto) return;

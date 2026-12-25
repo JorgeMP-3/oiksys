@@ -1,4 +1,4 @@
-// The semantics of the frame's pages (oiksys-app #952, B4): what a screen reader gets from the built documents and
+// The semantics of the frame's pages (B4): what a screen reader gets from the built documents and
 // from the rail the frame fills. Headings, landmarks, titles and what is announced.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -21,7 +21,7 @@ async function pagesOf(dist) {
 
 test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un título propio «Página · marca»", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const pages = await pagesOf(dist);
   assert.deepEqual(Object.values(PAGES).filter((address) => !pages.some(([at]) => at === address)), [], "todas las de pages.js están");
   const titles = new Map();
@@ -53,17 +53,21 @@ test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un 
 
 test("los puntos de referencia del marco: la barra lateral, su navegación y la barra de arriba, cada uno con su nombre", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const html = await readFile(join(dist, "next/noticias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
-  for (const chrome of [html, frame.rail + frame.top]) {
-    assert.match(chrome, /<aside class="ok-rail" id="ok-rail" aria-label="Barra de OikSys">/);
-    assert.match(chrome, /<div data-ok-menu data-ok-plane="[^"]*" role="navigation" aria-label="Navegación de OikSys" aria-busy="true">/);
-    assert.match(chrome, /<div class="ok-top" role="banner">/);
-    // Two different names: a list of landmarks never says the same thing twice.
-    assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
-  }
+  // A page of the portal: each navigation has a name of its own, so a list of landmarks never says the same thing twice.
+  const names = [...html.matchAll(/<nav class="ok-(?:menu|bar)[^"]*" aria-label="([^"]+)">/g)].map((found) => found[1]);
+  assert.deepEqual([names.length, new Set(names).size], [3, 3], names.join(", "));
+  assert.match(html, /<header class="ok-band">/);
+  assert.equal(html.match(/<main\b/g).length, 1);
+  // The page of a module mounts the parts of frame.json.
+  const chrome = frame.rail + frame.top;
+  assert.match(chrome, /<aside class="ok-rail" id="ok-rail" aria-label="Barra de OikSys">/);
+  assert.match(chrome, /<div data-ok-menu data-ok-plane="[^"]*" role="navigation" aria-label="Navegación de OikSys" aria-busy="true">/);
+  assert.match(chrome, /<div class="ok-top" role="banner">/);
+  assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
   // The foot is named by the script, only when it has links (below): the markup brings no empty landmark.
-  assert.match(html, /<div data-ok-menu-foot><\/div>/);
+  assert.match(chrome, /<div data-ok-menu-foot><\/div>/);
   // Resultados: the report is not a live region around other live regions; what happens says itself, once.
   const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), report = await readFile(join(dist, "_frame/v1/report.js"), "utf8");
   assert.match(results, /<div class="ok-report" data-ok-report>/);
@@ -82,7 +86,7 @@ test("los puntos de referencia del marco: la barra lateral, su navegación y la 
 
 test("el raíl que rellena shell.js: Ayuda nombra su lista, y el pie es una navegación con nombre solo si tiene enlaces", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const matrix = JSON.parse(await readFile(join(dist, "roles.json"), "utf8"));
   let run = 0;

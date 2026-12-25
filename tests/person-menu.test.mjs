@@ -1,0 +1,177 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { generateKeyPairSync } from "node:crypto";
+import { createIdentitySigner } from "../src/identity/jwt.mjs";
+import { ClientRegistry } from "../src/clientes.mjs";
+import { bff, publicar, manifiesto, ANA, BEA, OWNER, GUEST } from "../test-support/herramientas.mjs";
+import { MATRIX, validateMatrix } from "../src/installation-roles.mjs";
+import { personMenu, preferences } from "../src/person-menu.mjs";
+import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import ICONS from "../src/work-icons.mjs";
+import { HELP } from "../public/_frame/v1/menu-model.js";
+
+const template = '<nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><!--ok:name--><!--ok:role--><!--ok:data-->';
+const data = html => JSON.parse(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/.exec(html)[1]);
+const ids = html => data(html).catalogue.flatMap(group => group.items.map(item => item.id));
+const links = html => Array.from(html.split("</nav>")[0].matchAll(/href="([^"]+)"/g), m => m[1]);
+
+test("an order may name only installed destinations, clients and published tool names", () => {
+  for (const menu of [["home", "home"], ["home", "team"], ["clients"], ["home", "absent"], ["home", "tool:api"], ["home", "tool:../a"], ["home", "administration"]]) {
+    const matrix = structuredClone(MATRIX);
+    matrix.roles[0].menu = menu;
+    assert.throws(() => validateMatrix(matrix), /menu for/);
+  }
+  for (const is_guest of [true, null, undefined]) assert.equal(personMenu({ user: { is_guest } }), null);
+});
+
+test("views and tools share one deadline and can fail independently", async () => {
+  const never = () => new Promise(() => {}), fails = () => { throw new Error("unavailable"); };
+  assert.deepEqual(await preferences(never, () => ["home"], 10), { order: ["home"], tools: [] });
+  assert.deepEqual(await preferences(() => [1], fails, 10), { order: undefined, tools: [1] });
+  assert.deepEqual(await preferences(fails, never, 10), { order: undefined, tools: [] });
+});
+
+test("every icon the frame asks for has its own drawing", async () => {
+  const scripts = new URL("../public/_frame/v1/", import.meta.url), files = (await readdir(scripts)).filter(name => /^(work-|home|clients|all)[a-z-]*\.js$/.test(name)).map(name => new URL(name, scripts));
+  const asked = new Set([...MATRIX.sections.map(section => section.icon ?? section.id), ...HELP.map(([, , icon]) => icon), "clients", "tray", "tools", "profile", "plane", "all", "help", "tool"]);
+  for (const file of [...files, new URL("../src/frame-person.mjs", import.meta.url), new URL("../src/render-layout.mjs", import.meta.url)])
+    for (const [, name] of (await readFile(file, "utf8")).matchAll(/(?:\b(?:icon|glyph)\(|icon: )"([a-z]+)"/g)) asked.add(name);
+  assert.ok(asked.size > 25);
+  assert.deepEqual([...asked].filter(name => !ICONS[name]), []);
+  const pages = ["clients", "tray", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
+  assert.equal(new Set(pages).size, pages.length);
+});
+
+test("Todo lists first what a person uses, and last the administration and their account", () => {
+  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
+  const [pages] = page.data.catalogue;
+  assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "studio"]);
+  assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
+});
+
+for (const panel of ["0", "sombra", "1"]) test("the page follows the module's identity scope with client panel " + panel, async t => {
+  const project = { id: "11111111-1111-4111-8111-111111111111", name: "Uno", identifier: "UNO" };
+  const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "test" });
+  const f = await bff(t, { signer, clientesPanel: panel, projects: () => [project] });
+  await mkdir(join(f.dist, "next"));
+  await writeFile(join(f.dist, "next/index.html"), template);
+  const { db } = f.server;
+  const client = await new ClientRegistry(db).create(OWNER, { name: "Uno", plane_project_id: project.id }, async () => true);
+  await db.run("UPDATE role_assignments SET role='agile' WHERE user_id=$1", [BEA]);
+  async function check(person, grant) {
+    const cookie = await f.sesion(person);
+    const html = await (await f.pedir("/next/", cookie)).text();
+    for (const [module, section] of [["anuncios", "ads"], ["tableros", "boards"], ["crm", "crm"]]) {
+      const pass = await f.pedir("/internal/auth/v1/verify", cookie, { headers: {
+        "x-oiksys-module": module, "x-forwarded-method": "GET", "x-forwarded-uri": "/" + module + "/",
+      } });
+      assert.equal(pass.status, 204);
+      const identity = await (await f.pedir("/internal/identity/v1/me", null, { headers: {
+        "x-oiksys-identity": pass.headers.get("x-oiksys-identity"),
+      } })).json();
+      const scope = panel === "1" ? identity.clientes : identity.clients;
+      assert.deepEqual(scope.map(c => c.id), panel !== "1" ? [project.id] : grant && section === "ads" ? [client.id] : []);
+      assert.equal(ids(html).includes(section), scope.length > 0, module);
+      if (section !== "boards") assert.equal(data(html).blocks.some(b => b.id === section), scope.length > 0);
+      if (person === ANA && section === "ads") assert.equal(links(html).includes("/anuncios/"), scope.length > 0);
+    }
+  }
+  await check(ANA, false);
+  await check(BEA, false);
+  await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer',$2,$3,0)", [BEA, JSON.stringify([client.id]), OWNER]);
+  await check(BEA, true);
+  await db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
+  await check(BEA, true);
+});
+
+test("the frame reads the grants for twenty published tools in one snapshot", async t => {
+  const f = await bff(t);
+  await mkdir(join(f.dist, "next"));
+  await writeFile(join(f.dist, "next/index.html"), template);
+  const names = Array.from({ length: 20 }, (_, i) => "tool-" + i).sort();
+  for (const name of names) await publicar(f.raiz, manifiesto(name));
+  const { db, permisosStore } = f.server;
+  await db.run("INSERT INTO permisos_herramientas_rol SELECT 'paid',id,true,$1,0 FROM tool_registry", [OWNER]);
+  const cookie = await f.sesion(ANA);
+  const snapshots = t.mock.method(permisosStore, "snapshot");
+  const tools = async () => data(await (await f.pedir("/next/", cookie)).text()).catalogue[2].items.map(t => t.id);
+  assert.deepEqual(await tools(), names.map(n => "tool:" + n));
+  assert.equal(snapshots.mock.callCount(), 1);
+  await db.run("INSERT INTO permisos_herramientas_persona SELECT $1,id,false,$2,0 FROM tool_registry WHERE name='tool-0'", [ANA, OWNER]);
+  assert.deepEqual(await tools(), names.slice(1).map(n => "tool:" + n));
+  assert.equal(snapshots.mock.callCount(), 2);
+});
+
+test("the first document uses this session and the current panel, even with a chosen view", async t => {
+  const name = 'Ana </script><img src=x> & "';
+  const f = await bff(t, { views: true, buscador: true, clientesPanel: "1", names: { [ANA]: name, [OWNER]: "Olga", [BEA]: "Bea" } });
+  const { db } = f.server;
+  for (const dir of ["next", "next/clientes", "next/invitado", "next/entrada"]) {
+    await mkdir(join(f.dist, dir), { recursive: true });
+    await writeFile(join(f.dist, dir, "index.html"), dir.includes("entrada") || dir.includes("invitado") ? "public" : template);
+  }
+  await publicar(f.raiz, manifiesto("propia"));
+  const [{ id: tool }] = await db.query("SELECT id FROM tool_registry WHERE name='propia'");
+  await db.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,0)", [ANA, tool, OWNER]);
+  await db.run("INSERT INTO permisos_rol VALUES ('paid','anuncios','leer',$1,$2,0)", [JSON.stringify("*"), OWNER]);
+  await db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
+  await db.run("INSERT INTO permisos_persona VALUES ($1,'crm','leer',$2,$3,0)", [BEA, JSON.stringify("*"), OWNER]);
+  const [ana, bea, admin, guest] = await Promise.all([ANA, BEA, OWNER, GUEST].map(f.sesion));
+  async function write(cookie, path, method, body) {
+    const session = await (await f.pedir("/auth/session", cookie)).json();
+    const res = await f.pedir(path, cookie, { method, headers: { origin: PUBLIC_ORIGIN, "x-csrf-token": session.csrf_token, "content-type": "application/json" }, body: JSON.stringify(body) });
+    assert.ok(res.ok, path + " " + res.status);
+    return res.json();
+  }
+  async function open(cookie, path = "/next/", options) {
+    const res = await f.pedir(path, cookie, options);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "private, no-store");
+    assert.equal(res.headers.get("etag"), null);
+    return res.text();
+  }
+  const first = await open(ana);
+  assert.deepEqual(links(first), ["/next/", "/next/resultados/", "/anuncios/", "/next/estudio/", "/next/clientes/", "/next/planificador/"]);
+  assert.equal(data(first).person.name, name);
+  assert.equal(data(first).search, true);
+  assert.ok(ids(first).includes("tool:propia"));
+  assert.doesNotMatch(first, /<img src=x>|<!--ok:|administration/);
+  assert.match(first, /Ana &lt;\/script&gt;/);
+  assert.ok(!first.includes(tool));
+  const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "studio", "tool:" + tool, "ads"] });
+  await write(ana, "/api/views/v1/active", "PUT", { view_id: view.id });
+  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/next/estudio/", "/m/propia/", "/anuncios/"]);
+  await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
+  await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
+  await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
+  const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });
+  assert.deepEqual(links(closed), ["/next/", "/next/clientes/"]);
+  assert.doesNotMatch(closed, /"studio"|"ads"|tool:propia/);
+  assert.equal((await f.pedir("/api/sections/studio", ana)).status, 403);
+  const query = db.query.bind(db);
+  const failLevels = t.mock.method(db, "query", (sql, ...args) => {
+    if (sql.includes("FROM role_access")) throw new Error("Cannot read the current levels");
+    return query(sql, ...args);
+  });
+  const unavailable = await f.pedir("/next/clientes/", ana);
+  assert.equal(unavailable.status, 503);
+  assert.doesNotMatch(await unavailable.text(), /id="ok-data"|Ana|"studio"/);
+  failLevels.mock.restore();
+  const own = await open(bea);
+  assert.equal(data(own).person.id, BEA);
+  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/paid-media/", "/next/webs/"]);
+  assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
+  const { permissions } = await f.server.websStore.settings();
+  permissions.read = { all_internal: false, roles: [], user_ids: [] };
+  await db.run("UPDATE webs_settings SET permissions=$1 WHERE id=1", [JSON.stringify(permissions)]);
+  assert.ok(!ids(await open(bea)).includes("webs"));
+  assert.ok(ids(await open(admin)).includes("webs"));
+  assert.match(await open(admin), /Olga/);
+  assert.ok(ids(await open(admin)).includes("administration"));
+  assert.equal(await open(guest), "public");
+  await write(ana, "/auth/logout", "POST", {});
+  assert.equal(await open(ana), "public");
+  assert.equal(await open(bea, "/next/clientes/", { method: "HEAD" }), "");
+});

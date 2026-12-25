@@ -30,7 +30,7 @@ const LINEAS_ROUTER = {
     "if (path === \"/api/inicio/avisos\") {": "Shell con sesión y acceso por rol; pendiente de representación.",
     "if (path === \"/api/herramientas/v1\") {": "Menú del shell con sesión y permiso por herramienta: extraído por rutasBff.",
     "const herramientaPedida = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guarda del relé por herramienta y sesión: extraída por rutasBff.",
-    "const section = path.match(/^\\/api\\/sections\\/(results|studio|studio-orientation|studio-ai|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell con sesión y acceso por rol; pendiente de representación.",
+    "const section = path.match(/^\\/api\\/sections\\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell con sesión y acceso por rol; pendiente de representación.",
     "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Guarda de perímetro; no declara una capacidad.",
     "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs usa sesión o credencial propia; queda pendiente de representación.",
     "if (path === \"/api/capacidades/v1\" && !config.capacidades) return json(res, 404, { error: { code: \"not_found\" } });": "Descubrimiento del shell con sesión y permisos: extraído por rutasBff.",

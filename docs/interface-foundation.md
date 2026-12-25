@@ -4,7 +4,9 @@ Decision proposal · 25 December 2026 · [measured baseline](https://github.com/
 
 **Keep ordinary links, show the authorized frame at first paint and try the React kit (C) in Inicio and Clientes.** The [interface plan](interface-plan.md#6-the-construction) sets the order of work. Bandeja becomes part of Inicio. Keep the frame, help, read-only pages and simple forms in HTML and browser JavaScript.
 
-**Why try the kit first?** The tools already use it. Sharing its menus, dialogs and other controls means a fix can serve both the portal and tools. Adding a separate set to the portal would leave two implementations to maintain or require migrating the tools. The kit adds a build step, a larger first download and [startup work on each new document](#startup-with-cached-files). Keep it only if the [two-page trial](interface-plan.md#when-it-is-decided-and-what-would-change-it) shows enough reuse, correct behavior and a responsive iPhone.
+**What came out of the trial (2026-12-25).** Inicio and Clientes were drawn with the kit and it did not leave less code, so they are drawn with `lit-html` and Basecoat's menu ([measures](interface-plan.md#what-decided-it)). What follows is the comparison as it was made before.
+
+**Why try the kit first?** The tools already use it. Sharing its menus, dialogs and other controls means a fix can serve both the portal and tools. Adding a separate set to the portal would leave two implementations to maintain or require migrating the tools. The kit adds a build step, a larger first download and [startup work on each new document](#startup-with-cached-files). Keep it only if the [two-page trial](interface-plan.md#what-decided-it) shows enough reuse, correct behavior and a responsive iPhone.
 
 **If the kit falls short**, use `lit-html` (B) for rendering and try Basecoat's scripts (E) with frame styles for the controls. The [tray with Basecoat](#the-same-task-in-each-library) passed all eleven checks with local CSS and a placement adjustment. Its menu also worked inside a React tool. The full Basecoat stylesheet is optional. The combined B and E approach still needs a trial on real pages.
 
@@ -220,9 +222,9 @@ The [timing script](https://github.com/JorgeMP-3/oiksys/blob/2e4a46d6a9fcd718398
 
 ## Delivery in usable pieces
 
-The [22-row inventory](#the-22-destinations), addresses, sizes, flags, theme and dual build describe `605966f`. Use the resulting `integration` routes and installation capabilities for implementation. Two changes are already assigned elsewhere.
+The [22-row inventory](#the-22-destinations), addresses, sizes, flags, theme and dual build describe `605966f`. Use the resulting `integration` routes and installation capabilities for implementation. Two changes were made elsewhere.
 
-- **`one-interface`** retires the previous generation and `dist/nexo`. Follow its resulting route table, redirects and entry tests. Do not build rollback around the two old flags or assume `/next/` survives. Require a runtime source for the `--ox-*` properties used by existing bundles via `/_shell/v1/shell.css` and keep the [simulator copy generator](../devkit/scripts/tokens.mjs) in sync. Removing old pages does not retire published assets.
+- **`one-interface`** retired the previous generation, `dist/nexo` and the two flags. Follow its [route table](../src/frame-pages.mjs), redirects and entry tests, and do not assume `/next/` survives. Require a runtime source for the `--ox-*` properties used by existing bundles via `/_shell/v1/shell.css` and keep the [simulator copy generator](../devkit/scripts/tokens.mjs) in sync. Removing old pages did not retire published assets.
 - **[`without-plane`](https://github.com/JorgeMP-3/oiksys/blob/09d6d1f6b7d0e1dd9ead3b75a57101adacb02836/docs/without-plane.md)** supplies installation roles, optional services and a [second invented company](https://github.com/JorgeMP-3/oiksys/blob/09d6d1f6b7d0e1dd9ead3b75a57101adacb02836/deploy/workshop/roles.json). Use both installations from the proposal onward. Distinguish an absent provider, an unlinked account, denied access and a temporary outage. A failed read never determines installation. Hide absent links and suppress their reads. Plan, Piezas, Resumen and Resultados depend on Plane in the measured product.
 
 Follow the [construction order in the plan](interface-plan.md#6-the-construction), including its installation-specific priorities. Keep a working route while changing its implementation. Use a reversible build choice or a revert per slice.
@@ -241,7 +243,7 @@ Keep the [contract rules](contracts/README.md). Additions and compatible token v
 
 ### When to change course
 
-- **Keep A for simple pages.** For Inicio and Clientes, apply the [plan's three conditions](interface-plan.md#when-it-is-decided-and-what-would-change-it) to C. If any fails, keep the models, actions and layout. Render with B and try E's scripts with local styles before writing new controls. Existing React tools can keep their kit.
+- **Keep A for simple pages.** For Inicio and Clientes, apply the [plan's three conditions](interface-plan.md#what-decided-it) to C. If any fails, keep the models, actions and layout. Render with B and try E's scripts with local styles before writing new controls. Existing React tools can keep their kit.
 - **Try F** if the frame is visually stable but fresh page startup still delays work after duplicate reads are removed. **Choose D** if people need drafts or simultaneous panels to survive frequent route changes and a persistent pilot materially improves that journey. Require correct refresh, Back, sign-out and revoked access first.
 
 The least certain part is how much control code a second real editor and the returning modules will actually share. No probe measures that, the production cost of preparing authenticated navigation or the response of a physical iPhone.

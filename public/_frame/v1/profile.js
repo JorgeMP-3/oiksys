@@ -1,9 +1,9 @@
 // OikSys frame v1 · Mi perfil: the frame (page.js) and, in «Mi agente», the person's access to the WhatsApp
 // agent: GET /api/whatsapp-binding says whether there is a number to accept or revoke, POST does it. The part is
-// omitted when there is nothing to show. Same rules and texts as today's profile (/profile.js).
+// omitted when there is nothing to show.
 // And «Lo que puedes ver y hacer»: the person's own permissions and tools, read only (my-permissions, my-tools).
-// And «Tu rol»: the role and department the person proposes (GET and PATCH /api/profile, the document of today's
-// profile; GET+PUT of the whole document only when the BFF has no PATCH), with what is confirmed and what is pending.
+// And «Tu rol»: the role and department the person proposes (GET and PATCH /api/profile; GET+PUT
+// of the whole document only when the BFF has no PATCH), with what is confirmed and what is pending.
 import { session } from "./page.js";
 import { activeView, menuReady, previewMenu } from "./shell.js";
 import { DEPARTMENT_OPTIONS, PERMISSION_ACTIONS, ROLE_OPTIONS, patchMissing, permissionsView, profileFailure, proposalPatch, roleState, storedOf, whatsappBlock, whatsappFailure, withProposal } from "./profile-model.js";
@@ -247,7 +247,7 @@ const permissionsHost = session && document.querySelector("[data-ok-permissions]
 
 if (permissionsHost) {
   const p = T.permissions, section = document.querySelector("[data-ok-permissions-section]");
-  // Who gives the permissions, by name when the BFF says who administers; else today's sentence stays.
+  // Who gives the permissions, by name when the BFF says who administers; else the general sentence stays.
   nameAdministrators(document.querySelector("[data-ok-permissions-lede]"), p.ledeNamed, T.admins, askAdministrators);
   const get = async (url) => {
     try {

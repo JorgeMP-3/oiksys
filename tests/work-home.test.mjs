@@ -1,0 +1,210 @@
+// Inicio as a person uses it, in Chromium and in WebKit (the engine of Safari), on a computer and on a phone: the checks
+// of docs/interface-plan.md. Each test has a server of its own (test-support/work-server.mjs) with the invented rows.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { workServer } from "../test-support/work-server.mjs";
+
+const PIECE = "pieces:00000000-0000-4000-8000-000000000001", row = (key) => `[data-key="${key}"]`;
+
+for (const { name, wide, launch, context } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed", concurrency: 4 }, () => {
+    const { viewport } = context;
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, company, path, use) => test(title, async (t) => {
+      const server = await workServer(company);
+      await new Promise((done) => server.listen(0, "127.0.0.1", done));
+      t.after(() => { server.closeAllConnections(); server.close(); });
+      await openOn(t, { browser, context, origin: `http://127.0.0.1:${server.address().port}`, path, ready: ".ok-row, .ok-none, .ok-panel" }, use);
+    });
+
+    open("the first row and its button are seen without moving the page, and nothing overflows", "agency", "/next/", async ({ page }) => {
+      const box = await page.locator(".ok-row-do > :is(a, button)").first().boundingBox();
+      assert.ok(box.y + box.height < 844 - 56, `the button ends at ${box.y + box.height}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      if (!wide) assert.ok(box.height >= 44, "a finger needs 44 px");
+    });
+
+    open("the arrows walk the rows, Enter opens one and Escape goes back to it", "agency", "/next/", async ({ page, focused }) => {
+      await page.locator(`${row("tasks:t1")} .ok-row-main`).focus();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("j");
+      assert.equal(await focused(), PIECE);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector("#ok-panel-title");
+      assert.match(page.url(), /abre=pieces/);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".ok-panel", { state: "detached" });
+      assert.equal(await focused(), PIECE);
+    });
+
+    open("Back closes what was open, and the address opens it again", "agency", "/next/", async ({ page }) => {
+      await page.locator(`${row(PIECE)} .ok-row-main`).click();
+      await page.waitForSelector("#ok-panel-title");
+      await page.goBack();
+      await page.waitForSelector(".ok-panel", { state: "detached" });
+      await page.goForward();
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Brisa Line 239 €");
+      await page.reload();
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Brisa Line 239 €");
+    });
+
+    open("approving asks first, and then the piece leaves", "agency", "/next/", async ({ page, writes, focused }) => {
+      await page.locator(`${row(PIECE)} .ok-row-do`).getByRole("button", { name: "Revisar" }).click();
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
+      const ask = page.getByRole("dialog");
+      await ask.waitFor();
+      assert.deepEqual(writes, [], "nothing is sent before the yes");
+      await ask.getByRole("button", { name: "Aprobar" }).click();
+      await page.waitForSelector(row(PIECE), { state: "detached" });
+      assert.deepEqual(writes, ["/api/sections/studio/format-approvals"]);
+      assert.match(await page.locator(".ok-done").innerText(), /Aprobada/);
+      assert.equal(await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).count(), 0, "an approval is not taken back");
+      assert.equal(await focused(), "pieces:00000000-0000-4000-8000-000000000002");
+    });
+
+    open("«Hecho» waits for the server, moves the focus to the next row and can be undone", "agency", "/next/", async ({ page, focused }) => {
+      let answer; const held = new Promise((done) => { answer = done; });
+      await page.route("**/tasks/t1/done", async (route) => { await held; await route.continue(); }, { times: 1 });
+      await page.locator(row("tasks:t1")).getByRole("button", { name: "Hecho" }).click();
+      await page.waitForSelector(`${row("tasks:t1")}[data-busy]`);
+      answer();
+      await page.waitForSelector(row("tasks:t1"), { state: "detached" });
+      assert.equal(await focused(), "tasks:t2");
+      assert.match(await page.locator(".ok-done").innerText(), /Necesita que OikSys pueda escribir en Plane/);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await page.waitForSelector(row("tasks:t1"));
+      assert.equal(await focused(), "tasks:t1");
+      await page.reload();
+      await page.waitForSelector(row("tasks:t1"));
+    });
+
+    open("«Más tarde» opens with the keyboard, takes the row away and it can be brought back", "agency", "/next/?abre=tasks:t1", async ({ page, focused }) => {
+      const button = page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" });
+      await button.focus();
+      await page.keyboard.press("Enter");
+      const choice = page.getByRole(wide ? "menuitem" : "button", { name: /En una semana/ });
+      await choice.waitFor();
+      const box = await choice.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "the list fits in the screen");
+      await page.keyboard.press("Escape");
+      await choice.waitFor({ state: "hidden" });
+      assert.ok(await button.evaluate((node) => node === document.activeElement), "without choosing, the focus is back in the button");
+      await page.keyboard.press("Enter");
+      await choice.click();
+      await page.waitForSelector(".ok-panel", { state: "detached" });
+      await page.waitForFunction(() => document.activeElement?.closest("[data-key]"));
+      assert.equal(await focused(), "tasks:t2");
+      await page.getByRole("link", { name: /Más tarde/ }).click();
+      await page.waitForSelector(row("tasks:t1"));
+      await page.locator(row("tasks:t1")).getByRole("button", { name: "Traer ahora" }).click();
+      await page.waitForSelector(".ok-none");
+      await page.getByRole("link", { name: /Te toca/ }).click();
+      await page.waitForSelector(row("tasks:t1"));
+    });
+
+    open("two rows at the same time do not get in each other's way", "agency", "/next/", async ({ page }) => {
+      await page.evaluate((rows) => { for (const one of rows) document.querySelector(`${one} .ok-row-do > button`).click(); }, ["tasks:t1", "tasks:t2"].map(row));
+      for (const key of ["tasks:t1", "tasks:t2"]) await page.waitForSelector(row(key), { state: "detached" });
+      await page.waitForSelector(row("tasks:t3"));
+    });
+
+    for (const [how, text, way] of [["503", "No se ha guardado.", "Reintentar"], ["perdido", "No se sabe si se ha guardado.", "Comprobar"], ["409", "Alguien lo ha cambiado antes.", null], ["403", "Ya no tienes permiso para esto.", null]]) {
+      open(`when it is not saved (${how}), the row stays with the reason beside it`, "agency", `/next/?guardar=${how}`, async ({ page, writes, origin }) => {
+        const own = page.locator(row("tasks:t1"));
+        await own.getByRole("button", { name: "Hecho" }).click();
+        assert.match(await own.getByRole("alert").innerText(), new RegExp(text.replace(".", "\\.")));
+        assert.equal(writes.length, 1, "it is sent once");
+        await page.evaluate((url) => fetch(url), `${origin}/next/?guardar=ok`);
+        if (!way) return;
+        await own.getByRole("button", { name: way }).click();
+        if (way === "Reintentar") await own.waitFor({ state: "detached" });
+        else { await own.getByRole("alert").waitFor({ state: "detached" }); assert.equal(writes.length, 1, "checking does not send it again"); }
+      });
+    }
+
+    open("what is half written survives an answer, a change of row and a refresh", "agency", `/next/?abre=${PIECE}`, async ({ page, origin }) => {
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
+      const field = page.getByLabel("Qué hay que cambiar");
+      await field.fill("Falta el logotipo");
+      await page.reload();
+      assert.equal(await field.inputValue(), "Falta el logotipo");
+      await page.evaluate((url) => fetch(url), `${origin}/next/?guardar=403`);
+      await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
+      await page.getByRole("alert").waitFor();
+      assert.equal(await field.inputValue(), "Falta el logotipo", "and a no");
+      await page.evaluate((url) => fetch(url), `${origin}/next/?guardar=ok`);
+      await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
+      await page.waitForSelector(row(PIECE), { state: "detached" });
+    });
+
+    open("when the session has ended, nothing that was read stays, and what was half written waits for this person", "agency", `/next/?abre=${PIECE}`, async ({ page, origin }) => {
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
+      const field = page.getByLabel("Qué hay que cambiar");
+      await field.fill("Falta el logotipo");
+      await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=fin`);
+      await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
+      await page.getByRole("heading", { name: "Entrar" }).waitFor();
+      assert.doesNotMatch(await page.content(), /Brisa|Ejemplo|ok-data/);
+      await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=si`);
+      await page.reload();
+      assert.equal(await field.inputValue(), "Falta el logotipo");
+    });
+
+    open("a module that says 401 with the session open fails alone", "agency", "/next/", async ({ page }) => {
+      await page.route("**/api/sections/plan", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      await page.reload();
+      await page.waitForSelector(row(PIECE));
+      await page.getByRole("button", { name: "Reintentar" }).waitFor();
+      assert.equal(await page.locator(row("tasks:t1")).count(), 0);
+    });
+
+    open("a conversation is given to a client", "agency", "/next/", async ({ page }) => {
+      await page.locator(row("reception:rcp_1")).getByRole("button", { name: "Clasificar" }).click();
+      await page.getByLabel("Motor Ejemplo").check();
+      await page.locator(".ok-fill").getByRole("button", { name: "Clasificar" }).click();
+      await page.waitForSelector(row("reception:rcp_1"), { state: "detached" });
+    });
+
+    open("what has arrived is seen, and stays in «Vistos»", "agency", "/next/?ver=llegado", async ({ page }) => {
+      await page.locator(row("notifications:n1")).getByRole("button", { name: "Visto" }).click();
+      await page.waitForSelector(row("notifications:n1"), { state: "detached" });
+      await page.getByRole("button", { name: /^Vistos/ }).click();
+      await page.waitForSelector(row("notifications:n1"));
+      await page.waitForSelector(row("notifications:n3"));
+    });
+
+    open("whoever does not see the client is taken off, and does not come back by themselves", "workshop", "/next/?nuevo=1", async ({ page }) => {
+      const who = page.getByLabel("Quién lo hace"), client = page.locator(".ok-fill").getByLabel("Cliente"), chosen = () => who.evaluate((node) => node.selectedOptions[0].textContent);
+      await who.locator("option", { hasText: "Mateo" }).waitFor({ state: "attached" });
+      await client.selectOption({ label: "Café de la Plazuela" });
+      await who.selectOption({ label: "Mateo Lino" });
+      await client.selectOption({ label: "Librería Papel de Río" });
+      assert.equal(await who.locator("option", { hasText: "Mateo" }).count(), 0);
+      assert.equal(await chosen(), "Nadie");
+      await client.selectOption({ label: "Café de la Plazuela" });
+      assert.equal(await chosen(), "Nadie");
+      assert.equal(await who.locator("option", { hasText: "Mateo" }).count(), 1);
+    });
+
+    open("in the workshop, a new to-do, and the word Plane nowhere", "workshop", "/next/", async ({ page, focused }) => {
+      const none = async () => assert.equal(await page.evaluate(() => /plane/i.test(document.title + document.body.innerText + [...document.querySelectorAll("a, [aria-label], [title]")].map((one) => [one.href, one.title, one.ariaLabel]).join())), false, "the word Plane");
+      await none();
+      await page.getByRole("button", { name: "Nuevo pendiente" }).click();
+      await page.getByRole("button", { name: "Guardar pendiente" }).click();
+      assert.match(await page.getByRole("alert").innerText(), /Escribe qué hay que hacer/);
+      await page.getByLabel("Qué hay que hacer").fill("Barnizar la mesa");
+      await page.locator(".ok-fill").getByLabel("Cliente").selectOption({ label: "Café de la Plazuela" });
+      await none();
+      await page.getByRole("button", { name: "Guardar pendiente" }).click();
+      await page.getByText("Barnizar la mesa").first().waitFor();
+      await page.waitForSelector(".ok-panel", { state: "detached" });
+      assert.match(await focused(), /^todos:/);
+      await page.getByRole("link", { name: /Ha llegado/ }).click();
+      assert.match(await page.locator(".ok-none").innerText(), /No ha llegado nada nuevo/);
+      await none();
+    });
+  });
+}

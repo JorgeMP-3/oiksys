@@ -1,5 +1,5 @@
-// OikSys frame v1 · Clientes (#948): the list of the person's clients and the page of one, decided from the answers
-// alone. No DOM here, so tests/ can run it. The figures of Anuncios are summed by today's Inicio
+// OikSys frame v1 · Clientes: the list of the person's clients and the page of one, decided from the answers
+// alone. No DOM here, so tests/ can run it. The figures of Anuncios are summed by those of Inicio
 // (/inicio-anuncios.js) and the month's alerts are those of Plan del mes (/planner-model.js): nothing is recomputed.
 import { resumenPaid } from "../../inicio-anuncios.js";
 import { alerts, currentMonth, merge, monthName } from "../../planner-model.js";

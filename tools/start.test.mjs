@@ -8,6 +8,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { inspectTree } from "../test-support/previous-look.mjs";
+import { checkAppearance } from "../test-support/previous-look-browser.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -23,6 +25,9 @@ function start(t, script = "start") {
       if (address) { clearTimeout(late); resolve(address); }
     });
     child.on("exit", () => { clearTimeout(late); reject(new Error(`It ended before it was ready:\n${output}`)); });
+  }).then(async address => {
+    await t.test("the default look in a fresh browser", t => checkAppearance(t, address));
+    return address;
   });
 }
 
@@ -40,6 +45,11 @@ async function fromProxy(address, path, cookie = "") {
 
 test("pnpm start: the owner's home page and the example tool with its clients", async (t) => {
   const address = await start(t);
+  await t.test("the published example tool has no retired design", async () => {
+    const { files, problems } = await inspectTree(fileURLToPath(new URL("../example/dist/", import.meta.url)));
+    assert.ok(files.has("index.html"));
+    assert.deepEqual(problems, []);
+  });
   const browser = await chromium.launch();
   t.after(() => browser.close());
   // What the browser complains about counts: a file it does not let a page load only shows there.
@@ -55,7 +65,8 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
   await t.test("the first visit is the home page of Olga Ejemplo, the owner", async () => {
     const { page, complaints, close } = await open("/", { width: 1280, height: 850 });
     await page.getByText("Olga Ejemplo").first().waitFor();
-    await page.getByRole("heading", { name: "Avisos" }).waitFor();
+    await page.getByRole("heading", { name: "Inicio", level: 1 }).waitFor();
+    await page.locator(".ok-row").first().waitFor();
     assert.equal(new URL(page.url()).pathname, "/next/");
     const session = await page.evaluate(async () => (await fetch("/auth/session")).json());
     assert.deepEqual([session.authenticated, session.user.is_owner], [true, true]);
@@ -68,8 +79,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
   for (const [name, viewport] of SIZES)
     await t.test(`it opens with the look of OikSys and its brand at the top left, with the company under it, on ${name}`, async () => {
       const { page, close } = await open("/", viewport);
-      // Without opening the menu: the drawer of a phone is out of the screen, and its brand with it.
-      const brand = page.locator(viewport.width < 960 ? ".ok-top .ok-brand" : ".ok-rail .ok-brand");
+      const brand = page.locator(viewport.width < 960 ? ".ok-crown .ok-brand" : ".ok-side .ok-brand");
       await brand.waitFor();
       const seen = await brand.evaluate((link) => {
         const box = (node) => { const { left, top, right, bottom } = node.getBoundingClientRect(); return { left, top, right, bottom }; };
@@ -83,10 +93,9 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
       await close();
     });
 
-  await t.test("no entry of the menu leads to an error", async () => {
-    const { page, close } = await open("/", { width: 1280, height: 850 });
-    await page.locator("[data-ok-menu] a[href]").first().waitFor();
-    const entries = await page.locator("[data-ok-menu] a[href], [data-ok-menu-foot] a[href], a.ok-me").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
+  await t.test("nothing of the menu nor of Todo leads to an error", async () => {
+    const { page, close } = await open("/next/todo/", { width: 1280, height: 850 });
+    const entries = await page.locator(".ok-side nav a[href], .ok-all a[href]").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
     assert.ok(["Plane", "Anuncios", "CRM", "Tableros"].every((name) => entries.some(([label]) => label.startsWith(name))), JSON.stringify(entries));
     const wrong = [];
     for (const [label, href] of entries) {
@@ -97,7 +106,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     // An application that is not here says so inside the frame, with the menu still at hand.
     await page.goto(address + "/crm/");
     await page.getByText("Aquí se abre CRM").waitFor();
-    await page.locator('[data-ok-menu] [aria-current="page"]', { hasText: "CRM" }).waitFor();
+    await page.locator(".ok-side nav a", { hasText: "Todo" }).waitFor();
     await close();
   });
 
@@ -105,7 +114,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     const tool = await fromProxy(address, "/m/ejemplo/"), home = await fromProxy(address, "/next/"), policy = tool.headers["content-security-policy"];
     assert.match(policy, /frame-src https:\/\/demo\.example\.test\/m\/ejemplo\//);
     assert.ok(!policy.includes("http://"), policy);
-    assert.ok(home.body.includes('data-ok-plane="https://demo.example.test"'));
+    assert.match(home.body, /<script type="application\/json" id="ok-data">[^<]*"plane":"https:\/\/demo\.example\.test"/);
   });
 
   for (const [name, viewport] of SIZES)
@@ -174,7 +183,6 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       await visit(mobile, who, async (page, open, user) => {
         const owner = who === "dueno", guest = who === "invitado";
         assert.equal(user.is_guest, guest);
-        assert.equal(await page.evaluate(() => localStorage.getItem("ok:frame")), guest ? null : "next");
         await pictures(page, owner ? "owner" : guest ? "guest" : "employee", mobile);
         if (!owner) {
           for (const path of ["/equipo/", "/api/admin/roles", "/api/admin/membership"])
@@ -196,13 +204,17 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         assert.equal(clients.length, owner ? 3 : 1);
         assert.equal(clients.some(c => c.name === other), owner);
         const client = clients.find(c => c.name === first);
-        for (const path of ["/next/", "/next/clientes/"]) {
-          if (path !== "/next/") await open(path);
-          assert.equal(await page.getByText(first, { exact: true }).count(), 1);
-          assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
-        }
+        // Inicio names the client of each to-do, and Clientes each client once.
+        await page.locator(".ok-row").first().waitFor();
+        if (!owner) assert.equal(await page.getByText(other).count(), 0);
+        await open("/next/clientes/");
+        assert.equal(await page.getByText(first, { exact: true }).count(), 1);
+        assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
         await open("/next/clientes/?cliente=" + client.id);
-        assert.match(await page.locator("main").innerText(), /Referencia del cliente/);
+        // Who has no application of the client can still take its reference.
+        await page.getByRole("button", { name: "Más acciones" }).click();
+        await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar su referencia", visible: true }).waitFor();
+        await page.keyboard.press("Escape");
         await open("/next/noticias/");
         await open("/next/perfil/");
         await open("/next/herramientas/");
@@ -257,7 +269,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       for (const [url, status, heading] of [["/equipo/", 403, "No tienes permiso para entrar aquí"], ["/webs/", 404, "Esta página no existe"]]) {
         assert.equal((await page.goto(url)).status(), status);
         assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), heading);
-        assert.equal(await page.locator("[data-ok-home]").isVisible(), true);
+        assert.equal(await page.locator(".ok-outside a.ok-btn").isVisible(), true);
         assert.doesNotMatch(await page.locator("body").innerText(), absent);
       }
     } finally { await context.close(); }

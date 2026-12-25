@@ -303,10 +303,14 @@ export function cspPagina(cspShell, origen, nombre) {
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// The page of the shell for a tool: the usual bar (oiksys-shell.v1, through shell.js) and the frame. No design: the
-// frame takes the content. caja.js sets the src after listening for its first `load`.
+// The box: the frame takes the content. caja.js sets the src after listening for its first `load`.
+const boxOf = (manifiesto, config) => `<iframe data-caja data-src="${esc(manifiesto.ruta)}index.html" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${esc(manifiesto.titulo)}"></iframe>
+<p data-caja-cerrada hidden>Esta herramienta se ha cerrado. Vuelve a abrirla desde el menú.</p>
+<script type="application/json" data-caja-config>${JSON.stringify(config).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")}</script>`;
+/** The page the build left for tools (toolPage, src/render-layout.mjs), with this one. The menu is written afterwards. */
+export const toolInFrame = (html, manifiesto, config) => html.replaceAll("[[title]]", () => esc(manifiesto.titulo)).replace("[[tool]]", () => esc(manifiesto.nombre)).replace("<!--ok:box-->", () => boxOf(manifiesto, config));
+// The page of the shell for a tool: the usual bar (oiksys-shell.v1, through shell.js) and the box. No design.
 export function paginaHerramienta(manifiesto, config) {
-  const datos = JSON.stringify(config).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -327,9 +331,7 @@ export function paginaHerramienta(manifiesto, config) {
 <div class="ox-app" data-oiksys-shell>
 <div class="ox-main">
 <main class="caja-herramienta">
-<iframe data-caja data-src="${esc(manifiesto.ruta)}index.html" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${esc(manifiesto.titulo)}"></iframe>
-<p data-caja-cerrada hidden>Esta herramienta se ha cerrado. Vuelve a abrirla desde el menú.</p>
-<script type="application/json" data-caja-config>${datos}</script>
+${boxOf(manifiesto, config)}
 </main>
 </div>
 </div>

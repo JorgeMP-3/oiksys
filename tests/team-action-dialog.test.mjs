@@ -17,7 +17,7 @@ test('shell dialog treats content as text, ignores synthetic confirmation and ca
   const document = { body: new Element('body'), createElement: tag => new Element(tag) }, frame = { inert: false };
   const confirm = crearConfirmador(document, frame, 'Herramienta');
   const controller = new AbortController(), pending = confirm({ titulo: 'Acción', resumen: '<b>texto</b>', detalles: [{ etiqueta: 'Dato', valor: '<script>' }] }, controller.signal);
-  const dialog = document.body.children[0], [title, summary, details, yes, no] = dialog.children;
+  const dialog = document.body.children[0], [title, summary, details, end] = dialog.children, [no, yes] = end.children;
   assert.equal(frame.inert, true); assert.equal(title.textContent, 'Herramienta: Acción');
   assert.equal(summary.textContent, '<b>texto</b>'); assert.equal(details.children[1].textContent, '<script>');
   yes.emit('click', { isTrusted: false }); assert.equal(dialog.removed, undefined);
@@ -26,5 +26,5 @@ test('shell dialog treats content as text, ignores synthetic confirmation and ca
   const secondController = new AbortController(), second = confirm({ titulo: 'A', resumen: 'B', detalles: [] }, secondController.signal);
   secondController.abort(); assert.equal(await second, false); assert.equal(frame.inert, false);
   const third = confirm({ titulo: 'A', resumen: 'B', detalles: [] }, new AbortController().signal);
-  document.body.children.at(-1).children[3].emit('click', { isTrusted: true }); assert.equal(await third, true);
+  document.body.children.at(-1).children[3].children[1].emit('click', { isTrusted: true }); assert.equal(await third, true);
 });

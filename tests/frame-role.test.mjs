@@ -55,9 +55,9 @@ test("the markup: «Tu rol» opens Mi perfil and the notice of Inicio comes out 
   const profile = profilePage({ site, lockup });
   assert.match(profile, /<section class="ok-section" aria-labelledby="ok-s-role">\s*<h2 class="ok-h2" id="ok-s-role">Tu rol<\/h2>\s*<div class="ok-card ok-block" data-ok-role-form aria-busy="true">/);
   assert.ok(profile.indexOf('id="ok-s-role"') < profile.indexOf('id="ok-s-look"'));
-  // The form has its own mark: `data-ok-role` is the rail's (the name of the person's role), earlier in the page.
-  assert.deepEqual([profile.split("data-ok-role-form").length - 1, profile.split(/data-ok-role[ >=]/).length - 1], [1, 1]);
-  assert.ok(profile.indexOf("<small data-ok-role>") < profile.indexOf("data-ok-role-form"));
+  // The form is one; the role that the frame shows beside the name is written by the server (<!--ok:role-->), before it.
+  assert.equal(profile.split("data-ok-role-form").length - 1, 1);
+  assert.ok(profile.indexOf("<small><!--ok:role--></small>") > 0 && profile.indexOf("<small><!--ok:role--></small>") < profile.indexOf("data-ok-role-form"));
   assert.match(framePage({ site, lockup }), /<\/header>\s*<div data-ok-role-notice hidden><\/div>/);
   // The state of a missing Plane link comes before the role, hidden until the script knows it applies.
   assert.match(profile, /<\/header>\n<div class="ok-section" data-ok-profile-plane hidden><\/div>\n<section class="ok-section" data-ok-personal-tokens hidden><\/section>\n<section class="ok-section" aria-labelledby="ok-s-role">/);
@@ -66,7 +66,7 @@ test("the markup: «Tu rol» opens Mi perfil and the notice of Inicio comes out 
 
 test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to GET+PUT with 405, an error, a session expired and a double send", async (t) => {
   const dist = await tempDir(t, "frame-role-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const person = (user = {}) => ({ user: { id: "1", role: null, display_name: "Ana Nueva", is_guest: false, ...user }, capabilities: {}, csrf_token: "csrf-de-la-sesion" });
   // Mi perfil with its script started for this person; `profile` is what the first read answers.

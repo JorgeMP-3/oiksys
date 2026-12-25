@@ -1,0 +1,58 @@
+// The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addressOf, agentRows, flat, laterDays, laterOf, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { workDemo } from "../deploy/work-demo.mjs";
+
+const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
+const task = (own) => ({ schema_version: "nexo-plan.v1", items: [{ source: { section: "hoy" }, title: "Entregar", href: "/demo/1", date: "2026-12-25", ...own }] });
+
+test("a row has a button only with its identifier, its version and the permission of now", () => {
+  const actions = (own) => taskRows(task(own), { link })[0].actions;
+  assert.deepEqual(actions({}), ["openPlane"], "as Plane answers today");
+  assert.deepEqual(actions({ id: "t1", can: ["done", "assign"] }), ["later", "openPlane"], "without a version nothing is changed for everybody");
+  assert.deepEqual(actions({ id: "t1", revision: 1 }), ["later", "openPlane"]);
+  assert.deepEqual(actions({ id: "t1", revision: 1, can: ["done"] }), ["done", "later", "openPlane"]);
+});
+
+test("a piece is decided only by whoever approves, and never its own", () => {
+  const value = { schema_version: "nexo-estudio.v1", to_review: [{ work_item: { name: "Banner", href: "/demo/2" }, approval: { execution_id: "e1" }, can: ["approve", "changes"] }, { work_item: { name: "Propia" }, approval: { execution_id: "e2" }, blocked: "author", can: ["approve"] }] };
+  assert.deepEqual(pieceRows(value, { link, approves: false }), []);
+  const [one, own] = pieceRows(value, { link, approves: true });
+  assert.deepEqual(one.actions, ["review", "approve", "changes", "later", "openPlane"]);
+  assert.deepEqual([own.blocked, own.actions.includes("approve")], ["author", false]);
+});
+
+test("a list that is not the one of the contract is a failure, never an empty list", () => {
+  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => todoRows({ items: [] }), () => laterOf({})]) assert.throws(read, { status: 502 });
+});
+
+test("work, decisions and signals are yours; what somebody said has arrived; what was put off waits for its day", () => {
+  const rows = [...todoRows({ schema_version: "oiksys-work.v1", items: [["a", "2026-12-24"], ["b", "2026-12-25"], ["c", null], ["d", "2027-02-01"], ["e", "2026-12-26"]].map(([id, due]) => ({ id, title: id, due, revision: 1, can: ["done"] })) }),
+    ...agentRows([{ id: "n1", title: "Listo", created_at: "2026-12-25T08:00:00Z", read: false }, { id: "n2", title: "Visto", created_at: "2026-12-24T08:00:00Z", read: true }])];
+  const lists = listsOf(rows, new Map([["todos:e", "2026-12-26"], ["todos:b", "2026-12-25"]]), { now });
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.id)]), [["late", ["a"]], ["today", ["b"]], ["later", ["d"]], ["undated", ["c"]]]);
+  assert.deepEqual([lists.arrived, lists.seen, lists.later].map((part) => part.map((row) => row.id)), [["n1"], ["n2"], ["e"]], "on its day it is back");
+  assert.equal(nextTo(flat(lists, "mine"), "todos:a"), "todos:b");
+  assert.equal(nextTo(flat(lists, "mine"), "todos:c"), "todos:d", "the last one leaves the focus in the one before");
+});
+
+test("the days of «Más tarde» are never the same one twice", () => {
+  assert.deepEqual(laterDays(now).map((day) => day.until), ["2026-12-26", "2026-12-28", "2027-01-01"]);
+  assert.deepEqual(laterDays(new Date("2026-12-27T11:00:00Z")).map((day) => day.id), ["tomorrow", "week"], "on Sunday, tomorrow is Monday");
+});
+
+test("the address says the view and the open row, and keeps what it does not know", () => {
+  assert.deepEqual(placeOf(addressOf("?letra=web", { view: "arrived", open: "tasks:t1" })), { view: "arrived", open: "tasks:t1", form: false });
+  assert.equal(addressOf("?letra=web&abre=x&ver=llegado", { view: "mine" }), "?letra=web");
+  assert.deepEqual(placeOf("?ver=otra"), { view: "mine", open: null, form: false });
+});
+
+test("the two example companies answer rows that can be drawn, and the workshop never says Plane", () => {
+  const ask = (demo, path) => demo.answer("GET", new URL(path, "http://localhost"))?.[1];
+  const agency = workDemo({ company: "agency", clients: ["Uno", "Dos", "Tres"].map((name, i) => ({ id: "cl_" + String(i).padStart(26, "0"), name })) }), workshop = workDemo({ company: "workshop", clients: ["Uno", "Dos", "Tres"].map((name, i) => ({ id: "cl_" + String(i).padStart(26, "0"), name })) });
+  assert.ok(taskRows(ask(agency, "/api/sections/plan"), { link }).every((row) => row.actions.includes("done")));
+  const own = ask(workshop, "/api/work/v1/todos");
+  assert.ok(todoRows(own).length);
+  assert.doesNotMatch(JSON.stringify(own), /plane/i);
+});

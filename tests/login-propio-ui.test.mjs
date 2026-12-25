@@ -1,111 +1,62 @@
-// Interface of the own login (#153): the notice «sin vínculo» in the sign-in and the card «Conectar Plane» in the shell
-// and in Tu proyecto. Synthetic session served by route(); the BFF is already tested in bff-oidc.test.mjs.
+// The entry page in a browser (public/_frame/v1/entry.js): the notices a sign-in sends back, the ways in that the BFF
+// offers and the page to come back to. Connecting Plane afterwards is in frame-plane-link and frame-guest.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { build } from "../test-support/build.mjs";
 import { createPortalServer } from "../src/serve.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
+import ES from "../public/_frame/v1/es.js";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
-const ID = "00000000-0000-4000-8000-000000000001";
-const session = (extra, user = {}) => ({ authenticated: true, workspace: { slug: "ejemplo" }, csrf_token: "synthetic-csrf",
-  user: { id: ID, display_name: "Persona", role: null, projects: [], ...user }, ...extra });
 
-test("Login propio: aviso sin vínculo y «Conectar Plane» solo a quien puede conectarlo", { skip: !browserModule }, async t => {
+test("the entry: each notice with its own address, and only the ways in that are open", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule), dir = await tempDir(t, "login-propio-ui-");
   await build(dir);
   const server = createPortalServer({ dist: dir }), browser = await chromium.launch({ headless: true });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const origin = `http://127.0.0.1:${server.address().port}`;
-  async function open(path, value, sections = { status: 503, json: { error: "request_failed" } }) {
-    const page = await browser.newPage(), errors = [];
+  async function open(query, methods, answer = {}) {
+    const page = await browser.newPage(), errors = [], sent = [];
     page.on("pageerror", error => errors.push(error.message)); page.setDefaultTimeout(30_000);
-    await page.route("**/auth/session", route => route.fulfill({ json: value }));
-    await page.route("**/api/**", route => route.fulfill(sections));
-    await page.route("**/api/issues/**", route => route.fulfill({ status: 401, json: {} }));
-    await page.goto(origin + path);
-    t.after(() => page.close());
-    return { page, errors };
+    await page.route("**/auth/metodos", route => (methods ? route.fulfill({ json: methods }) : route.fulfill({ status: 503, json: {} })));
+    await page.route("**/auth/callback", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 400, json: {}, ...answer }); });
+    const asked = page.waitForResponse("**/auth/metodos");
+    await page.goto(origin + "/next/entrada/" + query); await asked;
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)));
+    const visible = selector => page.locator(selector).evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => node.getAttribute("href") ?? node.dataset.okNotice));
+    return { page, errors, sent, visible, close: () => page.close() };
   }
 
-  // Sign-in: each notice only appears with its own (?aviso=sin-vinculo, or ?aviso=cuenta-lista of the sign-up, #506).
-  for (const [query, shown] of [["", null], ["?aviso=sin-vinculo", "sin-vinculo"], ["?aviso=cuenta-lista", "cuenta-lista"],
-                                ["?aviso=otro", null]]) {
-    const page = await browser.newPage(); await page.goto(origin + "/" + query);
-    await page.locator("[data-login]").waitFor();
-    for (const aviso of ["sin-vinculo", "cuenta-lista"])
-      assert.equal(await page.locator(`[data-aviso="${aviso}"]`).isVisible(), shown === aviso, `${query || "sin aviso"}: ${aviso}`);
-    if (shown === "sin-vinculo") assert.match(await page.locator('[data-aviso="sin-vinculo"]').textContent(), /enlace/);
-    if (shown === "cuenta-lista") assert.match(await page.locator('[data-aviso="cuenta-lista"]').textContent(), /ya está lista: entra con tu correo/);
-    await page.close();
+  for (const [query, shown] of [["", []], ["?aviso=sin-vinculo", ["sin-vinculo"]], ["?aviso=cuenta-lista", ["cuenta-lista"]], ["?aviso=segundo-factor", ["segundo-factor"]],
+    ["?aviso=otro", []], ["?aviso=emergencia-no-valida", []]]) {
+    const f = await open(query, null);
+    assert.deepEqual(await f.visible("[data-ok-notice]"), shown, query || "no notice");
+    for (const id of shown) assert.equal((await f.page.locator(`[data-ok-notice="${id}"]`).innerText()).trim(), ES.entry.notices[id].replaceAll("{marca}", "OikSys"));
+    // Without an answer about the ways in, that of Plane stays.
+    assert.deepEqual(await f.visible("[data-ok-login], [data-ok-login-plane]"), ["/auth/login?next=%2Fnext%2F"]);
+    assert.deepEqual(f.errors, []); await f.close();
   }
 
-  // A single button (#506): with `unico`, only «Entrar» towards OikSys, with the focus of the entrance; «Entrar con
-  // Plane» leaves the front page. With `propio` and no `unico`, both; with no `propio`, only that of Plane.
-  for (const [metodos, visibles] of [[{ plane: true, propio: true, unico: true }, ["Entrar"]],
-                                     [{ plane: true, propio: true, unico: false }, ["Entrar con Plane", "Entrar con OikSys"]],
-                                     [{ plane: true, propio: false, unico: false }, ["Entrar con Plane"]]]) {
-    const page = await browser.newPage();
-    await page.route("**/auth/metodos", route => route.fulfill({ json: metodos }));
-    await page.goto(origin + "/?next=/anuncios/");
-    await page.locator("[data-login]").waitFor({ state: "attached" });
-    await page.waitForFunction(unico => !unico || document.querySelector("[data-login]").hidden, metodos.unico);
-    await page.waitForTimeout(150);
-    const shown = await page.locator(".actions a:visible").allTextContents();
-    // The visible name comes from {marca} (OikSys or Nexo, depending on the output served): it is not fixed here.
-    assert.deepEqual(shown.map(s => s.trim().replace(/^Entrar con (OikSys|Nexo)$/, "Entrar con {marca}")),
-      visibles.map(s => s.replace("Entrar con OikSys", "Entrar con {marca}")), JSON.stringify(metodos));
-    if (metodos.unico) {
-      assert.equal(await page.locator("[data-entrada-foco]").getAttribute("href"), "/auth/oidc/login?next=%2Fanuncios%2F");
-      assert.equal(await page.locator("[data-entrada-foco]").count(), 1);
-    }
-    await page.close();
+  // With the own sign-in open there are two ways, or one if the installation wants a single button.
+  const next = "?next=/anuncios/", oiksys = "/auth/oidc/login?next=%2Fanuncios%2F", plane = "/auth/login?next=%2Fanuncios%2F";
+  for (const [methods, ways] of [[{ plane: true, propio: true, unico: true }, [oiksys]], [{ plane: true, propio: true, unico: false }, [oiksys, plane]],
+    [{ plane: true, propio: false, unico: false }, [plane]]]) {
+    const f = await open(next, methods);
+    assert.deepEqual(await f.visible("[data-ok-login], [data-ok-login-plane]"), ways, JSON.stringify(methods));
+    await f.close();
   }
+  // Who has to give the second factor signs in again, and an address that is not of this site is not the way back.
+  let f = await open("?aviso=segundo-factor", { propio: true, unico: true });
+  assert.deepEqual(await f.visible("[data-ok-login]"), ["/auth/oidc/login?reauth=1"]); await f.close();
+  f = await open("?next=https://evil.example/", { propio: true, unico: true });
+  assert.deepEqual(await f.visible("[data-ok-login]"), ["/auth/oidc/login?next=%2Fnext%2F"]); await f.close();
 
-  // Shell: a card with the way back to the current page, only if the OIDC session can connect Plane.
-  const cases = [
-    [{ plane_connected: false, plane_connectable: true }, true],
-    [{ plane_connected: false, plane_connectable: false }, false],
-    [{ plane_connected: true, plane_connectable: false }, false],
-    [{}, false]
-  ];
-  for (const [extra, shown] of cases) {
-    const { page, errors } = await open("/shell/", session(extra, { role: "admin", can_manage_roles: true, is_owner: true }));
-    // The shell finishes painting when its content is no longer busy: what the person sees.
-    await page.locator('.shell-content[aria-busy="false"]').waitFor();
-    const card = page.locator("[data-plane-connect]").first();
-    assert.equal(await card.isVisible(), shown, JSON.stringify(extra));
-    if (shown) assert.equal(await card.locator("[data-plane-connect-link]").getAttribute("href"), "/auth/plane/connect");
-    assert.deepEqual(errors, []);
-  }
-
-  for (const path of ["/shell/", "/tu-proyecto/"]) {
-    const { page } = await open(path, session({ plane_connected: false, plane_connectable: true, plane_autolink_attempted: true },
-      { role: "admin", can_manage_roles: true, is_owner: true, is_guest: path === "/tu-proyecto/" }));
-    const notice = page.locator("[data-plane-connect]").first();
-    await notice.waitFor({ state: "visible" });
-    assert.match(await notice.textContent(), /No se ha podido conectar Plane/);
-    assert.match(await notice.textContent(), /no se ha podido conectar Plane/);
-  }
-
-  // If the session falls (401: expired, link withdrawn or person deactivated), the card goes with it.
-  {
-    const { page, errors } = await open("/shell/", session({ plane_connected: false, plane_connectable: true }, { role: "admin" }),
-      { status: 401, json: { error: "authentication_required" } });
-    await page.locator("[data-session-error]").first().waitFor();
-    await page.waitForTimeout(300);
-    assert.equal(await page.locator("[data-plane-connect]").first().isVisible(), false, "tras el 401 no se ofrece conectar");
-    assert.deepEqual(errors, []);
-  }
-
-  // Tu proyecto (guest: whoever never came in through Plane), with the same rule.
-  for (const [extra, shown] of cases.slice(0, 2)) {
-    const { page, errors } = await open("/tu-proyecto/", session(extra, { is_guest: true, role: "client" }));
-    await page.waitForFunction(() => document.querySelector("main")?.getAttribute("aria-busy") !== "true" || document.readyState === "complete");
-    await page.waitForTimeout(300);
-    assert.equal(await page.locator("[data-plane-connect]").isVisible(), shown, "tu-proyecto " + JSON.stringify(extra));
-    assert.deepEqual(errors, []);
-  }
+  // The emergency link of an administrator: its code leaves the address at once and goes in one request.
+  const code = "x".repeat(43);
+  f = await open("#emergencia=" + code, { propio: true });
+  await f.page.locator('[data-ok-notice="emergencia-no-valida"]').waitFor();
+  assert.deepEqual(f.sent, [{ emergency: code }]);
+  assert.equal(await f.page.evaluate(() => location.hash), ""); await f.close();
 });

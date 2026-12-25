@@ -13,7 +13,6 @@ The portal, the connector and the kit are here. These other pieces stayed in the
 | Eventos (the module) | The server's side is here, with the files of the module that its tests use |
 | Equipo (the module's service) | The portal serves Administración directly without Plane. The example agency simulates the additional Plane directory and removals |
 | Personal mail connector, WhatsApp, gateway | [The standalone server](install.md) uses Authentik for accounts and an SMTP relay for invitations. Both local demos sign you in automatically |
-| Analysis and Grapheus | Retired blocks. Their tests stay skipped, with that reason |
 
 ## Of each installation, not of the product
 

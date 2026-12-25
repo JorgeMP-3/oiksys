@@ -1,0 +1,125 @@
+// OikSys frame v1 · what every page of the application shares once it is on screen: the person's menu, light and dark,
+// the search box, signing out, and not leaving anything of one person for the next. The menu, the name and the title
+// are already in the document (src/frame-person.mjs); nothing here draws them again.
+import PAGES from "./pages.js";
+import { read as get } from "./dom.js";
+import { signedOut } from "./session-model.js";
+import { sender } from "./work-actions.js";
+import T from "./es-work.js";
+
+const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
+/** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
+export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
+
+let over;
+/**
+ * A 401: when the session has ended, nothing this page had read stays on screen, and the server answers the same address
+ * with the sign in, which comes back here. A module can say 401 of its own with the session open: then only it fails.
+ * @returns {Promise<boolean>}
+ */
+export const ended = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store" }).then(({ status }) => {
+  if (status !== 401) return (over = null, false);
+  document.body.replaceChildren();
+  location.reload();
+  return true;
+}, () => (over = null, false)));
+const closed = new Promise(() => {});
+export const read = (...asked) => get(...asked).catch(async (error) => { if (error.status === 401 && await ended()) return closed; throw error; });
+
+// The session, asked once and only when something needs it: a write needs its token.
+let asked;
+export const session = () => (asked ??= read("/auth/session").catch((error) => { asked = null; throw error; }));
+export const csrf = async () => (await session()).csrf_token;
+const write = sender(csrf);
+export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
+
+const DRAFTS = "ok:draft:", MINE = `${DRAFTS}${data.person?.id ?? ""}:`;
+/** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
+export const drafts = {
+  get: (key) => { try { return sessionStorage.getItem(MINE + key); } catch { return null; } },
+  set: (key, value) => { try { value ? sessionStorage.setItem(MINE + key, value) : sessionStorage.removeItem(MINE + key); } catch { /* private mode */ } },
+};
+function forget() { try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key); } catch { /* private mode */ } }
+
+const SIGNED_OUT = "ok:signed-out";
+async function leave(button) {
+  button.disabled = true;
+  const token = await csrf().catch(() => null);
+  const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
+  // The session may still be open: it says so, and the button is there to try again.
+  if (!signedOut(response)) { button.disabled = false; button.textContent = T.frame.logoutFailed; return; }
+  forget();
+  try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch { /* the other tabs find out on their next request */ }
+  location.assign(PAGES.home);
+}
+
+function person() {
+  const menus = $$("[data-ok-who]");
+  // The one of Mi perfil comes off from the server: here it already works.
+  for (const button of $$("[data-ok-logout]")) button.disabled = false;
+  const mark = () => { for (const button of $$("[data-ok-mode-set]")) button.setAttribute("aria-pressed", String(button.dataset.okModeSet === document.documentElement.dataset.okMode)); };
+  document.addEventListener("click", (event) => {
+    const mode = event.target.closest("[data-ok-mode-set]"), out = event.target.closest("[data-ok-logout]");
+    if (mode) globalThis.oiksysTheme?.set({ mode: mode.dataset.okModeSet });
+    if (out) leave(out);
+    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    const open = event.key === "Escape" && menus.find((menu) => menu.open);
+    if (open) { open.open = false; $("summary", open).focus(); }
+  });
+  document.addEventListener("oiksys:theme", mark);
+  mark();
+}
+
+// «/» and Ctrl or ⌘+K open the search, never while the person writes somewhere else.
+const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
+function search() {
+  const box = $("[data-ok-search]"), input = box && $("[data-ok-search-input]", box);
+  if (!box || data.search === false) return box?.remove();
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
+  const open = () => { box.setAttribute("data-open", ""); input.focus(); };
+  $("[data-ok-search-open]", box).addEventListener("click", open);
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended, sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  input.addEventListener("focus", start, { once: true });
+  addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
+    if (event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); open(); }
+  });
+}
+
+/**
+ * Nothing of one person is left for the next. A page the browser keeps to go back to is kept empty, and asked again
+ * when somebody comes back to it; so is the one of somebody who has signed out in another tab.
+ */
+export function guard() {
+  addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; });
+  addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } });
+  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } });
+}
+
+/** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
+export function band({ onAction, onView, onBack } = {}) {
+  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
+  for (const view of views) view.addEventListener("click", (event) => { if (plain(event) && onView) { event.preventDefault(); onView(view.dataset.okView); } });
+  action?.addEventListener("click", () => onAction?.(action.dataset.okAction));
+  back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
+  return {
+    count: (n) => { $("[data-ok-count]").textContent = n == null ? "" : n; },
+    view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } },
+    offer: (on) => { if (action) action.hidden = !on; },
+    /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */
+    open: (on) => { if (back) back.hidden = !on; document.body.toggleAttribute("data-ok-open", on); },
+  };
+}
+
+// A module is another application behind the same proxy: when it does not answer (a 5xx, no network or more than five
+// seconds) its entry says so. A 401 or a 403 is not being down. Each one is asked once on each page.
+function health() {
+  for (const path of new Set($$("[data-ok-health]").map((link) => link.dataset.okHealth))) fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true).then((down) => {
+    if (down) for (const link of $$("[data-ok-health]")) if (link.dataset.okHealth === path) link.append(Object.assign(document.createElement("small"), { textContent: T.frame.entryDown }));
+  });
+}
+
+export function startFrame() { person(); search(); guard(); health(); }
+export { PAGES, T };

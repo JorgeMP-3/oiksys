@@ -13,7 +13,6 @@ import { testDb } from "../test-support/pg.mjs";
 import { seedMembership } from '../src/membership.mjs';
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, CALLBACK } from "../src/oauth-client.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { build } from "../test-support/build.mjs";
 
 const OWNER = "00000000-0000-4000-8000-000000000001", MEMBER = "00000000-0000-4000-8000-000000000002", GUEST = "00000000-0000-4000-8000-000000000003";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
@@ -88,10 +87,10 @@ async function fixture(t, { formatApprovalsEnabled = false, staticFiles = {}, id
     return res.end(JSON.stringify({ schema_version:"synthetic-section", user_id:user }));
   });
   issuer.listen(0,"127.0.0.1"); await once(issuer,"listening"); t.after(() => close(issuer));
-  const dist=join(temp,"dist"); await mkdir(join(dist,"shell"),{recursive:true});
+  const dist=join(temp,"dist"); await mkdir(join(dist,"next/entrada"),{recursive:true});
   if (tools) await mkdir(join(temp, "tools"));
-  await writeFile(join(dist,"index.html"),"public homepage"); await writeFile(join(dist,"shell/index.html"),"private shell template");
-  await mkdir(join(dist,"tu-proyecto")); await writeFile(join(dist,"tu-proyecto/index.html"),"guest project template");
+  await writeFile(join(dist,"next/entrada/index.html"),"entry page"); await writeFile(join(dist,"next/index.html"),"private home template");
+  await mkdir(join(dist,"next/invitado")); await writeFile(join(dist,"next/invitado/index.html"),"guest page template");
   for (const [path, data] of Object.entries(staticFiles)) {
     const target = join(dist, path); await mkdir(dirname(target), { recursive: true }); await writeFile(target, data);
   }
@@ -155,34 +154,35 @@ test("PKCE callback, host cookie, issuer and encrypted persistent session",async
   assert.equal(response.headers.get("cache-control"),"private, no-store");
   const row=(await f.db.query("SELECT tokens FROM sessions"))[0]; assert.ok(!row.tokens.includes("access-")); assert.ok(!row.tokens.includes("refresh-"));
   assert.equal(response.headers.get("etag"),null);
-  for (const [cookie,body] of [[null,"public homepage"],[login.cookie,"private shell template"]]) {
-    const page=await f.request("/",{headers:{...(cookie?{cookie}:{}),"if-none-match":"*"}});
+  for (const [cookie,body] of [[null,"entry page"],[login.cookie,"private home template"]]) {
+    const page=await f.request("/next/",{headers:{...(cookie?{cookie}:{}),"if-none-match":"*"}});
     assert.equal(page.status,200); assert.equal(page.headers.get("cache-control"),"private, no-store");
     assert.equal(page.headers.get("etag"),null); assert.equal(await page.text(),body);
   }
   assert.equal((await f.authenticated(login.flow,login.callback)).status,400); assert.equal(f.counts.code,1);
 });
 
-test("a single app (#96): with no session only the sign-in; each page returns after signing in and the data asks for a session",async t=>{
-  const f=await fixture(t,{staticFiles:{"aplicaciones/index.html":"team apps","apps/plane/index.html":"plane card","guias/video/x.mp4":"video","guias/videos.json":"[]",
-    "search-index.json":"[]","roles.json":"{}","profile-catalog.json":"{}","_shell/v1/nav.json":"{}","notes.txt":"x","styles.css":"body{}","app.js":"//",
-    "manifest.webmanifest":"{}","incidencias/index.html":"team issues","brand/favicon.svg":"<svg/>","brand/rubik.woff2":"font"}});
-  for(const path of ["/","/index.html"]){const page=await f.request(path);assert.equal(page.status,200,path);assert.equal(await page.text(),"public homepage");}
-  for(const [path,location] of [["/aplicaciones/","/?next=%2Faplicaciones%2F"],["/aplicaciones","/?next=%2Faplicaciones"],["/apps/plane/","/?next=%2Fapps%2Fplane%2F"],["/incidencias/","/?next=%2Fincidencias%2F"],
-      ["/x/..%2Faplicaciones/","/?next=%2Faplicaciones%2F"],["/aplicaciones/index.html","/"],["/shell/","/"],["/shell/index.html","/"],["/tu-proyecto/","/?next=%2Ftu-proyecto%2F"],["/no-existe/","/?next=%2Fno-existe%2F"]]){
+test("with no session only the sign-in; each page returns after signing in and the data asks for a session",async t=>{
+  const f=await fixture(t,{staticFiles:{"next/aplicaciones/index.html":"team apps","next/incidencias/index.html":"team issues","guias/video/x.mp4":"video","guias/videos.json":"[]",
+    "roles.json":"{}","notes.txt":"x","styles.css":"body{}","agent-notices.js":"//","manifest.webmanifest":"{}","brand/favicon.svg":"<svg/>","_frame/v1/fonts/x.woff2":"font"}});
+  for(const path of ["/next/","/next/index.html"]){const page=await f.request(path);assert.equal(page.status,200,path);assert.equal(await page.text(),"entry page");}
+  // The usual addresses lead to their page, which asks for a session; any other page brings the person back to it.
+  for(const [path,location] of [["/","/next/"],["/index.html","/next/"],["/?next=%2Fcrm%2F","/next/?next=%2Fcrm%2F"],["/shell/","/next/"],["/shell/index.html","/next/"],["/tu-proyecto/","/next/"],["/movil/?pwa=1","/next/?pwa=1"],
+      ["/aplicaciones/","/next/aplicaciones/"],["/aplicaciones","/next/aplicaciones/"],["/aplicaciones/index.html","/next/aplicaciones/"],["/incidencias/","/next/incidencias/"],
+      ["/next/aplicaciones/","/next/?next=%2Fnext%2Faplicaciones%2F"],["/x/..%2Faplicaciones/","/?next=%2Faplicaciones%2F"],["/no-existe/","/?next=%2Fno-existe%2F"]]){
     const page=await f.request(path);assert.equal(page.status,302,path);assert.equal(page.headers.get("location"),location,path);assert.equal(await page.text(),"");
   }
-  for(const path of ["/guias/video/x.mp4","/guias/videos.json","/search-index.json","/roles.json","/profile-catalog.json","/_shell/v1/nav.json","/notes.txt","/x/..%2Froles.json","/brand/..%2Froles.json"]){
+  for(const path of ["/guias/video/x.mp4","/guias/videos.json","/roles.json","/notes.txt","/x/..%2Froles.json","/brand/..%2Froles.json"]){
     const response=await f.request(path);assert.equal(response.status,401,path);assert.equal(response.headers.get("cache-control"),"private, no-store");assert.equal(await response.text(),"");
   }
-  for(const path of ["/styles.css","/app.js","/manifest.webmanifest","/brand/favicon.svg","/brand/rubik.woff2"]){const r=await f.request(path);assert.equal(r.status,200,path);await r.arrayBuffer();}
-  assert.equal(f.calls.length,0,"sin sesión no se consulta Plane");
-  const {flow,callback}=await f.beginLogin(OWNER,"?next="+encodeURIComponent("/aplicaciones/"));
+  for(const path of ["/styles.css","/agent-notices.js","/manifest.webmanifest","/brand/favicon.svg","/_frame/v1/fonts/x.woff2"]){const r=await f.request(path);assert.equal(r.status,200,path);await r.arrayBuffer();}
+  assert.equal(f.calls.length,0,"with no session Plane is not asked");
+  const {flow,callback}=await f.beginLogin(OWNER,"?next="+encodeURIComponent("/next/aplicaciones/"));
   const result=await f.request(callback,{headers:{cookie:flow}}),cookie=result.headers.getSetCookie().find(s=>s.startsWith("__Host-nexo=")).split(";")[0];
-  assert.equal(result.status,303);assert.equal(result.headers.get("location"),"/aplicaciones/");
-  assert.equal(await (await f.authenticated(cookie,"/aplicaciones/")).text(),"team apps");
-  assert.equal(await (await f.authenticated(cookie,"/incidencias/")).text(),"team issues");
-  for(const path of ["/","/index.html"])assert.equal(await (await f.authenticated(cookie,path)).text(),"private shell template",path);
+  assert.equal(result.status,303);assert.equal(result.headers.get("location"),"/next/aplicaciones/");
+  assert.equal(await (await f.authenticated(cookie,"/next/aplicaciones/")).text(),"team apps");
+  assert.equal(await (await f.authenticated(cookie,"/next/incidencias/")).text(),"team issues");
+  for(const path of ["/next/","/next/index.html"])assert.equal(await (await f.authenticated(cookie,path)).text(),"private home template",path);
   const video=await f.authenticated(cookie,"/guias/video/x.mp4");
   assert.equal(video.status,200);assert.equal(video.headers.get("cache-control"),"private, max-age=3600, must-revalidate");assert.equal(await video.text(),"video");
   assert.equal((await f.authenticated(cookie,"/roles.json")).status,200);
@@ -207,48 +207,40 @@ test("wrong issuer/state and tampered flow do not exchange a code",async t=>{
   assert.equal((await f.request("/auth/callback?code=unused",{headers:{cookie:flow+"tampered"}})).status,400); assert.equal(f.counts.code,0);
 });
 
-test("native guest gets Tu proyecto before any team HTML; native membership, not presentation role, selects the shell",async t=>{
-  const f=await fixture(t,{staticFiles:{"noticias/index.html":"team news","guias/index.html":"team guides","aplicaciones/index.html":"team apps","shell.js":"member script"}});
+test("a native guest gets their page before any team HTML; native membership, not the presentation role, decides",async t=>{
+  const f=await fixture(t,{staticFiles:{"next/noticias/index.html":"team news","next/guias/index.html":"team guides","next/aplicaciones/index.html":"team apps","agent-notices.js":"public script"}});
   const guest=await f.login(GUEST), member=await f.login(MEMBER), owner=await f.login();
   // Administración no longer assigns «client» to the team (RoleStore.confirm refuses it); a row written before that still counts as presentation only.
   await f.db.run("INSERT INTO role_assignments VALUES ($1, 'client', $2, 0)",[MEMBER,OWNER]);
   const presentation=await (await f.authenticated(member.cookie,"/auth/session")).json();
   assert.equal(presentation.user.role,"client");assert.equal(presentation.user.is_guest,false);
   const before=f.calls.length;
-  for(const path of ["/","/shell","/shell/","/shell/index.html","/index.html","/aplicaciones/","/noticias","/noticias/","/guias/","/bienvenida/","/bienvenida/index.html"]){
+  for(const path of ["/next/","/next/index.html","/next/aplicaciones/","/next/noticias/","/next/guias/","/no-existe/"]){
     const page=await f.authenticated(guest.cookie,path,{headers:{"if-none-match":"*"}});
-    assert.equal(page.status,200);assert.equal(await page.text(),"guest project template");
+    assert.equal(page.status,200,path);assert.equal(await page.text(),"guest page template");
     assert.equal(page.headers.get("cache-control"),"private, no-store");assert.equal(page.headers.get("etag"),null);
   }
-  assert.ok(f.calls.slice(before).every(call=>call.path==="/nexo/me"),"no se pide ninguna sección");
-  assert.equal(await (await f.authenticated(member.cookie,"/")).text(),"private shell template");
-  assert.equal(await (await f.authenticated(owner.cookie,"/noticias/")).text(),"team news");
+  assert.ok(f.calls.slice(before).every(call=>call.path==="/nexo/me"),"no section is asked for");
+  assert.equal(await (await f.authenticated(member.cookie,"/next/")).text(),"private home template");
+  assert.equal(await (await f.authenticated(owner.cookie,"/next/noticias/")).text(),"team news");
   const assetCalls=f.calls.length;
-  assert.equal(await (await f.authenticated(guest.cookie,"/shell.js")).text(),"member script");
-  assert.equal(f.calls.length,assetCalls,"los assets no consultan me");
+  assert.equal(await (await f.authenticated(guest.cookie,"/agent-notices.js")).text(),"public script");
+  assert.equal(f.calls.length,assetCalls,"a public file does not ask who the person is");
   f.users.set(MEMBER,5);
-  assert.equal(await (await f.authenticated(member.cookie,"/shell/")).text(),"guest project template","una baja nativa se aplica en la siguiente navegación");
+  assert.equal(await (await f.authenticated(member.cookie,"/next/")).text(),"guest page template","whoever stops being a member loses the pages on the next one they open");
   f.control.meFailure=true;
-  assert.equal((await f.authenticated(guest.cookie,"/shell/")).status,503,"sin identidad vigente no se sirve el menú interno");
+  assert.equal((await f.authenticated(guest.cookie,"/next/")).status,503,"without a current identity no page is served");
 });
 
-test("the no-access page is visible with a client session, without opening other team pages (#428)", async t => {
-  const out = await tempDir(t, "sin-acceso-build-");
-  await build(out);
-  const html = await readFile(join(out, "_shell/sin-acceso/tableros/index.html"), "utf8");
-  const f = await fixture(t, { staticFiles: { "_shell/sin-acceso/tableros/index.html": html, "_shell/sin-acceso/otro/index.html": "privado" } });
+test("a guest at the page of a module that is not theirs reads that it is only for the team, and no other page", async t => {
+  const f = await fixture(t, { staticFiles: { "_shell/sin-acceso/tableros/index.html": "for the team", "next/invitado/sin-acceso/tableros/index.html": "for a guest", "_shell/sin-acceso/otro/index.html": "private" } });
   const guest = await f.login(GUEST);
   for (const path of ["/_shell/sin-acceso/tableros/", "/_shell/sin-acceso/tableros/index.html"]) {
     const response = await f.authenticated(guest.cookie, path);
-    assert.equal(response.status, 200); assert.equal(await response.text(), html);
+    assert.equal(response.status, 200); assert.equal(await response.text(), "for a guest");
     assert.equal(response.headers.get("cache-control"), "private, no-store");
   }
-  assert.equal(await (await f.authenticated(guest.cookie, "/_shell/sin-acceso/otro/")).text(), "guest project template");
-  const homeLink = html.match(/href="([^"]+)">Ir a Inicio/)?.[1];
-  assert.equal(homeLink, "/#home");
-  const home = await f.authenticated(guest.cookie, homeLink);
-  assert.equal(home.status, 200); assert.equal(await home.text(), "guest project template");
-  assert.equal((await (await f.authenticated(guest.cookie, "/auth/session")).json()).user.is_guest, true);
+  assert.equal(await (await f.authenticated(guest.cookie, "/_shell/sin-acceso/otro/")).text(), "guest page template");
   const anonymous = await f.request("/_shell/sin-acceso/tableros/");
   assert.equal(anonymous.status, 302); assert.equal(anonymous.headers.get("location"), "/");
   f.control.meFailure = true;
@@ -269,10 +261,9 @@ test("lost refresh response closes session and never retries consumed refresh",a
 });
 
 test("a failed refresh takes the first page to sign-in while the API still answers 401", async t => {
-  const f = await fixture(t, { staticFiles: { "next/entrada/index.html": "entry" } });
-  f.config.newFrame = true;
+  const f = await fixture(t);
   for (const [path, status, result] of [
-    ["/", 200, "public homepage"], ["/next/", 200, "entry"],
+    ["/next/", 200, "entry page"],
     ["/next/clientes/?untrusted=1", 302, "/next/?next=%2Fnext%2Fclientes%2F"],
     ["/perfil/", 302, "/?next=%2Fperfil%2F"],
   ]) {
@@ -521,26 +512,7 @@ test("static video: MIME of video and subtitles, and byte ranges to jump to a ch
   assert.equal(part.headers.get("cache-control"),"private, max-age=3600, must-revalidate"); assert.ok(part.headers.get("content-security-policy"));
 });
 
-for(const [section,upstream,schema,field] of [["studio-orientation","estudio-orientacion","nexo-estudio-orientacion.v1","orientacion_creativa"],["studio-ai","estudio-aporta-ia","nexo-estudio-aporta-ia.v1","aporta_ia"]])test(`${section} HTTP relays the complete object under native identity and Studio permissions`,async t=>{
-  const f=await fixture(t),login=await f.login();
-  const body={schema_version:schema,[field]:{state:"sin_datos",reason:"insufficient_sample",unit:"piece",revision:{state:"sin_datos",observed:9}},next_cursor:{}};
-  f.control.sectionBody=body;
-  const query=`project_id=${MEMBER}&mine=1&kind=design&from=2026-10-01&to=2026-10-24`;
-  const response=await f.authenticated(login.cookie,`/api/sections/${section}?`+query);
-  assert.equal(response.status,200);assert.match(response.headers.get("cache-control"),/no-store/);assert.deepEqual(await response.json(),body);
-  const call=f.calls.findLast(call=>call.path===`/nexo/${upstream}`),params=new URLSearchParams(call.query);
-  assert.equal(call.auth.startsWith("Bearer "),true);assert.equal(params.get("workspace"),"demo");
-  for(const [key,value] of new URLSearchParams(query))assert.equal(params.get(key),value);
-  const count=f.calls.filter(call=>call.path===`/nexo/${upstream}`).length;
-  for(const query of ["cursor_pending=opaque","workspace=foreign","mine=0&mine=1","view_as=admin"])
-    assert.equal((await f.authenticated(login.cookie,`/api/sections/${section}?`+query)).status,400);
-  const guest=await f.login(GUEST);assert.equal((await f.authenticated(guest.cookie,`/api/sections/${section}`)).status,403);
-  assert.equal(f.calls.filter(call=>call.path===`/nexo/${upstream}`).length,count);
-  f.control.sectionBody=null;f.control.sectionError={status:409,code:"read_limit"};
-  const limit=await f.authenticated(login.cookie,`/api/sections/${section}`);assert.equal(limit.status,409);assert.deepEqual(await limit.json(),{error:{code:"read_limit"}});
-});
-
- test("section HTTP preserves team/mine/cursor and rejects user-controlled authority",async t=>{
+test("section HTTP preserves team/mine/cursor and rejects user-controlled authority",async t=>{
   const f=await fixture(t), login=await f.login();
   const query="project_id="+MEMBER+"&mine=1&from=2026-10-01&to=2026-10-20&cursor_pending=.opaque%3Asigned";
   assert.equal((await f.authenticated(login.cookie,"/api/sections/studio?"+query)).status,200);

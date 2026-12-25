@@ -1,4 +1,4 @@
-// Nexo admits Spanish. The date of a piece is a day, not a local instant.
+// The texts are in Spanish. The date of a piece is a day, not a local instant.
 export function displayDate(value, {timeZone} = {}) {
   if(typeof value !== 'string' || !value)return '';
   const day=/^\d{4}-\d{2}-\d{2}$/.test(value);

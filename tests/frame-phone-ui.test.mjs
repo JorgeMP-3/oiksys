@@ -27,7 +27,8 @@ const measure = (finger) => {
   const inSentence = (node) => node.tagName === "A" && getComputedStyle(node).display === "inline"
     && [...node.parentElement.childNodes].some((sibling) => sibling !== node && sibling.nodeType === 3 && sibling.textContent.trim());
   for (const node of document.querySelectorAll("a[href], button, summary, [role=button], select, input:not([type=hidden])")) {
-    const box = node.getBoundingClientRect(), style = getComputedStyle(node);
+    // A row of a list is pressed anywhere in it: its link covers it whole (::after).
+    const box = (node.matches(".ok-row-main") ? node.closest("li") : node).getBoundingClientRect(), style = getComputedStyle(node);
     // Not drawn (display: none gives an empty box), not reachable, or only for a screen reader (1 px, clipped).
     if (box.width <= 1 || box.height <= 1 || style.visibility === "hidden" || node.closest("[inert]") || node.disabled) continue;
     // The attribute is not trusted: a hidden control that has a box is drawn, and that is a fault of its own.
@@ -89,22 +90,20 @@ test("the frame on a 360 px phone: no sideways scroll, room for the finger and t
     }
   }
 
-  // The top bar, walked with the Tab key from its first control: the order of focus is the order it is drawn in,
-  // also while the preview line shows.
-  for (const mode of ["previa", "defecto"]) {
-    await page.goto(`${base}/next/?marco=${mode}`, { waitUntil: "networkidle" });
+  // The top of the page, walked with the Tab key from its first control: the order of focus is the order it is drawn in.
+  {
+    await page.goto(`${base}/next/`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     const at = () => page.evaluate(() => { const node = document.activeElement, box = node.getBoundingClientRect();
-      return node.closest(".ok-top") ? { name: (node.textContent || node.getAttribute("aria-label") || "").trim().slice(0, 24), left: Math.round(box.left), middle: Math.round(box.top + box.height / 2) } : null; });
-    await page.locator(".ok-top .ok-menu-btn").focus();
+      return node.closest(".ok-crown, .ok-band") ? { name: (node.textContent || node.getAttribute("aria-label") || "").trim().slice(0, 24), left: Math.round(box.left), middle: Math.round(box.top + box.height / 2) } : null; });
+    await page.locator(".ok-crown .ok-brand").focus();
     const order = [];
     for (let one = await at(); one && order.length < 8; one = await at()) { order.push(one); await page.keyboard.press("Tab"); }
-    t.diagnostic(`bar (${mode}): ${order.map((one) => `${one.name}@${one.left},${one.middle}`).join(" → ")}`);
-    assert.ok(order.length >= 3, `Tab walks the bar (${mode}): ${order.length}`);
-    if (mode === "previa") assert.ok(order.length >= 4, "with the preview line, its link is in the bar");
+    t.diagnostic(`bar: ${order.map((one) => `${one.name}@${one.left},${one.middle}`).join(" → ")}`);
+    assert.ok(order.length >= 3, `Tab walks the bar: ${order.length}`);
     // Drawn order: by row (controls of one row share their middle, within half a finger), then from left to right.
     const drawn = [...order].sort((a, b) => (Math.abs(a.middle - b.middle) > 22 ? a.middle - b.middle : a.left - b.left));
-    if (JSON.stringify(drawn) !== JSON.stringify(order)) problems.push(`bar (${mode}): the focus goes ${order.map((one) => one.name).join(" → ")} and it is drawn ${drawn.map((one) => one.name).join(" → ")}`);
+    if (JSON.stringify(drawn) !== JSON.stringify(order)) problems.push(`bar: the focus goes ${order.map((one) => one.name).join(" → ")} and it is drawn ${drawn.map((one) => one.name).join(" → ")}`);
   }
   for (const one of [...problems, ...pending.map((one) => `(module) ${one}`)]) t.diagnostic(one);
   assert.deepEqual(problems, []);

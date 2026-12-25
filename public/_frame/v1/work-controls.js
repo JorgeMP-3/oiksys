@@ -1,0 +1,112 @@
+// OikSys frame v1 · the controls of the screens drawn with lit-html (home-view.js, clients-view.js): a button, a question,
+// a menu that is a sheet on the phone, an empty list and what has just been done. Nothing here knows what a row or a
+// client is. The menu of the computer is Basecoat's: this file only gives it its markup and its place.
+import { html, nothing, render } from "./lib/lit-html.js";
+import { unsafeSVG } from "./lib/directives/unsafe-svg.js";
+import "./lib/basecoat.js";
+import "./lib/dropdown-menu.js";
+import ICONS from "./work-icons.js";
+import T from "./es-work.js";
+import { problemText } from "./work-actions.js";
+
+/** An icon of the frame. Its shapes are the repository's own markup, never data. */
+export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${unsafeSVG(ICONS[name] ?? ICONS.apps)}</svg>`;
+/** A label, underlined with dots when what it does needs something that does not exist yet. */
+export const label = (needs, text) => (needs ? html`<span class="ok-needs">${text}</span>` : text);
+
+/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, needs?: string | null, type?: string, disabled?: boolean, popup?: string }} o  `only`: the icon alone, with the label for who cannot see it */
+export const button = ({ label: name, click, variant, icon: sign, only = false, needs = null, type = "button", disabled = false, popup }) => html`<button
+  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${only ? name : nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
+  @click=${click}>${sign ? icon(sign) : nothing}${only ? nothing : label(needs, name)}</button>`;
+export const linkButton = ({ label: name, href, out = false, variant }) => html`<a class="ok-btn ${variant ? "is-" + variant : ""}" href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${name}</a>`;
+
+/** A click that the page takes; with a key pressed, or with another button, the browser opens the link as always. */
+export const plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
+/** The arrows, and j and k, go from one row to the next. */
+export function walk(event) {
+  const step = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[event.key], own = event.target.closest(".ok-row-main");
+  if (!step || !own || event.altKey || event.ctrlKey || event.metaKey) return;
+  const links = [...event.currentTarget.querySelectorAll(".ok-row-main")], next = links[links.indexOf(own) + step];
+  if (next) { event.preventDefault(); next.focus(); }
+}
+/** To a row by its key, or to the title of the page when it is no longer there. */
+export function focusRow(key) {
+  const row = key && document.querySelector(`[data-key="${CSS.escape(key)}"] .ok-row-main`);
+  (row || document.querySelector(".ok-band-title"))?.focus({ preventScroll: !row });
+}
+
+let asked = 0;
+/**
+ * A question or a short form: in the middle of a wide screen, and from below on a phone. The browser gives the focus back
+ * to what had it; when that is gone, it goes to the title. `body` is drawn again with `draw()` of what this returns.
+ * @param {{ title: string, text?: string, body: (close: () => void) => unknown, giveBack?: () => boolean, closed?: () => void }} o
+ */
+export function ask({ title, text = "", body, giveBack = () => true, closed }) {
+  const box = document.createElement("dialog"), id = `ok-ask-${++asked}`, close = () => box.close();
+  box.className = "ok-ask";
+  box.setAttribute("aria-labelledby", id);
+  if (text) box.setAttribute("aria-describedby", `${id}-text`);
+  box.addEventListener("click", (event) => event.target === box && close());
+  box.addEventListener("close", () => {
+    box.remove();
+    closed?.();
+    if (giveBack() && document.activeElement === document.body) (document.querySelector(".ok-panel-title") ?? document.querySelector(".ok-band-title"))?.focus({ preventScroll: true });
+  });
+  const draw = () => render(html`<h2 class="ok-ask-title" id=${id}>${title}</h2>${text ? html`<p class="ok-ask-text" id="${id}-text">${text}</p>` : nothing}${body(close)}
+    <span class="ok-ask-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>`, box);
+  draw();
+  document.body.append(box);
+  box.showModal();
+  return { draw, close };
+}
+export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
+
+const narrow = matchMedia("(max-width: 45rem)");
+/** Tells whoever draws that the screen went from phone to computer or back: a menu is not the same in both. */
+export const onNarrow = (tell) => narrow.addEventListener("change", tell);
+
+const inside = (item) => html`${item.icon ? icon(item.icon) : nothing}${label(item.needs, item.label)}${item.hint ? html`<small>${item.hint}</small>` : nothing}`;
+const entry = (item, role, choose) => (item.href
+  ? html`<a role=${role ?? nothing} href=${item.href} target=${item.out ? "_blank" : nothing} rel=${item.out ? "noopener" : nothing}>${inside(item)}</a>`
+  : html`<button type="button" role=${role ?? nothing} tabindex=${role ? "-1" : nothing} @click=${() => choose(item)}>${inside(item)}</button>`);
+
+// Basecoat opens its list inside the row, where the page would cut it: it goes over the page, and above the button when
+// it does not fit below. If the page moves under it, it closes.
+document.addEventListener("basecoat:popover", ({ detail: { source } }) => {
+  const [opener, list] = source.children;
+  if (!list.matches(":popover-open")) list.showPopover();
+  queueMicrotask(() => {
+    const from = opener.getBoundingClientRect(), { height, width } = list.getBoundingClientRect();
+    list.style.top = `${from.bottom + height + 8 > innerHeight ? Math.max(8, from.top - height - 4) : from.bottom + 4}px`;
+    list.style.left = `${Math.min(innerWidth - width - 8, Math.max(8, from.right - width))}px`;
+  });
+});
+document.addEventListener("scroll", (event) => { for (const root of document.querySelectorAll(".dropdown-menu:has(> [aria-expanded='true'])")) if (!root.contains(event.target)) root.close(false); }, { capture: true, passive: true });
+
+/**
+ * A button that opens a list of things to do. `items`: { id, label, hint?, icon?, needs?, href?, out?, run }.
+ * What is chosen runs when the list has closed and has given the focus back.
+ * @param {{ title: string, items: object[], trigger: Parameters<typeof button>[0] }} o
+ */
+export function menu({ title, items, trigger }) {
+  if (narrow.matches) {
+    const open = () => {
+      let chosen = null;
+      ask({ title, giveBack: () => !chosen, body: (close) => html`<ul class="ok-choices-list">${items.map((item) => html`<li>${entry(item, null, (one) => { chosen = one; close(); one.run(); })}</li>`)}</ul>` });
+    };
+    return button({ ...trigger, popup: "dialog", click: open });
+  }
+  return html`<div class="dropdown-menu">${button({ ...trigger, popup: "menu" })}<div data-popover popover="manual" aria-hidden="true"><div role="menu" class="ok-menu-list" aria-label=${title}>${items.map((item) => entry(item, "menuitem", (one) => setTimeout(one.run)))}</div></div></div>`;
+}
+
+export const loading = () => html`<div class="ok-wait" aria-hidden="true">${[0, 1, 2, 3, 4].map(() => html`<span><i></i><i></i></span>`)}</div>`;
+export const empty = ([title, text], more = nothing) => html`<div class="ok-none"><b>${title}</b>${text ? html`<p>${text}</p>` : nothing}${more}</div>`;
+export const problemLine = (text, way = nothing, id = nothing) => html`<p class="ok-problem" role="alert" id=${id}><span>${text}</span>${way}</p>`;
+
+/** What has just been done, with the way back. It stays until the person closes it or does something else. */
+export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
+  <p><b>${name}</b><span>${done.title}</span></p>
+  ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
+  <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
+  ${done.needs ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}
+  ${left ? html`<span class="ok-sr">${left}</span>` : nothing}</div>` : nothing}</div>`;
