@@ -60,16 +60,16 @@ test("an accounts service with no page for the second factor: nothing offers one
 });
 
 async function configFor(t) {
-  const dir = await tempDir(t, "own-login-"), env = { NEXO_OIDC_ENTRADA: "1", NEXO_DIST_DIR: dir };
+  const dir = await tempDir(t, "own-login-"), env = { OIKSYS_OIDC_ENTRADA: "1", OIKSYS_DIST_DIR: dir };
   for (const [file, value] of Object.entries({
-    NEXO_TOKEN_KEY_FILE: randomBytes(32), NEXO_OWNER_IDS_FILE: JSON.stringify([owner]),
-    NEXO_PG_PASSWORD_FILE: randomBytes(32).toString("hex"), NEXO_OIDC_CLIENT_SECRET_FILE: randomBytes(32).toString("hex"),
+    OIKSYS_TOKEN_KEY_FILE: randomBytes(32), OIKSYS_OWNER_IDS_FILE: JSON.stringify([owner]),
+    OIKSYS_PG_PASSWORD_FILE: randomBytes(32).toString("hex"), OIKSYS_OIDC_CLIENT_SECRET_FILE: randomBytes(32).toString("hex"),
   })) {
     env[file] = join(dir, file);
     await writeFile(env[file], value, { mode: 0o600 });
   }
-  await assert.rejects(loadConfig({ ...env, NEXO_OIDC_ENTRADA: "0" }), /Enable OIDC/);
-  await assert.rejects(loadConfig({ ...env, NEXO_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
+  await assert.rejects(loadConfig({ ...env, OIKSYS_OIDC_ENTRADA: "0" }), /Enable OIDC/);
+  await assert.rejects(loadConfig({ ...env, OIKSYS_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
   const config = await loadConfig(env);
   assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel],
     [undefined, null, "1", "1"]);

@@ -116,12 +116,12 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
     await page.getByRole("button", { name: T.role.save }).click();
     await button(T.stored.remove).waitFor();
     assert.equal(await box.locator("dd").first().textContent(), "Agile Coach");
-    // The session ends while deleting: said once, and nothing is left to press.
+    // The session ends while deleting: the page says it, and nothing of the person stays in it.
     failing = 401;
     await button(T.stored.remove).click();
     await button(T.stored.confirm).click();
-    await page.locator("[data-ok-role-form]").getByText(T.frame.noSession).waitFor();
-    assert.equal(await box.isVisible(), false);
+    await page.locator("#ok-main").getByText(T.frame.noSession).waitFor();
+    assert.deepEqual([await box.count(), await page.locator("[data-ok-role-form]").count(), await page.locator("[data-ok-name]").textContent()], [0, 0, ""]);
     assert.deepEqual(errors, []);
     await context.close();
   }

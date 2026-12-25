@@ -17,9 +17,6 @@ export function whatsappBlock(binding) {
     request: { action, binding_id: binding.binding_id, version: binding.version } };
 }
 
-// A write that did not work: only a 401 means the session ended; anything else is a failure to try again.
-export const whatsappFailure = (status) => (status === 401 ? "ended" : "failed");
-
 // The roles and departments a person may propose, as today's profile names them: [id, label].
 export const ROLE_OPTIONS = Object.entries(ROLES), DEPARTMENT_OPTIONS = Object.entries(DEPARTMENTS);
 const known = (options, id) => (typeof id === "string" && Object.hasOwn(options, id) ? id : null);
@@ -77,9 +74,6 @@ export function roleNotice(user, profile) {
   if (!user || user.is_guest || user.is_owner || roleState(user, profile).confirmed) return null;
   return roleState(user, profile).role ? "pending" : "propose";
 }
-
-// A read or a write of the profile that did not work: only a 401 means the session ended.
-export const profileFailure = (status) => (status === 401 ? "ended" : "failed");
 
 // ── «Lo que puedes ver y hacer» (#946): the person's own grants (GET /api/bff/v1/my-permissions,
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
@@ -142,12 +136,11 @@ export function toolsBlock(read) {
 }
 
 /**
- * The whole section: "ended" (a 401: no session), "hidden" (a 403: a guest has no panel permissions), "down" (the
- * permissions could not be read) or "ready". The client names are a help: without them the counts stay and
+ * The whole section: "hidden" (a 403: a guest has no panel permissions), "down" (the permissions could not be read) or
+ * "ready". The client names are a help: without them the counts stay and
  * `namesUnread` says so.
  */
 export function permissionsView({ permissions, tools, clients }) {
-  if ([permissions, tools, clients].some((read) => read?.status === 401)) return { kind: "ended" };
   if (permissions?.status === 403) return { kind: "hidden" };
   const list = okRead(clients) && Array.isArray(clients.body?.clients) ? clients.body.clients.filter((client) => typeof client?.id === "string" && typeof client.name === "string") : null;
   const rows = okRead(permissions) ? permissionRows(permissions.body, list) : null;

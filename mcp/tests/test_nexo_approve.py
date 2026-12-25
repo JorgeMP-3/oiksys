@@ -41,7 +41,7 @@ def test_read_only_token_cannot_approve_when_feature_is_enabled(client, approval
 
 @pytest.fixture
 def approvals_enabled(nexo_enabled, monkeypatch):
-    monkeypatch.setenv('NEXO_FORMAT_APPROVALS_ENABLED', '1')
+    monkeypatch.setenv('OIKSYS_FORMAT_APPROVALS_ENABLED', '1')
     get_settings.cache_clear()
     monkeypatch.setattr(get_settings(), 'nexo_client_secret', SECRET)
     yield
@@ -55,6 +55,17 @@ def test_nexo_can_request_the_distinct_approval_scope_when_enabled(client, appro
     response = client.get(INTERNAL + '/nexo/me', params={'workspace': 'demo'},
                           headers={'Authorization': 'Bearer ' + pair['access_token']})
     assert response.status_code == 200 and response.json()['user']['id'] == PERSON
+
+
+def test_the_old_name_of_the_flag_is_read_for_one_version_and_said_in_the_log(monkeypatch, caplog):
+    monkeypatch.setenv('NEXO_FORMAT_APPROVALS_ENABLED', '1')
+    get_settings.cache_clear()
+    assert get_settings().nexo_format_approvals_enabled
+    assert 'OIKSYS_FORMAT_APPROVALS_ENABLED' in caplog.text
+    monkeypatch.setenv('OIKSYS_FORMAT_APPROVALS_ENABLED', '0')
+    get_settings.cache_clear()
+    assert not get_settings().nexo_format_approvals_enabled
+    get_settings.cache_clear()
 
 
 def test_flag_defaults_off_and_hides_the_scope_and_post(client, nexo_enabled):

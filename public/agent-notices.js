@@ -1,4 +1,6 @@
 // The module decides who can see each notice on every read; the shell only displays its response.
+import { ask } from './_frame/v1/session.js';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function parseAgentNotices(value) {
   if (value?.schema_version !== 'oiksys.agents.v2' || !Number.isInteger(value.unread) || value.unread < 0 || !Array.isArray(value.notices) || value.notices.length > 50) throw new Error('invalid_notices');
@@ -12,7 +14,7 @@ export function parseAgentNotices(value) {
 }
 // One read of the person's notices, for Inicio and Bandeja. A failure carries its HTTP status when there is one.
 export async function readAgentNotices() {
-  const response = await fetch('/api/agentes/v2/notices?limit=20', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(3000) });
+  const response = await ask('/api/agentes/v2/notices?limit=20', { signal: AbortSignal.timeout(3000) });
   if (!response.ok) throw Object.assign(new Error('unavailable'), { status: response.status });
   return parseAgentNotices(await response.json());
 }
@@ -33,7 +35,7 @@ export function mountAgentNotices({ section, list, csrf, text }) {
           button.addEventListener('click', async () => {
             button.disabled = true;
             try {
-              const response = await fetch(`/api/agentes/v2/notices/${notice.id}/read`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+              const response = await ask(`/api/agentes/v2/notices/${notice.id}/read`, { method: 'POST',
                 headers: { 'content-type': 'application/json', 'x-csrf-token': csrf() }, body: '{}', signal: AbortSignal.timeout(10000) });
               if (!response.ok) { if ([401, 403, 404, 503].includes(response.status)) { section.hidden = true; return; } throw new Error('unavailable'); }
               const value = await response.json();

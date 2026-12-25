@@ -17,8 +17,8 @@ PATH = f'/api/v1/workspaces/demo/projects/{PROJECT}/cycles/{CYCLE}/month-campaig
 ARGS = dict(workspace_slug='demo', project_id=PROJECT, cycle_id=CYCLE)
 MODULE = '66666666-6666-4666-8666-666666666666'
 MPATH = f'/api/v1/workspaces/demo/projects/{PROJECT}/modules/{MODULE}/month-campaign/'
-PIECE = {'source_id': 'a1', 'source_identifier': 'DEMO-12', 'source_name': 'VN Lumen octubre 26',
-         'name': 'VN Lumen noviembre 26', 'piece_type': 'vn', 'order_type': 'modify_price', 'steps': 7,
+PIECE = {'source_id': 'a1', 'source_identifier': 'DEMO-12', 'source_name': 'Campaña Lumen octubre 26',
+         'name': 'Campaña Lumen noviembre 26', 'piece_type': 'vn', 'order_type': 'modify_price', 'steps': 7,
          'omitted_step_assignees': 0, 'offer_fields': 9, 'audiovisual': True}
 
 
@@ -79,7 +79,7 @@ def campaign(client, simulated_plane, monkeypatch):
                             'pieces': [{'id': 'c1', 'fingerprint': 'f'}] if created else []}})
         if request.url.path == PATH + 'undo/' and request.method == 'POST':
             calls.append(request)
-            row = {'id': 'c1', 'identifier': 'DEMO-30', 'name': 'VN Lumen noviembre 26'}
+            row = {'id': 'c1', 'identifier': 'DEMO-30', 'name': 'Campaña Lumen noviembre 26'}
             return httpx.Response(200, json={'removed': [] if state['kept'] else [row],
                                              'kept': [{**row, 'reason': reason} for reason in state['kept']]})
         return original.handler(request)

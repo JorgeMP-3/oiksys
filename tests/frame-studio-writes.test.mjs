@@ -172,6 +172,8 @@ async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = 
     dialogs: () => all("dialog"),
     content: (key) => page.host.querySelector(`[data-ok-block="${key}"] [data-ok-block-content]`),
     alerts: () => all("[data-ok-dept-error]"),
+    // What the frame says of the whole page: here, that the session ended.
+    notices: () => page.html.querySelector("#ok-main").children.filter((node) => node.getAttribute?.("role") === "alert"),
     hold() { let release; const promise = new Promise((resolve) => { release = resolve; }); held = { promise }; return (status, body) => release([status, body]); },
     async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `it has not arrived: ${what}`); },
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
@@ -278,23 +280,24 @@ test("Estudio in the frame: approving formats, running the built scripts", async
     const [button] = page.approveButtons(), [dialog] = page.dialogs(), [, confirm] = dialog.querySelectorAll("button"), held = page.choices();
     await page.choose(1);
     await button.fire("click");
-    await confirm.fire("click");
-    await page.until(() => page.alerts().length > 0, "the notice of the ended session");
+    // Nothing is waited for: a request the end of the session cuts never answers.
+    confirm.fire("click");
+    await page.until(() => page.notices().length > 0, "the notice of the ended session");
     await page.settle();
-    assert.equal(page.alerts().length, 1);
-    assert.match(page.alerts()[0].textContent, /Tu sesión ha terminado\./);
-    assert.equal(page.alerts()[0].querySelector("a").getAttribute("href"), "/next/estudio/");
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual([page.content(key).children, page.count(key)], [[], ""], `the column ${key} is still painted`);
+    assert.equal(page.notices().length, 1);
+    assert.match(page.notices()[0].textContent, /Tu sesión ha terminado\./);
+    assert.equal(page.notices()[0].querySelector("a").getAttribute("href"), "/next/estudio/");
+    assert.equal(page.html.querySelectorAll("[data-ok-block]").length, 0, "the columns are gone from the page");
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
     // What was on screen is gone from the page, and pressing it again (a click already on its way) sends nothing.
     assert.deepEqual([button.isConnected, dialog.isConnected, held.some((input) => input.isConnected)], [false, false, false]);
     for (const input of held) { input.checked = true; await input.fire("change"); }
     dialog.open = true;
-    await button.fire("click");
-    await confirm.fire("click");
+    button.fire("click");
+    confirm.fire("click");
     await page.settle();
     assert.equal(page.posts().length, 1);
-    assert.equal(page.alerts().length, 1);
+    assert.equal(page.notices().length, 1);
   });
 
   await t.test("a read that arrives late, after the 401, does not paint the checkboxes again", async (t) => {
@@ -312,12 +315,12 @@ test("Estudio in the frame: approving formats, running the built scripts", async
     assert.equal(page.reads[1], "?cursor_to_review=c2");
     // The 401 arrives first; then the late read answers with formats.
     write.answer(401, { error: { code: "invalid_token" } });
-    await page.until(() => page.alerts().length > 0, "the notice of the ended session");
+    await page.until(() => page.notices().length > 0, "the notice of the ended session");
     late(200, studio());
     await page.settle();
-    assert.equal(page.alerts().length, 1);
+    assert.equal(page.notices().length, 1);
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual(page.content(key).children, [], `the column ${key} has been painted again`);
+    assert.equal(page.html.querySelectorAll("[data-ok-block]").length, 0, "the columns are not back");
     assert.equal(page.posts().length, 1);
   });
 
@@ -590,7 +593,7 @@ test("Estudio in the frame: approving formats, running the built scripts", async
     sixth.checked = true; await sixth.fire("change");
     await button.fire("click");
     await confirm.fire("click");
-    await page.until(() => page.posts().length === 2, "el segundo POST");
+    await page.until(() => page.posts().length === 2, "the second POST");
     assert.deepEqual(page.posts()[1].body.items, [approval(6)]);
   });
 });

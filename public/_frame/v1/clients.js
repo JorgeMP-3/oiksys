@@ -42,7 +42,6 @@ if (root) {
   const where = { plane: root.dataset.okPlane, workspace: session.workspace?.slug };
   // Said once per change, in the one status line of the page.
   const say = (text) => { status.textContent = text; };
-  const ended = () => { body.setAttribute("aria-busy", "false"); body.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("b", { text: T.frame.noSession }), el("a", { class: "ok-btn is-primary", href: location.pathname + location.search, text: T.frame.again }))); };
 
   // Back and Forward inside this page: the page of a client hears them (its period); anything else is read whole.
   let onReturn = () => location.reload();
@@ -62,7 +61,6 @@ if (root) {
       body.setAttribute("aria-busy", "false");
       const failure = listFailure(error);
       say("");
-      if (failure === "ended") return ended();
       if (failure !== "denied") return body.replaceChildren(state(t.states.down, retryButton(start)));
       // Today's sentence first; it names who administers once the names arrive, as every other denial.
       const sentence = el("p", { text: t.states.denied[1] });
@@ -215,7 +213,7 @@ if (root) {
       return;
     }
     const linkSlot = el("div"), grid = el("div", { class: "ok-grid is-pairs" }), month = currentMonth();
-    let linked = false, gone = false;
+    let linked = false;
     let adsAnswer = null, crmAnswer = null, redrawCRM = () => {};
     let period = clientPeriodOf(location.search);
     const selector = el("select", { id: "ok-c-period" }, ...CLIENT_PERIODS.map((key) => el("option", { value: key, text: t.periods[key] })));
@@ -228,7 +226,7 @@ if (root) {
     const outcomes = new Map();
     let pending = 0;
     const settle = () => {
-      if (pending || gone) return;
+      if (pending) return;
       const results = [...outcomes.values()];
       if (results.every((result) => result === "omitted")) { say(t.states.nothing[0]); return body.replaceChildren(state(t.states.nothing, el("a", { class: "ok-btn", href: PAGES.clients, text: t.list }))); }
       say(results.includes("down") ? t.partly(client.name) : t.done(client.name));
@@ -236,7 +234,6 @@ if (root) {
     const repeat = () => {
       period = clientPeriodOf(location.search);
       selector.value = period.key;
-      if (gone) return;
       say(t.loading);
       for (const load of periodic) load();
     };
@@ -251,7 +248,7 @@ if (root) {
     const periodText = (from, to, source) => t.readPeriod(t.periods[period.key], periodOf(from, to) ?? t.datesUnknown, source);
     const blocks = [];
     // One block: its card, its own read and its own failure. `ask` reads; `show` turns the answer into what is shown.
-    function block({ key, heading, source, href, open, ask, show, bff = false, changed = () => {}, rangeOf = null }) {
+    function block({ key, heading, source, href, open, ask, show, changed = () => {}, rangeOf = null }) {
       const content = el("div", { "aria-busy": "true" }, skeleton());
       const metadata = el("p", { class: "ok-meta", text: source });
       const section = el("section", { class: "ok-card ok-block", "aria-labelledby": `ok-c-${key}` },
@@ -286,14 +283,12 @@ if (root) {
           if (shown && rangeOf) { const dates = rangeOf(value); metadata.textContent = periodText(dates?.from, dates?.to, source); }
           if (shown === false) failure = "omit";
           else if (!shown) failure = "down";
-        } catch (error) { if (mine !== run) return "stale"; failure = blockFailure(error, { bff }); need = planeLinkNeeded(error); }
+        } catch (error) { if (mine !== run) return "stale"; failure = blockFailure(error); need = planeLinkNeeded(error); }
         changed(failure);
-        if (gone) return "gone";
         content.setAttribute("aria-busy", "false");
         if (!failure) { content.replaceChildren(...shown);
-          if (key === "crm") redrawCRM = () => { if (!gone && crmAnswer) content.replaceChildren(...show(crmAnswer)); };
+          if (key === "crm") redrawCRM = () => { if (crmAnswer) content.replaceChildren(...show(crmAnswer)); };
           return "shown"; }
-        if (failure === "ended") { gone = true; ended(); return "gone"; }
         if (failure === "omit") { section.hidden = true; return "omitted"; }
         // No Plane link: what is missing and how to fix it, once on the page, above the blocks; nothing to retry.
         if (failure === "link") { section.hidden = true; if (!linked) { linked = true; linkSlot.replaceChildren(planeLinkState(need)); } return "linked"; }
@@ -352,7 +347,7 @@ if (root) {
           phoneRows(el("table", { class: "ok-table", "aria-label": t.crm.tableName }, el("thead", {}, head), el("tbody", {}, ...rows)))),
           shown.sources.length > 1 && el("p", { class: "ok-meta", text: t.crm.apart })].filter(Boolean);
       } });
-    if (client.plane) block({ key: "webs", heading: t.webs.title, source: t.webs.source, href: PAGES.webs, open: t.webs.open, bff: true,
+    if (client.plane) block({ key: "webs", heading: t.webs.title, source: t.webs.source, href: PAGES.webs, open: t.webs.open,
       ask: async () => {
         const webs = clientWebsOf(await read("/api/webs"), client);
         const published = await Promise.all(webs.map(async (web) => {
@@ -364,7 +359,7 @@ if (root) {
       show: (webs) => webs.length ? [el("ul", { class: "ok-list is-plain" }, ...webs.map((web) => el("li", {}, el("a", { class: "ok-link", href: `${PAGES.webs}?web=${encodeURIComponent(web.slug)}`, text: web.name }))))] : false });
     // The two blocks of Plane only for a client whose project the person is in: the list says which.
     if (client.plane) {
-      block({ key: "plan", heading: t.plan.title, source: t.plan.source(monthName(month)), href: PAGES.plan, open: t.plan.open, bff: true,
+      block({ key: "plan", heading: t.plan.title, source: t.plan.source(monthName(month)), href: PAGES.plan, open: t.plan.open,
         ask: async () => {
           const pages = [];
           let cursors = {};
@@ -384,7 +379,7 @@ if (root) {
           if (shown.kind === "empty") return [el("p", { class: "ok-meta", text: t.plan.empty(monthName(shown.month ?? month)) })];
           return [el("dl", { class: "ok-metrics" }, figure(t.plan.pieces, count(shown.pieces)), figure(t.plan.published, count(shown.published)), figure(t.plan.alerts, count(shown.alerts)))];
         } });
-      block({ key: "studio", heading: t.studio.title, source: t.studio.source, href: PAGES.studio, open: t.studio.open, bff: true,
+      block({ key: "studio", heading: t.studio.title, source: t.studio.source, href: PAGES.studio, open: t.studio.open,
         ask: () => read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: 65_000 }),
         show: (value) => {
           const shown = studioBlockOf(value, (href) => planeLink(href, where), t.studio.untitled);
