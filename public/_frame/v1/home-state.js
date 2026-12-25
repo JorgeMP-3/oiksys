@@ -63,6 +63,16 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     // What could not be read may still be waiting, and the list already says that something is missing.
     if (!kinds.includes("down")) set({ gone });
   }
+  /** Back in this tab: the pieces that wait are read again, at most every twenty seconds. If it fails, what there was stays. */
+  async function refresh() {
+    const own = state.sources.pieces;
+    if (own?.kind !== "ready" || now() - state.read < 20_000) return;
+    const found = await sources.pieces().catch(() => null);
+    // Something was done meanwhile: that answer is already old.
+    if (!found || state.sources.pieces !== own || state.busy.size) return;
+    set({ sources: { ...state.sources, pieces: { ...own, rows: found } }, read: now() });
+    stillThere();
+  }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
     await Promise.all([...Object.keys(sources).map((id) => load(id)), later?.().then((known) => set({ later: known }), () => {})]);
@@ -179,7 +189,7 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
   }
 
   return {
-    start, load, go, act, undo, check, create, draft, draftOf, find,
+    start, load, refresh, go, act, undo, check, create, draft, draftOf, find,
     state: () => state, lists: () => lists,
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */

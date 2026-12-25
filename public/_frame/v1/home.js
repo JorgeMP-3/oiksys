@@ -48,6 +48,7 @@ show();
 top.offer("todos" in sources && may("todos"));
 addEventListener("popstate", home.moved);
 addEventListener("online", home.back);
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && home.refresh());
 home.start();
 // Whether they can connect their account by themselves, only the session knows.
 const NOTES = { choose_role: async () => {

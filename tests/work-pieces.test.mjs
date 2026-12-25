@@ -25,14 +25,14 @@ for (const { name, wide, launch, context } of browsers()) {
       await use(tools);
     }));
 
-    open("a piece is approved seeing its version and what has arrived after it, the next one opens, and it can be taken back", PAGE, async ({ page, writes }) => {
+    open("a piece is approved seeing its version and what nobody has answered, the next one opens, and it can be taken back", PAGE, async ({ page, writes }) => {
       assert.equal(await figures(page), "4,5,6,3");
       await row(page, "Vídeo testimonio de taller").locator("a").first().click();
       const panel = page.locator(".ok-panel");
-      assert.match(await panel.innerText(), /versión 1[\s\S]*Ha llegado después de la versión 1[\s\S]*música del cierre/);
+      assert.match(await panel.innerText(), /versión 2[\s\S]*Sin contestar[\s\S]*antes de la versión 2[\s\S]*música del cierre/);
       assert.equal(await page.evaluate(() => document.activeElement.id), "ok-panel-title");
       await panel.getByRole("button", { name: "Aprobar" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Aprobar la versión 1" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Aprobar la versión 2" }).click();
       await page.locator("#ok-panel-title", { hasText: "Carrusel Nova de ocasión" }).waitFor();
       assert.deepEqual(writes.filter((path) => path.includes("approvals")), ["/api/sections/studio/format-approvals"]);
       await steps(page, "4,5,5,4");

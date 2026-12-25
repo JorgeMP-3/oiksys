@@ -9,7 +9,7 @@ import P from "./es-pieces.js";
 import { count, money } from "../../inicio-anuncios.js";
 import { metricValue } from "../../display-numbers.js";
 import { COLUMNS, performanceRows } from "./pieces-model.js";
-import { askApprove, kindOf, markOf, moment, newsOf } from "./piece-sheet.js";
+import { askApprove, kindOf, markOf, moment, newerOf, newsOf } from "./piece-sheet.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -185,7 +185,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
         ${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
-      ${newer ? html`<p class="ok-problem" role="alert"><span>${P.newer(newer.n)}</span><button type="button" @click=${() => pieces.newest(newer.key)}>${P.seeNewer(newer.n)}</button></p>` : nothing}
+      ${newerOf(newer?.n, () => pieces.newest(newer.key))}
       ${newsOf(row)}
       ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
         ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}

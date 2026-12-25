@@ -132,11 +132,14 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
 
-**What Piezas adds to a piece** (new, answered only by the example; without each field the page does not mention it):
+**What Piezas, and Inicio when a piece is approved there, add to it** (new, answered only by the example; without each field the page does not mention it):
 
 - `version: { n, at, by }`: which version is the one read. `approval` still carries what the server compares.
-- `news: [{ kind: "message" | "change", by | from, text, at }]`: what has arrived after that version, or after the approval in
-  `ready_to_publish`: a message of the client, a change that somebody made in what was asked for.
+- `news: [{ kind: "message" | "change", by | from, text, at, answered }]`: what there is to know before deciding. **Every message
+  of the client about that piece that nobody has answered, whenever it arrived**, also before that version, and what has
+  arrived after it (after the approval, in `ready_to_publish`): a message, or a `change` that somebody made in what was asked
+  for. `answered` is only of a message: with anything but `true`, the page says «Sin contestar». A server that cannot know
+  whether it was answered, because it was done by phone or in another mailbox, sends `null`.
 - `changes: { text, by, at }` in `pending`: what was asked to change. `preview` in the three lists.
 - `undo_until`, in each result of an approval and in `ready_to_publish` (with `execution_id` and `approved_by`): until when this
   person can take it back. A server that cannot know whether the piece has already gone out does not send it.

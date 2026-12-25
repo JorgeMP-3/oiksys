@@ -72,6 +72,7 @@ with what.
 | `/_frame/v1/plan.js` | Plan, the month and area queues from `GET /api/sections/planner` (see [Plan](#plan-campaign-chain-and-area-queues)) |
 | `/_frame/v1/dept.js`, `dept-model.js` | The page of a department (Paid Media): its lists, from `GET /api/sections/paid` with the person's filters. `dept-model.js` also holds the rules of a list and a row that Estudio keeps |
 | `/_frame/v1/pieces.js`, `pieces-model.js`, `pieces-state.js`, `pieces-view.js`, `es-pieces.js`, `pieces.css` | Estudio › Piezas, in which step each piece is and approving the ones that wait (see «Estudio › Piezas»), from `GET /api/sections/studio` and `ready_to_publish` of `GET /api/sections/paid`. It approves through `POST /api/sections/studio/format-approvals` |
+| `/_frame/v1/piece-sheet.js`, `piece-sheet.css` | What there is to know before a piece is approved, for Piezas and Inicio: its version, what nobody has answered, what came after, and the question. It links its own style. Inicio imports it with its `pieces` source, so a company without pieces never asks for it |
 | `/_frame/v1/results.js`, `results-state.js`, `results-facts.js`, `results-view.js`, `results-chart.js`, `results.css` | Resultados (`/next/resultados/`): the last client and period this person saw, from `GET /api/sections/results` and `GET /api/sections/paid`, each only with its own permission (`results`, `paid`). See «Resultados» |
 | `/_frame/v1/report.js`, `report-model.js` | The previous Resultados, a form. No page loads `report.js` since the interface proposal; `report-model.js` names the rows and the failures of the new one |
 | `/_frame/v1/profile.js`, `profile-model.js` | Mi perfil: `page.js` and, in «Mi agente», the person's access to the WhatsApp agent, read from `GET /api/whatsapp-binding` and changed with `POST` (`{ action, binding_id, version }`, `X-CSRF-Token`) |
@@ -641,8 +642,9 @@ and answers is in `oiksys-work-v1.md`.
   earliest due date first.
 - **The open piece** (`?abre=<key>`) is the panel of Inicio, with the turn among the ones in review. After «Aprobar» the next
   one opens by itself; after «Pedir cambios», the list comes back.
-- **What is approved is the version that is seen.** The panel says which one it is and, above its buttons, what has arrived
-  after it (`version` and `news`). A version that arrives while a piece is open does not change under the person's eyes: the
+- **What is approved is the version that is seen**, here and in Inicio, with the same file (`piece-sheet.js`, that Inicio asks
+  for only with its `pieces` source). The panel says which one it is and, above its buttons, what nobody has answered,
+  whenever it arrived, and what has arrived after it (`version` and `news`). A version that arrives while a piece is open does not change under the person's eyes: the
   panel says so, offers to open it, and nothing is approved until then. The lists are read again on coming back to the tab.
 - **Taking an approval back** is offered only when the server says until when (`undo_until`), and never promised otherwise.
 - **Several at once** (`?aprobar=1`): each piece that can be approved, with its picture, its news and its own mark. «Marcar»

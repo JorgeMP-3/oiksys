@@ -11,7 +11,7 @@ const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
 async function setup({ answers = [], sources = {}, search = "", send, ...more } = {}) {
   let query = search;
   const sent = [], kept = new Map();
-  const home = createHome({ me: ME.id, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: () => new Date("2026-12-25T11:00:00Z"),
+  const home = createHome({ me: ME.id, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: more.clock ?? (() => new Date("2026-12-25T11:00:00Z")),
     send: send ?? (async (url, body) => { sent.push([url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) } });
   await home.start();
@@ -61,6 +61,41 @@ test("a conversation that is given to a client says to which one, and can be tak
   assert.deepEqual([home.find("reception:r1"), home.state().done.to], [null, "Uno"]);
   await home.undo();
   assert.deepEqual([home.find("reception:r1").title, sent.map(([, body]) => body)], ["Hola", [{ client_id: "cl_1" }, { client_id: null }]]);
+});
+
+const piece = (n, more = {}) => ({ id: "e" + n, key: "pieces:e" + n, source: "pieces", kind: "decision", title: "Pieza " + n, people: [], waits: true, approval: { execution_id: "e" + n, expected_review_version: 1 }, actions: ["review", "approve"], ...more });
+const approval = (more) => async (url, body) => ({ status: 200, body: url.endsWith("/undo") ? {} : { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: [{ execution_id: "e1", status: "approved", ...more }] } });
+test("an approval is taken back only when the server says until when, and the piece is read again", async () => {
+  let reads = 0; const sent = [], sources = { pieces: async () => { reads++; return [piece(1, { approval: { execution_id: "e1", expected_review_version: reads } }), piece(2)]; } };
+  const answer = approval({ undo_until: "2026-12-25T11:30:00Z" }), { home } = await setup({ sources, send: (url, body) => { sent.push([url, body]); return answer(url, body); } });
+  const seen = { execution_id: "e1", expected_review_version: 0 };
+  await home.act("approve", "pieces:e1", { approval: seen });
+  assert.deepEqual([sent[0][1].items, home.find("pieces:e1"), home.state().done.needs], [[seen], null, "undo"], "what is approved is what was in front");
+  await home.undo();
+  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, null]);
+  const never = await setup({ sources, send: approval({}) });
+  await never.home.act("approve", "pieces:e1");
+  assert.deepEqual([never.home.state().done.undo, never.home.state().done.needs], [null, null], "it is not promised");
+  const late = await setup({ sources, send: async (url, body) => (url.endsWith("/undo") ? { status: 409, body: { error: { code: "taken" } } } : answer(url, body)) });
+  await late.home.act("approve", "pieces:e1");
+  await late.home.undo();
+  assert.deepEqual([late.home.state().done.problem.kind, late.home.state().done.undo], ["taken", null]);
+});
+
+test("back in the tab the pieces are read again, and an answer older than what was done is dropped", async () => {
+  let at = Date.parse("2026-12-25T11:00:00Z"), rows = [piece(1), piece(2)], hold = null;
+  const { home } = await setup({ clock: () => new Date(at), sources: { pieces: async () => { const now = rows; await hold; return now; } }, send: approval({}) }), ids = () => home.state().sources.pieces.rows.map((row) => row.id);
+  rows = [piece(3)];
+  await home.refresh();
+  assert.deepEqual(ids(), ["e1", "e2"], "not twice in twenty seconds");
+  at += 21_000; rows = [piece(1), piece(2), piece(3)];
+  await home.refresh();
+  assert.deepEqual(ids(), ["e1", "e2", "e3"]);
+  at += 21_000; let go; hold = new Promise((done) => { go = done; });
+  const old = home.refresh();
+  await home.act("approve", "pieces:e1");
+  go(); await old;
+  assert.deepEqual(ids(), ["e2", "e3"]);
 });
 
 test("the same to-do is saved once: trying again is the same request, and the second of two presses is none", async () => {

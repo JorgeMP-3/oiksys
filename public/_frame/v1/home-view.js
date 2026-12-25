@@ -26,7 +26,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ??
     data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id)?.label;
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
-  const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, together: false, rows: 0 };
+  const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again.
@@ -117,8 +117,8 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       <p class="ok-fill-note">${t.pickUnknown}</p>
     </div>`;
 
-  function panel(row, view) {
-    const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
+  function panel(row, view, newer = null) {
+    const state = home.state(), busy = state.busy.has(row.key) || Boolean(newer), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
     const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
     const approve = () => sheet().askApprove(row, () => home.act("approve", row.key, { approval: row.approval }));
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: true }); };
@@ -129,7 +129,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source] ?? "apps")}${piece ? sheet().kindOf(row) : row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
-      ${piece ? sheet().newsOf(row) : nothing}
+      ${piece ? html`${sheet().newerOf(newer, () => { seen.front = null; draw(); })}${sheet().newsOf(row)}` : nothing}
       <div class="ok-panel-do">
         ${main ? button({ label: a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing}
@@ -210,10 +210,12 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const state = home.state(), { view, form, focus, done } = state, lists = home.lists(), found = state.open ? home.find(state.open) : null;
     const row = found && { ...found, ...[...flat(lists, "mine"), ...lists.later].find((one) => one.key === found.key) };
     const open = form ? NEW : row ? row.key : null, opened = open !== seen.open;
+    // The piece as the person has it in front: a version that arrives meanwhile is offered, and does not take its place.
+    const newer = !opened && row?.version?.n > seen.front?.version?.n ? row.version.n : null, front = newer ? seen.front : row;
     if (opened) Object.assign(ui, { writing: Boolean(row && home.draftOf(row.key)), client: "", saving: false, problem: "" });
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
-      ${keyed(open, form ? newTodo() : row ? panel(row, view) : nothing)}
+      ${keyed(open, form ? newTodo() : row ? panel(front, view, newer) : nothing)}
       ${doneLine({ done, name: done && doneName(done), undo: done?.undo && home.undo, dismiss: home.dismiss, left: t.left(flat(lists, view)?.length ?? 0) })}
     </div>`, place);
     const rows = flat(lists, view).length;
@@ -222,7 +224,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     // The focus: to what has just opened; after an action, to the next row, or to the title when none is left.
     if (opened && open) place.querySelector(form ? ".ok-fill input" : ".ok-panel-title")?.focus({ preventScroll: true });
     if (focus !== seen.focus && focus && !state.open && !form) focusRow(focus.key);
-    Object.assign(seen, { open, focus });
+    Object.assign(seen, { open, focus, front });
     // Who there is to assign to and which clients there are, once the rows are in sight: only the buttons need them.
     if (!state.together || seen.together) return;
     seen.together = true;
