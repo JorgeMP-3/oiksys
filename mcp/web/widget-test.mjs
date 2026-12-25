@@ -90,20 +90,20 @@ const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 's
 const FONTS = ['system-ui, sans-serif', '"Ancha", sans-serif'];
 const WIDE = '@font-face { font-family: "Ancha"; src: local("Liberation Sans"), local("Arial"); size-adjust: 110%; }';
 
-function host(widget, theme, result, source) {
+function host(widget, theme, result, font) {
   const html = widget.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${CSP}"><style>${WIDE}</style>`);
-  const data = JSON.stringify({ html, theme, result, source }).replace(/</g, '\\u003c');
+  const data = JSON.stringify({ html, theme, result, font }).replace(/</g, '\\u003c');
   return `<!doctype html><html><body style="margin:0;background:${theme === 'dark' ? '#262624' : '#f5f4ed'}">
 <iframe id="app" title="Widget" sandbox="allow-scripts" style="border:0;width:100%;height:40px"></iframe>
 <script>
-const { html, theme, result, source } = ${data};
+const { html, theme, result, font } = ${data};
 const frame = document.getElementById('app');
 window.messages = [];
 window.addEventListener('message', ({ source, data }) => {
   if (source !== frame.contentWindow) return;
   window.messages.push(data.method || 'response');
   const send = m => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...m }, '*');
-  if (data.method === 'ui/initialize') send({ id: data.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'synthetic-host', version: '1' }, hostCapabilities: {}, hostContext: { theme: theme, displayMode: 'inline', styles: { variables: { '--font-sans': source } } } } });
+  if (data.method === 'ui/initialize') send({ id: data.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'synthetic-host', version: '1' }, hostCapabilities: {}, hostContext: { theme, displayMode: 'inline', styles: { variables: { '--font-sans': font } } } } });
   if (data.method === 'ui/notifications/initialized') {
     send({ method: 'ui/notifications/tool-input', params: { arguments: { workspace_slug: 'demo' } } });
     send({ method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: '{}' }], structuredContent: result } });
@@ -126,20 +126,20 @@ async function openHost(t, { file, columns } = WORK_ITEMS) {
   const widget = (await readFile(join(dirname(built), file), 'utf8')).replaceAll('__OIKSYS_MARCA__', 'Marca sintética');
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const scenario = { theme: 'light', result, source: FONTS[0] };
+  const scenario = { theme: 'light', result, font: FONTS[0] };
   const server = createServer((req, res) => {
     if (req.url !== '/') return res.writeHead(404).end();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(host(widget, scenario.theme, scenario.result, scenario.source));
+    res.end(host(widget, scenario.theme, scenario.result, scenario.font));
   });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => new Promise(done => { server.close(done); server.closeAllConnections(); }));
   const origin = `http://127.0.0.1:${server.address().port}/`;
 
   // Opens the host with a result and a theme, waits for the table and checks what every case shares.
-  return async function openPage({ theme, width, data, expected, name, source = FONTS[0] }) {
-    Object.assign(scenario, { theme, result: data, source });
-    const page = await browser.newPage({ viewport: { width: width, height: 700 } });
+  return async function openPage({ theme, width, data, expected, name, font = FONTS[0] }) {
+    Object.assign(scenario, { theme, result: data, font });
+    const page = await browser.newPage({ viewport: { width, height: 700 } });
     const requests = [], notices = [];
     page.on('request', r => { if (r.url() !== origin) requests.push(r.url()); });
     page.on('console', m => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) notices.push(m.text()); });
@@ -194,18 +194,18 @@ test('the work item table is accessible, follows the host theme and makes no net
 test('long single words in work item titles, states and assignees fit the table', { skip: skipBrowser }, async t => {
   const openPage = await openHost(t);
   for (const width of [640, 360]) {
-    const { page, table, text } = await openPage({ theme: 'light', width, data: longExample, expected: /Título x+/, name: 'largo' });
+    const { page, table, text } = await openPage({ theme: 'light', width, data: longExample, expected: /Título x+/, name: 'long' });
     for (const expectedText of ['NORTE-3', 'Estadoxxx', 'Responsablexxx']) assert.ok(text.includes(expectedText), expectedText);
     // No cell, nor the state's badge, goes out of its box.
     const overflows = await table.locator('td, td [data-slot="badge"], td span').evaluateAll(nodes => nodes.map(e => e.scrollWidth - e.clientWidth));
-    assert.ok(Math.max(...overflows) <= 0, `contenido más ancho que su caja: ${overflows}`);
+    assert.ok(Math.max(...overflows) <= 0, `content exceeds container by ${overflows}`);
     await page.close();
   }
 });
 
 test('an empty page with a cursor describes only that page', { skip: skipBrowser }, async t => {
   const openPage = await openHost(t);
-  const { page, text } = await openPage({ theme: 'light', width: 640, data: emptyPage, expected: /En esta página no hay piezas en curso/, name: 'vacia' });
+  const { page, text } = await openPage({ theme: 'light', width: 640, data: emptyPage, expected: /En esta página no hay piezas en curso/, name: 'empty' });
   assert.ok(text.includes('Hay más resultados'));
   assert.doesNotMatch(text, /No hay piezas en curso|proyecto/);
   await page.close();
@@ -213,7 +213,7 @@ test('an empty page with a cursor describes only that page', { skip: skipBrowser
 
 test('an empty last page describes only that page', { skip: skipBrowser }, async t => {
   const openPage = await openHost(t);
-  const { page, text } = await openPage({ theme: 'light', width: 360, data: lastPage, expected: /No hay piezas en curso en estos resultados/, name: 'ultima' });
+  const { page, text } = await openPage({ theme: 'light', width: 360, data: lastPage, expected: /No hay piezas en curso en estos resultados/, name: 'last' });
   assert.doesNotMatch(text, /proyecto|Hay más resultados|página siguiente/);
   await page.close();
 });
@@ -302,7 +302,7 @@ test('the ad table is accessible offline at 360 px and follows the host theme', 
     // Figures never break into two lines, not even at 360 px.
     const brokenWords = await table.locator('tbody td[class*="text-right"] span').evaluateAll(nodes =>
       nodes.filter(e => e.getClientRects().length > 1 || e.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(e).lineHeight)).map(e => e.textContent));
-    assert.deepEqual(brokenWords, [], `cifras partidas a ${width}px`);
+    assert.deepEqual(brokenWords, [], `broken figures at ${width}px`);
     // The verdict always has its word, not only a colour.
     assert.deepEqual(await table.locator('tbody [data-slot="badge"]:visible').allInnerTexts(), ['Bien', 'Sin datos', 'Malo', 'Vigilar', 'Sin lectura']);
     await page.close();
@@ -311,11 +311,11 @@ test('the ad table is accessible offline at 360 px and follows the host theme', 
 
 test('long ad names and large figures fit at 360 px', { skip: skipBrowser }, async t => {
   const openPage = await openHost(t, ADS);
-  for (const theme of ['light', 'dark']) for (const [n, source] of FONTS.entries()) {
-    const { page, table, text } = await openPage({ theme, width: 360, data: longWall, expected: /Anuncio x+/, name: `largo-${n}`, source });
+  for (const theme of ['light', 'dark']) for (const [n, font] of FONTS.entries()) {
+    const { page, table, text } = await openPage({ theme, width: 360, data: longWall, expected: /Anuncio x+/, name: `long-${n}`, font });
     for (const expectedText of ['123.456.789', '123.456', '99.999,99', '987.654.321', 'Sin datos', 'Sin lectura']) assert.ok(text.includes(expectedText), expectedText);
     const overflows = await table.locator('td, td [data-slot="badge"]').evaluateAll(nodes => nodes.map(e => e.scrollWidth - e.clientWidth));
-    assert.ok(Math.max(...overflows) <= 0, `contenido más ancho que su caja: ${overflows}`);
+    assert.ok(Math.max(...overflows) <= 0, `content exceeds container by ${overflows}`);
     // The four useful columns are still there, and the verdict, below the name.
     assert.deepEqual(await table.locator('tbody [data-slot="badge"]:visible').allInnerTexts(), ['Sin datos', 'Sin lectura']);
     await page.close();
@@ -324,7 +324,7 @@ test('long ad names and large figures fit at 360 px', { skip: skipBrowser }, asy
 
 test('an empty ad page with a cursor describes only that page', { skip: skipBrowser }, async t => {
   const openPage = await openHost(t, ADS);
-  const { page, text } = await openPage({ theme: 'dark', width: 360, data: emptyWall, expected: /En esta página no hay anuncios/, name: 'vacia' });
+  const { page, text } = await openPage({ theme: 'dark', width: 360, data: emptyWall, expected: /En esta página no hay anuncios/, name: 'empty' });
   assert.ok(text.includes('Hay más resultados'));
   assert.doesNotMatch(text, /No hay anuncios en estos/);
   await page.close();
@@ -449,9 +449,9 @@ test('the results summary is accessible offline at 360 px and follows the host t
   const origin = `http://127.0.0.1:${server.address().port}/`;
 
   for (const [name, data, theme, width] of [['base', compact, 'light', 640], ['base', compact, 'dark', 640], ['base', compact, 'dark', 360],
-                                              ['grande', large, 'light', 360], ['grande', large, 'dark', 360], ['vacio', empty, 'light', 360]]) {
+                                              ['large', large, 'light', 360], ['large', large, 'dark', 360], ['empty', empty, 'light', 360]]) {
     Object.assign(scenario, { theme, data });
-    const page = await browser.newPage({ viewport: { width: width, height: 900 } });
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
     const requests = [], notices = [];
     page.on('request', r => { if (r.url() !== origin) requests.push(r.url()); });
     page.on('console', m => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) notices.push(m.text()); });
@@ -471,7 +471,7 @@ test('the results summary is accessible offline at 360 px and follows the host t
         assert.ok(text.includes(expectedText), expectedText);
       const account = app.getByRole('table', { name: /Meta · Cuenta 1 · EUR/ });
       assert.deepEqual(await account.getByRole('rowheader').allInnerTexts(), ['Leads', 'Gasto', 'CPL']);
-    } else if (name === 'grande') {
+    } else if (name === 'large') {
       for (const expectedText of ['123.456.789,99 US$', '987.654.321,00 US$', '99.999,99 US$', '987.654']) assert.ok(text.includes(expectedText), expectedText);
     } else {
       assert.ok(text.includes('La conexión con Meta no está configurada'));

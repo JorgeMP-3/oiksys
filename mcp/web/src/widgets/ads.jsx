@@ -79,7 +79,7 @@ function Ads() {
   const count = total === undefined ? null : `${total} ${total === 1 ? 'anuncio' : 'anuncios'}${data.hasMore ? ' en esta página' : ''}`;
   return (
     <main className="widget" aria-busy={data === null}>
-      <header className="widget-cabecera">
+      <header className="widget-header">
         <h1 className="text-b font-semibold text-fg">{data?.client ? `Anuncios · ${data.client}` : 'Anuncios'}</h1>
         <p className="text-s text-fg-3">{[brand, data?.dateRange, count].filter(Boolean).join(' · ')}</p>
       </header>

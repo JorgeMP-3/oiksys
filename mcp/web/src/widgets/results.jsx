@@ -115,7 +115,7 @@ function Results() {
   const period = data && data.current.monthText && data.previous.monthText ? `${data.current.monthText} frente a ${data.previous.monthText}` : '';
   return (
     <main className="widget" aria-busy={data === null && !notice}>
-      <header className="widget-cabecera">
+      <header className="widget-header">
         <h1 className="text-b font-semibold text-fg">Resultados del cliente</h1>
         <p className="text-s text-fg-3">{[brand, data?.client, period].filter(Boolean).join(' · ')}</p>
       </header>
