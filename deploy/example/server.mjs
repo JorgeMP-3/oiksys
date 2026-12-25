@@ -23,7 +23,7 @@ import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
-import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
+import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS, selectVolume } from "./directory.mjs";
 import { renderWork, workRoutes } from "../work-routes.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
@@ -68,6 +68,7 @@ async function publishExamples() {
   for (const label of ["propuesta-uno", "propuesta-dos"]) await fetch(`${f.base}/api/webs/ejemplo-marco/ingest?label=${label}&source_type=upload`, { method: "POST",
     headers: { authorization: "Bearer " + created.publish_token, "content-type": "application/gzip" }, body: gzipSync(tar([["./", "", "5"], ["./index.html", `<h1>${label}</h1>`]])) });
 }
+let started;
 let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "verified", entryMode = "propio";
 let approveMode = "ok";
 // The board of the Planificador (GET /api/sections/planner): the fixture of its tests, in the workspace of the
@@ -287,6 +288,7 @@ async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
+    await selectVolume(all === "muchos");
     mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = equipoMode = all;
     newsMode = all === "muchos" ? "muchas" : all;
     resultsMode = issuesMode = all === "vacio" ? "vacio" : "ok";
@@ -339,11 +341,11 @@ async function answer(req, res) {
   if (url.searchParams.has("recepcion")) inboxMode = url.searchParams.get("recepcion");
   if (url.pathname === "/api/sections/inbox") {
     const failed = Number(inboxMode) || 0, empty = inboxMode === "vacio";
-    const ago = hours => new Date(Date.now() - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
+    const ago = hours => new Date(started - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
     const body = failed ? { error: "request_failed" } : { schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: empty ? 0 : 3, next_cursor: { items: empty || second ? null : "c2" }, items: empty ? [] : second
         ? [{ id: "i3", channel: "email", received_at: ago(80), title: "", sender: "compras@ejemplo.invalid", project: { identifier: "CLI" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i3" }]
         : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "Quiero la oferta del mes [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
-          { id: "i2", channel: "email", received_at: ago(30), title: "Cambio en el vídeo de taller", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: "Concesionario Ejemplo" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
+          { id: "i2", channel: "email", received_at: ago(26), title: "Cambio en el vídeo de taller", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: PROJECTS[1].name }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
     if (inboxMode === "muchos" && body.items?.length) {
       body.items = Array.from({ length: 50 }, (_, i) =>   // what Plane returns at most: ten notifications, fifty conversations a page
         ({ ...body.items[i % body.items.length], id: `m${i}` }));
@@ -465,6 +467,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     renderFrame: writePage,
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
+  started = Date.now();
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
   await publishExamples();
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
