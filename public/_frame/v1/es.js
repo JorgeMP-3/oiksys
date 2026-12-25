@@ -1,13 +1,18 @@
 // OikSys frame v1 · interface strings, Spanish. One place for the server-rendered pages and for the scripts.
 // {marca} is the visible product name; the build puts it in (src/marca.mjs).
-export default {
+import { catalogue, agree, phrase } from "./client-words.js";
+
+export default catalogue({
   local: {
     greeting: name => name ? `Hola, ${name}` : "Inicio",
     proposal: "Puedes proponer tu función y tu departamento. Los permisos los decide quien administra.",
     start: "Inicio",
-    clientsHelp: "Clientes a los que tienes acceso.",
-    allClients: "Ver todos",
+    clientsHelp: "Clientes que puedes consultar.",
+    allClients: agree("Ver todos", "Ver todas"),
     activeClient: "Cliente activo", reference: "Referencia del cliente",
+    directoryLabel: "Clientes en el directorio", guestLabel: "Los clientes pueden entrar",
+    planeDirectory: "Si los clientes invitados de Plane aparecen en la lista de personas.",
+    planeGuest: "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.",
     directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
     guestSetting: "Si las personas invitadas pueden entrar. Con «no», ven «Tu acceso no está activo».",
     admin: "Administración", adminHelp: "Personas, roles, permisos y ajustes del equipo.",
@@ -76,7 +81,7 @@ export default {
       ["El menú va por áreas de trabajo", "{grouping}Arriba quedan {top}{footer}. Si tienes herramientas del equipo, salen en «{tools}». En {help} tienes las fichas de cada aplicación, las guías y las noticias."],
       ["{home} es tu panel", "De arriba abajo: los avisos de lo que espera, accesos rápidos a lo primero de tu menú, lo que te toca hoy, tus notificaciones, el trabajo abierto de tu organización, cómo van tus clientes en los últimos 30 días y lo que ha entrado por correo y WhatsApp y está por clasificar."],
       ["{tray}, nueva", "Lo que te espera, en un solo sitio: lo que ha entrado de los clientes por correo y WhatsApp, lo que pasa en tus piezas y los avisos. «Para mí» lo junta en una lista, lo más reciente primero; «Todo» lo separa por apartados. Desde {home}, «Ver todo en Bandeja» te lleva a cada uno."],
-      ["{clients}, nuevo", "Todos los clientes que puedes ver, con sus anuncios de los últimos 30 días. Al entrar en uno ves lo suyo en cada aplicación: anuncios, resultados del CRM, el plan y las piezas abiertas. Desde {home}, el nombre de un cliente te lleva a su página."],
+      ["{clients}, nuevo", "Todos los clientes que puedes ver, con sus anuncios de los últimos 30 días. Al abrir una ficha ves lo suyo en cada aplicación: anuncios, resultados del CRM, el plan y las piezas abiertas. Desde {home}, el nombre de un cliente te lleva a su página."],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
       ["Lo tuyo está en {profile}", "Es tu nombre, al pie del menú. Ahí están tu rol, tus permisos, el aspecto, tu agente y la salida."],
       ["El mismo menú en todas partes", "{applications}"],
@@ -155,7 +160,7 @@ export default {
     home: [
       ["{home} es tu panel", "Los avisos de lo que espera y accesos rápidos a tus aplicaciones, lo que te toca hoy, tus notificaciones, el trabajo abierto de tu organización y cómo van tus clientes en los últimos 30 días."],
       ["{views}", "En {profile} › {views} ordenas tu menú y eliges qué ves en {home}. No da ni quita acceso: solo cambia el orden y lo que tienes a mano.", "views"],
-      ["{clients}", "Todos los clientes que puedes ver, con sus anuncios de los últimos 30 días. Al entrar en uno ves lo suyo en cada aplicación: anuncios, resultados, el plan y las piezas abiertas."],
+      ["{clients}", "Todos los clientes que puedes ver, con sus anuncios de los últimos 30 días. Al abrir una ficha ves lo suyo en cada aplicación: anuncios, resultados, el plan y las piezas abiertas."],
     ],
     appsTitle: "Para qué sirve cada aplicación",
     appsLede: "Cada nombre la abre. Si al entrar ves «Sin acceso», abajo te decimos qué hacer.",
@@ -756,9 +761,9 @@ export default {
     apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "MCP de {marca}" },
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar" },
     scopes: { all: "Todos los clientes", none: "No", yes: "Sí", no: "No" },
-    some: (n) => (n === 1 ? "1 cliente" : `${n} clientes`),
-    clientsOf: (app) => `Clientes de ${app}`,
-    unnamed: (n) => (n === 1 ? "1 cliente cuyo nombre no se muestra aquí" : `${n} clientes cuyo nombre no se muestra aquí`),
+    some: (n) => (n === 1 ? phrase`1 cliente` : phrase`${n} clientes`),
+    clientsOf: (app) => phrase`Clientes de ${app}`,
+    unnamed: (n) => (n === 1 ? phrase`1 cliente cuyo nombre no se muestra aquí` : phrase`${n} clientes cuyo nombre no se muestra aquí`),
     namesUnread: "Los nombres de los clientes no se han podido leer ahora.",
     down: "Tus permisos no se han podido leer.",
     tools: { title: "Tus herramientas", none: "Todavía no tienes herramientas: te las da quien administra {marca}, desde Administración → Permisos.", down: "Tus herramientas no se han podido leer." },
@@ -992,15 +997,15 @@ export default {
   },
   clients: {
     pageTitle: "Clientes · {marca}",
-    clientTitle: (name) => `${name} · Clientes · {marca}`,
+    clientTitle: (name) => phrase`${name} · Clientes · {marca}`,
     title: "Clientes",
     lede: "Los clientes que puedes ver en alguna aplicación, con sus anuncios de los últimos 30 días.",
     // Without access to Anuncios, or with no client to show, the list has no figures: the lede does not promise them.
     ledeNoAds: "Los clientes que puedes ver en alguna aplicación.",
     ledeOne: "Lo de este cliente en cada aplicación que puedes ver.",
     loading: "Cargando tus clientes…",
-    count: (n) => (n === 1 ? "1 cliente." : `${n} clientes.`),
-    shown: (n, total) => `${n} de ${total} clientes.`,
+    count: (n) => (n === 1 ? phrase`1 cliente.` : phrase`${n} clientes.`),
+    shown: (n, total) => phrase`${n} de ${total} clientes.`,
     loaded: (name) => `${name}: cargando lo de cada aplicación.`,
     done: (name) => `${name}: cargado.`,
     partly: (name) => `${name}: cargado, salvo lo que no ha respondido.`,
@@ -1032,14 +1037,14 @@ export default {
     noMatch: "Ningún cliente se llama así.",
     retry: "Reintentar",
     states: {
-      empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguno, pídeselo a quien administra {marca}."],
+      empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta algún cliente, pídeselo a quien administra {marca}."],
       // The same, naming who administers ({who} from `admins`).
-      emptyNamed: "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguno, pídeselo a {who}.",
+      emptyNamed: "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta algún cliente, pídeselo a {who}.",
       denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a la lista de clientes de {marca}. Si la necesitas, pídesela a quien administra {marca}."],
       // The same, naming who administers ({who} from `admins`).
       deniedNamed: "Tu cuenta no tiene acceso a la lista de clientes de {marca}. Si la necesitas, pídesela a {who}.",
       down: ["No podemos cargar tus clientes ahora", "{marca} no responde. Suele volver en unos minutos."],
-      unknown: ["No encontramos ese cliente", "La dirección puede estar mal escrita, o el cliente no está entre los que puedes ver."],
+      unknown: ["No encontramos ese cliente", "La dirección puede estar mal escrita, o no tienes acceso al cliente."],
       nothing: ["Nada que enseñar de este cliente", "Ninguna aplicación tiene algo suyo que puedas ver ahora."],
     },
     list: "Ver todos los clientes",
@@ -1059,11 +1064,11 @@ export default {
       tableName: "Resultados del CRM por fuente", cols: { source: "Fuente", leads: "Leads", appointments: "Citas", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por cita", cps: "Coste por venta" },
       unnamed: "Fuente sin nombre", incomplete: "datos incompletos", noValue: "Sin dato",
       apart: "Cada fuente va por separado: el CRM no garantiza que no se solapen, así que no se suman.",
-      why: { unlinked: "Este cliente aún no está enlazado con el CRM.", no_window: "Sin cuentas de anuncios con este periodo: no hay con qué comparar el CRM.", not_in_crm: "El CRM no tiene a este cliente, o no lo comparte con Anuncios." },
+      why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin cuentas de anuncios con este periodo: no hay con qué comparar el CRM.", not_in_crm: "El CRM no tiene datos de este cliente o no los comparte con Anuncios." },
       empty: "El CRM no tiene datos de este cliente en este periodo.", down: "El CRM no responde ahora.", dates: (dates) => dates },
     webs: { title: "Webs", source: "Versiones publicadas en Webs", open: "Abrir Webs", down: "Webs no responde ahora." },
     plan: { title: "Plan", source: (month) => `Campañas de ${month}, según Plane`, open: "Abrir Plan",
-      pieces: "Piezas del mes", published: "Publicadas", alerts: "Con alertas", empty: (month) => `No hay piezas de este cliente en ${month}.`,
+      pieces: "Piezas del mes", published: "Publicadas", alerts: "Con alertas", empty: (month) => phrase`No hay piezas de este cliente en ${month}.`,
       down: "Plane no responde ahora.", big: "Este mes tiene demasiadas piezas para leerlo aquí: ábrelo en Plan." },
     studio: { title: "Piezas abiertas", source: "Lo pendiente y lo que está en revisión, según Plane", open: "Abrir Piezas",
       pending: "Pendientes", review: "En revisión", none: "Nada.", untitled: "Pieza sin nombre", empty: "Nada pendiente ni en revisión.",
@@ -1079,8 +1084,8 @@ export default {
       connected: "Conectada", pending: "Sin conectar", connect: "Conectar", connectNamed: (name) => `Conectar ${name}`,
       connectText: "Pulsa «Conectar» una vez: entras con tu cuenta de {marca} y vuelves aquí.",
       connectedText: "Lo que vive aquí ya se ve en {marca}.", open: (name) => `Abrir ${name}` },
-    lede: { loading: "Cargando tu día…", clients: (n) => (n === 1 ? "Sigues 1 cliente con anuncios." : `Sigues ${n} clientes con anuncios.`),
-      some: (shown, n) => `Cifras de ${shown} de tus ${n} clientes con anuncios.` },
+    lede: { loading: "Cargando tu día…", clients: (n) => (n === 1 ? phrase`Sigues 1 cliente con anuncios.` : phrase`Sigues ${n} clientes con anuncios.`),
+      some: (shown, n) => phrase`Cifras de ${shown} de tus ${n} clientes con anuncios.` },
     // What the applications said about the person's clients (client-notices.js); the title of each comes from the BFF.
     clientNotices: { title: "Avisos de tus clientes", apps: { crm: "En CRM", anuncios: "En Anuncios" }, unlinked: ", sin pieza vinculada" },
     clients: "Tus clientes",
@@ -1090,7 +1095,7 @@ export default {
     tableName: "Tus clientes y sus anuncios de los últimos 30 días",
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads frente al periodo anterior", changeShort: "Cambio en leads" },
     totals: { leads: "Leads", spend: "Inversión", cpl: "Coste por lead" },
-    more: (shown, total) => `${total} clientes; aquí, los ${shown} con más gasto.`,
+    more: (shown, total) => phrase`${total} clientes; aquí, ${agree("los", "las")} ${shown} con más gasto.`,
     synthetic: "Datos de ejemplo.",
     better: "mejor",
     worse: "peor",
@@ -1209,4 +1214,4 @@ export default {
       retry: "Reintentar",
     },
   },
-};
+});

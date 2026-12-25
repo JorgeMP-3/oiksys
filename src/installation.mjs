@@ -58,6 +58,15 @@ export const INSTALLATION_DIR = process.env.OIKSYS_INSTALLATION_DIR ? resolve(pr
   : fileURLToPath(new URL("../deploy/example", import.meta.url));
 export const installationFile = name => join(INSTALLATION_DIR, name);
 export const SITE = JSON.parse(readFileSync(installationFile("site.json"), "utf8"));
+// Plain Spanish nouns, with their own plural (it is not always singular + s).
+export function clientNoun(value) {
+  if (value === undefined) return null;
+  const noun = part => typeof part === "string" && part.length <= 40 && /^\p{Ll}+(?:[ -]\p{Ll}+)*$/u.test(part);
+  if (!noun(value?.singular) || !noun(value?.plural) || !["m", "f"].includes(value?.gender))
+    throw new Error("Invalid installation.clientNoun: singular, plural and gender (m or f) required");
+  return Object.freeze({ singular: value.singular, plural: value.plural, gender: value.gender });
+}
+export const CLIENT_NOUN = clientNoun(SITE.installation?.clientNoun);
 // The colours and type of the company are optional: an installation that says nothing of them has the look of OikSys.
 export const COMPANY_THEME = existsSync(installationFile("theme.css"));
 if (SITE.installation?.theme === "company" && !COMPANY_THEME) throw new Error('Invalid installation theme: "company" needs its theme.css');

@@ -1,5 +1,15 @@
 // Spanish interface text for agent permissions and their audit entries.
-export default {
+import * as installation from "./installation.js?v=asset-cache-1411";
+
+const messages = {
+  directory: {
+    name: "Cliente", title: "Clientes", one: "cliente", many: "clientes",
+    all: "Todos los clientes", some: "Algunos clientes", allScope: "todos los clientes", for: "Clientes para",
+    down: "El registro de clientes no está disponible ahora. Vuelve a cargar para editar permisos.",
+    empty: "No hay clientes activos en el registro.",
+    accountsDown: "La lista de clientes no está disponible ahora.", nobody: "Todavía no ha entrado ningún cliente.",
+    saved: "Guardado. Vale desde la siguiente petición de cada cliente.",
+  },
   classification: {
     owner: "Equipo · Propietario",
     unavailable: "No se ha podido actualizar la lista de personas. Recarga la página.",
@@ -14,7 +24,7 @@ export default {
     clientAdded: name => "Se ha añadido " + name + ". Revisa quién tiene acceso.",
     clientInvalid: "Escribe un nombre de hasta 200 caracteres sin dirección de correo.",
     clientFailed: "No se pudo confirmar el alta. Revisa el registro antes de volver a intentarlo.",
-    registryHelp: "Quien tiene acceso a todos los clientes verá también los nuevos. Guarda los cambios de permisos antes de añadir uno.",
+    registryHelp: "El permiso para todos los clientes incluye las altas futuras. Guarda los cambios de permisos antes de continuar.",
     help: "Solo quien está en el equipo puede tener un rol. Las personas sin clasificar entran como invitadas.",
     clients: "Aquí decides si las personas invitadas pueden entrar.",
     fixed: "En Ajustes puedes elegir qué roles administran el portal.",
@@ -32,3 +42,5 @@ export default {
   },
   invitationCompleted: "Alta completada",
 };
+// In a standalone installation the portal also supplies its vocabulary to this panel.
+export default installation.catalogue?.(messages) ?? messages;
