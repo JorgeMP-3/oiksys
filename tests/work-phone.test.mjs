@@ -94,10 +94,12 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   });
 
   open("the last result of a search is reached with the keyboard open, and closing it leaves the results", "/next/?rol=admin", ".ok-row", async ({ page }) => {
+    const clients = Array.from({ length: 9 }, (_, i) => ({ tipo: "cliente", id: `c${i}`, titulo: `Cliente inventado ${i + 1}`, url: `/anuncios/?cliente=c${i}` }));
+    await page.route("**/api/bff/v1/buscar?*", (route) => route.fulfill({ json: { schema_version: "oiksys-busqueda.v1", fuentes: [{ fuente: "clientes", estado: "ok", resultados: clients }, { fuente: "herramientas", estado: "ok", resultados: [] }] } }));
     await page.locator("[data-ok-search-open]").click();
     const panel = page.locator("[data-ok-search-panel]"), box = page.locator("[data-ok-search-input]"), options = panel.locator(".ok-search-option");
-    await box.fill("an");
-    await page.waitForFunction(() => document.querySelectorAll(".ok-search-option").length > 5);
+    await box.fill("inventado");
+    await options.filter({ hasText: "Cliente inventado 9" }).waitFor({ state: "attached" });
     for (const top of [0, DRAGGED]) {
       await keyboard(page, SEEN, top);
       await options.last().evaluate((node) => node.closest("[data-ok-search-panel]").scrollTo(0, 99_999));
