@@ -67,20 +67,20 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
  * Creates to-dos, each one once: `request_id` says that two sends are the same one (oiksys-work.v1). It changes with what
  * is sent, and it is kept until the answer is a yes, so trying again after a lost answer never leaves two.
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [kept]  survives a refresh
- * @returns {(item: object) => Promise<{ ok: true, item: object } | { ok: false, problem: { kind: string } } | null>}  null: one is already on its way
+ * @returns {(item: object) => Promise<{ ok: true, item: object } | { ok: false, problem: { kind: string } } | null>}  null: this very one is already on its way
  */
 export function todoMaker(send, kept = { get: () => null, set() {} }, { uuid = () => crypto.randomUUID() } = {}) {
   // One for each to-do that nobody knows whether it was saved: another one in between does not make this one forgotten.
   const KEY = "todo-requests", pending = JSON.parse(kept.get(KEY) ?? "{}"), keep = () => kept.set(KEY, Object.keys(pending).length ? JSON.stringify(pending) : null);
-  let busy = false;
+  let busy = null;
   return async (item) => {
-    if (busy) return null;
     const content = JSON.stringify(item);
+    if (busy) return busy === content ? null : { ok: false, problem: { kind: "busy" } };
     pending[content] ??= uuid();
     keep();
-    busy = true;
+    busy = content;
     const answer = await send("/api/work/v1/todos", { ...item, request_id: pending[content] }).catch(() => null);
-    busy = false;
+    busy = null;
     if (![200, 201].includes(answer?.status)) return { ok: false, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } };
     delete pending[content];
     keep();

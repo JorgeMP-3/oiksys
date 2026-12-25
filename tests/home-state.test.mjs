@@ -8,11 +8,11 @@ import { perform } from "../public/_frame/v1/work-actions.js";
 
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
 const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
-async function setup({ answers = [], sources = {}, search = "", ...more } = {}) {
+async function setup({ answers = [], sources = {}, search = "", send, ...more } = {}) {
   let query = search;
   const sent = [], kept = new Map();
   const home = createHome({ me: ME.id, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: () => new Date("2026-12-25T11:00:00Z"),
-    send: async (url, body) => { sent.push([url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; },
+    send: send ?? (async (url, body) => { sent.push([url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) } });
   await home.start();
   return { home, sent, kept, rows: () => home.lists().mine.flatMap((group) => group.rows.map((row) => row.id)), query: () => query };
@@ -117,6 +117,42 @@ test("«Comprobar» says whether it was saved", async () => {
   list = list.slice(0, 1);
   await home.check("todos:d2");
   assert.deepEqual([home.state().done.action, sent.length], ["left", 3], "somebody else may have taken it; and nothing is sent again");
+});
+
+test("what was written is not lost when the permission or the piece goes, and it is asked again whether they may see it", async () => {
+  const piece = { id: "e1", key: "pieces:e1", source: "pieces", kind: "decision", title: "Cartel", people: [], waits: true, approval: { execution_id: "e1" }, actions: ["review", "approve", "changes", "later"] };
+  const refused = async (after) => {
+    let reads = 0;
+    const { home } = await setup({ search: "?abre=pieces:e1", sources: { pieces: async () => (reads++ ? after : [piece]) }, answers: [{ status: 403, body: {} }] });
+    home.draft("pieces:e1", "Falta el logotipo");
+    await home.act("changes", "pieces:e1", { text: "Falta el logotipo" });
+    return [reads, home.state().open, home.find("pieces:e1")?.actions, home.draftOf("pieces:e1"), home.state().gone];
+  };
+  assert.deepEqual(await refused([piece]), [2, "pieces:e1", ["later"], "Falta el logotipo", null]);
+  assert.deepEqual(await refused([]), [2, null, undefined, "Falta el logotipo", { who: "", text: "Falta el logotipo" }]);
+});
+
+test("what is written while the one before is being saved stays, with its form; and whoever closed the form is told that it was not saved", async () => {
+  const one = { title: "Una medida", client_id: null, due: null, assignee_id: ME.id }, waits = [];
+  const { home, query } = await setup({ search: "?nuevo=1", send: () => new Promise((resolve) => waits.push(resolve)) });
+  const saved = { status: 201, body: { item: { id: "d9", title: "Una medida", due: null, revision: 1, can: ["done"] } } };
+  home.draft("new", "Una medida");
+  const first = home.create(one, "new");
+  home.draft("new", "Otra medida");
+  assert.equal((await home.create({ ...one, title: "Otra medida" }, "new")).kind, "busy");
+  waits.shift()(saved);
+  assert.equal(await first, null);
+  assert.deepEqual([home.draftOf("new"), home.state().form, home.state().done.title], ["Otra medida", true, "Una medida"]);
+  const second = home.create({ ...one, title: "Otra medida" }, "new");
+  home.go({ open: null });
+  waits.shift()({ status: 503, body: {} });
+  assert.equal((await second).kind, "down");
+  assert.deepEqual([home.state().done.action, home.draftOf("new")], ["unsaved", "Otra medida"]);
+  home.go({ form: true });
+  const third = home.create({ ...one, title: "Otra medida" }, "new");
+  waits.shift()(saved);
+  await third;
+  assert.deepEqual([home.draftOf("new"), home.state().form, query()], ["", false, ""]);
 });
 
 test("a source that fails is named, and one that this person does not have is not", async () => {

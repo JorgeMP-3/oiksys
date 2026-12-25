@@ -9,7 +9,7 @@ import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, enter, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, NEW = "new-todo";
 const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
@@ -26,8 +26,14 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ??
     data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id)?.label;
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
-  const ui = { people: null, clients: [], older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, together: false, rows: 0 };
+  const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
+
+  // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again.
+  const readLists = () => Promise.all([
+    ui.people || !data.sources?.some((id) => ["tasks", "todos"].includes(id)) ? null : read("/api/work/v1/people").then((body) => set({ people: (body.people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })) }), () => {}),
+    ui.clients ? null : read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), () => {}),
+  ]).then(() => set({ tried: true }));
 
   // ── The list ──────────────────────────────────────────────────────────────
   const laterItems = (row) => [...laterDays().map(({ id, until }) => ({ id, label: t.when[id], hint: datedDay(until), needs: needsOf("later", row), run: () => home.act("later", row.key, { until }) })),
@@ -72,7 +78,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
     // What this person can put right about their own account: one line above the list, with where it is done.
-    const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${t.gone(state.gone.who)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
+    const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
     const own = mine ? notes.map(({ id, href, what }) => { const [said, way] = what ? t.notes[id](what) : t.notes[id]; return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`; }) : nothing;
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
@@ -80,10 +86,11 @@ export function mountHome(place, { home, data, read, notes = [] }) {
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : down.length ? html`<p class="ok-problem is-list" role="alert"><span>${t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" @click=${() => down.forEach((id) => home.load(id))}>${T.retry}</button></p>` : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }) => group(id, t.groups[id], items.length, rows(items), id === "late")) : none ? nothing : rows(flat(lists, view))}
       ${!none ? nothing : waiting ? loading() : down.length ? nothing : empty(t.empty[view])}
-      ${/* Where nothing sends rows yet, the page has their clients and not only a sentence. */ mine && !sources.length && ui.clients.length
+      ${/* Where nothing sends rows yet, the page has their clients and not only a sentence. */ mine && !sources.length && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (source.next ? html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older}</button>` : nothing)) : nothing}
+      ${view === "arrived" ? sources.map(([, { all }]) => (all ? html`<a class="ok-older" href=${all} target="_blank" rel="noopener">${t.allInPlane}</a>` : nothing)) : nothing}
     </section>`;
   }
 
@@ -93,19 +100,20 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>`);
 
   function changes(row) {
-    const text = home.draftOf(row.key), submit = (event) => { event.preventDefault(); if (text.trim()) home.act("changes", row.key, { text: text.trim() }); else event.currentTarget.querySelector("textarea").focus(); };
+    // Whoever may not ask for changes any more can still copy what they had written.
+    const text = home.draftOf(row.key), may = row.actions.includes("changes"), submit = (event) => { event.preventDefault(); if (text.trim()) home.act("changes", row.key, { text: text.trim() }); else event.currentTarget.querySelector("textarea").focus(); };
     return html`<form class="ok-fill" @submit=${submit}>
-      <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" .value=${text} @input=${(event) => home.draft(row.key, event.target.value)}></textarea></label>
-      <p class="ok-fill-note">${t.draftHint}</p>
-      <div class="ok-fill-end">${button({ label: T.cancel, click: () => { home.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row) })}</div>
+      <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" ?readonly=${!may || home.state().busy.has(row.key)} .value=${text} @input=${(event) => home.draft(row.key, event.target.value)}></textarea></label>
+      <p class="ok-fill-note">${may ? t.draftHint : t.draftKept}</p>
+      <div class="ok-fill-end">${button({ label: may ? T.cancel : t.discard, click: () => { home.draft(row.key, ""); set({ writing: false }); } })}${may ? button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row) }) : nothing}</div>
     </form>`;
   }
   // Who may be given something of this client: whoever sees it. The server says it person by person, and checks it again.
   const able = (client) => (ui.people ?? []).filter((person) => !client || person.client_ids?.includes(client));
   // The button is with the others of the panel; what it still needs, here, and it says so when it is pressed without it.
-  const classifyAs = (row) => { if (ui.client) return home.act("classify", row.key, { client: ui.client, name: ui.clients.find((one) => one.id === ui.client)?.name }); set({ problem: t.pickClient }); place.querySelector(".ok-pick input")?.focus(); };
+  const classifyAs = (row) => { if (ui.client) return home.act("classify", row.key, { client: ui.client, name: ui.clients?.find((one) => one.id === ui.client)?.name }); if (ui.clients) set({ problem: t.pickClient }); place.querySelector(".ok-pick input")?.focus(); };
   const classify = () => html`<div class="ok-fill">
-      <fieldset aria-describedby=${ui.problem ? "ok-pick-problem" : nothing}><legend>${t.classify}</legend>${ui.problem ? problemLine(ui.problem, nothing, "ok-pick-problem") : nothing}${ui.clients.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id, problem: "" })}><span>${one.name}</span></label>`)}</fieldset>
+      <fieldset aria-describedby=${ui.problem ? "ok-pick-problem" : nothing}><legend>${t.classify}</legend>${ui.problem ? problemLine(ui.problem, nothing, "ok-pick-problem") : nothing}${!ui.clients && ui.tried ? problemLine(t.noClients, html`<button type="button" @click=${readLists}>${T.retry}</button>`) : nothing}${ui.clients?.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id, problem: "" })}><span>${one.name}</span></label>`)}</fieldset>
       <p class="ok-fill-note">${t.pickUnknown}</p>
     </div>`;
 
@@ -131,7 +139,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
       </div>
       ${problem ? problemOfRow(row, problem) : nothing}
       ${row.blocked ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
-      ${ui.writing && has("changes") ? changes(row) : nothing}
+      ${ui.writing && (has("changes") || home.draftOf(row.key)) ? changes(row) : nothing}
       ${preview(row)}
       ${piece && row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([
@@ -153,26 +161,40 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     // Until it is known who there is, this person. Whoever was chosen stays chosen: if they cannot see the client, it says so
     // and it is not saved, because nobody would find out that it has reached no one.
     const who = ui.people ? able(form.client_id) : [me], chosen = form.assignee_id && (ui.people ?? [me]).find((person) => person.id === form.assignee_id), unable = Boolean(chosen) && !who.includes(chosen);
-    const people = unable ? [...who, chosen] : who, wrong = unable ? w.unable(chosen.name) : ui.problem;
-    const choose = (name, nobody, all, bad = false) => html`<span class="ok-select"><select @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-new-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
+    const people = unable ? [...who, chosen] : who;
+    // What was chosen and is in no list keeps its place: that list could not be read, or it is not there any more. Nothing
+    // is sent without it, because the to-do would be saved for nobody.
+    const away = { who: Boolean(form.assignee_id) && !chosen, client: Boolean(form.client_id) && !ui.clients?.some((one) => one.id === form.client_id) }, lost = away.who ? "who" : away.client ? "client" : "";
+    const choose = (name, nobody, all, bad = false, gone = "") => html`<span class="ok-select"><select @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-new-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${gone ? html`<option value=${form[name]} .selected=${true}>${gone}</option>` : nothing}${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
     const save = async (event) => {
       event.preventDefault();
       if (!form.title.trim()) { set({ problem: w.missing }); return place.querySelector(".ok-fill input").focus(); }
       if (unable) return place.querySelector(".ok-fill select[aria-invalid]").focus();
       if (ui.saving) return;
-      set({ saving: true });
-      const problem = await home.create({ title: form.title.trim(), client_id: form.client_id || null, due: form.due || null, assignee_id: chosen ? form.assignee_id : null });
-      if (problem) return set({ saving: false, problem: problemText(problem) });
-      home.draft(NEW, "");
+      if (lost) {
+        const known = () => (lost === "who" ? ui.people : ui.clients);
+        if (known()) return place.querySelector(".ok-new select[aria-invalid]").focus();
+        set({ saving: true, problem: "" });
+        await readLists();
+        set({ saving: false, problem: known() ? "" : w.unread[lost] });
+        // With the list here, the same press goes on.
+        if (known()) place.querySelector(".ok-new")?.requestSubmit();
+        return;
+      }
+      set({ saving: true, problem: "" });
+      const problem = await home.create({ title: form.title.trim(), client_id: form.client_id || null, due: form.due || null, assignee_id: form.assignee_id || null }, NEW);
+      set({ saving: false, problem: problem && home.state().form ? problemText(problem) : "" });
     };
+    const missing = { who: away.who && ui.people !== null, client: away.client && ui.clients !== null };
+    const wrong = unable ? w.unable(chosen.name) : missing.who ? w.away.who : missing.client ? w.away.client : ui.problem;
     return html`<article class="ok-panel" aria-labelledby="ok-new-title" @keydown=${(event) => { if (event.key === "Escape") close(); }}>
       <header class="ok-panel-top"><h2 class="ok-panel-title" id="ok-new-title">${w.new}</h2>${closeButton(close)}</header>
-      <form class="ok-fill" novalidate @submit=${save}>
+      <form class="ok-fill ok-new" novalidate @submit=${save}>
         <label><span>${w.title}</span><input type="text" maxlength="200" enterkeyhint="done" .value=${form.title} @input=${change("title")} aria-invalid=${ui.problem === w.missing ? "true" : nothing} aria-describedby=${ui.problem ? "ok-new-problem" : nothing}></label>
-        <label><span>${w.client}</span>${choose("client_id", w.none, ui.clients)}</label>
+        <label><span>${w.client}</span>${choose("client_id", w.none, ui.clients ?? [], missing.client, away.client && w.chosen.client)}</label>
         <div class="ok-fill-pair">
           <label><span>${w.due}</span><input type="date" .value=${form.due} @change=${change("due")}></label>
-          <label><span>${w.who}</span>${choose("assignee_id", t.nobody, people, unable)}</label>
+          <label><span>${w.who}</span>${choose("assignee_id", t.nobody, people, unable || missing.who, away.who && w.chosen.who)}</label>
         </div>
         ${wrong ? problemLine(wrong, nothing, "ok-new-problem") : nothing}
         <div class="ok-fill-end">${button({ label: T.cancel, click: () => { home.draft(NEW, ""); close(); } })}${button({ label: w.save, type: "submit", variant: "primary", needs: "todos", disabled: ui.saving })}</div>
@@ -203,8 +225,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     // Who there is to assign to and which clients there are, once the rows are in sight: only the buttons need them.
     if (!state.together || seen.together) return;
     seen.together = true;
-    if (data.sources?.some((id) => ["tasks", "todos"].includes(id))) read("/api/work/v1/people").then((body) => set({ people: (body.people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })) }), () => {});
-    read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), () => {});
+    readLists();
   }
   home.subscribe(draw);
   enter(place);

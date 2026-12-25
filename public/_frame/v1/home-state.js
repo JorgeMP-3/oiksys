@@ -31,6 +31,9 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
   };
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
   const rows = () => Object.values(state.sources).flatMap((source) => source.rows);
+  const draftOf = (key) => state.drafts[key] ?? drafts.get(key) ?? "";
+  // What leaves by itself says so, with what was half written in it: it can still be copied.
+  const goneWith = (key, who = "") => ({ who, ...(draftOf(key) ? { text: draftOf(key) } : {}) });
   const find = (key) => rows().find((row) => row.key === key) ?? null;
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.
   const sourceOf = (key) => { const id = key.slice(0, key.indexOf(":")); return state.sources[id] ? id : Object.keys(state.sources).find((one) => state.sources[one].rows.some((row) => row.key === key)); };
@@ -47,17 +50,18 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
     // 403 and 404: this person or this company does not have that source, and nothing is said about it. A 401 that
     // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
-    const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null }), (error) => (more ? { ...state.sources[id], failed: true } : [403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: state.sources[id].rows }));
+    const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null, all: found.all ?? null }), (error) => (more ? { ...state.sources[id], failed: true } : [403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: state.sources[id].rows }));
     set({ sources: { ...state.sources, [id]: answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
     stillThere();
   }
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */
-  function stillThere(who = "") {
+  function stillThere() {
     const kinds = Object.values(state.sources).map((source) => source.kind);
     if (!state.open || find(state.open) || kinds.includes("loading")) return;
+    const gone = goneWith(state.open);
     go({ open: null }, { replace: true });
     // What could not be read may still be waiting, and the list already says that something is missing.
-    if (!kinds.includes("down")) set({ gone: { who } });
+    if (!kinds.includes("down")) set({ gone });
   }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
@@ -89,10 +93,15 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
       if (problem.item) put(key, itemOf(problem.item));
       else if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
-        if (!find(key)) set({ problems: with_(state.problems, key, null), gone: { who: problem.who ?? "" } });
+        if (!find(key)) set({ problems: with_(state.problems, key, null), gone: goneWith(key, problem.who) });
       }
-      // What the server refuses is not offered again.
-      if (problem.kind === "denied") put(key, { actions: row.actions.filter((one) => one !== action && !(DECIDES.has(action) && DECIDES.has(one))) });
+      // What the server refuses is not offered again, and whether they may still see the row is asked again.
+      if (problem.kind === "denied") {
+        const refuse = () => find(key) && put(key, { actions: row.actions.filter((one) => one !== action && !(DECIDES.has(action) && DECIDES.has(one))) });
+        refuse();
+        await load(sourceOf(key));
+        refuse();
+      }
       return false;
     }
     // What is given to another person is no longer in this list.
@@ -140,13 +149,23 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     const said = saved ? "checked" : now_ ? null : "left";
     set({ problems: with_(state.problems, key, said ? null : { kind: "notSaved", action, input }), ...(said ? { gone: null, done: { action: said, title: row.title, needs: null, undo: null } } : {}) });
   }
-  /** «Nuevo pendiente»: saved once, however many times it is pressed. @returns the problem, or null */
-  async function create(item) {
-    const made = await make(item);
-    if (!made) return null;
-    if (!made.ok) return made.problem;
+  /**
+   * «Nuevo pendiente»: saved once, however many times it is pressed. `key` is the draft it comes from: it goes with what
+   * was saved, and what has been written in it meanwhile is another one, that stays with its form.
+   * @returns the problem, or null
+   */
+  async function create(item, key = "") {
+    const written = draftOf(key), made = await make(item);
+    if (!made) return { kind: "busy" };
+    if (!made.ok) {
+      // Whoever has closed the form is told too, and what they wrote is still in it.
+      if (key && !state.form) set({ done: { action: "unsaved", title: item.title, to: "", needs: null, undo: null, problem: made.problem } });
+      return made.problem;
+    }
+    const another = draftOf(key) !== written;
+    if (key && !another) draft(key, "");
     const [row] = todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }), to = item.assignee_id && item.assignee_id !== me ? made.item.assignee?.name : "";
-    go({ view: "mine" }, { replace: true });
+    if (state.form && !another) go({ view: "mine" }, { replace: true });
     set({ done: { action: to ? "givenNew" : "saved", title: made.item.title, to, needs: "todos", undo: null }, ...(row && !to ? { focus: { key: row.key, at: Date.now() } } : {}) });
     if (row && !to) { const own = state.sources.todos; set({ sources: { ...state.sources, todos: { ...own, rows: [...own.rows.filter((one) => one.key !== row.key), row] } } }); }
     return null;
@@ -157,9 +176,8 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
   }
 
   return {
-    start, load, go, act, undo, check, create, draft, find,
+    start, load, go, act, undo, check, create, draft, draftOf, find,
     state: () => state, lists: () => lists,
-    draftOf: (key) => state.drafts[key] ?? drafts.get(key) ?? "",
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...placeOf(address.search()), done: null, gone: null }); stillThere(); },

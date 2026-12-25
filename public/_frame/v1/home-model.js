@@ -121,11 +121,11 @@ export function clientRows(value) {
 /** The notifications of Plane, from GET /api/sections/notifications. The ones already read are kept apart (listsOf). */
 export function notificationRows(value, { link }) {
   if (value?.schema_version !== "nexo-notificaciones.v1" || !Array.isArray(value.items)) invalid("notifications");
-  return value.items.filter((item) => text(item?.work_item?.name)).map((item) => {
+  return Object.assign(value.items.filter((item) => text(item?.work_item?.name)).map((item) => {
     const who = text(item.actor?.display_name) || t.someone, client = clientOf(item.client ?? item.project), own = Boolean(text(item.id)), can = canOf(item);
     return row("notifications", text(item.id) || nameless(item.created_at, item.work_item.href, item.kind), "notice", { title: `${who} ${t.changes[item.kind] ?? t.changes.other} ${text(item.work_item.name)}${item.kind === "state" && text(item.value) ? t.toState(text(item.value)) : ""}`,
       client, context: client?.name ?? "", at: instant(item.created_at), body: text(item.text), unread: !item.read, href: link(item.work_item.href), out: true, actions: [...(own && !item.read && can.has("seen") ? ["seen"] : []), ...(own && !item.read ? ["later"] : []), "openPlane"] });
-  });
+  }), { all: link(value.href) });
 }
 
 /** The notices of the agents: the list /agent-notices.js has already checked. */

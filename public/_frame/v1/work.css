@@ -175,6 +175,9 @@
 .ok-own-note a { color: var(--ok-link); font-weight: 500; }
 .ok-own-note:has(.ok-note-close) { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
 .ok-work .ok-note-close { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; margin: -0.75rem -0.8125rem -0.75rem 0; padding: 0; border: 0; background: none; color: var(--ok-fg-3); cursor: pointer; }
+a.ok-older { display: flex; align-items: center; width: fit-content; text-decoration: none; }
+.ok-kept { display: block; margin-top: 0.5rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.ok-kept q { display: block; margin-top: 0.25rem; color: var(--ok-fg); white-space: pre-wrap; user-select: all; quotes: none; }
 .ok-older span { margin-left: 0.25rem; color: var(--ok-fg-3); font-weight: 400; }
 .ok-older { display: block; min-height: 2.75rem; margin: 0.5rem var(--ok-gutter); padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-none { display: grid; justify-items: start; gap: 0.25rem; padding: 3rem var(--ok-gutter); color: var(--ok-fg-3); }

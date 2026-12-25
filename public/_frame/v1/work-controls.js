@@ -113,6 +113,8 @@ export function facts(items) {
 }
 /** Something said beside what it is about, and why when it is pressed. */
 export const because = (needs, name, why) => html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${why}</p></details>`;
+/** What somebody had written for something that is no longer theirs: to be copied, with one press that chooses it all. */
+export const kept = (text) => (text ? html`<span class="ok-kept">${T.written}<q>${text}</q></span>` : nothing);
 export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");
