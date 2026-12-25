@@ -33,6 +33,13 @@ async function call(url, { method = "GET", body, csrf } = {}) {
 // the frame's) is already in the HTML, with moulds that keep its row. When the tabs do not fit the row scrolls (#487),
 // and the chosen one is brought into view with some room at the edge.
 function tabs() {
+  if (PLANE_HOME === null) {
+    // The local directory and the invitation list both live under Altas y bajas.
+    for (const selector of ["[data-people]", "[data-adoption]"]) {
+      const node = main.querySelector(selector);
+      if (node) { node.hidden = true; node.removeAttribute(selector.slice(1, -1)); }
+    }
+  }
   const found = TABS.map(tab => ({ ...tab, node: main.querySelector(tab.selector) })).filter(tab => tab.node);
   const list = main.querySelector("[data-adm-tabs]");
   const buttons = new Map();
@@ -125,7 +132,8 @@ async function accounts(section, me, notice = "", pending = false) {
   const mine = ++generation;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Altas y bajas"),
-    el("p", "adm-help", `El rol decide qué secciones ve cada persona. Una baja corta el acceso a ${MARCA} y pide también la baja en Plane cuando hay vínculo.`), status);
+    el("p", "adm-help", PLANE_HOME === null ? ES.localAccounts.help :
+      `El rol decide qué secciones ve cada persona. Una baja corta el acceso a ${MARCA} y pide también la baja en Plane cuando hay vínculo.`), status);
   if (pending) {
     // It is enabled when this reading ends, well or badly: two readings do not overlap from here.
     const check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true; check.dataset.check = "";
@@ -133,7 +141,7 @@ async function accounts(section, me, notice = "", pending = false) {
     status.after(check);
   }
   const ready = () => { const check = section.querySelector("[data-check]"); if (check) check.disabled = false; };
-  const [roles, ids, matrix, mfa, bajas, adopted] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL), call("/api/admin/mfa"), call(BAJAS_URL), call(ADOPTED_ENROLLMENTS_URL)]);
+  const [roles, ids, matrix, mfa, bajas, adopted] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL), call("/api/admin/mfa"), PLANE_HOME === null ? null : call(BAJAS_URL), call(ADOPTED_ENROLLMENTS_URL)]);
   if (mine !== generation) return;
   let users, options;
   try {
@@ -143,7 +151,7 @@ async function accounts(section, me, notice = "", pending = false) {
   let people = null;
   try { if (ids.status === 200) people = parseIdentities(ids.body); } catch {}
   let pendingBajas = null, adoptedPeople = null;
-  try { if (bajas.status === 200) pendingBajas = parseBajas(bajas.body); } catch {}
+  try { if (bajas?.status === 200) pendingBajas = parseBajas(bajas.body); } catch {}
   try { if (adopted.status === 200) adoptedPeople = parseAdoptedEnrollments(adopted.body); } catch {}
   if (!people && !notice) status.textContent = accountMessage(ids.status === 404 ? 404 : 503);
   section.dataset.state = "ready";
@@ -197,7 +205,7 @@ async function accounts(section, me, notice = "", pending = false) {
     if (row.action) {
       const label = row.action === "desactivar" ? "Dar de baja" : "Reactivar", button = el("button", "ok-btn is-sm", label);
       button.type = "button";
-      button.disabled = pending || !pendingBajas || (row.action === "desactivar" && Boolean(blocking));
+      button.disabled = pending || (PLANE_HOME !== null && !pendingBajas) || (row.action === "desactivar" && Boolean(blocking));
       button.addEventListener("click", async () => {
         if (!await ask(confirmText(row, row.action), label)) return;
         lock(); status.textContent = "Enviando…";
@@ -207,7 +215,7 @@ async function accounts(section, me, notice = "", pending = false) {
           if (cancelled.status !== 200 || !["cancelada", "hecha"].includes(cancelled.body?.baja?.estado))
             return reload({ settled: false, message: "La baja en Plane sigue sin confirmar; compruébala antes de reactivar." });
         }
-        if (row.action === "desactivar") {
+        if (row.action === "desactivar" && PLANE_HOME !== null) {
           const prepared = await call(BAJAS_URL, { method: "POST", body: { user_id: row.id }, csrf: me.csrf });
           let parsed;
           try { parsed = parseBajas({ schema_version: "oiksys-team.bajas.v1", bajas: [prepared.body?.baja] }).get(row.id)?.[0]; } catch {}
