@@ -11,7 +11,7 @@ import { pageOfFragment } from "./menu-model.js";
 // A link of the previous home named its section behind a fragment (/#plan…): it goes to the page of that section.
 const moved = pageOfFragment(location.hash, PAGES);
 if (moved) location.replace(moved);
-startFrame();
+startFrame({ own: () => home.found() });
 // The application installed on a phone opens here: its service worker keeps the styles, scripts and icons that carry a
 // fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
@@ -45,8 +45,13 @@ home.subscribe(show);
 show();
 top.offer("todos" in sources && may("todos"));
 addEventListener("popstate", home.moved);
+addEventListener("online", home.back);
 home.start();
 // Whether they can connect their account by themselves, only the session knows.
-const NOTES = { choose_role: async () => ({ id: "choose_role", href: PAGES.perfil }), connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
+const NOTES = { choose_role: async () => {
+  // Whoever has already said which one waits for it to be confirmed: they are not asked again.
+  const { profile } = await read("/api/profile").catch(() => ({})), role = profile?.proposed_role && (await import("../../profile-model.js")).ROLES[profile.proposed_role];
+  return role ? { id: "role_said", what: role } : { id: "choose_role", href: PAGES.perfil };
+}, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
 mountHome(document.querySelector("[data-ok-home]"), { home, data, read, notes: notes.filter(Boolean) });

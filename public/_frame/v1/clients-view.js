@@ -11,7 +11,7 @@ import { addressOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText } from "./work-actions.js";
 import { namedDay, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, because, button, closeButton, doneLine, empty, focusRow, icon, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
 
 const t = T.clients, a = T.actions;
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -110,7 +110,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     return html`<button class="ok-older" type="button" aria-expanded=${String(Boolean(known))} @click=${() => clients.archived(!known)}>${w.show}</button>
       ${!known ? nothing : known.kind === "loading" ? loading() : known.kind === "down" ? problemLine(w.down, html`<button type="button" @click=${() => clients.archived(true)}>${T.retry}</button>`)
         : !known.rows.length ? html`<p class="ok-list-note" role="status">${w.none}</p>`
-        : html`<ul class="ok-rows" aria-label=${w.name}>${repeat(known.rows, (one) => one.id, (one) => html`<li class="ok-client is-archived" ?data-busy=${busy.has(one.id)}><b>${one.name}</b>${button({ label: w.back, disabled: busy.has(one.id), click: () => clients.recover(one) })}</li>`)}</ul>`}`;
+        : html`<ul class="ok-rows" aria-label=${w.name}>${repeat(known.rows, (one) => one.id, (one) => html`<li class="ok-client is-archived" ?data-busy=${busy.has(one.id)}><b>${one.name}</b>${button({ label: w.back, about: one.name, disabled: busy.has(one.id), click: () => clients.recover(one) })}</li>`)}</ul>`}`;
   }
 
   // ── The open client ───────────────────────────────────────────────────────
@@ -137,7 +137,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       const why = state.problems.get(row.key), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
         <span><b>${row.title}</b><small>${who ? html`<span>${who.id === me ? t.todos.mine : who.name}</span>` : nothing}${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
-        ${row.actions.includes("done") ? button({ label: a.done, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}
+        ${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}
         ${why ? problemLine(problemText(why)) : nothing}
       </li>`;
     })}</ul>`}
@@ -225,6 +225,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     askWhatIsAsked(one);
   }
   clients.subscribe(draw);
+  enter(place);
   onNarrow(draw);
   draw();
 }

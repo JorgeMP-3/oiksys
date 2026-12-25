@@ -20,6 +20,8 @@ let over;
  */
 export const ended = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store" }).then(async (response) => {
   if (response.status !== 401 && !another(response.ok ? await response.json() : null)) return (over = null, false);
+  // The sign-in says why they are there (entry.js).
+  if (response.status === 401) try { sessionStorage.setItem("ok:ended", "1"); } catch { /* private mode */ }
   document.body.replaceChildren();
   location.reload();
   return true;
@@ -77,13 +79,13 @@ function person() {
 
 // «/» and Ctrl or ⌘+K open the search, never while the person writes somewhere else.
 const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
-function search() {
+function search(own) {
   const box = $("[data-ok-search]"), input = box && $("[data-ok-search-input]", box);
   if (!box || data.search === false) return box?.remove();
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended, sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended, own, sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -129,5 +131,6 @@ function health() {
   });
 }
 
-export function startFrame() { person(); search(); guard(); health(); }
+/** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
+export function startFrame({ own } = {}) { person(); search(own); guard(); health(); }
 export { PAGES, T };
