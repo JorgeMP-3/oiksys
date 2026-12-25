@@ -1,5 +1,6 @@
 // `pnpm start` as a person meets it, in a real browser: signed in as the owner, with their home page, the brand in its
-// corner, a menu that leads somewhere, and the example tool showing its clients inside the portal. pnpm test start builds the portal and the tool first.
+// corner, a menu that leads somewhere, and the example tool showing its clients inside the portal. pnpm test start
+// builds the portal and the tool first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { get } from "node:http";
