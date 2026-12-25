@@ -150,6 +150,11 @@ GET /internal/permisos/v1/personas/<user_id>
  "permisos": {"anuncios": {"leer": "*", "editar": ["cl_…"]}}}
 ```
 
+- Only what is granted is there: an action that is missing is a no, and no list is empty.
+- **A service with `["*"]` receives applications it does not know,** such as those of the installation, and ignores them. If
+  it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
+  does this for people and for agents.
+
 `member_type` is `client` for a guest and `null` for somebody unknown, removed or not classified, both with empty
 `permisos`.
 
@@ -178,7 +183,9 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
   `version` of the panel.
 - Somebody unknown, removed or a guest gets 200 with none.
 
-The three answers carry an `ETag`, and 304 with the same `If-None-Match`. **A service keeps an answer 15 seconds at most.**
+The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
+`If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector
+denies everything. **A service keeps an answer 15 seconds at most.**
 If the portal does not answer, or answers something it does not understand, it denies: it never uses an old one.
 
 | Answer | When |
@@ -202,6 +209,7 @@ the ones of the installation that admit agents.
   `active`, `paused` or `deleted`, and `name` has 256 bytes at most. Only the service `agente` with
   `agent_subjects: "write"`; another gets 403 `forbidden`. Deleting an agent removes its permissions, and its ID is never
   used again: 400.
-- `GET` of the same address gives `agent_id`, `state` and `permisos`. `state` is `null` if it does not exist.
+- `GET` of the same address gives `agent_id`, `state` and `permisos`, with the rules of those of a person.
+  `state` is `null` if it does not exist.
 - `comprobar` takes `agente=<agent_id>` instead of `persona`. Unknown, paused or deleted is a no. `fuente` is `agente` or
   `ninguna`.

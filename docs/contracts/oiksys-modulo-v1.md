@@ -140,14 +140,20 @@ and `dueno` as above, and:
 |---|---|---|
 | `nombre` | yes | The name of its folder. It is the ID of its permissions and the `aud` of its [identity](oiksys-identity-v1.md) |
 | `ruta` | yes | `/<path>/`, with the rule of `nombre`. Its page goes there and its API in `/api/<path>/` |
-| `capacidades`, `permisos`, `publicacion` | yes | As above. They only inform: they register nothing and give nothing |
-| `datos_propios` | yes | `null`, or `{"base", "que", "datos_personales", "retencion_dias"}`, about what its server keeps |
-| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses under `/api/<path>/`, the first the only one without a pass, and from 1 to 60 seconds |
-| `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, each with its name in Spanish: `{"leer": "Leer"}` |
+| `tipo` | yes | `"aplicacion"` |
+| `capacidades` | yes | Up to 50 `{"id", "version"}`, no `id` twice: `^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$` and `^[1-9]\d{0,3}$` |
+| `permisos` | yes | Up to 50 `app:acción`, sorted and without repeats. It is not compared with `capacidades` |
+| `publicacion` | yes | `{"nivel": "personal"\|"grupo"\|"general"}`; with `grupo`, also `"roles"`, from 1 to 50 without repeats, each `^[a-z][a-z0-9_-]{0,40}$` and not `client` |
+| `datos_propios` | yes | `null`, or what its server keeps: `{"base", "que", "datos_personales", "retencion_dias"}`, with 1 to 60 characters, 1 to 280, a boolean and a whole number from 1 |
+| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60 |
+| `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
 
-- `interfaz` also takes `inicio` and `cliente`, addresses under `/api/<path>/`, and `busqueda`, a list of its actions. They
-  are reserved: the portal reads none of them yet. `cliente` needs `por_cliente`.
+- `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
+- An address of the application is `/api/<path>/` and one or more segments of
+  `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most.
+- `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
+  They are reserved: the portal reads none of them yet. `cliente` needs `por_cliente`.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
 - If two applications want the same name or path, the first valid one of `roles.json` keeps it.

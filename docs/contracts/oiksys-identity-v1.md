@@ -67,14 +67,25 @@ already has. It never looks for a key where the JWT says.
 | `sub` | The OikSys ID of the person, a UUID that never changes |
 | `member_type` | `team` or `client`, a guest. The module checks it too |
 | `email`, `email_verified`, `language` | Always `null`, `false` and `"es"` |
-| `authorization_version` | A SHA-256 of what `/me` answers. It changes when that does, and means nothing else |
+| `authorization_version` | A SHA-256 that names what the portal knew of the person when it signed the pass. It gives no permission |
 | `iat`, `nbf`, `exp` | Seconds. `nbf` is `iat`, and `exp` is 15 seconds later at most. No margin is added |
 | `jti` | A UUID of this pass |
 | `canal`, `herramienta` | `canal: "herramienta"` with the UUID of the [tool that proposed the action](oiksys-caja-v1.md). `canal: "token_personal"`, without `herramienta`, in a read with a [personal key](oiksys-token-personal-v1.md). They give no permission |
-| `intento` | The UUID of a confirmed action. Only with `canal: "herramienta"` |
+| `intento` | The UUID of a [confirmed action](#the-pass-of-a-confirmed-action). Only with `canal: "herramienta"` |
 
 The module receives the public key as a JWK (`kty`, `n`, `e`, `kid`, `alg`, `use`) from whoever installs it. To change the
 key, both public ones are given to the modules for a time.
+
+### The pass of a confirmed action
+
+A pass with `intento` belongs to an action that the person confirmed in a [tool](oiksys-caja-v1.md#team-actions), not to
+their session. It lets the portal finish it, or find out how it ended.
+
+- `/me` goes on answering after the person signs out. It stops when the action has its final result, or when the person is
+  deactivated or changes between team and guest.
+- `/me` always has `clientes` with this pass, whatever `OIKSYS_BFF_CLIENTES_PANEL` says, and `clients` is empty.
+- Somebody who is a guest by then gets a pass only to ask how it ended (`consultar`). **The owner of the action refuses
+  `aplicar` when `member_type` is `client`.** The pass does not say which of the two it is for.
 
 ## `/me`
 
@@ -98,8 +109,12 @@ a server that is a peer of the module of `aud` gets an answer.
 | `capabilities.see_clients` | They administer, and the setting `personas.incluir_clientes` lets them see guests |
 | `valid_until` | The `exp` of the pass |
 
-- `clientes` is absent if `OIKSYS_BFF_CLIENTES_PANEL` is not `1`, except in an application of the installation and in a
-  full module, which always have it. Absent is «not known», not «none».
+- `clientes` is absent if `OIKSYS_BFF_CLIENTES_PANEL` is not `1`, except in an application of the installation, in a full
+  module and with `intento`, which always have it. Absent is «not known», not «none».
+- `user.id` and `authorization_version` have to be those of the pass. If they are not, the module uses nothing of the
+  answer.
+- **The same `authorization_version` does not mean the same rights.** What is withdrawn after the pass was signed leaves the
+  answer, and the version stays. A module does not keep an answer by its version: to know what is in force, it asks again.
 - `read` never becomes a permission to change something.
 - Within the 15 seconds, `capabilities` can go down and never up. In an application of the installation and in a full
   module, a client that is withdrawn disappears at once.
@@ -109,7 +124,7 @@ a server that is a peer of the module of `aud` gets an answer.
 | Answer | When |
 |---|---|
 | 400 `invalid_request` | It carries parameters |
-| 401 `authentication_required` | The pass is not valid, has expired, or its session or its person no longer is |
+| 401 `authentication_required` | The pass is not valid or has expired, its session or its person no longer is, or its action has finished |
 | 403 `forbidden` | The person can no longer go in |
 | 404 `not_found` | Whoever asks is not a peer of that module, or the person may no longer use the full module |
 | 405 `method_not_allowed` | Not a `GET` |

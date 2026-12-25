@@ -33,7 +33,7 @@ they are 404. Everything here needs `can_manage_roles` and a sign-in with the se
 | `expires_at` | When its link expires, if the accounts service says so |
 | `reason` | Of a `rejected` one: `rejected`, the service refused it, or `unavailable`, it did not answer |
 | `plane: {"state": "pending"}` | Whoever invited also asked for a place in Plane. **The portal does not give it:** it is given in Plane |
-| `enrollment_factor_optional_by_role: true` | When it was sent, their role let them leave the second factor for later |
+| `enrollment_factor_optional_by_role: true` | When it was created, or passed to the accounts service, the portal did not ask for the second factor from the start. It does not say that a mail went out, nor what the accounts service asks for: it may ask everybody |
 
 Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 
@@ -65,13 +65,15 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 ## Accounts that existed before and nobody has used
 
 `OIKSYS_BFF_ALTAS_RESEND=1` lets an administrator send the link again to an account that was brought from Plane and whose
-person has never signed in. Without it, 404. The conditions are those of the invitations.
+person has never signed in. Without it, 404. The conditions are those of the invitations. **It needs more of the gateway
+than the invitations do:** do not turn it on before reading [what](#for-the-accounts-that-existed-before).
 
 - `GET /api/admin/adopted-enrollments` gives `{"schema_version": "oiksys.adopted-enrollments.v1", "people":
   [{"user_id", "state", "request_id"}]}`. `state` is `ready`, `pending`, `sent` or `rejected`, of the last request;
   `request_id` is `null` only in `ready`.
 - `POST /api/admin/adopted-enrollments/<user_id>/resend` with exactly `{"request_id": "<uuid>"}` gives 202 `{"ok": true}`.
-  The mail goes out within half a minute. **The same UUID never sends twice:** a page keeps it before asking, and repeats
+  It is only saved: the portal looks every 30 seconds for what is waiting and passes it to the gateway, up to five times.
+  When the mail arrives is not promised. **The same UUID is the same request:** a page keeps it before asking, and repeats
   it if the answer is lost. Another resend needs another UUID, and the earlier link stops working.
 - 400 `invalid_request`. 409 `not_eligible`, if the person is not active, or no longer linked, or has signed in;
   `resend_in_progress`, if another is waiting; `request_conflict`, if that UUID is of another person.
@@ -124,11 +126,24 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 | Order | Body | A good answer |
 |---|---|---|
 | `invitar` | `{"solicitud", "correo", "nombre", "admin"}`. `admin: true` if the person needs the second factor from the start | `{"subject": "<uuid>", "expires_at"?}` |
-| `reenviar` | `{"subject", "solicitud"}` | `{"ok": true, "expires_at"?}`. For an account that existed before, exactly `{"ok": true}` |
+| `reenviar` | `{"subject", "solicitud"}` | `{"ok": true, "expires_at"?}` |
 | `anular` | `{"solicitud"}`, that of the invitation | `{"ok": true}` |
-| `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor | `{"ok": true}` |
+| `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
-- **The same `solicitud` is the same operation:** the gateway repeats its answer and does not send again.
+- **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
+  again. Both count: `anular` carries the `solicitud` of `invitar`, and is another operation.
+- Two mails are still possible: if the mail server took the first and the gateway failed before noting it.
 - It has 15 seconds, and must not redirect. 401, 403, 404, 429, 5xx or an answer that is not understood is «try later».
   Any other error is a refusal, and is not repeated.
+
+### For the accounts that existed before
+
+`OIKSYS_BFF_ALTAS_RESEND=1` sends `reenviar` also for accounts that no invitation created. A gateway made only for
+invitations is not enough. This one also:
+
+- knows an account brought from Plane by its `subject`, though it has no invitation;
+- answers exactly `{"ok": true}`. With anything else, `expires_at` included, the portal takes it as not sent: it asks again,
+  and after five times leaves it `rejected`, though the mail went out;
+- **refuses by itself, with 409,** an account that is not active, was not brought from Plane, has signed in or has a
+  confirmed second factor. The portal cannot see that factor.
