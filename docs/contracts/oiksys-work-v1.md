@@ -240,7 +240,9 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
 
 The clinic supplies the same demo adapter with its own staff, to-dos and messages in `deploy/clinic/day.mjs`.
-Only management and reception see messages. All four roles get to-dos and the installed application's
+Only management and reception see messages. Their `reception` block reads
+`GET /api/reception/v1/summary?client=<cl_…>` for a visible directory entry, including already classified
+messages. The unfiltered summary drops a message once classified. All four roles get to-dos and the installed application's
 contributions within their individual scopes. The directory grants, clinical notes and visit grants are independent.
 
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
