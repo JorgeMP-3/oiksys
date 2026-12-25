@@ -1,0 +1,1812 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OikSys catalogue of capabilities",
+    "version": "1",
+    "x-oiksys-catalogo": "oiksys-capacidades.v1"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/anuncios/v1/clients/{client_id}/totals": {
+      "get": {
+        "operationId": "anuncios.totales",
+        "summary": "The client's spend, leads and cost per lead in a period, against the previous period of the same length.",
+        "x-oiksys-capacidad": {
+          "id": "anuncios.totales",
+          "version": "1",
+          "dueno": "anuncios",
+          "contrato": "oiksys-ads.totals.v1",
+          "permisos": [
+            "anuncios:leer"
+          ],
+          "por_cliente": true,
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "documento": "https://docs.example.test/contracts/oiksys-ads-v1.md",
+          "tipo": "lectura",
+          "entidades": [
+            "cliente"
+          ],
+          "acceso": "persona",
+          "visibilidad": "equipo",
+          "consumidores": [
+            "web",
+            "mcp:get_analysis_totals"
+          ]
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_ClienteId"
+          },
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_Periodo"
+          },
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_Desde"
+          },
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_Hasta"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One group for each currency and metric definition: two groups are never added up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Totales"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_FiltroInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_SinIdentidad"
+          },
+          "403": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_Denegado"
+          },
+          "404": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoEncontrado"
+          },
+          "503": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoDisponible"
+          }
+        },
+        "description": "Team read: the owner checks anuncios:leer for each client. Same answer as its service route."
+      }
+    },
+    "/api/anuncios/v1/clients/{client_id}/crm": {
+      "get": {
+        "operationId": "crm.resultados",
+        "summary": "Leads, appointments and sales in the client's CRM, against the spend of the same period.",
+        "x-oiksys-capacidad": {
+          "id": "crm.resultados",
+          "version": "1",
+          "dueno": "anuncios",
+          "contrato": "oiksys-ads.crm.v1",
+          "permisos": [
+            "anuncios:leer"
+          ],
+          "por_cliente": true,
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "documento": "https://docs.example.test/contracts/oiksys-ads-v1.md",
+          "tipo": "lectura",
+          "entidades": [
+            "cliente"
+          ],
+          "acceso": "persona",
+          "visibilidad": "equipo",
+          "consumidores": [
+            "web"
+          ]
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_ClienteId"
+          },
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_Periodo"
+          },
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_Desde"
+          },
+          {
+            "$ref": "#/components/parameters/anuncios_anuncios_v1_json_Hasta"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each source goes on its own: they can repeat leads and are not added up. Empty sources with status ok means the CRM has no data, never zero.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/anuncios_anuncios_v1_json_ResultadosCrm"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_FiltroInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_SinIdentidad"
+          },
+          "403": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_Denegado"
+          },
+          "404": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoEncontrado"
+          },
+          "503": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoDisponible"
+          }
+        },
+        "description": "Team read: the owner checks anuncios:leer for each client. Same answer as its service route."
+      }
+    },
+    "/api/anuncios/v1/clients/{client_id}/encargos": {
+      "get": {
+        "operationId": "plane.encargos",
+        "summary": "The work items of the client's current Plane project.",
+        "x-oiksys-capacidad": {
+          "id": "plane.encargos",
+          "version": "1",
+          "dueno": "anuncios",
+          "contrato": "oiksys-ads.encargos.v1",
+          "permisos": [
+            "anuncios:leer",
+            "plane:leer"
+          ],
+          "por_cliente": true,
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "documento": "https://docs.example.test/contracts/oiksys-ads-v1.md",
+          "tipo": "lectura",
+          "entidades": [
+            "cliente"
+          ],
+          "acceso": "persona",
+          "visibilidad": "equipo",
+          "consumidores": [
+            "web"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+            },
+            "description": "Only the client's OikSys id (oiksys_id), not the UUID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Only the name and number of each item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Encargos"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_SinIdentidad"
+          },
+          "403": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_Denegado"
+          },
+          "404": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoEncontrado"
+          },
+          "503": {
+            "$ref": "#/components/responses/anuncios_anuncios_v1_json_NoDisponible"
+          }
+        }
+      }
+    },
+    "/api/anuncios/v1/clients/{client_id}/ads/{ad_id}/comments/accion": {
+      "post": {
+        "operationId": "anuncios.comentar",
+        "summary": "Comment on an ad",
+        "description": "Brokered preview, apply and recovery under oiksys-acciones-equipo.v1.",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:cl_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          },
+          {
+            "name": "ad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-oiksys-capacidad": {
+          "id": "anuncios.comentar",
+          "version": "1",
+          "dueno": "anuncios",
+          "contrato": "oiksys.recibo-accion.v1",
+          "documento": "https://docs.example.test/contracts/oiksys-ads-v1.md",
+          "tipo": "accion",
+          "entidades": [
+            "cliente",
+            "anuncio"
+          ],
+          "permisos": [
+            "anuncios:leer",
+            "anuncios:editar"
+          ],
+          "por_cliente": true,
+          "acceso": "persona",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "consumidores": [],
+          "accion": {
+            "vista_previa": true,
+            "confirmacion": "confirm_token",
+            "idempotencia": "Idempotency-Key",
+            "deshacer": "DELETE /api/anuncios/v1/clients/{client_id}/ads/{ad_id}/comments/{comment_id} by its author",
+            "auditoria": "comment revision with actor and team_comment_actions with tool",
+            "efecto_externo": null
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview or durable receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Preview or action receipt, according to modo.",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string"
+                    },
+                    "resumen": {
+                      "type": "string"
+                    },
+                    "recibo": {
+                      "type": "string"
+                    },
+                    "deshacer": {
+                      "type": "boolean"
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "expira": {
+                      "type": "string"
+                    },
+                    "detalles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "etiqueta": {
+                            "type": "string"
+                          },
+                          "valor": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale preview or idempotency conflict."
+          },
+          "410": {
+            "description": "Expired preview."
+          }
+        }
+      }
+    },
+    "/api/anuncios/v1/clients/{client_id}/encargos/{work_item_id}": {
+      "get": {
+        "operationId": "plane.encargo",
+        "summary": "One Plane work item.",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "work_item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-oiksys-capacidad": {
+          "id": "plane.encargo",
+          "version": "1",
+          "dueno": "anuncios",
+          "contrato": "oiksys-ads.encargo.v1",
+          "documento": "https://docs.example.test/contracts/oiksys-ads-v1.md",
+          "tipo": "lectura",
+          "entidades": [
+            "cliente"
+          ],
+          "permisos": [
+            "anuncios:leer",
+            "plane:leer"
+          ],
+          "por_cliente": true,
+          "acceso": "persona",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "consumidores": [
+            "web"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data."
+          },
+          "401": {
+            "description": "Sin identidad."
+          },
+          "403": {
+            "description": "Sin permiso."
+          },
+          "404": {
+            "description": "No encontrado."
+          },
+          "503": {
+            "description": "Dependencia no disponible."
+          }
+        }
+      }
+    },
+    "/api/bff/v1/clientes": {
+      "get": {
+        "operationId": "bff.clientes",
+        "summary": "The clients the person can see",
+        "x-oiksys-capacidad": {
+          "id": "bff.clientes",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys.bff-clientes.v1",
+          "documento": "https://docs.example.test/contracts/oiksys-bff-clientes-v1.md",
+          "tipo": "lectura",
+          "permisos": [
+            "anuncios:leer"
+          ],
+          "por_cliente": true,
+          "acceso": "persona",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "consumidores": [
+            "shell"
+          ]
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A session is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Permisos o registro no disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The active clients the person can see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-clientes.v1"
+                    },
+                    "clients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "clients"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bff_bff_v1_json_sesion": []
+          }
+        ]
+      }
+    },
+    "/api/bff/v1/my-tools": {
+      "get": {
+        "operationId": "bff.my-tools",
+        "summary": "Published tools the caller can use now",
+        "x-oiksys-capacidad": {
+          "id": "bff.my-tools",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys.bff-my-tools.v1",
+          "documento": "https://docs.example.test/contracts/oiksys-bff-my-tools-v1.md",
+          "tipo": "lectura",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "propio",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "consumidores": [
+            "shell"
+          ]
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A session is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invitada: solo equipo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Herramientas apagadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Herramientas o permisos no disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The caller's usable tools",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-tools.v1"
+                    },
+                    "tools": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string",
+                            "pattern": "^/m/[a-z0-9-]+/$"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "description",
+                          "path"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "tools"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bff_bff_v1_json_sesion": []
+          }
+        ]
+      }
+    },
+    "/api/bff/v1/my-permissions": {
+      "get": {
+        "operationId": "bff.my-permissions",
+        "summary": "The caller's own grants per app and action, with client scope",
+        "x-oiksys-capacidad": {
+          "id": "bff.my-permissions",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys.bff-my-permissions.v1",
+          "documento": "https://docs.example.test/contracts/oiksys-bff-my-permissions-v1.md",
+          "tipo": "lectura",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "propio",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "consumidores": [
+            "shell"
+          ]
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A session is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invitada: solo equipo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identidad, permisos o registro no disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The caller's effective grants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-permissions.v1"
+                    },
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "enum": [
+                              "plane",
+                              "anuncios",
+                              "crm",
+                              "tableros",
+                              "mcp",
+                              "reception"
+                            ]
+                          },
+                          "per_client": {
+                            "type": "boolean"
+                          },
+                          "actions": {
+                            "type": "object",
+                            "properties": {
+                              "leer": {
+                                "type": "object",
+                                "properties": {
+                                  "all": {
+                                    "type": "boolean"
+                                  },
+                                  "clients": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "all",
+                                  "clients"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "editar": {
+                                "type": "object",
+                                "properties": {
+                                  "all": {
+                                    "type": "boolean"
+                                  },
+                                  "clients": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "all",
+                                  "clients"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "borrar": {
+                                "type": "object",
+                                "properties": {
+                                  "all": {
+                                    "type": "boolean"
+                                  },
+                                  "clients": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "all",
+                                  "clients"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "leer",
+                              "editar",
+                              "borrar"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "per_client",
+                          "actions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "apps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bff_bff_v1_json_sesion": []
+          }
+        ]
+      }
+    },
+    "/api/bff/v1/my-clients": {
+      "get": {
+        "operationId": "bff.my-clients",
+        "summary": "The clients the caller may see: Ads · read, CRM · read or membership of the client's current Plane project",
+        "x-oiksys-capacidad": {
+          "id": "bff.my-clients",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys.bff-my-clients.v1",
+          "documento": "https://docs.example.test/contracts/oiksys-bff-my-clients-v1.md",
+          "tipo": "lectura",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "propio",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "consumidores": [
+            "shell"
+          ]
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A session is required (a probe's session does not count)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invitada: solo equipo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The register of clients or the permissions (anuncios:leer, crm:leer) are not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The caller's visible clients, ordered by lowered name and then id",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-clients.v1"
+                    },
+                    "plane_membership_known": {
+                      "type": "boolean",
+                      "description": "true when the request's identity came from Plane, so membership could be applied; false without Plane credentials or when Plane did not respond and the OikSys identity was served"
+                    },
+                    "clients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "plane_project_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "Only when the caller is a member of the current linked project; otherwise null"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "plane_project_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "plane_membership_known",
+                    "clients"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bff_bff_v1_json_sesion": []
+          }
+        ]
+      }
+    },
+    "/api/bff/v1/my-pieces": {
+      "get": {
+        "operationId": "bff.my-pieces",
+        "summary": "The Studio work items assigned to the person",
+        "x-oiksys-capacidad": {
+          "id": "bff.my-pieces",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys.bff-my-pieces.v1",
+          "documento": "https://docs.example.test/contracts/oiksys-bff-my-pieces-v1.md",
+          "tipo": "lectura",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "propio",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": false,
+          "consumidores": [
+            "devkit"
+          ]
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A session is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invitada: solo equipo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Herramientas apagadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Herramientas o permisos no disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bff_bff_v1_json_Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The caller's usable tools",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-pieces.v1"
+                    },
+                    "alcance": {
+                      "const": "estudio-piezas"
+                    },
+                    "vinculado": {
+                      "type": "boolean"
+                    },
+                    "pending": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "identifier": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "plane_url": {
+                            "type": "string"
+                          },
+                          "phase": {
+                            "type": "string"
+                          },
+                          "client_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "due_date": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "identifier",
+                          "name",
+                          "plane_url",
+                          "phase",
+                          "client_id",
+                          "due_date"
+                        ]
+                      }
+                    },
+                    "to_review": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "identifier": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "plane_url": {
+                            "type": "string"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "since": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "identifier",
+                          "name",
+                          "plane_url",
+                          "what",
+                          "since"
+                        ]
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "to_review": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "to_review"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "alcance",
+                    "vinculado",
+                    "pending",
+                    "to_review",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bff_bff_v1_json_sesion": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor_pending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor_to_review",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "anuncios_anuncios_v1_json_ClienteId": {
+        "name": "client_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "The client's id: a UUID, or its oiksys_id (cl_…), the one bff.clientes gives."
+      },
+      "anuncios_anuncios_v1_json_Periodo": {
+        "name": "period",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "today",
+            "yesterday",
+            "last_7_days",
+            "last_30_days",
+            "month",
+            "lifetime",
+            "custom"
+          ],
+          "default": "last_30_days"
+        },
+        "description": "Cada cuenta usa su huso horario. custom exige from y to."
+      },
+      "anuncios_anuncios_v1_json_Desde": {
+        "name": "from",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "description": "Only with period=custom. Inclusive."
+      },
+      "anuncios_anuncios_v1_json_Hasta": {
+        "name": "to",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "description": "Only with period=custom. Inclusive."
+      }
+    },
+    "schemas": {
+      "anuncios_anuncios_v1_json_Totales": {
+        "type": "object",
+        "required": [
+          "schema",
+          "client_id",
+          "periods",
+          "groups"
+        ],
+        "properties": {
+          "schema": {
+            "const": "oiksys-ads.totals.v1"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Periodo"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_GrupoMetrico"
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_Periodo": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "key",
+          "from",
+          "to",
+          "timezone"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "comparison_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "comparison_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_GrupoMetrico": {
+        "type": "object",
+        "required": [
+          "currency",
+          "definition_id",
+          "data_origin",
+          "current",
+          "previous",
+          "change",
+          "coverage"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "definition_id": {
+            "type": "string"
+          },
+          "data_origin": {
+            "type": "string",
+            "enum": [
+              "real",
+              "synthetic"
+            ]
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          },
+          "account_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "current": {
+            "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Metricas"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Metricas"
+          },
+          "change": {
+            "type": "object",
+            "properties": {
+              "spend_percent": {
+                "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+              },
+              "leads_percent": {
+                "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+              },
+              "cpl_percent": {
+                "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+              }
+            }
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "requested_days": {
+                "type": "integer"
+              },
+              "days_with_rows": {
+                "type": "integer"
+              },
+              "failed_days": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_Metricas": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "spend": {
+            "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+          },
+          "leads": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cpl": {
+            "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+          },
+          "impressions": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "clicks": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ctr": {
+            "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+          },
+          "cpm": {
+            "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_Decimal": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^-?\\d+(\\.\\d+)?$",
+        "description": "Cadena decimal (dinero, porcentajes). null si no se sabe."
+      },
+      "anuncios_anuncios_v1_json_ErrorApi": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_ResultadosCrm": {
+        "type": "object",
+        "required": [
+          "schema",
+          "client_id",
+          "status",
+          "sources"
+        ],
+        "properties": {
+          "schema": {
+            "const": "oiksys-ads.crm.v1"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unlinked",
+              "no_window",
+              "not_in_crm"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "spend": {
+            "type": "object",
+            "properties": {
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "amount": {
+                "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_FuenteCrm"
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_FuenteCrm": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "provider",
+          "complete",
+          "counts",
+          "null_reasons",
+          "cost"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "timezone_name": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mapping_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capture_origin": {
+            "type": "string"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "Whether the source covers the whole period. If not, the totals are null."
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "leads_observed": {
+                "type": "integer"
+              },
+              "appointments_observed": {
+                "type": "integer"
+              },
+              "sales_observed": {
+                "type": "integer"
+              },
+              "leads_total": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "appointments_total": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "sales_total": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "lead": {
+                "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Coste"
+              },
+              "appointment": {
+                "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Coste"
+              },
+              "sale": {
+                "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Coste"
+              }
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_Coste": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/anuncios_anuncios_v1_json_Decimal"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_Encargos": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "client_id",
+          "results"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "oiksys-ads.encargos.v1"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "sequence_id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sequence_id": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "bff_bff_v1_json_Error": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            },
+            "required": [
+              "error"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "description": "El router responde error.code; algunas rutas administrativas responden error como cadena. Puede incluir campos adicionales como version o client_id."
+      }
+    },
+    "responses": {
+      "anuncios_anuncios_v1_json_FiltroInvalido": {
+        "description": "invalid_filter: an unknown, repeated or malformed parameter.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_ErrorApi"
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_SinIdentidad": {
+        "description": "unauthenticated: there is no valid session.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_ErrorApi"
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_Denegado": {
+        "description": "forbidden: the person cannot use this (not of the team, or without the permission).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_ErrorApi"
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_NoEncontrado": {
+        "description": "not_found: the client does not exist, the person cannot see it or it does not have this turned on. Not told apart on purpose.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_ErrorApi"
+            }
+          }
+        }
+      },
+      "anuncios_anuncios_v1_json_NoDisponible": {
+        "description": "identity_unavailable or unavailable: a source does not answer. Show that it is not available, never zero.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/anuncios_anuncios_v1_json_ErrorApi"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bff_bff_v1_json_sesion": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-nexo"
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- The page of an OikSys tool. The shell's files (contract oiksys-shell.v1) load at run time: vite-ignore leaves them
+     as they are. Nothing inline: no <script> without src, no <style>, no style="" (CSP). -->
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-oiksys-marca="Resumen de clientes · {MARCA}">Resumen de clientes · OikSys</title>
+    <link vite-ignore rel="stylesheet" href="/styles.css">
+    <link vite-ignore rel="stylesheet" href="/nexo-ui.css">
+    <link vite-ignore rel="stylesheet" href="/_shell/v1/shell.css">
+    <link vite-ignore rel="manifest" href="/manifest.webmanifest">
+    <script vite-ignore src="/_shell/v1/pre.js"></script>
+    <script vite-ignore src="/_shell/v1/marca.js"></script>
+    <script vite-ignore type="module" src="/_shell/v1/shell.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body class="nx ox" data-oiksys-module="ejemplo">
+    <div class="ox-app" data-oiksys-shell>
+      <div class="ox-main">
+        <main id="root"></main>
+      </div>
+    </div>
+  </body>
+</html>

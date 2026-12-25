@@ -13,13 +13,19 @@ const { buildAll } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
-const { parseServices, tokenHash } = await import("../src/permisos.mjs");
+const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permisos.mjs");
 const { ClientRegistry } = await import("../src/clientes.mjs");
 const { guestView } = await import("../public/_frame/v1/guest-model.js");
 const { createBffServer } = await import("../src/server.mjs");
 const { testDb } = await import("../test-support/pg.mjs");
 const owner = randomUUID(), issuer = INSTALLATION.loginIssuer;
 const installed = { plane: false, correo: false, vault: false };
+
+test("a standalone installation keeps its separate per-client directory read permission", () => {
+  assert.deepEqual(APPS[0], { id: "clientes", label: "Clientes", por_cliente: true });
+  assert.deepEqual(APP_ACTIONS.clientes, ["leer"]);
+  assert.equal(APPS.filter(app => app.id === "clientes").length, 1);
+});
 
 test("only omission switches off an integration and a configured Plane still needs a workspace", () => {
   assert.deepEqual(SERVICES, installed);

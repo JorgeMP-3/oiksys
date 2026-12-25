@@ -62,14 +62,14 @@ export function SidebarItem({
   children,
   ...props
 }: React.ComponentProps<"button"> & { active?: boolean; icon?: React.ReactNode; count?: React.ReactNode; asChild?: boolean }) {
-  const contenido = (texto: React.ReactNode) => (
+  const content = (text: React.ReactNode) => (
     <>
       {icon}
-      <span className="min-w-0 flex-1 truncate">{texto}</span>
+      <span className="min-w-0 flex-1 truncate">{text}</span>
       {count !== undefined && <span className="ml-auto text-s text-fg-3 tabular-nums">{count}</span>}
     </>
   );
-  const comun = {
+  const common = {
     "data-slot": "sidebar-item",
     "aria-current": active ? ("page" as const) : undefined,
     className: cn(
@@ -82,19 +82,19 @@ export function SidebarItem({
   };
   if (asChild) {
     // A single element (the link): it keeps its tag and its href, and receives the icon, the text and the count inside.
-    if (!React.isValidElement<{ children?: React.ReactNode }>(children)) throw new Error("SidebarItem asChild: el hijo tiene que ser un elemento (<a> o Link)");
+    if (!React.isValidElement<{ children?: React.ReactNode }>(children)) throw new Error("SidebarItem asChild: the child has to be an element (<a> or Link)");
     return (
       <li className="flex-none md:flex-auto">
-        <Slot.Root {...comun} {...props}>
-          {React.cloneElement(children, undefined, contenido(children.props.children))}
+        <Slot.Root {...common} {...props}>
+          {React.cloneElement(children, undefined, content(children.props.children))}
         </Slot.Root>
       </li>
     );
   }
   return (
     <li className="flex-none md:flex-auto">
-      <button type="button" {...comun} {...props}>
-        {contenido(children)}
+      <button type="button" {...common} {...props}>
+        {content(children)}
       </button>
     </li>
   );

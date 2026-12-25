@@ -1,0 +1,60 @@
+# Proposing and publishing a tool
+
+**Today a tool gets as far as its proposal.** To publish one, three things are missing: the command that does it, the server for full modules, and an OikSys in service. The first section works now. The others say how it is planned, so that a tool made today fits later.
+
+## 1. Check it and propose it
+
+In `oiksys-modulo.json`, write the description, who answers for the tool (`dueno`) and who it is for:
+
+| `publicacion` | Who it is for |
+|---|---|
+| `{ "nivel": "personal" }` | Only you, on your computer. It cannot be proposed |
+| `{ "nivel": "grupo", "roles": ["studio"] }` | The people with one of those roles |
+| `{ "nivel": "general" }` | The whole team |
+
+The roles are the ones of your company, without `client`. If one is not, `comprobar` prints the list. `studio` is a role of the invented company.
+
+Ask for only the capabilities it uses. Writing a permission does not grant it.
+
+Then, from the folder of the tool:
+
+```sh
+../../devkit comprobar .
+../../devkit proponer . --seco    # shows the text, sends nothing
+../../devkit proponer .
+```
+
+`proponer` checks everything again and prepares the text. If the installation of the kit names a repository for proposals and you have GitHub's `gh` with a session, it asks and opens the issue for you. The kit of this repository names none, so it prints the text: send it to whoever maintains the OikSys of your company.
+
+## 2. Its repository and its first pull request
+
+Whoever maintains OikSys creates the repository, `oiksys-mod-<name>`, and gives you access. The folder of the tool can stay where it is, next to the kit. From it:
+
+```sh
+git init -b first-version
+git remote add origin <address of the repository>
+git fetch origin main
+git reset origin/main
+git add -A
+git commit -m "First version"
+git push -u origin first-version
+```
+
+Then open a pull request against `main`. `oiksys/` and `pnpm-lock.yaml` go in it; `node_modules/`, `dist/`, secrets and real data do not.
+
+In another folder, or on another computer, the tool looks for the kit where `OIKSYS_DEVKIT` says: `OIKSYS_DEVKIT=<path of devkit/> pnpm dev`.
+
+## 3. Review and publication (not available yet)
+
+1. Somebody who did not write the tool reviews it and runs `devkit comprobar` again. They look above all at whether it shows nothing without permission, and whether it says so when OikSys does not answer.
+2. **Merging neither approves nor publishes.** Whoever maintains OikSys approves a `grupo` tool. Whoever administers it approves a `general` one, any full module and any tool with personal data.
+3. The reviewed version appears at `/m/<name>/`, and an administrator gives the permission `herramientas:<name>:usar` to whoever should open it. In a `grupo` tool they also need one of its roles, and in all of them, the permissions of the data it reads.
+
+The portal gives each tool an identity when it is first published. It is not written in the manifest: `id`, `uuid` and `identidad` are refused.
+
+## After the first version
+
+Raise `version` in the manifest, try it and open another pull request.
+
+- **If the kit has changed,** `devkit preparar .` renews `oiksys/`, and `devkit comprobar .` says whether the tool still passes.
+- **Changing `nombre` or `ruta`, or using the name of a retired tool, does not keep the tool:** its permissions and its data stay with the old one. `comprobar` refuses the change against `origin/main`; `--renombrar` lets you see the rest of the checks, and warns. Ask whoever maintains OikSys.
