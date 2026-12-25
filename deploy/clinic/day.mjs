@@ -34,7 +34,7 @@ export const fixtures = {
       { id: "kit", who: "hugo", client: client(6), due: 1, title: "Reservar la sala de exóticos para Ciro" },
       { id: "carriers", who: "alba", client: client(0), due: -1, title: "Devolver el transportín de Luna" },
       { id: "tubes", who: "alba", client: client(1), due: 0, title: "Preparar los tubos para la analítica de Tobi" },
-      { id: "scales", who: "alba", client: client(2), due: 1, title: "Comprobar la báscula de pequeños mamíferos" },
+      { id: "scales", who: "alba", client: null, due: 1, title: "Comprobar la báscula de pequeños mamíferos" },
       { id: "receipt", who: "elia", client: client(4), due: -1, title: "Enviar la factura de Pipo a la familia Senda" },
       { id: "arrival", who: "elia", client: client(2), due: 0, title: "Reservar la sala tranquila para Nube" },
       { id: "reminder", who: "elia", client: client(3), due: 1, title: "Confirmar la primera vacuna de Kira" },
