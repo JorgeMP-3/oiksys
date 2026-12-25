@@ -18,7 +18,7 @@ export const TABS = [
   { id: "clientes", label: "Clientes", selector: "[data-clients]" },
   { id: "adopcion", label: "Adopción", selector: "[data-adoption]" },
   { id: "ajustes", label: "Ajustes", selector: "[data-panel-blocks]" },
-  { id: "jev", label: "Lectura de Jev", selector: "[data-jev]" },
+  { id: "jev", label: "Análisis de anuncios", selector: "[data-jev]" },
   { id: "acceso", label: "Roles y secciones", selector: "[data-access]" },
   { id: "permisos", label: "Permisos", selector: "[data-permisos]" },
   { id: "registro", label: "Registro", selector: "[data-audit]" },

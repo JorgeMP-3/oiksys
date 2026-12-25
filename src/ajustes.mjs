@@ -28,9 +28,9 @@ export function descriptor(matrix) {
     // Jev's reading by the host's producer (#634, oiksys.jev-lectura.v1): it reads it when each pass starts. At first:
     // images yes, frames no, because they cost more. The budgets and the limits stay on the host.
     { key: "jev.imagenes", type: "boolean", label: "Imágenes de los anuncios", default: true, group: "jev",
-      help: "Jev ve la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },
+      help: "El análisis mira la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },
     { key: "jev.fotogramas", type: "boolean", label: "Fotogramas de los vídeos", default: false, group: "jev",
-      help: "Jev ve fotogramas de cada vídeo. Necesita las imágenes y tiene su propio techo de gasto. Vale desde la pasada siguiente." },
+      help: "El análisis mira fotogramas de cada vídeo. Necesita las imágenes y tiene su propio techo de gasto. Vale desde la pasada siguiente." },
     ]),
   ];
 }

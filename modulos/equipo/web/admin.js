@@ -784,8 +784,8 @@ let jevGeneration = 0;
 async function jevSection(section, me, notice = "", pending = false) {
   const mine = ++jevGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
-  section.replaceChildren(el("h2", "ok-h2", "Lectura de Jev"),
-    el("p", "adm-help", "Qué ve Jev en las lecturas de la mañana y de la tarde, y cuánto lleva gastado. Los cambios valen desde la pasada siguiente."), status);
+  section.replaceChildren(el("h2", "ok-h2", "Análisis de anuncios"),
+    el("p", "adm-help", "El análisis automático de los anuncios, por la mañana y por la tarde: qué mira y cuánto lleva gastado. Los cambios valen desde la pasada siguiente."), status);
   let check = null;
   if (pending) {
     check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true;
@@ -954,7 +954,7 @@ async function start() {
   tabs();
   const session = await call("/auth/session");
   if (session.status !== 200) {
-    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, "Clientes"], [jevBlock, "Lectura de Jev"], [accessSection, "Roles y secciones"], [permisosSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
+    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, "Clientes"], [jevBlock, "Análisis de anuncios"], [accessSection, "Roles y secciones"], [permisosSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
     return;
   }
   // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.

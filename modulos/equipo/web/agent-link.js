@@ -26,7 +26,10 @@ export async function updateAgentLink(doc = document, fetcher = fetch) {
   const lang = doc.documentElement.lang?.split("-")[0] || "es";
   link.textContent = (messages[lang] || messages.es).agents;
   const allowed = await canOpenAgents(fetcher);
-  if (generation === requestGeneration) link.hidden = !allowed;
+  if (generation !== requestGeneration) return;
+  // The page is written without the address: a link that leads nowhere is not there, not even hidden.
+  if (allowed) link.href = "/agentes/";
+  link.hidden = !allowed;
 }
 
 if (typeof document !== "undefined") {

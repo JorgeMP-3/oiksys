@@ -35,6 +35,7 @@ import { withNews } from "./news-preview.mjs";
 // no tools). /m/ejemplo/ is the example tool of the repository (example/dist/, which is not in git: `pnpm start` builds
 // it the first time); without that build it is the stand-in. /m/muestra/ is
 // always the stand-in (test-support/frame-tool/): buttons, filters, a form, a table and the empty and failing states.
+// It is a sample for the tests: `pnpm start` leaves it out, because in the gallery it would pass for a tool of the team.
 let publishedMode = "ok";
 let f;   // the real BFF of this process (startExample)
 async function bundle(folder, at = "") {
@@ -57,9 +58,9 @@ function tar(entries) {
   return Buffer.concat([...blocks, Buffer.alloc(1024)]);
 }
 // The tools of the team and one web with two versions, created as the owner would.
-async function publishExamples() {
+async function publishExamples(samples) {
   const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
-  await publicar(f.raiz, manifiesto("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
+  if (samples) await publicar(f.raiz, manifiesto("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
   await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
   const mine = { cookie: `__Host-nexo=${await f.sesion(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
   const created = await (await fetch(f.base + "/api/webs", { method: "POST", headers: { ...mine, origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
@@ -190,7 +191,7 @@ function plan() {
     // The sources write dates inside the reason as instants (the plan's zone is Europe/Madrid).
     item("recepcion", "Clasificar la consulta de Talleres de Prueba", "Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", { urgent: true }),
     item("paid", "Cerrar la oferta de Motor Ejemplo", "La pieza asignada a ti vence el 2026-12-30.", { date: "2026-12-30" }),
-    item("hoy-jev", "Revisar el anuncio «Entrega inmediata»", "Jev lo marca como fatigado desde hace 4 días."),
+    item("hoy-jev", "Revisar el anuncio «Entrega inmediata»", "Anuncios lo marca como fatigado desde hace 4 días."),
     item("hoy", "Revisar el presupuesto de diciembre con Cuentas", "Concesionario Norte lleva el 65 % de noviembre en 11 días.", { date: "2026-11-12" }),
     // One for each group of «Te toca hoy»: this week and later.
     item("hoy", "Entregar el carrusel de Lumen renting", "Vence esta semana.", { date: planDay(2) }),
@@ -614,10 +615,10 @@ async function answer(req, res) {
 
 /**
  * Starts the example company and answers with its address and how to stop it.
- * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer }} [o]
+ * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, samples?: boolean }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "no", names, adminDir } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "no", names, adminDir, samples = true } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   f = await bff(t, { construir: !dist, dist, buscador: true, views: true, names,
@@ -625,7 +626,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)), catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [newsMode, viewsMode] = [news, views];
-  await publishExamples();
+  await publishExamples(samples);
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
@@ -644,7 +645,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in example/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, person: OWNER, views: "si",
+  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, person: OWNER, views: "si", samples: false,
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

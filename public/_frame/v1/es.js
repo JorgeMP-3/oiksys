@@ -830,7 +830,7 @@ export default {
       blocks: {
         ready: ["Listas para publicar", "La aprobación de una pieza no significa que ya esté publicada."],
         stats: ["Estadísticas", "Resultados de las campañas por proyecto."],
-        alerts: ["Alertas de Jev", "Los anuncios que necesitan una mirada."],
+        alerts: ["Alertas de los anuncios", "Los anuncios que necesitan una mirada."],
         offer_alerts: ["Ofertas con anuncios activos", "Ofertas vencidas o sin fecha de validez. Revisa la validez antes de mantener los anuncios activos."],
       },
     },
@@ -1052,8 +1052,8 @@ export default {
       group: (currency) => `Gasto en ${currency}`,
       coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
     // The verdict of Jev on each advert, in the words Anuncios uses.
-    attention: { title: "Lo que pide una mirada", source: "Según Jev, en Anuncios", open: "Ver sus anuncios",
-      verdicts: { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin lectura de Jev" }, doubt: "Jev duda",
+    attention: { title: "Lo que pide una mirada", source: "Según el análisis de Anuncios", open: "Ver sus anuncios",
+      verdicts: { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin analizar" }, doubt: "Con dudas",
       figures: (spend, cpl) => `${spend} de gasto · ${cpl} por lead`, unnamed: "Anuncio sin nombre",
       none: "Ningún anuncio caro ni por vigilar en este periodo.", empty: "Ningún anuncio en entrega en este periodo.",
       more: (n) => (n === 1 ? "Y 1 más en Anuncios." : `Y ${n} más en Anuncios.`) },
@@ -1135,7 +1135,7 @@ export default {
       what: {
         inbox: ["conversación por clasificar", "conversaciones por clasificar"],
         to_review: ["pieza en revisión", "piezas en revisión"],
-        alerts: ["alerta de Jev", "alertas de Jev"],
+        alerts: ["alerta de los anuncios", "alertas de los anuncios"],
         offer_alerts: ["oferta con anuncios activos", "ofertas con anuncios activos"],
         ready_to_publish: ["pieza lista para publicar", "piezas listas para publicar"],
       },
@@ -1193,7 +1193,7 @@ export default {
       title: "Te toca hoy",
       order: "por urgencia",
       groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha" },
-      sources: { hoy: "Tus piezas", jev: "Jev", ofertas: "Ofertas", recepcion: "Recepción" },
+      sources: { hoy: "Tus piezas", jev: "Anuncios", ofertas: "Ofertas", recepcion: "Recepción" },
       plane: "Plane",
       mine: "Asignado a ti",
       shared: "Del proyecto",
