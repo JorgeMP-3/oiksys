@@ -6,7 +6,7 @@ import { available, migrate, schemaVersion, splitStatements } from '../src/db.mj
 
 test('migration 11 keeps the existing link to Plane and gives it a generation', async t => {
   const db = await testDb(t, { empty: true }), all = await available();
-  assert.equal(all.find(m => m.version === 10).name, '10_emergency.sql');
+  assert.equal(all.find(m => m.version === 10).name, '10_emergencia.sql');
   await db.tx(async tx => {
     await tx.query('CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
     for (const { version, name } of all.filter(m => m.version <= 10)) {
