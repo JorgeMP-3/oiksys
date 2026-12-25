@@ -6,7 +6,7 @@ Report it in private, never in an issue or a pull request: in this repository on
 
 Say which version it affects (the commit), which piece, what someone could do with it and how to reproduce it. Leave out passwords, keys and data of real people.
 
-There is no published version yet, so there are no older versions to support: fixes go to `main`.
+There is no published version yet, so there are no older versions to support: fixes go through `integration` before the owner approves a revision for `main`.
 
 ## What the design relies on
 
@@ -15,4 +15,4 @@ There is no published version yet, so there are no older versions to support: fi
 - **An agent never has more than its person.** Each action of the connector needs what the person allowed that agent, what the person may do in OikSys and what the application admits.
 - **A tool made by the team runs in a closed box:** without the session, without network and reading only what it declared.
 
-[How it is built](docs/architecture.md) explains each one and links its contract. The tests try to break them, but **nobody from outside has reviewed the security of OikSys yet**. The open points are in [next steps](docs/next-steps.md).
+[How it is built](docs/architecture.md) explains each one and links its contract. The tests try to break them, but **nobody from outside has reviewed the security of OikSys yet**. See the [checks before activation](docs/plan.md#before-activation) and [access decisions](docs/plan.md#access-decisions).
