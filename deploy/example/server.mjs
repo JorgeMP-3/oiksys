@@ -26,7 +26,7 @@ import { workRoutes } from "../work-routes.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
-import { companyDemo, companyFrame } from "./company-data.mjs";
+import { companyDemo, companyFrame, laterPage } from "./company-data.mjs";
 import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
@@ -338,7 +338,7 @@ async function answer(req, res) {
     const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }), page = session.ok ? await f.server.pageFor(await session.json()) : null;
     // Whoever is not of the team has no menu to write: their own page, or the sign-in.
     if (!page) return res.writeHead(302, { location: "/next/", "cache-control": "no-store" }).end();
-    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(appPage(app));
+    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(laterPage(appPage(app), page));
   }
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');

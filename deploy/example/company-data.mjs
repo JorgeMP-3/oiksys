@@ -270,6 +270,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   return { around, present, configure: (page) => dressPage(configure(page)) };
 }
 /** What the server that writes the pages leaves here for later: the document and what this person may open. */
+export const laterPage = (html, page) => html + MARK + JSON.stringify(page);
 export const companyFrame = (kind, configure) => (html, page, module) => module
   ? writeFrame(html, configure(workPage(kind, page)), module)
-  : html + MARK + JSON.stringify(page);
+  : laterPage(html, page);

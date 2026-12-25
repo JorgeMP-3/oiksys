@@ -3,8 +3,6 @@
 // not exist. A module's page (Anuncios, CRM, Tableros) and Plane's look the same: the frame is put by mount.js, as in
 // any page the shell does not render.
 import { INSTALLATION } from "../../src/installation.mjs";
-import { MATRIX } from "../../src/installation-roles.mjs";
-import { withChoices } from "../choices/choices.mjs";
 import TEXT from "./app-pages.es.mjs";
 
 const APPS = { anuncios: ["Anuncios", "ads"], crm: ["CRM", "crm"], tableros: ["Tableros", "boards"], plane: ["Plane", "plane"] };
@@ -20,7 +18,7 @@ export function appOf(pathname) {
 
 export function appPage(id) {
   const [name, entry] = APPS[id];
-  return withChoices(`<!doctype html>
+  return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>${name} · OikSys</title>
 <link rel="icon" href="/_frame/v1/brand/favicon.svg" type="image/svg+xml">
 <script src="/_frame/v1/pre.js"></script><link rel="stylesheet" href="/_frame/v1/tokens.css"><link rel="stylesheet" href="/_frame/v1/frame.css">
@@ -29,7 +27,7 @@ export function appPage(id) {
 <h1 class="ok-sr">${name}</h1>
 <div class="ok-state"><b>${TEXT.title(name)}</b><p>${TEXT.about[id]}</p><p>${TEXT.example}</p>
 <div class="ok-app-actions"><a class="ok-btn is-primary" href="/next/apps/${id}/">${TEXT.sheet(name)}</a><a class="ok-btn" href="/next/">${TEXT.home}</a></div></div>
-</main></body></html>`, { roles: [...MATRIX.roles.filter(role => role.id !== "client"), { id: "sin", label: "" }] });
+</main></body></html>`;
 }
 
 /**

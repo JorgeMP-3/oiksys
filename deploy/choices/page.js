@@ -27,11 +27,6 @@
       mark();
     });
     const role = strip.querySelector("[data-role]");
-    // On a module's page the frame (including the current role) arrives after this strip.
-    if (document.querySelector("main[data-ok-frame]")) menu.addEventListener("toggle", () => {
-      const current = document.querySelector(".ok-who-name small")?.textContent;
-      role.selectedIndex = [...role.options].findIndex(option => current === "" ? option.value === "sin" : option.text === current);
-    });
     role.addEventListener("change", (event) => { const to = new URLSearchParams(); to.set("rol", event.target.value); location.assign("/next/?" + to); });
     save.addEventListener("change", () => { keep("guardar", save.value); enter("guardar", save.value); });
     restart.addEventListener("click", async () => {
