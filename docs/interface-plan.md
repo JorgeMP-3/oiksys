@@ -453,40 +453,138 @@ Each option that is not chosen is deleted, with the bar.
 
 ## 6. The construction
 
-If the owner says yes. Each piece can be used the day it is joined, and leaves the rest as it was.
+If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`df3826a`) over `integration` (`4815beb`). The first version of this section was written before the screens. The proposal changes 327 files (+20,824 −5,342): too much to review at once. Here it is cut into 13 pieces that are joined one by one. Each one can be used the day it is joined, and leaves the rest as it was.
 
-| # | Piece | What a person can do at the end | Needs | Which old page goes with it |
-|---:|---|---|---|---|
-| 0 | **The proposal** | Work in the frame, Inicio, Clientes and Todo, without the buttons that need something new. The [technical base](#what-decided-it) is decided here | Section 7, stages 1 and 2 | Bandeja |
-| 1 | **Ayuda and Todo, complete** | Find everything in the new place, also from an old address | 0 | Aplicaciones, Galería. Guías, Noticias and «Cómo se conecta» are now parts of Ayuda |
-| 2 | **Search that does things, and keys** | Do any action from `⌘K`, and switch off the keys that type | 0 | – |
-| 3 | **Administración and Mi perfil** | Let somebody in and give them a permission from a phone | 0 | – |
-| 4 | **The tools inside the same look** | Open a tool without noticing that the page changes hands | 0, and the kit | – |
-| 5 | **Piezas**, also for whoever has only the last column | Approve several, seeing what is approved | 0, and A below to see them | – |
-| 6 | **Resultados, with what was in Resumen. Plan** | Open Resultados and find the figures there, not a form | 0 | **Resumen, when 5 and 6 are both in** |
-| 7 | **Webs, sign-in, the guest's page and the error pages** | Meet the same product from the first screen | 0 | – |
-| 8 | **Cleaning** | – (less code) | All | What nobody opens any more |
+**Two are cut and on GitHub**, each a branch that works alone over `integration`: `JorgeMP-3/piece-0-frame-inicio-clientes` and, on it, `JorgeMP-3/piece-1-ayuda`. The others come from the same command when their turn comes ([how](#how-the-branches-are-made)).
+
+### The pieces, in the order they are joined
+
+«Own» is the files that only this piece has, with the lines it adds and takes away. «Shared» is how many files it has a part of. For the two that are cut, the weight is that of the branch.
+
+| Order | Piece | What a person can do at the end | Needs | Weight | Which old page goes with it |
+|---:|---|---|---|---|---|
+| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 129 files. Code: 49 files, +3,056 −524. Tests: +2,007 −836 | The previous Inicio, in its two versions, and the previous Clientes |
+| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 32 files. Code: 14 files, +636 −26. Tests: +198 −99 | Guías, Noticias, Incidencias |
+| 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
+| 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 28 | – |
+| 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 7, +145 −27. Shared 3 | – |
+| 6 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | Own 33, +2,321 −318. Shared 20 | Administración and Mi perfil of before |
+| 7 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | Own 19, +472 −325. Shared 14 | The previous look inside the tools |
+| 8 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9. S3 to use it for real | Own 4, +63 −4. Shared 21 | – |
+| 9 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 33, +1,601 −28. Shared 11 | – |
+| 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 24, +1,197 −890. Shared 30 | The previous Piezas |
+| 11 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | Own 23, +2,020 −762. Shared 11 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
+| 12 | **7 · Webs, sign-in and the guest's page** | Meet the same product from the first screen | 0 | Own 21, +1,466 −767. Shared 8 | The previous Webs and guest's page |
+| 13 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Own 15, +1,321. Shared 15 | – |
+| Last | **8 · Cleaning** | – (less code) | All | Only takes away | Bandeja, Aplicaciones, Galería and «Cómo se conecta», which no menu offers any more, and the code nobody loads |
+
+**0, 1, 10, 9, 2, 3 and 4 serve every company.** So do 11 and 13, once they have a server. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
 
 **Before a page goes**, somebody goes through [what hangs from it](#what-hangs-from-them) as each role, as a person with only one of its permissions, and from its old addresses. The signals of Inicio that lead to Resumen today change on the same day as Resumen.
 
-1 to 4 serve every company and go first. 5 and 6 are only for companies with Plane. If the first company to use it is the agency, 5 goes after 1.
-
-On the side of the server, at the same time, because it touches other files:
-
-| | Piece | Level | Serves |
-|---|---|---|---|
-| A | Reading the image of a piece, and whether this person may approve it | New to read from Plane | 0, 5 |
-| B | «Más tarde». First for the rows that have an identifier | New in OikSys | 0 |
-| B2 | The identifier and the version of the tasks and notices of Plane | New to read from Plane | B, C, E |
-| C | «Hecho» and «Asignar» on a task | New to write in Plane | 0 |
-| D | The to-do list, as the first application of stage 5 | New in OikSys | 0, in the workshop |
-| E | «Pedir cambios» and «Visto» on Plane's notices | New to write in Plane | 0, 5 |
-
-A and B2 only read and do not wait for [decision 2](#8-what-the-owner-decides-and-what-is-least-certain). C and E do.
-
 **A button is added to a page when its piece is joined, not before.** Until then the row has «Abrir».
 
-D is worth being the first application made with one file: it is small, a company without Plane needs it, and it proves that something that is not Plane can fill Inicio.
+### What each piece carries, and its tests
+
+The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Every file of the proposal has an owner there, and the command stops at one that has none. Names without a folder are in `public/_frame/v1`, and the tests in `tests`.
+
+| Piece | Its files | Its tests |
+|---|---|---|
+| **0** | In three commits, to be read in this order. **The frame:** `src/person-menu.mjs`, `src/frame-person.mjs`, `src/render-layout.mjs`, `work-frame`, `work-controls`, `work.css`, `all`, and the two free libraries that draw it, `lit-html` and Basecoat, through `src/frame-libraries.mjs`. **Inicio:** `home-*`, `work-actions`, `work-dates`, and the contract `oiksys-work-v1.md` with only what exists. **Clientes:** `clients-*` | `person-menu`, `work-frame`, `work-bars`, `frame-*`; `home-model`, `home-state`, `work-home`, `work-workshop`; `clients-state`, `work-clients` |
+| **1** | `help-*`, `es-help`, `src/render-help.mjs`, and where the old addresses lead (`src/frame-entry.mjs`) | `help-state`, `work-help`, `frame-dev-news`, `frame-incidencias`, `frame-sheets`, `frame-first-day` |
+| **10** | `client-words`, the icons of `src/icons.mjs`, and what the installation may say (`installation-vocabulary.md`) | `installation-vocabulary` |
+| **9** | `todo-edit`, and the parts of Inicio and Clientes that put off, finish, pass on and take back | Its part of `home-model`, `home-state`, `work-home`, `work-workshop`, `work-phone` |
+| **2** | `search-*`, `src/search.mjs`, `oiksys-busqueda-v1.md` | `search`, `frame-search` |
+| **3** | `admin-*`, `profile-*`, `modulos/equipo/web`, and which roles an application admits (`src/permisos.mjs`, `oiksys-permisos-v1.md`) | `admin-model`, `admin-state`, `frame-permissions`, `frame-role`, `frame-views`, `profile-*` |
+| **4** | `bridge`, `mount`, `public/_shell/v1/shell.js`, `src/frame-first-paint.*`, `oiksys-shell-v1.md` | `work-modules`, `frame-bridge`, `frame-chrome`, `frame-contract`, `tool-frame-look`, `standalone-application` |
+| **11** | `devkit/modules/application.mjs`, `oiksys-modulo-v1.md`, and the rows and blocks of applications in Inicio and Clientes | `installed-home`, and its part of `home-*` and `installed-application` |
+| **12** | `deploy/clinic`, `deploy/workshop/cut`, `deploy/calendar.mjs`, `deploy/example/busy-day.mjs` | `work-clinic`, `example-calendar`, `work-demo-data`, `work-tool` |
+| **5** | `pieces-*`, `piece-sheet`, `org-model` | `pieces-state`, `work-pieces`, `frame-studio-writes`, `home-panel` |
+| **6** | `results-*`, `plan-*` | `results-*`, `frame-plan*` |
+| **7** | `webs-*`, `guest*`, `src/render-webs-page.mjs`, `src/render-frame-guest.mjs` | `webs-example`, `webs-ui`, `frame-webs-writes` |
+| **13** | `company-*`, `src/render-company.mjs`, `oiksys-company-v1.md` | `company-*` |
+
+`english`, `pages`, `frame-pages`, `frame-semantics` and `openapi-bff` run with every piece.
+
+**Rules that go together.** Leaving, coming back after a minute and changing account are one behaviour in five files (`session`, `work-frame`, `shell`, `mount`, `bridge`), with `frame-session` and `work-modules`. A piece that changes one of them reads the five.
+
+### What changed from the first version of this section
+
+| Before | Now | Why |
+|---|---|---|
+| Eight pieces | Thirteen | The screens brought things that were in no piece: the company's words (10), what an application puts in the pages (11), the examples (12) and «Tu empresa» (13) |
+| 0 included «Más tarde», «Hecho» and the rest, simulated | 0 has only what a server answers today | «Más tarde» and the to-dos touch 28 files and need their server: they are piece 9 |
+| 0 was pull request 22 | They are not the same | [Below](#piece-0-and-pull-request-22) |
+| 1 was «Ayuda and Todo, complete» | Menú is complete in 0 | The server writes it whole for each person, so there was nothing to add later |
+| Search and keys | Search | The keys came with the frame, in 0 |
+| Each old page goes with its piece | Bandeja, Aplicaciones, Galería and «Cómo se conecta» go in 8 | The proposal still writes them and only took them out of the menu. Bandeja still has «Ver todo», which Inicio does not |
+| Error pages in 7 | They stay as they are | The proposal does not change them |
+
+**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,751, of which 579 are style), Inicio (7 files, +727) and Clientes (6 files, +578 −405).
+
+### On the side of the server
+
+At the same time, because it touches other files.
+
+| | What | State | Size | Before |
+|---|---|---|---|---|
+| **S1** | The installer gives the team «see the clients», and asks for the owner's name. Without it, whoever registers the first client reads that it does not exist | Written in `JorgeMP-3/installed` (`8265eb8`). It is a default permission: the owner confirms it | 8 files, +55 −16 | 0, in a new installation |
+| **S2** | «Más tarde» and the to-dos, kept in the portal | [#44](https://github.com/JorgeMP-3/oiksys/pull/44), and what joins it to the screens in `JorgeMP-3/installed` (`205aedc`, `6029e88`) | #44: 28 files, +1,341. The rest: some 375 lines | 9 |
+| **S3** | [**An application in a real installation**](#what-a-real-installation-lacks-to-have-an-application) | Nobody has started it | Medium. An estimate: 400 to 700 lines and their tests | 11 and 12, to use them for real |
+| **S4** | Reading the image of a piece and whether this person may approve it. Also the identifier and the version of the tasks and notices of Plane | Not started. The additions to Plane are in another repository | Medium | 5, and the tasks of Plane in 9 |
+| **S5** | «Tu empresa»: keep the name, the logo, the colours and the menus, with their versions, and every page reading them | Contract written, not approved | Large | 13 |
+| **S6** | Telling a problem in a company without Incidencias: keep it, and decide who receives it | No contract | Medium | Then Ayuda offers it to everybody |
+| **S7** | Writing in Plane: «Hecho», «Asignar», «Pedir cambios», «Visto» | Waits for [decision 2](#8-what-the-owner-decides-and-what-is-least-certain) | Large | After 9 and 5 |
+
+S7 is the only one that writes in Plane. Two things are not taken for granted until the owner answers: writing in Plane, and the to-dos of OikSys ([section 8](#8-what-the-owner-decides-and-what-is-least-certain)).
+
+#### What a real installation lacks to have an application
+
+**S3 is what makes OikSys worth it for any company, and today it does not exist.** The kit makes an application, the portal gives it permissions and identity, and the example shows it. But the installed server (`deploy/server`) sends every address to the portal, so an application has no way in. In the example the clinic works because the example server does that job. It needs:
+
+1. **A way in.** For each application of `modules.json`, the proxy sends its page and its API to it, after asking the portal who it is ([`oiksys-identity-v1`](contracts/oiksys-identity-v1.md)). It takes away the identity headers that come from outside, and leaves open only its health check. The addresses are already in `ROUTES` of `src/modules.mjs`.
+2. **A place to run.** Its container, on a network of its own, with its database and its service credential.
+3. **Putting it in and taking it out** with one order of the `oiksys` command. [#65](https://github.com/JorgeMP-3/oiksys/pull/65) already does the careful part of taking it out: it keeps the services that others share.
+4. **Its test:** the appointments of the clinic in a real installation. Without a session, 401. Without the permission, 403. Taken out, nothing of it left.
+
+It goes after piece 4 and before 11. It touches no file of the interface, so it can start now.
+
+### What is not joined
+
+**Never.** They serve to try the proposal, not the product: the strip of choices (`deploy/choices`), its pictures, `deploy/example/help-data.mjs`, `tests/work-example.test.mjs`, and this plan and `interface-foundation.md`, which are joined with their own pull requests.
+
+**Not yet,** because it is simulated or has no server. The cut has left it out of 0 and 1:
+
+- the dots, and every button that explains why it does not work;
+- in 0: «Más tarde», «Hecho», «Asignar», the to-dos, the rows of applications, and the pieces a person is making;
+- in 1: telling a problem in a company without Incidencias, the answers to a problem and marking it as solved;
+- in 7: «Pedir cambios» on a website, which the server does not keep yet;
+- in 13: everything, until S5.
+
+**Found on the way.** To put right in the proposal or when its piece is cut:
+
+| What | Where | Piece |
+|---|---|---|
+| An application that does not answer covers the whole of Inicio for up to 15 seconds when somebody comes back after a minute. With piece 0 it can happen with any source that hangs | `look`, in `home-state.js` and `work-frame.js` | 0 |
+| The proposal waits for a `can` in each piece to offer «Revisar», and Plane does not send it: in a real company nobody could approve. Piece 0 asks for the permission the server already knows | `pieceRows`, in `home-model.js` | 5 and S4 |
+| The proposal only offers the notices of the agents in the example. Piece 0 offers them where there is Plane | `src/person-menu.mjs` | 0, done |
+| «Tu empresa» is offered in installations that have no server for it | `src/person-menu.mjs` | 13. Done in `installed` (`49f0bc9`) |
+| The 200 rows that Inicio takes from an application were chosen without measuring | `home-model.js` | 11 |
+
+### Piece 0 and pull request 22
+
+They do not coincide. Both have the frame, Inicio, Clientes and Menú, but #22 (`22b66d6`) is the proposal of the first day: it carries the notice «this is a proposal», the strip of choices, simulated buttons and pictures of pieces, and lacks what was corrected afterwards, such as a name that stayed on screen for somebody who had lost it. **Recommended:** #22 takes the content of piece 0 and keeps its number and its conversation.
+
+### How the branches are made
+
+```sh
+git fetch
+node tools/pieces/pieces.mjs list            # what each piece weighs, and what is nobody's
+node tools/pieces/pieces.mjs cut --push      # makes every branch again from the last proposal
+node tools/pieces/pieces.mjs start 10        # opens the branch of the next piece
+```
+
+`cut` takes any revision of the proposal. It keeps what each branch has decided, adds what the proposal has changed since, and stops where both have changed the same lines. Then somebody settles only those files, and gives the same order again. The first time it was used in earnest, on 2026-12-26, the proposal had changed 28 files: 11 had to be settled for the two branches. How it works: [`tools/pieces/README.md`](../tools/pieces/README.md).
 
 ### Checks that are the same for every piece
 
@@ -520,7 +618,7 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 | **3. Installed** | A real Plane, to approve for real. HTTPS, to put it on the screen of an iPhone | The proposal does not need it |
 | **5. One file per application** | That the file can say its three places: which address gives its rows of Inicio, which one its block of a client, and its entry. And its actions | Otherwise each application is written into the frame |
 | **6. The applications** | Recepción, agents and Incidencias, for «Clasificar», «Visto» and «Contar un problema», each with its signal that it is installed | Without them, those rows do not exist |
-| Outside this repository | The additions to Plane: to read, for A and B2; to write, for C and E | They are asked for apart |
+| Outside this repository | The additions to Plane: to read, for [S4](#on-the-side-of-the-server); to write, for S7 | They are asked for apart |
 
 ## 8. What the owner decides, and what is least certain
 
