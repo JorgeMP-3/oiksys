@@ -9,7 +9,7 @@ export default {
   steps: { todo: "Por hacer", doing: "En curso", review: "En revisión", approved: "Por publicar" }, path: "En qué paso está",
   // How true a count is: whole, a floor while its list has more pages, or only what has been read.
   count: { exact: (n) => String(n), atLeast: (n) => `al menos ${n}`, inView: (n) => `${n} a la vista` },
-  phases: { needs_information: "Falta información", ready_for_design: "Lista para diseñar", needs_attention: "Necesita atención" }, asked: "Cambios pedidos",
+  phases: { needs_information: "Falta información", ready_for_design: "Lista para diseñar", needs_attention: "Necesita atención" }, asked: "Cambios pedidos", own: "Es tuya",
   what: { proposal: "Propuesta", final_package: "Paquete final" }, kinds: { design: "Diseño", video: "Vídeo" }, untitled: "Pieza sin nombre", noClient: "Sin cliente",
   unassigned: "Sin asignar", late: (day) => `Con retraso, ${day}`, undated: "Sin fecha", waits: (when) => `Espera desde ${when}`, approved: (when) => `Aprobada ${when}`,
   facts: { step: "Paso", kind: "Tipo", reviewers: "Revisa", approved: "Aprobada", asked: "Cambios pedidos por" },
@@ -29,6 +29,7 @@ export default {
   sheet: { text: "Marca las que están bien. Quien prepara los anuncios las verá como listas para publicar, con tu nombre.", pick: "Está bien", all: "Marcar todas", none: "Desmarcar todas",
     approve: (n) => `Aprobar ${plural(n, "pieza", "piezas")}`, nothing: "Marca alguna pieza", limit: "Hasta 20 de una vez.", skipped: (n) => `${plural(n, "pieza en revisión no sale", "piezas en revisión no salen")} aquí: las tuyas las aprueba otra persona y las propuestas se deciden en Plane.`,
     did: (n) => plural(n, "pieza", "piezas"), failed: (n) => `${plural(n, "no se ha aprobado", "no se han aprobado")}: el motivo está en cada una.` },
+  gone: "Esta pieza ya no está pendiente. Puede que alguien la haya resuelto.",
   back: "Volver a la lista", place: (at, of) => `${at} de ${of} en revisión`, prev: "Anterior", following: "Siguiente",
   thumbs: "Miniaturas",
   team: { about: "Piezas abiertas de cada persona", cols: { person: "Persona", open: "Abiertas", late: "Con retraso", review: "Por revisar" }, nameless: "Sin nombre", unassigned: "Sin asignar",
