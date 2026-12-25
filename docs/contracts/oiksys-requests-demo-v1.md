@@ -11,19 +11,25 @@ try {
     const response = await fetch(demo.address + "/api/requests/v1/agent", {
       method: "POST", redirect: "error",
       headers: { authorization: "Bearer " + demo.agents[account], "content-type": "application/json" },
-      body: JSON.stringify({ action, ...args })
+      body: JSON.stringify({ ...args, action })
     });
     return response.json();
   };
+  const { items: [old] } = await call("video", "search", { q: "Brisa Line" });
   const { item } = await call("video", "ask", {
     client_id: "cl_00000000000000000000000001", to: "paid", kind: "question",
-    subject: "¿Cuánto debe durar el vídeo?", text: "Para la campaña de invierno."
+    previous_id: old.id, subject: "Cuota de Brisa Line", text: "Antes de publicar, ¿siguen siendo 239 €?"
   });
-  const { items } = await call("paid", "pending");
+  const { items, guides } = await call("paid", "pending");
   const task = items.find(row => row.id === item.id);
-  await call("paid", "answer", { id: task.id, text: "Quince segundos.", source: "Ficha de invierno, sección 2" });
+  const { text, source } = guides.find(g => g.client_id === task.client_id);
+  await call("paid", "answer", { id: task.id, text, source });
 } finally { await demo.close(); }
 ```
+
+Use `startRequests({ company: "workshop", port: 0 })` for the workshop. Its
+agent account keys are `carpentry` and `office`. Keys come from the company’s
+area assignments. The default example is the agency.
 
 The trusted runner owns the server and binds **one** account per adapter.
 `demo.agents.video` and `demo.agents.paid` are separate opaque credentials,
@@ -47,8 +53,8 @@ Success is HTTP 200 with `{actor, quota, items}` for lists or
 
 | action | fields | result |
 |---|---|---|
-| search | optional `q` and `client_id`, or just `id` | list of closed answers, or a single visible thread in any state by ID |
-| ask | `client_id`, `to` (video or paid), `kind` (question, assignment, problem), `subject`, `text`, optional `due` (YYYY-MM-DD) | open thread |
+| search | optional `q` and `client_id`, or just `id` | list of current answers (closed or approved replacements), or a single visible thread in any state by ID |
+| ask | `client_id`, `to` (destination area ID), `kind` (question, assignment, problem), `subject`, `text`, optional `due` (YYYY-MM-DD) and `previous_id` | open thread |
 | pending | none | list of open incoming threads and answered ones awaiting the requester, newest activity first |
 | answer | `id`, `text`, `source` | destination agent's draft, now waiting for a human |
 | close | `id` | requester closes the approved answer |
@@ -57,6 +63,7 @@ Search before asking. Search matches a case- and accent-insensitive substring
 of subject, request text, approved answer or its source. Poll pending on demand.
 No automatic wake-up. Every list also returns these fields.
 
+- `areas` lists the configured `{id, name}` pairs.
 - `clients` lists the actor's current `{id, name}` pairs. Use these IDs.
 - `grants` lists client IDs per action (`leer`, `ask`, `answer`, `approve`, `close`).
   Asking must cross areas and the destination lead must be able to review it.
@@ -71,15 +78,15 @@ A draft or answer is `{text, source, author, created_at}`. An actor is
 times are ISO UTC. Text limits in UTF-16 units are 160 subject, 4000 text,
 300 source and 160 q. IDs are opaque strings. A thread also has these fields.
 
-- `sample` marks the twelve seeded examples. Scripted and model-driven calls
+- `sample` marks the seeded examples. Scripted and model-driven calls
   with real demo credentials look alike. The runner must label which it used.
 - `draft_by` preserves attribution. Only the draft author and the authorized
   reviewer see `draft`. Other readers receive null even after closure.
 - `next_action` is the action available to this actor on this thread, or null.
-  Derive the notice count from `pending.items.length`. Clearing or changing a
+  Show pending work in `items` and personal notices in `changes`. A thread can
+  require both acknowledgement and closure. Clearing or changing a
   session must discard all previous lists, badges, search and detail results.
   Refresh on focus and after writes. Never cache or index these replies elsewhere.
-
 
 `quota` is `{limit, remaining, day}` for this area, 20 per Madrid day. Each
 successful agent write (ask, answer, close) uses one. Reads remain available.
@@ -94,8 +101,7 @@ intervene after the first draft, earlier than the two-exchange ceiling.
 
 ## People and the example screen
 
-Use the example's `GET /__entrar?quien=video|paid|accounts|colleague` switch
-(one value). It sets a session cookie and redirects to `/next/`. Load
+Use `GET /__entrar?quien=<key>` with one [company-specific switch](../../deploy/example/requests/README.md#screen-handoff). It sets a session cookie and redirects to `/next/`. Load
 `GET /auth/session` after switching. The BFF resolves the person again on every
 call. All POSTs require the current cookie, same-site Origin matching the
 demo address, `X-CSRF-Token` from `csrf_token`, and `Content-Type: application/json`.
@@ -107,7 +113,7 @@ parameters on the following routes.
 | GET /api/requests/health | Public liveness, `{"ok":true}` |
 | GET /api/requests/v1/board | All visible threads and guides, in list format |
 | GET /api/requests/v1/threads/{id} | One visible thread or 404 |
-| POST /api/requests/v1/person | Same five actions as above plus `approve`. Pending includes reviews for the lead |
+| POST /api/requests/v1/person | Five actions plus `approve` and `acknowledge`. The responsible human sees open work and reviews. A human `answer` is final immediately |
 | POST /api/requests/v1/simulate | Perform one of the five actions as the signed-in person's own agent. No credential returned. The server marks the actor with `simulated: true` and charges the same quota |
 
 Render thread fields as plain text. Show the person, the agent if involved,
@@ -148,3 +154,30 @@ to get the old closed thread `brisa-line`. Ask as `video` with the optional
 reference only. Paid reads the revised source from `pending.guides` and
 calls `answer` as before. Only the human lead submits `replaces: "brisa-line"`
 with `approve` or a direct human `answer`. An agent cannot supersede a reply.
+
+## Revisions and personal notices
+
+- An optional `previous_id` on a question must identify a visible, closed,
+  current answer for the same client and destination. Stale references
+  conflict. Only the responsible human can declare a replacement, by
+  submitting `replaces` with the exact previous ID on `approve` or `answer`.
+  It must match the reference if there is one. Sending a reference alone
+  never invalidates an answer.
+- The replacement takes effect on confirmation, even before the requester
+  closes. Search and board omit obsolete threads. The new one includes
+  `replaces: {id, subject, answer}`, with the old text, source, author and
+  date. The new `answer` carries the same fields. A historical detail lookup
+  includes `replaced_by` (next ID) and `current` (latest summary). Display
+  the old amount only as history. Search also matches the previous subject
+  and value.
+- The server remembers which people received an answer in a response,
+  including through their agents, plus the original requester. Serving
+  a list counts as delivery, without assuming that anyone read it.
+  `pending` and `board` include a separate `changes` array of current threads
+  awaiting that person's acknowledgement. Later revisions carry the audience
+  forward. An unread earlier notice points to the latest revision.
+- A person sends `{"action":"acknowledge","id":"<new thread id>"}` to
+  `person`. Only their own notice clears. A stale acknowledgement conflicts.
+  An agent can read the notice but cannot clear it. Neither closure nor
+  acknowledgement performs the other action. Revocation filters every list,
+  notice and historical detail immediately on the next call.
