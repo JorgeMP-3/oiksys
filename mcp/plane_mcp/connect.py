@@ -27,7 +27,7 @@ from plane_mcp.oauth import _with_params
 router = APIRouter()
 HEADERS = {'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer',
            'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
-           'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
+           'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
 AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{43}$')
 

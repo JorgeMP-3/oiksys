@@ -1,10 +1,12 @@
-# Built from the root of the repository (mcp/build.sh): the pages use the UI kit of devkit/ui and the shell's styles.
+# Built from the root of the repository (mcp/build.sh): the pages use the UI kit of devkit/ui, the shell's styles and the
+# portal's fonts.
 FROM node@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS web
 WORKDIR /build/mcp/web
 COPY mcp/web/package.json mcp/web/pnpm-lock.yaml mcp/web/pnpm-workspace.yaml ./
 RUN corepack enable && pnpm install --frozen-lockfile --ignore-scripts
 COPY devkit/ui /build/devkit/ui
 COPY public/_shell/v1/shell.css /build/public/_shell/v1/shell.css
+COPY public/_frame/v1/fonts /build/public/_frame/v1/fonts
 COPY mcp/web/ ./
 RUN pnpm run build
 
