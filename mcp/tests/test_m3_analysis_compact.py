@@ -40,7 +40,7 @@ def wall_page():
                      "work_item": {"id": identity(500 + i), "name": "Pieza", "closed": False}})
     return {"schema": "oiksys-ads.ads.v1", "project_ids": [identity(300 + i) for i in range(7)],
             "projects": [{"id": identity(300 + i), "name": name} for i, name in enumerate(
-                ("Motor Ejemplo", "Norte", "Levante", "AC", "VO", "VN", "Taller"))],
+                ("Estudio Brumela", "Norte", "Levante", "AC", "Sur", "Oeste", "Taller"))],
             "periods": periods, "accounts": [{"id": p["account_id"], "timezone_name": p["timezone"],
                 "external_account_id": "external", "provider": "meta_ads", "currency": "EUR"} for p in periods],
             "count": 75, "next_cursor": "signed-" + "a" * 943, "mixed_timezones": True,
@@ -52,7 +52,7 @@ def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size
     page = wall_page()
     if long_text:
         for i, row in enumerate(page["results"]):
-            row["name"] = f"08/10 Cendra LADERA {203 + i},52€ - Renting particular 48 meses, 10.000 km/año 🛞"
+            row["name"] = f"08/10 Cendra {203 + i},52€ - Curso de diseño de producto, 48 horas de prácticas 🎨"
             row["ai"]["action"] = "Revisar la pieza y su entrega " * 60
     assert len(json.dumps(page).encode()) > 100_000
     report["response"] = page
@@ -96,8 +96,8 @@ def test_fifty_wall_cards_keep_names_metrics_and_continuation_with_explicit_size
         assert all(row["name"].startswith(source["name"][:40]) for row, source in zip(smaller["results"], page["results"]))
 
 
-@pytest.mark.parametrize("projects,root", [([], {}), ([{"id": PROJECT, "name": "Motor Ejemplo"}], {}),
-    ([], {"project_id": PROJECT, "project_name": "Motor Ejemplo"})])
+@pytest.mark.parametrize("projects,root", [([], {}), ([{"id": PROJECT, "name": "Estudio Brumela"}], {}),
+    ([], {"project_id": PROJECT, "project_name": "Estudio Brumela"})])
 def test_client_is_inline_or_null_with_project_id_selected_in_fields(client, report, projects, root):
     report["response"] = {
         **root, "projects": projects, "results": [{"id": identity(1), **({} if root else {"project_id": PROJECT}), "metrics": [
@@ -105,7 +105,7 @@ def test_client_is_inline_or_null_with_project_id_selected_in_fields(client, rep
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_wall", {**BASE, "fields": ["client", "project_id", "cpl_change_pct"]})
     assert result["results"] == [{"id": identity(1), "project_id": PROJECT,
-        "client": "Motor Ejemplo" if projects or root else None, "cpl_change_pct": -38.5, "context": 0}]
+        "client": "Estudio Brumela" if projects or root else None, "cpl_change_pct": -38.5, "context": 0}]
     assert "clients" not in result and len(report["calls"]) == 1
 
 
@@ -191,7 +191,7 @@ def test_daily_series_keeps_ninety_dates_and_distinct_levels_with_partial_covera
     assert "truncated_fields" not in result and len(report["calls"]) == 1
 
 
-def test_dealer_months_keep_orders_provenance_and_independent_metric_groups(client, report):
+def test_client_months_keep_orders_provenance_and_independent_metric_groups(client, report):
     def month(key, partial):
         return {"month": key, "orders": {"pedidos": 8, "source": "manual", "observed_at": "2026-10-14T10:00:00Z"},
                 "metrics": {"from": key + "-01", "to": key + "-30", "connector": {"configured": True}, "groups": [
