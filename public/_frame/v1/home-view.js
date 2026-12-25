@@ -97,7 +97,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   // ── The open item ─────────────────────────────────────────────────────────
   // An image that does not come: the piece may have been resolved meanwhile, so the list is read again.
   const lost = (key) => { if (ui.lost !== key) { set({ lost: key }); home.load("pieces"); } };
-  const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>`);
+  const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img .style=${image.width && image.height ? `--ok-w: ${image.width}px; --ok-ratio: ${image.width / image.height}` : ""} @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>`);
 
   function changes(row) {
     // Whoever may not ask for changes any more can still copy what they had written.

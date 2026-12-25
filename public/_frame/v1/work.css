@@ -217,6 +217,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-about dd { overflow-wrap: anywhere; }
 .ok-shot { display: grid; gap: 0.5rem; justify-items: start; }
 .ok-shot img { display: block; width: auto; max-width: 100%; height: auto; max-height: 27rem; border: 1px solid var(--ok-line); background: var(--ok-surface-2); }
+/* Its height is known before it comes, so nothing under it moves (home-view.js gives both measures). */
+.ok-shot img[height] { width: min(100%, var(--ok-w), calc(27rem * var(--ok-ratio))); }
 .ok-shot figcaption { display: grid; grid-template-columns: auto 1fr; gap: 0 1rem; width: 100%; }
 .ok-shot figcaption summary { width: max-content; font-family: var(--ok-font); font-size: var(--ok-t-small); list-style: none; cursor: pointer; }
 .ok-shot figcaption summary::-webkit-details-marker { display: none; }
@@ -366,7 +368,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @media (max-width: 44.99rem) {
   /* Whose page it is stays in sight, and what can be pressed has room for a finger. */
   .ok-client-top { position: sticky; z-index: 5; top: calc(var(--ok-band) + env(safe-area-inset-top)); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
-  .ok-block-of > header > a { margin-block: -0.75rem; padding-block: 0.75rem; }
+  .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
+  .ok-problem button { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
   .ok-block-of li a { display: flex; align-items: center; min-height: 2.75rem; }
   .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }
