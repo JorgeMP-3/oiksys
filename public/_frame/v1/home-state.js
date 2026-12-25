@@ -10,16 +10,17 @@ import { copyOf, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER
  * @param {object} o
  * @param {Record<string, (from?: string) => Promise<object[] & { next?: string }>>} o.sources  one read per source, that gives rows; each fails alone
  * @param {() => Promise<Map<string, string>>} [o.later]  what was put off
+ * @param {() => Promise<object[]>} [o.finished]  what this person has done already
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [o.drafts]
  * @param {boolean} [o.writes]  whether this person may write a to-do: without it, its form is not there, also when the address asks for it
  * @param {string} [o.me]  who this list is of: what is given to somebody else leaves it
  */
-export function createHome({ sources, later, send, address, me, writes = true, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
+export function createHome({ sources, later, finished, send, address, me, writes = true, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
   const listeners = new Set(), make = todoMaker(send, drafts), place = () => { const asked = placeOf(address.search()); return { ...asked, form: asked.form && writes }; };
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
-    busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, drafts: {}, read: null };
+    busy: new Set(), problems: new Map(), finished: null, done: null, gone: null, focus: null, drafts: {}, read: null };
   let lists = listsOf([], state.later, { now: now() });
   const set = (change) => {
     state = { ...state, ...change };
@@ -148,7 +149,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     const back = undoable(action, row, result.body) ? { action, row: now_, until: state.later.get(key) ?? null } : null;
     if (action === "changes") draft(key, "");
     const message = row.completion ? { past: row.completion.past } : { title: input.title ?? row.title };
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, ...message, to: input.name ?? input.until ?? "", needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, ...message, to: input.name ?? input.until ?? "", free: action === "edit" && !input.people?.length ? input.at?.name ?? "" : null, needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
     if (action === "later") set({ later: with_(state.later, key, input.until) });
     else if (action === "back") set({ later: with_(state.later, key, null) });
     else if (action === "assign" && !given) put(key, { people: input.people ?? row.people, revision: result.body?.revision ?? row.revision });
@@ -156,6 +157,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     // What has been seen stays, among the ones already read.
     else if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => !["seen", "later"].includes(one)) });
     else put(key, null);
+    if (action === "done" && state.finished) readFinished();
     if (wasOpen && leaves) { go({ open: null }, { replace: true }); set({ focus: { key: focus, at: Date.now() } }); }
     return true;
   }
@@ -182,6 +184,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
       set({ sources: { ...state.sources, [source]: { ...state.sources[source], rows: [...state.sources[source].rows.filter((row) => row.key !== key), back] } } });
     }
     set({ done: null, focus: { key: last.row.key, at: Date.now() } });
+    if (last.action === "done" && state.finished) readFinished();
   }
   /** After an answer that never came: it reads again, and says whether it was saved. */
   async function check(key) {
@@ -216,8 +219,26 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     if (key && !another) draft(key, "");
     const [row] = todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }), to = item.assignee_id && item.assignee_id !== me ? made.item.assignee?.name : "";
     if (state.form && !another) go({ view: "mine" }, { replace: true });
-    set({ done: { action: to ? "givenNew" : "saved", title: made.item.title, to, needs: "todos", undo: null }, ...(row && !to ? { focus: { key: row.key, at: Date.now() }, sources: { ...state.sources, todos: { ...state.sources.todos, rows: [...state.sources.todos.rows.filter((one) => one.key !== row.key), row] } } } : {}) });
+    set({ done: { action: to ? "givenNew" : "saved", title: made.item.title, to, free: item.assignee_id ? null : made.item.client?.name ?? "", needs: "todos", undo: null }, ...(row && !to ? { focus: { key: row.key, at: Date.now() }, sources: { ...state.sources, todos: { ...state.sources.todos, rows: [...state.sources.todos.rows.filter((one) => one.key !== row.key), row] } } } : {}) });
     return null;
+  }
+  /** «Ver lo hecho»: asked for when it is opened. */
+  async function readFinished(on = true) {
+    if (!on) return set({ finished: null });
+    if (state.finished?.kind !== "ready") set({ finished: { kind: "loading", rows: [] } });
+    const answer = await finished().then((rows) => ({ kind: "ready", rows }), () => ({ kind: "down", rows: [] }));
+    if (state.finished) set({ finished: answer });
+  }
+  /** It was not done after all: it goes back to where it was, which the server knows. */
+  async function reopen(row) {
+    if (state.busy.has(row.key)) return;
+    set({ busy: new Set([...state.busy, row.key]), done: null });
+    const result = await perform(send, "done", row, { undo: true }), busy = new Set(state.busy);
+    busy.delete(row.key);
+    if (!result.ok) { set({ busy, done: { action: "notReopened", title: row.title, needs: null, undo: null, problem: result.problem } }); return readFinished(); }
+    set({ busy });
+    await Promise.all([load(row.source), readFinished()]);
+    set({ done: { action: "reopened", title: row.title, needs: needsOf("done", row), undo: null }, focus: { key: row.key, at: Date.now() } });
   }
   function draft(key, value) {
     drafts.set(key, value || null);
@@ -225,7 +246,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
   }
 
   return {
-    start, load, fresh, go, act, undo, check, create, draft, draftOf, find,
+    start, load, fresh, go, act, undo, check, finished: finished && readFinished, reopen, create, draft, draftOf, find,
     state: () => state, lists: () => lists,
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */

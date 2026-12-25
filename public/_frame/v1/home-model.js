@@ -83,12 +83,18 @@ export function pieceRows(value, { link, approves = false }) {
   });
 }
 
+/** What this person has finished: GET /api/work/v1/done. */
+export function doneRows(value) {
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("done");
+  return value.items.filter((item) => ["tasks", "todos"].includes(item?.source) && text(item.id) && text(item.title)).map((item) => ({ key: item.source + ":" + item.id, source: item.source, id: item.id, title: text(item.title), context: clientOf(item.client)?.name ?? "", at: instant(item.done_at), revision: item.revision ?? null, reopens: item.revision != null && canOf(item).has("done") }));
+}
+
 /** Conversations of GET /api/reception/v1/summary: without a client, somebody has to say whose they are; with one, they have arrived. */
 export function receptionRows(value) {
   if (value?.schema_version !== "oiksys.reception.summary.v1" || !Array.isArray(value.items)) invalid("reception");
   return Object.assign(value.items.filter((item) => text(item?.id)).map((item) => {
     const channel = t.channels[item.channel] ?? t.sources.reception, can = canOf(item), client = text(item.client_name) && !item.unassigned ? { id: null, name: text(item.client_name) } : null;
-    const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: text(item.sender_display), href: null };
+    const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: text(item.sender_display), answered: item.answered ?? null, href: null };
     return client ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: [...(can.has("seen") ? ["seen"] : []), "later"] })
       : row("reception", item.id, "decision", { ...own, context: [t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: [...(can.has("classify") ? ["classify"] : []), "later"] });
   }), { next: text(value.next_cursor) || null });

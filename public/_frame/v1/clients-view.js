@@ -61,7 +61,7 @@ const BLOCKS = {
   studio: (answer, { opens }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, opens)}${pieces(t.studio.pending, answer.pending, opens)}</div>`,
   // What was said is read here too: each conversation opens in its place.
   reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => {
-    const head = html`<b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span></small>`;
+    const head = html`<b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span>${typeof row.answered === "boolean" ? html`<span>${t.reception[row.answered ? "answered" : "open"]}</span>` : nothing}</small>`;
     return html`<li>${row.body ? html`<details class="ok-read"><summary>${head}</summary><blockquote class="ok-said-text">${row.body}</blockquote></details>` : html`<span>${head}</span>`}</li>`;
   })}</ul>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
@@ -146,7 +146,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     return html`${answer.kind === "empty" ? quiet(t.todos.empty) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
       const why = state.problems.get(row.key) ?? (ui.why?.key === row.key ? ui.why : null), items = more(row), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
-        <span><b>${row.title}</b><small>${who ? html`<span>${who.id === me ? t.todos.mine : who.name}</span>` : nothing}${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
+        <span><b>${row.title}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
         <span class="ok-todo-do">${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}${items.length ? menu({ title: row.title, items, trigger: { label: T.more, about: row.title, icon: "dots", only: true, variant: "quiet", disabled: busy } }) : nothing}</span>
         ${why ? problemLine(problemText(why), why.kind === "unknown" ? html`<button type="button" @click=${() => clients.finish(row)}>${a.check}</button>` : nothing) : nothing}
       </li>`;
@@ -235,7 +235,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, html`${kept(clients.draftOf())}${button({ label: t.list, click: () => clients.open(null) })}`)}</article>`)}
-      ${doneLine({ done, name: done && (done.action === "given" ? a.did.given(done.to) : t.did[done.action] ?? a.did[done.action]), undo: (done?.undo || done?.todo) && clients.undo, dismiss: clients.dismiss })}
+      ${doneLine({ done, name: done && (done.free != null ? a.did.free(done.free) : done.action === "given" ? a.did.given(done.to) : t.did[done.action] ?? a.did[done.action]), undo: (done?.undo || done?.todo) && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     const rows = clients.waiting() ?? 0;
     if (opened) left(false); else if (rows < seen.rows) left();

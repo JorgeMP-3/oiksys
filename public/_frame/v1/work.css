@@ -312,6 +312,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-client.is-archived { grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; }
 .ok-client.is-archived b { overflow-wrap: anywhere; color: var(--ok-fg-2); font-weight: 500; }
 .ok-client.is-archived[data-busy] { opacity: 0.55; }
+.ok-client.is-archived small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-client-head { display: none; }
 .ok-client .ok-row-main { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0.1875rem 0.75rem; align-items: baseline; }
 .ok-client .ok-row-main b, .ok-client-next { grid-column: 1 / -1; }

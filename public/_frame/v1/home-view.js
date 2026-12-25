@@ -75,6 +75,14 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${problem && !open ? problemOfRow(row, problem) : nothing}
     </li>`;
   }
+  /** What this person has finished, at the end of what is theirs to do and only when it is asked for. */
+  function finished({ finished: known, busy }) {
+    const w = t.finished;
+    return html`<button class="ok-older" type="button" aria-expanded=${String(Boolean(known))} @click=${() => home.finished(!known)}>${w.show}</button>
+      ${!known ? nothing : known.kind === "loading" ? loading() : known.kind === "down" ? problemLine(w.down, html`<button type="button" @click=${() => home.finished()}>${T.retry}</button>`)
+        : !known.rows.length ? html`<p class="ok-list-note" role="status">${w.none}</p>`
+        : html`<ul class="ok-rows" aria-label=${w.name}>${repeat(known.rows, (row) => row.key, (row) => html`<li class="ok-client is-archived" ?data-busy=${busy.has(row.key)}><span><b>${row.title}</b><small>${row.context ? `${row.context} · ` : ""}${shortMoment(row.at)}</small></span>${row.reopens ? button({ label: w.back, about: row.title, needs: needsOf("done", row), disabled: busy.has(row.key), click: () => home.reopen(row) }) : nothing}</li>`)}</ul>`}`;
+  }
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
     const waiting = of("loading").length > 0, down = of("down"), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
@@ -94,6 +102,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (source.next ? html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older}</button>` : nothing)) : nothing}
+      ${mine && home.finished ? finished(state) : nothing}
       ${view === "arrived" ? sources.map(([, { all }]) => (all ? html`<a class="ok-older" href=${all} target="_blank" rel="noopener">${t.allInPlane}</a>` : nothing)) : nothing}
     </section>`;
   }
@@ -209,7 +218,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     </article>`;
   }
 
-  const doneName = ({ action, to, past }) => past ?? (action === "given" || action === "givenNew" ? a.did.given(to) : action === "later" ? a.did.until(namedDay(to)) : action === "classify" && to ? a.did.classifiedIn(to) : a.did[action]);
+  const doneName = ({ action, to, past, free }) => past ?? (free != null ? a.did.free(free) : action === "given" || action === "givenNew" ? a.did.given(to) : action === "later" ? a.did.until(namedDay(to)) : action === "classify" && to ? a.did.classifiedIn(to) : a.did[action]);
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {

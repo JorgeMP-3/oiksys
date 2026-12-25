@@ -241,7 +241,7 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
       return result.problem;
     }
     const given = change.person && change.person !== row.people[0]?.id;
-    set({ done: { action: given ? "given" : action, title: change.title ?? row.title, to: change.name, needs: "todos", did: action, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
+    set({ done: { action: given ? "given" : action, title: change.title ?? row.title, to: change.name, free: action === "edit" && !change.person ? change.at?.name ?? "" : null, needs: "todos", did: action, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
     await again(one);
     return null;
   }

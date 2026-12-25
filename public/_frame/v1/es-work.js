@@ -40,6 +40,7 @@ export default catalogue({
     backOn: (day) => `Vuelve ${day}`, choose: ["Elige algo de la lista", "Se abre aquí, sin perder tu sitio."],
     older: "Ver conversaciones más antiguas", allInPlane: "Ver todos en Plane", seen: "Vistos",
     held: { mine: (n) => `Hay ${plural(n, "pendiente", "pendientes")} más`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más`, later: (n) => `Hay ${n} más` },
+    finished: { show: "Ver lo hecho", name: "Hecho", none: "Nada en las dos últimas semanas.", down: "No se ha podido leer lo que has hecho.", back: "Reabrir" },
     gone: (who) => `Esto ya no está pendiente. ${who ? `El último cambio es de ${who}.` : "Puede que alguien lo haya resuelto."}`,
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
@@ -75,7 +76,7 @@ export default catalogue({
       why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
     plan: { name: (month) => `Plan de ${month}`, pieces: "Piezas", published: "Publicadas", alerts: "Con alertas", empty: "Sin piezas este mes.", big: "Este mes tiene demasiadas piezas para contarlas aquí." },
     studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", undated: "sin fecha", more: (n) => `y ${n} más` },
-    webs: { empty: "Sin webs publicadas." }, reception: { empty: "Ninguna conversación." }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú" },
+    webs: { empty: "Sin webs publicadas." }, reception: { empty: "Ninguna conversación.", answered: "Contestado", open: "Sin contestar" }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú", nobody: "Sin asignar" },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
@@ -93,8 +94,8 @@ export default catalogue({
   actions: {
     done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", edit: "Editar", delete: "Borrar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",
     back: "Traer ahora", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", saved: "Guardado", unsaved: "Pendiente sin guardar", checked: "Sí se guardó", left: "Ya no está en tu lista",
-      given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, until: (day) => `Aplazado hasta ${day}` },
+    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", reopened: "Reabierto", notReopened: "Sin reabrir", saved: "Guardado", unsaved: "Pendiente sin guardar", checked: "Sí se guardó", left: "Ya no está en tu lista",
+      given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, free: (client) => (client ? `Sin nadie: se ve en ${client}` : "Sin nadie: solo lo ves tú"), until: (day) => `Aplazado hasta ${day}` },
   },
   problems: {
     denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.",

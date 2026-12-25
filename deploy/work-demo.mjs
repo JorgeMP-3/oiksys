@@ -51,7 +51,7 @@ const START = {
     agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6, link: "/next/resultados/" }],
     offers: [{ id: "o1", name: "Oferta Nébula Nova", client: client(0), state: "vencida", ads: ["Nova, imagen con precio", "Nova, vídeo corto", "Nova, carrusel"] }],
     alerts: [{ ad: "Entrega inmediata, carrusel", client: client(0), value: "la misma persona lo ha visto 4 veces" }, { ad: "Financiación al 0 %", client: client(1), value: "el contacto cuesta el doble que hace un mes" }],
-    todos: null,
+    todos: [],
   }),
   workshop: (client) => ({
     tasks: [], pieces: [], conversations: null, notices: [], offers: [], alerts: [],
@@ -95,7 +95,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
   const forbidden = () => error(403, "forbidden");
-  const sources = fixtures?.sources ?? (company === "workshop" ? ["todos"] : ["tasks", "pieces", "signals", "notifications", "reception", "agents"]);
+  const sources = fixtures?.sources ?? (company === "workshop" ? ["todos"] : ["tasks", "pieces", "signals", "notifications", "reception", "agents", "todos"]);
   function answer(method, url, body, context = {}) {
     const { me = first, visible = clients, allowed = sources, approve = true, results = true } = context;
     const directory = new Map(visible.map(c => [c.id, c]));
@@ -146,6 +146,14 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       }
       if (path === "/api/work/v1/later") return [200, work({ items: [...later.values()].filter(item =>
         item.until > today() && may(item.source) && find(item.source, item.id)) })];
+      // What this person has finished in the last two weeks, the latest first.
+      if (path === "/api/work/v1/done") {
+        const since = new Date(now().getTime() - 14 * 86_400_000).toISOString();
+        return [200, work({ items: ["tasks", "todos"].filter(source => sources.includes(source) && may(source)).flatMap(source => rows(source)
+          .filter(one => one.done && one.doneBy === me && one.doneAt >= since)
+          .map(one => ({ source, id: one.id, title: one.title, client: client(one.client), done_at: one.doneAt, revision: one.revision, can: ["done"] })))
+          .sort((a, b) => b.done_at.localeCompare(a.done_at)) })];
+      }
       if (route === "todos") {
         const id = query.get("client");
         if (id !== null && !directory.has(id)) return missing();
@@ -175,7 +183,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         // Of a client, every conversation; of the person, the ones that still wait for somebody.
         const items = rows(route).filter(one => asked !== null ? one.client === asked : !one.done && !read(route, one)).map(one => ({
           id: one.id, channel: one.channel, title: one.title, text: one.text, sender_display: one.from, client: client(one.client),
-          client_name: client(one.client)?.name ?? null, unassigned: !one.client, last_message_at: ago(one.ago), href: null,
+          client_name: client(one.client)?.name ?? null, unassigned: !one.client, last_message_at: ago(one.ago), answered: Boolean(one.answered), href: null,
           can: [one.client ? "seen" : "classify"],
         }));
         return [200, { schema_version: "oiksys.reception.summary.v1", pending_total: items.length, next_cursor: null, items }];
@@ -284,7 +292,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           one.changedBy = other;
           return conflict(one);
         }
-        if (action === "done") one.done = body.done;
+        if (action === "done") Object.assign(one, { done: body.done, doneBy: me, doneAt: now().toISOString() });
         else if (action === "edit") Object.assign(one, { title: next.title.trim(), due: next.due, client: next.client_id, who: next.assignee_id });
         else if (action === "delete") world.todos.splice(world.todos.indexOf(one), 1);
         else one.who = body.person_id;
