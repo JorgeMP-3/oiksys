@@ -6,13 +6,15 @@
 
 /* The clients. */
 @media (min-width: 45rem) { .ok-split.is-results[data-side] { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); } }
-.ok-split.is-results .ok-client:has(.ok-client-n) { min-height: 3.5rem; }
-.ok-split.is-results .ok-client .ok-row-main { column-gap: 0.5rem; }
+:is(.is-results > .ok-list-area, .ok-rs-pick) .ok-client:has(.ok-client-n) { min-height: 3.5rem; }
+.ok-work :is(.is-results > .ok-list-area, .ok-rs-pick) .ok-row-main { column-gap: 0.5rem; }
 .ok-client-n.ok-rs-look { color: var(--ok-fg); }
 .ok-client-n + .ok-rs-look::before { content: "· "; color: var(--ok-fg-3); }
 .ok-rs-pick { margin-inline: calc(-1 * var(--ok-gutter)); }
 .ok-rs-pick .ok-rows { border-top: 1px solid var(--ok-line); }
 .ok-rs-pick .ok-client[data-open] { background: var(--ok-surface-2); }
+
+@media (max-width: 44.99rem) { .ok-work .ok-panel.is-results { padding-top: 0.75rem; } }
 
 /* The name, on a phone, is also how the client is changed. */
 .ok-work .ok-rs-switch { display: flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
@@ -20,6 +22,9 @@
 .ok-work .is-results .ok-client-top { gap: 0.5rem; }
 .ok-work .is-results .ok-client-top > :last-child { margin-right: -0.5rem; }
 .ok-rs-dates { margin-top: -0.75rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
+
+/* The focus comes back to the name when its list closes: chosen with a finger, it needs no mark. */
+.ok-work .ok-rs-switch[data-touched]:focus-visible { outline: none; }
 
 /* What is understood in five seconds. */
 .ok-rs-says { display: grid; gap: 0.375rem; min-height: 4.75rem; align-content: start; padding-block: 0.25rem 1.25rem; }
@@ -43,6 +48,8 @@
 /* What is wrong now. */
 .ok-work .ok-rs-wrong li { align-items: start; padding-block: 0.625rem; }
 .ok-work .ok-rs-wrong small { display: block; }
+.ok-work .ok-rs-wrong small > span + span::before { margin: 0 0.375rem; }
+.ok-work .ok-rs-wrong > li:last-child { border-bottom: 0; padding-bottom: 0; }
 .ok-rs-wrong [data-late] { font-weight: 500; }
 .ok-rs-wrong summary { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.75rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); list-style: none; cursor: pointer; }
 .ok-work .is-results summary::-webkit-details-marker { display: none; }
@@ -59,7 +66,8 @@
 .ok-work .ok-rs-seg button[aria-pressed="true"] { background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 -2px 0 var(--ok-accent); }
 .ok-work .ok-rs-seg button:focus-visible { outline-offset: -3px; }
 .is-results .ok-block-of > header { align-items: center; min-height: 1.75rem; }
-.ok-rs-units { padding: 1rem 0; border-top: 1px solid var(--ok-line); }
+.ok-rs-units { padding-top: 1rem; border-top: 1px solid var(--ok-line); }
+.ok-work .ok-rs-units + .ok-block-of { border-top: 0; }
 
 /* Where the change comes from. */
 .ok-rs-causes li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 38%) 3rem; align-items: center; gap: 0 0.75rem; min-height: 3rem; padding: 0.375rem 0; border-top: 1px solid var(--ok-line); }
@@ -109,6 +117,7 @@
 .ok-work .is-results .ok-block-of { padding-bottom: 1.25rem; }
 @container ok-client (min-width: 44rem) {
   .ok-work .is-results .ok-block-of { grid-column: auto; }
+  .ok-work .ok-rs-units ~ [data-block="when"] { border-top: 0; }
   .ok-work .is-results :is([data-block="now"], [data-block="rest"], .ok-rs-units), .ok-work .is-results .ok-blocks[data-wide] [data-block="crm"], .ok-work .is-results .ok-block-of[data-block="ads"]:first-child, .ok-work .is-results [data-block="now"] + [data-block="ads"] { grid-column: 1 / -1; }
 }
 @media (min-width: 60rem) and (pointer: fine) {

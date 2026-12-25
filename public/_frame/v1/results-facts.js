@@ -39,8 +39,6 @@ export function placeOf(search, today) {
 export function queryOf({ client, dates, before, unit, source, by, series }) {
   return "?" + new URLSearchParams(Object.entries({ cliente: client, desde: dates.from, hasta: dates.to, antes_desde: before?.from, antes_hasta: before?.to, dato: unit, fuente: source, por: by === "brands" ? null : by, serie: series }).filter(([, value]) => value));
 }
-/** By days while they can be told apart; from there on, by weeks. The person can ask for the other one. */
-export const seriesOf = ({ series, dates }) => series ?? (Date.parse(dates.to) - Date.parse(dates.from) > 45 * 86400_000 ? "week" : "day");
 
 /** The clients of this person: the projects Plane lets them read, with the name and the page each has in the registry. */
 export function clientsOf(projects, registry) {
@@ -68,6 +66,18 @@ export function gapOf(points) {
   if (!lost.length) return null;
   const first = points[lost[0]], last = points[lost.at(-1)], together = lost.at(-1) - lost[0] === lost.length - 1 && lost.length < points.length;
   return { count: lost.length, of: points.length, from: together ? first.date ?? first.period?.from ?? null : null, to: together ? last.date ?? last.period?.to ?? null : null };
+}
+/** What has come in up to each day: day by day it goes up and down, and added up it shows when both periods part. */
+export function addedUp({ current, previous, ...series }) {
+  const add = (points) => { let sum = 0; return (points ?? []).map((point) => (hasReading(point.metrics?.total) ? { ...point, metrics: { total: (sum += point.metrics.total) } } : point)); };
+  return { ...series, current: add(current), previous: add(previous) };
+}
+/** From when one period is always on the same side of the other: null when that is from the first day, or something is missing. */
+export function partedOf(series) {
+  const { current, previous } = addedUp(series), sides = current.map((point, i) => Math.sign(point.metrics?.total - previous[i]?.metrics?.total)), last = sides.at(-1);
+  if (!last || gapOf(current) || gapOf(previous)) return null;
+  const from = sides.findLastIndex((side) => side !== last) + 1, point = current[from];
+  return from > 0 ? { behind: last < 0, day: point.date ?? point.period?.from ?? null } : null;
 }
 /**
  * Whether the change of a unit can be believed. What is missing can only add: with days missing now, more is still more,

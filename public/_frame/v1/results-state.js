@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Resultados remembers: the clients, the one that is open with its dates, and what the CRM and the
 // ads answered about it. No screen here: whoever draws it subscribes. What is open lives in the address, so Back, a
 // refresh and a copied link lead to the same figures; and in this browser stays only which one it was, for the next visit.
-import { ALL, DEFAULT, adsOf, beforeOf, clientOf, clientsOf, datesOf, periodOf, placeOf, queryOf, seriesOf, wrongOf } from "./results-facts.js";
+import { ALL, DEFAULT, adsOf, beforeOf, clientOf, clientsOf, datesOf, periodOf, placeOf, queryOf, wrongOf } from "./results-facts.js";
 import { blockOf } from "./dept-model.js";
 import { myClientsOf } from "./clients-model.js";
 import { reportFailure } from "./report-model.js";
@@ -46,7 +46,7 @@ export function createResults({ read, session, link, may, address, memory, today
   }
   const adsKey = ({ from, to }) => `ads ${from} ${to}`;
   const readAds = (dates) => ask(adsKey(dates), async () => { const answer = await lists(dates), block = blockOf(answer.stats); return block.kind === "down" ? { kind: "down" } : { kind: "ready", items: block.items, more: answer.more }; });
-  const asked = (place) => { const before = place.before ?? beforeOf(place.dates); return { project_id: clientOf(state.clients, place.client)?.project, ...place.dates, compare_from: before.from, compare_to: before.to, granularity: seriesOf(place) }; };
+  const asked = (place) => { const before = place.before ?? beforeOf(place.dates); return { project_id: clientOf(state.clients, place.client)?.project, ...place.dates, compare_from: before.from, compare_to: before.to, granularity: place.series === "week" ? "week" : "day" }; };
   const shapeOf = (value) => ({ kind: "ready", report: value?.report ?? null, unavailable: (value?.unavailable ?? []).some((part) => part.dimension === "comercial") });
   const readReport = (params) => ask("report " + JSON.stringify(params), async () => {
     const get = (own) => read("/api/sections/results?" + new URLSearchParams(own), SLOW);

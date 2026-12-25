@@ -27,7 +27,14 @@ const STORIES = [
 ];
 const SOURCE = { web: { name: "Formularios de la web", provider: "CRM Web" }, teléfono: { name: "Centralita", provider: "CRM Ejemplo" } };
 const silent = (story, ago) => ago < 0 || Boolean(story.silent && ago >= story.silent[0] && ago <= story.silent[1]);
+const counted = new Map();
+/** The count of a day, made once: every table and every series of a report adds up the same ones. */
 function countOf(story, line, unit, day) {
+  const key = `${day} ${unit} ${line.slice(0, 4).join("/")}`;
+  if (!counted.has(key)) counted.set(key, countNow(story, line, unit, day));
+  return counted.get(key);
+}
+function countNow(story, line, unit, day) {
   const ago = agoOf(day), key = `${line.slice(0, 4).join("/")} ${ago}`, rate = (ago > story.turn ? line[4] : line[5]) * weekday(ago) * (ago === 0 ? 0.4 : 1);
   const leads = Math.floor(rate * (0.8 + 0.4 * chance(key)) + chance("part " + key));
   if (unit === "lead") return leads;

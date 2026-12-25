@@ -10,7 +10,7 @@ import { FILTER_MAX, matching, periodOf as rangeOf } from "./clients-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { reportRows } from "./report-model.js";
-import { ALL, adsVerdictOf, beforeOf, causesOf, doubtful, gapOf, isOf, segmentsOf, seriesOf, sourceKey, totalOf, verdictOf, whyOf } from "./results-facts.js";
+import { ALL, adsVerdictOf, beforeOf, causesOf, doubtful, gapOf, isOf, partedOf, segmentsOf, sourceKey, totalOf, verdictOf, whyOf } from "./results-facts.js";
 import { bar, chart, nameOf } from "./results-chart.js";
 import { ask, askEnd, button, doneLine, empty, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
@@ -42,7 +42,7 @@ const compared = (comparison, sure) => [known(hasReading(comparison.previous) ? 
  * @param {{ results: ReturnType<typeof import("./results-state.js").createResults>, ads: { href: string } | null }} o  `ads`: the application of the ads, for whoever has it
  */
 export function mountResults(place, { results, ads: application }) {
-  const ui = { filter: "", all: false, done: null, form: null };
+  const ui = { filter: "", all: false, done: null, touched: false };
   let sheet = null, question = null;
   const many = () => results.state().clients.length > 1;
 
@@ -63,15 +63,16 @@ export function mountResults(place, { results, ads: application }) {
   }
   const options = () => [...(results.state().wrong.kind === "absent" ? [] : [null]), ...matching(results.state().clients, ui.filter)];
   const filter = (again) => (results.state().clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${R.filter}</span><input type="search" .value=${ui.filter} maxlength=${FILTER_MAX} placeholder=${R.filter} autocomplete="off" spellcheck="false" @input=${(event) => { ui.filter = event.target.value; again(); }}></label></p>` : nothing);
-  const rows = (rest) => html`<ul class="ok-rows">${repeat(options(), (client) => client?.id ?? ALL, (client) => {
+  const rows = (choose) => html`<ul class="ok-rows">${repeat(options(), (client) => client?.id ?? ALL, (client) => {
     const id = client?.id ?? ALL, current = id === results.state().place.client;
-    return html`<li class="ok-client" data-key=${id} ?data-open=${current}><a class="ok-row-main" href=${results.href({ client: id, source: null })} aria-current=${current ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); rest(id); } }}><b>${client?.name ?? R.all}</b>${said(client)}</a></li>`;
+    return html`<li class="ok-client" data-key=${id} ?data-open=${current}><a class="ok-row-main" href=${results.href({ client: id, source: null })} aria-current=${current ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); ui.touched = event.detail > 0; choose(id); } }}><b>${client?.name ?? R.all}</b>${said(client)}</a></li>`;
   })}</ul>${matching(results.state().clients, ui.filter).length ? nothing : html`<p class="ok-list-note" role="status">${R.noMatch}</p>`}`;
-  const list = () => html`<section class="ok-list-area" aria-label=${R.client} @keydown=${walk}>${filter(draw)}${rows(open)}</section>`;
+  const list = () => html`<section class="ok-list-area" aria-label=${R.client} @keydown=${walk}>${filter(draw)}${rows(open)}${results.may.ads ? html`<p class="ok-list-foot">${R.foot}</p>` : nothing}</section>`;
   // On the phone the same rows come from below, when the name is pressed.
   function change() {
     ui.filter = "";
     sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
+    document.querySelector(".ok-rs-pick .ok-client[data-open] a")?.focus();
   }
 
   // ── What is wrong now ─────────────────────────────────────────────────────
@@ -97,7 +98,7 @@ export function mountResults(place, { results, ads: application }) {
     const body = kind === "loading" ? waiting : kind === "empty" ? quiet(R.ads.none) : kind !== "ready" ? problemLine(R.ads.down, html`<button type="button" @click=${results.retry}>${T.retry}</button>`)
       : groups.map((group) => html`${groups.length > 1 ? html`<h4>${R.ads.of(group.currency)}</h4>` : nothing}${figures([{ name: R.ads.leads, comparison: group.leads, write: count },
         { name: R.ads.spend, comparison: group.spend, write: (n) => money(n, group.currency), sentiment: "neutral" }, { name: R.ads.cpl, comparison: group.cpl, write: (n) => money(n, group.currency), sentiment: "lower-good" }])}`);
-    return block("ads", R.ads.name, body, href ? html`<a href=${href} aria-label="${T.actions.open} ${R.ads.name}">${T.actions.open}</a>` : nothing);
+    return block("ads", R.ads.name, body, html`<span>${R.ads.about}</span>${href ? html`<a href=${href} aria-label="${T.actions.open} ${R.ads.name}">${T.actions.open}</a>` : nothing}`);
   }
 
   // ── The report ────────────────────────────────────────────────────────────
@@ -109,9 +110,9 @@ export function mountResults(place, { results, ads: application }) {
       choices({ name: R.cause.name, list: Object.entries(R.cause.by), chosen: by, choose: (id) => { ui.all = false; results.go({ by: id }, { quiet: true }); } }));
   }
   function whenBlock(segment, weekly) {
-    const { place: seen, hover } = results.state(), { series } = segment;
-    return block("when", R.when.name, html`${series ? chart({ series, unit: segment.unit, hover, onHover: results.hover }) : quiet(R.when.none)}${weekly ? quiet(R.when.weekly) : nothing}`,
-      choices({ name: R.when.name, list: Object.entries(R.when.by), chosen: series?.granularity ?? seriesOf(seen), choose: (id) => results.go({ series: id }, { quiet: true }) }));
+    const { place: seen, hover } = results.state(), { series } = segment, how = weekly && seen.series === "day" ? "week" : seen.series ?? "sum", parted = series && how === "sum" ? partedOf(series) : null;
+    return block("when", R.when.name, html`${series ? chart({ series, how, unit: segment.unit, hover, onHover: results.hover }) : quiet(R.when.none)}${weekly && how !== "sum" ? quiet(R.when.weekly) : nothing}`,
+      html`${parted?.day ? html`<span>${R.when.parted(parted.behind, dayOf(parted.day))}</span>` : nothing}${choices({ name: R.when.name, list: Object.entries(R.when.by), chosen: how, choose: (id) => results.go({ series: id === "sum" ? null : id }, { quiet: true }) })}`);
   }
   /** Every figure the report brings, for whoever needs one of them: folded, because it is not what people come for. */
   function restOf(report, segments, segment, unavailable) {
@@ -130,7 +131,7 @@ export function mountResults(place, { results, ads: application }) {
   const says = ({ kind, parts }) => html`<p class="ok-rs-verdict">${R.goes[kind] ? html`<b data-good=${kind === "good"}>${R.goes[kind]}</b>: ` : nothing}${R.says[kind](parts)}</p>`;
   function missing(segments) {
     const [now, before] = ["current", "previous"].map((key) => gapOf(segments[0].series?.[key])), gap = now ?? before;
-    if (gap?.from) return R.missing[now ? "some" : "before"](gap.from === gap.to ? dayOf(gap.from) : `${dayOf(gap.from)} al ${dayOf(gap.to)}`);
+    if (gap?.from) return R.missing[now ? "some" : "before"](R.span(dayOf(gap.from), dayOf(gap.to)));
     return gap ? R.missing.loose(gap.count, gap.of) : segments.some((segment) => segment.status && segment.status !== "complete") ? R.missing.partial : null;
   }
   function clientBody(client) {
@@ -143,8 +144,8 @@ export function mountResults(place, { results, ads: application }) {
     return html`<div class="ok-rs-says">${said ? says(said) : !answer || answer.kind === "loading" || own.kind === "loading" ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}
         ${none ? html`<p class="ok-note"><b>${R.report[none][0]}.</b> ${R.report[none][1]}${none === "down" ? html` <button type="button" @click=${results.retry}>${T.retry}</button>` : nothing}</p>` : nothing}</div>
       <div class="ok-blocks" ?data-wide=${wide}>
-        ${answer?.kind === "loading" ? block("crm", R.crm, waiting) : segments.length ? block("crm", R.crm, figures(segments.map((one) => ({ name: R.unit(one.unit), comparison: totalOf(one), write: reading, sure: !doubtful(one) }))),
-          source ? html`<span>${R.rest.only(source.name ?? source.provider ?? R.rest.unnamed)}</span><button class="ok-rs-link" type="button" @click=${() => results.go({ source: null }, { quiet: true })}>${R.rest.everything}</button>` : nothing) : nothing}
+        ${answer?.kind === "loading" ? block("crm", R.crm.name, waiting) : segments.length ? block("crm", R.crm.name, figures(segments.map((one) => ({ name: R.unit(one.unit), comparison: totalOf(one), write: reading, sure: !doubtful(one) }))),
+          source ? html`<span>${R.rest.only(source.name ?? source.provider ?? R.rest.unnamed)}</span><button class="ok-rs-link" type="button" @click=${() => results.go({ source: null }, { quiet: true })}>${R.rest.everything}</button>` : html`<span>${R.crm.about}</span>`) : nothing}
         ${adsBlock(client)}${wrongBlock(client)}
         ${segment ? html`${segments.length > 1 ? html`<div class="ok-rs-units">${choices({ name: R.units, list: segments.map((one) => [one.unit, R.unit(one.unit)]), chosen: segment.unit, choose: (unit) => results.go({ unit: unit === segments[0].unit ? null : unit }, { quiet: true }) })}</div>` : nothing}
           ${causeBlock(segment, seen.by)}${whenBlock(segment, answer.weekly)}${restOf(report, segments, segment, answer.unavailable)}` : nothing}
@@ -163,8 +164,8 @@ export function mountResults(place, { results, ads: application }) {
     const client = results.client(), { place: { dates } } = results.state(), before = results.before(), name = client?.name ?? R.all, fiche = client?.page ? clientPageOf(client.page, PAGES.clients) : null;
     const items = [...(fiche ? [{ id: "page", label: R.page, href: fiche }] : []), { id: "print", label: R.print, run: () => print() }], sends = phone.matches && Boolean(navigator.share);
     return html`<article class="ok-panel is-client is-results" aria-labelledby="ok-client-title">
-      <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${phone.matches && many() ? html`<button type="button" class="ok-rs-switch" aria-haspopup="dialog" @click=${change}>${name}${icon("down")}<span class="ok-sr">. ${R.change}</span></button>` : name}</h2>
-        ${button({ label: sends ? R.share.send : R.share.copy, click: share })}${menu({ title: T.more, items, trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}</header>
+      <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${phone.matches && many() ? html`<button type="button" class="ok-rs-switch" aria-haspopup="dialog" ?data-touched=${ui.touched} @click=${change}>${name}${icon("down")}<span class="ok-sr">. ${R.change}</span></button>` : name}</h2>
+        ${phone.matches ? html`<button class="ok-btn is-quiet is-icon" type="button" aria-label=${sends ? R.share.send : R.share.copy} title=${sends ? R.share.send : R.share.copy} @click=${share}><svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.5M8 7l4-4 4 4M8 10.5H5.5V20.5h13v-10H16"/></svg></button>` : button({ label: R.share.copy, click: share })}${menu({ title: T.more, items, trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}</header>
       <p class="ok-rs-dates">${R.dates(rangeOf(dates.from, dates.to), rangeOf(before.from, before.to))}</p>
       <div class="ok-rs-body">${client ? clientBody(client) : allBody()}</div></article>`;
   }
