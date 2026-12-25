@@ -253,6 +253,8 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [admin, owner]);
   const suspensions = [];
   let available = false;
+  config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
+    exchange: async () => ({ issuer, subject, name: "Third", mfa: true }) };
   config.puertaAltas = { async orden(order, data) {
     if (order === "invitar") return { subject };
     if (order === "grupo-mfa") return { ok: true };
@@ -288,6 +290,8 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   const { id, user_id } = await invited.json();
   const first = await login(user_id, subject), second = await login(user_id, subject);
   const unused = await issueForInstallation(db, config, user_id);
+  const started = await fetch(base + "/auth/oidc/login", { redirect: "manual" });
+  const state = new URL(started.headers.get("location"), base).searchParams.get("state");
   const off = () => post({ orden: "desactivar", user_id }), on = () => post({ orden: "activar", user_id });
   assert.equal((await off()).status, 200);
   assert.equal((await post({}, "invitations/" + id + "/resend")).status, 409);
@@ -296,6 +300,9 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   available = true;
   assert.equal((await on()).status, 200);
   assert.deepEqual(suspensions, [id, id, id]);
+  const late = await fetch(base + "/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }),
+    { redirect: "manual", headers: { cookie: started.headers.get("set-cookie").split(";")[0] } });
+  assert.equal(late.status, 401, "a sign-in started before the disable cannot finish after reactivation");
   for (const previous of [first, second]) {
     assert.equal(await server.sessionStore.active(previous.id), false);
     assert.equal((await inspect(previous)).status, 401);
