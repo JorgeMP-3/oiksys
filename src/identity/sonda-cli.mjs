@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { RegistroHerramientas } from '../herramientas.mjs';
 import { privateFile, loadDatabaseConfig, loadHerramientasConfig } from '../config.mjs';
 import { INSTALLATION } from '../installation.mjs';
+import { currentSettings } from '../settings.mjs';
 import { connect, ready } from '../db.mjs';
 import { startProbe, endProbe, probePaths, removeAllProbes, filteredCorrectly } from './sonda.mjs';
 
@@ -18,7 +19,7 @@ let db, probe;
 try {
   db = connect(await loadDatabaseConfig());
   if (!await ready(db)) throw new Error('esquema');
-  const key = (await privateFile(process.env.NEXO_TOKEN_KEY_FILE)).data;
+  const key = (await privateFile(currentSettings().OIKSYS_TOKEN_KEY_FILE)).data;
   if (module === 'retirar') {
     await removeAllProbes({ db, key });
     console.log('Sondas retiradas');

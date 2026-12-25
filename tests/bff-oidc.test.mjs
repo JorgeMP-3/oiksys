@@ -325,7 +325,7 @@ test("a single button (#506): `unico` only with the sign-in open and entrada.un_
   assert.equal((await request("/auth/login")).status, 302, "«Entrar con Plane» sigue en /auth/login");
 });
 
-test("sign-in closed (NEXO_OIDC_ENTRADA=0): no button or /auth/oidc/*, but the links are still administered", async t => {
+test("sign-in closed (OIKSYS_OIDC_ENTRADA=0): no button or /auth/oidc/*, but the links are still administered", async t => {
   const { request, login, map, sessionCookie, db, instance, config } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1, 'Propietaria', false)", [OWNER]);
@@ -1354,11 +1354,11 @@ test('previous BFF suspends invitation writes and delivery retries while preserv
 
   const state = await tempDir(t, 'previous-invitation-bff-');
   const env = { OIKSYS_BFF_IAM_TOKEN_FILE: '', OIKSYS_BFF_ALTAS_RESEND: '0',
-    NEXO_OIDC_ISSUER: ISSUER, NEXO_OIDC_INTERNAL_ORIGIN: f.config.oidc.client.internalOrigin, NEXO_OIDC_ENTRADA: '1',
-    NEXO_DIST_DIR: f.config.dist };
+    OIKSYS_OIDC_ISSUER: ISSUER, OIKSYS_OIDC_INTERNAL_ORIGIN: f.config.oidc.client.internalOrigin, OIKSYS_OIDC_ENTRADA: '1',
+    OIKSYS_DIST_DIR: f.config.dist };
   for (const [name, value] of Object.entries({
-    NEXO_TOKEN_KEY_FILE: f.config.key, NEXO_OAUTH_CLIENT_SECRET_FILE: f.config.secret,
-    NEXO_OWNER_IDS_FILE: JSON.stringify([OWNER]), NEXO_PG_PASSWORD_FILE: 'synthetic-db', NEXO_OIDC_CLIENT_SECRET_FILE: SECRET
+    OIKSYS_TOKEN_KEY_FILE: f.config.key, OIKSYS_OAUTH_CLIENT_SECRET_FILE: f.config.secret,
+    OIKSYS_OWNER_IDS_FILE: JSON.stringify([OWNER]), OIKSYS_PG_PASSWORD_FILE: 'synthetic-db', OIKSYS_OIDC_CLIENT_SECRET_FILE: SECRET
   })) {
     env[name] = join(state, name);
     await writeFile(env[name], value, { mode: 0o600 });
