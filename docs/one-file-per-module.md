@@ -1,6 +1,6 @@
 # Adding a module with one file (a proposal, not built)
 
-**Today.** Four files are edited by hand: `content/roles.json` (menu, health, access of each role), `src/permisos.mjs`
+**Today.** Four files are edited by hand: the installation’s `roles.json` (menu, health, access of each role), `src/permisos.mjs`
 (`APPS`), the proxy's `Caddyfile` and `MODULES` in `cambiar-upstream.py`. The code has more lists that go with them:
 `IDENTITY_MODULES` in `src/identity/jwt.mjs` and the `OIKSYS_IDENTITY_MODULES` setting (the modules the portal signs
 for), the reserved names in `src/herramientas.mjs`, `src/tool-registry.mjs` and the kit, `src/csp-informes.mjs`, and the

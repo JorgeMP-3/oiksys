@@ -177,3 +177,11 @@ test('unmatched legacy grants remain visible, grant nothing and can be removed',
   assert.equal((await f.put([role(null, orphan.id)])).status, 200);
   assert.equal((await f.db.query('SELECT count(*)::int AS n FROM legacy_tool_role_grants'))[0].n, 0);
 });
+
+test('removing an installation role also removes its old tool grants', async t => {
+  const { db, roles, put } = await setup(t);
+  assert.equal((await put([role(true)])).status, 200);
+  const reduced = { ...matrix, roles: matrix.roles.filter(entry => entry.id !== 'paid') };
+  const store = new PermisosStore(db, reduced, roles);
+  assert.equal(await store.puedeUsarHerramienta(ANA, TOOL), false);
+});

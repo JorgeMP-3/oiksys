@@ -37,7 +37,7 @@ frame and modules.
 links `/manifest.webmanifest`, the same file today's pages link, so the browser keeps offering
 «Instalar aplicación» once the usual addresses lead to the frame. The manifest is unchanged (it opens `/movil/`);
 `tests/frame-install.test.mjs` walks every built document. A page a module serves does not link it, as today.
-| `/_frame/v1/brand/` | `oiksys-lockup.svg` (mark and wordmark) and `oiksys-mark.svg` (mark alone), with classes so an inlined copy follows light and dark; the OikSys favicons |
+| `/_frame/v1/brand/` | `oiksys-mark-small.svg` (the mark as drawn for less than 48 px, that of the favicon) and `oiksys-wordmark.svg` (the name), which the build puts together in the corner of the frame (`brandLockup`); `oiksys-mark.svg` (the mark for larger sizes) and `oiksys-lockup.svg` (mark and name in one line). All with classes, so an inlined copy follows light and dark. And the OikSys favicons |
 | `/_frame/v1/mount.js` | Module script for a page the shell does not render (a module, a team tool): it puts the frame around the page's content. See «A page of a module» |
 | `/_frame/v1/bridge.js`, `pre-run.js`, `bridge.all.css` | The new rail on a page that still links the v1 shell: `bridge.js` imports the frame's modules and `pre-run.js` (the build's `pre.js` as a function, so it is a module of the graph and not a script asked apart), and asks for one stylesheet, `bridge.all.css`, in which the build puts `tokens.css`, `frame.css` and `bridge.css`. Loaded by `/_shell/v1/shell.js`, never linked by a page. See «The bridge» |
 | `/_frame/v1/frame.json` | What `mount.js` reads: `{ version: 1, theme, issues, rail, top }`, the frame's markup with this output's visible name. Served with the person's session, like `nav.json` in v1 |
@@ -120,7 +120,7 @@ Each is plain HTML with the class named here; the sample page shows the markup o
 |---|---|---|
 | Frame | `.ok-app`, `.ok-main`, `.ok-top`, `.ok-top-grow`, `.ok-top-me` (the person in the bar, only where the rail is a drawer), `.ok-sheet` (`.is-bare`: a panel such as Inicio, Clientes, Piezas or Plan has no paper; its cards sit on the ground) | Rail, top bar and one sheet for the page. A card never holds a second bordered box: a card inside a card is a sunk well, and figures inside a card are a band between two hairlines |
 | Mark | `.ok-lockup`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps`, `.ok-wordmark` | The classes of the inlined SVG; they take the mark tokens |
-| The company first | `.ok-brandset`, `.ok-company-logo`, `.ok-brand-by` | The frame is the company's control panel: when the installation sets a logo (`site.json` of the installation, `installation.logo`: an SVG of the site under `/brand/`), the build inlines it as the only logo and writes the product's name under it as text, with no symbol (`brandLockup`), in the rail, the entry page and the pages outside a session; the entry page then leaves out the product's disc, and the icon of the tab is the site's own (`/brand/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) instead of the frame's. Its dark shapes are `currentColor`. The company's name is its accessible name, and the `.ok-inst` chip is then left out. With no logo, the mark stands alone and the chip says the company, as before |
+| OikSys first, the company under it | `.ok-brandset` (`.is-beside`: the mark at the left of the two lines; `.is-above`: over them), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-top-brand` (the same brand in the bar, only where the rail is a drawer), `.ok-company-logo` | The mark and the name of OikSys and, under them, the name of the company of the installation as text, in every theme and with a logo or without one: in the rail, in the bar of narrow screens, in the entry page and in the pages outside a session. One word in `src/render-frame.mjs`, `BRAND_FORM`, chooses between the two forms for all of them. A long name takes the lines it needs in the rail and is cut on one line in the bar. The company's logo (`site.json` of the installation, `installation.logo`: an SVG of the site under `/brand/`, its dark shapes `currentColor`) is inlined at the door of the entry page, with the company's name as its accessible name; without one, an `.ok-inst` chip says the name there. The icon of the tab goes with the look: the site's own (`/brand/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) when the installation has a logo and its default theme is `company`, and the frame's otherwise |
 | Navigation rail and drawer | `.ok-rail`, `.ok-brand`, `.ok-inst` (`.ok-inst-mark`), `.ok-nav-group` (the title of a work area), `.ok-nav`, `.ok-nav-more` (a folded group on `<details>`), `.ok-count`, `.ok-rail-foot`, `.ok-me` (the person: a link to Mi perfil), `.ok-avatar`, `.ok-menu-btn`, `.ok-scrim` | The current page is `aria-current="page"`. Only the list of entries (`[data-ok-menu]`) scrolls: the foot (`.ok-rail-foot`: Administración and the person) stays at the bottom of the rail and of the drawer, on a laptop of 768 px too; below a few entries' height the whole rail scrolls. The edge of the list that still hides entries shows a soft shade (top, bottom or both), drawn under the entries; none when everything fits. Below 960 px the rail is a drawer opened with `data-open`: focus moves into it, the page behind is `inert`, Escape closes it and focus returns to the menu button. Widening past 960 px closes an open drawer and clears `inert` |
 | Page heading and breadcrumbs | `.ok-ph`, `.ok-ph-main`, `.ok-h1`, `.ok-h2`, `.ok-lede`, `.ok-mark`, `.ok-meta`, `.ok-crumbs`, `.ok-fresh` (`.is-stale`) | One `.ok-h1` per page. A heading with links (Inicio's blocks) is a `div.ok-h2` row holding the `h2.ok-h2` and the links beside it, never inside it: the heading's name is its title. The first link shown goes to the end of the row and the next follow it |
 | Button and link | `.ok-btn` (`.is-primary`, `.is-quiet`, `.is-sm`, `.is-lg`, `.is-icon`), `.ok-btn-mark`, `.ok-link` | One primary action per view. Disabled through `disabled` or `aria-disabled="true"` |
@@ -180,32 +180,31 @@ guests): the frame hides its link back to today's shell on that signal, since th
 - **No new session, cookie, token or header.** The pages use what the BFF already serves: `/auth/metodos` and the
   sign-in routes on the entry page; `/auth/session`, `/roles.json`, `/api/herramientas/v1`, `/auth/logout` and, for a
   person without a role, `/api/bff/v1/my-permissions` in the frame.
-- **The menu is decided exactly as in v1.** `menu-model.js` applies the rule of `public/chrome.js` to the same
-  sections (`src/rail.mjs`) and the same role matrix; `tests/frame-entry.test.mjs` compares both for every role.
-  What changes is the grouping and some names: the menu is ordered by work area (`TOP` and `AREAS` in
-  `menu-model.js`): Inicio and Plan at the top, then Clientes (the frame's own entry: see «Clientes»), then each area (Estudio, Paid Media) with its applications
-  under its title, then the team's tools and help (folded), with administration and the person at the foot. An
-  area with nothing the person may see is not shown; a section that is in no area goes to the top, so nothing the
-  v1 rail shows is missing. Estudio also links to the installation's Plane, in a new tab. The entry IDs are those
-  of the role matrix; only the visible names of three change (`T.frame.entries`). The rail carries nothing personal
-  but the person, whose name opens Mi perfil; signing out is there. The server still decides access on every request; the menu only hides what would answer 403.
+- **The installation decides the menu.** The frame reads its role matrix and the optional `areas` and
+  `menuLabels` described in [the access contract](oiksys-access-v1.md#installation-matrix). An area with no visible
+  entries disappears. Ungrouped sections go above the areas, except for administration at the foot. The external
+  Plane link belongs in the area that contains `studio`, or the first area otherwise. With a flat menu it goes at
+  the top. The interface and first-day guides use those same names and groups. Signing out is in Mi perfil.
+  The server decides access on every request.
   One exception to v1: a team member **without a role** also gets Anuncios, CRM and Tableros when their own grants
   let them read that app (`leer` with `all: true` or with some client in `GET /api/bff/v1/my-permissions`,
   `readableApps` of `menu-model.js`). Only that person asks, with a 4 s limit; a failure, a late or a malformed answer
   leaves today's menu without them. Inicio's «Áreas» follows the same menu. With a role, or for a guest, nothing changes.
 - **The menu and the person are always in view** (oiksys-app#850). On
   a wide screen the rail shows both. Where the rail is a drawer (up to 960 px), the bar that stays at the top has
-  the menu button and, at its end, the person: `.ok-top-me`, the avatar with the person's initials as a link to Mi
-  perfil (`[data-ok-top-me]`, `[data-ok-top-initials]`; its name for a screen reader is «Mi perfil»; 44 px to
-  touch; `aria-current="page"` in Mi perfil). It is part of the bar's markup (`frameChrome`, so `frame.json` and the
-  bridge carry it into every module with no change to the module) and is not shown on a wide screen, where the foot
-  of the rail has the person. A page built before it existed has no such link and `shell.js` does not need it.
+  the menu button, the brand (`.ok-top-brand`, a link to Inicio) and, at its end, the person: `.ok-top-me`, the
+  avatar with the person's initials as a link to Mi perfil (`[data-ok-top-me]`, `[data-ok-top-initials]`; its name
+  for a screen reader is «Mi perfil»; 44 px to touch; `aria-current="page"` in Mi perfil). Both are part of the bar's
+  markup (`frameChrome`, so `frame.json` and the bridge carry them into every module with no change to the module) and
+  are not shown on a wide screen, where the rail has them. A page built before they existed has no such links and
+  `shell.js` does not need them. The bar is drawn in the order of the document; the preview line, while it shows, has
+  a row of its own under the others.
 - **An old link to a section, without a session.** `/#results` and the like reach the entry page with their fragment
   (the redirect of `/` keeps it), and signing in would lose it. `entry.js` reads it: the way back it gives the
   sign-in routes is that section's page (`pageOfFragment`, the same rule Inicio uses with a session). A `next` in the
   address comes first; an unknown fragment or `#home` leads to Inicio.
-- **Installation.** `content/site.json` → `installation: { name, theme, plane }` gives the name shown beside the
-  OikSys mark, the default theme (`data-ok-theme-default`) and the address of its Plane (and `newInterfaceUntil`, «The line of the first week» below). A person changes theme and mode in Mi perfil → Aspecto (`/next/perfil/`), never in the rail: the rail only links to the profile and signs out. Any `[data-ok-theme-set]` or `[data-ok-mode-set]` button on a page is wired by `shell.js`.
+- **Installation.** `content/site.json` → `installation: { name, theme, plane }` gives the name shown under
+  «OikSys», the default theme (`data-ok-theme-default`) and the address of its Plane (and `newInterfaceUntil`, «The line of the first week» below). A person changes theme and mode in Mi perfil → Aspecto (`/next/perfil/`), never in the rail: the rail only links to the profile and signs out. Any `[data-ok-theme-set]` or `[data-ok-mode-set]` button on a page is wired by `shell.js`.
 - **Inicio is the panel**. Top to
   bottom, and in one column on a phone: «Avisos», one strip; «Accesos rápidos», one row; «Te toca hoy» with «Notificaciones» beside it; «Mi
   organización»; then «Tus clientes» with «Por clasificar» beside it.
@@ -326,7 +325,8 @@ guests): the frame hides its link back to today's shell on that signal, since th
   `proposed_role` and/or `proposed_department`, with the same allowed values and nulls as PUT. It atomically
   changes only the supplied fields, creating a default profile if needed, and returns `{ profile }` like PUT.
   Guests receive 400; session, Origin and CSRF rules are the same as PUT. Unknown keys and invalid values
-  receive 400. PATCH does not protect against a later PUT with stale data: PUT still replaces the entire
+  receive 400. A stored proposal whose role or department was removed reads as null for that field. PATCH preserves
+  the other choices when replacing it. PATCH does not protect against a later PUT with stale data: PUT still replaces the entire
   document. Older BFF images return 405 `{ "error": "method_not_allowed" }` for PATCH after authentication
   and CSRF checks; the frame can fall back to GET+PUT on that response, with the same last-writer limitation.
 - **Lo que puedes ver y hacer** comes after Tu rol and writes nothing. `profile.js` reads the person's own grants
@@ -417,7 +417,7 @@ only arranges. The rules live in `public/_frame/v1/views-model.js` (no DOM); `sh
   save fails, and on «Entrar de nuevo» when the session ends on a write. Names and descriptions go in as text. The defaults per role and installation (`PUT /defaults`)
   belong to Administración, not here. No new class: the section uses `.ok-item`, `.ok-form`, `.ok-form-row`,
   `.ok-check`, `.ok-field`, `.ok-badge`, `.ok-alert` and `.ok-state`.
-- **Checked by** `tests/views-model.test.mjs` (every role of `content/roles.json`: no view, built-in, 404 and
+- **Checked by** `tests/views-model.test.mjs` (every role of `deploy/example/roles.json`: no view, built-in, 404 and
   malformed answers give today's menu byte for byte; no view adds or removes a destination; the rows of Inicio; the
   editor's moves; what each write answer means) and `tests/frame-views.test.mjs` (the built scripts on a fake page:
   every write, 409, 401, failures, the double click, the menu after «Usar», where the focus lands after each action, and Inicio mounting only the view's blocks).

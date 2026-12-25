@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { equalSecret, randomToken, tokenHash } from "./session-store.mjs";
 import { UUID } from "./roles.mjs";
 import { OAuthError } from "./oauth-client.mjs";
+import { MATRIX } from "./installation-roles.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
 export const LABEL = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -60,7 +61,7 @@ export class WebsStore {
     for (const rule of Object.values(body.permissions)) {
       object(rule,["all_internal","roles","user_ids"]);
       if (typeof rule.all_internal !== "boolean" || !Array.isArray(rule.roles) || rule.roles.length>20
-        || rule.roles.some(role=>!["workspace_admin","admin","management","administration","studio","paid","accounts","agile","client"].includes(role))
+        || rule.roles.some(role=>role !== "workspace_admin" && !MATRIX.roles.some(entry => entry.id === role))
         || !Array.isArray(rule.user_ids) || rule.user_ids.length>1000 || rule.user_ids.some(id=>typeof id!=="string" || !UUID.test(id))) fail(400,"invalid_request");
     }
     await this.db.tx(async tx => {
