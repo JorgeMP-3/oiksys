@@ -104,8 +104,8 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 
 | Skipped tests | What they need |
 |---|---|
-| `owned … harness`, `fixture` or `catalog required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
-| `monorepo` or `overlay`, in the connector | The source code of that Plane |
+| `owned … harness`, `fixture` or `real MinIO required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
+| `overlay`, in the connector | The source code of that Plane |
 | `needs Node and web/`, in the connector | Nothing: the same checks run in another place of the same part |
 | `Grapheus congelado` | Nothing: that block of the portal is retired |
 | `previous BFF source fixture` | A copy of an older version of the server |
