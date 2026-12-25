@@ -66,9 +66,6 @@
   .ok-work .ok-band-end { gap: 0; }
   .ok-work .ok-band-end .ok-btn { width: min(2.75rem, 56px); min-height: min(2.75rem, 56px); }
 }
-/* The periods of Resultados are a grid on a phone: each one fills its cell. */
-@media (max-width: 34.99rem) { .ok-work[data-ok-current="results"] .ok-views a { margin: 0; padding: 0; } }
-
 /* The person: the mark of their name, and their menu. */
 .ok-who { position: relative; }
 .ok-who > summary { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; border-radius: var(--ok-r-ctl); list-style: none; cursor: pointer; }
