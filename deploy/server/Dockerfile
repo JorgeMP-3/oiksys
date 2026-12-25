@@ -20,7 +20,9 @@ RUN cp /usr/local/LICENSE licenses/node-LICENSE.txt && \
 COPY src src
 COPY public public
 COPY content content
+COPY modulos/equipo/web modulos/equipo/web
 COPY deploy/server/bootstrap.mjs .
+COPY deploy/server/iam/es.json .
 ENV OIKSYS_INSTALLATION_DIR=/site
 USER node
 CMD ["node", "src/server.mjs"]

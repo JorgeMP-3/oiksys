@@ -41,7 +41,9 @@
 {$PORTAL} {
 	import public
 	@private path /internal /internal/* /healthz* /__* /auth/login /auth/callback
-	respond @private 404
+	handle @private {
+		respond 404
+	}
 	handle /source/oiksys-{$REVISION}.tar.gz {
 		forward_auth portal:8080 {
 			uri /auth/session

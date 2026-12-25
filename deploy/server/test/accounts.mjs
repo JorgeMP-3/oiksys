@@ -1,10 +1,11 @@
 // Run only on an isolated lab host. Never trace URLs, form values, screenshots of enrolment or mail.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright-core";
+import { rehearse } from "./recovery.mjs";
 
 const settings = JSON.parse(await readFile("/var/lib/oiksys/settings.json", "utf8"));
 assert.equal(settings.LAB, "1");
@@ -109,6 +110,22 @@ const session = page => page.evaluate(async () => {
   return { status: response.status, owner: user?.is_owner, role: user?.role, guest: user?.is_guest };
 });
 
+async function source(page) {
+  const release = "/var/lib/oiksys/release/";
+  const hash = (await readFile(release + "revision", "utf8")).trim();
+  const link = page.locator('a[href^="/source/"]');
+  await link.waitFor();
+  const href = await link.getAttribute("href");
+  assert.equal(href, "/source/oiksys-" + hash + ".tar.gz");
+  const actual = await page.evaluate(async path => {
+    const response = await fetch(path);
+    if (!response.ok) return response.status;
+    const bytes = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+    return new Uint8Array(bytes).toHex();
+  }, href);
+  assert.equal(actual, createHash("sha256").update(await readFile(release + "source.tar.gz")).digest("hex"));
+}
+
 async function check() {
   const { page: admin } = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
@@ -135,6 +152,8 @@ async function check() {
   await member.locator("..").getByRole("button").click();
   assert.equal((await changed).status(), 200);
   await admin.getByText("Clasificación actualizada.", { exact: true }).waitFor();
+  await admin.locator(".adm-inv-form").waitFor();
+  await admin.getByLabel("Clasificación de Luz Visita", { exact: true }).waitFor();
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited two people and set guest membership");
@@ -144,6 +163,10 @@ async function check() {
   const { page: guest } = await enroll("luz@workshop.test");
   assert.deepEqual(await session(guest), { status: 200, owner: false, role: "client", guest: true });
   await guest.screenshot({ path: pictures + "/guest.png" });
+  step = "check the source archive";
+  await source(guest);
+  await employee.locator("a[data-ok-me]").click();
+  await source(employee);
   for (const person of [employee, guest]) {
     for (const path of ["/equipo/", "/api/admin/invitations", "/api/admin/roles"])
       assert.equal(await person.evaluate(async path => (await fetch(path)).status, path), 403);
@@ -162,6 +185,20 @@ async function check() {
   await employee.screenshot({ path: pictures + "/removed.png" });
   assert.equal((await session(guest)).status, 200);
   console.log("Removal ended the employee session and preserved the guest session");
+  if (process.argv.includes("--recovery")) {
+    await rehearse(async label => {
+      step = label;
+      await admin.reload();
+      await admin.locator(".adm-inv-form").waitFor();
+      assert.equal((await session(admin)).owner, true);
+      assert.equal((await session(guest)).guest, true);
+      assert.equal((await session(employee)).status, 401);
+      await guest.reload();
+      await source(guest);
+      await admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByText("De baja", { exact: true }).waitFor();
+      await admin.screenshot({ path: pictures + "/" + label + ".png" });
+    });
+  }
 }
 
 try {

@@ -1,0 +1,55 @@
+// Destructive drill for a disposable --lab installation only. Run from accounts.mjs.
+import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+import { readFileSync, mkdtempSync, renameSync, writeFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+
+const state = "/var/lib/oiksys";
+const revision = () => readFileSync(state + "/release/revision", "utf8").trim();
+
+export async function rehearse(check) {
+  assert.equal(JSON.parse(readFileSync(state + "/settings.json")).LAB, "1");
+  const scratch = mkdtempSync("/var/lib/oiksys-test-"), original = revision();
+  const run = (file, ...args) => execFileSync(file, args, { stdio: "inherit", cwd: scratch });
+  const cli = resolve("deploy/server/oiksys");
+  const verify = async (label, expected = original) => {
+    assert.equal(revision(), expected);
+    await check(label);
+    console.log("Verified", label);
+  };
+  run(cli, "stop");
+  run(cli, "start");
+  await verify("restarted");
+
+  const archive = scratch + "/backup.tar.gz";
+  run(cli, "backup", archive);
+  assert.equal(statSync(archive).mode & 0o077, 0);
+  run(cli, "stop");
+  // Move the entire installation out of the way, without reusing any data or certificates.
+  renameSync(state, scratch + "/original");
+  run(cli, "restore", archive);
+  await verify("restored");
+
+  // A local, disposable Git repository supplies the next release and a bad one.
+  // Never commit the backup or the installation.
+  const source = scratch + "/next";
+  run("git", "init", "-q", source);
+  run("tar", "-xzf", state + "/release/source.tar.gz", "-C", source);
+  const commit = () => {
+    run("git", "-C", source, "add", ".");
+    run("git", "-C", source, "-c", "user.email=build@workshop.test", "-c", "user.name=Workshop",
+      "commit", "-qm", "Exercise a local upgrade");
+    return execFileSync("git", ["-C", source, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  };
+  const next = commit();
+  run(source + "/deploy/server/oiksys", "update");
+  await verify("updated", next);
+  run(cli, "rollback");
+  await verify("rolled-back");
+
+  writeFileSync(source + "/deploy/server/bootstrap.mjs", "process.exit(1);\n");
+  commit();
+  assert.throws(() => run(source + "/deploy/server/oiksys", "update"));
+  await verify("failed-update");
+  console.log("Private lab backup and original retained under", scratch);
+}

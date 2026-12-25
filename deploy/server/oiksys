@@ -166,7 +166,7 @@ def backup(target):
     # Hard-link the completed archive, so a failed backup never replaces an earlier one.
     with tempfile.NamedTemporaryFile(dir=target.parent) as output:
         try:
-            compose("down", "--timeout", "60")
+            compose("down")
             run("tar", "--numeric-owner", "-C", STATE.parent, "-czf", "-", STATE.name, stdout=output)
             os.fsync(output.fileno())
             os.link(output.name, target)
@@ -207,11 +207,11 @@ def switch(rollback):
             return sorted(re.findall(r"^\s*image: (.*@sha256:[a-f0-9]{64})$", manifest, re.M))
         if infrastructure(candidate) != infrastructure(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
-        compose("down", "--timeout", "60")
         # A failed Compose invocation or interruption must leave a durable recovery tree.
         old = STATE / "recovery"
         if old.exists():
             sys.exit("A previous switch was interrupted. Check the recovery folder first.")
+        compose("down")
         RELEASE.rename(old)
         candidate.rename(RELEASE)
         try:
@@ -219,7 +219,7 @@ def switch(rollback):
         except (Exception, KeyboardInterrupt):
             print("Release failed. Returning to the previous version.", file=sys.stderr)
             try:
-                compose("down", "--timeout", "60")
+                compose("down")
             finally:
                 RELEASE.rename(candidate)
                 old.rename(RELEASE)
