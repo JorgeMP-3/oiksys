@@ -65,7 +65,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), late = row.urgency === "late";
     const when = view === "later" ? shortDay(row.until) : row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
-      <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(SOURCE_ICON[row.source] ?? "apps")}</span>
+      <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${row.title}</b>
         <span class="ok-row-context">${row.source === "pieces" ? sheet().markOf(row) : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
@@ -132,7 +132,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", needs: needsOf("delete", row), run: () => home.act("delete", row.key) }] : []),
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source] ?? "apps")}${piece ? sheet().kindOf(row) : row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
+      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}${piece ? sheet().kindOf(row) : row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${piece ? html`${sheet().newerOf(newer, () => { seen.front = null; draw(); })}${sheet().newsOf(row)}` : nothing}
       <div class="ok-panel-do">

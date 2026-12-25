@@ -5,6 +5,8 @@
     "name": "Veterinaria Tres Sauces",
     "logo": "/brand/company/logo.svg",
     "theme": "company",
+    "clientIcon": "paw",
+    "applicationIcons": { "appointments": "calendar" },
     "clientNoun": { "singular": "paciente", "plural": "pacientes", "gender": "m" },
     "origin": "https://tres-sauces.example",
     "login": "https://cuentas.tres-sauces.example"

@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { availableName, discover } from "../devkit/modules/application.mjs";
-import { installationFile, INSTALLATION, SERVICES } from "./installation.mjs";
+import { ICONS } from "./icons.mjs";
+import { installationFile, INSTALLATION, SERVICES, SITE } from "./installation.mjs";
 
 const identifier = value => typeof value === "string" && /^[a-z][a-z0-9_-]{0,40}$/.test(value)
   && !Object.hasOwn(Object.prototype, value) && value !== "workspace_admin";
@@ -59,6 +60,8 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
     source = readFileSync(new URL("../deploy/example/roles.json", import.meta.url), "utf8");
   }
   const matrix = validateMatrix(JSON.parse(source));
+  const icon = SITE.installation?.clientIcon;
+  if (typeof icon === "string" && Object.hasOwn(ICONS, icon)) matrix.clientIcon = icon;
   const applications = discover(dirname(file), matrix, report);
   const configured = Object.keys(matrix.applications ?? {}).filter(availableName);
   delete matrix.applications;
@@ -73,7 +76,9 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
   }
   for (const app of applications) {
     if (!app.page) continue;
-    matrix.sections.push({ id: app.id, label: app.label, group: "applications", status: "module", icon: "apps",
+    const chosen = SITE.installation?.applicationIcons?.[app.id];
+    const icon = typeof chosen === "string" && Object.hasOwn(ICONS, chosen) ? chosen : "apps";
+    matrix.sections.push({ id: app.id, label: app.label, group: "applications", status: "module", icon,
       description: app.manifest.descripcion, href: app.manifest.ruta, health: app.health });
     for (const role of matrix.roles) role.access[app.id] = app.roles.includes(role.id) ? "full" : "none";
   }

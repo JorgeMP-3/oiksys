@@ -179,7 +179,7 @@ export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
   return value.items.filter(item => text(item?.id) && text(item.title)).map(item =>
-    row(source, item.id, "decision", { title: text(item.title), label: app.label, body: text(item.text),
+    row(source, item.id, "decision", { title: text(item.title), label: app.label, icon: app.icon, body: text(item.text),
       client: clientOf(item.client), context: text(item.context), due: day(item.due),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: ["open"] }));
 }

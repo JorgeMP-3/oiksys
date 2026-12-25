@@ -80,10 +80,13 @@ test("five people, four jobs, one directory and separate appointment and clinica
     const { items } = await person.json(visits);
     assert.equal(items.some(item => "note" in item), ["admin", "vet"].includes(role));
     const app = data.catalogue.find(group => group.id === "applications").items[0];
+    assert.equal(data.catalogue.flatMap(group => group.items).find(item => item.id === "clients").icon, "paw");
+    assert.equal(app.icon, "calendar");
     const rows = applicationRows(await person.json(app.home), app);
     assert.equal(rows.length, today);
     const tobi = rows.find(row => row.title === "Tobi llega a las 10:30: en ayunas");
     assert.ok(tobi);
+    assert.equal(tobi.icon, "calendar");
     const visit = await person.request(tobi.href);
     assert.equal(visit.headers.get("cache-control"), "private, no-store");
     assert.match(await visit.text(), /class="visit" aria-current="true"/);

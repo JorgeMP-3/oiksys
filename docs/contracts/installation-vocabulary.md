@@ -28,3 +28,10 @@ or the access an application requires. Independent applications supply their own
 
 Run `OIKSYS_WORDS_PREVIEW=/tmp/words.md node --test tests/installation-vocabulary.test.mjs`
 for a Markdown table of all affected phrases with “paciente” and “comunidad” side by side.
+
+## Directory and application icons
+
+The optional `installation.clientIcon` and `installation.applicationIcons` in `site.json` choose
+icons by name from `src/icons.mjs`, for example `"clientIcon": "paw", "applicationIcons": {"appointments": "calendar"}`.
+An unknown or absent name leaves the directory folder or the generic application grid.
+These are names from the shipped set. The installation cannot provide SVG markup in a menu.
