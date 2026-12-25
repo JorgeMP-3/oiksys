@@ -1,4 +1,4 @@
--- Each person's permissions by application, client and action (oiksys.permisos.v1, oiksys-app#255). The role is the
+-- Each person's permissions by application, client and action (oiksys.permisos.v1). The role is the
 -- template and each person may have exceptions. No row, nothing: what is not given is denied. The scope is "*" or a
 -- JSON list of client IDs: the table refuses anything that is not "*" or a list (the BFF also validates each ID).
 CREATE TABLE permisos_rol (

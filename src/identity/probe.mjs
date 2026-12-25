@@ -2,12 +2,12 @@
 import { randomUUID } from 'node:crypto';
 import { CLIENT_ID } from '../clients.mjs';
 import { SessionStore } from '../session-store.mjs';
-import { TOOL_NAME, RESERVADOS } from '../tools.mjs';
+import { TOOL_NAME, RESERVED_NAMES } from '../tools.mjs';
 
 const MODULES = new Set(['anuncios', 'tableros']);
 export function probePaths(module, client, file) {
   if (module === 'herramienta') {
-    if (!CLIENT_ID.test(client ?? '') || !TOOL_NAME.test(file ?? '') || RESERVADOS.has(file)) throw new Error('invalid probe');
+    if (!CLIENT_ID.test(client ?? '') || !TOOL_NAME.test(file ?? '') || RESERVED_NAMES.has(file)) throw new Error('invalid probe');
     return [`/m/${file}/`, '/api/herramientas/v1'];
   }
   if (!MODULES.has(module) || !CLIENT_ID.test(client ?? '')) throw new Error('sonda inválida');

@@ -1,4 +1,4 @@
--- State of the BFF that used to live in sessions.sqlite (#164). The same names and columns as in SQLite, so that the
+-- State of the BFF that used to live in sessions.sqlite. The same names and columns as in SQLite, so that the
 -- data move directly, plus what two instances at once need.
 
 -- Sessions: tokens encrypted with AES-GCM (AAD = id). generation and the refresh lease coordinate a single refresh per

@@ -1,4 +1,4 @@
-// Link of the OikSys login with the person in Plane (oidc-link.v1, a contract of Plane-v2; #506). The BFF is the only
+// Link of the OikSys login with the person in Plane (oidc-link.v1, a contract of Plane-v2). The BFF is the only
 // one that writes it, explicitly and never by address: when a person is linked or adopted it creates it in Plane, and
 // when their login is withdrawn or they are removed it withdraws it. Only through Equipo's TLS channel
 // (OIKSYS_BFF_PLANE_LINK_URL, TLS 1.3, the private CA of the channel and an IP SAN), with the principal
@@ -55,7 +55,7 @@ export class PlaneOidcLink {
         });
         res.on("end", () => {
           let value = null;
-          try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* sin JSON */ }
+          try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* no JSON */ }
           if (!value || typeof value !== "object" || value.schema !== SCHEMA) return reject(new PlaneLinkError("invalid_response", res.statusCode));
           resolve({ status: res.statusCode, body: value });
         });

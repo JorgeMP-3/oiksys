@@ -126,7 +126,7 @@ export async function close({ db, reference, now = Date.now }) {
     if (!report.redeemed) refuse(report, "sin canjear: no hay sesión que cerrar");
     const removed = (await tx.query("DELETE FROM sessions WHERE id=$1 RETURNING id", [row.session_id])).length;
     await tx.run("DELETE FROM identity_snapshots WHERE session_id=$1", [row.session_id]);
-    // Recorded on the issuance only: a new action would extend oiksys.audit.v1 (#1545 review).
+    // Recorded on the issuance only: a new action would extend oiksys.audit.v1.
     await tx.run("UPDATE emergency_issuances SET closed_at=$2 WHERE id=$1 AND closed_at IS NULL", [reference, now()]);
     const after = (await readIssuance(tx, reference, now())).report;
     if (after.state !== "closed" || after.session_rows !== 0) refuse(after, "el cierre no se pudo comprobar");
@@ -154,7 +154,7 @@ export async function revoke({ db, reference, now = Date.now }) {
   });
 }
 
-// Every issuance that is not terminal, for the rollback gate (#1545 review). It first settles expired codes as emit does,
+// Every issuance that is not terminal, for the rollback gate. It first settles expired codes as emit does,
 // because the previous image purges them without recording it. Before returning to an image that does not know
 // issuances, with no emission until the slot switch ends: each `usable` one revoked, each `redeemed_open` one closed, and
 // this read again with all three lists empty. An `unknown` one cannot be settled here: the rollback stops.

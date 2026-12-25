@@ -1,4 +1,4 @@
--- Address of the native link (oiksys.directorio.v1, oiksys-app#446): the verified `email` claim of the last own
+-- Address of the native link (oiksys.directorio.v1): the verified `email` claim of the last own
 -- sign-in, tied to (issuer, subject) and not to the person. If the link is withdrawn or created again, the row is
 -- deleted, and the address with it. Columns at the end and NULL by default: an older BFF goes on inserting its five
 -- values.

@@ -1,4 +1,4 @@
--- Version of the effective scope of oiksys.permisos.v1 (`permisos_version` of /internal/permisos/v1/clientes, #664).
+-- Version of the effective scope of oiksys.permisos.v1 (`permisos_version` of /internal/permisos/v1/clientes).
 -- One row for each write that can change what a person may do: templates of roles, exceptions, assignment of a role and
 -- state of the person (added, removed, guest, Plane link). Triggers put it in the same transaction as the write,
 -- whoever writes. The version is the number of rows that the snapshot sees: it goes up with each confirmed change, and

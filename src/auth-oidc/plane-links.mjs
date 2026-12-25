@@ -1,4 +1,4 @@
-// Kit that fills in the link with Plane (oidc-link.v1, #506), inside the BFF's container and with its configuration
+// Kit that fills in the link with Plane (oidc-link.v1), inside the BFF's container and with its configuration
 // (OIKSYS_BFF_PLANE_LINK_*). People who had both an OikSys login and Plane before it do not go through an
 // administrator's order: this kit creates their link in Plane. With a copy, a comparison before and after, and a way
 // back.
@@ -8,7 +8,7 @@
 // is left over is only reported).
 // `deshacer <map>` withdraws exactly the links that that filling marked as created.
 // The map is a journal (one JSON line per entry, with fsync) that is opened before anything is written in Plane: if it
-// already exists, or cannot be created, the filling stops without touching Plane (#536). For each link: GET (it is
+// already exists, or cannot be created, the filling stops without touching Plane. For each link: GET (it is
 // still missing), «intento», POST and its result. Only a 201 «created» really received is «creado»: it is the only
 // thing that `deshacer` withdraws. A 200 «exists» (somebody else created it between the GET and the POST) or a lost or
 // odd answer is «incierto»: it may be somebody else's, and it is never attributed from what a GET says. `deshacer` does

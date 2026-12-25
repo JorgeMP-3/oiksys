@@ -1,6 +1,6 @@
-// Links of the own login (#153), read-only: node src/auth-oidc/identity-links.mjs ver [<id>], inside the BFF's container.
+// Links of the own login, read-only: node src/auth-oidc/identity-links.mjs ver [<id>], inside the BFF's container.
 // Giving, withdrawing or deactivating goes through POST /api/admin/identities with an administrator's session: so the
-// audit keeps the person who did it, verified by their session, and not a UUID that anybody could type (#217).
+// audit keeps the person who did it, verified by their session, and not a UUID that anybody could type.
 import { pathToFileURL } from "node:url";
 import { IdentityMap } from "./identity-map.mjs";
 

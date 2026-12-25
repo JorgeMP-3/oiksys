@@ -1,4 +1,4 @@
--- Access of each role to each section (oiksys.access.v1, oiksys#140). The sections and the seed stay in
+-- Access of each role to each section (oiksys.access.v1). The sections and the seed stay in
 -- content/roles.json; here, only what was changed from the panel. With no row, the seed counts.
 CREATE TABLE role_access (
   role text NOT NULL, section text NOT NULL, level text NOT NULL CHECK (level IN ('full', 'partial', 'none')),

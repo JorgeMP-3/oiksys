@@ -1,4 +1,4 @@
--- Person-defined views of the portal (oiksys-views.v1, oiksys-app#981): which menu entries a person sees first and
+-- Person-defined views of the portal (oiksys-views.v1): which menu entries a person sees first and
 -- which blocks make up their Inicio. Presentation only: no client data and no permission data. A view never grants
 -- access; menu and inicio hold catalogue IDs (JSON arrays) that are filtered for whoever reads them.
 CREATE TABLE views (

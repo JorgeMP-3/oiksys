@@ -3,7 +3,7 @@ import { INSTALLED } from './modules.mjs';
 
 export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
 
-// «My permissions» (bff.my-permissions@1, oiksys-app#749): the caller's effective grants per app and action of
+// «My permissions» (bff.my-permissions@1): the caller's effective grants per app and action of
 // oiksys.permisos.v1, with their active OikSys client scope. One snapshot; it fails closed (throws) if the person,
 // the role template, an exception or the client registry cannot be read. It never returns who the person is, their
 // role, nor where each grant comes from: only what a tool needs to show or hide things.

@@ -1,4 +1,4 @@
--- OikSys's registry of clients (oiksys.client-registry.v1, #261). It only adds: the earlier binary still accepts the
+-- OikSys's registry of clients (oiksys.client-registry.v1). It only adds: the earlier binary still accepts the
 -- database. A client is never deleted (its ID is not reused); the link with Plane is versioned and each version is a
 -- row that is not deleted: the current one has a null valid_to, and a null project_id is «no project».
 CREATE TABLE oiksys_clients (

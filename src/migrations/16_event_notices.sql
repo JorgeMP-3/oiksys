@@ -1,4 +1,4 @@
--- Notices of Eventos for Inicio (oiksys.eventos.v1, oiksys-app#672): the BFF as a subscriber. One row per event
+-- Notices of Eventos for Inicio (oiksys.eventos.v1): the BFF as a subscriber. One row per event
 -- received, with its `id` as the idempotency key (§8.5). A thin notice: type, client and its oiksys.ref, and from
 -- `datos` only what is painted; never the body or personal data. `mostrar` is false for what is late by `secuencia` and
 -- for what Inicio does not know how to show: it is stored all the same, to recognize a retry. It is kept 30 days (the

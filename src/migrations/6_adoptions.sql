@@ -1,4 +1,4 @@
--- Adoption of the Plane accounts (oiksys#131): which run of the kit created each person and their link. Undoing only
+-- Adoption of the Plane accounts: which run of the kit created each person and their link. Undoing only
 -- acts on what that same run created; an earlier link never enters here. A person is adopted once at most.
 CREATE TABLE oiksys_adoptions (
   user_id text PRIMARY KEY REFERENCES oiksys_users (id),

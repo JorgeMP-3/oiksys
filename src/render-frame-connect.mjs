@@ -164,20 +164,20 @@ codex mcp login plane</code></pre>
 }
 
 export function connectMailFramePage({ site, lockup }) {
-  const correo = esc(site.mailUrl), host = esc(hostOf(site.mailUrl));
-  const yourUrl = `<code>${correo}/mcp/…</code> (la tuya, la que copiaste)`;
+  const mail = esc(site.mailUrl), host = esc(hostOf(site.mailUrl));
+  const yourUrl = `<code>${mail}/mcp/…</code> (la tuya, la que copiaste)`;
   const after = "Entra con el código que te llega al correo, comprueba que es tu buzón y pulsa <b>Autorizar</b>.";
   return guide({ site, lockup, crumb: "Correo para agentes", title: "Tu correo, en Claude y ChatGPT, con tus reglas.",
     lede: `Lo preparas tú en ${host}: conectas tu buzón, eliges qué puede leer el asistente y a quién puede escribir, y copias tu dirección de conector.`,
-    extra: `<p><a class="ok-btn" href="${correo}">Abrir ${host}</a></p>`,
+    extra: `<p><a class="ok-btn" href="${mail}">Abrir ${host}</a></p>`,
     body: `<section class="ok-section">
 <p class="ok-label">Paso 1</p><h2 class="ok-h2">Prepara tu buzón. En ${host}.</h2>
 ${pair(`<article class="ok-card"><ol class="ok-prose">
-<li>Abre <a href="${correo}">${host}</a> y escribe tu correo de la empresa. Te llega un código para entrar.</li>
+<li>Abre <a href="${mail}">${host}</a> y escribe tu correo de la empresa. Te llega un código para entrar.</li>
 <li><b>Conecta tu correo</b> con su contraseña. Solo se escribe en esa web, y se guarda cifrada. Nunca se la des al asistente.</li>
 <li><b>Elige qué puede leer</b>: carpetas, remitentes que quieras ocultar, antigüedad y adjuntos.</li>
 <li><b>Elige a quién puede escribir.</b> El envío empieza apagado; actívalo solo si lo necesitas.</li>
-<li>Revisa la muestra de correos que verá tu asistente y <b>copia la dirección de tu conector</b>. Tiene esta forma: <code>${correo}/mcp/…</code></li>
+<li>Revisa la muestra de correos que verá tu asistente y <b>copia la dirección de tu conector</b>. Tiene esta forma: <code>${mail}/mcp/…</code></li>
 </ol></article>`, card("Lo que está garantizado", checks([
     "Solo puedes conectar tu propio correo. Los buzones compartidos los añade el administrador.",
     "Lo que ocultas no existe para el asistente: no aparece ni en búsquedas ni en recuentos.",

@@ -1,4 +1,4 @@
-// First load of the registry of clients (oiksys.client-registry.v1, #261) from the clients of Anuncios.
+// First load of the registry of clients (oiksys.client-registry.v1) from the clients of Anuncios.
 // Use, inside the slot of the BFF: node src/seed-clients.mjs [--aplicar] < clientes.json
 // clientes.json = [{"plane_project_id": "<UUID>", "name": "…"}], taken from the anuncios database with a read-only
 // query.

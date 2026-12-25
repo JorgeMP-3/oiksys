@@ -1,4 +1,4 @@
-// Jev's reading by the host's producer (oiksys.jev-lectura.v1, #634; contract in
+// Jev's reading by the host's producer (oiksys.jev-lectura.v1; contract in
 // docs/contracts/oiksys-jev-lectura-v1.md).
 // - Settings: the switches of images and frames are settings of the BFF (oiksys.config.v1, group «jev»), with their
 //   audit. The producer reads them when each pass starts, with GET /internal/jev/v1/ajustes.

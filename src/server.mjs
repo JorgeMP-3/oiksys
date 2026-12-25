@@ -121,7 +121,7 @@ export function noticesFor(value, canSee) {
   for (const [key, department] of Object.entries(NOTICE_DEPARTMENT)) if (!canSee(department)) delete out[key];
   return out;
 }
-// A single app (#96): with no session only the sign-in is served, and what can be seen with no data (code, styles,
+// A single app: with no session only the sign-in is served, and what can be seen with no data (code, styles,
 // images, fonts and the manifest). The pages lead to the sign-in remembering which was asked for; the rest, and always
 // that of guias/ (videos and their index), answers 401. With a session, that of guias/ goes with a private cache so
 // that no shared cache gives it to somebody who has not signed in.

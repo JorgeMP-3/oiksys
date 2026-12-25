@@ -1,4 +1,4 @@
-// Direct OIDC client of the BFF against the OikSys login (Authentik), #153. Code + PKCE S256 + Basic. Like
+// Direct OIDC client of the BFF against the OikSys login (Authentik). Code + PKCE S256 + Basic. Like
 // oauth-client.mjs: neither the browser nor a remote document decides any destination. There is no discovery: the
 // issuer and the paths come from configuration; the exchange and the keys go over the internal network.
 import { createHash, createPublicKey, verify } from "node:crypto";

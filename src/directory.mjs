@@ -1,7 +1,7 @@
-// oiksys.directorio.v1 (oiksys-app#446, contract in docs/contracts/oiksys-directorio-v1.md): who receives the mail of a
+// oiksys.directorio.v1 (contract in docs/contracts/oiksys-directorio-v1.md): who receives the mail of a
 // module. The people of the team to whom oiksys.permisos.v1 gives an action on at least one client, with their
 // effective scope and the verified address of their native link. Only through the internal listener, to a service with
-// a credential and the scope `directorio: "read"`. Also `nombres` (#466): only the visible name of those people, with
+// a credential and the scope `directorio: "read"`. Also `nombres`: only the visible name of those people, with
 // no address or scope, so that a module can say who wrote something (the comments of Anuncios keep only the author's
 // OikSys ID). Personal data: the address only comes out in the body of a 200 of `destinatarios` to that service. This
 // module writes to no log, and an error answers only with its code: never with the address or the message of the
@@ -26,14 +26,14 @@ async function emails(tx, issuer) {
 // one that /internal/permisos/v1/personas gives, so an exception of a person changes `clientes` here too.
 export async function recipients(store, tx, appId, action, issuer) {
   const team = await tx.query(await store.roles.membership?.current(tx) === '1' ? "SELECT user_id, name FROM identities ORDER BY user_id" : "SELECT user_id, name FROM identities WHERE NOT is_guest ORDER BY user_id");
-  const correo = await emails(tx, issuer), people = [], withoutAddress = [];
+  const addresses = await emails(tx, issuer), people = [], withoutAddress = [];
   for (const row of team) {
     const found = await store.person(row.user_id, tx);
     // null: removed or unknown; «client»: a guest. Neither comes out.
     if (found?.member_type !== "team") continue;
     const clients = found.permisos[appId]?.[action];
     if (clients === undefined) continue;
-    const id = row.user_id.toLowerCase(), email = correo.get(row.user_id) ?? null;
+    const id = row.user_id.toLowerCase(), email = addresses.get(row.user_id) ?? null;
     if (!email) { withoutAddress.push(id); continue; }
     const name = typeof row.name === "string" && row.name && !row.name.includes("@") ? row.name : null;
     people.push({ user_id: id, display_name: name, email, clientes: clients });
@@ -44,8 +44,8 @@ export async function recipients(store, tx, appId, action, issuer) {
 // The names of the people of the team to whom permisos.v1 gives some action of that app on at least one client: the
 // same who could come out in `destinatarios` with some action, with no address or scope. They come out without the own
 // login too (the name does not depend on the address). The name is trimmed; whoever has none to show (empty, only
-// spaces or with `@`, which would be an address) does not come out, and the module treats them as having no name
-// (#509).
+// spaces or with `@`, which would be an address) does not come out, and the module treats them as having no name.
+//
 export async function names(store, tx, appId) {
   const team = await tx.query(await store.roles.membership?.current(tx) === '1' ? "SELECT user_id, name FROM identities ORDER BY user_id" : "SELECT user_id, name FROM identities WHERE NOT is_guest ORDER BY user_id");
   const people = [];

@@ -12,10 +12,10 @@ export class MfaSync {
   }
   async required(tx, userId, role, values) {
     const effective = this.roles.effectiveRole({ id: userId, is_guest: false }, role, values["administran.roles"]);
-    // Whoever configures OikSys's agents (agente · administrar) needs it like an administrator (#1530).
+    // Whoever configures OikSys's agents (agente · administrar) needs it like an administrator.
     return effective.can_manage_roles || values["mfa.roles"].includes(role)
       || (await tx.query("SELECT 1 FROM mfa_required_people WHERE user_id=$1", [userId])).length > 0
-      || await this.roles.permisos?.administersAgents(tx, userId, role) === true;
+      || await this.roles.permissions?.administersAgents(tx, userId, role) === true;
   }
   async beforeRequired(tx, userId) {
     const subject = await this.subject(tx, userId);

@@ -1,4 +1,4 @@
-// The BFF as a subscriber of Eventos (oiksys.eventos.v1, oiksys-app#672).
+// The BFF as a subscriber of Eventos (oiksys.eventos.v1).
 // - Receive: POST /internal/eventos/v1/recibir, only through the internal listener (peer «proxy»; the proxy only lets
 //   the slots of Eventos through) and with the Standard Webhooks signature of the subscription (§7 and §8 of the
 //   contract). It stores the thin notice (type, client and its oiksys.ref) and answers 2xx; what is repeated by
@@ -64,14 +64,14 @@ const fail = (status, code) => { throw Object.assign(new Error(code), { status, 
 const plain = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // Standard Webhooks: the secret is what follows `whsec_`, in base64.
-export function clave(secret) {
+export function secretKey(secret) {
   if (typeof secret !== "string" || !secret.startsWith("whsec_")) throw new Error("secreto");
   const text = secret.slice(6), bytes = Buffer.from(text, "base64");
   if (!bytes.length || bytes.toString("base64") !== text) throw new Error("secreto");
   return bytes;
 }
 export function sign(secret, id, timestamp, body) {
-  return "v1," + createHmac("sha256", clave(secret)).update(`${id}.${timestamp}.`).update(body).digest("base64");
+  return "v1," + createHmac("sha256", secretKey(secret)).update(`${id}.${timestamp}.`).update(body).digest("base64");
 }
 // true if some `v1,` entry of the header matches one of the secrets (rotation: up to two on each side).
 export function verify(secrets, { id, timestamp, firma: signature }, body, nowMs) {
@@ -80,7 +80,7 @@ export function verify(secrets, { id, timestamp, firma: signature }, body, nowMs
   const signatures = signature.split(" ").filter(e => e.startsWith("v1,")).map(e => Buffer.from(e.slice(3), "base64")).filter(b => b.length === 32);
   let ok = false;
   for (const secret of secrets) {
-    const expected = createHmac("sha256", clave(secret)).update(`${id}.${timestamp}.`).update(body).digest();
+    const expected = createHmac("sha256", secretKey(secret)).update(`${id}.${timestamp}.`).update(body).digest();
     for (const given of signatures) ok = timingSafeEqual(expected, given) || ok;
   }
   return ok;
@@ -97,7 +97,7 @@ export function parseSecrets(text) {
   for (const [id, values] of Object.entries(data.suscripciones)) {
     if (!SUBSCRIPTION.test(id) || !Array.isArray(values) || values.length < 1 || values.length > 2 || new Set(values).size !== values.length)
       throw new Error("secretos de eventos inválidos");
-    for (const v of values) { let n = 0; try { n = clave(v).length; } catch {} if (n !== 32) throw new Error("secretos de eventos inválidos"); }
+    for (const v of values) { let n = 0; try { n = secretKey(v).length; } catch {} if (n !== 32) throw new Error("secretos de eventos inválidos"); }
     out.set(id, [...values]);
   }
   return out;
@@ -113,7 +113,7 @@ export function readEnvelope(envelope, webhookId) {
   if (!(envelope.secuencia === null || (Number.isSafeInteger(envelope.secuencia) && envelope.secuencia >= 0))) return null;
   if (typeof envelope.ocurrido_en !== "string" || !INSTANT.test(envelope.ocurrido_en) || Number.isNaN(Date.parse(envelope.ocurrido_en))) return null;
   if (!plain(envelope.datos)) return null;
-  const clave_ = `${envelope.tipo}@${envelope.version_tipo}`, type = TYPES[clave_];
+  const typeKey = `${envelope.tipo}@${envelope.version_tipo}`, type = TYPES[typeKey];
   // oiksys.ref (oiksys.modelo.v1 §4): type, id and client. No names or figures.
   const ref = { tipo: e.tipo, id: e.id, ...(e.cliente ? { cliente: e.cliente } : {}) };
   return { id: envelope.id, tipo: envelope.tipo, version_tipo: envelope.version_tipo, cliente: e.cliente, ref, entidad_id: e.id,
@@ -151,8 +151,8 @@ export class EventsStore {
       return effect;
     });
   }
-  // The retention, without depending on something arriving or on the flag: the BFF calls it from its timer
-  // (oiksys-app#691). Deleted rows, or 0 if it pruned less than an hour ago.
+  // The retention, without depending on something arriving or on the flag: the BFF calls it from its timer.
+  // Deleted rows, or 0 if it pruned less than an hour ago.
   async prune() {
     const at = this.now();
     if (at - this.prunedAt < PRUNE_EVERY_MS) return 0;
@@ -169,15 +169,15 @@ export class EventsStore {
       WHERE mostrar AND tipo=$1 AND version_tipo=1 AND ocurrido_en >= $2 LIMIT 1`,
       ["anuncios.cliente.hueco_crm_detectado", this.now() - WINDOW_MS])).length > 0;
     for (const type of Object.values(TYPES)) {
-      const action = type.accion ?? "leer", clave = `${type.app}:${action}`;
-      if (action === "editar" && !hasGap) { scope.set(clave, []); continue; }
-      if (!scope.has(clave)) scope.set(clave, (await this.permissions.clients(personId, type.app, action)).clientes);
+      const action = type.accion ?? "leer", scopeKey = `${type.app}:${action}`;
+      if (action === "editar" && !hasGap) { scope.set(scopeKey, []); continue; }
+      if (!scope.has(scopeKey)) scope.set(scopeKey, (await this.permissions.clients(personId, type.app, action)).clientes);
     }
     const filters = [], params = [this.now() - WINDOW_MS];
-    for (const [clave_, type] of Object.entries(TYPES)) {
+    for (const [typeKey, type] of Object.entries(TYPES)) {
       const clients = scope.get(`${type.app}:${type.accion ?? "leer"}`);
       if (!clients.length) continue;
-      const [name, version] = clave_.split("@");
+      const [name, version] = typeKey.split("@");
       params.push(name, Number(version), clients);
       filters.push(`(a.tipo = $${params.length - 2} AND a.version_tipo = $${params.length - 1} AND a.cliente = ANY($${params.length}))`);
     }

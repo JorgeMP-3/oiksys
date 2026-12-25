@@ -1,4 +1,4 @@
--- One row per emergency issuance (#1544): a non-secret reference, kept with its code, its session and its audit rows, so
+-- One row per emergency issuance: a non-secret reference, kept with its code, its session and its audit rows, so
 -- one issuance can be read, closed or revoked without touching any other session. Additive: an image that does not know
 -- the table still emits (positional INSERT into emergency_codes) and redeems; the reference is then simply absent.
 CREATE TABLE emergency_issuances (

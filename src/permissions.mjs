@@ -50,8 +50,8 @@ export class PermissionsStore {
   // roles: the RoleStore, which gives each person's current role with the same snapshot as the transaction.
   constructor(db, matrix, roles, now = Date.now) {
     this.db = db; this.roles = roles; this.now = now;
-    // roles.seen withdraws through here what was seeded for somebody who first signs in as a guest (#328).
-    if (roles && !roles.permisos) roles.permisos = this;
+    // roles.seen withdraws through here what was seeded for somebody who first signs in as a guest.
+    if (roles && !roles.permissions) roles.permissions = this;
     this.editable = matrix.roles.filter(r => r.id !== "client").map(r => ({ id: r.id, label: r.label }));
   }
   // Rows that are no longer valid (a role, app or action that left the catalogue, a badly formed scope) do not count:
@@ -79,7 +79,7 @@ export class PermissionsStore {
     return { tree, invalid };
   }
   async exceptions(handle = this.db, userId = null) { return (await this.exceptionRows(handle, userId)).tree; }
-  // agente · administrar for this person with this role, which may be the one they are about to get (#1530): their
+  // agente · administrar for this person with this role, which may be the one they are about to get: their
   // exception decides, and an unreadable one denies; without one, the role template. agente is not per client: only
   // "*" grants. MfaSync.required asks this, because whoever configures the agents needs the second factor.
   async administersAgents(handle, userId, role) {
@@ -180,7 +180,7 @@ export class PermissionsStore {
       if (!me.is_owner && clean.some(c => c.kind === "persona" ? c.subject === actor.id.toLowerCase() : c.subject === me.role && me.role !== "admin"))
         return { status: 403, body: { error: "own_permissions" } };
       // Withdrawing an exception (clients: null) is always valid, whoever it is: deleting grants nothing. So what was
-      // seeded for somebody who later signed in as a guest can be undone, or the seeding itself (#328). What is checked
+      // seeded for somebody who later signed in as a guest can be undone, or the seeding itself. What is checked
       // is who receives a grant.
       const people = clean.filter(c => c.kind === "persona" && (c.herramienta ? c.permitido !== null : c.clients !== null)).map(c => c.subject);
       if (people.length) {
@@ -192,7 +192,7 @@ export class PermissionsStore {
         // seeding leaves their exceptions ready. They do not count until the person signs in as team: person() gives
         // null without identities, and if they sign in as a guest they come out as a client, with no permissions. Only
         // if their OikSys id is their Plane UUID (the adopted ones): «Entrar con Plane» writes identities with the
-        // Plane UUID, so it would never reach whoever has them different (created and then linked). Those, 400 (#328).
+        // Plane UUID, so it would never reach whoever has them different (created and then linked). Those, 400.
         const pending = people.filter(id => !team.has(id));
         const unseen = pending.length ? new Set((await tx.query(`SELECT u.id FROM oiksys_users u WHERE u.id = ANY($1)
           AND u.status = 'active' AND u.plane_user_id = u.id AND NOT EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id)
@@ -214,8 +214,8 @@ export class PermissionsStore {
       return { status: 200, body: { version: await this.version(tx) } };
     });
   }
-  // Granting or removing agente · administrar (person exception or role template) changes who needs the second factor
-  // (#1530): every person whose requirement changes is queued, in the same transaction, for MfaSync.drain, which tells
+  // Granting or removing agente · administrar (person exception or role template) changes who needs the second factor:
+  // every person whose requirement changes is queued, in the same transaction, for MfaSync.drain, which tells
   // IAM with its own retries. No IAM call happens inside this write, so an unknown IAM result cannot strand anyone: until
   // IAM catches up, the Agentes gate of identity.v1 already asks this person for the factor.
   async mfaBefore(tx, clean) {
@@ -354,7 +354,7 @@ export class PermissionsStore {
           c.app, c.action, before === null ? null : JSON.stringify(before), c.clients === null ? null : JSON.stringify(c.clients), this.now()]);
       }
   }
-  // What was seeded in advance for somebody who first signs in as a guest (#328): it is withdrawn in the same way as a
+  // What was seeded in advance for somebody who first signs in as a guest: it is withdrawn in the same way as a
   // PUT (write, with its audit and its version). roles.seen calls it with the lock.
   async withdrawSeeded(tx, userId) {
     const { tree, invalid } = await this.exceptionRows(tx, userId);
@@ -442,11 +442,11 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
-  // «Which clients may X see (or edit…) in the app P?» (oiksys-app#662): the `cl_` of the active clients that their
+  // «Which clients may X see (or edit…) in the app P?»: the `cl_` of the active clients that their
   // scope opens, reduced with the bridge and the registry read in the same snapshot as the permissions, before anything
   // else (if it cannot be, 503). It carries the versions it was reduced with: the `revision` of the registry and that
   // of the effective scope, the rows of `permisos_cambios` (migration 15), which go up with templates, exceptions, the
-  // assignment of a role and the state of the person (#664: with the panel's `version`, a change of role or a removal
+  // assignment of a role and the state of the person (with the panel's `version`, a change of role or a removal
   // did not move it).
   async clients(userId, appId, action, tx = null) {
     const read = async tx => {
@@ -480,9 +480,9 @@ export class PermissionsStore {
 }
 
 // Service credentials: {name: {token_sha256, apps: ["*"] | [app…], scopes?: ["identidad:resolve"], directorio?: "read",
-// jev?: "productor"}}. Only the hash is stored. `directorio: "read"` is the scope of oiksys.directorio.v1 (#446): it is
-// given service by service and `apps: ["*"]` does not imply it. `jev: "productor"` is that of oiksys.jev-lectura.v1
-// (#634): reading Jev's settings and leaving its state; with it, `apps` may be empty. Its own parser reads other keys
+// jev?: "productor"}}. Only the hash is stored. `directorio: "read"` is the scope of oiksys.directorio.v1: it is
+// given service by service and `apps: ["*"]` does not imply it. `jev: "productor"` is that of oiksys.jev-lectura.v1:
+// reading Jev's settings and leaving its state; with it, `apps` may be empty. Its own parser reads other keys
 // (client_registry, that of oiksys.client-registry.v1).
 export function parseServices(text, report = console.error) {
   const raw = JSON.parse(text), out = new Map();

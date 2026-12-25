@@ -6,7 +6,7 @@
 // go back is to point it at the previous one), and the operator publishes it without deploying the BFF again.
 // The reads do not go through here: the shell's browser makes them with the session of whoever is looking
 // (public/herramientas/rele.js), and the owning module checks the permission again.
-import { RESERVED_NAMES as RESERVADOS, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
+import { RESERVED_NAMES, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
@@ -14,7 +14,7 @@ import { UUID as UUID_PATTERN } from "./roles.mjs";
 import { APPS, ACTIONS, APP_ACTIONS } from "./permissions.mjs";
 
 export const TOOL_NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-export { RESERVADOS };
+export { RESERVED_NAMES };
 const VERSION = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
 const CAPABILITY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/, PERMISSION = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/, ROLE = /^[a-z][a-z0-9_-]{0,40}$/;
 const FIELDS = ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno", "capacidades", "permisos", "datos_propios", "publicacion"];
@@ -27,7 +27,7 @@ const exactKeys = (v, required, optional = []) => isObject(v) && Object.keys(v).
 export function validateManifest(m, { b2 = false } = {}) {
   const full = b2 && m?.tipo === "modulo-completo";
   if (!exactKeys(m, FIELDS, full ? ["servidor", "area", "bloques"] : ["area", "bloques"]) || m.schema !== "oiksys-modulo.v1" || typeof m.nombre !== "string" || !TOOL_NAME.test(m.nombre)
-    || RESERVADOS.has(m.nombre) || !isText(m.titulo, 60) || !isText(m.descripcion, 280) || (!full && m.tipo !== "herramienta-ligera")
+    || RESERVED_NAMES.has(m.nombre) || !isText(m.titulo, 60) || !isText(m.descripcion, 280) || (!full && m.tipo !== "herramienta-ligera")
     || m.ruta !== `/m/${m.nombre}/` || typeof m.version !== "string" || !VERSION.test(m.version)
     || !exactKeys(m.dueno, ["nombre", "correo"]) || !isText(m.dueno.nombre, 120) || !isText(m.dueno.correo, 254)
     || (!full && m.datos_propios !== null) || !Array.isArray(m.capacidades) || m.capacidades.length > 50
@@ -90,7 +90,7 @@ export class PublishedTools {
   // manifest. Once resolved, everything has to stay inside <real root>/<name>/<version>/. Anything else: not published
   // (null). publicadas() and what is served come from here, so they cannot differ.
   async active(name, handle = undefined) {
-    if (typeof name !== "string" || !TOOL_NAME.test(name) || RESERVADOS.has(name)) return null;
+    if (typeof name !== "string" || !TOOL_NAME.test(name) || RESERVED_NAMES.has(name)) return null;
     const root = await realpath(this.dir);
     let version, target, manifest, digest;
     try {
@@ -120,7 +120,7 @@ export class PublishedTools {
   // An unreadable tools directory throws instead of appearing empty.
   async published(handle = undefined) {
     // Recheck the registry on every request: retirement and bundle changes must take effect immediately.
-    const names = (await readdir(this.dir, { withFileTypes: true })).filter(e => e.isDirectory() && TOOL_NAME.test(e.name) && !RESERVADOS.has(e.name)).map(e => e.name).sort();
+    const names = (await readdir(this.dir, { withFileTypes: true })).filter(e => e.isDirectory() && TOOL_NAME.test(e.name) && !RESERVED_NAMES.has(e.name)).map(e => e.name).sort();
     const list = (await Promise.all(names.map(n => this.active(n, handle)))).filter(Boolean).map(a => a.manifest);
     this.cache = { hasta: this.now() + this.ttl, lista: list };
     return list;
@@ -158,7 +158,7 @@ export async function mayUse(person, manifest, permission) {
 
 // The catalogue that the box attends: only the reads of the team's part (oiksys-capacidades.v1 §6), with their path,
 // their path parameters and the query ones they admit. It reads the snapshot of the catalogue packed by the BFF
-// (catalogo/capacidades.json, oiksys-app#708); with no snapshot or an invalid one, empty: the box attends nothing.
+// (catalogo/capacidades.json); with no snapshot or an invalid one, empty: the box attends nothing.
 const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // The pattern of a path parameter, whole (anchored), or null if the catalogue does not state it. One that does not
@@ -234,9 +234,9 @@ export function readBoxCatalogue(snapshot) {
         const pattern = patternOf(declared.get(`path:${name}`)?.schema);
         if (pattern !== null) patterns[name] = pattern;
       }
-      const clave = `${cap.id}@${cap.version}`;
-      if (capabilities.has(clave)) throw new Error();
-      capabilities.set(clave, { ruta: route, pathParams, query: [...query].sort(), patrones: patterns, ...(action ? { tipo: "accion", titulo: op.summary, dueno: cap.dueno } : {}) });
+      const id = `${cap.id}@${cap.version}`;
+      if (capabilities.has(id)) throw new Error();
+      capabilities.set(id, { ruta: route, pathParams, query: [...query].sort(), patrones: patterns, ...(action ? { tipo: "accion", titulo: op.summary, dueno: cap.dueno } : {}) });
     }
   } catch { return new Map(); }
   return capabilities;

@@ -1,4 +1,4 @@
-// Only session identifiers in the browser; tokens encrypted in PostgreSQL (database bff, #164).
+// Only session identifiers in the browser; tokens encrypted in PostgreSQL (database bff).
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
 
@@ -76,7 +76,7 @@ export class SessionStore {
   // rotated the refresh between their read and this deletion. With no row, the caller's copy is only queued if there is
   // no revocation with that id yet: an old copy never overwrites a newer one. A session of the own login (provider
   // "oidc") has no tokens to revoke; if connecting Plane converted it between the caller's read and this deletion, the
-  // current row already brings Plane's and they are queued (#216).
+  // current row already brings Plane's and they are queued.
   async queueRevoke(session) {
     const id = "revoke:" + session.id;
     await this.db.tx(async tx => {

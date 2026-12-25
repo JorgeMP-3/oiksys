@@ -5,7 +5,7 @@ import { INSTALLATION } from '../installation.mjs';
 export const IDENTITY_ISSUER = INSTALLATION.identityIssuer;
 export const IDENTITY_TYPE = 'oiksys.identity.v1+jwt';
 export const IDENTITY_TTL = 15;
-// Probe (Tableros #24): an assertion of the signing process so that a deployment kit can check that the JWK published
+// Probe (it came with Tableros): an assertion of the signing process so that a deployment kit can check that the JWK published
 // by the core is that of the key the active BFF has loaded. Its audience is that of no module, it carries no type of
 // person or roles and lasts 5 s: it authorizes nothing anywhere.
 export const PROBE_AUDIENCE = 'oiksys-sonda';
