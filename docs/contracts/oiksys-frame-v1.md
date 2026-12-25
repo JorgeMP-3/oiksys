@@ -1139,6 +1139,9 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
 
 ## Plan: campaign chain and area queues
 
+The shared stylesheet still provides `.ok-plan-chain` for the four campaign stages, `.ok-plan-area`
+for a list of campaigns in one area and `.ok-plan-heading` for its heading.
+
 The agency proposal keeps entry `plan` at `/next/planificador/` with the server-written frame and
 the existing installation and role checks. It is read-only. Campaign facts come from
 `GET /api/sections/planner?month=YYYY-MM` and its cursors. The separate `my-clients` read supplies
