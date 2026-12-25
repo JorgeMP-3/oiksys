@@ -119,6 +119,15 @@ test("own login checks the directory, owner MFA, current classification and per-
   // No server keeps yet what a company changes of itself: the page is offered to nobody.
   assert.equal((await get("/next/empresa/", admin)).status, 404);
   assert.doesNotMatch(await (await get("/next/todo/", admin)).text(), /\/next\/empresa\//);
+  // The menu somebody makes for themselves is the one of their pages, also without Plane.
+  const views = (path, method, body) => fetch(base + "/api/views/v1" + path, { method, body: JSON.stringify(body),
+    headers: { origin: INSTALLATION.origin, cookie: admin, "content-type": "application/json", "x-csrf-token": who.csrf_token } });
+  const menu = async () => Array.from((await (await get("/next/", admin)).text()).split('aria-label="Principal">')[1].split("</nav>")[0].matchAll(/href="([^"]+)"/g), link => link[1]);
+  assert.deepEqual(await menu(), ["/next/", "/next/clientes/"]);
+  const saved = await views("", "POST", { name: "Mi menú", description: "", shared: false, menu: ["home"], inicio: [] });
+  assert.equal(saved.status, 201);
+  assert.equal((await views("/active", "PUT", { view_id: (await saved.json()).view.id })).status, 200);
+  assert.deepEqual(await menu(), ["/next/"]);
   for (const [path, status] of [["/equipo/", 403], ["/webs/", 404], ["/next/webs/", 404]]) {
     const page = await fetch(base + path, { headers: { cookie: employee, accept: "text/html" } });
     assert.equal(page.status, status);
