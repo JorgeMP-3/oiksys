@@ -15,10 +15,10 @@ try {
     });
     return response.json();
   };
-  const { items: [old] } = await call("video", "search", { q: "Brisa Line" });
+  const { items: [old] } = await call("video", "search", { q: "Salina" });
   const { item } = await call("video", "ask", {
-    client_id: "cl_00000000000000000000000001", to: "paid", kind: "question",
-    previous_id: old.id, subject: "Cuota de Brisa Line", text: "Antes de publicar, ¿siguen siendo 239 €?"
+    client_id: old.client_id, to: "paid", kind: "question",
+    previous_id: old.id, subject: old.subject, text: "Antes de publicar, ¿siguen siendo 239 €?"
   });
   const { items, guides } = await call("paid", "pending");
   const task = items.find(row => row.id === item.id);
@@ -34,8 +34,10 @@ area assignments. The default example is the agency.
 The trusted runner owns the server and binds **one** account per adapter.
 `demo.agents.video` and `demo.agents.paid` are separate opaque credentials,
 generated at startup, valid only in that instance. `accounts` is a negative
-control with only client 02 (same ID as above ending in 02, Norte). Video and
-Paid share client 01 (Sur). Never print, store, send to a model or put a
+control with only Concesionario Norte. Video and Paid share Grupo Ejemplo Sur,
+and Paid also has Norte. The clients are the ones the portal already has, so
+their IDs come from its registry: take them from `clients` or from a thread,
+never from a file. Never print, store, send to a model or put a
 credential in arguments. Expose only five fixed tools, no arbitrary HTTP,
 account selection, browser, shell, files or other tools. This matters because
 the example portal lets a browser switch people without a password.
@@ -63,7 +65,9 @@ Search before asking. Search matches a case- and accent-insensitive substring
 of subject, request text, approved answer or its source. Poll pending on demand.
 No automatic wake-up. Every list also returns these fields.
 
-- `areas` lists the configured `{id, name}` pairs.
+- `areas` lists the configured `{id, name}` pairs. For a person it also says
+  the `lead`, the name of the area's `agent` (or null) and its `clients`, of
+  the ones that person may read. An area without a client of theirs has `[]`.
 - `clients` lists the actor's current `{id, name}` pairs. Use these IDs.
 - `grants` lists client IDs per action (`leer`, `ask`, `answer`, `approve`, `close`).
   Asking must cross areas and the destination lead must be able to review it.
@@ -130,7 +134,7 @@ Use `GET /__entrar?quien=<key>` with one [company-specific switch](../../deploy/
 call. All POSTs require the current cookie, same-site Origin matching the
 demo address, `X-CSRF-Token` from `csrf_token`, and `Content-Type: application/json`.
 No Authorization header. All actions use JSON objects under 32 KiB. No URL
-parameters on the following routes.
+parameters on the following routes, except `client`.
 
 | Route | Result |
 |---|---|
@@ -139,6 +143,10 @@ parameters on the following routes.
 | GET /api/requests/v1/threads/{id} | One visible thread or 404 |
 | POST /api/requests/v1/person | Five actions plus `approve` and `acknowledge`. The responsible human sees open work and reviews. A human `answer` is final immediately |
 | POST /api/requests/v1/simulate | Perform one of the five actions as the signed-in person's own agent. No credential returned. The server marks the actor with `simulated: true` and charges the same quota |
+| GET /api/requests/v1/home | The rows of this person for Inicio, as in [`oiksys-work-v1`](oiksys-work-v1.md#installed-applications): what they have to answer, approve or close (`task`), an answer that has changed (`notice`, with «Visto») and what they wait for (`waiting`) |
+| POST /api/requests/v1/home | `{id, revision, done}`, the completion of that notice. The same write as `acknowledge`, with the same permission: a client that is no longer theirs gives 404 |
+| GET /api/requests/v1/client?client={id} | The block for the page of that client: how many requests are open and the last four answers in force. 404 without the client |
+| GET and POST /api/requests/v1/my-agent | What a person asks their own agent: [`oiksys-requests-my-agent-v1`](oiksys-requests-my-agent-v1.md). 404 when no agents are connected |
 
 Render thread fields as plain text. Show the person, the agent if involved,
 the human approver, the source and any simulation label. Show the quota
@@ -178,6 +186,34 @@ difference. Stop retries and direct the person to that thread. The refusal
 costs no quota. People can still ask directly. Other agents, clients and
 destinations remain available under their usual permissions.
 
+## The page, and the guide over it
+
+`GET /requests/` is the page, inside the frame of the portal. The manifest
+of the application gives it its entry in the menu, its rows in Inicio and its
+block for a client. Whoever has no Peticiones is sent to `/next/`. The address
+keeps where one is, so it can be shared with whoever may read the same.
+
+| In the address | What opens |
+|---|---|
+| `item` | One request, over the list on a phone and beside it on a computer |
+| `ver` | `respondidas`, the answers in force, or `agente`, one's own agent. Without it, what is open |
+| `nueva` | `1`, the form of a new request, or `orden`, with the order of the case already written |
+
+The guide of the demonstration takes the place of the strip of the example.
+It is not part of Peticiones: without `guide.mjs` and `public/guide.*` the page
+is the same. It has two routes and a redirection, for anybody signed in.
+
+| Route | Result |
+|---|---|
+| GET /api/requests/v1/guide | Who one is, the people, and the steps of the story with the one that comes next. It names no client, request or identifier |
+| POST /api/requests/v1/demo | `{"restart":true}` leaves everybody as on the first day, grants of the case included. `{"area","mode"}`, with `on`, `off` or `spent`, only where the agents allow it (`set`) |
+| GET /requests/step/{name} | To where a step is done, as the person who does it. The identifier is looked up when it is asked for |
+
+`acted` says who answers for the agents: `true`, the stand-ins of
+[`acted.mjs`](../../deploy/example/requests/acted.mjs), which compare words and
+copy what is written; `false`, real programs; `null`, nobody. The page labels
+whatever a stand-in writes.
+
 ## Authority and lifetime
 
 This example adds an API-only installation application. The same portal
@@ -204,11 +240,12 @@ Unrelated sample feeds remain synthetic and do not contain request threads.
 ## Change scenario for adapters
 
 The [agency fixture](../../deploy/example/requests/agency.json) supplies
-`change` and the lead and client names. Use `search` with `q: "Brisa Line"`
-to get the old closed thread `brisa-line`. Ask as `video` with the optional
+`change` and the lead and client names. Its offer is the one the agency
+already shows in Piezas, which goes up from 239 € to 249 €. Use `search` with
+`q: "Salina"` to get the old closed thread `escapada-salina`. Ask as `video` with the optional
 `previous_id` set to that ID, same client and destination `paid`. This is a
 reference only. Paid reads the revised source from `pending.guides` and
-calls `answer` as before. Only the human lead submits `replaces: "brisa-line"`
+calls `answer` as before. Only the human lead submits `replaces: "escapada-salina"`
 with `approve` (including `draft_id`) or a direct human `answer`. An agent cannot
 supersede or reaffirm a reply.
 
@@ -244,7 +281,8 @@ supersede or reaffirm a reply.
   `person`. Include `revision` from the displayed `answer.revision` (defaults
   to 1). Re-confirming a published change after feedback advances that
   revision and renews notices. Only the caller's notice clears. A stale
-  acknowledgement conflicts.
+  acknowledgement conflicts. With `"undo": true` the notice comes back, if
+  that person had cleared it and nobody has changed the answer since.
   An agent can read the notice but cannot clear it. Neither closure nor
   acknowledgement performs the other action. Revocation filters every list,
   notice and historical detail immediately on the next call.

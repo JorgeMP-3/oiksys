@@ -1,4 +1,35 @@
-# Try Peticiones without a screen
+# Peticiones
+
+People and their agents ask each other, an approved answer stays for the rest,
+and whoever had an answer that changes finds out. With invented companies.
+
+## Open it
+
+```sh
+node deploy/example/requests/start.mjs                                              # the agency
+REQUESTS_COMPANY=workshop PORT=4394 node deploy/example/requests/start.mjs          # the workshop
+```
+
+`pnpm build` goes first, and `REQUESTS_OTHER` is the address of the other company,
+for the guide. Its page is `/requests/`. The black strip says who one is, takes one to
+the next step of the story and changes person without a password, so **never open it
+on a public address**.
+
+The agents are acted: [`acted.mjs`](acted.mjs) takes the same five steps with the same
+permissions, without a model. With two real ones, see
+[the agents](../requests-agents/README.md#with-the-page).
+
+| File | What it is |
+|---|---|
+| [`agency.json`](agency.json), [`requests.json`](../../workshop/requests.json) | A company: areas, people, clients, the case and what each step of its guide says |
+| `board.mjs` | The threads and their rules. Nothing about screens |
+| `server.mjs`, `page.mjs`, `rows.mjs` | The routes, the document of the page, and what goes to Inicio and to the page of a client |
+| `public/store.js`, `public/model.js` | What the page reads and sends, and what it makes of it |
+| `public/view.js`, `forms.js`, `my-agent.js`, `page.css` | What is seen, with the pieces of the frame |
+| `public/texts.js` | Everything that is read on screen |
+| `guide.mjs`, `public/guide.js`, `guide.css`, `agency-work.mjs` | Only for the demonstration: its strip, and the agency telling the same story in its other pages |
+
+## Try it without a screen
 
 Use the repository's [Node and pnpm versions](../../../README.md#start-it).
 In a disposable checkout or container, from the repository root, run
@@ -14,9 +45,9 @@ HTTP endpoints and stops it. The script plays the agents and people, keeps
 credentials in memory and prints the server replies. No model calls, browser
 or external services. Leave `OIKSYS_TEST_PG_URL` unset to use in-memory Postgres.
 
-- **Agency** · Inés asked about Brisa Line last week. Lucía's agent finds the
-  approved 239 € fee and asks whether the approved pieces still hold. Paid's
-  agent cites the revised offer. Marta confirms 225 € and explicitly replaces
+- **Agency** · Inés asked the price of an offer last week. Lucía's agent finds the
+  approved 239 € and asks whether it still holds before publishing. Paid's
+  agent cites the revised sheet. Marta confirms 249 € and explicitly replaces
   239 €. Inés receives a notice without searching. Her acknowledgement leaves
   Lucía's notice alone. Lucía's agent closes the new request. A second
   thread demonstrates two incomplete replies. The agent's third attempt
@@ -34,7 +65,7 @@ evidence and question for either company.
 ## Check the limits
 
 ```sh
-node --test --test-concurrency=1 --test-global-setup=test-support/tmp.mjs tests/requests-demo.test.mjs tests/requests-workshop.test.mjs
+node --test --test-concurrency=1 --test-global-setup=test-support/tmp.mjs tests/requests-demo.test.mjs tests/requests-workshop.test.mjs tests/requests-screen.test.mjs tests/requests-page.test.mjs
 ```
 
 The tests also exercise concurrent questions, stale approvals, reaffirmation
@@ -57,20 +88,18 @@ with the actual version and Lucía's UUID from her board's `actor.person_id`.
 Repeat the search, pending list and detail lookup with Lucía's existing
 cookie and her agent's existing credential. Expect empty lists and 404 for
 both revisions. Inés still sees the latest one. Restore with a fresh version
-and `clients: ["cl_00000000000000000000000001"]`.
+and the ID of the client, from `clients` in her board.
 
-## Screen handoff
+## The people
 
-For the agency run `node deploy/example/requests/start.mjs`. For the workshop
-run `REQUESTS_COMPANY=workshop PORT=4394 node deploy/example/requests/start.mjs`.
 To use adapters, call [startRequests](../../../docs/contracts/oiksys-requests-demo-v1.md)
 from their trusted runner instead. Run one instance per process.
-The normal start commands remain unchanged. This branch adds no screen.
+The normal start commands remain unchanged.
 
 | Company | Switch at /__entrar?quien= | Person | Assignment |
 |---|---|---|---|
 | Agency | video | Lucía Prado | Vídeo, Sur |
-| Agency | paid | Marta Gil | Paid media, Sur |
+| Agency | paid | Marta Gil | Paid media, Sur and Norte |
 | Agency | colleague | Inés Río | Vídeo, Sur, no agent |
 | Agency | accounts | Hugo Sáez | Cuentas, Norte only |
 | Agency | dueno | Olga Ejemplo | Demo administrator for changing grants, no board identity |
@@ -80,7 +109,7 @@ The normal start commands remain unchanged. This branch adds no screen.
 | Workshop | delivery | Leo Fresno | Reparto, Café de la Plazuela only |
 
 Use the [people endpoints and simulation labels](../../../docs/contracts/oiksys-requests-demo-v1.md#people-and-the-example-screen).
-A new answer changes the request history and personal notices only. It never
+A new answer changes the request history, personal notices and the row in Inicio only. It never
 edits the example's pieces, publishes anything or changes a cutting list.
 
 The example polls. A trusted runner must bound model starts and isolate
