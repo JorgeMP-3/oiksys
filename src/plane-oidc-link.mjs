@@ -1,4 +1,4 @@
-// Link of the OikSys login with the person in Plane (oidc-link.v1, a contract of Plane-v2; #506). The BFF is the only
+// Link of the OikSys login with the person in Plane (oidc-link.v1, a contract of Plane-v2). The BFF is the only
 // one that writes it, explicitly and never by address: when a person is linked or adopted it creates it in Plane, and
 // when their login is withdrawn or they are removed it withdraws it. Only through Equipo's TLS channel
 // (OIKSYS_BFF_PLANE_LINK_URL, TLS 1.3, the private CA of the channel and an IP SAN), with the principal
@@ -27,10 +27,10 @@ export class PlaneOidcLink {
   // tests.
   constructor({ url, workspace, issuer = PLANE_ISSUER, ca, token, requestImpl = httpsRequest, timeoutMs = 15_000 }) {
     const base = new URL(url);
-    if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.username) throw new Error("URL de Plane inválida");
-    if (typeof workspace !== "string" || !/^[\w-]+$/.test(workspace)) throw new Error("Workspace de Plane inválido");
-    if (typeof issuer !== "string" || !/^https:\/\/[^/]+\/.*\/$/.test(issuer)) throw new Error("Issuer de Plane inválido: https y con barra final");
-    if (!ca || typeof token !== "function") throw new Error("Falta la CA o el token del canal de Plane");
+    if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.username) throw new Error("Invalid Plane URL");
+    if (typeof workspace !== "string" || !/^[\w-]+$/.test(workspace)) throw new Error("Invalid Plane workspace");
+    if (typeof issuer !== "string" || !/^https:\/\/[^/]+\/.*\/$/.test(issuer)) throw new Error("Invalid Plane issuer: https and ending in a slash");
+    if (!ca || typeof token !== "function") throw new Error("The CA or the token of the Plane channel is missing");
     Object.assign(this, { base, workspace, issuer, ca, token, requestImpl, timeoutMs });
   }
 
@@ -55,7 +55,7 @@ export class PlaneOidcLink {
         });
         res.on("end", () => {
           let value = null;
-          try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* sin JSON */ }
+          try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* no JSON */ }
           if (!value || typeof value !== "object" || value.schema !== SCHEMA) return reject(new PlaneLinkError("invalid_response", res.statusCode));
           resolve({ status: res.statusCode, body: value });
         });

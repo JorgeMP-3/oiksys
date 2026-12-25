@@ -1,4 +1,4 @@
-// Draft #631: durable BFF consent state. No identity comes from an MCP request.
+// Draft: durable BFF consent state. No identity comes from an MCP request.
 import { createHash } from 'node:crypto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

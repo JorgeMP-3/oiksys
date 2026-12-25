@@ -1,8 +1,9 @@
-export const CSP_INFORMES = "; report-uri /api/bff/v1/csp-informes; report-to csp";
+export const CSP_REPORTS = "; report-uri /api/bff/v1/csp-informes; report-to csp";
 export const REPORTING_ENDPOINTS = 'csp="/api/bff/v1/csp-informes"';
 
 // The built files and their headers, for the portal (server.mjs), and a server of those files alone, with the CSP of the
 // portal and no session, which is what the tests of a page open. To see the portal, `pnpm start`.
+import T from "./es.mjs";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
@@ -82,7 +83,7 @@ export async function staticResponse(req, res, data, type, asset) {
   return res.end(req.method === 'HEAD' ? undefined : data);
 }
 
-export const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src " + (INSTALLATION.vista ?? "'none'") + "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + CSP_INFORMES;
+export const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src " + (INSTALLATION.vista ?? "'none'") + "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + CSP_REPORTS;
 const types = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
@@ -109,7 +110,7 @@ export function createPortalServer({ dist = defaultDist } = {}) {
       const asset = assets.get(join(realDist, relative(resolve(dist), resolve(file))));
       return staticResponse(req, res, asset?.data ?? await readFile(file), types[extname(file)] ?? "application/octet-stream", asset);
     } catch {
-      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end(T.notFound);
     }
   });
 }

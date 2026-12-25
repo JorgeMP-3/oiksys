@@ -20,7 +20,7 @@ The tests do not run by themselves when a change is pushed: that line is the evi
 | If you change | It also needs |
 |---|---|
 | Permissions or identity | Two people and two clients: what is allowed is seen and the rest is not, in the portal and through the connector |
-| A database | A new numbered file in `src/migraciones/`, and `REQUIRED_SCHEMA` in `src/db.mjs`. One that has already been applied is never edited. It only adds, so that the previous version of the program keeps working |
+| A database | A new numbered file in `src/migrations/`, and `REQUIRED_SCHEMA` in `src/db.mjs`. One that has already been applied is never edited. It only adds, so that the previous version of the program keeps working |
 | What a piece answers or asks for | Its [contract](docs/contracts/README.md), in the same pull request |
 | A page | Screenshots on a computer and on a phone, light and dark |
 | `devkit/ui/`, `devkit/client/`, `devkit/server/`, `devkit/catalogue/` or `devkit/base/` | `../devkit/devkit preparar .` inside `example/`, which keeps a copy |
