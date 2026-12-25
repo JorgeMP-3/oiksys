@@ -13,6 +13,7 @@ const WRITTEN = "Panadería inventada";
 // Each with the button that opens it, and whether it keeps what is written in it.
 const WINDOWS = {
   "Nuevo cliente": ["/next/clientes/?rol=admin", ".ok-client", false],
+  "Contar un problema": ["/next/guias/?rol=admin&ver=problemas", ".ok-row", true],
 };
 
 for (const { name, wide, launch, context } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed", concurrency: 2 }, () => {

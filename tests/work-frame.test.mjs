@@ -44,7 +44,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       }
     });
 
-    open("the search finds a page of the whole list and a client", "/next/", async ({ page }) => {
+    open("the search finds a page of the whole list, a client, and a page by its former name", "/next/", async ({ page }) => {
       await page.waitForSelector(".ok-row");
       await page.keyboard.press("/");
       await page.keyboard.type("bandeja");
@@ -52,6 +52,12 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.locator("[data-ok-search-input]").fill("calamiga");
       await page.getByRole("option", { name: /Panadería Calamiga/ }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Panadería Calamiga");
+      // A page found by the name it had before says the one of today, and opens.
+      await page.keyboard.press("/");
+      await page.keyboard.type("noticias");
+      await page.getByRole("option", { name: /^Novedades/ }).click();
+      await page.waitForURL(/\/next\/guias\/\?ver=novedades$/);
+      await page.locator(".ok-list-area[aria-label=Novedades]").waitFor();
     });
 
     open("Todo leaves what is written in its filter, and Enter opens the first", "/next/todo/", async ({ page }) => {

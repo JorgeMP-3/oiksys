@@ -324,7 +324,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   }
   assert.equal((await f.request(wholeTray, viewer)).status, 200);
   assert.equal((await f.request("/next/bandeja?ver=otro", viewer)).headers.get("location"), "/next/bandeja/");
-  assert.equal((await f.request("/next/noticias?ver=todo", viewer)).headers.get("location"), "/next/noticias/");
+  assert.equal((await f.request("/next/noticias?ver=todo", viewer)).headers.get("location"), "/next/guias/?ver=novedades");
   for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/otra/"]) assert.equal((await f.request(path)).status, 404, path);
   // What the entry links is served with no session.
   for (const asset of [...entryHtml.matchAll(/(?:href|src)="(\/_frame\/v1\/[^"]+)"/g)].map((m) => m[1])) assert.equal((await f.request(asset)).status, 200, asset);
@@ -378,11 +378,12 @@ test("frameRoute: a page asks for a session, and without it the sign-in returns 
     "app-plane": "/next/apps/plane/", "app-anuncios": "/next/apps/anuncios/", "app-crm": "/next/apps/crm/", "app-tableros": "/next/apps/tableros/", "app-administracion": "/next/apps/administracion/",
     "app-mcp": "/next/apps/mcp/", "app-correo": "/next/apps/correo/", "app-vault": "/next/apps/vault/", "app-webs": "/next/apps/webs/", "guia-webs": "/next/guias/webs/", "guia-movil": "/next/guias/movil/" });
   for (const path of ["/next/noticias/", "/next/noticias/index.html"]) {
-    assert.deepEqual(frameRoute(path, { live: true }), { file: "/next/noticias/index.html", session: true }, path);
+    // Without a session the sign in keeps the address that was asked for; with one, it is a view of Ayuda.
+    assert.deepEqual(frameRoute(path, { live: true }), { location: "/next/guias/?ver=novedades" }, path);
     assert.deepEqual(frameRoute(path, { live: false }), { location: "/next/?next=%2Fnext%2Fnoticias%2F" }, path);
   }
   for (const live of [false, true]) {
-    assert.deepEqual(frameRoute("/next/noticias", { live }), { location: "/next/noticias/" });
+    assert.deepEqual(frameRoute("/next/noticias", { live }), { location: live ? "/next/guias/?ver=novedades" : "/next/noticias/" });
     for (const path of ["/next/noticias/x", "/next/noticias/index.htm", "/next/no-portada/", "/next/noticias/entrada/", "/next/conectar/otra/"]) assert.deepEqual(frameRoute(path, { live }), { status: 404 }, path);
   }
   // The entry accepts that way back: the same rule that entry.js writes.
@@ -418,19 +419,20 @@ test("Noticias: by months, the most recent first, with a filter only if there ar
   assert.doesNotMatch(empty, /De ejemplo|data-ok-filter-value/);
 });
 
-test("the BFF serves Noticias only with a team session", async (t) => {
+test("the BFF serves Ayuda, with the news in it, only with a team session", async (t) => {
   const f = await bff(t, { buildPages: true });
   const without = await f.request("/next/noticias/");
   assert.deepEqual([without.status, without.headers.get("location")], [302, "/next/?next=%2Fnext%2Fnoticias%2F"]);
-  assert.equal((await f.request("/next/noticias", await f.signIn(ANA))).headers.get("location"), "/next/noticias/");
-  const page = await f.request("/next/noticias/", await f.signIn(ANA));
+  assert.equal((await f.request("/next/noticias", await f.signIn(ANA))).headers.get("location"), "/next/guias/?ver=novedades");
+  const page = await f.request("/next/guias/", await f.signIn(ANA));
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.match(html, /data-ok-current="noticias"/);
+  assert.match(html, /data-ok-current="help"/);
+  assert.match(html, /data-ok-news-list="/);
   assert.match(html, /<nav class="ok-menu"[^>]*><ul>/);
-  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/page\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  assert.match(script, /from "\.\/shell\.js\?v=[0-9a-f]{16}"/);
-  assert.doesNotMatch(await (await f.request("/next/noticias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  assert.match(script, /from "\.\/work-frame\.js\?v=[0-9a-f]{16}"/);
+  assert.doesNotMatch(await (await f.request("/next/guias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
 test("Guías: a main video, a group per tool, the written ones and the player", async () => {
@@ -458,22 +460,23 @@ test("Guías: a main video, a group per tool, the written ones and the player", 
   assert.doesNotMatch(html, /\sstyle=|<style|\.mp4/);
 });
 
-test("the BFF serves Guías, with its versioned script", async (t) => {
+test("the BFF serves Ayuda, with its versioned script and the guides in it", async (t) => {
   const f = await bff(t, { buildPages: true });
   assert.equal((await f.request("/next/guias/")).headers.get("location"), "/next/?next=%2Fnext%2Fguias%2F");
   const html = await (await f.request("/next/guias/", await f.signIn(ANA))).text();
-  assert.match(html, /data-ok-current="guias"/);
-  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/guides\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const name of ["page", "es", "dom"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
+  assert.match(html, /data-ok-current="help"/);
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  for (const name of ["work-frame"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   // The list of videos asks for a session.
   assert.notEqual((await f.request("/guias/videos.json")).status, 200);
   const videos = await (await f.request("/guias/videos.json", await f.signIn(ANA))).json();
-  for (const id of [...html.matchAll(/data-ok-play="([a-z0-9-]+)"/g)].map((m) => m[1])) assert.ok(videos[id]?.src, id);
+  assert.ok(Object.values(videos).every((one) => one.src));
   // The titles the search box finds: every guide of the page, recorded or only in writing, and only with a session.
   assert.notEqual((await f.request("/guias/titles.json")).status, 200);
-  const titles = await (await f.request("/guias/titles.json", await f.signIn(ANA))).json(), cards = [...html.matchAll(/ id="v-([a-z0-9-]+)" data-ok-kind/g)].map((m) => m[1]);
-  assert.ok(cards.length && cards.length > Object.keys(videos).length, "the example has guides without a recording");
-  assert.deepEqual(Object.keys(titles).sort(), cards.sort());
+  const titles = await (await f.request("/guias/titles.json", await f.signIn(ANA))).json();
+  const written = JSON.parse(/data-ok-help="([^"]*)"/.exec(html)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&")).guides.map((one) => one.id);
+  assert.ok(Object.keys(titles).length > Object.keys(videos).length, "the example has guides without a recording");
+  assert.deepEqual(Object.keys(videos).filter((id) => !written.includes(id)), [], "every recorded guide is in Ayuda");
   for (const [id, { title, video }] of Object.entries(titles)) assert.deepEqual([Boolean(title.trim()), video], [true, Object.hasOwn(videos, id)], id);
   assert.doesNotMatch(await (await f.request("/next/guias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });

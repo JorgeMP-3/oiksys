@@ -20,7 +20,8 @@ const apps = await content("apps.json"), guides = await content("guides.json");
 
 test("the build writes one interface: the pages of pages.js, those with no address of their own and the ones that stand in for a module", async (t) => {
   const out = await tempDir(t, "pages-"), { pages } = await build(out);
-  const own = Object.values(PAGES).map((address) => address.slice(1) + "index.html");
+  // Noticias and Incidencias are addresses that lead to Ayuda (src/frame-entry.mjs).
+  const own = Object.values(PAGES).filter((address) => ![PAGES.noticias, PAGES.incidencias].includes(address)).map((address) => address.slice(1) + "index.html");
   const outside = ["403.html", "404.html", "_frame/v1/tool.html", "next/entrada/index.html", "next/invitado/index.html", "next/guias/interfaz/index.html", "next/guias/primer-dia/index.html"];
   const standIn = pages.filter((page) => /^_shell\/|^next\/invitado\/sin-acceso\//.test(page));
   assert.deepEqual(pages.filter((page) => !standIn.includes(page)).sort(), [...own, ...outside].sort());
@@ -57,11 +58,11 @@ test("Guías: the videos are there without their editing copies; the ones to rec
   }
 });
 
-test("Guías: an installation with no recordings shows every video as pending, with no link to a file that is not there", async (t) => {
+test("Ayuda: an installation with no recordings names no video, and keeps the steps of each guide", async (t) => {
   const out = await tempDir(t, "pages-guides-none-"); await build(out, { installationPublic: fileURLToPath(new URL("../deploy/example/public", import.meta.url)) });
   const html = await read(out, "next/guias/index.html");
   assert.deepEqual(JSON.parse(await read(out, "guias/videos.json")), {});
-  for (const guide of guides.guides) assert.ok(html.includes(`id="v-${guide.id}"`), guide.id);
+  for (const guide of guides.guides) assert.equal(html.includes(`&quot;id&quot;:&quot;${guide.id}&quot;`), Boolean(guide.script?.length || guide.guide), guide.id);
   assert.doesNotMatch(html, /\/guias\/video\//);
 });
 

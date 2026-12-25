@@ -20,6 +20,7 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
     assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes"]);
     assert.deepEqual(data.can, person === manager ? ["clients", "tools"] : ["tools"]);
     assert.deepEqual([data.sources, data.blocks, data.notes, data.plane], [[], [], [], null], "nothing is asked for, nor said about it");
+    assert.equal(data.guides, undefined, "its search offers no sheet nor guide: they are not there");
     assert.equal(data.person.id, person.session.user.id);
     assert.equal(person.session.views, undefined);
     assert.doesNotMatch(html, /\bPlane\b|connect_plane|\/next\/bandeja\//);
@@ -42,6 +43,14 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
   await worker.json(registry, { name: "No" }, 403);
   await manager.json(registry + "/" + shared.id, { version: first.version + 1, state: "archived" }, 200, "PATCH");
   assert.deepEqual((await worker.json(list)).clients, []);
+});
+
+test("a company without Incidencias has the answers of Ayuda, and nothing about telling a problem", async (t) => {
+  const demo = await startWorkshop({ port: 0 });
+  t.after(demo.close);
+  const worker = await account(demo.address, "carpentry"), page = await (await worker.request("/next/guias/")).text();
+  assert.match(page, /data-ok-help=/);
+  assert.doesNotMatch(page, /Contar un problema|\?ver=problemas|data-ok-action/);
 });
 
 test("Inicio and the list of clients say the same to each person of the workshop", { skip: noBrowser, timeout: 120_000 }, async (t) => {

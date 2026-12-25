@@ -387,7 +387,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-filter { padding: 0.75rem var(--ok-gutter) 0.25rem; }
 .ok-work :is(.ok-filter, .ok-all-filter) input { width: 100%; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid transparent; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); color: var(--ok-fg); font: 400 1rem / 1.2 var(--ok-font); color-scheme: var(--ok-scheme); }
 .ok-work :is(.ok-filter, .ok-all-filter) input:hover { border-color: var(--ok-line); }
-.ok-work :is(.ok-filter, .ok-all-filter, .ok-fill) input::placeholder { color: var(--ok-fg-3); opacity: 1; }
+.ok-work :is(.ok-filter, .ok-all-filter, .ok-fill) :is(input, textarea)::placeholder { color: var(--ok-fg-3); opacity: 1; }
 .ok-list-note { padding: 0.75rem var(--ok-gutter); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-list-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding: 0.875rem var(--ok-gutter); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-client { position: relative; display: grid; align-items: center; min-height: 4.25rem; padding: 0.5rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
@@ -576,11 +576,21 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* ── Writing ────────────────────────────────────────────────────────────── */
 .ok-fill { display: grid; gap: 0.875rem; }
 .ok-fill label { display: grid; gap: 0.375rem; min-width: 0; }
-.ok-fill label > span { color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 500; }
-.ok-fill input { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 400 1rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-fill label > span, .ok-fill legend { color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 500; }
+.ok-fill legend { margin-bottom: 0.375rem; padding: 0; }
+.ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 400 1rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-fill .ok-select { display: flex; }
+.ok-fill .ok-select select { padding-right: 2.25rem; }
+.ok-work .ok-fill textarea { padding-block: 0.625rem; resize: vertical; }
 .ok-fill [aria-invalid] { border-color: var(--ok-bad); }
+.ok-fill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.ok-fill fieldset { display: grid; }
+.ok-work .ok-fill .ok-pick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; border-top: 1px solid var(--ok-line); cursor: pointer; }
+.ok-work .ok-fill .ok-pick > span { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 400; }
+.ok-pick input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; color-scheme: var(--ok-scheme); accent-color: var(--ok-accent); }
 @media (min-width: 60rem) and (pointer: fine) {
-  .ok-fill input { min-height: var(--ok-h); font-size: var(--ok-t-body); }
+  .ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { min-height: var(--ok-h); font-size: var(--ok-t-body); }
+  .ok-work .ok-fill .ok-pick { min-height: 2.5rem; }
 }
 
 /* ── Questions and menus ────────────────────────────────────────────────── */
@@ -685,6 +695,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-done button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 @media (hover: hover) { .ok-done button:hover { background: rgb(255 255 255 / 0.12); } }
 .ok-work .ok-done button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
+/* Who gets it: on a phone, under what has been done and its button. */
+.ok-done-more { grid-column: 1 / -1; padding: 0 0.5rem 0.375rem 0; color: rgb(255 255 255 / 0.86); }
 .ok-done-problem { grid-column: 1 / -1; margin-right: 0.5rem; padding: 0.5rem 0 0.375rem; border-top: 1px solid rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.86); }
 @media (max-width: 44.99rem) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 60rem) {
@@ -692,6 +704,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-done { padding-left: var(--ok-gutter); grid-template-columns: auto minmax(0, 1fr) auto; }
   .ok-done > div { grid-column: 3; grid-row: 1; }
   .ok-done button { min-height: 2.25rem; }
+  .ok-done-more { grid-column: 2; grid-row: 1; padding: 0; }
   .ok-done-problem { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; padding: 0; border: 0; }
 }
 
