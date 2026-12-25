@@ -112,6 +112,7 @@ None is urgent. The first two are good first tasks.
 |---|---|
 | An automatic check of style and common mistakes (a linter), for JavaScript and Python | There is none. Free software does it: choose it, do not write it |
 | A test that fails when Spanish appears outside the string files, or a retired name comes back | So that stage 1 does not have to be done again |
+| 81 of the 220 checks of the portal that something must fail accept any error | They pass even if it fails for another reason, such as a typo. Begin with identity, permissions and consent |
 | Split `src/server.mjs` by area, with no change in what it answers | 1,757 lines with nearly all the routes |
 | Run the tests by themselves on each change | They do not, to avoid the cost while the repository is private. When it is public, GitHub does it for free |
 | Two tests that depend on the speed of the machine: the one-second limit of the search, and an answer lost when the connection is cut | They failed once each with three whole runs at the same time |
