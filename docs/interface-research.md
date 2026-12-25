@@ -23,9 +23,9 @@ How to read it:
 
 In order of how much they would change OikSys.
 
-1. **One frame for every page.** Title, main button, views, filters and list always in the same place. In Orca it is one component that all its pages use. In OikSys, over 14 pages, the title appears at six heights, with two margins and on two backgrounds.
-2. **The first screen is the work that waits for you, and it is solved there.** On a phone screen 844 px high, OikSys starts it at 1,028 px, below the edge. Its rows only offer a link to another application.
-3. **A short menu, right without touching it.** Only 2.4% of the active users of GitLab have ever used its pinned entries, so the menu that comes by default is the menu. A person in Paid Media sees 20 entries in OikSys; three of them answer with an error.
+1. **One frame for every page.** Title, main button, views, filters and list always in the same place. In Orca it is one component that five of its six pages use. In OikSys, over 14 pages, the title appears at six heights, with two margins and on two backgrounds.
+2. **The first screen is the work that waits for you, and it is solved there.** On a phone screen 844 px high, OikSys starts it at 1,028 px, below the edge. Its rows only offer a link to another application. *Solved* is not one thing: taking a notice off your list is yours alone, and finishing a piece of work is for everybody ([section 4](#4-actions-and-their-buttons)).
+3. **A short menu, right without touching it.** In GitLab, 2.1% of the active users pinned an entry in the last 30 days, so what comes by default is what nearly everybody uses. How many entries is a hypothesis to try, not a finding. A person in Paid Media sees 20 entries in OikSys; three of them answer with an error.
 4. **On the phone, another arrangement and not the same page in one column.** Four or five destinations always visible at the bottom, details that rise from below and rows made to be touched.
 5. **Fewer sizes and weights of text.** It is the measurable part of «it looks cheap». On the computer, the first screen of OikSys uses 10 sizes and 7 weights; the same measure gives 2 to 5 sizes and 3 to 5 weights in GitHub, GitLab and Zulip.
 6. **`⌘K` does things, and not only finds them.** The search box is already there and is well made. It lacks the actions.
@@ -62,8 +62,8 @@ The example company at commit `605966f`, theme `oiksys`, signed in as the invent
 | Menu | 20 entries. `/anuncios/`, `/tableros/` and `/crm/` answer 503, and Plane leads to an invented address |
 | Where «Te toca hoy» (*what you have to do today*) starts in Inicio, the home page | 652 of 900 px on the computer; 1,028 of 844 px on the phone, after scrolling. In `company`, 639 and 989 |
 | What goes before it | The date, a card with one link, five figures and «Accesos rápidos», which repeats the menu |
-| Text in capitals in the whole of Inicio | 28 pieces. In `company`, none |
-| Rows of «Bandeja» (the tray) that fit whole | 4 on the computer; 2 on the phone, 175 px high each |
+| Text in capitals in the whole of Inicio | About 30 pieces: 28 in this measure, 30 in the one of the review. In `company`, none |
+| Rows of «Bandeja» (the tray) that fit whole | 4 on the computer; 2 on the phone, 160 and 176 px high |
 
 ### The same first screen in others
 
@@ -79,7 +79,7 @@ The example company at commit `605966f`, theme `oiksys`, signed in as the invent
 With the theme `company`, OikSys has the same sizes on the computer and one weight less. Three readings:
 
 - OikSys has the most kinds of text and among the fewest rows. The distance is larger on the computer than on the phone.
-- **OikSys is the best of the four for the finger.** Its controls grow to 44 px on touch screens (`public/_frame/v1/tokens.css`, last block). Whatever is designed next has to keep it.
+- **OikSys has the smallest share of small targets of the four.** Its controls grow to 44 px on touch screens (`public/_frame/v1/tokens.css`, last block), and whatever is designed next has to keep it. It is a measure of boxes: nobody tried them with a finger, and the counts of the others include some hidden links ([how it was measured](#15-how-it-was-measured)).
 - **Whoever opens the example does not see the look that was approved.** Before judging a design, the example has to open with it.
 
 ## 3. The frame and the navigation
@@ -90,7 +90,7 @@ With the theme `company`, OikSys has the same sizes on the computer and one weig
 
 **The frame withdraws.** Linear calls its bar and header an [«inverted L»](https://linear.app/now/how-we-redesigned-the-linear-ui) that governs the content. In 2026 it made the bar dimmer, with the rule [«Don't compete for attention you haven't earned»](https://linear.app/now/behind-the-latest-design-refresh): once you have arrived, the menu is no longer what matters. Orca says the same of itself: it hosts other tools, so [its own interface «should recede and frame»](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L5).
 
-**Every page has the same frame inside.** In Orca it is [one component](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/rail-page/RailPage.tsx#L6-L10): a band of 52 px for the title and the actions, one of 42 px for views and filters, and the content. One variable holds the side margin, 24 px or 16 when narrow, and everything lines up with it. *Why:* the hand learns one place. Linear redesigned its headers in 2026 because actions like sharing or copying a link [«no longer appeared in predictable places»](https://linear.app/now/behind-the-latest-design-refresh).
+**Every page has the same frame inside.** In Orca it is [one component](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/rail-page/RailPage.tsx#L6-L10) that five pages share: a band of 52 px for the title and the actions, another of 42 px for views and filters where a page needs it, and the content. The sixth, the one that pairs a phone, [has its own bar](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/mobile/MobilePageContent.tsx#L104-L122). One variable holds the side margin, 24 px or 16 when narrow, and everything lines up with it. *Why:* the hand learns one place. Linear redesigned its headers in 2026 because actions like sharing or copying a link [«no longer appeared in predictable places»](https://linear.app/now/behind-the-latest-design-refresh).
 
 ![Orca's page frame, wide on the left and narrow on the right. The title, a count and one filled button on top; views on the left and filters and search on the right below; then the rows](images/interface-research/orca-page-frame.png)
 
@@ -100,12 +100,12 @@ With the theme `company`, OikSys has the same sizes on the computer and one weig
 
 | Application | What is always visible |
 |---|---|
-| Orca, computer | [Six pages](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/app-rail/app-rail-layout.ts#L42-L49) and the list of workspaces. What does not fit goes to «More»: [«the rail never scrolls»](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/app-rail/app-rail-overflow.ts#L17-L20) |
+| Orca, computer | [Up to six pages](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/app-rail/app-rail-destinations.ts#L65-L82) and the list of workspaces. [A new profile starts with three](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/shared/settings/default-global-settings.ts#L167-L181). What does not fit goes to «More»: [«the rail never scrolls»](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/app-rail/app-rail-overflow.ts#L17-L20) |
 | Slack | [Four](https://slack.com/help/articles/16764236868755-An-overview-of-Slacks-new-design): Home, direct messages, Activity and Files. Activity is «a single view of everything that might need your attention» |
 | GitLab | Five pinned, then the rest in eight folded groups ([public page](https://gitlab.com/gitlab-org/gitlab/-/work_items)) |
 | Shopify | From the seventh entry of an application on, [they fold into «View more»](https://shopify.dev/docs/apps/design/navigation#app-nav) |
 
-**The default decides, because almost nobody arranges their menu.** GitLab published [its figures in September 2026](https://gitlab.com/gitlab-org/gitlab/-/work_items/629143): at least 31% of its active customers move with the side bar, 2.4% have ever used the pinned entries, and 2.1% pinned something in the last month. When the bar showed only the pinned ones to its own staff, one in five arranged it, and most of those kept about five.
+**The default decides, because few people arrange their menu.** GitLab published [its figures in September 2026](https://gitlab.com/gitlab-org/gitlab/-/work_items/629143): 2.1% of its active users pinned an entry in the last 30 days. The issue has other percentages with other bases, which it does not explain, so they are left out. Apart from that, it made a trial with its own staff: when the bar showed only the pinned ones, one in five arranged it, and most of those kept about five.
 
 The same issue says what went wrong in those ten days. It is the list of precautions for anyone who shortens a menu:
 
@@ -125,15 +125,17 @@ The same issue says what went wrong in those ten days. It is the list of precaut
 
 | Serves | Does not serve |
 |---|---|
-| **One page frame with two bands**, for the pages of the portal, the modules and the tools. It is the change that corrects most things at once | Orca's rail of icons without text. Its public is technical and spends the day in it; a person who opens OikSys three times a day has to read «Clientes» |
-| **At most six entries, chosen by role, and «Todo»** with the whole list, by groups. Slack, GitLab and Orca arrive at between four and six, and Shopify folds from the seventh | Making people arrange their own menu as the solution. It can exist; it cannot be what makes the menu good |
-| **An entry that is not installed is not shown.** One that is down is shown and says so | Several levels of menu that fold. With six entries they are not needed |
+| **One page frame with two bands, the second only where there are views or filters**, for the pages of the portal, the modules and the tools. It is the change that corrects most things at once | Orca's rail of icons without text. Its public is technical and spends the day in it; a person who opens OikSys three times a day has to read «Clientes» |
+| **A few entries chosen by role, and «Todo»** with the whole list, by groups. Slack shows four, GitLab five pinned, Orca three in a new profile, and Shopify folds from the seventh. None of them proves a number: **six is the hypothesis**, and what holds it is which daily pages OikSys has, not what others do | Making people arrange their own menu as the solution. It can exist; it cannot be what makes the menu good |
+| **An entry that is not installed is not shown.** One that is down is shown and says so | Several levels of menu that fold. With a few entries they are not needed |
 | **Inicio is the list of what waits for you.** «Accesos rápidos» goes, because it is the menu again, and so does the card of a single link | A home page made of figures. A figure that asks for something is a row of the list; one that does not belongs to Resultados |
 | **Help, news, guides and «how it connects» under one entry**, Ayuda | |
 
 When the menu is shortened, GitLab's five precautions become five checks.
 
-Two things to decide in the plan: whether Inicio and Bandeja are one page (today both show the same figures and notices), and which six entries each role gets. The second is a matter of the installation, because the roles of a workshop are not those of an agency.
+**OikSys already has a place for the default.** With [`oiksys-views.v1`](contracts/oiksys-views-v1.md) a person can order their menu and share it. What applies is, in this order: the view the person chose, the one Administration gives to their role, the one of the installation, and the built-in one, which shows everything. Good defaults are the second and the third, which today start empty, and the fourth. Nothing new is needed for people to arrange their menu, and a view never grants access.
+
+Two things to decide in the plan: whether Inicio and Bandeja are one page (today both show the same figures and notices), and which entries each role gets. The second is a matter of the installation, because the roles of a workshop are not those of an agency.
 
 ## 4. Actions and their buttons
 
@@ -170,7 +172,21 @@ The place of each kind of action, the same on every page:
 | Destructive | Last in its menu, apart | Red text. Filled red only in the confirmation |
 | Anything | `⌘K` | Row with its shortcut |
 
-- **Each row of Bandeja needs its own verb.** Today it is «Abrir en Plane» or «Llevar a proyecto en Plane ↗»: the work continues elsewhere. At least «Hecho», «Más tarde» and «Asignar», without leaving. If Plane is optional, this is also what makes OikSys useful without it.
+- **Each row of Bandeja needs its own verb, and not the same one.** Bandeja only reads today: «Abrir en Plane», «Llevar a proyecto en Plane ↗», «Decidir en Recepción», and a notice of an agent without a link has no action at all. It joins three kinds of thing, and one button for all would say something false about two of them:
+
+  | Kind of row | Example | Verb | What it does | Who can |
+  |---|---|---|---|---|
+  | **Notice**, only mine | Somebody mentioned you, an agent finished | «Visto» (*seen*) | It leaves my list. Nobody else sees a change | Whoever received it |
+  | **Decision** asked of somebody | A piece to review, a conversation without a client | Its own: «Revisar», «Clasificar» | The decision, for everybody | Whoever was asked, if they still have the permission |
+  | **Work** that several share | A task with a date | «Hecho» (*done*) | It ends for the whole team | Whoever can edit it where it lives |
+
+  «Más tarde» (*later*) is personal and serves the three: it hides the row for me until a day.
+
+  **Without Plane.** A workshop has no tasks from Plane, so it has no «Hecho» until there is a place of its own to keep work. Its notices from agents and what comes in through Reception, if it has them, work the same: «Visto» and «Clasificar» do not depend on Plane.
+
+  **If it cannot be saved**, the row stays, with the reason beside it: «No se ha guardado», and «Reintentar» only if trying again can help; «Luis lo ha cambiado antes», with the row as it is now; and, if the answer never came, that it is not known, without sending it again. If the person may not do it, the verb is not there and «Abrir» is. Nothing disappears before the server has said yes.
+
+  Which of these the server can do today is for the plan.
 - **The filters with «Aplicar» apply when chosen**, and stay in the address, so that a filtered page can be shared ([Primer](https://primer.style/product/scenario-patterns/filter)).
 - **The blue is spent on the main action.** An underlined blue link in each row makes everything look equally important.
 
@@ -195,7 +211,7 @@ What changes, piece by piece:
 | Search on top | Search at the bottom, with the filters beside it, [«under the thumb»](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/mobile/src/components/nav-bar/BottomSearchBar.tsx#L88) | Orca |
 | Side bar with pages and filters | The pages become a previous screen; the filters, a menu or a sheet | [Primer](https://primer.style/product/ui-patterns/navigation) |
 
-**It depends on the space, not on the device.** Orca's frame changes with the width of the page and [not with that of the window](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/rail-page/RailPage.tsx#L6-L10) (a [container query](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries)), so a panel beside it does not break it. Its phone application only uses the wide arrangement [from 700 px](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/mobile/src/layout/responsive-layout-metrics.ts#L3-L12).
+**It depends on the space, not on the device.** Orca's frame changes with the width of the page and [not with that of the window](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/rail-page/RailPage.tsx#L6-L10) (a [container query](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries)), so a panel beside it does not break it. Its phone application only uses the wide arrangement [from 700 px wide and 600 on the short side](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/mobile/src/layout/responsive-layout-metrics.ts#L29-L32), so a phone turned sideways stays a phone.
 
 **Sizes for the finger.** Apple gives [44 × 44 points, with a minimum of 28](https://developer.apple.com/design/human-interface-guidelines/accessibility). The standard asks for [24 × 24 px](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), and [44 × 44](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) at its highest level.
 
@@ -205,7 +221,7 @@ What changes, piece by piece:
 
 - **Bar at the bottom with Inicio, Bandeja, Clientes, one by role, and Más.** The menu button at the top goes. «Más» opens the same list as «Todo».
 - **The main button stays at the right of the title, with its text**, as on the computer. Orca floats it at the bottom right. One place for both sizes is learnt once, and NN/g warns that [reaching the bottom more easily is not true for everybody](https://www.nngroup.com/articles/bottom-sheet/), because phones are held in several ways. It has to be tried on the owner's iPhone.
-- **Each table says which two or three data are its phone row.** Clientes already turns into cards, of 157 px each. With two lines they are 60 to 66, and twice as many fit.
+- **Each table says which two or three data are its phone row.** Clientes already turns into cards, of between 93 and 169 px. With two lines they would be 60 to 66, and about twice as many would fit: it is an estimate.
 - **What waits for you, first**, in the first screen, without a greeting or a date in large letters.
 
 Four details of a website on an iPhone, which a native application does not have:
@@ -235,7 +251,7 @@ Four details of a website on an iPhone, which a native application does not have
 
 **`?` shows the keys** in [GitHub](https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts) and [Zulip](https://zulip.com/help/keyboard-shortcuts).
 
-**Keys of one letter must be possible to turn off.** They are triggered by accident, above all by whoever dictates. It is a [requirement of the standard](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html), and [GitHub has the setting](https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts).
+**Keys that type something must be possible to turn off.** They are triggered by accident, above all by whoever dictates. It is a [requirement of the standard](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html), and it is not only about letters: it covers `/`, `?` even with Shift, and sequences such as `G` `I`. There are three ways of meeting it: turning them off, changing them for one with `Ctrl`, `⌘` or `Alt`, or that they only work while the focus is in the list they act on. [GitHub has the setting](https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts).
 
 ### For OikSys
 
@@ -256,6 +272,11 @@ The box of `public/_frame/v1/search.js` already opens with `⌘K`, `Ctrl K` and 
 - Seven or eight are enough. The rest is in the box.
 - They have to be read by the character and not by the position of the key: on a Spanish keyboard `/` and `?` need Shift.
 - The letters come from English. With Spanish labels, `C` works for «Crear» and `H` for «Hecho», which is not what it does in Linear. It is decided when the labels are.
+
+- **One switch in the profile turns off all those that type something:** `/`, `?`, `C`, `H`, `J`, `K` and the `G` ones. `⌘K`, the arrows, `Enter` and `Esc` stay. `/` is already there today without a switch, so it is a debt, not only a rule for what is new. `J`, `K` and `H` only act with the focus in the list.
+- **Writing always wins.** Inside a field, or while a letter with an accent is being composed, none of them acts.
+- **The focus never gets lost.** On closing a panel, a sheet or the box it [returns to what opened it](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/). If that row is no longer there, because it was solved, it goes to the next one, and if there is none, to the title of the list.
+- **What changes is said without moving the focus.** «Visto. Quedan 4» goes in a [status message](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html) that a screen reader reads by itself.
 
 *Does not serve:* the hundred shortcuts of Orca, or changing them one by one. They answer to people who write code all day.
 
@@ -294,7 +315,7 @@ The classic limits are [0.1, 1 and 10 seconds](https://www.nngroup.com/articles/
 
 **If one part fails, the rest works.** Primer separates [what is essential to a page from what enriches it](https://primer.style/product/ui-patterns/degraded-experiences). If the second fails, the page is shown without it. A count that cannot be read is hidden. The menu never disappears.
 
-**The error, where it happened and with a way out.** [Shopify](https://shopify.dev/docs/apps/design/user-experience/alerts): under the field, as close as possible, always with a path, without technical words and never in a window. Orca keeps on screen [what has to be read, retried or copied](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L77-L88), and asks that [no text claims what has not been verified](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L77-L88).
+**The error, where it happened and with a way out.** [Shopify](https://shopify.dev/docs/apps/design/user-experience/alerts): under the field, as close as possible, always with a path, without technical words and not in a window, unless it happened inside that window. Orca keeps on screen [what has to be read, retried or copied](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L77-L88), and asks that [no text claims what has not been verified](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L77-L88).
 
 ### For OikSys
 
@@ -314,13 +335,13 @@ The classic limits are [0.1, 1 and 10 seconds](https://www.nngroup.com/articles/
 
 | | Title of the page | Text | Secondary | Smallest |
 |---|---|---|---|---|
-| [Orca, computer](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L50-L57) | 15 | 14, and 13 in dense rows | 12 | 11 |
+| [Orca, computer](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L50-L57) | 15 | 14, and 13 in dense rows | 12 | 11 and 10 |
 | [Orca, phone](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/mobile/src/theme/mobile-theme.ts#L325-L361) | 17 to 25 | 16 | 14 | 11 |
-| [Primer](https://primer.style/product/primitives/typography) (GitHub) | 20 | 14 | 12 | 12 |
+| [Primer](https://primer.style/product/primitives/typography) (GitHub) | 16, 20 or 32, to choose | 14 | 12 | 12 |
 | [Apple, iPhone](https://developer.apple.com/design/human-interface-guidelines/typography) | – | 17 | – | 11 |
 | OikSys today | 28 | 14 | 13 and 12 | 11 |
 
-The title of a page is 1.1 to 1.4 times the text on those computers. In OikSys it is twice, and also at weight 820 and in an expanded width. Linear keeps [the expressive typeface for headings](https://linear.app/now/how-we-redesigned-the-linear-ui) and a plain one for the rest.
+In Orca the title of a page is 1.1 times the text. Primer offers three sizes of title without saying here which page takes which, so it proves nothing about it. In OikSys it is twice, and also at weight 820 and in an expanded width. Linear keeps [the expressive typeface for headings](https://linear.app/now/how-we-redesigned-the-linear-ui) and a plain one for the rest.
 
 **Colour means something, or it is not there.** Orca: [«color is reserved for state»](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L5), and even its notice dot is [«a muted blue so a standing hint never shouts»](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/assets/main.css#L435). Shopify gives [one meaning to each colour](https://shopify.dev/docs/apps/design/visual-design), never uses it to tell categories apart, and allows [one signal of severity per row](https://shopify.dev/docs/apps/design/layout#using-tables). The labels of the GitLab page that was measured show the opposite: a single row has eleven labels in ten colours, and none stands out.
 
@@ -359,35 +380,37 @@ It is a way of seeing the rules at once, not the design. The data are those of t
 
 | | What it is | Rule |
 |---|---|---|
-| 1 | The logo of OikSys. The company's place is decided apart | – |
-| 2 | Six entries of this role, and «Todo» with the rest | [3](#3-the-frame-and-the-navigation) |
+| 1 | OikSys at the top left and the company under it. Decided by the owner on 2026-12-25. The form of the logo is provisional: the owner chooses between two | – |
+| 2 | The entries of this role, and «Todo» with the rest. Their number is a hypothesis | [3](#3-the-frame-and-the-navigation) |
 | 3 | Title and real number, always at this height | [3](#3-the-frame-and-the-navigation) |
 | 4 | The only filled button of the page | [4](#4-actions-and-their-buttons) |
 | 5 | Views on the left, filter on the right | [3](#3-the-frame-and-the-navigation) |
-| 6 | The row is solved without opening it | [4](#4-actions-and-their-buttons) |
+| 6 | The row is solved without opening it, each kind with its verb: «Hecho» for a task, «Visto» for a notice, «Clasificar» for a decision | [4](#4-actions-and-their-buttons) |
 | 7 | The open item, beside the list | [4](#4-actions-and-their-buttons) |
 | 8 | Search, and also do | [6](#6-the-keyboard) |
 
 In this sketch there are two filled buttons, «Nuevo» and «Hecho» of the panel. The rule is one per region (page and open item), and it is worth checking with real content whether it is confusing.
 
-![The home page on a phone. On the left, today. On the right, the sketch: what is late and what is for today, with a box to mark each one as done, a button to create and a bar with five destinations](images/interface-research/today-and-sketch-phone.png)
+![The home page on a phone. On the left, today. On the right, the sketch: what is late and what is for today, each row with the button of its kind, a button to create and a bar with five destinations](images/interface-research/today-and-sketch-phone.png)
 
-Today with the theme `oiksys`, on the left, and the sketch: **1** what waits for you, first; **2** the main button, where it is on the computer; **3** solved without leaving; **4** five destinations always visible; **5** texts that do not compete.
+Today with the theme `oiksys`, on the left, and the sketch: **1** what waits for you, first; **2** the main button, where it is on the computer; **3** solved without leaving, with a different word for what ends for everybody («Hecho») and what only leaves your list («Visto»); **4** five destinations always visible; **5** texts that do not compete.
 
 ## 10. Where an application differs from the approved look
 
-The approved look (blue `#0047ff`, Archivo, JetBrains Mono, square corners, light and dark) is that of a public website, which is read once. An application is looked at all day. This is what would have to be shown to the owner:
+The approved look (blue `#0047ff`, Archivo, JetBrains Mono, square corners, light and dark) is that of a public website, which is read once. An application is looked at all day.
 
-| Approved | In the application | Why |
+**Two things are not open.** The portal uses the theme `oiksys`, confirmed again by the owner on 2026-12-25, and OikSys goes at the top left with the company under it, decided the same day. **The rest of this table is a proposal and needs the owner's yes**, seen on a real page:
+
+| Approved | Proposed for the application | Why |
 |---|---|---|
 | Heavy, wide Archivo headings | 18 px, weight 650, almost normal width | The title says where you are; it does not have to convince ([8](#8-what-makes-it-look-cared-for)) |
 | JetBrains Mono for figures and labels | Only codes | Figures in columns are read just as well with `tabular-nums`, and there is one typeface less |
 | Blue as the great colour | Blue in small amounts | If it is everywhere, it does not point at anything |
 | Square corners | The same, 2 px, and 4 on the sheet | It is a trait of its own |
-| Light first, then dark | The same. In dark, `#19e3f0` marks and does not fill, as `tokens.css` already says | – |
-| Two themes, `oiksys` and `company` | One look. Each company gives its logo and, if anything, one accent colour | See below |
+| Light first, then dark | The same, nothing to approve. In dark, `#19e3f0` marks and does not fill, as `tokens.css` already says | – |
+| Two themes, `oiksys` and `company`, and the first one by default | Only the first. Each company gives its name, its logo in the sign-in page and, if anything, one accent colour | See below |
 
-**About the company's colours.** Linear went from [98 variables per theme to three](https://linear.app/now/how-we-redesigned-the-linear-ui): base, accent and contrast. The rest is calculated in a colour space (LCH) where two colours of equal lightness look equally light. For OikSys it would mean that a company cannot leave a button unreadable, because contrast is calculated and not chosen. Shopify asks its applications to express their brand [«with a light touch»](https://shopify.dev/docs/apps/design/visual-design).
+**About the company's colours.** Linear went from [98 variables per theme to three](https://linear.app/now/how-we-redesigned-the-linear-ui): base, accent and contrast, which is also chosen. The rest is calculated in a colour space (LCH) where two colours of equal lightness look equally light. For OikSys it would mean fewer values to choose, not that they are right by themselves: the contrast checks of `tests/frame-tokens.test.mjs`, in light and dark, would have to cover the colour each company gives. Shopify asks its applications to express their brand [«with a light touch»](https://shopify.dev/docs/apps/design/visual-design).
 
 ## 11. For the technical base
 
@@ -396,7 +419,7 @@ It is studied apart. This is what was found on the way, for whoever decides it.
 1. **The page frame has to be a declaration, not a template to copy.** Each page says its title, number, main action, other actions, views, filters and state; only one piece of code draws it. If pages from the server and tools in React live together, both have to give the same markup to the same stylesheet. It is what prevents six heights of title.
 2. **Tools have another look today, and it is the previous one.** `devkit/ui/tokens-shell.css` is a copy of `public/_shell/v1/shell.css`: Rubik and yellow `#fbbe0a`, with names `--ox-…`. The pages of the frame use `--ok-…`. *Tokens* are the named values of colour, size and space that everything takes. While there are two sets there will be two products.
 3. **A tool gives data to the frame and does not draw it.** Shopify solves it with three pieces that the application declares and the frame paints: [entries](https://shopify.dev/docs/api/app-home/latest/app-bridge-web-components/app-nav), [title and actions](https://shopify.dev/docs/api/app-home/latest/app-bridge-web-components/title-bar), and [the bar for saving](https://shopify.dev/docs/api/app-home/latest/app-bridge-web-components/save-bar). It would be an addition to `oiksys-frame.v1`.
-4. **One list of actions** with identifier, name, words, key, permission, whether it is available and what it does. From it come the button, the menu, `⌘K` and the help. In Orca an action of the box is [exactly that](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/cmd-j/quick-actions.ts#L37-L48). The permission goes in the list so that nobody is offered what they cannot do; the server checks it all the same.
+4. **One list of actions** with identifier, name, words, key, permission, whether it is available and what it does. From it come the button, the menu, `⌘K` and the help. In Orca an action of the box [has nearly all of that](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/src/renderer/src/components/cmd-j/quick-actions.ts#L37-L49); the key and the permission are additions of this document. The permission goes in the list so that nobody is offered what they cannot do; the server checks it all the same.
 5. **Pages from the server do not have to blink.** With [`@view-transition`](https://developer.mozilla.org/en-US/docs/Web/CSS/@view-transition) the browser joins two pages of the same address without JavaScript. [Safari has it since 18.2](https://webkit.org/blog/16301/webkit-features-in-safari-18-2/). The previous shell uses it (`public/_shell/v1/shell.css`, line 594) and **the new frame has lost it**. So the feeling of an application does not, by itself, force a change to React.
 6. **Orca's stack is not the reason why it is good.** React, Tailwind and Radix are inside, but its order comes from [written rules](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md), one frame and few components.
 7. **Each state can be seen by itself.** Orca has [examples of each component](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/agents-md-refs/component-fixtures.md) (loading, empty, with error, narrow) that are photographed with one command. The pictures of this document come from there. It is a cheap way of not forgetting states.
@@ -413,12 +436,12 @@ It is studied apart. This is what was found on the way, for whoever decides it.
 | Detecting a touch screen | Orca and OikSys enlarge controls with `pointer: coarse` | Primer calls it [unreliable](https://primer.style/product/getting-started/foundations/responsive), because many devices have both | Keep it for size, where a mistake only costs space. Never to hide a function |
 | More than five tabs at the bottom | Linear, because [its users often need more](https://linear.app/now/linear-liquid-glass) | [Apple](https://developer.apple.com/design/human-interface-guidelines/tab-bars), five or fewer when they can be changed | Five |
 | Text in capitals | Orca keeps it for [the smallest group labels, 11 px](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/STYLEGUIDE.md#L56) | On the pages that were measured, GitLab has none and Zulip two | None. If they are missed, only in the group titles of the menu |
-| Whether people arrange their menu | Linear and Orca offer it | GitLab measures that almost nobody does | Good defaults first |
+| Whether people arrange their menu | Linear and Orca offer it | In GitLab, 2.1% pinned something in 30 days | Good defaults first |
 
 ## 13. What is least certain
 
 1. **Nobody who works with OikSys has been watched.** Everything about what they need comes from its pages and from other products. An hour beside two people, one of them outside an agency, would be worth more than several of these sections.
-2. **Which six entries and which main action correspond to each role.** They are the two decisions with most weight, and here there is only the method.
+2. **How many entries, which ones and which main action correspond to each role.** They are the decisions with most weight, and here there is only the method.
 3. **Marking as done, postponing and assigning inside OikSys** needs a place to keep it when there is no Plane. It has not been looked at whether the server can today.
 4. **Linear, Slack, Shopify and Superhuman, only from their own texts**, which tell the good part.
 5. **The number of sizes and weights is a symptom.** The four applications that were compared are not a sample, and they were seen without an account, on one page each.
@@ -431,7 +454,7 @@ This repository is being prepared to be public, so:
 
 | Picture | Where | Why |
 |---|---|---|
-| Orca, three | Here, with [its licence](images/interface-research/orca-LICENSE.txt) | Its code is MIT and the data are the invented ones of its examples. Pictures with logos of other companies were left out |
+| Orca, three | Here, with [its licence](images/interface-research/orca-LICENSE.txt) | Its code is MIT and the data are the invented ones of its examples. Pictures with logos of other companies were left out. The line icons are those of Lucide ([its licence](https://lucide.dev/license)) |
 | Orca, whole application | Linked: [computer](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/assets/readme-hero.jpg), [phone](https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/assets/feature-wall/mobile-companion-app-showcase.jpg) | They show brands of third parties |
 | Linear, Slack, Shopify, Apple, Superhuman | Linked | They belong to their owners |
 | GitHub, GitLab, Zulip | Linked. They were photographed only to measure and are not kept here | They show names and faces of real people |
@@ -443,7 +466,7 @@ On 2026-12-25, with Chromium through Playwright 1.62.1, in a disposable containe
 
 - **Sizes and weights:** the different values of `font-size`, rounded to a tenth, and of `font-weight` in the text visible on the first screen. Text only for screen readers does not count.
 - **Whole rows:** rows of the main list completely inside the first screen, without scrolling.
-- **Targets under 44 px:** links, buttons and fields visible on the first screen with a side under 44 px. Links inside a sentence count, although the standard excuses them, and equally for all.
+- **Targets under 44 px:** links, buttons and fields visible on the first screen with a side under 44 px. Links inside a sentence count, although the standard excuses them, and equally for all. So do a few links that are only for screen readers in GitHub and GitLab, and in Zulip each row and the links inside it: the counts of the three are high because of it.
 - **Position of the title:** upper and left edge of the `h1`.
 - **Background of the title:** the first ancestor with a colour.
 
@@ -478,7 +501,7 @@ const whole = [...document.querySelectorAll(row)].map((e) => e.getBoundingClient
   .filter((r) => r.height > 0 && r.top >= 0 && r.bottom <= H).length;
 ```
 
-Rows: `li.ok-item` and `.ok-main tbody tr` in OikSys, `li[class*=listItem]` in GitHub, `[data-testid=issuable-container]` in GitLab and `.recent-view-table tbody tr` in Zulip.
+Rows: `li.ok-item` and `.ok-main tbody tr` in OikSys, `li[class*=listItem]` in GitHub, `[data-testid=issuable-container]` in GitLab and `#recent-view-content-tbody tr` in Zulip.
 
 </details>
 
