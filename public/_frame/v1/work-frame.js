@@ -240,6 +240,10 @@ function keyboard(signal) {
     if (opens && document.activeElement?.closest(".ok-writes")) document.activeElement.scrollIntoView({ block: "nearest" });
   };
   for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
+  // The filter of a list has already filtered: there its key only puts the keyboard away.
+  addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented && root.hasAttribute("data-ok-keyboard") && event.target.matches?.('input[type="search"]')) { event.preventDefault(); event.target.blur(); }
+  }, { signal });
 }
 
 // On a phone an offline navigation can leave the page in place without any feedback.

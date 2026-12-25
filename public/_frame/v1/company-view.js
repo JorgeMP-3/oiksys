@@ -22,6 +22,8 @@ function moment(text) {
 const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function mountCompany(place, { company, needs }) {
+  // «Guardar» changes it for everybody. The key of a phone says «Listo»: there it only puts the keyboard away.
+  const send = (event) => { event.preventDefault(); document.documentElement.hasAttribute("data-ok-keyboard") ? document.activeElement.blur() : company.save(); };
   // What is only of this screen: a word being corrected by hand, and the logo that is being read.
   const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: null, hex: null }, seen = { role: null, shown: null, looking: false, top: 0 }, look = createLook();
   const draft = () => company.state().draft, word = (text, noun = draft().noun) => clientText(text, noun);
@@ -182,7 +184,7 @@ export function mountCompany(place, { company, needs }) {
     render(html`<div class="ok-split is-company" data-side ?data-looking=${looking}>
       <section class="ok-list-area ok-company" aria-label=${T.form}>
         ${history()}${trouble()}
-        <form class="ok-fill" novalidate data-view=${view} @submit=${(event) => { event.preventDefault(); company.save(); }}>${VIEWS[view]()}</form>
+        <form class="ok-fill" novalidate data-view=${view} @submit=${send}>${VIEWS[view]()}</form>
         ${pending()}
       </section>
       ${looks()}
