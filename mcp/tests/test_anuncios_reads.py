@@ -39,7 +39,7 @@ def fake(monkeypatch, tmp_path):
     def respond(request):
         state["calls"].append(request)
         if state["down"]:
-            raise httpx.ConnectError("caído")
+            raise httpx.ConnectError("offline")
         if state["status"]:
             return httpx.Response(state["status"], json={"error": {"code": state.get("code", "unavailable")}})
         path = request.url.path
@@ -90,7 +90,7 @@ def anuncios_ad():
                           "detail": {"url": f"/api/anuncios/v1/clients/{PROJECT}/ads/{AD}/images/0/detail?v=1", "width": 1080, "height": 1080}},
             "metrics": [group], "verdict": anuncios_verdict(),
             "advice": [{"reader": "codex", "label": "GPT", "model": "gpt", "run_id": RUN, "read_at": "2026-11-02T05:07:00Z",
-                        "judgement": "bad", "confidence": "0.60", "reason": "otro", "action": "otra"},
+                        "judgement": "bad", "confidence": "0.60", "reason": "other", "action": "other"},
                        {"reader": "claude", "label": "Opus", "model": "claude-opus-5-5", "run_id": RUN,
                         "read_at": "2026-11-02T05:07:00Z", "judgement": "watch", "confidence": "0.70",
                         "reason": "Sube el CPL", "action": "Revisar la pieza"}]}

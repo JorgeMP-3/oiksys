@@ -26,7 +26,7 @@ def writes(fake, monkeypatch):
     def respond(request):
         fake["calls"].append(request)
         if fake["down"]:
-            raise httpx.ConnectError("caído")
+            raise httpx.ConnectError("offline")
         status, body = fake["writes"].get((request.method, request.url.path), (404, {"error": {"code": "not_found"}}))
         return httpx.Response(status) if body is None else httpx.Response(status, json=body)
     monkeypatch.setattr(anuncios, "transport", httpx.MockTransport(respond))

@@ -189,7 +189,7 @@ def register(server, bridge):
     @server.tool(annotations=READ, structured_output=True)
     async def check_offer(workspace_slug: Slug, project_id: Id, work_item_id: Id,
         fields: OfferFields, offer_type: OfferType | None = None, provenance: Provenance | None = None) -> dict[str, Any]:
-        """Valida cifras propuestas para la ficha de oferta sin guardar ni mezclarlas con datos guardados. provenance opcional permite señalar probable_origins: entradas en duda compartidas por varios derivados con descuadre. incomplete indica ausencias. Nunca reescribe el legal aportado. Renting calcula total y coste por km si hay distancia, sin TIN/TAE. Nunca calcules cifras en el agente. offer_type opcional usa el tipo de la ficha/pieza; pásalo para probar otro tipo. Example: fields={"tae_pct":"10.58", ...}, offer_type='vo'."""
+        """Valida cifras propuestas para la ficha de oferta sin guardar ni mezclarlas con datos guardados. calculations detecta descuadres, incluida una TAE incorrecta o diferencias entre provided_legal y las cifras de la ficha. provenance opcional permite señalar probable_origins: entradas en duda compartidas por varios derivados con descuadre. incomplete indica ausencias. Nunca reescribe el legal aportado. Renting calcula total y coste por km si hay distancia, sin TIN/TAE. Nunca calcules cifras en el agente. offer_type opcional usa el tipo de la ficha/pieza; pásalo para probar otro tipo. Example: fields={"tae_pct":"10.58", ...}, offer_type='vo'."""
         bridge.check('work', 'read')
         path = item(workspace_slug, project_id, work_item_id) + 'offer/'
         kind = offer_type

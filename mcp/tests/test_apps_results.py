@@ -73,7 +73,7 @@ def test_results_widget_paints_the_real_result_without_ids_or_emails(client, rep
     shown = subprocess.run([NODE, '--input-type=module', '-e', script], input=json.dumps(structured),
                            capture_output=True, text=True, timeout=30, check=True).stdout.replace(' ', ' ')
     painted = json.loads(shown)
-    assert painted['cliente'] == 'Cliente … …'
+    assert painted['client'] == 'Cliente … …'
     assert painted['current']['orders'] == {'value': '8', 'source': 'import_… · 14 oct 2026'}
     assert painted['previous']['orders']['value'] == '—'  # no orders is not zero
     account, = painted['accounts']

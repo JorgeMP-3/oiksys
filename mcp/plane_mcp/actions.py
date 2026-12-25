@@ -13,7 +13,6 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentAction, AgentConnection
-from plane_mcp import confirm
 from plane_mcp.plane import PlaneError, call_api
 
 UNDO_TTL = timedelta(days=30)

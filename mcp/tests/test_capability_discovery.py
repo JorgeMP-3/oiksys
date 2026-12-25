@@ -92,7 +92,7 @@ def test_generator_requires_service_route_and_get_with_matching_contract():
     door['actuante'] = False
     assert generate_twins.extract(catalog, owner) == {}
     door['actuante'] = True
-    owner['paths'][SERVICE]['get']['x-oiksys-capacidad']['contrato'] = 'otro'
+    owner['paths'][SERVICE]['get']['x-oiksys-capacidad']['contrato'] = 'other'
     assert generate_twins.extract(catalog, owner) == {}
 
 
@@ -175,7 +175,7 @@ def test_list_and_invoke(status, monkeypatch, tmp_path):
             requests.append(request.url.path)
             if '/capacidades/' in request.url.path:
                 return httpx.Response(status, json={'schema_version': 'oiksys.capacidades-disponibles.v1',
-                    'capacidades': [ENTRY, {**ENTRY, 'id': 'otro.sin-gemela'}]})
+                    'capacidades': [ENTRY, {**ENTRY, 'id': 'other.no-twin'}]})
             if request.url.path.endswith('/comprobar'):
                 return httpx.Response(200, json={'schema_version': 'oiksys.permisos.v1', 'permitido': allow[0], 'fuente': 'persona'})
             return httpx.Response(200, headers={'etag': '"photo"'}, json={'schema_version': 'oiksys.permisos.v1',
@@ -242,5 +242,5 @@ def test_discovery_requires_permission_and_matching_metadata():
     allowed = PermissionSnapshot('"x"', {'mcp': {'leer': '*'}, 'anuncios': {'leer': '*'}})
     assert not capabilities.eligible([ENTRY], no_mcp, routes)
     for field, value in [('metodo', 'POST'), ('ruta', 'https://attacker.invalid/'),
-                         ('permisos', []), ('dueno', 'otro')]:
+                         ('permisos', []), ('dueno', 'other')]:
         assert not capabilities.eligible([{**ENTRY, field: value}], allowed, routes)

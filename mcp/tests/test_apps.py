@@ -180,5 +180,5 @@ def test_ads_widget_paints_the_wall_figures_and_never_an_email_or_uuid(client, r
     assert [row['name'] for row in painted['rows']] == ['08/10 Cendra Ladera', 'Para … …', 'Sin nombre']
     assert painted['rows'][0]['groups'] == [{'spend': '1235 €', 'leads': '40', 'cpl': '30,86 €'}]
     assert painted['rows'][0]['verdict'] == {'name': 'Bien', 'tone': 'good'}
-    assert (painted['cliente'], painted['ventana'], painted['hayMas']) == ('Norte Sintética', '1 oct 2026 – 14 oct 2026', False)
+    assert (painted['client'], painted['dateRange'], painted['hasMore']) == ('Norte Sintética', '1 oct 2026 – 14 oct 2026', False)
     assert '@' not in shown and not re.search(r'[0-9a-f]{8}-?[0-9a-f]{4}', shown, re.I)
