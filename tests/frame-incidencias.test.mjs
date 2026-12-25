@@ -67,8 +67,8 @@ test("/next/incidencias/ existe solo con el marco encendido y con sesión; /inci
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fincidencias%2F"]);
   const served = await on.pedir("/next/incidencias/", cookie);
   assert.equal(served.status, 200);
-  const html = await served.text(), canonical = await (await on.pedir("/incidencias/", cookie)).text();
-  // A page of the frame: its document and its own versioned script, nothing of today's page.
+  const html = await served.text();
+  // A page of the frame: its document and its own versioned script.
   assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">/);
   assert.doesNotMatch(html, /\{marca\}|\{MARCA\}|data-oiksys-shell|_shell\/v1|incidencias\.(?:js|css)|\sstyle=|<style/i);
   const src = /<script type="module" src="(\/_frame\/v1\/issues\.js\?v=[0-9a-f]{16})"/.exec(html)?.[1];
@@ -77,9 +77,9 @@ test("/next/incidencias/ existe solo con el marco encendido y con sesión; /inci
   for (const path of ["./page.js", "./es.js", "./dom.js", "./issues-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   assert.equal((await on.pedir("/_frame/v1/issues-model.js", cookie)).status, 200);
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/, "el texto entra como texto");
-  // Today's page is today's page: its rail in the markup, its script and its own addresses.
-  assert.match(canonical, /data-chrome/);
-  assert.ok(canonical.includes('href="/?next=%2Fincidencias%2F"') && canonical.includes('href="/#home"') && canonical.includes("/incidencias.js"));
+  // The usual address leads here, with whatever the person wrote after it.
+  const usual = await on.pedir("/incidencias/?repo=x", cookie, { redirect: "manual" });
+  assert.deepEqual([usual.status, usual.headers.get("location")], [302, "/next/incidencias/?repo=x"]);
 });
 
 // ── The built script on a fake page ─────────────────────────────────────────────────────────────────────────
