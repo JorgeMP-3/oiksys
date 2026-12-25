@@ -65,12 +65,12 @@ export default {
   cannotReadMain: "no se puede leer el manifiesto de origin/main",
   mainNotJson: "el manifiesto de origin/main no es JSON válido",
   mainInvalid: "el manifiesto de origin/main no tiene nombre y ruta válidos",
-  renameLoses: "renombrar no conserva la herramienta; pide la operación revisada",
+  renameLoses: "renombrar no conserva la herramienta, ni sus permisos ni sus datos; pídelo a quien mantiene OikSys",
   renamed: (message) => `nombre o ruta cambian respecto a origin/main: ${message} (--renombrar para revisar)`,
 
   // The oiksys/ folder
   more: (count) => `… y ${count} más`,
-  notByHand: "no se edita a mano: ./devkit preparar <carpeta>",
+  notByHand: "no se edita a mano; si ha cambiado el kit, renuévala con ./devkit preparar <carpeta>",
 
   // What it reads
   network: (file, line, what) => `${file}:${line} usa ${what}: lee de OikSys con leer("<id>") o useCapacidad("<id>")`,

@@ -51,7 +51,7 @@ Change `src/App.tsx` and the texts in `src/es.ts`: the page updates by itself.
 From the folder of the tool:
 
 ```sh
-../../devkit comprobar .            # everything: about a minute
+../../devkit comprobar .            # everything: a minute or two
 ../../devkit comprobar . --rapido   # only what does not need to install or build
 ../../devkit proponer .             # checks it and prepares the text of the proposal
 ```

@@ -13,7 +13,7 @@ What a tool touches of OikSys, on your computer and with **invented data**:
 ./devkit simular [folder …] [--puerto 4810]
 ```
 
-A build served like this shows no data: outside OikSys its reads are refused. To see data, `pnpm dev`.
+The page of a build served like this shows no data: outside OikSys its reads are refused. To see data, `pnpm dev`. A block does show them, because the simulator puts it in a frame as OikSys would.
 
 | Address | What it is |
 |---|---|

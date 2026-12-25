@@ -35,7 +35,7 @@ export function App() {
   return <div className="grid gap-section px-page py-8">
     <header><p className="text-caps text-fg-3">{es.label}</p><h1 className="text-display">{es.title}</h1><p>{es.lede}</p></header>
     {perClient && <label>{es.clientId} <input className="border" value={client} onChange={(e) => setClient(e.target.value)} /></label>}
-    {error ? <EmptyState tone="error" title={error.sinAcceso ? es.noAccess : es.down} description={es.tryAgain} /> : notes === null ? <Skeleton className="h-40" /> : <>
+    {error ? <EmptyState tone="error" {...(error.sinAcceso ? es.noAccess : es.down)} /> : notes === null ? <Skeleton className="h-40" /> : <>
       {notes.length === 0 ? <EmptyState title={es.none.title} description={es.none.description} /> : <ul>{notes.map((note) => <li key={note.id}>{note.text} <Button onClick={() => remove(note.id)}>{es.remove}</Button></li>)}</ul>}
       <label>{es.newNote} <input className="border" value={text} onChange={(e) => setText(e.target.value)} /></label>
       <Button disabled={!text.trim() || (perClient && !client)} onClick={save}>{es.save}</Button>

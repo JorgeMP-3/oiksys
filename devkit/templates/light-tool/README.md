@@ -28,6 +28,6 @@ Made with the [OikSys kit](../../README.md). To propose it, [`publishing.md`](..
 "bloques": [{"id":"resumen", "titulo":"Resumen", "lugar":"inicio", "documento":"blocks/home.html", "alto":"m"}]
 ```
 
-With `pnpm dev` running, open `/__bloques/inicio/resumen` in the address of the simulator.
+With `pnpm dev` running, open `/__bloques/inicio/resumen` in the address of the simulator. It shows the data, but not yet the styles of OikSys.
 
 The test `[bloque:resumen] sin permiso` tries the empty state with Carla; the kit looks for that name. The frame can have another size: adapt to the `alto` of `contexto()` and listen to `alCambiarContexto()`. A block for a client uses the `cliente` of that context in each read, and has a test where another client gets `cliente_no_permitido`.

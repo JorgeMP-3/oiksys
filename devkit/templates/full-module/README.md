@@ -19,6 +19,6 @@ node --test servidor/index.test.mjs      # the tests of the server
 | `oiksys-modulo.json` | The manifest: name, who answers for it, what it keeps, for how long and whose it is |
 | `oiksys/` | Written by the kit: do not edit it |
 
-The database lives in memory: what you write is gone when you stop `pnpm dev`.
+The database lives in memory: what you write is gone when you stop `pnpm dev`. After changing `servidor/`, `migraciones/` or the manifest, stop it and start it again.
 
 Made with the [OikSys kit](../../README.md). To propose it, [`publishing.md`](../../publishing.md).

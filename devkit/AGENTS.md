@@ -127,6 +127,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 
 - The page calls its own API with `llamar("/notas", { metodo: "POST", cuerpo: { texto: "…" } })` or `usePropia("/notas")`. It still reads OikSys with `leer()`.
 - The server is `servidor/index.ts`. It uses the library `oiksys/servidor`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot use `fetch` or import other network modules.
+- `pnpm dev` starts the server once, with a new database in memory. After a change in `servidor/`, `migraciones/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
 - Migrations go in `migraciones/`, numbered from `0001` without gaps, and only add. The template has `0001_initial.sql`: yours starts at `0002`.
 - The server deletes each day what is older than `retencion_dias`.
