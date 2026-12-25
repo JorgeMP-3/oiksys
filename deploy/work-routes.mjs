@@ -1,0 +1,117 @@
+// The only adapter for proposed work routes. It runs in front of the two loopback example servers.
+import { readFile } from "node:fs/promises";
+import { myClients } from "../src/my-clients.mjs";
+import { ClientRegistry } from "../src/clientes.mjs";
+import { writeFrame } from "../src/frame-person.mjs";
+import { workDemo } from "./work-demo.mjs";
+import { demoOrigin } from "./demo.mjs";
+
+export function workPage(company, page) {
+  const { data } = page, items = data.catalogue.flatMap(group => group.items);
+  const home = items.some(item => item.id === "home");
+  data.can.push("later");
+  if (company === "agency") {
+    if (home) {
+      data.sources.push("reception", "agents");
+      const order = ["tasks", "pieces", "reception", "signals", "notifications", "agents"];
+      data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    }
+    for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
+  } else {
+    if (home) { data.sources.push("todos"); data.can.push("todos"); }
+    const tool = items.find(item => item.id === "tool:cortes");
+    if (home) data.blocks.push({ id: "todos", label: "Pendientes", href: null, simulated: false });
+    if (tool) data.blocks.push({ id: tool.id, label: tool.label, href: tool.href, simulated: false });
+  }
+  return page;
+}
+
+export const renderWork = company => (html, page) => writeFrame(html, workPage(company, page));
+
+const isWork = path => /^\/api\/(work\/v1\/|sections\/(?:plan|paid|studio(?:\/format-approvals)?|notifications)$|reception\/v1\/summary$|agentes\/v2\/notices(?:\/[^/]+\/read)?$)/.test(path)
+  || path.startsWith("/pieces/") || path === "/demo/restart";
+const isRegistry = path => /^\/api\/admin\/client-registry(?:\/[^/]+)?$/.test(path);
+
+async function restoreClients(server, original, owner) {
+  // Use the registry so versions and audit entries stay valid, even across a reset.
+  const registry = new ClientRegistry(server.db);
+  for (const client of (await registry.list()).clients) {
+    const start = original.find(item => item.id === client.id);
+    const state = start ? "active" : "archived", name = start?.name ?? client.name;
+    if (state !== client.state || name !== client.name) await registry.update(owner, client.id, { version: client.version, state, name }, async () => true);
+  }
+}
+
+/** Return true when this request was answered here. Everything else goes through the normal demo transport. */
+export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, configure = page => page, mode = () => null }) {
+  const demo = workDemo({ company, clients, ids });
+  return async (req, res, url) => {
+    const path = url.pathname, write = !["HEAD", "GET"].includes(req.method);
+    const failure = transport.failure(req), simulate = write && failure && failure !== "ok";
+    const registry = write && isRegistry(path);
+    if (!isWork(path) && !(registry && simulate) && !extra?.handles(path)) return false;
+    const json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
+    const error = (status, code) => json(status, { error: { code } });
+    let body;
+    if (write) {
+      let size = 0;
+      const chunks = [];
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 65536) return error(422, "invalid_request");
+        chunks.push(chunk);
+      }
+      try { body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}; }
+      catch { return error(422, "invalid_request"); }
+    }
+    // Read again after the body. A tab can outlive its account, a section or a client grant.
+    const response = await fetch(base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });
+    if (!response.ok) return error(response.status, response.status === 401 ? "authentication_required" : "forbidden");
+    const session = await response.json();
+    if (session.user.is_guest !== false || (registry && !session.user.can_manage_roles)) return error(403, "forbidden");
+    if (write && (!session.csrf_token || req.headers["x-csrf-token"] !== session.csrf_token
+      || (req.headers.origin && req.headers.origin !== demoOrigin(req)))) return error(403, "forbidden");
+    if (path === "/demo/restart") {
+      if (req.method !== "POST") return error(405, "method_not_allowed");
+      await restoreClients(server, clients, owner);
+      demo.restart();
+      return json(200, {});
+    }
+    if (simulate) {
+      if (failure === "perdido") { res.destroy(); return true; }
+      if (failure === "409" && registry) return json(409, { error: { code: "version_conflict" }, version: (body?.version ?? 0) + 1 });
+      if (failure === "409") return json(409, { error: { code: "changed", by: company === "agency" ? "Luis Pardo" : "Mateo Lino" } });
+      if (failure === "403") return error(403, "forbidden");
+      return error(503, "unavailable");
+    }
+    if (registry) return error(422, "invalid_request");
+    const page = configure(workPage(company, await server.pageFor(session))), { data } = page;
+    const { clients: visible } = await myClients(server.permisosStore, session.user, session.plane_connected);
+    const entries = new Set(data.catalogue.flatMap(group => group.items.map(item => item.id)));
+    if (extra?.handles(path)) return extra.answer({ path, url, req, json, error, visible, entries, user: session.user });
+    const allowed = [...data.sources];
+    if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
+    const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results") };
+    const state = mode(path);
+    if (state === "403") return error(403, "forbidden");
+    if (state === "503") return error(503, "unavailable");
+    if (state === "401") return error(401, "authentication_required");
+    const answer = demo.answer(req.method, url, body, context);
+    if (!answer) return error(404, "not_found");
+    if (path.startsWith("/pieces/") && answer[0] === 200) {
+      // The name comes only from the reviewed fixture, never from a path supplied by a browser.
+      const bytes = await readFile(new URL("." + answer[1].src, import.meta.url));
+      return res.writeHead(200, { "content-type": "image/webp", "cache-control": "private, no-store" }).end(bytes);
+    }
+    if (state === "vacio" && !write && answer[0] === 200) {
+      for (const [key, value] of Object.entries(answer[1])) {
+        if (Array.isArray(value)) answer[1][key] = [];
+        else if (Array.isArray(value?.items)) value.items = [];
+      }
+      if (typeof answer[1].unread === "number") answer[1].unread = 0;
+      if (answer[1].unread?.total) answer[1].unread = { total: 0, mentions: 0 };
+      if (answer[1].pending_total) answer[1].pending_total = 0;
+    }
+    return json(...answer);
+  };
+}

@@ -41,5 +41,20 @@ export function appPage(id) {
  * The links to Plane of a page, or of the frame's markup (frame.json), led to this same address: that of the
  * installation belongs to nobody. Only where a link is written, never the address as a text.
  */
-export const withOwnPlane = (text, origin) => text.replaceAll(/((?:href|data-ok-plane)=\\?")([^"\\]+)/g,
-  (whole, attribute, address) => (address === INSTALLATION.plane || address.startsWith(INSTALLATION.plane + "/") ? attribute + origin + address.slice(INSTALLATION.plane.length) : whole));
+export const withOwnPlane = (text, origin) => {
+  const local = new URL(origin).origin;
+  return text.replaceAll(/((?:href|data-ok-plane)=\\?")([^"\\]+)/g,
+  (whole, attribute, address) => (address === INSTALLATION.plane || address.startsWith(INSTALLATION.plane + "/") ? attribute + local + address.slice(INSTALLATION.plane.length) : whole))
+    .replace(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/, (whole, json) => {
+      const data = JSON.parse(json);
+      if (data.plane !== INSTALLATION.plane) return whole;
+      data.plane = local;
+      for (const group of data.catalogue) for (const item of group.items) {
+        if (item.id === "plane" && item.href.startsWith(INSTALLATION.plane + "/")) {
+          item.href = local + item.href.slice(INSTALLATION.plane.length);
+          item.out = false;
+        }
+      }
+      return whole.replace(json, () => JSON.stringify(data).replaceAll("<", "\\u003c"));
+    });
+};
