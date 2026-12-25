@@ -13,6 +13,33 @@ notice) is not named, and neither are the pages of the modules, whose entry is t
 takes the same rail, tokens and look, whether it links the frame (`mount.js`) or the shell of the modules
 (`oiksys-shell.v1`, see «The bridge»).
 
+**In the [proposal](../interface-plan.md#5-the-proposal), not chosen yet:** the server writes the frame of every page
+under `/next/` for the person who asks for it (the next section), and Inicio, Clientes and Todo are the pages of
+[`oiksys-work.v1`](oiksys-work-v1.md). The previous Inicio and Clientes stay in the repository, unused, until the owner
+chooses. «Inicio is the panel», «The notice of Inicio», «The line of the first week», the blocks of «Views» and
+«Clientes» describe them, and go with them. A page of a module keeps the rail of `frame.json`.
+
+## The frame written by the server
+
+A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
+`<body class="ok ok-work">`. On each request `src/server.mjs` gets what this person may open (`src/person-menu.mjs`) and
+`writeFrame` (`src/frame-person.mjs`) fills the marks. [`oiksys-work.v1`](oiksys-work-v1.md#1-the-page-the-server-writes) says
+with what.
+
+- **It is of one person.** The answer is always the whole document, `Cache-Control: private, no-store`, also to a
+  conditional or a range request. A guest never gets it.
+- **Nothing of it is asked again.** The menu, the name and Todo are on screen before any script. The scripts start what is
+  pressed (`work-frame.js`), and a page that has not changed yet goes on calling `startFrame()` of `shell.js`, which on a
+  written page draws neither the menu nor the person.
+- **The end of the session.** When a read says 401, the page asks `/auth/session`. If that is 401 too, it empties itself and
+  loads again, and the server answers with the sign-in, which comes back to the same address. If the session is open, only
+  the part that failed says so. On the older pages, `read` of `dom.js` tells it with the event `ok:refused`.
+- **Signing out** empties what was half written in the tab, and a page the browser kept is asked again before it is seen.
+  When it cannot be done, the button says so and can be pressed again.
+- **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
+- **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
+  server. The person, the session and the permissions stay the same.
+
 ## What a page links
 
 ```html
@@ -35,6 +62,8 @@ takes the same rail, tokens and look, whether it links the frame (`mount.js`) or
 | `/_frame/v1/mount.js` | Module script for a page the shell does not render (a module, a team tool): it puts the frame around the page's content. See «A page of a module» |
 | `/_frame/v1/bridge.js`, `bridge.all.css` | The rail on a page that links the shell of the modules: `bridge.js` imports the frame's modules and asks for one stylesheet, `bridge.all.css`, in which the build puts `tokens.css`, `frame.css` and `bridge.css`. Loaded by `/_shell/v1/shell.js`, never linked by a page. See «The bridge» |
 | `/_frame/v1/frame.json` | What `mount.js` reads: `{ version: 1, theme, issues, rail, top }`, the frame's markup with the visible name. Served with the person's session |
+| `/_frame/v1/work-frame.js`, `work.css`, `es-work.js` | What a written page shares, its styles and its Spanish. See «The frame written by the server» |
+| `/_frame/v1/lib/` | `lit-html` and the menu script of Basecoat, copied by the build from their packages (`src/frame-libraries.mjs`) |
 | `/_frame/v1/shell.js` | What every page inside the frame shares: drawer, theme and mode, who the person is, sign-out and the menu. Exports `startFrame()` and `menuReady`, a promise of the person's menu (`menuFor` of `menu-model.js`) for the pages that draw from it |
 | `/_frame/v1/pages.js` | The pages of the portal: menu entry → address |
 | `/_frame/v1/clients.js`, `clients-model.js` | Clientes (`/next/clientes/`): the person's clients and the page of one. See «Clientes» |
@@ -554,6 +583,8 @@ frameDocument({ site, lockup, title, current: "plan", main: "<header class=\"ok-
 - The page is built under `/next/<page>/` (`src/build.mjs`), and one line in `pages.js` makes `src/frame-entry.mjs`
   serve it and sends the menu there. The simplest is Noticias (`newsPage`, with `page.js`); Guías adds a script of its
   own (`guidesPage`, `guides.js`).
+- The document has the frame of «The frame written by the server», and says under its title that the page has not changed
+  yet.
 - **A long list folds** (`fold` in `dom.js`). Plan and the pages of Estudio and Paid Media show the first rows
   of each group and keep the rest of what the page already has behind one button «Ver N más» (`frame.rest`,
   `data-ok-rest`): N is what that group holds after the page's filters, it asks for nothing, and it moves the focus
@@ -1065,8 +1096,9 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   inline; `pre.js` resolves theme and mode, also with storage blocked.
 - `tests/static-cache.test.mjs`: the frame's scripts and stylesheets revalidate on every load.
 - `tests/frame-entry.test.mjs`: the routes with a session and without one, the menu of every role against the role
-  matrix, the real BFF serving the entry page, the pages and their versioned assets, and `frame.json` carrying the same
-  rail as a page. `tests/frame-pages.test.mjs`: the usual addresses.
+  matrix, the real BFF serving the entry page, the pages with the menu written and their versioned assets, and
+  `frame.json`. `tests/person-menu.test.mjs` and `tests/work-frame.test.mjs`: what the server writes, and the frame in both
+  engines. `tests/frame-pages.test.mjs`: the usual addresses.
 - `tests/frame-bridge.test.mjs`, from the built scripts: the bridge asks for one stylesheet and no script besides its
   own modules, and puts the rail whole; a frame that does not start, or a stylesheet that fails, leaves the module's
   content with the link to Inicio. From the build: `shell.css` minus the block is the source, and no selector of

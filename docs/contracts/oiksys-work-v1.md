@@ -34,8 +34,9 @@ writeFrame(html, { person, menu, foot, search, data })
 | `search` | Whether the installation has the search box |
 | `data` | What the scripts read, below |
 
-An **entry** is `{ id, label, href, icon, out }`. `id` is that of the section (`home`, `clients`, `studio`…) or
-`tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal.
+An **entry** is `{ id, label, href, icon, out, about, health }`. `id` is that of the section (`home`, `clients`, `studio`…) or
+`tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal. `about` is the line Todo has
+under it, or `""`. `health`, only where the installation gives it, is the address that says whether the module answers.
 
 **How the list is made.** For each request, everything this person may open **now**: the levels of their role as
 Administración has them at that moment, their own permissions, the tools they may use and what the installation has. Then
@@ -52,6 +53,9 @@ it follows the scope of the module's `identity.v1` pass. With `OIKSYS_BFF_CLIENT
 a current Plane project. With `1`, it takes the effective read grant for all clients or at least one active client.
 A personal decision prevails over a role grant, including when the role's section level is `none`. People without
 a role can also receive personal grants. The foot and the full catalogue are independent of the order.
+
+In Todo, each group has first what is in the menu of the person, in their order, then the rest, and last Administración
+and Mi perfil.
 
 The optional reads (tools, active view) have a time limit of 1 second between them. Without them the menu comes out with the rest.
 
