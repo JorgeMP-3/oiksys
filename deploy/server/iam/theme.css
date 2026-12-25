@@ -27,6 +27,13 @@
   font-family: Archivo, sans-serif;
 }
 body, .pf-c-login { background: #eceef2 !important; color: #0b0b0f; }
+.pf-c-login__footer, [part="list-item"], ak-locale-select, :host(ak-locale-select) select {
+  color: #454a57 !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+/* The heading already names the application in Spanish. This version repeats it in English. */
+:host(ak-stage-identification) .pf-c-form p:first-child:not([class]):has(+ .pf-c-form__group) { display: none; }
 .pf-c-login__main {
   border: 1px solid #d9dce3;
   border-top: 4px solid #0047ff;
