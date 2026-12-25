@@ -86,7 +86,10 @@ export function mountAdmin(place, { admin, data }) {
       ${roleScopes(permits, id).map(({ thing, action, value }) => html`<p>${verb(thing, action)} ${value.length ? scope(thing, value) : f.denied}</p>`)}
     </div>`;
   };
-  const sections = () => (state().access?.sections ?? []).filter((one) => one.editable);
+  // Match the names people actually open, including this installation's aliases.
+  const pageNames = new Map((data.catalogue ?? []).flatMap(group => group.items.map(item => [item.id, item.label])));
+  const sections = () => (state().access?.sections ?? []).filter(one => one.editable)
+    .map(one => ({ ...one, label: pageNames.get(one.id) ?? one.label }));
   function pagesOf(role) {
     const open = sections().map((one) => [one, levelOf(state().access, role, one.id)]).filter(([, level]) => level !== "none").map(([one, level]) => (level === "partial" ? `${one.label} (${A.levels.partial.toLowerCase()})` : one.label));
     return sections().length ? html`<li><span><b>${p.pages}</b><small><span>${open.length ? open.join(", ") : p.noPages}</span></small></span></li>` : nothing;
