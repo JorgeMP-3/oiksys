@@ -385,3 +385,22 @@ test("the list says what waits for this person from every source, and that somet
   await clients.readWork();
   assert.deepEqual([said()[0], clients.workDown()], [[["mine", "t2"]], false]);
 });
+
+test("with a client open nothing is asked for what goes beside the names, and the list asks for it two at a time", async () => {
+  const asked = [], waits = [], ask = (id) => () => { asked.push(id); return new Promise((done) => waits.push(() => done([]))); };
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: ask("tasks"), pieces: ask("pieces"), todos: ask("todos") }, later: () => ask("later")().then(() => new Map()) });
+  await clients.start();
+  await clients.fresh();
+  assert.deepEqual(asked, [], "a client is open");
+  clients.open(null);
+  await tick();
+  assert.deepEqual(asked, ["later", "tasks"]);
+  // Another client is opened before the rest: what is left waits for the list to be back, and what was read is not asked again.
+  clients.open(ID(2));
+  for (const answer of waits.splice(0)) answer();
+  await tick();
+  assert.deepEqual(asked, ["later", "tasks"]);
+  clients.open(null);
+  await tick();
+  assert.deepEqual(asked, ["later", "tasks", "pieces", "todos"]);
+});

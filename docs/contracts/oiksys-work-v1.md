@@ -313,7 +313,10 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
 last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
-Both pages read through `home-reads.js`, so a new source is in the two.
+Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
+next page does not wait for them, and not while a client is open: then the list has only the names.
+**Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
+gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
 
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
