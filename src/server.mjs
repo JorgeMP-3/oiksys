@@ -705,10 +705,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (user?.is_guest !== false || user.role === "client") return null;
     const levels = user.role ? (await sectionAccess.matrix())[user.role] ?? {} : null;
     const readable = await permisos.readableModules(user.id).catch(() => new Set());
+    const webAccess = VISTA_HOST && roles.canSee(user, "webs", levels) && await webs.store.allowed("read", user).catch(() => false);
     const own = await preferences(
       () => herramientas ? usableTools(user, { tokens: {} }, true) : [],
       () => useViews && SERVICES.plane ? views.menuOrder(user) : undefined);
-    return personMenu({ matrix: config.matrix, user, see: id => roles.canSee(user, id, levels), readable,
+    return personMenu({ matrix: config.matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
       events: config.eventos, gallery: Boolean(herramientas), ...own });
   }
