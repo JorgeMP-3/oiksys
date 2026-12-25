@@ -7,8 +7,10 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
 import { CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
+import { addressOf } from "./home-model.js";
+import PAGES from "./pages.js";
 import { needsOf, problemText } from "./work-actions.js";
-import { namedDay, shortDay } from "./work-dates.js";
+import { namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, because, button, closeButton, doneLine, empty, focusRow, icon, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
 
 const t = T.clients, a = T.actions;
@@ -31,7 +33,7 @@ const ads = ({ groups }) => groups.map(({ figures: own, missing }) => html`${gro
     [t.ads.leads, count(own.leads), changeOf(own.change.leads)],
     [t.ads.spend, money(own.spend, own.currency), own.change.spend == null ? nothing : html`<span class="ok-change">${delta(own.change.spend)}</span>`],
     [t.ads.cpl, amount(own.cpl, own.currency), changeOf(own.change.cpl, true)],
-  ])}${missing ? quiet(t.ads.coverage(missing.days, missing.of)) : nothing}`);
+  ])}${missing ? quiet(t.ads.coverage(missing.days, missing.of)) : nothing}${Object.values(own.change).some((value) => value != null) ? quiet(t.versus) : nothing}`);
 /** The adverts that are expensive or to be watched, with their figures, and how many of the others there are of each kind. */
 function attention({ verdicts, ads: adverts, extra }) {
   const others = verdicts.filter(({ id }) => t.attention.others[id]).map(({ id, count: many }) => t.attention.others[id](count(many)));
@@ -48,12 +50,15 @@ function crm(answer, { costs }) {
       ${[source.leads, source.appointments, source.sales].map((n) => html`<td>${valueOf(number(n))}</td>`)}${cost?.rows[i].map((n) => html`<td>${valueOf(amount(n, cost.currency))}</td>`)}</tr>`)}</tbody>
   </table></div>${answer.sources.length > 1 ? quiet(t.crm.apart) : nothing}`;
 }
-const pieces = (name, part) => (!part ? nothing : html`<div><h4>${name}</h4>${!part.items.length ? quiet(t.studio.none) : html`<ul>${part.items.map((item) => html`<li>${item.href ? html`<a href=${item.href} target="_blank" rel="noopener">${item.name}${icon("out")}</a>` : item.name}</li>`)}${part.extra > 0 ? html`<li class="ok-quiet">${t.studio.more(part.extra)}</li>` : nothing}</ul>`}</div>`);
+/** A piece: whose it is and for when, what is late in red. The ones this person decides open here; the rest, where they live. */
+const pieces = (name, part, opens) => (!part ? nothing : html`<div><h4>${name}</h4>${!part.items.length ? quiet(t.studio.none) : html`<ul class="ok-todos">${part.items.map((item) => html`<li><span><b>${item.key && opens ? html`<a href=${PAGES.home + addressOf("", { view: "mine", open: item.key })}>${item.name}</a>` : item.href ? html`<a href=${item.href} target="_blank" rel="noopener">${item.name}${icon("out")}</a>` : item.name}</b>
+      <small>${item.who ? html`<span>${item.who}</span>` : nothing}<span ?data-late=${item.due && item.due < today()}>${item.due ? shortDay(item.due) : t.studio.undated}</span></small></span></li>`)}${part.extra > 0 ? html`<li class="ok-quiet">${t.studio.more(part.extra)}</li>` : nothing}</ul>`}</div>`);
 // What each application says of a client, once it has answered.
 const BLOCKS = {
   ads, attention, crm,
   plan: (answer) => figures([[t.plan.pieces, count(answer.pieces)], [t.plan.published, count(answer.published)], [t.plan.alerts, count(answer.alerts)]]),
-  studio: (answer) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review)}${pieces(t.studio.pending, answer.pending)}</div>`,
+  studio: (answer, { opens }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, opens)}${pieces(t.studio.pending, answer.pending, opens)}</div>`,
+  reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => html`<li><span><b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span></small></span></li>`)}</ul>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
 const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.archived ? "repeatedArchived" : "repeated"](problem.name) : ["changed", "renamed"].includes(problem.kind) && problem.name ? t.form[problem.kind](problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
@@ -148,7 +153,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     // A 401 that arrives here is of that module alone: `read` (work-frame.js) has seen that the session is open.
     const kind = answer?.kind === "ended" ? "down" : answer?.kind ?? "loading";
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
-    if (["omit", "link"].includes(kind) || (one.directoryOnly && id !== "todos") || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
+    if (["omit", "link"].includes(kind) || (one.directoryOnly && id !== "todos" && !tool) || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
     const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient)}`
@@ -156,7 +161,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
       : id === "todos" ? todos(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
-      : BLOCKS[id](answer, { href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
+      : BLOCKS[id](answer, { href: block.href, opens: data.sources?.includes("pieces"), costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>
       <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${block.simulated && ready ? simulated(block.label) : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
       ${said()}
@@ -164,11 +169,11 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   }
   function page(one) {
     const state = clients.state(), close = () => clients.open(null), apps = !one.directoryOnly;
-    const copy = () => navigator.clipboard.writeText(one.id).then(() => clients.tell("reference", one.id), () => clients.tell("notCopied", one.id));
+    const link = location.origin + location.pathname + clients.link(one.id), copy = () => navigator.clipboard.writeText(link).then(() => clients.tell("link", one.name), () => clients.tell("notCopied", link));
     return html`<article class="ok-panel is-client" aria-labelledby="ok-client-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT)$/.test(event.target.tagName)) close(); }}>
       <header class="ok-client-top">
         <h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${one.name}</h2>
-        ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "reference", label: t.reference, run: copy }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
+        ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: copy }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
         ${closeButton(close)}
       </header>
       ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>` : nothing}

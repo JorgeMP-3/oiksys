@@ -54,6 +54,15 @@ test("what is given to another person leaves this list at once, and can be taken
   assert.deepEqual([rows(), home.state().done.action], [["d2", "d1"], "assign"], "what I take stays with me");
 });
 
+test("a conversation that is given to a client says to which one, and can be taken back", async () => {
+  const talk = { id: "r1", key: "reception:r1", source: "reception", kind: "decision", title: "Hola", people: [], waits: true, actions: ["classify", "later"] };
+  const { home, sent } = await setup({ sources: { reception: async () => [talk] }, answers: [{ status: 200, body: {} }, { status: 200, body: {} }] });
+  await home.act("classify", "reception:r1", { client: "cl_1", name: "Uno" });
+  assert.deepEqual([home.find("reception:r1"), home.state().done.to], [null, "Uno"]);
+  await home.undo();
+  assert.deepEqual([home.find("reception:r1").title, sent.map(([, body]) => body)], ["Hola", [{ client_id: "cl_1" }, { client_id: null }]]);
+});
+
 test("the same to-do is saved once: trying again is the same request, and the second of two presses is none", async () => {
   const saved = { status: 201, body: { item: { id: "d9", title: "Barnizar", due: null, revision: 1, can: ["done"] } } }, one = { title: "Barnizar", client_id: null, due: null, assignee_id: ME.id };
   const { home, sent, rows, kept } = await setup({ answers: [undefined, saved, saved, saved] });

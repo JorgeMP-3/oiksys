@@ -2,7 +2,7 @@
 // draws it (home-view.js). Which sources there are, the server says it in the page.
 import { data, session, read, send, drafts, band, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { agentRows, clientRows, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
+import { agentRows, clientRows, countOf, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
 import { connectHref } from "./plane-link.js";
 import { readAgentNotices } from "../../agent-notices.js";
 import { mountHome } from "./home-view.js";
@@ -33,7 +33,7 @@ const home = createHome({ sources, me: data.person?.id, later: !may("later") ? u
 
 const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
 const show = () => {
-  const { view, open, form, together } = home.state(), lists = home.lists(), mine = lists.mine.reduce((sum, group) => sum + group.rows.length, 0);
+  const { view, open, form, together } = home.state(), lists = home.lists(), mine = countOf(lists);
   top.view(view, together ? { mine, arrived: lists.arrived.length, later: lists.later.length } : {});
   top.open(Boolean(open || form));
 };

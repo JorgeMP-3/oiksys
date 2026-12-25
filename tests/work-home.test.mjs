@@ -201,9 +201,26 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("a conversation is given to a client", "agency", "/next/", async ({ page }) => {
       await page.locator(row("reception:rcp_1")).getByRole("button", { name: "Clasificar" }).click();
+      const give = page.locator(".ok-panel-do").getByRole("button", { name: "Clasificar" });
+      await give.click();
+      assert.match(await page.getByRole("alert").innerText(), /Elige de qué cliente es/);
       await page.getByLabel("Motor Ejemplo").check();
-      await page.locator(".ok-fill").getByRole("button", { name: "Clasificar" }).click();
+      await give.click();
       await page.waitForSelector(row("reception:rcp_1"), { state: "detached" });
+      assert.match(await page.locator(".ok-done").innerText(), /Clasificada en Motor Ejemplo/);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await page.waitForSelector(row("reception:rcp_1"));
+    });
+
+    open("a signal says whose it is and leads to that client, and it can wait", "agency", "/next/", async ({ page }) => {
+      await page.locator(row("offers:o1")).getByRole("button", { name: "Ver" }).click();
+      assert.match(await page.locator(".ok-panel-do").getByRole("link", { name: "Abrir el cliente" }).getAttribute("href"), /clientes\/\?cliente=cl_/);
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: /Mañana/ }).click();
+      await page.waitForSelector(row("offers:o1"), { state: "detached" });
+      await page.reload();
+      await page.waitForSelector(".ok-row");
+      assert.equal(await page.locator(row("offers:o1")).count(), 0);
     });
 
     open("what has arrived is seen, and stays in «Vistos»", "agency", "/next/?ver=llegado", async ({ page }) => {

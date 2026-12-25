@@ -213,7 +213,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await open("/next/clientes/?cliente=" + client.id);
         // Who has no application of the client can still take its reference.
         await page.getByRole("button", { name: "Más acciones" }).click();
-        await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar su referencia", visible: true }).waitFor();
+        await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar enlace", visible: true }).waitFor();
         await page.keyboard.press("Escape");
         await open("/next/noticias/");
         await open("/next/perfil/");
