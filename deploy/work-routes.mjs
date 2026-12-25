@@ -115,7 +115,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (extra?.handles(path)) return extra.answer({ path, url, req, res, body, json, error, visible, entries, page, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
-    const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results"),
+    const context = { allowed, me: session.user.id, visible, projects: projects && new Set(session.user.projects?.map(project => project.id)), approve: data.can.includes("approve"), results: entries.has("results"),
       conflict: simulate && failure === "409" };
     if (path === "/api/work/v1/people" && !write) {
       context.team = new Map(await Promise.all(people.map(async id => [id, await recipientScope(id)])));

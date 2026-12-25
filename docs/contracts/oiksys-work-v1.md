@@ -259,8 +259,9 @@ not see gives the same 404, and the page only says that it no longer waits. It i
 to the tab, like the lists.
 After more than a minute away, what was still on its way ends before anything is read again: an answer of before never puts
 back what this person has lost. Of two answers to the same question, only the one asked for last counts. The line that says
-what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away or
-deleted keeps «Deshacer» without its name, and the server decides.
+what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away,
+deleted or finished in an application keeps «Deshacer» without its name, because nobody can tell whose it is now: the server
+or the application decides.
 
 `GET /api/work/v1/people` gives the team members who can receive work.
 
@@ -331,7 +332,11 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
 last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
-Both pages read through `home-reads.js`, so a new source is in the two.
+Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
+next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
+there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.
+**Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
+gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
 
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
@@ -377,6 +382,7 @@ messages. The unfiltered summary drops a message once classified. All four roles
 contributions within their individual scopes. The directory grants, clinical notes and visit grants are independent.
 
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
+- **What comes from Plane is of the projects the person is in**: the pieces, the notifications and the expired offers. Seeing a client in Anuncios does not bring them.
 - **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.
 - **To see each failure:** `?guardar=403`, `409`, `503` or `perdido` (the answer never comes) makes the next writes of that browser fail so, until `?guardar=ok`.
   A simulated conflict on a current task or to-do moves its due date one day forward and returns that revised row.
