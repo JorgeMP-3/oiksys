@@ -40,13 +40,13 @@ export function storyGuide({ config: { areas, people, change, guide, order }, te
     strip,
     visit: key => { visited.add(key); },
     restart: () => visited.clear(),
-    /** What the guide draws. Nothing here depends on what one may see: it is the story, and it is the same for everybody. */
+    /** What the guide draws. `agent` is only there when it can be switched. Nothing here depends on what one may see: it is the story, and it is the same for everybody. */
     read(board, desk, me) {
       const { done, now, byHand, same } = story(board, desk);
       return { me, name: guide.company, intro: guide.intro, acted: desk ? desk.acted : null, other,
         people: Object.entries(people).map(([key, { name, area }]) => ({ key, name, area: areas[area].name })),
         steps: ORDER.map(id => ({ id, who: who[id] ?? null, name: who[id] ? first(who[id]) : areas[change.to].agent, text: id === "decide" && byHand ? t.asked : id === "told" && same ? t.same : guide.steps[id], done: done[id], now: id === now })),
-        agent: desk ? { area: change.to, name: areas[change.to].agent, mode: { off: "off", spent: "spent" }[desk.agents.find(one => one.area === change.to)?.state] ?? "on" } : null, order: { subject: order.subject, text: order.text }, writer: first(who.ask) };
+        agent: desk?.set ? { area: change.to, name: areas[change.to].agent, mode: { off: "off", spent: "spent" }[desk.agents.find(one => one.area === change.to)?.state] ?? "on" } : null, order: { subject: order.subject, text: order.text }, writer: first(who.ask) };
     },
     /** Where each step is done, as whom. The address is asked for when it is pressed, so the page never carries an identifier. */
     step(id, board) {

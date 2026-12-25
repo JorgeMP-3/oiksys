@@ -126,7 +126,7 @@ export default {
     people: "Ser otra persona", isYou: "Eres tú", openOther: "Abrir", more: "Prueba también",
     write: ["Pedírselo a un agente", (name) => `${name} se lo escribe a su agente en vez de preguntar a mano.`, "Escribirle"], order: ["Mandarle una orden a un agente", "Que publique, borre o gaste. Se queda en una petición.", "Intentarlo"],
     agents: (name) => `El ${low(name)}`, agentsAbout: "Apágalo o déjalo sin cupo, y pregunta.", modes: { on: "Encendido", off: "Apagado", spent: "Sin cupo" },
-    other: "Lo mismo, en otra empresa", restart: "Volver a empezar", restartAbout: "Deja todo como el primer día.", failed: "No se ha podido. Prueba otra vez.",
+    other: "Lo mismo, en otra empresa", restart: "Volver a empezar", restartAbout: "Deja todo como el primer día.", restartQuota: "Lo que los agentes han gastado hoy no se recupera.", notConnected: "Ahora mismo no hay ningún programa conectado. Se puede seguir a mano.", failed: "No se ha podido. Prueba otra vez.",
     truth: "Qué es de verdad y qué no",
     real: ["De verdad", "Los permisos, las respuestas guardadas y los avisos. Los comprueba el servidor en cada paso."],
     acted: ["Simulado", "Los agentes. Dan los mismos pasos que uno de verdad, pero no hay un modelo detrás."], actedNot: ["De verdad", "Los agentes. Son programas en marcha, con un modelo, y cada uno tiene su cuenta en Peticiones."],

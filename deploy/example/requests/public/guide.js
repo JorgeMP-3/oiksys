@@ -7,7 +7,7 @@ import T from "./texts.js";
 
 const t = T.guide, strip = document.querySelector("[data-rq-guide]"), home = strip.dataset.rqGuide, API = "/api/requests/v1/";
 const place = strip.querySelector("[data-rq-next]"), opener = strip.querySelector("[data-rq-open]"), SEEN = "guide-seen";
-let story = null, failed = false, busy = false;
+let story = null, failed = false, busy = false, asked = null;
 const step = (id) => home + "step/" + id;
 
 const box = document.createElement("dialog");
@@ -52,9 +52,9 @@ function guide() {
     <h3>${t.more}</h3><ul class="rq-options">
       ${acted == null ? nothing : option([t.write[0], t.write[1](writer), t.write[2]], link("write"))}
       ${option(t.order, link("order"))}
-      ${acted && agent ? html`<li><div><b>${t.agents(agent.name)}</b><p>${t.agentsAbout}</p></div><div class="rq-modes" role="group" aria-label=${agent.name}>${Object.entries(t.modes).map(([mode, label]) => html`<button type="button" aria-pressed=${String(agent.mode === mode)} ?disabled=${busy} @click=${() => later(() => control({ area: agent.area, mode }))}>${label}</button>`)}</div></li>` : nothing}
+      ${agent ? html`<li><div><b>${t.agents(agent.name)}</b><p>${t.agentsAbout}</p></div><div class="rq-modes" role="group" aria-label=${agent.name}>${Object.entries(t.modes).map(([mode, label]) => html`<button type="button" aria-pressed=${String(agent.mode === mode)} ?disabled=${busy} @click=${() => { asked = mode; later(() => control({ area: agent.area, mode })); }}>${label}</button>`)}</div>${asked === "on" && agent.mode === "off" && !busy ? html`<p role="status">${t.notConnected}</p>` : nothing}</li>` : nothing}
       ${other ? html`<li><div><b>${t.other}</b></div><a class="rq-do" href=${other}>${t.openOther}</a></li>` : nothing}
-      <li><div><b>${t.restart}</b><p>${t.restartAbout}</p></div><button type="button" class="rq-do" ?disabled=${busy} @click=${restart}>${t.restart}</button></li></ul>
+      <li><div><b>${t.restart}</b><p>${t.restartAbout}${acted === false ? " " + t.restartQuota : ""}</p></div><button type="button" class="rq-do" ?disabled=${busy} @click=${restart}>${t.restart}</button></li></ul>
     <h3>${t.people}</h3><ul class="rq-people">${people.map((one) => html`<li><a href=${home + "?rol=" + one.key} aria-current=${one.key === me ? "true" : nothing}><span>${one.name}</span><small>${one.key === me ? t.isYou : one.area}</small></a></li>`)}</ul>
     <h3>${t.truth}</h3><dl class="rq-truth">${truth(t.real)}${acted == null ? nothing : truth(acted ? t.acted : t.actedNot)}${truth(t.made)}${truth(t.dots, true)}</dl>`;
 }

@@ -169,15 +169,16 @@ export function createExtension(config, { desk: plugged = null, other = null } =
     }
 
     /** What the agents are doing, for the guide: it says nothing of any request. */
-    const standing = async () => (desk ? { acted: desk.acted === true, agents: (await desk.page({ area: null, clients: [] })).agents } : null);
+    const standing = async () => (desk ? { acted: desk.acted === true, set: Boolean(desk.set), agents: (await desk.page({ area: null, clients: [] })).agents } : null);
 
     /** What only a demonstration has: an agent that is off or has nothing left for today, and starting again. */
     async function control(input) {
       const fields = Object.keys(input ?? {}).sort().join();
       if (fields === "restart" && input.restart === true) {
         guide.restart();
-        desk?.restart?.();
         await regrant();
+        // When this ends no turn of before can write any more, so the requests start again right after it.
+        await desk?.restart?.();
         begin();
         return { ok: true };
       }

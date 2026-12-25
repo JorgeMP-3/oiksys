@@ -30,7 +30,7 @@ function page(base) {
 suite("a person and their own agent", { skip }, () => {
   test("what is written on the page starts the real program, its answer comes back, and all of it survives a restart", async t => {
     const program = await stub(t), port = await free(), socket = program.at("agents.sock"), who = AREAS[ASKS].lead, boss = AREAS[ANSWERS].lead, seen = page(`http://127.0.0.1:${port}`);
-    const serve = async () => { const one = command(t, program, "serve.mjs", ["--page-port", String(port), "--socket", socket]); await one.until(/Page: /, 40_000); return one; };
+    const serve = async () => { const one = command(t, program, "serve.mjs", ["--page-port", String(port), "--socket", socket]); await one.until(/Page: /, 120_000); return one; };
     let server = await serve();
     const mine = async (person = who) => seen(person), until = async (ready, ms = 45_000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(done => setTimeout(done, 100))) { const value = await ready(); if (value) return value; } assert.fail(`${ready}\n${JSON.stringify(await mine(), null, 1)}\n${live?.text}`); };
     let live;

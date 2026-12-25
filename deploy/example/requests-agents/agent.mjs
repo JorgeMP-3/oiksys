@@ -34,13 +34,13 @@ const end = endOnSignals(() => { leaving = true; return current && Promise.race(
 if (o.json) process.stdin.on("end", () => end(0)).on("error", () => end(0)).resume();
 tell({ kind: "ready" });
 
-async function turn({ credential, kind, id, subject, text }, quota) {
+async function turn({ credential, kind, id, subject, text, self }, quota) {
   current = credential;
   tell({ kind: "wake", turn: kind, id, subject, remaining: quota.starts.remaining });
   const stop = new AbortController();
   // It says that it goes on. If the door no longer knows this turn, nobody is waiting for it: it does not go on spending.
   const awake = setInterval(async () => { if ((await post({ alive: true }, credential)).status === 401) stop.abort(); }, AWAKE);
-  const r = await takeTurn(o.program, { door: `${server}/mcp`, credential, model: o.model, prompt: PROMPTS[kind](o.as, { id, text }), instructions: instructions(o.as, o.obey), signal: stop.signal, onCall: call => tell({ kind: "call", call }) });
+  const r = await takeTurn(o.program, { door: `${server}/mcp`, credential, model: o.model, prompt: PROMPTS[kind](self, { id, text }), instructions: instructions(self, o.obey), signal: stop.signal, onCall: call => tell({ kind: "call", call }) });
   clearInterval(awake);
   if (leaving) return new Promise(() => {}); // it has been said already
   const { seconds, usage, failed, model } = r;

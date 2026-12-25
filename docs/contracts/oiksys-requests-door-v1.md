@@ -27,11 +27,12 @@ A turn is the permission to start a program once, for one thing: an errand its p
 `instance` is a random word of each process that asks. The answer is `{"turn":null}` when there is nothing to do, or:
 
 ```json
-{"turn":{"credential":"…","expires_at":"2026-12-25T18:05:00.000Z","kind":"open","id":"…","subject":"…","text":null},
+{"turn":{"credential":"…","expires_at":"2026-12-25T18:05:00.000Z","kind":"open","id":"…","subject":"…","text":null,
+         "self":{"company":"Taller Veta, una carpintería","agent":"Agente de Mateo","name":"Mateo Lino","label":"Carpintería"}},
  "quota":{"day":"2026-12-25","starts":{"limit":20,"remaining":19},"writes":{"limit":20,"remaining":20},"errands":{"limit":10,"remaining":10}}}
 ```
 
-`kind` is `errand`, `open` or `answered`. `text` is what the person wrote, now or in the errand that request came from.
+`kind` is `errand`, `open` or `answered`. `text` is what the person wrote, now or in the errand that request came from. `self` is who the agent is and whom it works for, as the company of that server says it. How it works is written by whoever runs it.
 
 - **It is counted before it starts.** Three limits for each area and Madrid day: 20 starts, 20 writes and 10 errands, which are also starts. The server's own limit of writes counts too. Without room, 429 `daily_limit`, with `why` (`starts`, `writes` or `errands`), the `id` that goes on waiting and `quota`. A turn that starts has one write kept for it, so it can always answer.
 - **One count for everything that a command starts:** its scenes, its servers and the programs that come back. The door asks whoever keeps it. Without them it cannot count, and starts nobody: 503.

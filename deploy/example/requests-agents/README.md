@@ -18,6 +18,7 @@ node deploy/example/requests-agents/live.mjs --container NAME
 - **The page works without the agents** and says that they are off. When `live.mjs` arrives, they are there in some seconds.
 - **The server can be stopped or updated at any time.** `live.mjs` waits for it and comes back with the new credentials and the same count of the day. What is in the memory of the server starts again.
 - **If a program is updated,** its agent stops, is measured again and comes back.
+- **Who each agent is comes from the server,** at each turn, so it is always of the case the page tells, also if the copy outside is another one.
 - **To leave one off:** `--AREA off`, `--paid off` in the agency. `--limit` and `--errands` change what each area has for a day.
 
 The credentials go through a socket that only its owner can open, by the way that `incus exec` gives. What the page reads and writes: [`oiksys-requests-my-agent-v1`](../../../docs/contracts/oiksys-requests-my-agent-v1.md).
