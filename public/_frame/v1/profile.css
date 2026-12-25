@@ -1,4 +1,7 @@
 /* OikSys frame v1 · Mi perfil: what the lists and the open item of work.css do not have. */
+/* Who they are, and the way out: the first line, because a computer is often of several people. */
+.is-me .ok-row { border-top: 0; }
+.is-me .ok-row-main b { font-weight: var(--ok-strong); }
 /* A choice of two that is made in the row itself. */
 .ok-row.is-set .ok-set-name { font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.005em; }
 .ok-row.is-set .ok-modes { min-width: 12.5rem; margin: 0; }

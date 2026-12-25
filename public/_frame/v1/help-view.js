@@ -60,7 +60,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const waiting = admin ? inbox(admin) : [], titleOf = (item) => list.items.find((one) => keyOf(one) === keyOf(item))?.title;
     // What waits to be shared is above: it is not said twice.
     const by = (state) => list.items.filter((item) => (state === "open") === (item.state === "open") && !waiting.some((one) => keyOf(one) === keyOf(item)));
-    const problem = (item) => row({ key: keyOf(item), sign: "issues", title: item.title, context: [ref(item), item.reply?.text], when: shortMoment(item.updatedAt) });
+    const problem = (item) => row({ key: keyOf(item), sign: "issues", title: item.title, context: [me.admin && about.issues ? ref(item) : null, item.reply?.text], when: shortMoment(item.updatedAt) });
     return html`
       ${me.createRepos.length ? nothing : html`<p class="ok-list-note">${p.readOnly.replace("{who}", who())}</p>`}
       ${list.part ? html`<p class="ok-list-note" role="status">${p.part}</p>` : nothing}
@@ -97,9 +97,9 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const groups = guides(), own = groups.find((one) => one.items.some((guide) => guide.id === id)), guide = own?.items.find((one) => one.id === id);
     if (!guide) return missing(T.unknown);
     const { video } = guide, seek = (event, to) => { const film = event.target.closest(".ok-panel").querySelector("video"); if (film.readyState >= 1) film.currentTime = to; else film.addEventListener("loadedmetadata", () => { film.currentTime = to; }, { once: true }); film.play().catch(() => {}); };
-    const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && help.state().me?.createRepos.length ? button({ label: T.tell, needs: about.issues ? null : "problems", variant: "primary", click: () => tell() }) : nothing}`;
+    const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && help.state().me?.createRepos.length ? button({ label: T.tell, needs: about.issues ? null : "problems", variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && help.state().me?.createRepos.length ? button({ label: T.toolForm.open, needs: about.issues ? null : "problems", variant: "primary", click: () => tell("", "tool") }) : nothing}`;
     const list = guide.steps.map((step) => html`<li>${step}</li>`);
-    return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || id === "problema" ? does : nothing }, html`
+    return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || ["problema", "pedir"].includes(id) ? does : nothing }, html`
       <p class="ok-panel-text">${guide.about}.</p>
       ${!guide.steps.length ? nothing : guide.points ? html`<ul class="ok-steps is-points">${list}</ul>` : html`<ol class="ok-steps">${list}</ol>`}
       ${video ? html`<figure class="ok-film"><video controls playsinline preload="none" poster="${video.src}.webp" src="${video.src}.mp4" aria-label=${guide.title}><track kind="captions" srclang="es" label=${T.captions} src="${video.src}.vtt" ?default=${!video.burned}></video>
@@ -117,7 +117,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const author = authorIn(admin, known), shareWith = author && !author.grants.some((one) => keyOf(one) === key) ? author : null, solves = known.actions?.includes("solve"), state = known.state === "open" ? "open" : "closed";
     const does = html`${shareWith ? button({ label: a.shareWith(author.label), variant: "primary", disabled: busy === "share", click: () => help.share(author.id, own, author.label) }) : nothing}${solves ? button({ label: p.solve, needs: about.issues ? "problemSolve" : "problems", variant: shareWith ? undefined : "primary", click: () => solve(known) }) : nothing}`;
     const said = known.text === undefined ? null : blocks(known.text), mine = known.authorId && known.authorId === data.person?.id;
-    return panel({ kind: ref(own), sign: "issues", title: known.title ?? "\u00a0", does: shareWith || solves ? does : nothing }, html`
+    return panel({ kind: about.issues ? ref(own) : p.one, sign: "issues", title: known.title ?? "\u00a0", does: shareWith || solves ? does : nothing }, html`
       <p class="ok-quiet">${known.state ? html`<b class="ok-state-word" data-state=${state}>${p.states[state]}</b>` : nothing}${[mine ? p.mine : known.author ? p.by(known.author) : null, known.updatedAt ? p.updated(longMoment(known.updatedAt)) : null].filter(Boolean).map((one) => html`<span>${one}</span>`)}</p>
       ${problem && ["share", "solve"].includes(problem.action) ? problemLine(problemText(problem)) : nothing}
       ${known.reply ? html`<section class="ok-block-of" aria-label=${p.reply(known.reply.by)}><header><h3>${p.reply(known.reply.by)}</h3><span>${shortMoment(known.reply.at)}</span>${about.issues ? because("problemReply", W.needs.title, T.needs.problemReply) : nothing}</header><p class="ok-said-text">${known.reply.text}</p></section>` : nothing}
@@ -164,7 +164,8 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   function form(close) {
     const own = help.state().form, repos = help.state().me?.createRepos ?? [];
     if (!own) return nothing;
-    return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : ""); }}>
+    const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form;
+    return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
       <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
       ${repos.length > 1 ? html`<label><span>${f.where}</span><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></label>` : nothing}
@@ -199,7 +200,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     Object.assign(seen, { open, focus });
     if (state.form) {
       if (question) question.draw();
-      else question = ask({ title: T.tell, text: about.issues ? "" : T.needs.problems, body: form, closed: () => { if (help.state().form) help.closeForm(); } });
+      else question = ask({ title: state.form.kind === "tool" ? T.toolForm.open : T.tell, text: state.form.kind === "tool" ? T.toolForm.text : T.formText, body: form, closed: () => { if (help.state().form) help.closeForm(); } });
       if (state.form.problem && state.form.problem !== seen.problem) document.querySelector(".ok-ask input")?.focus();
     }
     seen.problem = state.form?.problem ?? null;

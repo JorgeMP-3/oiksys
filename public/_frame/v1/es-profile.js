@@ -5,12 +5,12 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 
 export default {
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
-  groups: { look: "Cómo lo ves", can: "Lo que puedes hacer", connected: "Conexiones", more: "Tu cuenta" },
+  groups: { look: "Cómo lo ves", can: "Lo que puedes ver", connected: "Conexiones", more: "Tu cuenta" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", opens: (name) => `Se abre en ${name}`, themes: { oiksys: "{marca}", company: "{company}" } },
   menu: {
     title: "Tu menú", more: (names, n) => (n ? `${names} y ${n} más` : names), save: "Guardar", saved: "Tu menú, guardado", reset: "Volver al de tu puesto", did: { reset: "Vuelves al menú de tu puesto", use: "Ahora usas este menú", copy: "Copiado a los tuyos", rename: "Nombre guardado", share: "Compartido con el equipo", unshare: "Ya no está compartido", remove: "Menú borrado" },
-    order: "En tu menú", rest: "Solo en Todo", bar: "Hasta aquí, en la barra del teléfono", rail: "Desde aquí, solo en Todo", up: (name) => `Subir ${name}`, lower: (name) => `Bajar ${name}`, put: "Poner", putOne: (name) => `Poner ${name} en el menú`, drop: (name) => `Quitar ${name} del menú`, fixed: "Siempre el primero",
+    order: "En tu menú", rest: "Sin poner", bar: "Hasta aquí, en la barra del teléfono", rail: (all) => `Desde aquí, solo en «${all}»`, up: (name) => `Subir ${name}`, lower: (name) => `Bajar ${name}`, put: "Poner", putOne: (name) => `Poner ${name} en el menú`, drop: (name) => `Quitar ${name} del menú`, fixed: "Siempre el primero",
     own: "Mi menú", team: "Este menú lo ve también tu equipo: lo compartiste.", others: "Menús guardados", inUse: "En uso", shared: "Compartido", by: (name) => `De ${name || "otra persona"}`, use: "Usar", actions: (name) => `Más de ${name}`,
     copy: "Copiar a los míos", rename: "Cambiar el nombre", share: "Compartir con el equipo", unshare: "Dejar de compartir", remove: "Borrar", name: "Nombre", removeAsk: (name) => `¿Borrar «${name}»?`, removeText: "Quien lo use volverá al menú de su puesto. No se puede deshacer.",
     down: ["No se ha podido leer tu menú", "Sigue como estaba."], off: "Lo pone tu puesto.",
@@ -18,7 +18,7 @@ export default {
   },
   post: {
     title: "Tu puesto", none: "Sin elegir", choose: "Elegir", confirmed: "Confirmado", waiting: (name) => `Propuesto: ${name}`, unconfirmed: "Sin confirmar", asks: "Pide el tuyo y {who} lo confirma.", now: (name) => `Ahora eres ${name}.`, waits: (name) => `Has pedido ${name}. Lo confirma {who}.`,
-    role: "Puesto", department: "Departamento", empty: "Ninguno", save: "Pedir el cambio", saveFirst: "Pedir este puesto", note: "De tu puesto sale tu menú y lo que puedes abrir.", did: "Pedido. Falta que lo confirmen", failed: "No se ha guardado.",
+    role: "Puesto", department: "Departamento", empty: "Ninguno", save: "Pedir el cambio", saveFirst: "Pedir este puesto", other: "Pedir otro puesto", note: "De tu puesto sale tu menú y lo que puedes abrir.", did: "Pedido. Falta que lo confirmen", failed: "No se ha guardado.",
   },
   can: {
     title: "Qué puedes ver", clients: (n, label) => `${n} en ${label}`, places: (n) => many(n, "sitio", "sitios"), ask: "¿Te falta algo?", askWho: "Pídeselo a {who}.",
@@ -38,10 +38,10 @@ export default {
     plugins: "Para tu puesto", how: "Cómo se instalan", soon: "Más adelante", studio: "Antes necesitas invitación a GitHub, cuenta de Claude y estar en el proyecto de Plane.",
     whatsapp: "WhatsApp", number: (four) => `Número terminado en ${four}`, reads: "Contesta con lo que tú puedes ver. No escribe nada, ni lee adjuntos ni datos de otras personas.", accept: "Dar permiso", revoke: "Quitar el permiso", did: { opt_in: "Permiso dado", revoke: "Permiso quitado" }, failed: "No se ha guardado.",
   },
-  posts: { title: "Qué ve cada puesto", about: "Su menú y lo que abre", pick: "Puesto", menu: "Su menú", opens: "Lo que abre", part: "En parte", not: "Lo que no abre", note: "Es el reparto de partida. Quien administra puede haber cambiado algo.", plane: "Dentro de cada sitio, los proyectos los decide Plane." },
+  posts: { title: "Qué ve cada puesto", about: "Su menú y lo que puede abrir", pick: "Puesto", menu: "Su menú", opens: "Lo que abre", part: "En parte", not: "Lo que no abre", note: "Es el reparto de partida. Quien administra puede haber cambiado algo.", plane: "Dentro de cada sitio, los proyectos los decide Plane." },
   second: { title: "Segundo factor", about: "Un código o una llave, además de la contraseña" },
   stored: { title: "Lo que se guarda de ti", nothing: "Nada", some: (n) => many(n, "dato", "datos"), about: "Tu puesto pedido y lo que elegiste en la interfaz anterior.", rows: { role: "Puesto pedido", department: "Departamento", theme: "Aspecto", background: "Fondo", apps: "Aplicaciones", interests: "Intereses", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" }, remove: "Borrar todo", ask: "¿Borrar lo que se guarda de ti?", text: "También se borra el puesto que has pedido. No cambia lo que puedes ver. No se puede deshacer.", did: "Borrado", failed: "No se ha borrado.", none: "No hay nada guardado." },
-  out: "Cerrar sesión",
+  out: "Cerrar sesión", me: "Tú",
   // What does not exist yet, said where it is pressed.
   needs: { ownMenu: "Necesita que {marca} guarde el menú de cada persona también en una empresa como esta. Hoy lo pone el puesto." },
 };

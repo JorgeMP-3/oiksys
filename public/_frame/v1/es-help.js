@@ -1,6 +1,7 @@
 // OikSys frame v1 · the Spanish text of Ayuda: its views, the answers written for the people who use OikSys, and the
 // problems they tell. `{who}` is who administers, by name, and
-// `{clients}`, what this company calls its clients in the menu. An answer with `when` is only for whoever has that
+// `{clients}`, what this company calls its clients in the menu; `{all}`, `{mine}` and `{arrived}` are
+// the names that the frame and Inicio give to those places (es-work.js). An answer with `when` is only for whoever has that
 // (help-model.js), so nobody reads about something they, or their company, do not have.
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
@@ -17,19 +18,20 @@ export default {
 
   // [group, title, what it is for, steps, { when, open: [label, page or address] }]
   answers: {
-    sitios: ["first", "Qué hay en cada sitio", "Inicio, {clients}, Todo y tu nombre", ["En Inicio está lo que te toca hacer y lo que ha llegado.", "En {clients}, todo lo de cada ficha junto, venga de la aplicación que venga.", "En Todo, lo demás que puedes abrir, aunque no esté en tu menú.", "En tu nombre, el aspecto, tu menú y la salida."], { points: true }],
+    sitios: ["first", "Qué hay en cada sitio", "Inicio, {clients}, {all} y tu nombre", ["En Inicio está lo que te toca hacer y lo que ha llegado.", "En {clients}, todo lo de cada ficha junto, venga de la aplicación que venga.", "En {all}, lo demás que puedes abrir, aunque no esté en tu menú.", "En tu nombre, el aspecto, tu menú y la salida."], { points: true }],
     buscar: ["first", "Encontrar algo deprisa", "Una página, una ficha o una herramienta", ["Pulsa la lupa, arriba. En el ordenador también vale Ctrl K, o ⌘ K en un Mac.", "Escribe parte del nombre.", "Elige el resultado."], { when: "search" }],
     falta: ["first", "Falta algo que deberías ver", "Una ficha, una aplicación o un botón", ["Abre Mi perfil y entra en «Qué puedes ver».", "Mira si aparece ahí.", "Pide lo que falte a {who}."], { open: ["Ver qué puedes ver", "perfil?ver=permisos"] }],
     problema: ["first", "Contar un problema y seguirlo", "Cuando algo no funciona o no se entiende", ["Pulsa «Contar un problema», arriba.", "Di qué ha pasado. Con una frase basta.", "Mira en «Problemas» en qué quedó."], { when: "problems" }],
     iphone: ["first", "Instalarlo en un iPhone", "Con su icono, como otra aplicación", ["Abre esta página en Safari.", "Pulsa Compartir, el cuadrado con la flecha hacia arriba.", "Elige «Añadir a pantalla de inicio».", "Pulsa «Añadir»."]],
     android: ["first", "Instalarlo en un Android", "Con su icono, como otra aplicación", ["Abre esta página en Chrome.", "Pulsa el menú de los tres puntos, arriba a la derecha.", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».", "Confírmalo."]],
-    inicio: ["work", "Qué sale en Inicio y cuándo se va", "«Te toca» y «Ha llegado»", ["«Te toca» es lo que espera por ti: trabajo, decisiones y lo que va mal.", "Sigue ahí hasta que está resuelto.", "«Ha llegado» es lo que te cuentan otras personas y tus agentes.", "Se va cuando pulsas «Visto»."], { points: true, open: ["Abrir Inicio", "home"] }],
+    inicio: ["work", "Qué sale en Inicio y cuándo se va", "«{mine}» y «{arrived}»", ["«{mine}» es lo que espera por ti: trabajo, decisiones y lo que va mal.", "Sigue ahí hasta que está resuelto.", "«{arrived}» es lo que te cuentan otras personas y las aplicaciones.", "Se va cuando pulsas «Visto»."], { points: true, open: ["Abrir Inicio", "home"] }],
     aprobar: ["work", "Aprobar una pieza", "Viéndola antes", ["En Inicio, abre la pieza que espera tu revisión.", "Mírala y pulsa «Aprobar».", "Confírmalo. Se guarda tu nombre.", "Si la has hecho tú, la aprueba otra persona."], { when: "approve", open: ["Abrir Inicio", "home"] }],
     cliente: ["work", "Ver todo junto en {clients}", "Lo que sabe cada aplicación de una ficha", ["Abre {clients} y elige una.", "Cada bloque dice de qué aplicación viene.", "Con «Abrir» sigues en esa aplicación."], { open: ["Abrir {clients}", "clients"] }],
-    herramienta: ["work", "Abrir una herramienta del equipo", "Las que ha hecho tu empresa", ["Abre Todo.", "Baja hasta «Herramientas del equipo».", "Elige una. Se abre aquí mismo."], { when: "tool", open: ["Abrir Todo", "all"] }],
-    crear: ["work", "Crear una herramienta", "Con ayuda de un agente", ["Abre Todo y pulsa «Crear una herramienta».", "Sigue los pasos de esa página."], { when: "tools", open: ["Ver cómo", "tools"] }],
+    herramienta: ["work", "Abrir una herramienta del equipo", "Las que ha hecho tu empresa", ["Abre {all}.", "Baja hasta «Herramientas del equipo».", "Elige una. Se abre aquí mismo."], { when: "tool", open: ["Abrir {all}", "all"] }],
+    pedir: ["work", "Pedir una herramienta", "Contando qué haces hoy a mano", ["Di qué quieres que haga, con una frase.", "Pon un ejemplo inventado: con qué empiezas y qué tiene que salir.", "Mira en «Problemas» qué te contestan."], { when: "problems" }],
+    crear: ["work", "Crear una herramienta tú", "Si trabajas con un agente", ["Abre {all} y pulsa «Crear una herramienta».", "Sigue los pasos de esa página."], { when: "tools", open: ["Ver cómo", "tools"] }],
     aspecto: ["account", "Ponerlo en claro o en oscuro", "Se recuerda en este navegador", ["Pulsa tu nombre.", "Elige «Claro» u «Oscuro»."], { open: ["Abrir Mi perfil", "perfil"] }],
-    menu: ["account", "Ordenar tu menú", "Lo que usas, arriba", ["Abre Mi perfil y entra en «Tu menú».", "Sube, baja, pon o quita lo que quieras.", "Guarda. Lo que quites sigue en Todo."], { open: ["Ordenar mi menú", "perfil?ver=menu"] }],
+    menu: ["account", "Ordenar tu menú", "Lo que usas, arriba", ["Abre Mi perfil y entra en «Tu menú».", "Sube, baja, pon o quita lo que quieras.", "Guarda. Lo que quites sigue en {all}."], { open: ["Ordenar mi menú", "perfil?ver=menu"] }],
     plane: ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Mi perfil y entra en «Plane».", "Pulsa «Conectar» y entra con tu cuenta."], { when: "connect_plane", open: ["Abrir Mi perfil", "perfil?ver=plane"] }],
     clave: ["account", "Crear una clave de acceso", "Para probar una herramienta con tus datos", ["Abre Mi perfil y entra en «Claves de acceso».", "Pulsa «Crear clave» y cópiala: no se vuelve a enseñar.", "Dura 8 horas. Puedes retirarla antes."], { when: "keys", open: ["Abrir las claves", "perfil?ver=claves"] }],
     alta: ["admin", "Añadir una ficha en {clients}", "Y decir quién la ve", ["Abre {clients} y pulsa el botón de arriba a la derecha.", "Escribe el nombre y guarda.", "En Administración, di quién puede verla."], { when: "clients", open: ["Abrir {clients}", "clients"] }],
@@ -43,8 +45,11 @@ export default {
     denied: ["Tu cuenta no puede contar problemas", "Pide acceso a {who}."], readOnly: "Puedes leer problemas, pero no contarlos. Pide acceso a {who}.", anyone: "quien administra",
     more: "Ver más", mine: "Lo contaste tú", by: (name) => `Lo contó ${name}`, updated: (when) => `Cambió ${when}`, noText: "Sin más detalle.", unread: "No se ha podido abrir.",
     unknown: ["No encontramos ese problema", "Puede que aún no lo hayan compartido contigo."], reply: (name) => (name ? `Respuesta de ${name}` : "Respuesta"), list: "Todos los problemas",
-    solve: "Marcar como resuelto", solveTitle: "¿Está resuelto?", solveText: "Quien lo contó verá que está resuelto y lo que escribas.", solveLabel: "Qué se ha hecho", did: { tell: "Problema contado", solve: "Resuelto", share: "Compartido", grant: "Ya puede leerlo", revoke: "Ya no puede leerlo", person: "Permisos guardados", added: "Añadida. Di qué puede hacer", drop: "Quitada de la lista" },
+    solve: "Marcar como resuelto", solveTitle: "¿Está resuelto?", solveText: "Quien lo contó verá que está resuelto y lo que escribas.", solveLabel: "Qué se ha hecho", one: "Problema", did: { tell: "Contado",  solve: "Resuelto", share: "Compartido", grant: "Ya puede leerlo", revoke: "Ya no puede leerlo", person: "Permisos guardados", added: "Añadida. Di qué puede hacer", drop: "Quitada de la lista" },
   },
+  // Asking for a tool goes the same way as a problem, with other questions.
+  toolForm: { open: "Pedir una herramienta", text: "No hace falta saber cómo se hace. No pongas datos de nadie.", title: "Qué quieres que haga", titleHint: "Avisarme de lo que caduca esta semana", body: "Un ejemplo", bodyHint: "Con qué empiezas hoy y qué te gustaría que saliera", missing: "Di qué quieres que haga, con una frase.", said: (title) => `Herramienta: ${title}` },
+  formText: "Algo de la aplicación que no va o no se entiende. No pongas datos de nadie.",
   form: {
     title: "Qué ha pasado", titleHint: "No me deja guardar los cambios", body: "Más detalle, si ayuda", bodyHint: "Qué hacías y qué esperabas que pasara", where: "Dónde", page: (name) => `Decir que estaba en ${name}`, pageLine: (name) => `Página: ${name}`,
     send: "Enviar", missing: "Di qué ha pasado, con una frase.", failed: "No se ha enviado. Lo que has escrito sigue aquí.", unknown: "No se sabe si ha llegado. Puedes enviarlo otra vez: no saldrá dos veces.", denied: "Ya no tienes permiso para contar problemas.",
