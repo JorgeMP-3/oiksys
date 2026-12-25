@@ -2,8 +2,8 @@
 
 **Draft, awaiting the owner's decision on local to-dos.** This is the persistent subset of the
 [interface proposal](https://github.com/JorgeMP-3/oiksys/pull/22). The other sources keep their own APIs.
-The portal owns these seven operations. They use its existing session, client registry, permissions and
-PostgreSQL database (migration 34), with no separate service or scheduler.
+The portal owns these ten operations. They use its existing session, client registry, permissions and
+PostgreSQL database (migrations 34 and 35), with no separate service or scheduler.
 
 ## Common rules
 
@@ -41,26 +41,31 @@ installation. Without Plane it also names `todos` in `sources`, `can` and the cl
 | Request | Body | Result |
 |---|---|---|
 | `GET /api/work/v1/people` | | 200 with `people: [{id, name, client_ids}]` |
-| `GET /api/work/v1/todos` | | 200 with `items`, the person's open work |
+| `GET /api/work/v1/todos` | | 200 with `items`, the person's open work, and `notices` |
 | `GET /api/work/v1/todos?client={id}` | | 200 with `items`, the client's work including finished items |
-| `POST /api/work/v1/todos` | `{title, due, client_id, assignee_id}` | 201 with `item` |
-| `POST /api/work/v1/todos/{id}/assign` | `{revision, person_id}` | 200 with `id` and the new `revision` |
+| `GET /api/work/v1/todos?sent=1` | | 200 with `items` currently entrusted to others by this person, including finished work |
+| `POST /api/work/v1/todos` | `{request_id, title, note, due, client_id, assignee_id}` | 201 with `item` |
+| `POST /api/work/v1/todos/{id}/assign` | `{revision, person_id}` | 200 with `id` and the new `revision`. Use `null` to remove the assignee |
 | `POST /api/work/v1/todos/{id}/done` | `{revision, done}` | 200 with `id` and the new `revision`. Send `false` to undo |
+| `POST /api/work/v1/todos/{id}/edit` | `revision` and at least one of `title`, `note`, `due`, `client_id`, `assignee_id` | 200 with `id`, the new `revision` and the current `item` while the caller can see it |
+| `POST /api/work/v1/todos/{id}/delete` | `{revision}` | 200 with `id` and final `revision`. Removes the row, deferrals and notice |
+| `POST /api/work/v1/todo-notices/{id}/seen` | `{seen}` | 200 with `id` and `revision: null`. Send `false` to undo |
 
-The title is plain text, 1–200 characters after trimming, without control characters. The other creation
-fields are optional and default to `null`. The due date is a day, including a past day. A row is:
+The title is plain text, 1–200 characters after trimming, without control characters. The note is plain
+text up to 2,000 characters, empty by default. The other fields are optional. A missing client, date or
+assignee defaults to `null`. The due date is a day, including a past day. A row is:
 
 ```json
 {
   "id": "…", "title": "Entregar la barra", "note": "", "due": "2026-12-25",
   "client": { "id": "cl_…", "name": "…" }, "assignee": { "id": "…", "name": "…" },
-  "done": false, "revision": 1, "can": ["done", "assign"]
+  "done": false, "revision": 1, "can": ["done", "assign", "edit", "delete"]
 }
 ```
 
 - A client and an assignee can each be `null`. Client work is shared among those who can open Inicio and
   currently see that active client in [my-clients](oiksys-bff-my-clients-v1.md). Private work without a
-  client stays between its creator and assignee. Administration alone never opens another person's work.
+  client stays between its creator, latest sender and assignee. Administration alone never opens another person's work.
 - Recipients are active team members with a sign-in link for this installation and access to Inicio.
   `client_ids` contains only the active clients both people see. Recheck both before saving.
 - The assignee sees open work in Inicio. If unassigned or the assignee loses access, the eligible creator
@@ -71,6 +76,29 @@ fields are optional and default to `null`. The due date is a day, including a pa
 - Archiving a client archives its work with it. The original client link, content and completion state
   remain. Restoration brings it back under current permissions. Both transitions invalidate stale forms.
   No client work ever becomes private work. If nobody has permission, it waits for an eligible reader.
+- The creator, latest sender and person responsible (including a recovery reader) may edit and delete.
+  The new client must be visible to the editor and the chosen recipient. If the current recipient cannot
+  receive it, explicitly choose another or clear the assignment. Only the creator may remove a client.
+  Omitted fields keep their values. A client change starts a new hand-off.
+
+### A lost response
+
+For each new creation the page makes one UUID `request_id`. Keep it for an explicit retry of that
+same submission, across a lost response. A different submission needs a new UUID. Older clients may omit
+it, without duplicate protection. The key belongs to the person. Two identical concurrent attempts commit
+one item and one notice. A replay returns the same ID with the current visible item. A changed payload
+using that key is 422. Deleting the item leaves a receipt without its contents, so a replay gives 404
+instead of re-creating it. A retry never bypasses current permissions.
+
+### Current hand-off
+
+There is at most one current notice per item. Assigning to someone else gives that person an
+`assigned` notice. Finishing the work replaces it with a `completed` notice for the sender (or creator
+if there was no sender). Nobody receives a notice from themselves. Undoing completion clears its notice.
+The next read of Inicio includes `notices: [{id, kind, from, item, seen, can: ["seen"]}]`, where `from`
+is a person or `null` and `item` is read under current permissions. A new notice has a new ID. An old
+acknowledgement never marks the replacement. These are current notices in the portal, without push
+delivery or a historical feed.
 
 ## Failures
 
@@ -80,7 +108,7 @@ fields are optional and default to `null`. The due date is a day, including a pa
 | 403 | `forbidden`, or `recipient_unavailable` for an ineligible recipient |
 | 404 | `not_found`, including a hidden client or row, before checking the revision |
 | 405 | `method_not_allowed` |
-| 409 | `{"error":{"code":"changed","by":"…"},"item":{"title":"…","due":null,"revision":2,"people":[]}}`. The name is optional. The current assignee, if any, is in `people` |
+| 409 | `{"error":{"code":"changed","by":"…"},"item":{"title":"…","due":null,"revision":2,"people":[]}}`. The name is optional. The current row also includes its assignee, if any, in `people` |
 | 422 | `invalid_request` |
 | 503 | `unavailable` when a read or transaction failed. `result_unknown` if commit might have succeeded |
 

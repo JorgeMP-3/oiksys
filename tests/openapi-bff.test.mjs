@@ -81,7 +81,7 @@ function rutasBff(routers) {
     if (file === 'server' && (line.includes('personal-tokens') || line.includes('/api/kit/v1/') || line.includes('\\/api\\/kit\\/v1\\/') || line.includes('cap.ruta ==='))) continue;
     if (line.startsWith('//') || !['/api', '/internal', '\\/api', '\\/internal'].some(prefix => line.includes(prefix))) continue;
     if (Object.hasOwn(LINEAS_ROUTER[file] ?? {}, line)) continue;
-    if (file === 'work' && /^\["(GET|POST)", "\/api\/work\/v1\/[a-z/:]+", "[a-z]+"\],$/.test(line)) continue;
+    if (file === 'work' && /^\["(GET|POST)", "\/api\/work\/v1\/[a-z/:-]+", "[a-z]+"\],$/.test(line)) continue;
     if (file === 'permisos' && line.includes('\\/agentes\\/')) continue;
     if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
     if (file === 'server' && /^const (registryPath|invitationPath|adoptedResendPath) = path\.match\(\/.*\/\);$/.test(line)) continue;
@@ -322,7 +322,7 @@ test('every work operation is documented with its authorization rule', async () 
   const section = (await read('docs/capability-authorization.md')).split('## Work API\n')[1].split('\n## ')[0];
   const documented = [...section.matchAll(/`((?:GET|POST) \/api\/work\/v1\/[^`]+)`/g)].map(m => m[1]);
   const dispatched = WORK_ROUTES.map(([method, path]) => method + ' ' + path.replace(/:(\w+)/g, '{$1}'));
-  assert.equal(new Set(dispatched).size, 7);
+  assert.equal(new Set(dispatched).size, 10);
   assert.deepEqual(documented.sort(), dispatched.sort());
 });
 
