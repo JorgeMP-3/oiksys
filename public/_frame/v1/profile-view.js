@@ -9,7 +9,7 @@ import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile
 import { connectHref, planeProjectCount } from "./plane-link.js";
 import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, untilOf } from "./profile-rows.js";
 import { shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, doneLine, empty, focusRow, icon, label, linkButton, loading, menu as list, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, doneLine, empty, focusRow, icon, label, linkButton, loading, menu as list, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
 const m = T.menu, c = T.can, k = T.keys, g = T.agent, r = T.post;
 Object.assign(W.needs, T.needs);
@@ -86,7 +86,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
 
   // ── What is open ──────────────────────────────────────────────────────────
   const panel = ({ sign, title, does = nothing }, body) => html`<article class="ok-panel is-profile" aria-labelledby="ok-profile-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT)$/.test(event.target.tagName)) go(null); }}>
-    <div class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${T.title}</p><span class="ok-panel-close">${button({ label: W.close, icon: "close", only: true, variant: "quiet", click: () => go(null) })}</span></div>
+    <div class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${T.title}</p>${closeButton(() => go(null))}</div>
     <h2 class="ok-panel-title" id="ok-profile-title" tabindex="-1">${title}</h2>
     ${does === nothing ? nothing : html`<div class="ok-panel-do">${does}</div>`}
     ${body}

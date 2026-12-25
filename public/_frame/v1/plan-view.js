@@ -1,7 +1,7 @@
 // OikSys frame v1 · Plan. One link per campaign. The same row becomes a list item when the panel takes its space.
 import { html, nothing, render } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
-import { ask, askEnd, button, empty, focusRow, icon, label, linkButton, loading, plain, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, closeButton, empty, facts, focusRow, icon, label, linkButton, loading, plain, walk } from "./work-controls.js";
 import { alerts, count, currentMonth, decision, monthLabel, monthName, shiftMonth, shortDate } from "../../planner-model.js";
 import { dinero } from "../../dinero.js";
 import { before, byClient, byStanding, byTask, figuresOf, find, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
@@ -14,7 +14,7 @@ const monthText = (month) => monthLabel(month) + " " + month.slice(0, 4);
 const numbered = (n, partial) => partial ? t.least(count(n)) : count(n);
 const due = (row) => row.due_date ? shortDate(row.due_date) : t.undated;
 const explain = () => ask({ title: T.needs.title, text: t.missing, body: () => nothing });
-const simulated = (name) => html`<details class="ok-simulated"><summary>${label(true, name)}</summary><p>${t.needs}</p></details>`;
+const simulated = (name) => because(true, name, t.needs);
 const leads = (row) => row.results?.length === 1 && row.results[0].leads != null ? t.leads(count(row.results[0].leads)) : row.results?.length ? t.results.title : t.noFigures;
 function stepText(row, { id, state }, full = false) {
   if (id === "offer") {
@@ -140,13 +140,13 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
 
   function panel(state) {
     const { value, open } = state, item = find(value, open);
-    const back = html`<span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>`;
+    const back = closeButton(close);
     if (!item) return html`<article class="ok-panel"><h2 class="ok-panel-title" tabindex="-1">${t.gone[0]}</h2>${empty(["", state.partial ? t.partial : t.gone[1]], button({ label: T.close, click: close }))}</article>`;
     const { row, list, project, next, choice } = item, prior = list === "current" && before(value, row), href = plane(row.work_item.href);
     const tasks = tasksOf(row), first = tasks.find((task) => task.area === state.view) ?? tasks[0];
     const { id, why } = standing(row, value.today), reason = why === "due" ? (id === "late" ? t.why.due : t.why.soon)(shortDate(row.due_date))
       : why === "offer" ? (id === "late" ? t.why.offer : t.why.ends(shortDate(row.offer.valid_until))) : "";
-    const facts = [
+    const details = [
       ["due_date" in row && t.cols.out, due(row)],
       [Array.isArray(row.assignees) && t.facts.who, row.assignees?.map((one) => one.display_name).join(", ") || t.nobody],
       [row.order_type && t.facts.order, t.orders[row.order_type]],
@@ -164,7 +164,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         ${href ? linkButton({ label: t.open.plane, href, out: true }) : nothing}
         ${piecesHref ? linkButton({ label: t.open.pieces, href: piecesHref + "?proyecto=" + encodeURIComponent(project.id) }) : nothing}
       </div>` : nothing}
-      <dl class="ok-about">${facts.filter(([key, text]) => key && text).map(([key, text]) => html`<div><dt>${key}</dt><dd>${text}</dd></div>`)}</dl>
+      ${facts(details.filter(([key]) => key))}
       ${"due_date" in row || row.assignees ? html`<div class="ok-quiet">${simulated(t.dates)}</div>` : nothing}
       ${results(value, row, list, prior)}
     </article>`;

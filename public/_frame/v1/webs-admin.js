@@ -2,7 +2,7 @@
 // changing the publication rule, including reordering it, invalidates the automation keys.
 import { html, nothing } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
-import { button, problemLine } from "./work-controls.js";
+import { button, closeButton, problemLine } from "./work-controls.js";
 import { read, T, PAGES } from "./work-frame.js";
 import { formatBytes, rulesChanged, COMMENT_MAX } from "./webs-model.js";
 import { problemText } from "./webs-forms.js";
@@ -83,10 +83,10 @@ export function administration(webs) {
   }
 
   function page(close) {
-    if (!state.admin) return html`<article class="ok-panel">${problemLine(W.failedStorage, button({ label: T.retry, click: webs.start }))}${close}</article>`;
+    if (!state.admin) return html`<article class="ok-panel">${problemLine(W.failedStorage, button({ label: T.retry, click: webs.start }))}${button({ label: T.close, click: close })}</article>`;
     if (original !== state.admin) { reset(state.admin); load(); }
     return html`<article class="ok-panel ok-web-panel">
-      <header class="ok-client-top"><h2 class="ok-panel-title" tabindex="-1">${t.title}</h2><span class="ok-panel-close">${close}</span></header>
+      <header class="ok-client-top"><h2 class="ok-panel-title" tabindex="-1">${t.title}</h2>${closeButton(close)}</header>
       <p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
       ${storage(state.admin.storage)}
       ${!roles ? T.loading : failed ? problemLine(W.noRoles, button({ label: T.retry, click: load })) : keyed(original.revision, html`

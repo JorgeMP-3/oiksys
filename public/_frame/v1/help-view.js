@@ -9,13 +9,12 @@ import { blocks, accessOf, authorIn, inbox, nameOf } from "./issues-model.js";
 import { addressOf, byMonth, keyOf, kindName, matching, problemAt } from "./help-model.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, doneLine, empty, focusRow, icon, label, linkButton, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, closeButton, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
 const p = T.problems, a = T.admin, f = T.form;
 // The line that says what has been done reads its reasons from the shared words.
 Object.assign(W.needs, T.needs);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
-const because = (needs, name) => html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${T.needs[needs]}</p></details>`;
 const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code></pre>` : one.type === "ol" ? html`<ol>${one.items.map((item) => html`<li>${item}</li>`)}</ol>` : one.type === "ul" ? html`<ul>${one.items.map((item) => html`<li>${item}</li>`)}</ul>` : one.type === "h" ? html`<h4>${one.text}</h4>` : html`<p>${one.text}</p>`);
 
 /** @param {Element} place  @param {{ help: object, about: object, news: object[], data: object, guides: () => object[], who: () => string, tell: (title?: string) => void, pages: object }} o */
@@ -87,7 +86,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
 
   // ── What is open ──────────────────────────────────────────────────────────
   const panel = ({ kind, sign, title, does = nothing }, body) => html`<article class="ok-panel is-help" aria-labelledby="ok-help-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT|VIDEO)$/.test(event.target.tagName)) go(nowhere); }}>
-    <div class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p><span class="ok-panel-close">${button({ label: W.close, icon: "close", only: true, variant: "quiet", click: () => go(nowhere) })}</span></div>
+    <div class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(() => go(nowhere))}</div>
     <h2 class="ok-panel-title" id="ok-help-title" tabindex="-1">${title}</h2>
     ${does === nothing ? nothing : html`<div class="ok-panel-do">${does}</div>`}
     ${body}
@@ -121,7 +120,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     return panel({ kind: ref(own), sign: "issues", title: known.title ?? "\u00a0", does: shareWith || solves ? does : nothing }, html`
       <p class="ok-quiet">${known.state ? html`<b class="ok-state-word" data-state=${state}>${p.states[state]}</b>` : nothing}${[mine ? p.mine : known.author ? p.by(known.author) : null, known.updatedAt ? p.updated(longMoment(known.updatedAt)) : null].filter(Boolean).map((one) => html`<span>${one}</span>`)}</p>
       ${problem && ["share", "solve"].includes(problem.action) ? problemLine(problemText(problem)) : nothing}
-      ${known.reply ? html`<section class="ok-block-of" aria-label=${p.reply(known.reply.by)}><header><h3>${p.reply(known.reply.by)}</h3><span>${shortMoment(known.reply.at)}</span>${about.issues ? because("problemReply", W.needs.title) : nothing}</header><p class="ok-said-text">${known.reply.text}</p></section>` : nothing}
+      ${known.reply ? html`<section class="ok-block-of" aria-label=${p.reply(known.reply.by)}><header><h3>${p.reply(known.reply.by)}</h3><span>${shortMoment(known.reply.at)}</span>${about.issues ? because("problemReply", W.needs.title, T.needs.problemReply) : nothing}</header><p class="ok-said-text">${known.reply.text}</p></section>` : nothing}
       ${said === null ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : said.length ? html`<div class="ok-prose ok-help-text">${said.map(text)}</div>` : quiet(p.noText)}`);
   }
   // What a person may tell and read.

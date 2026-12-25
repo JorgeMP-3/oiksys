@@ -9,7 +9,7 @@ import A from "./es-admin.js";
 import { LEVELS, GROUPS, levelOf, permitChange, reasons, seen, thingOf, valueOf } from "./admin-model.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
-import { ask, askEnd, button, doneLine, empty, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf } from "./admin-more.js";
 
 const p = A.permits, f = A.forms, GRAVE = new Set(["off", "cancelInvite", "unlink", "whatsappOff", "token"]);
@@ -96,9 +96,8 @@ export function mountAdmin(place, { admin, data }) {
 
   // ── The open one ──────────────────────────────────────────────────────────
   const close = () => admin.go({ view: state().view, open: null });
-  const about = (facts) => { const known = facts.filter(([, value]) => value); return html`<dl class="ok-about">${known.map(([title, value]) => html`<div><dt>${title}</dt><dd>${value}</dd></div>`)}</dl>`; };
   const panel = ({ kind, sign, title, actions = nothing, body, wide = false }) => html`<article class="ok-panel is-admin" ?data-do=${actions !== nothing} aria-labelledby="ok-admin-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p><span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span></header>
+      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-admin-title" tabindex="-1">${title}</h2>${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}${body}</article>`;
   const day = (at) => (at ? longMoment(new Date(Number(at)).toISOString()) : "");
   function access(one) {
@@ -120,7 +119,7 @@ export function mountAdmin(place, { admin, data }) {
     const plane = one.plane === undefined ? null : one.plane === null ? A.planeNone : one.plane.active ? A.planeRole[one.plane.role] ?? A.planeRole.unknown : A.planeOff;
     return panel({ kind: one.owner ? A.kinds.owner : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : A.kinds.team, sign: "profile", title: name(one), actions: [firstAction, second].some((item) => item !== nothing) || rest.length ? buttons : nothing, body: html`
       ${one.departures.map((entry) => html`<div class="ok-note adm-note"><p>${A.departures[entry.estado]}</p><p>${entry.estado === "reactivada" && data.plane ? linkButton({ label: A.recover, href: data.plane + "/", out: true }) : nothing}${["enviando", "desconocida"].includes(entry.estado) ? nothing : button({ label: A.check, click: go("departure", { row: entry }) })}</p></div>`)}
-      ${about([[A.facts.role, one.guest || one.unknown ? null : html`${roleName(one.role)}${one.proposed && one.proposed !== one.role ? html`<small>${A.proposed(roleName(one.proposed))}</small>` : nothing}`], [A.facts.status, access(one)], [A.facts.mail, one.status === "invited" || one.status === "failed" ? one.invite.email : null],
+      ${facts([[A.facts.role, one.guest || one.unknown ? null : html`${roleName(one.role)}${one.proposed && one.proposed !== one.role ? html`<small>${A.proposed(roleName(one.proposed))}</small>` : nothing}`], [A.facts.status, access(one)], [A.facts.mail, one.status === "invited" || one.status === "failed" ? one.invite.email : null],
         [A.facts.factor, one.guest || one.unknown || one.status === "out" ? null : factor], [A.facts.plane, ["invited", "failed"].includes(one.status) ? null : plane], [A.facts.whatsapp, one.whatsapp ? A.whatsapp[one.whatsapp.state](one.whatsapp.last_four) : null], [null, one.adopted ? A.adopted[one.adopted.state] : null]])}
       ${one.unknown ? nothing : one.guest ? nothing : permits(one)}` });
   }
@@ -128,7 +127,7 @@ export function mountAdmin(place, { admin, data }) {
   function role(one) {
     const own = admin.locked(one), level = (section) => levelOf(state().access, one.id, section.id);
     return panel({ kind: A.kinds.role, sign: "administration", title: one.label, actions: own ? nothing : button({ label: p.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }), body: html`
-      ${about([[A.facts.people, one.people.length ? html`<span class="adm-people">${one.people.map((who) => html`<a href=${admin.href(who.id, "people")} @click=${(event) => { if (plain(event)) { event.preventDefault(); admin.go({ view: "people", open: who.id }); } }}>${name(who)}</a>`)}</span>` : A.roles.people(0)], [A.facts.admins, admins().includes(one.id) ? A.roles.adminsYes : A.roles.adminsNo]])}
+      ${facts([[A.facts.people, one.people.length ? html`<span class="adm-people">${one.people.map((who) => html`<a href=${admin.href(who.id, "people")} @click=${(event) => { if (plain(event)) { event.preventDefault(); admin.go({ view: "people", open: who.id }); } }}>${name(who)}</a>`)}</span>` : A.roles.people(0)], [A.facts.admins, admins().includes(one.id) ? A.roles.adminsYes : A.roles.adminsNo]])}
       ${permits(one)}
       ${sections().length ? html`<section class="ok-block-of" aria-labelledby="ok-pages"><header><h3 id="ok-pages">${A.roles.pages}</h3></header><ul class="ok-todos">${sections().map((section) => html`<li><span><b>${section.label}</b><small><span>${A.levels[level(section)]}</span></small></span>${own ? nothing : html`<span class="adm-do">${button({ label: p.change, click: () => admin.ask("level", { role: one.id, section: section.id, label: section.label, level: level(section), before: level(section), people: one.people }) })}</span>`}</li>`)}</ul></section>` : nothing}` });
   }

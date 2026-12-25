@@ -3,7 +3,7 @@
 import { html, nothing, render } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
 import { repeat } from "./lib/directives/repeat.js";
-import { button, doneLine, empty, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { button, closeButton, doneLine, empty, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { PAGES, T } from "./work-frame.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf } from "./webs-model.js";
@@ -23,7 +23,7 @@ const mode = (title, items, selected, pick) => html`<div class="ok-modes" role="
 
 export function mountWebs(host, webs, data) {
   const { state, open } = webs, ask = forms(webs, data), admin = administration(webs);
-  const closePanel = () => open(), back = button({ label: T.close, icon: "close", only: true, variant: "quiet", click: closePanel });
+  const closePanel = () => open();
   let size = matchMedia("(max-width: 44.99rem)").matches ? "phone" : "computer", path = "", last = null, large = false;
   const scale = new ResizeObserver((entries) => {
     for (const { target, contentRect } of entries) {
@@ -151,7 +151,7 @@ export function mountWebs(host, webs, data) {
     const meta = [project(web, state.projects), web.source?.repository].filter(Boolean).join(" · ");
     return html`<article class="ok-panel ok-web-panel" aria-labelledby="ok-web-title">
       <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-web-title" tabindex="-1">${web.name}</h2>
-        ${tools(web, version)}<span class="ok-panel-close">${back}</span></header>
+        ${tools(web, version)}${closeButton(closePanel)}</header>
       ${!web.versions ? problemLine(W.unread, retry) : html`
         <div class="ok-web-summary">
           ${meta ? html`<span class="ok-quiet">${meta}</span>` : nothing}
@@ -177,7 +177,7 @@ export function mountWebs(host, webs, data) {
     if (changed) { path = ""; large = false; }
     scale.disconnect();
     render(html`<div class="ok-split is-webs" ?data-side=${side}>${list()}
-      ${keyed(id, !side ? nothing : place.kind === "admin" && caps.can_admin ? admin.page(back) : web ? panel(web)
+      ${keyed(id, !side ? nothing : place.kind === "admin" && caps.can_admin ? admin.page(closePanel) : web ? panel(web)
         : html`<article class="ok-panel">${empty(place.kind === "admin" ? W.noAdmin : W.unknown, button({ label: W.list, click: closePanel }))}</article>`)}
       ${doneLine({ done, name: done && W.did[done.action], dismiss: webs.dismiss })}
     </div>`, host);

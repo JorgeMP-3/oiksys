@@ -11,7 +11,7 @@ import { metricValue } from "../../display-numbers.js";
 import { COLUMNS, performanceRows } from "./pieces-model.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, doneLine, empty, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, FIRST = 6, EVERY = { who: "0", project_id: "", kind: "all", from: "", to: "" };
 const FUNNEL = html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>`;
@@ -112,7 +112,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <div class="pz-tools">${sees.studio ? path(groups, step) : nothing}${filters(state)}</div>
       ${chosen ? html`<p class="pz-clear"><button type="button" @click=${() => pieces.go({ filters: { ...EVERY } })}>${P.clear}</button></p>` : nothing}
       ${!some ? empty(chosen ? P.empty.filtered : projects()?.length === 0 ? P.noProjects : P.empty.flow) : nothingIn ? empty(P.empty.step(step), chosen ? nothing : button({ label: P.whole, click: () => pieces.go({ step: "" }) })) : repeat(shown, (group) => group.key, (group) => groupOf(group, state))}
-      ${sees.studio ? html`<div class="ok-list-foot">${groups.some((group) => group.rows.some((row) => row.preview)) ? html`<details class="ok-simulated"><summary>${label("preview", P.thumbs)}</summary><p>${T.needs.preview}</p></details>` : nothing}
+      ${sees.studio ? html`<div class="ok-list-foot">${groups.some((group) => group.rows.some((row) => row.preview)) ? because("preview", P.thumbs, T.needs.preview) : nothing}
         <a href=${pieces.href({ view: "performance", step: "", open: null })} @click=${open(null, { view: "performance", step: "" })}>${P.performance.name}</a></div>` : nothing}
     </section>`;
   }
@@ -165,7 +165,6 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   }
 
   // ── The open piece: the panel of Inicio ───────────────────────────────────
-  const facts = (items) => html`<dl class="ok-about">${items.filter(([, value]) => value).map(([name, value, late]) => html`<div><dt>${name}</dt><dd ?data-late=${late}>${value}</dd></div>`)}</dl>`;
   function changes(row) {
     const text = pieces.draftOf(row.key), send = (event) => { event.preventDefault(); if (text.trim()) pieces.act("changes", row.key, { text: text.trim() }); else event.currentTarget.querySelector("textarea").focus(); };
     return html`<form class="ok-fill" @submit=${send}>
@@ -183,7 +182,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${t.sources.pieces}</p>
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
-        <span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span></header>
+        ${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${has("approve") || plane ? html`<div class="ok-panel-do">
         ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}
