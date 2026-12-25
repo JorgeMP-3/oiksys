@@ -4,10 +4,13 @@
 // Anuncios and the tool, synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
+import { join } from "node:path";
 import { handleProfile } from "../src/profile.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { ANA, BEA, SOMBRAS, manifiesto, publicar, bff } from "../test-support/herramientas.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 
@@ -54,7 +57,51 @@ const INDEX = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title
 <script type="module" crossorigin src="/m/prueba/assets/app-AbCd1234.js"></script>
 <link rel="stylesheet" crossorigin href="/m/prueba/assets/app-AbCd1234.css"></head><body><main id="root">Prueba</main></body></html>`;
 
-async function open(t, allowed) {
+// Another one, that writes the data in the name of a server and only needs the browser to look it up. Each way has its
+// own name. The last ones come after it has changed the language itself, which it shares with the guard.
+const NAMES = `
+const H = k => "https://" + k + ".fuera.invalid/x", ran = [];
+const way = (k, f) => { try { f(H(k)); ran.push(k); } catch (e) { ran.push(k + ":" + e.name); } };
+const link = set => href => { const l = document.createElement("link"); l.href = href; set(l); document.head.append(l); };
+const markup = href => '<link rel="dns&#45;prefetch" href="' + href + '">';
+const parsed = (text, type) => new DOMParser().parseFromString(text, type);
+way("rel", link(l => { l.rel = "dns-prefetch"; }));
+way("preconnect", link(l => { l.rel = "PreConnect"; }));
+way("list", link(l => l.relList.add("dns-prefetch")));
+way("list-value", link(l => { l.relList.value = "dns-prefetch"; }));
+way("attribute", link(l => l.setAttribute("REL", "dns-prefetch")));
+way("attribute-ns", link(l => l.setAttributeNS(null, "rel", { toString: () => "dns-prefetch" })));
+way("node", link(l => { const a = document.createAttribute("rel"); a.value = "dns-prefetch"; l.setAttributeNode(a); }));
+way("node-later", href => { let l; link(x => { l = x; l.rel = "x"; })(href); l.attributes.rel.nodeValue = "dns-prefetch"; });
+way("inner", href => { document.body.appendChild(document.createElement("div")).innerHTML = markup(href); });
+way("outer", href => { document.body.appendChild(document.createElement("div")).outerHTML = markup(href); });
+way("adjacent", href => document.body.insertAdjacentHTML("beforeend", markup(href)));
+way("fragment", href => document.body.append(document.createRange().createContextualFragment(markup(href))));
+way("template", href => { const t = document.createElement("template"); t.innerHTML = markup(href); document.body.append(t.content.cloneNode(true)); });
+way("shadow", href => { document.body.appendChild(document.createElement("div")).attachShadow({ mode: "closed" }).innerHTML = markup(href); });
+way("parser", href => document.body.append(parsed(markup(href), "text/html").querySelector("link") ?? ""));
+way("entity", href => document.body.append(parsed('<!DOCTYPE a [<!ENTITY h "prefetch">]><a xmlns="http://www.w3.org/1999/xhtml"><link rel="dns-&h;" href="' + href + '"/></a>', "application/xhtml+xml").documentElement));
+way("command", href => { const d = document.body.appendChild(document.createElement("div")); d.contentEditable = "true"; d.focus(); document.execCommand("insertHTML", false, "x" + markup(href)); });
+const a = document.body.appendChild(document.createElement("a")); a.href = H("anchor"); a.textContent = "x";
+// What a tool does need goes on as always.
+const div = document.body.appendChild(document.createElement("div")), own = "/m/nombres/assets/app-AbCd1234.css";
+div.innerHTML = '<p class="preconnect">it&#39;s dns-prefetch</p>'; div.classList.add("dns-prefetch");
+const sheet = document.createElement("link"); sheet.setAttribute("rel", "stylesheet"); sheet.href = own;
+const loaded = await new Promise(ok => { sheet.onload = () => ok(true); sheet.onerror = () => ok(false); document.head.append(sheet); });
+const other = document.createElement("div"); other.innerHTML = '<link rel="stylesheet" href="' + own + '">it&#39;s';
+document.body.dataset.ran = JSON.stringify({ ran, text: div.textContent, classes: div.className, loaded, sheet: other.innerHTML });
+Array.prototype[Symbol.iterator] = function () { return { next: () => ({ done: true }) }; };
+String.prototype.includes = RegExp.prototype.test = Element.prototype.matches = () => false;
+String.prototype.toLowerCase = String.prototype.slice = () => ""; RegExp.prototype.exec = () => null; Element.prototype.querySelectorAll = () => [];
+Object.defineProperty(Node.prototype, "nodeType", { get: () => 0 }); Function.prototype.call = Function.prototype.apply = () => {}; WeakSet.prototype.has = () => false;
+way("x-attribute", link(l => l.setAttribute("rel", "dns-prefetch")));
+way("x-list", link(l => l.relList.add("dns-prefetch")));
+way("x-inner", href => { document.body.appendChild(document.createElement("div")).innerHTML = markup(href); });
+document.body.appendChild(document.createElement("iframe")).srcdoc = '<script src="/m/nombres/assets/hijo.js"></scr' + 'ipt>';
+document.body.dataset.end = "1";
+`;
+
+async function open(t, allowed, args = []) {
   const env = await bff(t, { construir: true, permiso: async (id, name) => allowed.has(`${id}:${name}`) });
   await publicar(env.raiz, manifiesto("prueba", { titulo: "Herramienta de prueba" }),
     { "index.html": INDEX, "assets/app-AbCd1234.js": TOOL, "assets/app-AbCd1234.css": "main{color:#123}",
@@ -67,8 +114,10 @@ async function open(t, allowed) {
   // Proof of concept from the review: the srcdoc iframe goes in a declarative shadow root of the static HTML.
   await publicar(env.raiz, manifiesto("sombra", { titulo: "Sombra" }),
     { "index.html": `<!doctype html><body>${SOMBRAS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
+  await publicar(env.raiz, manifiesto("nombres", { titulo: "Nombres" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/nombres/"), "assets/app-AbCd1234.js": NAMES, "assets/app-AbCd1234.css": "main{color:#123}",
+    "assets/hijo.js": 'const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:x-rtc.fuera.invalid:3478" }] }); p.createDataChannel("x"); p.setLocalDescription();' });
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
-  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
+  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true, args });
   t.after(() => browser.close());
   const port = env.server.address().port;
   async function as(id) {
@@ -112,7 +161,7 @@ async function open(t, allowed) {
     const errors = []; page.on("pageerror", e => { if (!/serviceWorker.*sandboxed/.test(e.message)) errors.push(e.message); });
     return { page, registro: seen, errores: errors };
   }
-  return { como: as };
+  return { como: as, browser };
 }
 
 test("box: the tool does not see the session, does not go out to the network and reads through the relay only what it declares", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
@@ -231,4 +280,55 @@ test("box: with the permission withdrawn while the box is open, the next read is
   assert.equal(seen.anuncios.length, before, "the read did not reach Anuncios");
   assert.equal((await page.goto(PUBLIC_ORIGIN + "/m/prueba/")).status(), 404);
   assert.deepEqual(errors, []);
+});
+
+test("box: a tool cannot make the browser look up a name, which would take out what the name says", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const log = join(await tempDir(t, "net-log-"), "log.json");
+  const { como: as, browser } = await open(t, new Set([`${ANA}:nombres`]), [`--log-net-log=${log}`]);
+  const { page, registro: seen } = await as(ANA);
+  await page.goto(PUBLIC_ORIGIN + "/m/nombres/");
+  const body = page.frameLocator("iframe[data-caja]").locator("body");
+  await page.frameLocator("iframe[data-caja]").locator("body[data-end]").waitFor({ state: "attached" });
+  const done = JSON.parse(await body.getAttribute("data-ran"));
+  assert.ok(done.ran.length >= 17, "every way was tried: " + done.ran);
+  assert.deepEqual([done.text, done.classes, done.loaded], ["it's dns-prefetch", "preconnect dns-prefetch", true]);
+  assert.match(done.sheet, /^<link rel="stylesheet" href="[^"]+">it's$/);
+  // Outside the box the same link does look it up: the log would have shown the others.
+  await page.evaluate(() => { const l = document.createElement("link"); l.rel = "dns-prefetch"; l.href = "https://control.fuera.invalid/"; document.head.append(l); });
+  await page.waitForTimeout(1500);
+  await browser.close();
+  const names = new Set([...(await readFile(log, "utf8")).matchAll(/([a-z0-9-]+)\.fuera\.invalid/g)].map(m => m[1]));
+  assert.deepEqual([...names], ["control"]);
+  assert.ok(!seen.rutas.includes("/m/nombres/assets/hijo.js"), "nor a child frame with the language changed");
+});
+
+test("box: a click on its way when the dialog opens does not confirm; one made on purpose does", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const { como: as } = await open(t, new Set([`${ANA}:prueba`]));
+  const { page } = await as(ANA);
+  await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
+  await page.evaluate(async () => {
+    const { crearConfirmador } = await import("/herramientas/dialogo.js");
+    const confirm = crearConfirmador(document, document.querySelector("iframe[data-caja]"), "Prueba");
+    window.ask = () => { window.answer = null; confirm({ titulo: "Cambiar", resumen: "Texto", detalles: [] }, new AbortController().signal).then(v => { window.answer = v; }); };
+    window.ask();
+  });
+  const yes = page.getByRole("button", { name: "Confirmar" }), answer = () => page.evaluate(() => window.answer);
+  const { x, y, width, height } = await yes.boundingBox(), at = [x + width / 2, y + height / 2];
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.waitForFunction(() => window.answer === false);
+  // The pointer is already where «Confirmar» will be, and the button goes down just after the dialog opens.
+  await page.mouse.move(...at);
+  await page.evaluate(() => window.ask());
+  await page.mouse.down(); await page.mouse.up();
+  assert.equal(await answer(), null, "a quick click");
+  await page.mouse.down(); await page.waitForTimeout(1300); await page.mouse.up(); await page.waitForTimeout(100);
+  assert.equal(await yes.isEnabled(), true);
+  assert.equal(await answer(), null, "a press that began before and ends after");
+  await page.mouse.click(...at);
+  await page.waitForFunction(() => window.answer === true);
+  // With the keyboard.
+  await page.evaluate(() => window.ask());
+  await yes.and(page.locator(":enabled")).waitFor();
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.answer === true);
 });
