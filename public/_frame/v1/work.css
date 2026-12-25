@@ -49,7 +49,7 @@
 .ok-work .ok-btn:active { transform: none; }
 
 .ok-views { position: sticky; z-index: 11; top: var(--ok-band); display: flex; gap: 1.5rem; height: var(--ok-views-h); padding: 0 var(--ok-gutter); overflow-x: auto; border-bottom: 1px solid var(--ok-line); background: var(--ok-surface); scrollbar-width: none; }
-.ok-views a { position: relative; display: flex; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
+.ok-views a { position: relative; display: flex; justify-content: center; min-width: 2.75rem; flex-shrink: 0; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
 .ok-views a:hover { color: var(--ok-fg); }
 .ok-views a[aria-current] { color: var(--ok-fg); }
 .ok-views a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--ok-accent); }
@@ -218,6 +218,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-about > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ok-line); }
 .ok-about dt { color: var(--ok-fg-3); }
 .ok-about dd { overflow-wrap: anywhere; }
+.ok-about dd > a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.625rem; max-width: 100%; }
 .ok-shot { display: grid; gap: 0.5rem; justify-items: start; }
 .ok-shot img { display: block; width: auto; max-width: 100%; height: auto; max-height: 27rem; border: 1px solid var(--ok-line); background: var(--ok-surface-2); }
 /* Its height is known before it comes, so nothing under it moves (home-view.js gives both measures). */
@@ -226,7 +227,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-shot figcaption summary { width: max-content; font-family: var(--ok-font); font-size: var(--ok-t-small); list-style: none; cursor: pointer; }
 .ok-shot figcaption summary::-webkit-details-marker { display: none; }
 .ok-shot figcaption p { padding-top: 0.25rem; font-family: var(--ok-font); font-size: var(--ok-t-small); }
-.ok-shot figcaption { color: var(--ok-fg-3); font: 400 var(--ok-t-caption) / 1.3 var(--ok-font-num); }
+.ok-shot figcaption { color: var(--ok-fg-3); font: 400 var(--ok-t-caption) / 1.3 var(--ok-font); font-variant-numeric: tabular-nums; }
 
 @media (max-width: 44.99rem) {
   .ok-split[data-side] > .ok-list-area { display: none; }
@@ -282,8 +283,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* With room, a row is one line: what it is, whose it is, when and what to do. */
 @container ok-list (min-width: 56.25rem) {
   .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr) 4.5rem 8rem; min-height: 3rem; }
-  .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 1fr); align-items: baseline; gap: 1.5rem; }
-  .ok-row-main b { -webkit-line-clamp: 1; }
+  /* Leave room for who the work is for even in a small desktop window. */
+  .ok-row-main { grid-template-columns: minmax(0, min(35rem, 55%)) minmax(0, 1fr); align-items: baseline; gap: 1.5rem; }
+  [data-ok-home] .ok-row-context > span:not(.ok-row-when-in) { white-space: normal; overflow-wrap: anywhere; }
   .ok-row-do > :last-child { min-width: 5.5rem; }
   .ok-row-when-in { display: none; }
   .ok-row-when { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); text-align: right; white-space: nowrap; }
@@ -292,7 +294,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @media (hover: hover) and (pointer: fine) {
   @container ok-list (min-width: 56.25rem) {
     .ok-row { min-height: 2.5rem; padding-block: 0; }
-    .ok-work .ok-row-do > :is(a, button), .ok-work .ok-row-wait .ok-btn { min-height: 1.75rem; }
+    .ok-work .ok-row-do > .ok-btn, .ok-work .ok-row-wait .ok-btn { min-height: 1.75rem; }
     .ok-work .ok-row-wait .ok-btn.is-icon { width: 1.75rem; }
   }
 }

@@ -208,6 +208,15 @@ for (const { name, wide, launch, context } of browsers()) {
       });
     }
 
+    open("what is to be changed is written where the person is looking, also from the end of the piece", "agency", `/next/?abre=${PIECE}`, async ({ page }) => {
+      await page.locator(".ok-shot img").evaluate((image) => image.decode());
+      await page.evaluate(() => { for (const one of [document.scrollingElement, document.querySelector(".ok-panel")]) one.scrollTop = 9999; });
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).evaluate((button) => button.click());
+      const field = page.getByLabel("Qué hay que cambiar"), box = await field.boundingBox(), bar = await page.locator(".ok-panel-do").boundingBox();
+      assert.ok(await field.evaluate((node) => node === document.activeElement));
+      assert.ok(box.y >= 0 && box.y + box.height <= (wide ? viewport.height : bar.y), `the field is at ${box.y}`);
+    });
+
     open("what is half written survives an answer, a change of row and a refresh", "agency", `/next/?abre=${PIECE}`, async ({ page, origin }) => {
       await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
       const field = page.getByLabel("Qué hay que cambiar");
