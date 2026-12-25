@@ -2,9 +2,11 @@
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
 // and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
+import { atWork, workday } from "./calendar.mjs";
 import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
+import { ALERTS, OFFERS } from "./example/results-data.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -19,15 +21,15 @@ const video = {
   note: "El cliente ha escrito después de recibir esta versión. Pide una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
 };
 
-// Count deadlines in days and past events in hours from the start of this example.
+// Count deadlines in days and past events in hours from the start of this example, on days and at hours of work (calendar.mjs).
 const START = {
   agency: (client) => ({
     tasks: [
-      { id: "t1", title: "Revisar el presupuesto de diciembre con Cuentas", client: client(1), due: -2, who: "olga", text: "El gasto va por delante del mes. Hay que decidir con Cuentas si se amplía o se frena." },
-      { id: "t2", title: "Subir a Meta las piezas de Brisa Line", client: client(0), due: 0, who: "olga", text: "Estudio las aprobó ayer y la campaña empieza el lunes." },
+      { id: "t1", title: "Decidir con Cuentas si se para el vídeo de Cendal", client: client(1), due: -2, who: "olga", text: "Cada lead cuesta el doble que hace un mes. La otra opción es cambiarle el principio." },
+      { id: "t2", title: "Subir a Meta el banner que ya está aprobado", client: client(0), due: 0, who: "olga", text: "Es «Banner Nova, entrega en 48 h». Está en Piezas, por publicar." },
       { id: "t3", title: "Entregar el carrusel de renting de Lumen", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última lleva los legales." },
       { id: "t4", title: "Preparar el informe del mes", client: client(3), due: 2, who: "olga", text: "Lo pide el cliente antes de la reunión." },
-      { id: "t5", title: "Empezar el vídeo de entrega inmediata", client: client(0), due: 12, who: "olga", text: "El guion ya está aprobado." },
+      { id: "t5", title: "Presentar la campaña de primavera", client: client(2), due: 12, who: "olga", text: "La propuesta está en revisión en Piezas. Falta cerrar la hora con el cliente." },
       ...busyTasks(),
     ],
     pieces: [
@@ -36,7 +38,7 @@ const START = {
       { n: 3, name: "Banner de renting Lumen", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
       { n: 4, name: "Carrusel Nova de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
       { n: 5, name: "Vídeo de entrega inmediata", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
-      { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", due: 9, state: "todo" },
+      { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", phase: "ready_for_design", state: "todo" },
       ...morePieces(client),
     ],
     conversations: [
@@ -45,19 +47,20 @@ const START = {
     ],
     notices: [
       { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
-      { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. Avisa a Marta antes de dar el visto bueno.", ago: 4 },
+      { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. No lo aprobéis hasta que esté.", ago: 4 },
       { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
-    agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6, link: "/next/resultados/" }],
-    offers: [{ id: "o1", name: "Oferta Nébula Nova", client: client(0), state: "vencida", ads: ["Nova, imagen con precio", "Nova, vídeo corto", "Nova, carrusel"] }],
-    alerts: [{ ad: "Entrega inmediata, carrusel", client: client(0), value: "la misma persona lo ha visto 4 veces" }, { ad: "Financiación al 0 %", client: client(1), value: "el contacto cuesta el doble que hace un mes" }],
+    agents: [{ id: uuid(901), agent: ["Informe semanal", agent("a")], title: "El resumen de la semana está listo", body: "Ya puedes ver el coste por lead de cada cliente.", ago: 6, link: "/next/resultados/" }],
+    // The same ones Resultados shows.
+    offers: OFFERS.map(({ id, name, client: at, ads }) => ({ id, name, client: client(at), state: "vencida", ads })),
+    alerts: ALERTS.map(({ ad, client: at, value }) => ({ ad, client: client(at), value })),
     todos: [],
   }),
   workshop: (client) => ({
     tasks: [], pieces: [], conversations: null, notices: [], offers: [], alerts: [],
     agents: null,
     todos: [
-      { id: "d1", title: "Llamar al proveedor de herrajes", client: null, due: -1, who: "lucia", creator: "lucia", text: "Faltan las bisagras de la puerta de la librería." },
+      { id: "d1", title: "Llamar al proveedor de herrajes", client: null, due: -1, who: "lucia", creator: "lucia", text: "Faltan las bisagras de las puertas del aparador." },
       { id: "d2", title: "Entregar la barra", client: client(1), due: 0, who: "lucia", creator: "lucia", text: "Llevar también los dos soportes y el aceite." },
       { id: "d3", title: "Pedir el listón de roble", client: client(0), due: 2, who: "mateo", creator: "lucia", text: "Doce metros, de 40 × 20." },
       { id: "d4", title: "Medir las balconeras", client: client(2), due: null, who: "lucia", creator: "lucia", text: "Son seis. La última hace esquina." },
@@ -90,7 +93,8 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   const start = now().getTime(), firstDay = madrid.format(start);
   const today = () => madrid.format(now());
   const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
-  const ago = (hours) => new Date(start - hours * 3600_000).toISOString();
+  const due = (value) => (typeof value === "number" ? workday(firstDay, value, { saturdays: fixtures?.saturdays }) : value ?? null);
+  const ago = (hours) => new Date(atWork(start - hours * 3600_000)).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
@@ -121,12 +125,12 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     // Whoever wrote it, has it or gave it last may correct it; and anybody who sees it, while it is nobody's.
     const manages = one => !one.who || [one.who, one.creator, one.changedBy].includes(me);
-    const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: client(one.client),
+    const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
       assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit", "delete"] : [])] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
     const current = (one, value) => Object.entries(approval(one)).every(([key, expected]) => value?.[key] === expected);
-    const path = url.pathname, query = url.searchParams, at = { client, clients: clients.map(c => directory.has(c.id) ? c.id : null), day, ago, link, person, projectOf, approval, id: name => ids[name] ?? name };
+    const path = url.pathname, query = url.searchParams, at = { client, clients: clients.map(c => directory.has(c.id) ? c.id : null), day, due, ago, link, person, projectOf, approval, id: name => ids[name] ?? name };
     if (path.startsWith("/pieces/")) {
       const match = rows("pieces").find(one => one.preview?.src === path && (may("pieces") || (may("signals") && one.state === "approved")));
       return match && method === "GET" ? [200, match.preview] : missing();
@@ -171,7 +175,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       }
       if (route === "tasks") return [200, { schema_version: "nexo-plan.v1", timezone: ZONE, day: today(), state: "available", more: false,
         sources: { hoy: { state: "available" } }, items: rows("tasks").filter(one => !one.done).map(one => ({
-          id: one.id, revision: one.revision, can: ["done", "assign"], title: one.title, reason: one.text, date: day(one.due),
+          id: one.id, revision: one.revision, can: ["done", "assign"], title: one.title, reason: one.text, date: due(one.due),
           client: client(one.client), assignees: [person(one.who)], href: link("browse", one.id), urgent: false, scope: "own", source: { section: "hoy" },
         })) }];
       if (route === "pieces") {
@@ -214,7 +218,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       const owner = one.who ?? one.author;
       const by = one.changedBy ?? (context.conflict ? other : null);
       return [409, { error: { code: "changed", by: people.get(by) },
-        item: { title: one.title ?? one.name ?? one.piece, due: day(one.due), revision: one.revision,
+        item: { title: one.title ?? one.name ?? one.piece, due: due(one.due), revision: one.revision,
           people: owner ? [{ id: owner, name: people.get(owner) }] : [] } }];
     }
     if (path === "/api/sections/studio/format-approvals") {
@@ -285,7 +289,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         if (action === "edit") {
           if (!manages(one)) return forbidden();
           // What is not sent stays as it was.
-          next = { title: one.title, due: day(one.due), client_id: one.client, assignee_id: one.who ?? null, ...body };
+          next = { title: one.title, due: due(one.due), client_id: one.client, assignee_id: one.who ?? null, ...body };
           if (typeof next.title !== "string" || !next.title.trim() || next.title.length > 200 || (next.due !== null && !validDay(next.due))
             || (next.assignee_id !== null && !people.has(next.assignee_id))) return invalid();
           if (next.client_id !== null && !directory.has(next.client_id)) return missing();
@@ -296,7 +300,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
         if (context.conflict) {
           // A competing edit changes the date. The requested action is never applied.
-          one.due = day(1, day(one.due));
+          one.due = day(1, due(one.due));
           one.revision++;
           one.changedBy = other;
           return conflict(one);

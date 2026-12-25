@@ -25,11 +25,14 @@ function home({ today, items }) {
   })));
 }
 
-function record({ items, local }, id) {
+// A visit of today is still to come until somebody says that the patient has arrived, as Inicio says it.
+const came = (item, today) => item.date < today || Boolean(item.arrived);
+
+function record({ items, today }, id) {
   const visits = items.filter(item => item.client.id === id);
   if (!visits.length) return { ...work([]), client_id: id };
-  const last = visits.findLast(item => item.date + " " + item.time < local);
-  const next = visits.find(item => item.date + " " + item.time >= local);
+  const last = visits.findLast(item => came(item, today));
+  const next = visits.find(item => !came(item, today));
   return { ...work([
     { label: t.patient, text: visits[0].species + " · " + visits[0].age },
     { label: t.last, text: summary(last) },
@@ -56,7 +59,7 @@ const unknownPatient = app => `<div class="ok-app-root consultation"><p class="p
 function document(app, lockup, schedule, query, patient) {
   const { today, items } = schedule, selected = items.find(item => item.id === query.get("item"));
   const visits = patient ? items.filter(item => item.client.id === patient.id) : items;
-  const next = visits.find(item => item.date + " " + item.time >= schedule.local);
+  const next = visits.find(item => !came(item, today));
   const date = selected?.date ?? (validDay(query.get("fecha")) ? query.get("fecha") : patient && next ? next.date : today);
   const weekly = query.get("vista") === "semana", step = weekly ? 7 : 1;
   const monday = addDays(date, -((new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7));
