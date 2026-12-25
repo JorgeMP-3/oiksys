@@ -46,17 +46,12 @@ test("la guía pide una sesión y no está en pages.js", async (t) => {
 
   // The first of the written guides of the frame's Guías, and only there.
   const guides = await (await on.pedir("/next/guias/", cookie)).text();
-  const written = [...guides.slice(guides.indexOf('id="escritas"')).matchAll(/<a class="ok-item-title" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
+  const { guides: written } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
   // «Tu primer día» goes first (tests/frame-first-day-guide.test.mjs), this one right after it.
-  assert.deepEqual(written[1], [INTERFACE_GUIDE, "La interfaz nueva"]);
-  assert.deepEqual(written.filter(([href]) => !href.startsWith("/next/")), [], "ninguna guía escrita lleva al marco de siempre");
-  // A video recorded with the interface of before (content/guides.json, old_interface) says so under its text and
-  // leads to this guide: the tour of the app, Incidencias and the three of Webs. The others say nothing.
-  const note = `<p class="ok-meta">Grabado con la interfaz anterior. Dónde está ahora cada cosa: <a class="ok-link" href="${INTERFACE_GUIDE}">La interfaz nueva</a>.</p>`;
-  const cards = [...guides.matchAll(/<article class="ok-video[^"]*" id="v-([a-z-]+)"[\s\S]*?<\/article>/g)].map((m) => [m[1], m[0].includes(`</p>\n${note}\n`)]);
-  assert.deepEqual(cards.filter(([, noted]) => noted).map(([id]) => id), ["nexo", "incidencias", "webs-publicar", "webs-comparar", "webs-aprobar"]);
-  assert.equal(cards.length, JSON.parse(await readFile(join(root, "content/guides.json"), "utf8")).guides.length);
-  assert.equal(guides.split(note).length - 1, 5);
+  assert.deepEqual(written.filter((one) => one.group === "first").map((one) => [one.href, one.title])[1], [INTERFACE_GUIDE, "La interfaz nueva"]);
+  assert.deepEqual(written.filter((one) => one.href && !one.href.startsWith("/next/")), [], "ninguna guía escrita lleva al marco de siempre");
+  // A video recorded with the interface of before (content/guides.json, old_interface) says so.
+  assert.deepEqual(written.filter((one) => one.old).map((one) => one.id), ["nexo", "incidencias", "webs-publicar", "webs-comparar", "webs-aprobar"]);
 });
 
 test("la tabla «Antes → Ahora» lleva cada entrada del menú del marco, con su nombre y su dirección", () => {

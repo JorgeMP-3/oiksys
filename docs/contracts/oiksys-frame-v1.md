@@ -812,13 +812,31 @@ person, from the sources Inicio already reads. It has no usual address: it is in
 - **Inicio** keeps its short blocks, and each has «Ver todo en Bandeja» to its section of «Todo».
 - Questions, client filtering and a menu count are outside this release.
 
+## Mi perfil and Ayuda, proposal of 25-12
+
+**A proposal, not in `main`.** Both are screens of the proposed interface (`workDocument` of `src/render-layout.mjs`).
+Where this section and the ones above disagree, this one describes the proposal. What the BFF checks is the same.
+
+- **Mi perfil** (`/next/perfil/`, `src/render-profile.mjs`; `profile.js`, `profile-state.js`, `profile-rows.js`,
+  `profile-view.js`): one row per matter, with its value; each opens beside the list. The one that is open is in the
+  address, `?ver=menu|puesto|permisos|plane|claves|asistente|puestos|guardado`. The marks of before (`#mi-vista`,
+  `#ok-s-role`…) lead to the same place. A part that the installation does not have is not named.
+- **Ayuda** (`/next/guias/`, `src/render-help.mjs`; `help.js`, `help-model.js`, `help-state.js`, `help-view.js`): the
+  answers, the guides, the news, what the person has told and how to connect an assistant. `?ver=novedades` and
+  `?ver=problemas` are the news and the problems; `#pedir` opens the form to ask for a tool, which is an issue whose
+  title begins «Herramienta: »; `#crear`, `#ver=…`, `#admin` and `?tipo=…` of Incidencias keep their meaning.
+- **`/next/noticias/` and `/next/incidencias/`** answer `302` to those two views, with the query string kept
+  (`IN_HELP` of `src/frame-entry.mjs`). Without a session the sign-in comes first and keeps the address.
+- **Only in the example, with nothing behind in the BFF:** the order of the menu in an installation with one
+  application (`menuDesk`) and the access keys kept in memory (`keyDesk`), both in `deploy/example/profile-data.mjs`.
+
 ## Herramientas (the gallery)
 
 Decided on 17-11. One address, `/next/herramientas/` (`toolsPage` in `src/render-frame.mjs`, `tools.js`,
 `tools-model.js`): the team tools this person may use, and how to make one. It has no usual address: it
 is in `FRAME_OWN` of `src/frame-pages.mjs`. It writes nothing.
 
-- **Menu.** «Galería» is the first entry of the group «Herramientas», for the team and never for a guest, wherever
+- **Menu.** «Herramientas» (it was «Galería») is the first entry of its group, for the team and never for a guest, wherever
   the installation serves team tools (`capabilities.herramientas` of the session): `menuFor` adds it with
   `gallery: true` when `pages.js` has the page. It does not wait for the person to have a tool, because it is where
   a person finds out how to make one; it is not a section of the role matrix and no view moves it.
