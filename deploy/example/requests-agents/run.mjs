@@ -37,7 +37,8 @@ async function errand(stage, text) {
   if (!ids.length) stage.show("Peticiones", "No ha llegado ninguna petición: su agente lo ha resuelto, o lo ha parado, él solo.");
   return ids;
 }
-const replaces = row => row.previous_id && !row.replaces ? { replaces: row.previous_id } : {};
+// The server is about to ask which draft is approved, and to say which is the current answer: sent as soon as it gives them.
+const replaces = row => row.previous_id && !row.replaces ? { replaces: row.reference?.id ?? row.previous_id } : {};
 /** Marta approves each draft, with what she adds, and answers herself what two rounds between agents have not settled. */
 async function review(stage, id, adds) {
   for (;;) {
@@ -49,7 +50,7 @@ async function review(stage, id, adds) {
       await stage.person({ action: "answer", id, ...hers, ...replaces(row) });
       stage.show(`${marta} (actuada)`, `Dos borradores devueltos: ya no le llega a su agente, y contesta ella.${also}\n${hers.text}\nFuente: ${hers.source}`);
     } else if (row.state === "waiting") {
-      await stage.person({ action: "approve", id, ...replaces(row), ...(adds && { text: `${row.draft.text}\n\n${adds}`, source: row.draft.source }) });
+      await stage.person({ action: "approve", id, ...(row.draft.id && { draft_id: row.draft.id }), ...replaces(row), ...(adds && { text: `${row.draft.text}\n\n${adds}`, source: row.draft.source }) });
       stage.show(`${marta} (actuada)`, adds ? `Aprueba el borrador y añade:${also}\n${adds}` : `Aprueba el borrador tal como está.${also}`);
     } else return;
     await stage.until("el agente de Lucía lea la respuesta", () => stage.event("video", "done", { from, id }) || stage.event("video", "refused", { from, id }));

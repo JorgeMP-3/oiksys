@@ -18,8 +18,8 @@ async function journey({ address, agents, person }) {
   const act = async (area, action, rest = {}) => {
     const { status, data } = await send(address, agents[area], { action, ...rest });
     const items = data.items?.filter(one => !one.sample || one.id === CHANGE.id).map(row);
-    // The other examples of the server bring their sheets too: only those that come with this request count.
-    seen.push({ area, action, ...rest, id: undefined, status, code: data.error?.code, item: row(data.item), items, guides: items?.length ? data.guides.map(guide => guide.text) : [] });
+    // Each one has other examples, with their sheets: only those that come with this request count.
+    seen.push({ area, action, ...rest, id: undefined, status, code: data.error?.code, item: row(data.item), items, guides: items?.length ? data.guides.filter(guide => guide.client_id === CLIENT).map(guide => guide.text) : [] });
     return data.item?.id;
   };
   const brisa = { q: "Brisa Line" };
