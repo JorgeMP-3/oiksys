@@ -16,7 +16,7 @@ export async function tempDir(t, prefix) {
 // the run.
 let run;
 export async function globalSetup() {
-  run = await mkdtemp(join(tmpdir(), "oiksys-app-test-"));
+  run = await mkdtemp(join(tmpdir(), "oiksys-test-"));
   process.env.TMPDIR = run;
   // The browser of the interface tests: the pinned Playwright, unless another one is given.
   const browser = import.meta.resolve("playwright-core");
@@ -27,7 +27,7 @@ export async function globalTeardown() {
   const left = (await readdir(run)).filter(name => !name.startsWith(".org.chromium.Chromium.") && !name.startsWith("pulse-"));
   await rm(run, { recursive: true, force: true });
   if (left.length) {
-    console.error(`Restos en el TMPDIR de los tests: ${left.join(", ")}. Usa tempDir(t, prefijo) de test-support/tmp.mjs.`);
+    console.error(`Left in the TMPDIR of the tests: ${left.join(", ")}. Use tempDir(t, prefix) of test-support/tmp.mjs.`);
     process.exitCode = 1;
   }
 }

@@ -1,4 +1,4 @@
-// A module's page in the OikSys frame («A page of a module», docs/contracts/oiksys-frame-v1.md; oiksys-app#1287).
+// A module's page in the OikSys frame («A page of a module», docs/contracts/oiksys-frame-v1.md).
 // Every module whose `web/index.html` links the frame's mount.js is held here: the links and their order, the host,
 // nothing of the v1 look left in what it serves, no token of its own under the frame's prefix, and every token it
 // reads defined by the frame. The modules are found, not listed, so a module that moves to the frame is covered by
@@ -16,7 +16,7 @@ for (const name of await readdir(root)) {
 }
 const served = async ({ web }) => Promise.all((await readdir(web)).filter((f) => /\.(html|css|js)$/.test(f)).map(async (f) => [f, await readFile(new URL(f, web), "utf8")]));
 
-// The same file in every branch that moves a module (they do not stack): it names none, and holds whichever it finds.
+// This file names no module, and holds whichever it finds.
 test("some module is a page of the frame", () => assert.ok(modules.length > 0));
 
 test("a module's page links the frame in the contract's order and keeps only marca.js of the v1 shell", () => {

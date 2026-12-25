@@ -1,6 +1,6 @@
 // Plan del mes (/_frame/v1/plan.js): a cell of the board (one dealer in one month) shows its first three pieces and
 // keeps the rest behind «Ver N más» (oiksys-frame.v1). The built script runs on the fake page; what paper prints is
-// frame.css (test/frame-css.test.mjs).
+// frame.css (tests/frame-css.test.mjs).
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -14,7 +14,8 @@ import { shiftMonth } from "../public/planner-model.js";
 
 const P = ES.plan, GLOBALS = ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"];
 const PLANNER = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url), "utf8"));
-// What the preview answers with ?datos=muchos (test-support/frame-dev.mjs): every row of the fixture eight times.
+// What the example company answers with ?datos=muchos (deploy/example/server.mjs): every row of the fixture eight
+// times.
 const eight = (rows) => Array.from({ length: rows.length * 8 }, (_, i) => {
   const row = structuredClone(rows[i % rows.length]), n = Math.floor(i / rows.length);
   if (n) { row.work_item.id = row.work_item.id.slice(0, -4) + String(1000 + i); row.work_item.key = `${row.work_item.key}-${n}`; row.work_item.name = `${row.work_item.name} · ${n + 1}`; }
@@ -22,7 +23,7 @@ const eight = (rows) => Array.from({ length: rows.length * 8 }, (_, i) => {
 });
 const MANY = { ...PLANNER, current: eight(PLANNER.current), previous: eight(PLANNER.previous) };
 
-test("Plan del mes: tres piezas por celda y el resto tras «Ver N más»", async (t) => {
+test("Plan del mes: three pieces per cell and the rest behind «Ver N más»", async (t) => {
   const dist = await tempDir(t, "frame-plan-more-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of GLOBALS) delete globalThis[name]; });
@@ -52,20 +53,20 @@ test("Plan del mes: tres piezas por celda y el resto tras «Ver N más»", async
       for (const [i, cell] of page.cells().entries()) {
         const n = page.pieces(cell).length;
         const expected = open.has(i) || n <= 4 ? [n, []] : [3, [ES.frame.rest(n - 3)]];
-        assert.deepEqual([page.shown(cell).length, page.rest(cell).map((button) => button.textContent)], expected, `celda ${i}`);
+        assert.deepEqual([page.shown(cell).length, page.rest(cell).map((button) => button.textContent)], expected, `cell ${i}`);
       }
     };
     return page;
   }
 
-  await t.test("un mes como el de siempre no tiene ningún botón", async () => {
+  await t.test("a month of the usual size has no button at all", async () => {
     const page = await opened(PLANNER);
     assert.ok(page.cells().length > 0);
     page.check();
     assert.deepEqual(page.cells().flatMap(page.rest), []);
   });
 
-  await t.test("muchas piezas: tres por celda, el botón cuenta lo que queda y lo muestra sin pedir nada", async () => {
+  await t.test("many pieces: three per cell, the button counts what is left and shows it without asking for anything", async () => {
     const page = await opened(MANY);
     page.check();
     // Lumen, Pruebah, the month before: sixteen pieces, three in view.
@@ -81,7 +82,7 @@ test("Plan del mes: tres piezas por celda y el resto tras «Ver N más»", async
     page.check(new Set([0]));
   });
 
-  await t.test("los filtros: el botón cuenta lo que deja el filtro, y lo abierto sigue abierto hasta leer el mes otra vez", async () => {
+  await t.test("the filters: the button counts what the filter leaves, and what was opened stays open until the month is read again", async () => {
     const page = await opened(MANY);
     const before = page.cells().map((cell) => page.pieces(cell).length);
     page.rest(page.cells()[0])[0].fire("click");

@@ -22,12 +22,12 @@ async function waitForStableOutput(db) {
   }
 }
 test('sending off and events of versions with an ordered snapshot and actions', async t => {
-  const db = await testDb(t), consultas = [];
-  const observada = { ...db, tx: fn => db.tx(tx => fn({ ...tx, query: (sql, p) => { consultas.push(sql); return tx.query(sql,p); }, run: (sql,p) => { consultas.push(sql); return tx.run(sql,p); } })) };
-  const off = new ClientRegistry(observada, () => 1761900000000);
+  const db = await testDb(t), queries = [];
+  const observed = { ...db, tx: fn => db.tx(tx => fn({ ...tx, query: (sql, p) => { queries.push(sql); return tx.query(sql,p); }, run: (sql,p) => { queries.push(sql); return tx.run(sql,p); } })) };
+  const off = new ClientRegistry(observed, () => 1761900000000);
   const old = await off.create(actor, {name: 'Antes'}, yes);
   assert.equal((await db.query('SELECT * FROM eventos_salida')).length, 0);
-  assert.ok(consultas.every(sql => !sql.includes('eventos_salida')));
+  assert.ok(queries.every(sql => !sql.includes('eventos_salida')));
   const registry = new ClientRegistry(db, () => 1761900000001, true);
   const client = await registry.create(actor, {name: 'Secreto', plane_project_id: project}, yes);
   await registry.update(actor, client.id, {version: 1, name: 'Otro', state: 'archived', plane_project_id: null}, yes);
@@ -85,39 +85,39 @@ test('one event per page across transaction IDs 9 and 10, including the pruning 
 
 test('stable rows: an earlier transaction confirmed late is not lost', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requires independent PostgreSQL connections'}, async t => {
   const db = await testDb(t);
-  const inicio = await leerSalida(db, null, 10);
+  const start = await leerSalida(db, null, 10);
   let release, ready, failed;
-  const abierta = new Promise((resolve, reject) => { ready = resolve; failed = reject; });
-  const continuar = new Promise(resolve => { release = resolve; });
-  const cliente = id => ({id, version:1, state:'active', plane:null});
-  let pidLenta, seqLenta;
-  const lenta = db.tx(async tx => {
-    pidLenta = (await tx.query('SELECT pg_backend_pid() AS pid'))[0].pid;
-    await emitirCliente(tx, cliente('cl_00000000000000000000000001'), ['client_created'], actor, Date.now());
-    seqLenta = (await tx.query('SELECT seq FROM eventos_salida'))[0].seq;
+  const opened = new Promise((resolve, reject) => { ready = resolve; failed = reject; });
+  const proceed = new Promise(resolve => { release = resolve; });
+  const clientOf = id => ({id, version:1, state:'active', plane:null});
+  let slowPid, slowSeq;
+  const slow = db.tx(async tx => {
+    slowPid = (await tx.query('SELECT pg_backend_pid() AS pid'))[0].pid;
+    await emitirCliente(tx, clientOf('cl_00000000000000000000000001'), ['client_created'], actor, Date.now());
+    slowSeq = (await tx.query('SELECT seq FROM eventos_salida'))[0].seq;
     ready();
-    await continuar;
+    await proceed;
   });
-  lenta.catch(failed);
+  slow.catch(failed);
   try {
-    await abierta;
+    await opened;
     await db.tx(async tx => {
-      const pidRapida = (await tx.query('SELECT pg_backend_pid() AS pid'))[0].pid;
-      assert.notEqual(pidRapida, pidLenta);
-      await emitirCliente(tx, cliente('cl_00000000000000000000000002'), ['client_created'], actor, Date.now());
-      assert.ok((await tx.query('SELECT seq FROM eventos_salida'))[0].seq > seqLenta);
+      const fastPid = (await tx.query('SELECT pg_backend_pid() AS pid'))[0].pid;
+      assert.notEqual(fastPid, slowPid);
+      await emitirCliente(tx, clientOf('cl_00000000000000000000000002'), ['client_created'], actor, Date.now());
+      assert.ok((await tx.query('SELECT seq FROM eventos_salida'))[0].seq > slowSeq);
     });
-    const primera = await leerSalida(db, inicio.cursor, 10);
-    assert.deepEqual(primera.eventos, []);
-    assert.equal(primera.cursor, inicio.cursor);
-  } finally { release(); await lenta; }
+    const first = await leerSalida(db, start.cursor, 10);
+    assert.deepEqual(first.eventos, []);
+    assert.equal(first.cursor, start.cursor);
+  } finally { release(); await slow; }
   await waitForStableOutput(db);
-  const segunda = await leerSalida(db, inicio.cursor, 1);
-  assert.deepEqual(segunda.eventos.map(e => e.entidad.id), ['cl_00000000000000000000000001']);
-  assert.equal(segunda.hay_mas, true);
-  const tercera = await leerSalida(db, segunda.cursor, 1);
-  assert.deepEqual(tercera.eventos.map(e => e.entidad.id), ['cl_00000000000000000000000002']);
-  assert.deepEqual((await leerSalida(db, tercera.cursor, 10)).eventos, []);
+  const second = await leerSalida(db, start.cursor, 1);
+  assert.deepEqual(second.eventos.map(e => e.entidad.id), ['cl_00000000000000000000000001']);
+  assert.equal(second.hay_mas, true);
+  const third = await leerSalida(db, second.cursor, 1);
+  assert.deepEqual(third.eventos.map(e => e.entidad.id), ['cl_00000000000000000000000002']);
+  assert.deepEqual((await leerSalida(db, third.cursor, 10)).eventos, []);
 });
 
 test('a transaction in another database delays the stable output horizon', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requires real Postgres'}, async t => {

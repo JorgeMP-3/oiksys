@@ -1,4 +1,4 @@
-// The menu of a team member without a role (#946): besides today's entries, Anuncios, CRM and Tableros when their
+// The menu of a team member without a role: besides the entries everybody has, Anuncios, CRM and Tableros when their
 // own grants (GET /api/bff/v1/my-permissions, oiksys.bff-my-permissions.v1) let them read that app. With a role, or
 // for a guest, nothing changes and nothing more is asked. The rule is checked on menu-model.js; the built shell.js
 // runs against a fake page for the request it makes and the menu it draws.
@@ -17,7 +17,7 @@ const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8
 const MINE = "/api/bff/v1/my-permissions";
 const grant = (all, clients = []) => ({ all, clients }), none = grant(false);
 const answer = (apps) => ({ schema_version: "oiksys.bff-my-permissions.v1", apps });
-const app = (id, leer, per_client = true) => ({ id, per_client, actions: { leer, editar: none, borrar: none } });
+const app = (id, read, per_client = true) => ({ id, per_client, actions: { leer: read, editar: none, borrar: none } });
 const ALL_THREE = answer([app("plane", none), app("anuncios", grant(false, ["cl_a"])), app("crm", grant(true)), app("tableros", grant(true), false), app("mcp", none, false)]);
 const TODAY = ["home", "results", "studio", "paid", "webs"];
 const ids = (menu) => [...menu.top, ...menu.areas.flatMap((area) => area.items), ...menu.foot].map((item) => item.id).filter((id) => id !== "clients");
@@ -33,7 +33,7 @@ test("readableApps: only reading, for every client or for at least one; anything
     answer([null, { id: "anuncios" }, { id: "crm", actions: { leer: { all: "true", clients: "cl_a" } } }])]) assert.deepEqual([...readableApps(body)], [], JSON.stringify(body));
 });
 
-test("without a role: today's menu, plus each app the person may read; with a role or as a guest, as today", () => {
+test("without a role: the entries everybody has, plus each app the person may read; with a role or as a guest, those of the role", () => {
   const user = { role: null, is_guest: false };
   assert.deepEqual(ids(menuFor({ matrix, user })).sort(), [...TODAY].sort());
   assert.deepEqual(ids(menuFor({ matrix, user, readable: new Set() })).sort(), [...TODAY].sort());
@@ -105,7 +105,7 @@ test("the frame without a role asks for the person's grants once, with a short l
 
   for (const [what, fail] of [["a 503", (request) => request.answer(503, { error: { code: "unavailable" } })], ["a network failure", (request) => request.fail()],
     ["an answer that is late", () => limits.find((one) => one.ms <= 5_000).out()], ["an answer that is not the contract's", (request) => request.answer(200, { apps: ALL_THREE.apps })]]) {
-    await t.test(`${what}: today's menu, never a broken one`, async () => {
+    await t.test(`${what}: the menu without the grants, never a broken one`, async () => {
       const page = await started({ role: null });
       fail(page.mine()[0]);
       await settled();

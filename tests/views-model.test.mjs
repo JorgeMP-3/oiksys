@@ -1,4 +1,4 @@
-// Mi vista (D2 of #946): what the frame does with the person's view, decided without a page. The menu of every role
+// Mi vista: what the frame does with the person's view, decided without a page. The menu of every role
 // of the installation with no view, with the built-in one and with views that list everything, nothing or nonsense.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -13,11 +13,11 @@ const TOOLS = [{ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, { 
 const PATHS = { "tool:aaa": "/m/ejemplo/", "tool:bbb": "/m/resumen/" };
 const menuOf = (role) => menuFor({ matrix, user: { id: "1", role, is_guest: false }, tools: TOOLS, issues: true, labels: { ...T.frame.entries, ...T.frame.help }, pages: PAGES, plane: "https://plane.invalid/demo/" });
 const ROLES = [...matrix.roles.map((role) => role.id).filter((id) => id !== "client"), null];
-const active = (menu, inicio = [], source = "chosen") => ({ schema: "oiksys-views.v1", source, more: [], view: { id: "v", name: "V", menu, inicio, revision: 1 } });
+const active = (menu, blocks = [], source = "chosen") => ({ schema: "oiksys-views.v1", source, more: [], view: { id: "v", name: "V", menu, inicio: blocks, revision: 1 } });
 const ids = (menu) => [...menu.top, ...menu.areas.flatMap((area) => area.items), ...menu.tools].map((item) => item.id);
 const EVERY = [...matrix.sections.map((section) => section.id), "clients", "tool:aaa", "tool:bbb"];
 
-test("sin vista, con la de siempre, con el flag apagado o si la lectura falla: el menú de hoy, byte a byte, para cada rol", () => {
+test("with no view, with the default one, with the flag off or if the read fails: the usual menu, byte by byte, for each role", () => {
   for (const role of ROLES) {
     const today = menuOf(role);
     // Each null is a case of shell.js: 404 or a failed read (no answer), and answers that are not the contract's.
@@ -29,7 +29,7 @@ test("sin vista, con la de siempre, con el flag apagado o si la lectura falla: e
   }
 });
 
-test("una vista nunca hace aparecer lo que menuFor no dio, y lo que omite sigue en su área", () => {
+test("a view never makes appear what menuFor did not give, and what it leaves out stays in its area", () => {
   for (const role of ROLES) {
     const today = menuOf(role);
     for (const menu of [EVERY, [...EVERY].reverse(), ["home"], [], ["administration", "plane", "team", "nope", "tool:zzz", 7, null], ["crm", "home", "crm"]]) {
@@ -43,7 +43,7 @@ test("una vista nunca hace aparecer lo que menuFor no dio, y lo que omite sigue 
   }
 });
 
-test("las entradas de la vista van arriba en su orden, Inicio primero; lo demás, en su área en el orden de hoy", () => {
+test("the entries of the view go at the top in its order, Inicio first; the rest, in its area in the usual order", () => {
   const today = menuOf("admin");
   const shown = menuWithView(today, active(["crm", "tool:bbb", "studio", "home"]), PATHS);
   assert.deepEqual(shown.top.map((item) => item.id), ["home", "tray", "crm", "m:resumen", "studio", "plan", "clients"], "Bandeja stays right after Inicio; plan, not listed, stays in the top group after the view's entries");
@@ -59,7 +59,7 @@ test("las entradas de la vista van arriba en su orden, Inicio primero; lo demás
   assert.deepEqual(menuWithView(today, active(["home", "tool:aaa"]), {}).tools.map((item) => item.id), ["m:ejemplo", "m:resumen"]);
 });
 
-test("ninguna vista mueve ni quita «Clientes», la entrada propia del marco: va tras las de la vista y tras plan", () => {
+test("no view moves or removes «Clientes», the frame's own entry: it goes after those of the view and after plan", () => {
   for (const role of ROLES) {
     const today = menuOf(role);
     if (!today.top.some((item) => item.id === "clients")) continue;
@@ -72,7 +72,7 @@ test("ninguna vista mueve ni quita «Clientes», la entrada propia del marco: va
   assert.ok(menuOf("admin").top.some((item) => item.id === "clients"), "the case is exercised");
 });
 
-test("las herramientas se nombran por su ID estable: solo entonces se pide el catálogo", () => {
+test("the tools are named by their stable ID: only then is the catalogue asked for", () => {
   assert.equal(toolsNeeded(active(["home", "crm"])), false);
   assert.equal(toolsNeeded(active(["home", "tool:aaa"])), true);
   assert.equal(toolsNeeded(active(["home", "tool:aaa"], [], "builtin")), false);
@@ -81,8 +81,8 @@ test("las herramientas se nombran por su ID estable: solo entonces se pide el ca
   assert.equal(arranged(active(["home"], [], "installation")).source, "installation");
 });
 
-test("Inicio: los bloques de la vista en su orden, ancho y estrecho juntos, lo desconocido fuera", () => {
-  const rows = (inicio, source) => inicioRows(active(["home"], inicio, source));
+test("Inicio: the blocks of the view in its order, wide and narrow together, what is unknown out", () => {
+  const rows = (blocks, source) => inicioRows(active(["home"], blocks, source));
   assert.equal(rows(["work.today"], "builtin"), null, "the built-in view is today's panel, untouched");
   assert.equal(inicioRows(null), null);
   const table = [
@@ -95,11 +95,11 @@ test("Inicio: los bloques de la vista en su orden, ancho y estrecho juntos, lo d
     [["nope", "ads.clients", "nope", "ads.clients"], [["ads.clients"]]],
     [[], []],
   ];
-  for (const [inicio, expected] of table) assert.deepEqual(rows(inicio), expected, inicio.join(","));
+  for (const [blocks, expected] of table) assert.deepEqual(rows(blocks), expected, blocks.join(","));
   assert.deepEqual(Object.keys(BLOCKS), ["work.notices", "quick.access", "work.today", "plane.notifications", "org.work", "ads.clients", "reception.inbox"]);
 });
 
-test("el editor: Inicio fijo y primero, marcar, subir y bajar, y lo que se envía", () => {
+test("the editor: Inicio fixed and first, tick, move up and down, and what is sent", () => {
   const catalogue = { entries: [{ id: "home", title: "Inicio" }, { id: "plan", title: "Plan" }, { id: "crm", title: "CRM" }, { id: "ads", title: "Anuncios" }], blocks: [{ id: "work.today", title: "Hoy" }, { id: "ads.clients", title: "Clientes" }] };
   const fresh = draftOf(null, catalogue);
   assert.deepEqual(fresh, { id: null, revision: null, name: "", description: "", shared: false, menu: ["home"], inicio: ["work.today", "ads.clients"] });
@@ -128,7 +128,7 @@ test("el editor: Inicio fijo y primero, marcar, subir y bajar, y lo que se enví
   assert.deepEqual(bodyOf(stored), { name: "Mía", description: "d", shared: true, menu: ["home", "crm"], inicio: ["ads.clients"], revision: 4 });
 });
 
-test("lo que significa cada respuesta de una escritura: solo el 401 cierra la sesión", () => {
+test("what each answer to a write means: only the 401 closes the session", () => {
   const table = [[200, null, "ok"], [201, null, "ok"], [401, "invalid_token", "ended"], [409, "revision_conflict", "conflict"], [409, "name_exists", "name"],
     [409, "view_limit", "limit"], [409, "view_is_default", "default"], [409, "other", "down"], [400, "invalid_view", "invalid"], [403, "forbidden", "forbidden"],
     [404, "not_found", "gone"], [500, null, "down"], [503, null, "down"], [0, undefined, "down"]];
