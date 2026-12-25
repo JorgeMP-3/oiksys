@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, adoptionOf, asks, groupOf, locked, mayDo, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
+import { addressOf, admits, adoptionOf, asks, groupOf, locked, mayDo, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
 import { ACTIONS, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
 
 const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`, client = (letter) => "cl_" + letter.repeat(26), ME = id(1), ANA = id(2), NEW = id(3);
@@ -110,4 +110,30 @@ test("an invitation describes the current scope of every named action, including
   assert.deepEqual(scopes(), [["leer", [NORTH]], ["notes", []]]);
   permits.templates.assistant.visits = { leer: "*", notes: [SOUTH] };
   assert.deepEqual(scopes(), [["leer", "*"], ["notes", [SOUTH]]]);
+});
+
+test("a permission of an application that does not admit the role gives nothing, and the page says so", () => {
+  const permits = permitsOf({ schema_version: "oiksys.permisos.v1", version: 1,
+    apps: [{ id: "deadlines", label: "Plazos", por_cliente: true, roles: ["advisor"] }, { id: "crm", label: "CRM", por_cliente: true }],
+    app_actions: { deadlines: ["leer", "done"], crm: ["leer"] }, action_labels: { deadlines: { leer: "Ver plazos", done: "Marcar hechos" } },
+    templates: { advisor: { deadlines: { leer: "*" } }, trainee: { deadlines: { leer: "*" }, crm: { leer: "*" } } },
+    exceptions: { [ANA]: { deadlines: { done: [NORTH] } } },
+  });
+  const [deadlines, crm] = permits.apps, role = (id) => ({ kind: "role", id }), person = (id) => ({ ...ana, role: id });
+  // What is said before inviting somebody is what the server will do.
+  assert.deepEqual(seen(reasons(permits, role("trainee"))), ["CRM"]);
+  assert.deepEqual(roleScopes(permits, "trainee"), []);
+  assert.deepEqual(seen(reasons(permits, role("advisor"))), ["Plazos"]);
+  assert.deepEqual(roleScopes(permits, "advisor").map(({ action, value }) => [action, value]), [["leer", "*"], ["done", []]]);
+  // What was already saved is still there to be taken away.
+  assert.deepEqual(reasons(permits, role("trainee")).idle.map((line) => [line.thing.id, line.action]), [["deadlines", "leer"]]);
+  for (const id of ["trainee", null]) {
+    const why = reasons(permits, person(id));
+    assert.deepEqual([seen(why), why.taken, why.idle.map((line) => line.action)], [id ? ["CRM"] : [], [], ["done"]]);
+  }
+  assert.deepEqual(permitChange(permits, person("trainee"), deadlines, "done", null), { kind: "persona", user_id: ANA, app: "deadlines", action: "done", clients: null });
+  const works = reasons(permits, person("advisor"));
+  assert.deepEqual([works.role, works.given, works.idle].map((lines) => lines.map((line) => line.action)), [["leer"], ["done"], []]);
+  // An agent has no role, and an application of the product admits them all.
+  assert.deepEqual([admits(deadlines, { kind: "agent", id: "ag" }), admits(crm, person(null)), admits(deadlines, person(null))], [true, true, false]);
 });

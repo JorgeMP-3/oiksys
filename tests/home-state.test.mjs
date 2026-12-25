@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { applicationRows, flat, todoRows } from "../public/_frame/v1/home-model.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
@@ -37,6 +37,25 @@ test("each no is said beside its row, which stays; it is sent once", async () =>
     await home.act("done", "todos:d1");
     assert.deepEqual([home.state().problems.get("todos:d1").kind, rows(), sent.length], [kind, ["d1", "d2"], 1]);
   }
+});
+
+test("an application is believed only when it says that it did what it was asked", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, key = "app:visits:v1";
+  const visits = async () => applicationRows({ schema_version: "oiksys-work.v1", items: [{ id: "v1", title: "Luna", revision: 0, completion: { label: "Ha llegado", past: "Luna ha llegado" } }] }, app);
+  const start = (...answers) => setup({ sources: { todos: async () => [], "app:visits": visits }, answers });
+  for (const [status, body, kind] of [[200, { revision: 0, done: false }, "down"], [200, {}, "unknown"], [200, null, "unknown"], [202, { queued: true }, "unknown"], [200, { done: true }, "unknown"], [200, { done: true, revision: "1" }, "unknown"]]) {
+    const { home, rows } = await start({ status, body });
+    await home.act("done", key);
+    assert.deepEqual([home.state().problems.get(key)?.kind, home.state().done, rows()], [kind, null, ["v1"]], JSON.stringify(body));
+  }
+  const { home, sent, rows } = await start({ status: 200, body: { revision: 1, done: true } }, { status: 200, body: { revision: 1, done: true } }, { status: 200, body: { revision: 2, done: false } });
+  await home.act("done", key);
+  assert.deepEqual([home.state().done.past, rows()], ["Luna ha llegado", []]);
+  await home.undo();
+  assert.deepEqual([home.state().done.problem.kind, rows()], ["down", []], "taking it back is looked at too");
+  await home.undo();
+  assert.deepEqual([home.state().done, rows()], [null, ["v1"]]);
+  assert.deepEqual(sent.at(-1), [app.home, { id: "v1", revision: 1, done: false }]);
 });
 
 test("if somebody was first, the row is as it is now and says who", async () => {

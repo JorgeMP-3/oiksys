@@ -42,3 +42,12 @@ export const away = (page, ms) => page.evaluate((long) => {
   set(true); Date.now = () => now() + long; set(false); Date.now = now;
   return { stage: getComputedStyle(document.querySelector(".ok-stage")).visibility, band: getComputedStyle(document.querySelector(".ok-band-title")).visibility, untitled: document.title === "OikSys" };
 }, ms);
+
+/**
+ * The keyboard of an iPhone, as far as a page can know of it: it covers the page and does not make it shorter. No engine
+ * on Linux has one. `height` is what is left in sight and `top`, how far a finger has taken it down; without them, it closes.
+ */
+export const keyboard = (page, height = null, top = 0) => page.evaluate(([height, offsetTop]) => {
+  for (const [name, value] of Object.entries({ height, offsetTop })) height == null ? delete visualViewport[name] : Object.defineProperty(visualViewport, name, { configurable: true, get: () => value });
+  visualViewport.dispatchEvent(new Event("resize"));
+}, [height, top]);

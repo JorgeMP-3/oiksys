@@ -96,7 +96,7 @@ export function pieceRows(value, { link, approves = false }) {
     const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && can.has("approve");
     const id = text(item.approval?.execution_id) || nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, blocked === "author" ? t.byYou : text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
-      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id ? blocked || null : null, href: link(item.work_item.href), out: true,
+      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id || blocked === "author" ? blocked || null : null, href: link(item.work_item.href), out: true,
       actions: [...(decides ? ["review", "approve"] : []), ...(decides && can.has("changes") ? ["changes"] : []), ...(item.approval?.execution_id ? ["later"] : []), "openPlane"] });
   });
 }
@@ -204,19 +204,30 @@ export function todoRows(value) {
   });
 }
 
-/** Only the installed home endpoint can receive its own optional, reversible completion. */
+// How much of one application Inicio takes, whatever it sends: the page has to answer, and a row is one line.
+export const MOST = 200;
+const LONG = { title: 200, context: 120, client: 200, text: 2000, label: 60, past: 200 };
+const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
+const soonest = (a, b) => { const [x, y] = [a, b].map((item) => (DAY.test(item.due) ? item.due : "9")); return x < y ? -1 : x > y ? 1 : 0; };
+
+/**
+ * Only the installed home endpoint can receive its own optional, reversible completion. With more rows than MOST, the ones
+ * for soonest stay and one more row says how many are only in the application.
+ */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  return value.items.filter(item => text(item?.id) && text(item.title)).map(item => {
-    const action = item.completion, label = text(action?.label), past = text(action?.past);
+  const all = value.items.filter(item => text(item?.id) && text(item.title)), left = Math.max(0, all.length - MOST);
+  const more = row(source, "", "decision", { title: t.moreOf(left, app.label), label: app.label, icon: app.icon, href: app.href, actions: ["open"] });
+  return (left ? [...all].sort(soonest).slice(0, MOST) : all).map(item => {
+    const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past), client = clientOf(item.client);
     const completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
       ? { endpoint: app.home, label, past } : null;
-    return row(source, item.id, "decision", { title: text(item.title), label: app.label, icon: app.icon, body: text(item.text),
-      client: clientOf(item.client), context: text(item.context), due: day(item.due),
+    return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, body: cut(item.text, LONG.text),
+      client: client && { ...client, name: cut(client.name, LONG.client) }, context: cut(item.context, LONG.context), due: day(item.due),
       ...(completion && { completion, revision: item.revision }),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
-  });
+  }).concat(left ? more : []);
 }
 
 /** What this person put off (GET /api/work/v1/later): the key of each row and the day it comes back. */

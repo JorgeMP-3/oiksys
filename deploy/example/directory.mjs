@@ -4,6 +4,7 @@ import { MATRIX } from "../../src/installation-roles.mjs";
 import { CLIENT_MODULES } from "../../src/modules.mjs";
 import { OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
 import { PEOPLE } from "../work-demo.mjs";
+import { daysAgo } from "../calendar.mjs";
 import { busyClients } from "./busy-day.mjs";
 
 export const ids = { olga: OWNER, ana: ANA, bea: BEA };
@@ -31,8 +32,9 @@ export async function directory(server) {
     if (role !== "sin") await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, role, OWNER]);
   }
   await db.run("UPDATE role_assignments SET role='accounts' WHERE user_id=$1", [BEA]);
-  const registry = new ClientRegistry(db), clients = [];
+  const registry = new ClientRegistry(db), clients = [], days = [39, 39, 38, 26, 11];
   for (const [i, name] of [...PROJECTS.map(project => project.name), "Talleres de Prueba", "Prueba Hermanos"].entries()) {
+    registry.now = daysAgo(days[i]);
     // The sample tool shows its clients in registry order.
     clients.push(await registry.create(OWNER, { name, plane_project_id: PROJECTS[i]?.id ?? null }, async () => true,
       () => newClientId(Buffer.alloc(16, i + 1))));
