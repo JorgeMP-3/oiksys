@@ -111,6 +111,40 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(await panel.isVisible(), false, "a finger outside closes them");
   });
 
+  open("in the application installed on a phone, the title does not go under the clock when the page moves", "/next/", ".ok-row", async ({ page }) => {
+    if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
+    const own = await page.context().newCDPSession(page), CLOCK = 62;
+    await own.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: CLOCK, bottom: 34 } });
+    const top = () => page.evaluate((middle) => { const { top } = document.querySelector(".ok-band-title").getBoundingClientRect(); return { top, over: document.elementFromPoint(200, middle)?.closest(".ok-crown, .ok-band")?.classList[0] ?? null }; }, CLOCK / 2);
+    assert.equal((await top()).over, "ok-crown");
+    await page.evaluate(() => scrollTo(0, 400));
+    const moved = await top();
+    assert.ok(moved.top >= CLOCK, `the title is at ${moved.top}`);
+    assert.equal(moved.over, "ok-band", "no row is seen behind the clock");
+  });
+
+  open("the key of the keyboard does not change the company for everybody", "/next/empresa/", ".ok-company", async ({ page, writes }) => {
+    const name = page.locator(".ok-company input[type=text]").first(), save = page.locator("[data-ok-action]");
+    await name.click();
+    await keyboard(page, SEEN, DRAGGED);
+    await name.fill("Otra empresa inventada");
+    await seen(page, { save }, DRAGGED);
+    await name.press("Enter");
+    assert.deepEqual([writes, await name.evaluate((node) => node === document.activeElement)], [[], false]);
+  });
+
+  open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/", ".ok-row", async ({ page, origin }) => {
+    for (const path of ["/next/?nuevo=1", "/next/clientes/", "/next/estudio/", "/next/resultados/", "/next/empresa/", "/next/webs/", "/equipo/"]) {
+      await page.goto(origin + path);
+      await page.locator(".ok-stage :is(input, select, textarea)").first().waitFor({ state: "attached" });
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-work :is(input:not([type=checkbox], [type=radio]), select, textarea)")].filter((one) => parseFloat(getComputedStyle(one).fontSize) < 15).map((one) => one.outerHTML.slice(0, 90))), [], path);
+    }
+    for (const mode of ["light", "dark"]) {
+      await page.evaluate((to) => { globalThis.oiksysTheme.set({ mode: to }); document.body.hidden = true; }, mode);
+      assert.deepEqual(await page.evaluate(() => { const root = getComputedStyle(document.documentElement); return [root.colorScheme.replace(/ ?only ?/, ""), root.backgroundColor === getComputedStyle(document.body).backgroundColor]; }), [mode, true]);
+    }
+  });
+
   open("on its side, with a hand of height, there is still the field and its button", "/next/?nuevo=1", ".ok-new", async ({ page }) => {
     const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer"), low = 150;
     await title.focus();

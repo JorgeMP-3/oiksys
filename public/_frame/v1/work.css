@@ -10,7 +10,9 @@
   --ok-band: 3.5rem; --ok-views-h: 2.8125rem; --ok-bar-h: 0px; --ok-gutter: 1.5rem;
   /* With letters so large that less than 20rem fit across, the band goes up with the page and only the tabs stay:
      --ok-head is what is left of the band at the top. A phone on its side does the same (below). */
-  --ok-away: min(0px, (100vw - 20rem) * 100); --ok-head: max(0px, var(--ok-band) + var(--ok-away));
+  --ok-away: min(0px, (100vw - 20rem) * 100); --ok-head: calc(max(0px, var(--ok-band) + var(--ok-away)) + env(safe-area-inset-top));
+  /* Under the clock and the camera, in the application installed on a phone; in Safari that height is 0. */
+  --ok-band-top: calc(var(--ok-away) + env(safe-area-inset-top));
   --ok-strong: 650; --ok-title-size: var(--ok-t-title); --ok-title-font: var(--ok-font); --ok-title-weight: 650; --ok-title-stretch: 100%; --ok-title-tracking: -0.012em;
   --ok-figure-font: var(--ok-font);
   background: var(--ok-bg); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; word-spacing: 0.04em;
@@ -37,13 +39,14 @@
 .ok-stage { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .ok-app-root { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
-.ok-crown { display: flex; align-items: center; justify-content: space-between; min-height: calc(3.25rem + env(safe-area-inset-top)); padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.25rem 1rem; background: var(--ok-bg); }
+.ok-crown { position: relative; z-index: 13; display: flex; align-items: center; justify-content: space-between; min-height: calc(3.25rem + env(safe-area-inset-top)); padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.25rem 1rem; background: var(--ok-bg); }
 .ok-work .ok-brand { min-width: 0; padding: 0; }
 .ok-work .ok-brandset { font-size: 0.9375rem; gap: 0 0.5625rem; }
 .ok-work .is-beside > .ok-brand-mark { width: 1.875rem; height: 1.875rem; }
 .ok-work .ok-brand-company { font-size: var(--ok-t-caption); line-height: 1.2; color: var(--ok-fg-3); }
 
-.ok-band { position: sticky; z-index: 12; top: var(--ok-away); container: ok-band / inline-size; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0.5rem; min-height: var(--ok-band); padding: 0 var(--ok-gutter); background: var(--ok-surface); }
+.ok-band { position: sticky; z-index: 12; top: calc(var(--ok-band-top) + var(--ok-seen-top, 0px)); container: ok-band / inline-size; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0.5rem; min-height: var(--ok-band); padding: 0 var(--ok-gutter); background: var(--ok-surface); }
+.ok-band::before { content: ""; position: absolute; inset: auto 0 100%; height: env(safe-area-inset-top); background: inherit; }
 .ok-band-title { flex: 1 1 0; max-width: max-content; min-width: 0; overflow: hidden; color: var(--ok-fg); font: var(--ok-title-weight) var(--ok-title-size) / 1.2 var(--ok-title-font); font-stretch: var(--ok-title-stretch); letter-spacing: var(--ok-title-tracking); text-overflow: ellipsis; white-space: nowrap; }
 .ok-band-count { color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1 var(--ok-figure-font); font-variant-numeric: tabular-nums; }
 .ok-band-end { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
@@ -128,6 +131,7 @@
   .ok-work[data-ok-open] :is(.ok-band-count, .ok-band-end, .ok-views, .ok-bar, .ok-crown) { display: none; }
   .ok-work[data-ok-open] .ok-band-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .ok-work[data-ok-open] .ok-band-back { display: inline-flex; }
+  .ok-work[data-ok-open] { --ok-band-top: 0px; }
   .ok-work[data-ok-open] .ok-band { padding-top: env(safe-area-inset-top); min-height: calc(var(--ok-band) + env(safe-area-inset-top)); }
 }
 
@@ -434,7 +438,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* The open client is what is being looked at: beside it, the list is only the names. */
 @media (max-width: 44.99rem) {
   /* Whose page it is stays in sight, and what can be pressed has room for a finger. */
-  .ok-client-top { position: sticky; z-index: 5; top: calc(var(--ok-head) + env(safe-area-inset-top)); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
+  .ok-client-top { position: sticky; z-index: 5; top: var(--ok-head); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
   .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
   .ok-problem button { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
   .ok-block-of li a { display: flex; align-items: center; min-height: 2.75rem; }
@@ -595,8 +599,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   /* Written beside what it is about: its buttons go over the field, because Safari brings the field, and only it, over the keyboard. */
   .ok-writes-in > .ok-fill-end { order: -1; justify-content: space-between; }
   /* What says or saves something goes with the part that is seen, and the results of a search end over the keyboard. */
-  [data-ok-keyboard] .ok-work .ok-band { top: calc(var(--ok-away) + var(--ok-seen-top)); }
-  [data-ok-keyboard] .ok-work .ok-done-place { inset: calc(var(--ok-seen-top) + var(--ok-band)) 0 auto; }
+  [data-ok-keyboard] .ok-work .ok-done-place { inset: calc(var(--ok-seen-top) + var(--ok-head)) 0 auto; }
   [data-ok-keyboard] .ok-work .ok-search-panel { max-height: calc(var(--ok-seen) - var(--ok-band)); padding-bottom: 3rem; }
   /* What is under the page being written is not to be reached either. */
   .ok-work:has(.ok-panel.ok-writes) :is(.ok-crown, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-list-area) { visibility: hidden; }
