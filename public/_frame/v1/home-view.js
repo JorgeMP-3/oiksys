@@ -209,7 +209,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     </article>`;
   }
 
-  const doneName = ({ action, to, undo }) => undo?.row?.completion?.past ?? (action === "given" || action === "givenNew" ? a.did.given(to) : action === "later" ? a.did.until(namedDay(to)) : action === "classify" && to ? a.did.classifiedIn(to) : a.did[action]);
+  const doneName = ({ action, to, past }) => past ?? (action === "given" || action === "givenNew" ? a.did.given(to) : action === "later" ? a.did.until(namedDay(to)) : action === "classify" && to ? a.did.classifiedIn(to) : a.did[action]);
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {

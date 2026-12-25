@@ -99,8 +99,9 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
   An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
-  This offers a reversible action in the list and the detail, with the supplied button and success
-  labels. It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
+  This offers a reversible action in the list and the detail. `label` names the button and `past`
+  is the full, short confirmation shown next to Undo, without repeating the row title.
+  It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
   No URL is read from the item. On success the application returns `{revision, done}` with the
   new version and omits the row on the next read. Undo posts `done: false` with that new version,
   then refreshes the source. The application checks both read and write scopes, version and

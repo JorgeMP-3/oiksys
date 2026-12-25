@@ -147,7 +147,8 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     const focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
     const back = undoable(action, row, result.body) ? { action, row: now_, until: state.later.get(key) ?? null } : null;
     if (action === "changes") draft(key, "");
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, title: input.title ?? row.title, to: input.name ?? input.until ?? "", needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
+    const message = row.completion ? { past: row.completion.past } : { title: input.title ?? row.title };
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, ...message, to: input.name ?? input.until ?? "", needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
     if (action === "later") set({ later: with_(state.later, key, input.until) });
     else if (action === "back") set({ later: with_(state.later, key, null) });
     else if (action === "assign" && !given) put(key, { people: input.people ?? row.people, revision: result.body?.revision ?? row.revision });
