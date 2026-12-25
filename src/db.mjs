@@ -5,7 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import postgres from "postgres";
 
-export const REQUIRED_SCHEMA = 35;
+export const REQUIRED_SCHEMA = 36;
 const MIGRATIONS = new URL("./migraciones/", import.meta.url);
 
 // Both implementations give the same: query → rows, run → affected rows, tx → the same interface.
@@ -66,6 +66,24 @@ export async function readMigrations(directory = MIGRATIONS) {
 // Safe to show at bootstrap. Database driver errors may include queries and private values.
 export class MigrationHistoryError extends Error {}
 
+// COPY can fail and pg_restore can continue. Never recreate a missing checkpoint.
+async function outboxCheckpoint(db) {
+  const [checkpoint] = await db.query(`SELECT txid::text, seq, pg_snapshot_xmax(pg_current_snapshot())::text AS upper_txid FROM eventos_salida_poda
+    WHERE cluster_id = (pg_control_system()).system_identifier`);
+  return checkpoint;
+}
+
+function invalidOutbox() {
+  return new MigrationHistoryError("El registro de eventos no corresponde a este clúster de PostgreSQL. " +
+    "Restaura la copia física completa del instalador. No uses pg_dump.");
+}
+
+export async function requireOutboxCheckpoint(db) {
+  const checkpoint = await outboxCheckpoint(db);
+  if (!checkpoint) throw invalidOutbox();
+  return checkpoint;
+}
+
 export async function migrate(db, directory = MIGRATIONS) {
   const migrations = await readMigrations(directory);
   const applied = [];
@@ -100,6 +118,13 @@ export async function migrate(db, directory = MIGRATIONS) {
       await tx.query("INSERT INTO schema_migrations (version, name, fingerprint) VALUES ($1, $2, $3)", [version, name, fingerprint]);
       applied.push(version);
     }
+    if (applied.includes(34)) {
+      // Older dumps have no marker. No previously committed ID in this snapshot
+      // can reach xmax, even when a long transaction holds xmin far behind.
+      const future = await tx.query(`SELECT 1 FROM eventos_salida WHERE txid >= pg_snapshot_xmax(pg_current_snapshot())
+        UNION ALL SELECT 1 FROM eventos_salida_poda WHERE txid >= pg_snapshot_xmax(pg_current_snapshot()) LIMIT 1`);
+      if (future.length) throw invalidOutbox();
+    } else if (current >= 34) await requireOutboxCheckpoint(tx);
   });
   return applied;
 }
@@ -117,8 +142,10 @@ export function splitStatements(text) {
   return out;
 }
 
-// Readiness: the database answers and its schema is at least the one this code needs.
-export async function ready(db) { return await schemaVersion(db) >= REQUIRED_SCHEMA; }
+// A restored database can already have the required schema without having run migrate here.
+export async function ready(db) {
+  return await schemaVersion(db) >= REQUIRED_SCHEMA && Boolean(await outboxCheckpoint(db));
+}
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { loadDatabaseConfig } = await import("./config.mjs");

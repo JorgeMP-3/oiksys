@@ -4,61 +4,49 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "../test-support/build.mjs";
 import { architectureModel, assertPublicArchitecture } from "../src/architecture.mjs";
-import { architectureText } from "../src/render-architecture.mjs";
+import { architectureText, diagramWide } from "../src/render-architecture.mjs";
+import { withNames } from "../src/product-name.mjs";
 import { assertCspSafeHtml } from "../src/csp.mjs";
-import { diagramWide, diagramTall } from "../src/render.mjs";
+import { esc } from "../src/render.mjs";
+import { installationText } from "../src/installation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-import { marcar } from "../src/marca.mjs";
-import { installationText } from "../src/installation.mjs";
-
-// The content carries the visible name with markers; the default build puts «Nexo» (oiksys#10). The addresses of the
-// installation too (oiksys#612): they are read as the build reads them.
-const readJson = async name => JSON.parse(installationText(marcar(await readFile(new URL(`../content/${name}`,import.meta.url),"utf8"),"Nexo")));
-const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = JSON.parse(await readFile(new URL("../deploy/example/site.json",import.meta.url),"utf8"));
+// The content is read as the build reads it: with the name of the product and the addresses of the installation.
+const readJson = async name => JSON.parse(installationText(withNames(await readFile(new URL(`../content/${name}`, import.meta.url), "utf8"))));
+const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = JSON.parse(await readFile(new URL("../deploy/example/site.json", import.meta.url), "utf8"));
 const catalog = [...apps, await readJson("incidencias.json"), await readJson("webs.json")];
 
-test("Architecture: each app has a compact card and a node in both versions; menu, search and base keep the links", async t => {
-  const out = await tempDir(t, "architecture-");  await build(out,{basePath:"/nexo/"});
-  const html = await readFile(join(out,"conexiones/index.html"),"utf8");
-  for (const app of architectureModel(map,catalog,site).apps) {
-    assert.equal(html.split(`data-architecture-node="${app.id}"`).length-1,2,app.id);
-    assert.equal(html.split(`id="app-${app.id}"`).length-1,1,app.id);
-    // Compact card: what only this page tells and the link to its complete card in Aplicaciones.
+test("Architecture: each application has a node in the drawing and in the words, and a card with the link to its sheet", async t => {
+  const out = await tempDir(t, "architecture-"); await build(out);
+  const html = await readFile(join(out, "next/conexiones/index.html"), "utf8"), model = architectureModel(map, catalog, site);
+  for (const app of model.apps) {
+    assert.equal(html.split(`id="app-${app.id}"`).length - 1, 1, app.id);
+    // The card says what only this page tells: where it is, its data and how it connects.
     const card = html.slice(html.indexOf(`id="app-${app.id}"`), html.indexOf("</article>", html.indexOf(`id="app-${app.id}"`)));
-    assert.match(card, /^id="app-[a-z-]+" aria-labelledby/, app.id);
-    assert.ok(card.includes(`href="/nexo/aplicaciones/#app-${app.id}"`), `${app.id}: lleva a su ficha`);
-    assert.ok(!card.includes(app.what.replaceAll("&","&amp;")), `${app.id}: la descripción larga vive en Aplicaciones`);
-    for (const source of app.data_sources) assert.ok(html.includes(source),`${app.id}: ${source}`);
-    for (const method of app.connections) assert.ok(html.includes(method),`${app.id}: ${method}`);
+    assert.ok(card.includes(`href="/next/aplicaciones/#app-${app.id}"`), `${app.id}: leads to its sheet`);
+    assert.ok(!card.includes(esc(app.what)), `${app.id}: the long description is on its sheet`);
+    for (const source of app.data_sources) assert.ok(card.includes(esc(source)), `${app.id}: ${source}`);
+    for (const method of app.connections) assert.ok(card.includes(esc(method)), `${app.id}: ${method}`);
   }
-  assert.match(html, /href="\/nexo\/conexiones\/" aria-current="page"/);
-  // The table of owners: on the phone each row is a card, and each piece of data carries the name of its column.
-  const table = html.slice(html.indexOf('<div class="nx-ownership">'), html.indexOf("</table>", html.indexOf('<div class="nx-ownership">')));
+  const words = html.slice(html.indexOf('<div class="ok-dg-tall">'), html.indexOf("<figcaption"));
+  for (const node of model.nodes) {
+    assert.ok(html.includes(`data-architecture-node="${node.id}"`), node.id);
+    assert.ok(words.includes(`<a href="#${node.target}" aria-label="Ver ${esc(node.name)}">`), `${node.id} in words`);
+    assert.ok(html.includes(`id="${node.target}"`), `${node.id}: its link leads somewhere`);
+  }
+  assert.doesNotMatch(words, /<(?:svg|path|line|polyline)\b/);
+  // The table of owners: on a phone each row is a card, and each fact carries the name of its column.
+  const table = html.slice(html.indexOf("<table", html.indexOf('id="que-vive-donde"')), html.indexOf("</table>", html.indexOf('id="que-vive-donde"')));
   const columns = [...table.matchAll(/<th scope="col" role="columnheader">([^<]+)<\/th>/g)].map(m => m[1]);
   assert.ok(columns.length >= 3);
-  for (const row of table.split('<tr role="row">').slice(2)) assert.deepEqual([...row.matchAll(/<td role="cell" data-label="([^"]+)">/g)].map(m => m[1]), columns.slice(1));
-  const index = JSON.parse(await readFile(join(out,"search-index.json"),"utf8"));
-  assert.ok(index.some(row=>row.href==="/conexiones/"&&row.name==="Cómo se conecta todo"));
-  const source = await readFile(new URL("../content/what-lives-where.md",import.meta.url),"utf8");
-  assert.ok(html.includes(architectureText(marcar(source,"Nexo"))));
-  assert.match(html, /MCP de Nexo/);
-  assert.match(html, /<h3 id="app-mcp-t"><img[^>]+>MCP de Nexo<\/h3>/);
-  assertPublicArchitecture(map);assertPublicArchitecture(architectureModel(map,catalog,site));
-  assertCspSafeHtml(html,"conexiones/index.html");
-  assert.doesNotMatch(html, /<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i);
-  const model = architectureModel(map,catalog,site);
-  for (const svg of [diagramWide(model),diagramTall(model)]) {
-    for (const node of model.nodes) assert.ok(svg.includes(`data-architecture-node="${node.id}"`));
-    for (const edge of model.edges) assert.ok(svg.includes(`data-architecture-edge="${edge.from}:${edge.to}"`));
-    assert.match(svg,/data-architecture-engine="plane"/);
-
-    assert.match(svg,/Trae los anuncios y sus métricas/);
-  }
-  assert.match(diagramWide(model),/marker-end=/);
-  assert.match(diagramWide(model),/nx-edge-legend/);
-  assert.doesNotMatch(diagramTall(model),/<(?:svg|path|line|polyline)\b/);
-  assert.match(diagramTall(model),/→ MCP Nexo · API · Solicita lectores con OAuth/);
+  for (const row of table.split('<tr role="row">').slice(2)) assert.deepEqual([...row.matchAll(/<td role="cell" data-ok-label="([^"]+)">/g)].map(m => m[1]), columns.slice(1));
+  assertPublicArchitecture(map); assertPublicArchitecture(model);
+  assertCspSafeHtml(html, "next/conexiones/index.html");
+  const svg = diagramWide(model);
+  for (const edge of model.edges) assert.ok(svg.includes(`data-architecture-edge="${edge.from}:${edge.to}"`));
+  assert.match(svg, /data-architecture-engine="plane"/);
+  assert.match(svg, /Trae los anuncios y sus métricas/);
+  assert.match(svg, /marker-end=/);
 });
 
 test("Architecture: adding, removing or duplicating an app cannot leave the map incomplete", () => {

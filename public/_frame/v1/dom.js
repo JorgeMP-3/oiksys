@@ -1,4 +1,6 @@
 // OikSys frame v1 · the helpers every frame script needs. Text goes in as text, never as HTML.
+import { ask } from "./session.js";
+
 export function el(tag, attrs = {}, ...children) {
   const svg = tag === "svg" || tag === "path";
   const node = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
@@ -103,7 +105,7 @@ export function fold(rows, first, label, opened) {
 // Reads JSON from the same origin with the person's session. A failure carries its HTTP status, the BFF's code and,
 // when the BFF names one, the address where the person can fix it (`connect`: plane-link.js checks it before use).
 export async function read(url, { timeout = 15_000 } = {}) {
-  const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(timeout) });
+  const response = await ask(url, { signal: AbortSignal.timeout(timeout) });
   if (!response.ok) {
     // The BFF names what went wrong in { error: { code } }; a page may need it (a report too large to read).
     const error = await response.json().then((body) => body?.error, () => undefined);
@@ -112,10 +114,10 @@ export async function read(url, { timeout = 15_000 } = {}) {
   return response.json();
 }
 
-// A line icon from the shared set (/_frame/v1/icons.js). Its shapes are the build's own markup (src/rail.mjs),
+// A line icon from the shared set (/_frame/v1/icons.js). Its shapes are the build's own markup (src/icons.mjs),
 // never data from an API, so they are parsed as SVG; an unknown name draws nothing.
-export function icon(shapes) {
-  const svg = el("svg", { class: "ok-ic", viewBox: "0 0 24 24", "aria-hidden": "true" });
+export function icon(shapes, look = "") {
+  const svg = el("svg", { class: ("ok-ic " + look).trim(), viewBox: "0 0 24 24", "aria-hidden": "true" });
   if (typeof shapes === "string") svg.innerHTML = shapes;
   return svg;
 }

@@ -1,6 +1,5 @@
 // OikSys frame v1 · the page of a department (Paid Media): its lists, read from GET /api/sections/<section> with
-// the person's filters. Same request, lists and rules as today's page. Estudio › Piezas has its own script
-// (/_frame/v1/pieces.js): the flow of a piece.
+// the person's filters. Estudio › Piezas has its own script (/_frame/v1/pieces.js): the flow of a piece.
 import { session } from "./page.js";
 import T from "./es.js";
 import { el, fold, read, loadingRows } from "./dom.js";
@@ -41,13 +40,6 @@ if (host) {
     return el("li", { class: "ok-item" }, body);
   }
 
-  // A session that ended in the middle is said as such, and the lists leave with it.
-  function ended() {
-    for (const key of Object.keys(lists)) content(key).replaceChildren();
-    document.querySelector("[data-ok-dept-error]")?.remove();
-    host.before(el("div", { class: "ok-alert is-warn", role: "alert", "data-ok-dept-error": "" }, el("div", {}, el("b", { text: T.frame.noSession })), el("a", { class: "ok-btn is-sm is-primary", href: location.pathname, text: T.frame.again })));
-  }
-
   function fill(key, value, mine, query) {
     const target = content(key), block = blockOf(value);
     target.setAttribute("aria-busy", "false");
@@ -86,7 +78,6 @@ if (host) {
       }
       const retry = failure === "down" ? el("button", { class: "ok-btn is-sm", type: "button", text: T.frame.retry }) : null;
       retry?.addEventListener("click", () => load(query));
-      if (failure === "ended") return ended();
       const [title, text] = t.failed[failure];
       // Above the lists, not inside their grid.
       return host.before(el("div", { class: "ok-alert is-warn", role: "alert", "data-ok-dept-error": "" }, el("div", {}, el("b", { text: title }), el("div", { text })), retry));

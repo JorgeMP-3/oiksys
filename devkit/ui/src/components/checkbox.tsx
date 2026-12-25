@@ -24,7 +24,7 @@ export function Checkbox({ className, ...props }: React.ComponentProps<typeof Ch
   );
 }
 
-/* On is ink, not yellow (yellow is for the main action). */
+/* On is ink, not the accent (the accent is for the main action). */
 export function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {
   return (
     <SwitchPrimitive.Root

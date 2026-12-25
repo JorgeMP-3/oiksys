@@ -1,15 +1,15 @@
 // A page as far as the built shell.js and search.js of the frame need it, for the tests that run them
-// (tests/frame-search.test.mjs, tests/frame-default.test.mjs). Each test gives every page its own copy of the
+// (tests/frame-search.test.mjs, tests/frame-chrome.test.mjs). Each test gives every page its own copy of the
 // built scripts (modules are cached by address). `asked` holds every request but the role matrix and the person's
-// view; each one stays in the air until the test answers it. `old` are the elements marked data-ok-old and `when`
-// the ones marked data-ok-if, by its value ("search", "views"); with
-// `rolesDown`, the role matrix does not answer. The titles of Guías, which the search box reads once, are answered
+// view; each one stays in the air until the test answers it. `when` are the elements
+// marked data-ok-if, by its value ("search", "views"); with `rolesDown`, the role matrix does not answer. The titles of Guías, which the search box reads once, are answered
 // and not recorded either (`titles`: the list, or a promise of it for a test about a late one).
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
+import ES from "../public/_frame/v1/es.js";
 
-// The scripts of a build, and nothing else, where a page can import them: the frame's and the ones they share
-// with today's pages (../../*.js).
+// The scripts of a build, and nothing else, where a page can import them: the frame's and the ones they
+// import from the root (../../*.js).
 export const copyScripts = (dist, copy) => cp(dist, copy, { recursive: true, filter: (source) => {
   const inside = source.slice(dist.length);
   return inside === "" || inside === "/_frame" || inside === "/_frame/v1" || /^(\/_frame\/v1)?\/[^/]+\.js$/.test(inside);
@@ -19,7 +19,7 @@ export const all = (node, is) => [...(is(node) ? [node] : []), ...node.children.
 // `matrix`: the role matrix /roles.json answers with, for a test about what a role sees in the menu.
 // `views`: what GET /api/views/v1/active answers ([status, body]); by default 404, as with Views off.
 export function fakePage({ rolesDown = false, session = null, matrix = null, views = [404, { error: { code: "not_found" } }], titles = { plane: { title: "Encuentra tu proyecto", video: true } } } = {}) {
-  const page = { asked: [], went: [], ended: 0, window: {}, active: null, parts: new Map(), old: [], before: [], after: [] };
+  const page = { asked: [], went: [], signedOut: false, window: {}, active: null, parts: new Map(), before: [], after: [] };
   const asNode = (kid) => (typeof kid === "string" ? Object.assign(node("#text"), { text: kid }) : kid);
   const node = (tag = "div") => {
     const attrs = new Map(), listeners = new Map(), classes = new Set();
@@ -33,10 +33,10 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
       getAttribute: (name) => attrs.get(name) ?? null, removeAttribute: (name) => attrs.delete(name), hasAttribute: (name) => attrs.has(name),
       toggleAttribute: (name, on) => (on ? attrs.set(name, "") : attrs.delete(name)),
       // A string is appended as text, as in a browser.
-      append: (...kids) => { for (const kid of kids.map(asNode)) { kid.parent = self; self.children.push(kid); } }, prepend: (kid) => { kid.parent = self; self.children.unshift(kid); },
+      append: (...kids) => { for (const kid of kids.map(asNode)) { kid.parent = self; kid.isConnected = true; self.children.push(kid); } }, prepend: (kid) => { kid.parent = self; kid.isConnected = true; self.children.unshift(kid); },
       replaceChildren: (...kids) => { self.children = []; self.text = ""; self.append(...kids); },
       contains: (other) => { for (let at = other; at; at = at.parent) if (at === self) return true; return false; },
-      remove: () => { if (self.parent) self.parent.children = self.parent.children.filter((child) => child !== self); },
+      remove: () => { self.isConnected = false; if (self.parent) self.parent.children = self.parent.children.filter((child) => child !== self); },
       // A part of the page has no parent here: what is put before it goes to `page.before`, in order.
       before: (...kids) => { for (const kid of kids.map(asNode)) { if (self.parent) { kid.parent = self.parent; self.parent.children.splice(self.parent.children.indexOf(self), 0, kid); } else page.before.push(kid); } },
       // And what is put after it, to `page.after`.
@@ -85,9 +85,10 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   page.panel.hidden = true;
   page.outside = Object.assign(node("a"), { key: "outside" });
   page.field = Object.assign(node("textarea"), { key: "field" });
-  page.old = [Object.assign(node("p"), { hidden: true }), Object.assign(node("section"), { hidden: true })];
   page.when = { search: [Object.assign(node("li"), { hidden: true })], views: [Object.assign(node("li"), { hidden: true })] };
-  const own = globalThis.document = { documentElement: html, body, querySelectorAll: (selector) => (selector === "[data-ok-old]" ? page.old : page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? []), addEventListener() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
+  // Several at once: the ones marked data-ok-if, or the parts of the page some script has already asked for.
+  const several = (selector) => page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? selector.split(", ").flatMap((one) => page.parts.get(one) ?? []);
+  const own = globalThis.document = { documentElement: html, body, querySelectorAll: several, addEventListener() {}, dispatchEvent() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
     querySelector: (selector) => part(null, selector), get activeElement() { return page.active ?? body; } };
   globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   globalThis.addEventListener = (type, fn) => { page.window[type] = fn; };
@@ -96,6 +97,8 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   globalThis.fetch = (url, options = {}) => {
     const path = String(url);
     // A page that starts the frame by itself (page.js, frame.js) reads the session: `session` is what it gets.
+    // With `page.signedOut`, that session has ended since.
+    if (path === "/auth/session" && page.signedOut) return Promise.resolve({ ok: false, status: 401, json: async () => ({ error: { code: "authentication_required" } }) });
     if (path === "/auth/session" && session) return Promise.resolve({ ok: true, status: 200, json: async () => session });
     if (path === "/api/views/v1/active") return Promise.resolve({ ok: views[0] === 200, status: views[0], json: async () => views[1] });
     if (path === "/guias/titles.json") return Promise.resolve(titles).then((list) => ({ ok: true, status: 200, json: async () => list }));
@@ -120,9 +123,17 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
     page.window.keydown(event);
     return event;
   };
+  // What a page shows when the session has ended (shell.js), or null while it goes on: the text of the notice, where its
+  // link goes, and whether anything of the person is left in the frame.
+  page.ended = () => {
+    const notice = page.parts.get("#ok-main")?.children.find((node) => node.getAttribute("role") === "alert"), link = notice?.children.find((node) => node.tagName === "A");
+    return link ? { text: notice.children[0].textContent, back: link.getAttribute("href"), menu: page.parts.get("[data-ok-menu]")?.children.length ?? 0, name: page.parts.get("[data-ok-name]")?.textContent ?? "" } : null;
+  };
   page.options = () => page.list.children.flatMap((group) => group.children.filter((child) => child.getAttribute("role") === "option"));
   page.type = (text) => { page.input.value = text; page.input.fire("input"); };
   return page;
 }
+// What `page.ended()` answers once the session has ended and nothing of the person is left.
+export const signIn = (back = "/next/") => ({ text: ES.frame.noSession, back, menu: 0, name: "" });
 export const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); };
 

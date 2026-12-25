@@ -223,8 +223,7 @@ if (host) {
     } catch (error) {
       if (id !== sequence) return;
       status.textContent = "";
-      if (error.status === 401) boardRoot.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("b", { text: T.frame.noSession }), el("a", { class: "ok-btn is-primary", href: location.pathname, text: T.frame.again })));
-      else if (error.status === 403) message("error", t.failed.denied);
+      if (error.status === 403) message("error", t.failed.denied);
       else if (error.status === 404) message("empty", t.failed.missing);
       // Without a Plane link no month and no «Actualizar» can bring anything: only what is missing stays.
       else if (planeLinkNeeded(error)) { boardRoot.replaceChildren(planeLinkState(planeLinkNeeded(error))); nav.hidden = true; bar.hidden = true; }

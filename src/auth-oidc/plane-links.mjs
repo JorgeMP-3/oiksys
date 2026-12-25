@@ -20,6 +20,7 @@ import { pathToFileURL } from "node:url";
 import { IdentityMap } from "./identity-map.mjs";
 import { wanted, validLink, apply, PlaneLinkError } from "../plane-oidc-link.mjs";
 import { INSTALLATION } from "../installation.mjs";
+import { currentSettings } from "../settings.mjs";
 
 export const USO = `uso: node src/auth-oidc/plane-links.mjs comparar
        node src/auth-oidc/plane-links.mjs copia <fichero>
@@ -173,7 +174,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const db = connect(await loadDatabaseConfig());
   try {
     const oidc = await loadOidcConfig();
-    const planeLink = await loadPlaneLinkConfig(process.env, { oidc, workspace: process.env.NEXO_WORKSPACE ?? INSTALLATION.workspace });
+    const planeLink = await loadPlaneLinkConfig(process.env, { oidc, workspace: currentSettings().OIKSYS_WORKSPACE ?? INSTALLATION.workspace });
     const { code, out } = await run(process.argv.slice(2), { db, planeLink });
     (code ? console.error : console.log)(out);
     process.exitCode = code;

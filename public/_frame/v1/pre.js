@@ -1,6 +1,7 @@
 // OikSys frame v1 · theme and mode before the first paint (docs/contracts/oiksys-frame-v1.md).
 // Classic script in <head>, before the stylesheets. The person's choice lives in this browser; without one,
 // the theme is the installation's default (<html data-ok-theme-default>) and the mode follows the system.
+// And the rest of the address a session ended at (shell.js): the sign-in only brings back its path.
 (() => {
   const THEMES = ["oiksys", "company"];
   const MODES = ["light", "dark"];
@@ -32,11 +33,9 @@
       apply();
       return this.get();
     },
-    // Takes this script back (bridge.js, when the new rail cannot be put on a v1 page): no listener and no object
-    // are left. The attributes it set on <html> are restored by whoever knows what they were.
-    release() {
-      system.removeEventListener("change", apply);
-      delete globalThis.oiksysTheme;
-    },
   };
+  try {
+    const place = JSON.parse(sessionStorage.getItem("ok:place"));
+    if (place?.path === location.pathname && !location.search && !location.hash) history.replaceState(null, "", place.path + place.rest);
+  } catch { /* private mode, or nothing kept */ }
 })();

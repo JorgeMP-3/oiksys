@@ -52,7 +52,7 @@ INSTRUCTIONS = (
     "can also be resolved with get_work_item_by_identifier to obtain the piece and project UUIDs. "
     "Subitem means a lightweight Paso, never a child work item; "
     "use the work item step tools to read, create, rename, mark, assign, delete, reorder and apply "
-    "VN/VO/video templates to Pasos. Templates also fill an empty piece description. Supply "
+    "workspace templates to Pasos. Templates also fill an empty piece description. Supply "
     "the workspace slug; project and work item IDs are UUIDs, "
     "or resolve PROJ-123 with get_work_item_by_identifier. A work item is a «pieza» in the "
     "people's words, and its order type is «Tipo de encargo». Lists are compact by default; "
@@ -67,7 +67,7 @@ INSTRUCTIONS = (
     "action; the person's role may still allow reading the project. Do not try another identity. "
     "La ficha de oferta de una pieza se lee con get_offer_sheet. Nunca calcules cifras "
     "en el agente: usa calculations del backend y check_offer antes de escribir. "
-    "Conserva la procedencia de la financiera/PDF/web y marca las dudas como doubt. "
+    "Conserva la procedencia de cada dato y marca las dudas como doubt. "
     "Para confirmar una duda sin cambiar cifras, relee get_offer_sheet y usa update_offer_sheet "
     "con fields={}, expected_revision y la procedencia original con status=confirmed, sin by/at. "
     "get_offer_legal devuelve solo el texto y estado del backend. Headline y legal son literales de su plantilla; nunca los redactes. No publiques un legal con descuadres sin revisar."
@@ -80,8 +80,8 @@ REMOVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHin
 UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
 
 
-def instructions(product_name):
-    return INSTRUCTIONS.replace('{brand}', product_name).replace('{company}', COMPANY)
+def instructions():
+    return INSTRUCTIONS.replace('{brand}', branding.NAME).replace('{company}', COMPANY)
 
 
 class TokenVerifier:
@@ -589,8 +589,8 @@ class PlaneToolServer(CompactMCPServer):
 
 class PlaneMCP:
     def __init__(self):
-        self.server = PlaneToolServer(name=branding.DEFAULT, title=branding.DEFAULT, version='1.0.0',
-                instructions=instructions(branding.DEFAULT), log_level='WARNING', token_verifier=TokenVerifier(),
+        self.server = PlaneToolServer(name=branding.NAME, title=branding.NAME, version='1.0.0',
+                instructions=instructions(), log_level='WARNING', token_verifier=TokenVerifier(),
                 extensions=[apps.extension()],
                 auth=AuthSettings(issuer_url=tokens.issuer(), resource_server_url=tokens.resource_url(),
                                   required_scopes=[tokens.SCOPE], validate_token_resource=True))
@@ -986,17 +986,9 @@ class PlaneMCP:
         except (ToolError, ValueError, TypeError):
             return None
 
-    def show_as(self, product_name):
-        # Stateless HTTP builds each session's initialize from these three attributes
-        # (create_initialization_options), so new sessions carry the current name.
-        server = self.server._lowlevel_server
-        server.name = server.title = product_name
-        server.instructions = instructions(product_name)
-
     async def __call__(self, scope, receive, send):
         if self._target is None:
             raise RuntimeError('MCP lifespan is not running')
-        self.show_as(await branding.product_name())
         await self._target(scope, receive, send)
 
     def current_call(self):

@@ -17,10 +17,10 @@ import { results } from './src/widgets/result-data.js';
 const UUID = '0b6f7f6e-5d1c-4a7e-9a55-1f7f0e6b2c11';
 const result = {
   results: [
-    { id: UUID, sequence_id: 12, project__identifier: 'NORTE', name: 'Creatividad VN noviembre',
+    { id: UUID, sequence_id: 12, project__identifier: 'NORTE', name: 'Creatividad de noviembre',
       state: { id: UUID, name: 'En diseño', group: 'started', color: '#3366ff' },
       assignees: [{ id: UUID, display_name: 'Ana Sintética', email: 'ana@example.test' }, { id: UUID, first_name: 'Luis', last_name: 'Prueba' }] },
-    { id: UUID, sequence_id: 7, name: 'Vídeo VO con un título bastante largo para que tenga que partirse en dos líneas en el móvil',
+    { id: UUID, sequence_id: 7, name: 'Vídeo con un título bastante largo para que tenga que partirse en dos líneas en el móvil',
       state: { id: UUID, name: 'En revisión', group: 'started', color: 'url(x)' }, assignees: [] },
     { id: UUID, name: 'Sin expandir', state: UUID, assignees: [UUID, { id: UUID, email: 'solo@example.test' }] },
     // Free text from Plane with an email or a UUID inside: it is never painted.
@@ -63,7 +63,7 @@ test('work items omit names made of an email or UUID', () => {
     assert.equal(visible(name), clean, name);
   // A UUID the connector cut with «…» does not leave its start in sight either; a normal word that was cut does.
   for (const [name, clean] of [[`Para … ${UUID.slice(0, 26)}…`, 'Para … …'], [`Anuncio ${UUID.slice(0, 8)}…`, 'Anuncio …'],
-                                  ['Ladera renting particular…', 'Ladera renting particular…']])
+                                  ['Curso de diseño de producto…', 'Curso de diseño de producto…']])
     assert.equal(visible(name), clean, name);
   assert.equal(visible('Ana  Sintética'), 'Ana Sintética');
   assert.equal(visible('Revisar con luis@example.test'), 'Revisar con …');
@@ -169,7 +169,7 @@ async function openHost(t, { file, columns } = WORK_ITEMS) {
 test('the work item table is accessible, follows the host theme and makes no network requests', { skip: skipBrowser }, async t => {
   const openPage = await openHost(t);
   for (const [theme, width] of [['light', 640], ['dark', 640], ['dark', 360]]) {
-    const { page, app, table, text } = await openPage({ theme, width, data: result, expected: /Creatividad VN noviembre/, name: 'base' });
+    const { page, app, table, text } = await openPage({ theme, width, data: result, expected: /Creatividad de noviembre/, name: 'base' });
     assert.equal(await table.locator('tbody tr').count(), 4);
     for (const expectedText of ['NORTE-12', 'En diseño', 'Ana Sintética, Luis Prueba', 'Sin asignar', 'Enviar a … el …', 'id_…, Eva …', 'página siguiente', 'en esta página'])
       assert.ok(text.includes(expectedText), expectedText);
@@ -186,7 +186,7 @@ test('the work item table is accessible, follows the host theme and makes no net
     }));
     assert.deepEqual(brokenWords, [], `broken words at ${width}px`);
     const background = await app.locator('[data-slot="table-container"]').evaluate(e => getComputedStyle(e).backgroundColor);
-    assert.equal(background, theme === 'dark' ? 'rgb(21, 21, 23)' : 'rgb(255, 255, 255)');
+    assert.equal(background, theme === 'dark' ? 'rgb(20, 21, 25)' : 'rgb(255, 255, 255)');
     await page.close();
   }
 });
@@ -223,10 +223,10 @@ test('an empty last page describes only that page', { skip: skipBrowser }, async
 const wall = {
   schema: 'analysis.wall.v1', mode: 'ads', project_id: UUID, project_name: 'Norte Sintética', count: 9, next_cursor: 'signed-abc',
   results: [
-    { id: UUID, name: '08/10 Cendra Ladera 203,52€ renting', client: 'Norte Sintética', status: 'ACTIVE',
+    { id: UUID, name: '08/10 Curso de diseño 203,52€ al mes', client: 'Norte Sintética', status: 'ACTIVE',
       spend: '1234.50', leads: 40, cpl: '30.86', cpl_change_pct: -12.5, verdict: 'good',
       effective_verdict: { class: 'good', source: 'jev', read_at: '2026-10-14T08:00:00Z' }, ai: { judgement: 'watch', action: 'Revisar' }, context: 0 },
-    { id: UUID, name: `Vídeo VO para ana@example.test ${UUID}`, status: 'PAUSED', spend: '0.00', leads: 0, cpl: null, verdict: 'insufficient', context: 0 },
+    { id: UUID, name: `Vídeo para ana@example.test ${UUID}`, status: 'PAUSED', spend: '0.00', leads: 0, cpl: null, verdict: 'insufficient', context: 0 },
     { id: UUID, name: 'Dos monedas', spend: null, leads: null, cpl: null, verdict: 'bad',
       metrics: [{ spend: '100.00', leads: 4, cpl: '25.00', context: 0 }, { spend: '50', leads: 1, cpl: '50', context: 1 }] },
     { id: UUID, name: UUID, spend: 12, leads: 'x', cpl: 'NaN', verdict: 'warn', context: 7 },
@@ -254,7 +254,7 @@ test('ads preserve spend, leads, CPL, currency and verdict', () => {
   assert.equal(client, 'Norte Sintética');
   assert.equal(dateRange, '1 oct 2026 – 14 oct 2026');
   assert.equal(hasMore, true);
-  assert.deepEqual(rows[0], { key: 0, name: '08/10 Cendra Ladera 203,52€ renting',
+  assert.deepEqual(rows[0], { key: 0, name: '08/10 Curso de diseño 203,52€ al mes',
     groups: [{ spend: '1235 €', leads: '40', cpl: '30,86 €' }], verdict: { name: 'Bien', tone: 'good' } });
   assert.deepEqual(rows[1].groups, [{ spend: '0 €', leads: '0', cpl: null }]);
   assert.deepEqual(rows[1].verdict, { name: 'Sin datos', tone: 'neutral' });
@@ -270,7 +270,7 @@ test('ads preserve spend, leads, CPL, currency and verdict', () => {
 
 test('ads hide UUIDs and emails in every field', () => {
   const { rows } = ads(wall);
-  assert.equal(rows[1].name, 'Vídeo VO para … …');
+  assert.equal(rows[1].name, 'Vídeo para … …');
   assert.equal(rows[3].name, 'Sin nombre');
   assert.doesNotMatch(JSON.stringify(ads(wall)), /[0-9a-f]{8}-[0-9a-f]{4}|@example|signed-|jev|ACTIVE/);
 });
@@ -293,11 +293,11 @@ test('ads handle full detail, empty pages and unexpected input', () => {
 test('the ad table is accessible offline at 360 px and follows the host theme', { skip: skipBrowser }, async t => {
   const openPage = await openHost(t, ADS);
   for (const [theme, width] of [['light', 640], ['dark', 640], ['light', 420], ['dark', 360]]) {
-    const { page, table, text: raw } = await openPage({ theme, width, data: wall, expected: /Cendra Ladera/, name: 'base' });
+    const { page, table, text: raw } = await openPage({ theme, width, data: wall, expected: /Curso de diseño/, name: 'base' });
     const text = raw.replaceAll('\u00a0', ' ');
     assert.equal(await table.locator('tbody tr').count(), 6);
     for (const expectedText of ['Anuncios · Norte Sintética', '1 oct 2026', '6 anuncios en esta página', '1235 €', '30,86 €',
-                         'Bien', 'Malo', 'Vigilar', 'Sin datos', 'Sin lectura', '50 US$', 'Vídeo VO para … …', 'página siguiente'])
+                         'Bien', 'Malo', 'Vigilar', 'Sin datos', 'Sin lectura', '50 US$', 'Vídeo para … …', 'página siguiente'])
       assert.ok(text.includes(expectedText), expectedText);
     // Figures never break into two lines, not even at 360 px.
     const brokenWords = await table.locator('tbody td[class*="text-right"] span').evaluateAll(nodes =>
@@ -330,14 +330,13 @@ test('an empty ad page with a cursor describes only that page', { skip: skipBrow
   await page.close();
 });
 
-// Summary of a client's results: get_analysis_dealer_results, in its compact shape
-// (plane_mcp/tools/_analysis_compact.py, kind="dealer"). It paints several tables: sales and one for each account.
+// The client results widget shows orders and one table per account.
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const PROJECT = id(1);
 
-// The compact shape of get_analysis_dealer_results (plane_mcp/tools/_analysis_compact.py, kind="dealer").
+// Compact response from get_analysis_dealer_results.
 const compact = {
-  project_id: PROJECT, project_name: 'Concesionario Sintético',
+  project_id: PROJECT, project_name: 'Estudio Brumela',
   connector: { configured: true },
   current: {
     month: '2026-10', orders: { pedidos: 8, source: 'manual', observed_at: '2026-10-14T10:00:00Z' },
@@ -362,8 +361,8 @@ const compact = {
   windows: [{ from: '2026-10-01', to: '2026-10-31' }, { from: '2026-09-01', to: '2026-09-30' }],
 };
 // The worst case at 360 px: nine-figure amounts in dollars in both months and a long source without spaces.
-const large = { project_id: PROJECT, project_name: 'Concesionario Sintético', connector: { configured: true },
-  current: { month: '2026-10', orders: { pedidos: 123456, source: 'crm-navegador-concesionario-sintetico', observed_at: '2026-10-14T10:00:00Z' },
+const large = { project_id: PROJECT, project_name: 'Estudio Brumela', connector: { configured: true },
+  current: { month: '2026-10', orders: { pedidos: 123456, source: 'crm-navegador-estudio-brumela-pedidos', observed_at: '2026-10-14T10:00:00Z' },
     groups: [{ context: 0, totals: { account: { spend: '123456789.99', leads: 987654, cpl: '99999.99' } } }] },
   previous: { month: '2026-09', orders: { pedidos: 99999, source: 'manual', observed_at: '2026-09-30T10:00:00Z' },
     groups: [{ context: 0, totals: { account: { spend: '987654321.00', leads: 123456, cpl: '88888.88' } } }] },
@@ -373,7 +372,7 @@ const empty = { project_id: PROJECT, project_name: id(1), connector: { configure
 
 test('results preserve orders, leads, spend and CPL without totals or invented zeros', () => {
   const d = normalize(results(compact));
-  assert.equal(d.client, 'Concesionario Sintético');
+  assert.equal(d.client, 'Estudio Brumela');
   assert.deepEqual([d.current.monthText, d.previous.monthText, d.current.short], ['octubre de 2026', 'septiembre de 2026', 'oct 2026']);
   assert.equal(d.current.orders.value, '8');
   assert.match(d.current.orders.source, /^manual · 14 oct 2026$/);
@@ -408,7 +407,7 @@ test('results flag missing accounts and connector and display only requested fie
 });
 
 test('detailed results display native groups', () => {
-  const native = { project_id: PROJECT, project_name: 'Concesionario Sintético', current: { month: '2026-10',
+  const native = { project_id: PROJECT, project_name: 'Estudio Brumela', current: { month: '2026-10',
     orders: { pedidos: 2, source: 'csv', observed_at: '2026-10-02T00:00:00Z' },
     metrics: { connector: { configured: true }, unqueried_accounts: [id(7)], groups: [{ account_id: id(100), currency: 'EUR', data_origin: 'real',
       definition: { timezone_name: 'Europe/Madrid' }, totals: { account: { spend: '5.00', leads: 1, cpl: '5.00', delivery_coverage: { status: 'complete' } } },
@@ -466,7 +465,7 @@ test('the results summary is accessible offline at 360 px and follows the host t
     assert.deepEqual(await sales.getByRole('columnheader').allInnerTexts(), ['Concepto', 'Oct 2026', 'Sept 2026']);
     assert.equal(await sales.getByRole('rowheader').innerText(), 'Pedidos');
     if (name === 'base') {
-      for (const expectedText of ['Concesionario Sintético', '1234,50 €', 'manual · 14 oct 2026', 'Meta · Cuenta 2 · USD', 'Datos de prueba',
+      for (const expectedText of ['Estudio Brumela', '1234,50 €', 'manual · 14 oct 2026', 'Meta · Cuenta 2 · USD', 'Datos de prueba',
                            'Cobertura incompleta en octubre de 2026.', 'Totales a nivel de cuenta.'])
         assert.ok(text.includes(expectedText), expectedText);
       const account = app.getByRole('table', { name: /Meta · Cuenta 1 · EUR/ });

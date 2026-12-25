@@ -20,7 +20,10 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
-    "playwright-core": "1.62.1"
+    "an-array-of-english-words": "2.0.0",
+    "an-array-of-spanish-words": "2.0.0",
+    "playwright-core": "1.62.1",
+    "typescript": "5.9.3"
   },
   "dependencies": {
     "parse5": "7.3.0",

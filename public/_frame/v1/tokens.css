@@ -4,7 +4,7 @@
    Theme and mode are attributes of <html>, set before paint by /_frame/v1/pre.js:
      data-ok-theme="oiksys" | "company"      (no attribute: oiksys)
      data-ok-mode="light" | "dark"           (no attribute: light)
-   test/frame-tokens.test.mjs checks that every palette defines every colour token and that the
+   tests/frame-tokens.test.mjs checks that every palette defines every colour token and that the
    text, control and status pairs reach WCAG 2.2 AA.
    Dark is a screen mode: its blocks sit in `@media screen`, so paper always gets the light palette of the theme. */
 
@@ -19,12 +19,6 @@
   font-family: "OK Mono";
   src: url("fonts/jetbrains-mono-latin-wght-5.3.0.woff2") format("woff2");
   font-weight: 100 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: "OK Rubik";
-  src: url("/brand/rubik-latin-variable.woff2") format("woff2");
-  font-weight: 300 900;
   font-display: swap;
 }
 

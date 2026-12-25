@@ -2,8 +2,8 @@
 
 How the page of a module, or of a tool in development, gets the portal's menu and its look **when it is opened**,
 without packing them: changing the menu rebuilds no module. It is what the pages of today's modules load. The menu they
-receive is that of the portal's frame ([`oiksys-frame.v1`](oiksys-frame-v1.md)) for a person who uses it, and a side bar
-of its own for the rest; the module does nothing different.
+receive is that of the portal's frame ([`oiksys-frame.v1`](oiksys-frame-v1.md)), and a page that says nothing of its look
+is born with that of OikSys: blue, Archivo and JetBrains Mono, square corners, and light unless the device is in dark.
 
 ## What the module puts
 
@@ -12,7 +12,6 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 ```html
 <head>
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/nexo-ui.css">
   <link rel="stylesheet" href="/_shell/v1/shell.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <script src="/_shell/v1/pre.js"></script>
@@ -28,15 +27,21 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 </body>
 ```
 
-- `pre.js` goes in `<head>`, before anything is painted: the theme, the mode and the folded menu this browser remembers.
+- `/styles.css` gives the reset of the page and the classes `.nx`; its colours and type are those of `shell.css`.
+- `/nexo-ui.css`, between those two sheets, is in the pages of modules made before 2026-12-26, and only for them the
+  address is kept: a page made now does not link it, and nothing it needs may depend on that file.
+- `pre.js` goes in `<head>`, before anything is painted: the theme and the mode this browser remembers.
 - `marca.js` goes after it and before the module's own scripts: the visible name (below).
 - `shell.js` puts the menu as the first child of `[data-oiksys-shell]`, with the session, the sections of the person's
   role and signing out. The space of the menu is kept from the start, so the content does not move.
 - Everything comes from the same origin, without inline styles or scripts.
 - If the menu cannot be loaded, the module goes on: `shell.js` marks the host with `data-shell-error` and leaves a link
   to Inicio. If `shell.js` itself does not load, nothing of this runs, and the way back has to be the module's.
-- A module with CSS layers of its own may load the three sheets with `@import … layer()`, **the three in the same layer
-  and in this order**, and keeps its own CSS inside its container.
+- If the person's session ends while the page is open and the menu notices, what the module had drawn is taken out of the
+  page and the way to sign in again takes its place ([`oiksys-frame.v1`](oiksys-frame-v1.md), «The end of the session»).
+  A 401 of the module's own does not do that.
+- A module with CSS layers of its own may load these sheets with `@import … layer()`, **all in the same layer and in this
+  order**, and keeps its own CSS inside its container.
 
 `pre.js` writes `data-ok-frame` and `data-ok-look` on `<html>` while the frame's menu is coming. They are of the portal: a
 module does not set, remove or rely on them.
@@ -47,7 +52,6 @@ module does not set, remove or rely on them.
 |---|---|---|
 | `/_shell/v1/shell.css` | The grid «menu \| content», the menu, and the variables and components below | No |
 | `/_shell/v1/pre.js`, `marca.js`, `shell.js` | The scripts above | No |
-| `/_shell/v1/nav.json` | `{"version": 1, "rail": "<aside…>"}`: the bar already painted | Yes, 401 |
 | `/_shell/no-disponible/<section>/` | The page for a module that does not answer | Yes, to the sign-in |
 | `/_shell/sin-acceso/<module>/` | The page for a person without permission | Yes, to the sign-in |
 
@@ -64,7 +68,7 @@ A module **never writes the product's name by hand**. It writes a template with 
   the script does not arrive. It also works in an element added later.
 - **In JavaScript,** `globalThis.oiksysMarcar?.("{marca}") ?? "{marca}"`, before adding data to the text.
 
-`tests/marca-modulos.test.mjs` fails if a file of `modulos/*/web/` writes the name, leaves a template outside
+`tests/brand-modules.test.mjs` fails if a file of `modulos/*/web/` writes the name, leaves a template outside
 `data-oiksys-marca` or loads `marca.js` too late.
 
 ## Variables and components
@@ -108,10 +112,13 @@ Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`
  "href":"/anuncios/","health":"/api/anuncios/salud"}
 ```
 
-- **Who sees it:** the roles with that section.
+- **Who sees it:** the roles with that section. Somebody of the team without a role sees Anuncios, CRM and Tableros if a
+  permission of their own lets them `leer` some client there. Administración is only for who administers, whatever the
+  role says. A guest has no menu of the team.
 - **Which one is open:** the one whose `href` starts the address of the page, or `data-oiksys-module="<id>"` on `<body>`.
 - **If it is down:** the bar asks for `health`. With a 5xx, no answer in 5 seconds or no network, its link says «No
-  disponible». A 401 or a 403 is not being down.
+  disponible». Any other answer is not being down: neither a 401 or a 403, nor the 404 of a module that opens and has
+  nothing at that address. A module that declares no `health` is not asked.
 
 ## «No disponible»
 

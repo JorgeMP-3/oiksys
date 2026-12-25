@@ -8,7 +8,7 @@ const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item
 
 // Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, Webs
 // routes and perimeter guards.
-const LINEAS_ROUTER = {
+const ROUTER_LINES = {
   "server": {
     'const work = path.startsWith("/api/work/v1/");': "Work routes are for team sessions in the portal. The dispatch table is checked against the Work API section.",
     'if (!VISTA_HOST && (path === "/api/webs" || path.startsWith("/api/webs/"))) throw new OAuthError(404, "not_found");': "Webs installation guard before service ingestion.",
@@ -19,54 +19,54 @@ const LINEAS_ROUTER = {
     'if (path === "/api/views/v1" || path.startsWith("/api/views/v1/")) {': "Views routes use team sessions and role gates; shell presentation, not a capability (docs/capability-authorization.md, «Views API»).",
     'const route = path.slice("/api/views/v1".length);': "Views route dispatch; shell presentation, not a capability.",
     "if (path === \"/api/bff/v1/buscar\" && !config.buscador) return json(res, 404, { error: { code: \"not_found\" } });": "Draft search flag.",
-    "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Registro de servicio: extraído por rutasBff.",
-    "const ingest = path.match(/^\\/api\\/webs\\/([a-z0-9][a-z0-9-]{0,62})\\/ingest$/);": "Webs usa sesión o credencial propia; queda pendiente de representación.",
-    "if (path === \"/api/sections/studio/format-approvals\" && !config.formatApprovalsEnabled) return json(res, 404, { error: { code: \"not_found\" } });": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path.startsWith(\"/api/\") || path === \"/auth/session\" || path === \"/auth/logout\") {": "Guarda de perímetro; no declara una capacidad.",
-    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs usa sesión o credencial propia; queda pendiente de representación.",
-    "if (path === \"/api/sections/studio/format-approvals\") {": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path === \"/api/whatsapp-binding\") {": "WhatsApp binding with a person session: extracted by rutasBff.",
-    "if (path === \"/api/profile\") {": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path === \"/api/inicio/avisos\") {": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (path === \"/api/herramientas/v1\") {": "Menú del shell con sesión y permiso por herramienta: extraído por rutasBff.",
-    "const herramientaPedida = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guarda del relé por herramienta y sesión: extraída por rutasBff.",
-    "const section = path.match(/^\\/api\\/sections\\/(results|studio|studio-orientation|studio-ai|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell con sesión y acceso por rol; pendiente de representación.",
-    "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Guarda de perímetro; no declara una capacidad.",
-    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs usa sesión o credencial propia; queda pendiente de representación.",
-    "if (path === \"/api/capacidades/v1\" && !config.capacidades) return json(res, 404, { error: { code: \"not_found\" } });": "Descubrimiento del shell con sesión y permisos: extraído por rutasBff.",
-    "if (path === \"/api/capacidades/v1\") {": "Descubrimiento del shell con sesión y permisos: extraído por rutasBff.",
-    "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Descubrimiento de servicio: extraído por rutasBff."
+    "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Service register: extracted by bffRoutes.",
+    "const ingest = path.match(/^\\/api\\/webs\\/([a-z0-9][a-z0-9-]{0,62})\\/ingest$/);": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/sections/studio/format-approvals\" && !config.formatApprovalsEnabled) return json(res, 404, { error: { code: \"not_found\" } });": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path.startsWith(\"/api/\") || path === \"/auth/session\" || path === \"/auth/logout\") {": "Perimeter guard; it declares no capability.",
+    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/sections/studio/format-approvals\") {": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path === \"/api/whatsapp-binding\") {": "WhatsApp binding with a person session: extracted by bffRoutes.",
+    "if (path === \"/api/profile\") {": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path === \"/api/inicio/avisos\") {": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (path === \"/api/herramientas/v1\") {": "Menu of the shell with a session and a permission per tool: extracted by bffRoutes.",
+    "const herramientaPedida = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guard of the relay by tool and session: extracted by bffRoutes.",
+    "const section = path.match(/^\\/api\\/sections\\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell with a session and access by role; pending OpenAPI representation.",
+    "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Perimeter guard; it declares no capability.",
+    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/capacidades/v1\" && !config.capacidades) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
+    "if (path === \"/api/capacidades/v1\") {": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
+    "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Discovery for a service: extracted by bffRoutes."
   },
   "permisos": {
-    "const PREFIX = \"/internal/permisos/v1/\", PERSON = /^\\/internal\\/permisos\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/;": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = \"/internal/permisos/v1/\", PERSON = /^\\/internal\\/permisos\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/;": "Service prefix: extracted by bffRoutes."
   },
   "directorio": {
-    "const PREFIX = \"/internal/directorio/v1/\", PATH = PREFIX + \"destinatarios\", NOMBRES = PREFIX + \"nombres\";": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = \"/internal/directorio/v1/\", PATH = PREFIX + \"destinatarios\", NOMBRES = PREFIX + \"nombres\";": "Service prefix: extracted by bffRoutes."
   },
   "identity": {
-    "const PREFIX = '/internal/identity/v1/plane/';": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = '/internal/identity/v1/plane/';": "Service prefix: extracted by bffRoutes."
   },
   "jev": {
-    "const PREFIX = \"/internal/jev/v1/\", AJUSTES = PREFIX + \"ajustes\", ESTADO = PREFIX + \"estado\";": "Prefijo de servicio: extraído por rutasBff."
+    "const PREFIX = \"/internal/jev/v1/\", AJUSTES = PREFIX + \"ajustes\", ESTADO = PREFIX + \"estado\";": "Service prefix: extracted by bffRoutes."
   },
   "identityRoutes": {
     "|| (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
     "? /^\\/api\\/m\\/([a-z][a-z0-9-]{1,30}[a-z0-9])\\//.exec(rawPath)?.[1] : null;": "B2 module identity is an internal guard, not a capability.",
-    "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Identidad firmada y guarda de navegación: pendiente de representación.",
-    "const PERSON = '/internal/identity/v1/people/';": "Lectura interna de identidad firmada: pendiente de representación.",
+    "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Signed identity and navigation guard: pending OpenAPI representation.",
+    "const PERSON = '/internal/identity/v1/people/';": "Internal read of a signed identity: pending OpenAPI representation.",
     "if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);": "Selects a safe return path for a module page. The API prefix only excludes API requests from the redirect.",
-    "&& !target.pathname.startsWith('/api/')": "Identidad firmada y guarda de navegación: pendiente de representación."
+    "&& !target.pathname.startsWith('/api/')": "Signed identity and navigation guard: pending OpenAPI representation."
   },
   "eventosSalida": {
-    'if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;': "Internal outbox: extracted by rutasBff."
+    'if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;': "Internal outbox: extracted by bffRoutes."
   },
   "eventos": {
-    "export const RECIBIR = \"/internal/eventos/v1/recibir\";": "Webhook firmado: pendiente de representación."
+    "export const RECIBIR = \"/internal/eventos/v1/recibir\";": "Signed webhook: pending OpenAPI representation."
   }
 };
 
 // Extracts the operations from the routing of the BFF, including those with no capability.
-function rutasBff(routers) {
+function bffRoutes(routers) {
   const {server, permisos, directorio, identity, jev, eventosSalida} = routers;
   const found = new Set(), add = (method, path) => found.add(`${method} ${path}`);
   function capture(source, regex, name) { const m = source.match(regex); assert.ok(m, name); return m[1]; }
@@ -80,7 +80,7 @@ function rutasBff(routers) {
     const line = raw.trim();
     if (file === 'server' && (line.includes('personal-tokens') || line.includes('/api/kit/v1/') || line.includes('\\/api\\/kit\\/v1\\/') || line.includes('cap.ruta ==='))) continue;
     if (line.startsWith('//') || !['/api', '/internal', '\\/api', '\\/internal'].some(prefix => line.includes(prefix))) continue;
-    if (Object.hasOwn(LINEAS_ROUTER[file] ?? {}, line)) continue;
+    if (Object.hasOwn(ROUTER_LINES[file] ?? {}, line)) continue;
     if (file === 'work' && /^\["(GET|POST)", "\/api\/work\/v1\/[a-z/:-]+", "[a-z]+"\],$/.test(line)) continue;
     if (file === 'permisos' && line.includes('\\/agentes\\/')) continue;
     if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
@@ -89,7 +89,7 @@ function rutasBff(routers) {
       const remainder = line.replace(/\bpath\s*===\s*(["'])\/api\/admin\/[^"']+\1/g, '');
       if (!['/api', '/internal', '\\/api', '\\/internal'].some(prefix => remainder.includes(prefix))) continue;
     }
-    assert.fail(`${file}: enrutado no reconocido: ${line}`);
+    assert.fail(`${file}: routing not recognized: ${line}`);
   }
   const code = server.split('\n').filter(line => !line.trimStart().startsWith('//') && !line.includes('personal-tokens')).join('\n');
   assert.match(server, /const match = \/\^\\\/api\\\/kit/);
@@ -101,10 +101,10 @@ function rutasBff(routers) {
     ['DELETE', '/api/bff/v1/personal-tokens/{id}'], ['GET', '/api/admin/personal-tokens'],
     ['DELETE', '/api/admin/personal-tokens/{id}'],
   ]) add(method, path);
-  const servicioCapacidades = literal(server, 'match');
-  assert.ok(servicioCapacidades.test('/internal/capacidades/v1/personas/00000000-0000-4000-8000-000000000001'));
+  const capabilitiesService = literal(server, 'match');
+  assert.ok(capabilitiesService.test('/internal/capacidades/v1/personas/00000000-0000-4000-8000-000000000001'));
   const serviceStart = code.indexOf('async function capacidadesService('), serviceEnd = code.indexOf('\n  }', serviceStart);
-  add(capture(code.slice(serviceStart, serviceEnd), /req\.method !== "([A-Z]+)"/, 'método de capacidades de servicio'), '/internal/capacidades/v1/personas/{persona}');
+  add(capture(code.slice(serviceStart, serviceEnd), /req\.method !== "([A-Z]+)"/, 'method of the service capabilities'), '/internal/capacidades/v1/personas/{persona}');
   for (const match of code.matchAll(/\bpath\s*===\s*(["'])(\/api\/admin\/[^"']+)\1/g)) {
     const start = match.index, lineEnd = code.indexOf('\n', start);
     const line = code.slice(start, lineEnd), blockEnd = code.indexOf('\n        }', start);
@@ -112,7 +112,7 @@ function rutasBff(routers) {
     const methods = new Set([...block.matchAll(/req\.method\s*[!=]==?\s*(["'])([A-Z]+)\1/g)].map(m => m[2]));
     for (const group of block.matchAll(/\[([^\]]+)\]\.includes\(req\.method\)/g))
       for (const m of group[1].matchAll(/["']([A-Z]+)["']/g)) methods.add(m[1]);
-    assert.ok(methods.size, `método desconocido para ${match[2]}`);
+    assert.ok(methods.size, `unknown method for ${match[2]}`);
     for (const method of methods) add(method, match[2]);
   }
   const profilePath = '/api/profile';
@@ -129,37 +129,37 @@ function rutasBff(routers) {
     assert.ok(bindingBlock.includes(`req.method ${method === 'GET' ? '===' : '!=='} '${method}'`));
     add(method, bindingPath);
   }
-  const capabilities = capture(code, /if \(path === "(\/api\/capacidades\/v1)"\) \{/, 'ruta de capacidades');
+  const capabilities = capture(code, /if \(path === "(\/api\/capacidades\/v1)"\) \{/, 'route of the capabilities');
   const capStart = code.indexOf(`if (path === "${capabilities}") {`), capEnd = code.indexOf('\n        }', capStart);
-  add(capture(code.slice(capStart, capEnd), /req\.method !== "([A-Z]+)"/, 'método de capacidades'), capabilities);
+  add(capture(code.slice(capStart, capEnd), /req\.method !== "([A-Z]+)"/, 'method of the capabilities'), capabilities);
   const searchPath = capture(code, /if \(path === "(\/api\/bff\/v1\/buscar)"\) \{/, 'search route');
   const searchStart = code.indexOf(`if (path === "${searchPath}") {`), searchEnd = code.indexOf('\n        }', searchStart);
   add(capture(code.slice(searchStart, searchEnd), /req\.method !== "([A-Z]+)"/, 'search method'), searchPath);
-  const bffClientes = capture(code, /if \(path === "(\/api\/bff\/v1\/clientes)"\) \{/, 'ruta de clientes');
-  const bffStart = code.indexOf(`if (path === "${bffClientes}") {`), bffEnd = code.indexOf('\n        }', bffStart);
-  add(capture(code.slice(bffStart, bffEnd), /req\.method !== "([A-Z]+)"/, 'método de clientes'), bffClientes);
-  // Self-reads (#749).
+  const bffClients = capture(code, /if \(path === "(\/api\/bff\/v1\/clientes)"\) \{/, 'route of the clients');
+  const bffStart = code.indexOf(`if (path === "${bffClients}") {`), bffEnd = code.indexOf('\n        }', bffStart);
+  add(capture(code.slice(bffStart, bffEnd), /req\.method !== "([A-Z]+)"/, 'method of the clients'), bffClients);
+  // Self-reads.
   for (const own of ['my-tools', 'my-permissions', 'my-clients', 'my-pieces', 'administrators']) {
     const ownPath = capture(code, new RegExp(`if \\(path === "(\\/api\\/bff\\/v1\\/${own})"\\) \\{`), own);
     const ownStart = code.indexOf(`if (path === "${ownPath}") {`), ownEnd = code.indexOf('\n        }', ownStart);
     add(capture(code.slice(ownStart, ownEnd), /req\.method !== "([A-Z]+)"/, `${own} method`), ownPath);
   }
-  const csp = capture(code, /if \(path === "(\/api\/bff\/v1\/csp-informes)"\) \{/, 'ruta informes CSP');
+  const csp = capture(code, /if \(path === "(\/api\/bff\/v1\/csp-informes)"\) \{/, 'route of the CSP reports');
   const cspStart = code.indexOf(`if (path === "${csp}") {`), cspEnd = code.indexOf('\n      }', cspStart);
-  add(capture(code.slice(cspStart, cspEnd), /req\.method !== "([A-Z]+)"/, 'método informes CSP'), csp);
-  const herramientasBase = capture(server, /if \(path === "(\/api\/herramientas\/v1)"\) \{/, 'menú herramientas');
-  const menuStart = server.indexOf(`if (path === "${herramientasBase}") {`);
+  add(capture(code.slice(cspStart, cspEnd), /req\.method !== "([A-Z]+)"/, 'method of the CSP reports'), csp);
+  const toolsBase = capture(server, /if \(path === "(\/api\/herramientas\/v1)"\) \{/, 'menu of the tools');
+  const menuStart = server.indexOf(`if (path === "${toolsBase}") {`);
   const menuEnd = server.indexOf('\n        }', menuStart);
-  add(capture(server.slice(menuStart, menuEnd), /req\.method !== "([A-Z]+)"/, 'método menú'), herramientasBase);
-  const herramientaRegex = literal(server, 'herramientaPedida');
-  assert.ok(herramientaRegex.test(`${herramientasBase}/ejemplo`));
+  add(capture(server.slice(menuStart, menuEnd), /req\.method !== "([A-Z]+)"/, 'method of the menu'), toolsBase);
+  const toolRegex = literal(server, 'herramientaPedida');
+  assert.ok(toolRegex.test(`${toolsBase}/ejemplo`));
   const accessStart = server.indexOf('if (herramientaPedida !== undefined) {');
   const accessEnd = server.indexOf('\n        }', accessStart);
-  add(capture(server.slice(accessStart, accessEnd), /req\.method !== "([A-Z]+)"/, 'método herramienta'), `${herramientasBase}/{nombre}`);
+  add(capture(server.slice(accessStart, accessEnd), /req\.method !== "([A-Z]+)"/, 'method of the tool'), `${toolsBase}/{nombre}`);
   const registry = literal(server, 'registryPath');
-  const registryBase = capture(registry.source, /^\^((?:\\\/|[a-z-])+)/, 'base de registro').replaceAll('\\/', '/');
+  const registryBase = capture(registry.source, /^\^((?:\\\/|[a-z-])+)/, 'base of the register').replaceAll('\\/', '/');
   const allowed = server.match(/!clientId\s*\?\s*\[([^\]]+)\]\s*:\s*links\s*\?\s*\[([^\]]+)\]\s*:\s*\[([^\]]+)\]/); assert.ok(allowed);
-  const link = capture(registry.source, /\\\/([a-z-]+)\)/, 'vínculos');
+  const link = capture(registry.source, /\\\/([a-z-]+)\)/, 'links');
   [registryBase, `${registryBase}/{id}/${link}`, `${registryBase}/{id}`].forEach((path, i) => {
     assert.ok(registry.test(path.replace('{id}', 'cl_01234567890123456789012345')));
     for (const m of allowed[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], path);
@@ -172,17 +172,17 @@ function rutasBff(routers) {
   assert.ok(adopted.test(adoptedBase)); assert.ok(adopted.test(adoptedPath.replace('{id}', '01234567-0123-0123-0123-0123456789ab')));
   add(adoptedGuard[1], adoptedBase); add(adoptedGuard[2], adoptedPath);
   const inv = literal(server, 'invitationPath');
-  const invBase = capture(inv.source, /^\^((?:\\\/|[a-z-])+)/, 'base de invitaciones').replaceAll('\\/', '/');
+  const invBase = capture(inv.source, /^\^((?:\\\/|[a-z-])+)/, 'base of the invitations').replaceAll('\\/', '/');
   const guard = server.match(/!invitationId\s*&&\s*!\[([^\]]+)\]\.includes\(req\.method\).*?invitationId\s*&&\s*req\.method\s*!==\s*"([A-Z]+)"/); assert.ok(guard);
   for (const m of guard[1].matchAll(/"([A-Z]+)"/g)) add(m[1], invBase);
-  for (const action of capture(inv.source, /\(([^()]*\|[^()]*)\)/, 'acciones').split('|')) {
+  for (const action of capture(inv.source, /\(([^()]*\|[^()]*)\)/, 'actions').split('|')) {
     const path = `${invBase}/{id}/${action}`;
     assert.ok(inv.test(path.replace('{id}', '01234567-0123-0123-0123-0123456789ab'))); add(guard[2], path);
   }
   const regBody = server.slice(server.indexOf('async function internalRegistry('), server.indexOf('async function staticFile('));
-  add(capture(regBody, /req\.method !== "([A-Z]+)"/, 'verbo de registro'), capture(server, /req\.url\?\.split\("\?"\)\[0\] === "(\/internal\/client-registry[^" ]+)"/, 'ruta de registro'));
-  const prefix = s => capture(s, /const PREFIX = ["']([^"']+)["']/, 'prefijo');
-  const get = s => capture(s, /req\.method !== ["']([A-Z]+)["']/, 'verbo');
+  add(capture(regBody, /req\.method !== "([A-Z]+)"/, 'verb of the register'), capture(server, /req\.url\?\.split\("\?"\)\[0\] === "(\/internal\/client-registry[^" ]+)"/, 'route of the register'));
+  const prefix = s => capture(s, /const PREFIX = ["']([^"']+)["']/, 'prefix');
+  const get = s => capture(s, /req\.method !== ["']([A-Z]+)["']/, 'verb');
   const pp = prefix(permisos), personRegex = capture(permisos, /PERSON = (\/.*?\/);/, 'regex PERSON');
   const person = new Function(`return ${personRegex}`)();
   const personPath = `${pp}${capture(person.source, /\\\/v1\\\/([a-z-]+)\\\//, 'PERSON')}/{user_id}`;
@@ -210,45 +210,45 @@ const readRouters = async () => Object.fromEntries(await Promise.all([
 test('an installed application cannot claim an API prefix from the BFF routers or their specification', async () => {
   const { availableName } = await import('../devkit/modules/application.mjs');
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  // Include routes outside OpenAPI and regex-based guards in the same inventory as rutasBff.
+  // Include routes outside OpenAPI and regex-based guards in the same inventory as bffRoutes.
   const sources = [...Object.keys(spec.paths), ...Object.values(await readRouters())];
   const prefixes = new Set(sources.flatMap(source => [...source.replaceAll('\\/', '/').matchAll(/\/api\/([a-z][a-z0-9-]*)/g)].map(m => m[1])));
   for (const prefix of prefixes) assert.equal(availableName(prefix), false, '/api/' + prefix + ' must be reserved');
 });
 
-test('OpenAPI BFF corresponde a los routers representados', async () => {
+test('the OpenAPI of the BFF matches the routers it stands for', async () => {
   const [spec, routers] = await Promise.all([read('openapi/bff.v1.json').then(JSON.parse), readRouters()]);
-  assert.deepEqual(rutasBff(routers), operations(spec));
+  assert.deepEqual(bffRoutes(routers), operations(spec));
 });
 
-test('mutaciones de rutas, métodos y enrutados desconocidos se detectan', async () => {
+test('mutations of routes, methods and unknown routing are detected', async () => {
   // Read the unchanged routers first. A stale exception would otherwise make every mutation look detected.
   const original = await readRouters();
-  const expected = [...rutasBff(original)].sort().join('\n');
+  const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
     ['undocumented identity route', r => r.identityRoutes += "\nconst EXTRA = '/internal/identity/v1/extra';"],
     ['new API path on the sign-in line', r => r.identityRoutes = r.identityRoutes.replace(
       'signInNext = safeNext(target.pathname);', "signInNext = safeNext(target.pathname); if (path === '/api/extra') return true;")],
     ['action flag guard', r => r.server = r.server.replace('acciones\\//.test(path) && !actionsEnabled', 'acciones\\//.test(path) && !otherFlag')],
     ['action broker route', r => r.server = r.server.replace('(vista-previa|confirmar)$/.exec(path)', '(vista-previa|confirmar|otra)$/.exec(path)')],
-    ['regex de registro', r => r.server = r.server.replace('client-registry(?:', 'registro-renombrado(?:')],
+    ['regex of the register', r => r.server = r.server.replace('client-registry(?:', 'registro-renombrado(?:')],
     ['regex PERSON', r => r.permisos = r.permisos.replace('v1\\/personas\\/', 'v1\\/persona\\/')],
-    ['verbo del registro', r => r.server = r.server.replace('if (req.method !== "GET") return reply(405', 'if (req.method !== "POST") return reply(405')],
-    ['ruta administrativa', r => r.server = r.server.replace('        const section = path.match(', '        if (path === "/api/admin/nueva") {\n          if (req.method !== "GET") throw new OAuthError(405);\n        }\n        const section = path.match(')],
-    ['plantilla con base administrativa', r => r.server = r.server.replace('        const section = path.match(', "        const adminBase = '/api/admin';\n        if (path === `${adminBase}/nueva` && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
-    ['ruta administrativa en línea', r => r.server = r.server.replace('        const section = path.match(', "        if (path === '/api/admin/nueva' && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
-    ['prefijo administrativo desconocido', r => r.server = r.server.replace('        const section = path.match(', "        if (path.startsWith('/api/admin/nueva/')) return json(res, 200, {});\n        const section = path.match(")],
-    ['regex administrativa desconocida', r => r.server = r.server.replace('        const section = path.match(', '        const nueva = path.match(/^\\/api\\/admin\\/nueva$/);\n        const section = path.match(')],
+    ['verb of the register', r => r.server = r.server.replace('if (req.method !== "GET") return reply(405', 'if (req.method !== "POST") return reply(405')],
+    ['administration route', r => r.server = r.server.replace('        const section = path.match(', '        if (path === "/api/admin/nueva") {\n          if (req.method !== "GET") throw new OAuthError(405);\n        }\n        const section = path.match(')],
+    ['template with an administration base', r => r.server = r.server.replace('        const section = path.match(', "        const adminBase = '/api/admin';\n        if (path === `${adminBase}/nueva` && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
+    ['inline administration route', r => r.server = r.server.replace('        const section = path.match(', "        if (path === '/api/admin/nueva' && req.method === 'GET') return json(res, 200, {});\n        const section = path.match(")],
+    ['unknown administration prefix', r => r.server = r.server.replace('        const section = path.match(', "        if (path.startsWith('/api/admin/nueva/')) return json(res, 200, {});\n        const section = path.match(")],
+    ['unknown administration regex', r => r.server = r.server.replace('        const section = path.match(', '        const nueva = path.match(/^\\/api\\/admin\\/nueva$/);\n        const section = path.match(')],
   ];
   for (const [name, mutate] of mutations) {
-    const changed = {...original}; mutate(changed); assert.notDeepEqual(changed, original, `${name}: mutación no aplicada`);
+    const changed = {...original}; mutate(changed); assert.notDeepEqual(changed, original, `${name}: mutation not applied`);
     let matched = false;
-    try { matched = [...rutasBff(changed)].sort().join('\n') === expected; } catch { /* guardia no reconocida */ }
-    assert.equal(matched, false, `${name}: no se detectó`);
+    try { matched = [...bffRoutes(changed)].sort().join('\n') === expected; } catch { /*  guard not recognized  */ }
+    assert.equal(matched, false, `${name}: not detected`);
   }
 });
 
-test('cada operación conserva su identidad y declara autorización real', async () => {
+test('every operation keeps its identity and declares a real authorization', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const administrators = spec.paths['/api/bff/v1/administrators'].get;
   assert.deepEqual(administrators.security, [{ sesion: [] }]);
@@ -258,7 +258,7 @@ test('cada operación conserva su identidad y declara autorización real', async
   for (const [path, item] of Object.entries(spec.paths)) for (const [method, op] of Object.entries(item)) {
     const cap = op['x-oiksys-capacidad'];
     assert.ok(!ids.has(op.operationId)); ids.add(op.operationId);
-    if (!cap) { assert.ok(op['x-oiksys-sin-capacidad']?.length > 30, `${op.operationId}: falta justificación`); continue; }
+    if (!cap) { assert.ok(op['x-oiksys-sin-capacidad']?.length > 30, `${op.operationId}: a reason is missing`); continue; }
     assert.equal(op.operationId, cap.id);
     assert.equal(cap.dueno, 'bff'); assert.equal(cap.version, '1');
     const own = ['bff.my-tools', 'bff.my-permissions', 'bff.my-clients', 'bff.my-pieces'].includes(cap.id);
@@ -271,16 +271,16 @@ test('cada operación conserva su identidad y declara autorización real', async
     }
     if (cap.acceso === 'servicio') assert.ok(cap.alcance_servicio);
     if (method !== 'get') assert.ok(cap.accion);
-    // oiksys-capacidades-v1 §5: «estable» only with at least one real consumer (oiksys#612 row 46).
-    if (cap.estabilidad === 'estable') assert.ok(cap.consumidores.length, `${cap.id}: estable sin consumidor`);
+    // oiksys-capacidades-v1 §5: «estable» only with at least one real consumer.
+    if (cap.estabilidad === 'estable') assert.ok(cap.consumidores.length, `${cap.id}: stable with no consumer`);
   }
   // The shell consumers are the frame: each one really reads its route, in code (not in a comment).
   const frame = await Promise.all(['clients', 'profile', 'shell'].map(name => read(`public/_frame/v1/${name}.js`)));
   const shellRoutes = Object.entries(spec.paths).filter(([, item]) => Object.values(item)
     .some(op => op['x-oiksys-capacidad']?.consumidores.includes('shell'))).map(([path]) => path);
   assert.deepEqual(shellRoutes.sort(), ['/api/bff/v1/clientes', '/api/bff/v1/my-clients', '/api/bff/v1/my-permissions', '/api/bff/v1/my-tools']);
-  for (const path of shellRoutes) assert.ok(calledIn(frame, path), `el marco no lee ${path}`);
-  // Negative case of the review of #1163: a comment alone is not a consumer.
+  for (const path of shellRoutes) assert.ok(calledIn(frame, path), `the frame does not read ${path}`);
+  // Negative case: a comment alone is not a consumer.
   const clients = frame[0].replace('read("/api/bff/v1/my-clients")', 'read("/api/bff/v1/no-such-route")');
   assert.notEqual(clients, frame[0]);
   assert.equal(calledIn([clients], '/api/bff/v1/my-clients'), false);
@@ -295,10 +295,10 @@ function calledIn(sources, path) {
 // Views operations as «METHOD /route» («/» is the root), from the dispatch in src/server.mjs.
 function viewsDispatched(server) {
   const expression = server.match(/const methods = (route === "" \|\| route === "\/" [\s\S]*?: \[\]);/)?.[1];
-  assert.ok(expression, 'despacho de Views no encontrado');
+  assert.ok(expression, 'the dispatch of Views was not found');
   const ops = [];
   let rest = expression.replace(/\s+/g, ' ');
-  const take = (re, on) => { const m = rest.match(re); assert.ok(m, `despacho de Views no reconocido: ${rest}`); on(m); rest = rest.slice(m[0].length); };
+  const take = (re, on) => { const m = rest.match(re); assert.ok(m, `dispatch of Views not recognized: ${rest}`); on(m); rest = rest.slice(m[0].length); };
   const methods = list => JSON.parse(list);
   take(/^route === "" \|\| route === "\/" \? (\[[^\]]*\]) : /, m => methods(m[1]).forEach(x => ops.push(`${x} /`)));
   while (/^route === "/.test(rest)) take(/^route === "(\/[a-z]+)" \? (\[[^\]]*\]) : /, m => methods(m[2]).forEach(x => ops.push(`${x} ${m[1]}`)));
@@ -311,7 +311,7 @@ function viewsDispatched(server) {
 // Views operations listed in the «Views API» table of capability-authorization.md.
 function viewsDocumented(doc) {
   const start = doc.indexOf('## Views API');
-  assert.ok(start >= 0, 'falta «Views API»');
+  assert.ok(start >= 0, '«Views API» is missing');
   const section = doc.slice(start, doc.indexOf('\n## ', start + 1) === -1 ? undefined : doc.indexOf('\n## ', start + 1));
   return [...section.matchAll(/`(GET|PUT|POST|DELETE) (\/[^`]*)`/g)]
     .map(([, method, route]) => `${method} ${route === '/api/views/v1' ? '/' : route}`).sort();
@@ -326,18 +326,18 @@ test('every work operation is documented with its authorization rule', async () 
   assert.deepEqual(documented.sort(), dispatched.sort());
 });
 
-test('las rutas de Views están en la tabla de autorización', async () => {
+test('the routes of Views are in the authorization table', async () => {
   const doc = await read('docs/capability-authorization.md');
   const server = await read('src/server.mjs');
   const dispatched = viewsDispatched(server);
   assert.equal(dispatched.length, 9);
   assert.deepEqual(viewsDocumented(doc), dispatched);
-  // Negative cases of the review of #1163: removing one operation fails, also when another method shares its path.
+  // Negative cases: removing one operation fails, also when another method shares its path.
   for (const op of dispatched) {
     const cell = op === 'GET /' ? 'GET /api/views/v1' : op;
     const pruned = doc.replace(new RegExp('`' + cell.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '`(, )?'), '');
-    assert.notEqual(pruned, doc, `${op}: no está en la tabla`);
-    assert.notDeepEqual(viewsDocumented(pruned), dispatched, `${op}: quitarla no se detecta`);
+    assert.notEqual(pruned, doc, `${op}: not in the table`);
+    assert.notDeepEqual(viewsDocumented(pruned), dispatched, `${op}: removing it is not detected`);
   }
   assert.notDeepEqual(viewsDispatched(server.replace('route === "/active" ? ["GET", "PUT"]', 'route === "/active" ? ["GET", "PUT", "DELETE"]')), dispatched);
 });
@@ -374,7 +374,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 });
 
 
-test('contratos incluyen errores y cuerpos de las escrituras existentes', async () => {
+test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const excluded = new Set(['personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
@@ -393,23 +393,23 @@ test('contratos incluyen errores y cuerpos de las escrituras existentes', async 
     if (path.startsWith('/internal/')) requiredErrors.push('400', '404');
     if (op.requestBody && !path.startsWith('/internal/')) requiredErrors.push('400', '413', '415');
     if (['clientes.crear', 'clientes.editar', 'permisos.administracion_editar', 'acceso.administracion_editar', 'configuracion.administracion_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry'].includes(op.operationId)) requiredErrors.push('409');
-    for (const status of requiredErrors) assert.ok(op.responses[status], `${op.operationId}: falta ${status}`);
+    for (const status of requiredErrors) assert.ok(op.responses[status], `${op.operationId}: missing ${status}`);
     if (op.operationId === 'agent-subject.write') { assert.ok(op.responses['204']); continue; }
     const ok = op.responses[['clientes.crear', 'personalToken.create'].includes(op.operationId) ? '201' : (op.operationId.startsWith('invitaciones.') || op.operationId === 'adoptedEnrollments.resend') && method === 'post' ? '202' : '200'];
     if (op.operationId === 'personalToken.read') { assert.ok(ok.content['application/json'].schema); continue; }
     const response = resolve(ok.content['application/json'].schema);
-    assert.ok(response.type === 'object' && Object.keys(response.properties).length, `${op.operationId}: respuesta sin campos`);
+    assert.ok(response.type === 'object' && Object.keys(response.properties).length, `${op.operationId}: a response with no fields`);
     if (op.operationId in requiredBodies) {
       const body = resolve(op.requestBody.content['application/json'].schema);
-      assert.deepEqual(body.required, requiredBodies[op.operationId], `${op.operationId}: cuerpo`);
-      for (const field of requiredBodies[op.operationId]) assert.ok(body.properties[field], `${op.operationId}: falta ${field}`);
+      assert.deepEqual(body.required, requiredBodies[op.operationId], `${op.operationId}: body`);
+      for (const field of requiredBodies[op.operationId]) assert.ok(body.properties[field], `${op.operationId}: missing ${field}`);
     }
     for (const parameter of path.matchAll(/\{([^}]+)\}/g))
-      assert.ok(op.parameters?.some(p => p.name === parameter[1] && p.in === 'path' && p.required), `${op.operationId}: parámetro de ruta`);
+      assert.ok(op.parameters?.some(p => p.name === parameter[1] && p.in === 'path' && p.required), `${op.operationId}: path parameter`);
   }
 });
 
-test('las respuestas nuevas identifican el esquema y las rutas pendientes explican su límite', async () => {
+test('the new responses identify their schema and the pending routes explain their limit', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const ids = new Set(['identidades.listar', 'mfa.personas', 'roles.personas', 'invitaciones.listar',
     'clientes.crear', 'clientes.editar', 'jev.estado']);
@@ -424,8 +424,8 @@ test('las respuestas nuevas identifican el esquema y las rutas pendientes explic
     assert.equal(schema.properties.schema_version.const, op['x-oiksys-capacidad'].contrato);
   }
   assert.deepEqual(matched, ids);
-  const sinCapacidad = Object.values(spec.paths).flatMap(item => Object.values(item)).filter(op => op['x-oiksys-sin-capacidad']);
-  for (const op of sinCapacidad.filter(op => /^(identidades\.administrar|mfa\.persona_editar|roles\.persona_editar|invitaciones\.(crear|resend|cancel|retry))$/.test(op.operationId)))
+  const withoutCapability = Object.values(spec.paths).flatMap(item => Object.values(item)).filter(op => op['x-oiksys-sin-capacidad']);
+  for (const op of withoutCapability.filter(op => /^(identidades\.administrar|mfa\.persona_editar|roles\.persona_editar|invitaciones\.(crear|resend|cancel|retry))$/.test(op.operationId)))
     assert.match(op['x-oiksys-sin-capacidad'], /IAM/);
   assert.equal(spec.paths['/internal/jev/v1/estado'].put['x-oiksys-capacidad'].alcance_servicio, 'jev:productor');
   assert.match(spec.paths['/api/capacidades/v1'].get['x-oiksys-sin-capacidad'], /decisión de producto/);

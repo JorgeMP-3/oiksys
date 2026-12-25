@@ -1,5 +1,5 @@
 // OikSys frame v1 · what the Ads block of Inicio says, decided from the answers alone. No DOM here, so
-// test/ can run it. The sums are the ones of today's Inicio (/inicio-anuncios.js, oiksys-ads.v1).
+// test/ can run it. The sums are those of /inicio-anuncios.js (oiksys-ads.v1).
 import { resumenPaid, money, count, delta } from "../../inicio-anuncios.js";
 export { money, count, delta };
 
@@ -16,7 +16,7 @@ export function batchAnswers(open, body) {
   if (body?.schema !== "oiksys-ads.clients-totals.v1" || !Array.isArray(body.clients)) throw Object.assign(new Error("ads_batch_invalid"), { status: 502 });
   const byId = new Map(body.clients.map((entry) => [entry?.client_id, entry]));
   const seen = open.filter((client) => byId.has(client.id));
-  // Nobody left: every client was denied, which is what one 403 per client says today.
+  // Nobody left: every client was denied, which is what one 403 per client says.
   if (open.length && !seen.length) throw Object.assign(new Error("ads_denied"), { status: 403 });
   return { open: seen, settled: seen.map((client) => {
     const { totals, error } = byId.get(client.id);

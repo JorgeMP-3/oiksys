@@ -54,17 +54,17 @@ Administering is apart: it lets a person change the permissions of others, not s
 
 ## The product and the installation
 
-What makes a copy belong to a company lives in one folder: name, logo, colours, addresses and news. `OIKSYS_INSTALLATION_DIR` points at it, and without it the invented company of [`deploy/example`](../deploy/example/README.md) is used. The server's settings arrive as environment variables, and passwords and keys as private files that never enter a repository. `src/config.mjs` reads and checks them all, and refuses to start if one is wrong.
+What makes a copy belong to a company lives in one folder: name, logo, colours, addresses and news. `OIKSYS_INSTALLATION_DIR` points at it, and without it the invented company of [`deploy/example`](../deploy/example/README.md) is used. The server's settings arrive as environment variables, and passwords and keys as private files that never enter a repository. `src/config.mjs` reads and checks them all, and refuses to start if one is wrong. The settings whose name began with `NEXO_` begin now with `OIKSYS_`: this version is the last one that reads the old names, and the log says which ones it found (`src/settings.mjs`).
 
 The installation’s `roles.json` defines roles, the sections of the menu and default section access. Older installations without it keep the [example matrix](../deploy/example/roles.json). [Installations without Plane](without-plane.md) use the portal’s own account links, the local team directory and the permissions of each person on each client. The portal serves Administración itself. Omitting the mail or password manager address also removes the corresponding links. An outage never changes which services are installed.
 
 ## The interface
 
-The interface is **the frame** (`public/_frame/v1`), at the addresses under `/next/`. An installation without Plane always opens it. One with Plane needs `OIKSYS_BFF_NEW_FRAME=1`, and `OIKSYS_BFF_FRAME_DEFAULT=1` so that the other addresses lead to it. Without them it still opens the pages that came before, which are being removed.
+The interface is **the frame** (`public/_frame/v1`), at the addresses under `/next/`. The addresses people already know, such as `/guias/`, and those of the previous interface, such as `/movil/`, lead to their page: `src/frame-pages.mjs` lists them.
 
-What stays from those pages is **the shell** (`public/_shell/v1`): the colours and the bar that tools and modules load while they run. Its [contract](contracts/oiksys-shell-v1.md) says what they can rely on.
+**The shell** (`public/_shell/v1`) is what tools and modules load while they run: it gives their pages the look of OikSys and asks the frame for the menu. Its [contract](contracts/oiksys-shell-v1.md) says what they can rely on.
 
-The build writes the portal twice, `dist/oiksys` and `dist/nexo`, one for each name it has had. The server serves the one of the name in its settings. Nexo was the first.
+The build writes the portal in `dist/oiksys`, with one name, OikSys, which is in `src/product-name.mjs`. The company's name, logo, theme and content come from its installation.
 
 ## Names you will meet
 
@@ -73,7 +73,7 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 | Name | What it is |
 |---|---|
 | `BFF` | The server of the portal, `src/server.mjs` |
-| `nexo`, `NEXO_…`, `__Host-nexo` | The first name of OikSys, kept in settings, cookies and contracts |
+| `nexo`, `__Host-nexo` | The first name of OikSys, kept in cookies, contracts and the settings of the connector and Plane |
 | `frame`, `shell`, `rail` | The interface, what tools and modules load around their page, and the side bar |
 | `cl_…` | The identifier of a client in OikSys. `ag_…` is that of an agent |
 | `caja` | The box: the isolated frame where a tool runs, without session or network |

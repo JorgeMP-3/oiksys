@@ -14,7 +14,7 @@ def test_sheet_preserves_its_revision_and_uses_backend_text_without_local_requir
 
 
 def test_provided_legal_update_and_confirmation_use_revision_checked_undo(client, access, offer_plane):
-    text = '  Legal de la financiera. CO₂ Šimora ‑ literal.  '
+    text = '  Condiciones del servicio. 12 m² ‑ literal.  '
     result = call(client, access, 'update_offer_sheet', fields={'provided_legal': text},
         provenance={'provided_legal': {'source': 'description', 'status': 'doubt'}}, expected_revision=1)
     assert result['result']['data']['provided_legal'] == text
@@ -111,7 +111,7 @@ def test_missing_or_invalid_legal_offer_revision_never_passes_the_pair_check(cli
 
 
 @pytest.mark.parametrize('tool', ['get_offer_sheet', 'get_offer_legal'])
-def test_troc_golden_text_survives_the_mcp_protocol_under_read_consent(client, access, offer_plane, tool):
+def test_equipment_offer_text_survives_the_mcp_protocol_under_read_consent(client, access, offer_plane, tool):
     levels(access, 'read')
     offer_plane['attachment_pages'] = True
     result = call(client, access, tool)
@@ -143,7 +143,7 @@ def test_backend_absences_conditions_and_bad_tae_are_preserved(client, access, o
         if problem == 'missing':
             native['missing'] = ['opening_fee_financed', 'engine']
         elif problem == 'condition':
-            native['unmet'] = [{'template_id': 'aldora-vo', 'template_name': 'Aldora VO',
+            native['unmet'] = [{'template_id': 'equipamiento', 'template_name': 'Equipamiento',
                 'field': 'opening_fee_financed', 'equals': False,
                 'message': 'Esta plantilla requiere comisión de apertura no financiada.'}]
         else:
@@ -159,7 +159,7 @@ def test_backend_absences_conditions_and_bad_tae_are_preserved(client, access, o
 
 
 def test_new_legal_fields_keep_sources_and_revision_checked_undo(client, access, offer_plane):
-    fields = {'engine': '1.5 TSI', 'bonus_by': 'Aldora Financial Services',
+    fields = {'engine': 'Eléctrico de dos velocidades', 'bonus_by': 'Proveedor Ejemplo',
               'optional_services': 'no se detallan servicios opcionales'}
     result = call(client, access, 'update_offer_sheet', fields=fields,
         provenance={field: MANUAL for field in fields}, expected_revision=1)
@@ -175,7 +175,7 @@ def test_exported_pack_helper_matches_both_tools_and_preserves_schema_versions(f
     from test_offers import BASE, CALCULATIONS
     fake.records[PATH + 'offer/'] = {'schema_version': 'offer-sheet.v1', 'data': {},
         'provenance': {}, 'revision': 7, 'calculations': CALCULATIONS}
-    fake.records[PATH + 'offer/legal/'] = {**GOLD, 'template_id': 'aldora-vo', 'revision': 2,
+    fake.records[PATH + 'offer/legal/'] = {**GOLD, 'template_id': 'equipamiento', 'revision': 2,
         'offer_revision': 7, 'missing': [], 'unmet': [], 'checks': []}
     fake.collections[PATH + 'attachments/'] = []
     offers.register(fake.registry, fake.bridge)
@@ -186,7 +186,7 @@ def test_exported_pack_helper_matches_both_tools_and_preserves_schema_versions(f
     assert result['revision'] == 7 and result['legal_revision'] == 2
     legal = asyncio.run(fake.registry.functions['get_offer_legal'](**BASE))
     assert legal['schema_version'] == 'offer-legal.v1'
-    assert legal['revision'] == 2 and legal['template_id'] == 'aldora-vo'
+    assert legal['revision'] == 2 and legal['template_id'] == 'equipamiento'
     for field in ('headline', 'legal', 'legal_status', 'missing', 'unmet', 'checks'):
         assert legal[field] == result[field]
 

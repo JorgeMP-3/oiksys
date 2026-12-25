@@ -1,4 +1,4 @@
-// The page of a guest in the new frame (oiksys-frame.v1, «The page of a guest»): what it shows for each session, that
+// The page of a guest in the new frame: what it shows for each session, that
 // the BFF serves it at any address and to nobody else, and a real browser that sees only that.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -49,7 +49,7 @@ test("a session or a permission that cannot be read shows no project", () => {
 });
 
 test("the BFF serves the page of a guest at any address, and to nobody else", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true, frameDefault: true }), guest = await f.sesion(GUEST), team = await f.sesion(ANA);
+  const f = await bff(t, { construir: true }), guest = await f.sesion(GUEST), team = await f.sesion(ANA);
   for (const path of ["/", "/next/", "/next/planificador/", "/tu-proyecto/", "/noticias/", "/guias/", "/_shell/sin-acceso/nada/"]) {
     let response = await f.pedir(path, guest);
     // An address of before goes first to its page of the frame, as for anybody.
@@ -71,8 +71,8 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const dist = await tempDir(t, "frame-guest-");
-  await build(dist, { marca: "OikSys" });
-  const f = await bff(t, { dist, newFrame: true, frameDefault: true }), cookie = await f.sesion(GUEST);
+  await build(dist);
+  const f = await bff(t, { dist }), cookie = await f.sesion(GUEST);
   for (const width of [1280, 360]) {
     const context = await browser.newContext({ viewport: { width, height: 860 }, locale: "es-ES" }), page = await context.newPage(), asked = [], errors = [];
     let answer = session({ projects: [{ id: P1, name: 'Uno <img src=x onerror="alert(1)">' }, { id: P2, name: "Dos" }] });

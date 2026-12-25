@@ -29,7 +29,7 @@ const html='<h1>Vista</h1><script>window.demo=1;</script><script src="./app.js">
 const artifact=()=>gzipSync(tar([{name:"./",type:"5"},{name:"./index.html",data:html},{name:"assets/",type:"5"},{name:"assets/test.css",data:"body{color:red}"},{name:"app.js",data:"export const example=1"},{name:"sub/index.html",data:"subpage"},{name:"contacto.html",data:"contact page"}]));
 async function fixture(t) {
   const dir=await tempDir(t, "cx6-webs-"); const identities=new Map();let calls=0;
-  await mkdir(join(dir,"shell"));await writeFile(join(dir,"index.html"),"portal");await writeFile(join(dir,"shell/index.html"),"shell");
+  await mkdir(join(dir,"next/entrada"),{recursive:true});await writeFile(join(dir,"next/entrada/index.html"),"portal");
   const config={websDir:join(dir,"webs"),dist:dir,key:randomBytes(32),secret:"synthetic-secret-for-webs-test-only",ownerIds:[OWNER],matrix,workspace:"demo"};
   const options={db:await testDb(t),fetchImpl:async (url,options)=>{
     calls++;assert.equal(url,INTERNAL_ORIGIN+"/nexo/me?workspace=demo");
@@ -175,12 +175,12 @@ test("Vista Host serves only registered static versions, ignores NEXO cookies an
   assert.equal((await f.request("/demo/v1/sub",{host:"vista.oiksys.example"})).bytes.toString(),"subpage");
   assert.equal(f.calls,before,"Vista must never request native identity");
   for(const path of ["/demo/v1/","/webs/demo/v1/"]){
-    assert.equal((await f.request(path,{host:"oiksys.example"})).status,302,`${path}: sin sesión, a la entrada`);
-    assert.equal((await f.request(path,{host:"oiksys.example",session:owner})).status,404,`${path}: el portal nunca sirve Vista`);
+    assert.equal((await f.request(path,{host:"oiksys.example"})).status,302,`${path}: with no session, to the sign-in`);
+    assert.equal((await f.request(path,{host:"oiksys.example",session:owner})).status,404,`${path}: the portal never serves Vista`);
   }
   assert.equal((await f.request("/auth/session",{session:owner,headers:{"x-forwarded-host":"vista.oiksys.example"}})).status,200);
   for(const host of ["vista.oiksys.example.evil.test","evil.test","vista.oiksys.example:9999"]) assert.equal((await f.request("/auth/login",{host})).status,404);
-  assert.equal((await f.request("/",{host:"oiksys.example"})).bytes.toString(),"portal");
+  assert.equal((await f.request("/next/",{host:"oiksys.example"})).bytes.toString(),"portal");
 });
 
 test("session binary uploads require Origin/CSRF and publishing permission; bearer is limited to its web",async t=>{
@@ -231,10 +231,10 @@ test("Webs audit failure rolls back writes; disk failure leaves no version or pa
   await rm(join(f.dir,"webs"));assert.equal((await f.ingest(created.publish_token)).status,201);
   await db.query("CREATE TRIGGER synthetic_version_failure BEFORE INSERT ON webs_versions FOR EACH ROW EXECUTE FUNCTION synthetic_failure()");
   assert.equal((await f.ingest(created.publish_token,"v2")).status,503);
-  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),["v1"],"ni v2 ni restos de staging");
+  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),["v1"],"neither v2 nor leftovers of staging");
 });
 
-test("P2: dos instancias publicando la misma versión en el volumen compartido: una gana, la otra 409, y ambas la sirven",async t=>{
+test("two instances publishing the same version on the shared volume: one wins, the other gets 409, and both serve it",async t=>{
   const f=await fixture(t),owner=await f.login(),{body:created}=await f.create(owner),other=await f.instance();
   const via=(server,label)=>new Promise((resolve,reject)=>{
     const bytes=artifact();
@@ -309,7 +309,7 @@ test("revoking a token during an upload cancels materialization; simultaneous in
   assert.equal((await f.request("/api/webs/demo/publish-token",{session:owner,method:"DELETE"})).status,200);
   finish();assert.equal(await completed,401);
   assert.equal((await f.server.websStore.versions(await f.server.websStore.get("demo"))).length,0);
-  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),[],"sin versión ni staging");
+  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),[],"no version and no staging");
 });
 
 test("deployment healthcheck bypasses Host routing only for exact GET /healthz",async t=>{

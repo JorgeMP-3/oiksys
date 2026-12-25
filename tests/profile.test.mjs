@@ -1,51 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { testDb } from "../test-support/pg.mjs";
-import { handleProfile, ProfileStore, validateProfile, profileBlocks, recommendations, newsRecommendationId } from "../src/profile.mjs";
-import { tempDir } from "../test-support/tmp.mjs";
+import { handleProfile, ProfileStore, validateProfile } from "../src/profile.mjs";
 
-const apps = JSON.parse(await readFile(new URL("../content/apps.json", import.meta.url)));
-const row = { error: null, total: 1, items: [{ name: "Sintético" }] };
-const panel = { today: row, alerts: row, grapheus: row, crm: row };
 const alice = "00000000-0000-4000-8000-000000000001", bob = "00000000-0000-4000-8000-000000000002";
 
-test("perfil: opciones cerradas, límites y rechazo de PII o permisos", () => {
+test("profile: closed options, limits and refusal of personal data or permissions", () => {
   assert.equal(validateProfile({ proposed_role: "accounts", apps: ["crm"] }).proposed_role, "accounts");
   for (const value of [{ role: "admin" }, { theme: "system" }, { background: "red" }, { proposed_department: "arbitrario" }, { email: "x@example.test" }, { userId: alice }, { permissions: ["admin"] }, { proposed_role: "owner" }, { apps: ["crm", "crm"] }, { interests: ["arbitrario"] }, { block_order: ["crm"] }, { dismissed: ["texto libre"] }, { dismissed: Array.from({ length: 201 }, (_, i) => `app:${i}`) }, null, [], { __proto__: null, proposed_role: "__proto__" }]) assert.throws(() => validateProfile(value));
+  // What the interface before let people choose is still read.
+  assert.doesNotThrow(() => validateProfile({ block_order: ["today", "pending", "review", "grapheus", "ready", "alerts"], dismissed: ["app:mcp"], background: "warm" }));
 });
 
-test("perfil a bloques: orden por rol, selección y solo datos recibidos", () => {
-  assert.deepEqual(profileBlocks({ proposed_role: "studio" }, panel), ["grapheus", "today", "alerts"]);
-  assert.deepEqual(profileBlocks({ proposed_role: "management", apps: ["analysis"] }, panel), ["alerts", "today"]);
-  assert.deepEqual(profileBlocks({ block_order: ["grapheus", "today"] }, panel), ["grapheus", "today"]);
-  assert.deepEqual(profileBlocks({ block_order: [] }, panel), []);
-  assert.deepEqual(profileBlocks({ proposed_role: "studio", apps: ["grapheus", "crm"] }, { today: { items: [] }, grapheus: { error: "forbidden", items: [] } }), []);
-  assert.deepEqual(profileBlocks({}, { today: row, alerts: { ...row, items: [] } }), ["today"]);
-  assert.deepEqual(profileBlocks({ status: "skipped" }, panel), ["today", "alerts", "grapheus"]);
-  assert.deepEqual(profileBlocks({ proposed_role: "studio", apps: ["grapheus"] }, { pending: row, review: row, ready: row, today: row }), ["pending", "review", "today", "ready"]);
-  assert.doesNotThrow(() => validateProfile({ block_order: ["today", "pending", "review", "grapheus", "ready", "alerts"] }));
-});
-
-test("recomendaciones: herramientas nuevas, intereses, releases, descartes estables y sin ejemplos", () => {
-  const profile = { proposed_role: "management", apps: ["plane"], interests: ["automatizacion"] };
-  const news = [{ app: "plane", repo: "synthetic/Plane", tag: "v1", title: "Novedad", url: "https://example.test/release", date: "2026-10-20" }];
-  const result = recommendations(profile, apps, news);
-  assert.ok(result.some(i => i.id === "app:mcp-claude"));
-  assert.ok(!result.some(i => i.id === "app:grapheus"));
-  assert.ok(result.some(i => i.id === newsRecommendationId("synthetic/Plane", "v1")));
-  assert.ok(!recommendations(profile, apps, news, { example: true }).some(i => i.kind === "Novedad"));
-  assert.deepEqual(recommendations({}, apps), []);
-  const dismissed = result.map(i => i.id);
-  assert.ok(recommendations({ ...profile, dismissed }, apps, news).every(i => !dismissed.includes(i.id)));
-  const unicode = { ...news[0], tag: "versión-🎨-".repeat(80) };
-  const [unicodeRecommendation] = recommendations(profile, apps, [unicode]).filter(i => i.kind === "Novedad");
-  assert.ok(unicodeRecommendation.id.length < 64);
-  assert.doesNotThrow(() => validateProfile({ ...profile, dismissed: [unicodeRecommendation.id] }));
-  assert.equal(recommendations(profile, apps, [...news, ...news]).filter(i => i.kind === "Novedad").length, 1);
-});
-
-test("API perfil: identidad servidor, aislamiento entre usuarios, persistencia entre sesiones y borrado", async t => {
+test("API profile: identity from the server, isolation between users, persistence between sessions and deletion", async t => {
   const db = await testDb(t);
   const call = (method, userId, body) => handleProfile({ method, userId, body, db, csrfToken: "csrf-sintetico" });
   assert.equal((await call("GET", null)).status, 401);
@@ -68,7 +35,7 @@ test("API perfil: identidad servidor, aislamiento entre usuarios, persistencia e
   assert.deepEqual((await db.query("SELECT user_id FROM profiles")).map(r => r.user_id), [bob]);
 });
 
-test("preferencias duraderas en la base compartida, sin correo ni datos de sesión", async t => {
+test("lasting preferences in the shared database, with no address or session data", async t => {
   const db = await testDb(t);
   await new ProfileStore(db).putProfile(alice, { status: "complete", proposed_department: "studio", theme: "dark", background: "cool" });
   // Another instance of the BFF opens its own store on the same database.
@@ -107,9 +74,9 @@ test("PATCH preserves other fields and combines concurrent proposals", async t =
   assert.equal(created.body.profile.status, "new");
 });
 
-// #1396: in production a PATCH stored the profile as an array ([object, "{…}", "{…}"]: postgres.js encoded the jsonb
+// A PATCH used to store the profile as an array ([object, "{…}", "{…}"]: postgres.js encoded the jsonb
 // parameter again), and every later read of that person's profile answered 503.
-test("perfil (#1396): un perfil guardado como array se lee mezclado, y el siguiente PATCH lo deja en objeto", async t => {
+test("profile: a profile saved as an array is read merged, and the next PATCH leaves it as an object", async t => {
   const db = await testDb(t);
   const store = new ProfileStore(db);
   await store.putProfile(alice, { proposed_role: "accounts" });

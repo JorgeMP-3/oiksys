@@ -1,4 +1,4 @@
-// Who to ask for access (oiksys-frame.v1, «Who administers»): the model that reads the names of who administers
+// Who to ask for access: the model that reads the names of who administers
 // and writes the sentence, alone and as the build serves it; and its place in «sin acceso».
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -53,28 +53,18 @@ test("the read: one request to the route of the contract; everything that is not
   assert.deepEqual(node, { textContent: "Pídeselo a <i>Ana</i> y vuelve a entrar desde el menú." });
 });
 
-test("built: the model with the name of the product in place, and «sin acceso» only asks for it after the bridge", async (t) => {
+test("built: the model with the name of the product in place, and «sin acceso» asks for it by its version", async (t) => {
   const dist = await tempDir(t, "frame-admins-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const frame = join(dist, "_frame/v1");
   const model = await import(pathToFileURL(join(frame, "admins-model.js")).href), built = (await import(pathToFileURL(join(frame, "es.js")).href)).default;
-  const node = { textContent: built.standIn.denied.text[0] };
+  const node = { textContent: built.standIn.denied.text };
   await model.nameAdministrators(node, built.standIn.denied.named, built.admins, answer(200, body("Ana", "Luis", "Marta", "Olga")));
   assert.equal(node.textContent, "Pídeselo a Ana, Luis, Marta u otra persona que administra OikSys y vuelve a entrar desde el menú.");
-  // denied.js: no static import (it asks for nothing without the mark); the model comes after the bridge is done
-  // and the sheet is shown, outside the block that undoes the page, and it changes the sentence the sheet holds.
-  const denied = await readFile(join(frame, "denied.js"), "utf8");
-  assert.doesNotMatch(denied, /^import\s/m);
-  assert.equal(denied.split("admins-model.js").length - 1, 1);
-  const load = /import\("\.\/admins-model\.js\?v=([0-9a-f]{16})"\)/.exec(denied);
-  assert.ok(load, "the model is dynamically imported by its 16-hex version");
+  // «Sin acceso» asks for the model once the frame has started, and it changes the sentence that is already there.
+  const page = await readFile(join(frame, "page.js"), "utf8"), load = /import\("\.\/admins-model\.js\?v=([0-9a-f]{16})"\)/.exec(page);
+  assert.ok(load, "the model is imported by its 16-hex version, and only where the sentence is");
   assert.equal(load[1], await hashOf(join(frame, "admins-model.js")));
-  const reveal = denied.indexOf('sheet.removeAttribute("hidden")');
-  const rethrow = denied.indexOf("throw error;");
-  assert.ok(reveal >= 0 && reveal < load.index);
-  assert.ok(rethrow >= 0 && rethrow < load.index);
-  assert.match(denied, /const lines = t\.denied\.text\.map\(\(text\) => el\("p", \{ text \}\)\);/);
-  assert.match(denied, /await nameAdministrators\(lines\[0\], t\.denied\.named, T\.admins, ask\);/);
   // Mi perfil carries the model with its hash, like its other imports.
   assert.match(await readFile(join(frame, "profile.js"), "utf8"), /from "\.\/admins-model\.js\?v=[0-9a-f]{16}"/);
 });

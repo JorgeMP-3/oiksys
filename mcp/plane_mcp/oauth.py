@@ -25,7 +25,7 @@ import httpx
 import jwt
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import update
 from sqlmodel import Session, select
 
@@ -46,10 +46,10 @@ from plane_mcp.models import User
 from plane_mcp.db import take_limit
 from plane_mcp.models import PendingAuthorization
 from plane_mcp.config import encrypt
+from plane_mcp.pages import error_page
 from plane_mcp.plane import service_call
 import json
 from datetime import datetime, timezone
-from html import escape
 
 router = APIRouter(tags=["oauth"])
 
@@ -87,7 +87,7 @@ async def protected_resource_metadata() -> dict:
         "authorization_servers": [tokens.issuer()],
         "scopes_supported": [tokens.SCOPE],
         "bearer_methods_supported": ["header"],
-        "resource_name": await branding.product_name(),
+        "resource_name": branding.NAME,
     }
 
 
@@ -129,8 +129,8 @@ def _oauth_error(error: str, description: str, status_code: int = 400) -> JSONRe
 
 
 def _nexo_client_error():
-    return JSONResponse({'error': 'invalid_client', 'error_description': f'{branding.cached_name()} confidential client authentication required'},
-        status_code=401, headers={**NO_STORE, 'WWW-Authenticate': f'Basic realm="{branding.cached_name()}"'})
+    return JSONResponse({'error': 'invalid_client', 'error_description': f'{branding.NAME} confidential client authentication required'},
+        status_code=401, headers={**NO_STORE, 'WWW-Authenticate': f'Basic realm="{branding.NAME}"'})
 
 
 def _client_ip(request: Request) -> str:
@@ -261,25 +261,20 @@ async def legacy_plane_exchange(code, state):
     return await service_call("exchange", {"code": code, "state": state})
 
 
-def error_page(message):
-    return HTMLResponse("<p>" + escape(message) + "</p>", status_code=400,
-                        headers={**NO_STORE, "X-Frame-Options": "DENY"})
-
-
 @router.get("/oauth/callback")
 async def plane_callback(request: Request, state: str = Query(max_length=2048),
                          code: str = Query("", max_length=2048), error: str = Query("", max_length=100)):
     cookie = request.cookies.get("plane_mcp_state", "")
     if not cookie or not hmac.compare_digest(cookie, state):
-        return error_page("The browser authorization state does not match. Reconnect.")
+        return error_page("Este navegador no es el que empezó la conexión.")
     with Session(_engine) as session:
         pending = session.get(PendingAuthorization, tokens.digest(state))
         if pending is None or pending.used or pending.expires_at <= int(time.time()):
-            return error_page("Authorization expired or already used")
+            return error_page("La solicitud ha caducado o ya se ha usado.")
         claimed = session.exec(update(PendingAuthorization).where(
                     PendingAuthorization.id == pending.id, PendingAuthorization.used.is_(False)).values(used=True))
         if claimed.rowcount != 1:
-            return error_page("Authorization already used")
+            return error_page("La solicitud ya se ha usado.")
         data = json.loads(pending.request_data)
         session.commit()
     if error:
@@ -289,7 +284,7 @@ async def plane_callback(request: Request, state: str = Query(max_length=2048),
         try:
             exchanged = await legacy_plane_exchange(code, state)
         except Exception:
-            return error_page("Plane authorization cannot be exchanged. Reconnect.")
+            return error_page("Plane no ha confirmado la autorización.")
         profile = first_party.profile(data['client_id'])
         if profile is not None and (not profile.valid_scope(data['scope'])
                 or data.get('purpose') != profile.PURPOSE
@@ -300,7 +295,7 @@ async def plane_callback(request: Request, state: str = Query(max_length=2048),
                 await service_call('revoke', {'token_id': exchanged['token_id']})
             except Exception:
                 logging.getLogger(__name__).warning('Nexo credential exchange rejected')
-            return error_page(f'Invalid {branding.cached_name()} authorization. Reconnect.')
+            return error_page(f'La autorización de {branding.NAME} no es válida.')
         with Session(_engine) as session:
             user = session.get(User, exchanged["user_id"]) or User(id=exchanged["user_id"])
             session.add(user)

@@ -13,7 +13,7 @@ const nodes = (root, tag) => all(root, (node) => node.tagName === tag.toUpperCas
 
 test("Plan renders only the existing read, preserves the address and keeps incomplete counts explicit", async (t) => {
   const dist = await tempDir(t, "frame-plan-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch", "history"]) delete globalThis[name]; });
   async function open(query = "") {
     const copy = await tempDir(t, "frame-plan-page-");

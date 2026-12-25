@@ -1,4 +1,4 @@
-// «Without a Plane link» (oiksys-frame.v1): a session of the team whose account has no Plane link gets 409
+// A person with no Plane link (oiksys-frame.v1, «What the server says»): a session of the team whose account has no Plane link gets 409
 // plane_link_required from every read of /api/sections/*. The blocks that read Plane then say what is missing and
 // how to fix it, with no «Reintentar». The built script of Inicio runs against a fake page.
 import assert from "node:assert/strict";
@@ -42,7 +42,7 @@ test("planeProjectCount only counts the projects confirmed by a connected Plane 
 
 test("Inicio with no Plane link: each block says what is missing and how it is fixed, with no «Reintentar»", async (t) => {
   const dist = await tempDir(t, "frame-plane-link-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const session = { workspace: { slug: "demo" } };
   // Each block on a page of its own: each page has its own copy of the script, as each page load has.

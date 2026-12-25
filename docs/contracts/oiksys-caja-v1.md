@@ -57,7 +57,6 @@ read, 503.
   report-uri /api/bff/v1/csp-informes
   ```
 
-
 - Every other file of the tool carries `default-src 'none'; sandbox`, so that opened by itself it does nothing, and all
   carry `X-Content-Type-Options: nosniff`. Files that are not documents carry `Access-Control-Allow-Origin: *`, because
   the frame has an opaque origin.
@@ -75,8 +74,8 @@ frame: `ok:frame=next;theme=<id>;mode=light|dark`, and nothing else: no person, 
 - `/_shell/v1/pre.js`, which the document of a tool links, reads the name and paints with the portal's colours, type and
   mode (`data-ok-look="next"`). It reads it only inside a frame with its storage closed, only once, and only in exactly
   that form with a theme it knows. Without `pre.js`, or with another name, nothing changes.
-- The fonts of `/brand/` and `/_frame/v1/fonts/` (`.woff2`) carry `Access-Control-Allow-Origin: *`. Nothing else of
-  `/_frame/` can be loaded from a tool.
+- The fonts of `/_frame/v1/fonts/` and those of `/brand/`, where an installation keeps the ones of its own theme (`.woff2`),
+  carry `Access-Control-Allow-Origin: *`. Nothing else of `/_frame/` can be loaded from a tool.
 - A theme changed while the tool is open is seen when the page is loaded again.
 
 ## The protocol
