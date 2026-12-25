@@ -20,20 +20,21 @@ export function createPlan({ read, address }) {
     const id = ++run, pages = [];
     set({ ...change, kind: "loading", value: null, partial: false });
     const { month } = state;
+    let cursors = null;
     try {
-      let cursors = null;
       do {
         const query = new URLSearchParams({ month, ...Object.fromEntries(Object.entries(cursors ?? {}).filter(([, cursor]) => cursor).map(([key, cursor]) => ["cursor_" + key, cursor])) });
         const page = await read("/api/sections/planner?" + query, { timeout: SLOW });
         if (id !== run) return;
-        if (page?.schema_version !== "nexo-planificador.v1" || !Array.isArray(page.current) || !Array.isArray(page.previous)) throw new Error("plan_invalid");
+        if (page?.schema_version !== "nexo-planificador.v1" || page.month !== month || !Array.isArray(page.projects) || !Array.isArray(page.current) || !Array.isArray(page.previous)) throw new Error("plan_invalid");
         pages.push(page);
         cursors = remainingCursors(cursors, page.next_cursor);
       } while (Object.values(cursors).some(Boolean) && pages.length < PAGES);
-      set({ kind: "ready", value: merge(pages), partial: Object.values(cursors).some(Boolean), at: Date.now() });
     } catch (error) {
       if (id === run) set({ kind: failure(error), connect: planeLinkNeeded(error)?.connect });
+      return;
     }
+    set({ kind: "ready", value: merge(pages), partial: Object.values(cursors).some(Boolean), at: Date.now() });
   }
   /** What the person chooses is a step of the history; what the page settles by itself replaces the one it is on. */
   function go(change, { replace = false } = {}) {

@@ -2,10 +2,11 @@
 // so whoever opens it on any day finds a month half done, the one before beside it and the next one hardly begun. The
 // client without a cycle has none this month on purpose. `due_date` and `assignees` are not in today's read of Plane:
 // the page says so where it shows them (docs/contracts/oiksys-frame-v1.md, «Plan»).
+import { shiftMonth as shift } from "../../public/planner-model.js";
+
 const DAY_MS = 86400_000, DEFINITION = "00000000-0000-4000-8000-0000000000d1";
 const dayOf = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(date);
 const plus = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
-const shift = (month, n) => { const [year, number] = month.split("-").map(Number), at = year * 12 + number - 1 + n; return `${Math.floor(at / 12)}-${String(at % 12 + 1).padStart(2, "0")}`; };
 const lastDay = (month) => plus(shift(month, 1) + "-01", -1);
 
 // Each campaign: the month it is in, counted from this one, and its client in the order of the directory. `from` is the
@@ -33,7 +34,7 @@ const CAMPAIGNS = [
   { n: 123, at: 0, client: 0, name: "Taller de cocina de invierno", until: 37, legal: "faltan_datos", doubts: 2, from: 113, order: "clone", phase: "producing", due: 5, who: ["luis"], ads: [0, 0] },
   { n: 124, at: 0, client: 0, name: "Menú de temporada", until: -4, from: 111, order: "clone", ...LIVE, ads: [3, 3], due: -20, result: [734.2, 46] },
   { n: 125, at: 0, client: 0, name: "Reservas de grupo", until: 21, from: 112, order: "modify_price", ...LIVE, ads: [2, 2], due: -21, result: [688.4, 52] },
-  { n: 126, at: 0, client: 1, name: "Curso intensivo de inglés", until: 37, order: "modify_elements", phase: "production", due: 4, who: ["luis"], ads: [0, 0] },
+  { n: 126, at: 0, client: 1, name: "Curso intensivo de inglés", until: 37, from: 116, order: "modify_elements", phase: "production", due: 4, who: ["luis"], ads: [0, 0] },
   { n: 127, at: 0, client: 1, name: "Becas para familias", missing: true, due: 11, group: "unstarted", phase: null, who: [], ads: [0, 0] },
   { n: 128, at: 0, client: 1, name: "Conversación en línea", until: null, order: "new_campaign", phase: "ready_for_design", due: null, who: [], ads: [0, 0] },
   { n: 129, at: 0, client: 1, name: "Clases de prueba", until: 21, from: 115, order: "clone", ...LIVE, ads: [2, 2], due: -22, result: [521.7, 33] },
@@ -54,8 +55,9 @@ const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export function planAnswer({ query, mode, projects, visible, names = {}, ids = {}, now = new Date() }) {
   const failure = { 403: [403, "forbidden"], 404: [404, "not_found"], grande: [409, "read_limit"], 503: [503, "request_failed"] }[mode];
   if (failure) return [failure[0], { error: { code: failure[1] } }];
-  const today = dayOf(now), present = today.slice(0, 7), month = query.get("month") ?? present, previous = shift(month, -1), only = query.get("project_id");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return [400, { error: { code: "invalid_month" } }];
+  const today = dayOf(now), present = today.slice(0, 7), month = query.get("month") ?? present, only = query.get("project_id");
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return [400, { error: { code: "invalid_month" } }];
+  const previous = shift(month, -1);
   const clients = projects.map((project, i) => ({ i, project, client: visible.find((client) => client.plane_project_id === project.id) })).filter(({ project, client }) => client && (!only || project.id === only));
   const of = (one) => clients.find(({ i }) => i === one.client), reference = (one) => one && { id: idOf(one.n), key: `${projects[one.client].identifier}-${one.n}`, href: `/demo/browse/${projects[one.client].identifier}-${one.n}/` };
   const row = (one) => {
@@ -67,7 +69,8 @@ export function planAnswer({ query, mode, projects, visible, names = {}, ids = {
       origin: reference(CAMPAIGNS.find((other) => other.n === one.from)) ?? null, continued: reference(CAMPAIGNS.find((other) => other.from === one.n)) ?? null,
       ads: { linked: one.ads[0], active: one.ads[1] },
       results: result ? [{ currency: "EUR", definition_id: DEFINITION, data_origin: "synthetic", spend: result[0].toFixed(2), leads: result[1], cpl: (result[0] / result[1]).toFixed(2) }] : [],
-      due_date: one.due == null ? null : plus(today, one.due), assignees: (one.who ?? []).map((key) => ({ id: ids[key] ?? key, display_name: names[ids[key]] ?? key })) };
+      ...("due" in one && { due_date: one.due == null ? null : plus(today, one.due) }),
+      ...(one.who && { assignees: one.who.map((key) => ({ id: ids[key] ?? key, display_name: names[ids[key]] ?? key })) }) };
   };
   const rows = (which) => (mode === "vacio" ? [] : CAMPAIGNS.filter((one) => shift(present, one.at) === which && of(one)).map(row));
   // «muchos»: the month of an agency with a dozen campaigns for each one there is here.
@@ -75,7 +78,7 @@ export function planAnswer({ query, mode, projects, visible, names = {}, ids = {
   // The third client has its cycles of the other months, and nobody has opened the one of this month.
   const cycle = (which, i) => (i === 2 && which === present ? { state: "missing" } : { state: "available", name: which });
   return [200, { schema_version: "nexo-planificador.v1", generated_at: now.toISOString(), today, month, previous_month: previous,
-    periods: { current: month > present ? null : { from: `${month}-01`, to: month === present ? today : lastDay(month) }, previous: { from: `${previous}-01`, to: lastDay(previous) } },
+    periods: { current: month > present ? null : { from: `${month}-01`, to: month === present ? today : lastDay(month) }, previous: previous > present ? null : { from: `${previous}-01`, to: previous === present ? today : lastDay(previous) } },
     projects: clients.map(({ i, project, client }) => ({ project: { id: project.id, identifier: project.identifier, name: client.name }, cycles: { current: cycle(month, i), previous: cycle(previous, i) }, analysis: "available" })),
     current: many(rows(month)), previous: many(rows(previous)), decision: { state: "unavailable" }, next_cursor: { current: null, previous: null } }];
 }
