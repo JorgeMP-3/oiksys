@@ -19,7 +19,7 @@ const VERSIONS = 20, DRAFTS = 60, BODY = 600_000;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const refused = (status, code, more) => Object.assign(new Error(code), { status, code, more });
 // What Inicio brings of an application, besides its place in the menu and in the page of a client.
-const SOURCES = { studio: ["pieces"], paid: ["signals"] };
+const SOURCES = { studio: ["pieces"], results: ["signals"] };
 
 /**
  * A logo is a file that one person sends and everybody sees, so only pixels stay: a PNG whose picture opens, of a size that
@@ -213,8 +213,16 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   const json = (res, status, value) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(value));
 
   /** The example's server, with the company around it. */
+  // Old bookmarks, role choices and previews follow the work to its current page. The technical map stays in Help.
+  const moved = new Map([[PAGES.paid, PAGES.results], [PAGES.tray, PAGES.home + "?ver=llegado"],
+    [PAGES.tools, PAGES.all], [PAGES.aplicaciones, PAGES.guias + "?tipo=aplicaciones"]]);
   const around = (answer) => async (req, res) => {
     const url = new URL(req.url, "http://localhost"), path = url.pathname;
+    if (moved.has(path) && ["GET", "HEAD"].includes(req.method)) {
+      const next = new URL(moved.get(path), url);
+      for (const [key, value] of url.searchParams) if (!next.searchParams.has(key)) next.searchParams.set(key, value);
+      return res.writeHead(302, { location: next.pathname + next.search, "cache-control": "no-store" }).end();
+    }
     if (path.startsWith(LOGOS) && logos.has(path.slice(LOGOS.length, -4)))
       return res.writeHead(200, { "content-type": "image/png", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=86400, immutable" }).end(logos.get(path.slice(LOGOS.length, -4)).png);
     if (path === API || path.startsWith(API + "/")) return answerApi(req, path).then((value) => json(res, 200, value), (error) => {

@@ -8,7 +8,7 @@ import { mountResults } from "./results-view.js";
 import R from "./es-results.js";
 
 startFrame();
-const has = (id) => (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === id));
+const has = (id) => (data.catalogue ?? []).some((group) => group.items.some((item) => (item.reads ?? [item.id]).includes(id)));
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 // Which client and which period this person saw last, in this browser: its reference and never its name or its figures.
 const MINE = `ok:results:${data.person?.id ?? ""}`;

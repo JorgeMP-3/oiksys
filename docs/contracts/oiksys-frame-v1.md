@@ -613,6 +613,11 @@ who makes, approves or picks up pieces; a company that does not work with them d
 (what is remembered and sent, no DOM), `pieces-view.js` (only draws) and `es-pieces.js` (the text). What a write needs
 and answers is in `oiksys-work-v1.md`.
 
+- In the combined example, `studio` and `results` catalogue entries include `reads`, the allowed subset of their own
+  section and `paid`. Each can appear with `["paid"]` alone. This never grants a report, creative work or approval.
+  Readers of an older catalogue fall back to the original section IDs. The server checks every request independently.
+  In this example the old addresses for Resumen, Bandeja, Herramientas and Aplicaciones lead to Resultados, Avisos,
+  Menú and Ayuda respectively. The detailed connection map remains a reference in Ayuda.
 - **Each part has its own permission,** the role matrix as the page's `catalogue` says it: Estudio gives the steps, the
   filters by person, the team and the creative performance; Paid Media gives «Por publicar». Who only has Paid Media sees
   that list and nothing else, with no views to choose. A refused part leaves the page; a failure is said in its own step.

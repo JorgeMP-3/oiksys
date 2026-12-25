@@ -1,3 +1,4 @@
+import F from "./es.js";
 // OikSys frame v1 · the Spanish text of Ayuda: its views, the answers written for the people who use OikSys, and the
 // problems they tell. `{who}` is who administers, by name, and
 // `{clients}`, what this company calls its clients in the menu; `{all}`, `{mine}` and `{arrived}` are
@@ -29,7 +30,7 @@ export default {
     cliente: ["work", "Ver todo junto en {clients}", "Lo que sabe cada aplicación de una ficha", ["Abre {clients} y elige una.", "Cada bloque dice de qué aplicación viene.", "Con «Abrir» sigues en esa aplicación."], { open: ["Abrir {clients}", "clients"] }],
     herramienta: ["work", "Abrir una herramienta del equipo", "Las que ha hecho tu empresa", ["Abre {all}.", "Baja hasta «Herramientas del equipo».", "Elige una. Se abre aquí mismo."], { when: "tool", open: ["Abrir {all}", "all"] }],
     pedir: ["work", "Pedir una herramienta", "Contando qué haces hoy a mano", ["Di qué quieres que haga, con una frase.", "Pon un ejemplo inventado: con qué empiezas y qué tiene que salir.", "Mira en «Problemas» en qué queda."], { when: "problems" }],
-    crear: ["work", "Crear una herramienta tú", "Si trabajas con un agente", ["Abre {all} y pulsa «Crear una herramienta».", "Sigue los pasos de esa página."], { when: "tools", open: ["Ver cómo", "tools"] }],
+    crear: ["work", "Crear una herramienta tú", "Si trabajas con un agente", F.gallery.make.steps.map(([title, step]) => title + ". " + step), { when: "tools" }],
     aspecto: ["account", "Ponerlo en claro o en oscuro", "Se recuerda en este navegador", ["Pulsa tu nombre.", "Elige «Claro» u «Oscuro»."], { open: ["Abrir Mi perfil", "perfil"] }],
     menu: ["account", "Ordenar tu menú", "Lo que usas, arriba", ["Abre Mi perfil y entra en «Tu menú».", "Sube, baja, pon o quita lo que quieras.", "Guarda. Lo que quites sigue en {all}."], { open: ["Ordenar mi menú", "perfil?ver=menu"] }],
     plane: ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Mi perfil y entra en «Plane».", "Pulsa «Conectar» y entra con tu cuenta."], { when: "connect_plane", open: ["Abrir Mi perfil", "perfil?ver=plane"] }],

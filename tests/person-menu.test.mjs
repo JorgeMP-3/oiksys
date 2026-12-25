@@ -52,6 +52,15 @@ test("a page that is in no list of the menu is under «Menú», on a computer an
   assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/", "/clients/"], ["/help/", "/all/"], ["/all/", "/all/"]]);
 });
 
+test("Paid Media alone gives both destinations, only the paid feed and no creative actions", () => {
+  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => id === "paid", readable: new Set(), connected: true, workspace: "demo", gallery: true, tools: [] });
+  const entries = new Map(page.data.catalogue.flatMap(group => group.items.map(item => [item.id, item])));
+  for (const id of ["studio", "results"]) assert.deepEqual(entries.get(id).reads, ["paid"]);
+  for (const id of ["paid", "tray", "tools", "conexiones", "aplicaciones"]) assert.ok(!entries.has(id));
+  assert.ok(!page.data.sources.includes("pieces") && !page.data.can.includes("approve"));
+  assert.ok(!page.data.blocks.some(block => block.id === "studio"));
+});
+
 test("Todo lists first what a person uses, and last the administration and their account", () => {
   const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
   const [pages] = page.data.catalogue;

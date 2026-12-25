@@ -155,7 +155,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage(common),
-    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? apps : [], guides: complete ? guides : null }),
+    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? [...apps, websApp] : [], guides: complete ? guides : null }),
     "next/perfil/index.html": profilePage({ ...common, matrix, plugins, local: !SERVICES.plane, guides: complete }),
     ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
     ...(SERVICES.plane ? {
