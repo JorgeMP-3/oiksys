@@ -46,7 +46,7 @@ services:
       - {source: pg_iam, target: iam}
       - {source: pg_bff, target: bff}
     volumes:
-      - ${STATE}/postgres:/var/lib/postgresql
+      - ${STATE}/${PG_FOLDER:-postgres}:/var/lib/postgresql
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks: [storage, accounts]
     healthcheck:
