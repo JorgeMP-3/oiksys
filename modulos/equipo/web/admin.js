@@ -141,7 +141,7 @@ async function accounts(section, me, notice = "", pending = false) {
   try {
     if (roles.status !== 200) throw Object.assign(new Error(), { status: roles.status });
     users = parseRoles(roles.body); options = parseMatrix(matrix.body);
-  } catch (error) { section.dataset.state = "error"; status.textContent = roleMessage(error.status ?? 503); ready(); return; }
+  } catch (error) { section.dataset.state = "error"; status.textContent = roleMessage(error.status ?? 503, status.textContent); ready(); return; }
   let people = null;
   try { if (ids.status === 200) people = parseIdentities(ids.body); } catch {}
   let pendingBajas = local ? new Map() : null, adoptedPeople = null;
@@ -358,10 +358,15 @@ async function membershipControls(section, me, pending, lock, reload, current) {
     if (typeof person.user_id !== 'string' || ![null, 'team', 'client'].includes(person.member_type)) continue;
     const name = typeof person.name === 'string' && person.name && !person.name.includes('@') ? person.name : person.user_id;
     const row = el('tr'), heading = el('th', undefined, name), cell = el('td'), select = el('select');
-    heading.scope = 'row'; select.setAttribute('aria-label', `Clasificación de ${name}`);
+    heading.scope = 'row';
+    if (person.is_owner === true && person.member_type === 'team') {
+      cell.textContent = ES.classification.owner;
+      row.append(heading, cell); tbody.append(row); continue;
+    }
+    select.setAttribute('aria-label', `Clasificación de ${name}`);
     select.append(new Option('Sin clasificar', '', person.member_type === null, person.member_type === null),
-      new Option('Equipo', 'team', person.member_type === 'team', person.member_type === 'team'),
-      new Option('Invitada', 'client', person.member_type === 'client', person.member_type === 'client'));
+      new Option('Equipo', 'team', person.member_type === 'team', person.member_type === 'team'));
+    if (person.is_owner === false) select.append(new Option('Invitada', 'client', person.member_type === 'client', person.member_type === 'client'));
     const save = el('button', 'ok-btn is-sm', 'Guardar'); save.type = 'button';
     const update = () => { save.disabled = pending || !me || !select.value || select.value === person.member_type; };
     select.disabled = pending || !me; select.addEventListener('change', update); update();

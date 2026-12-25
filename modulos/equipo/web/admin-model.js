@@ -234,7 +234,12 @@ export const CUT_NOW = "Este ajuste se aplica en cuanto Plane confirma quién es
   + " A los clientes este panel no les ofrece una baja individual ni cierra su sesión; su acceso a Plane se gestiona en Plane.";
 export const PENDING = "Espera un momento y pulsa «Comprobar» antes de volver a operar.";
 
-export function roleMessage(status) { return status === 200 ? "" : accountMessage(status); }
+// A failed refresh says nothing about a preceding write. Preserve the result already confirmed by the server.
+export function roleMessage(status, notice = "") {
+  if (status === 200) return notice;
+  const reason = status === 401 ? accountMessage(401) : status === 403 ? ES.classification.denied : ES.classification.unavailable;
+  return [notice, reason].filter(Boolean).join(" ");
+}
 
 export function accountMessage(status) {
   if (status === 401) return "Tu sesión ha terminado. Vuelve a entrar.";
