@@ -28,9 +28,9 @@ const REQUESTS = {
 };
 // Which of them take the row off the list, and which can be taken back afterwards.
 export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve"]);
-export const undoable = (action, row) => ["done", "later"].includes(action) || (action === "seen" && row.source !== "agents");
+export const undoable = (action, row) => ["done", "later"].includes(action) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
 /** The action that takes back another one, as [action, input]. */
-export const undoOf = (action) => (action === "later" ? ["back", {}] : [action, { undo: true }]);
+export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : [action, { undo: true }]);
 
 /** Why it was not done, from the status and the code of the answer. */
 export function problemOf(status, body) {
@@ -63,8 +63,30 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 
+/**
+ * Creates to-dos, each one once: `request_id` says that two sends are the same one (oiksys-work.v1). It changes with what
+ * is sent, and it is kept until the answer is a yes, so trying again after a lost answer never leaves two.
+ * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [kept]  survives a refresh
+ * @returns {(item: object) => Promise<{ ok: true, item: object } | { ok: false, problem: { kind: string } } | null>}  null: one is already on its way
+ */
+export function todoMaker(send, kept = { get: () => null, set() {} }, { uuid = () => crypto.randomUUID() } = {}) {
+  const KEY = "todo-request";
+  let busy = false, last = JSON.parse(kept.get(KEY) ?? "null");
+  return async (item) => {
+    if (busy) return null;
+    const content = JSON.stringify(item);
+    if (last?.content !== content) kept.set(KEY, JSON.stringify(last = { content, id: uuid() }));
+    busy = true;
+    const answer = await send("/api/work/v1/todos", { ...item, request_id: last.id }).catch(() => null);
+    busy = false;
+    if (![200, 201].includes(answer?.status)) return { ok: false, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } };
+    kept.set(KEY, last = null);
+    return { ok: true, item: answer.body.item };
+  };
+}
+
 /** What the problem offers next: trying again, reading again, or nothing. */
-export const wayOut = (problem) => ({ down: "retry", unknown: "check" }[problem.kind] ?? null);
+export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown: "check" }[problem.kind] ?? null);
 export const problemText = (problem) => (problem.kind === "changed" ? T.problems.changed(problem.who) : T.problems[problem.kind] ?? T.problems.down);
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */

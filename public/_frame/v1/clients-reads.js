@@ -2,7 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf } from "./clients-model.js";
-import { todoRows } from "./home-model.js";
+import { laterOf, todoRows } from "./home-model.js";
 import T from "./es-work.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
@@ -68,6 +68,7 @@ export function clientReads({ read, link, session = null }) {
     figures,
     // The next thing this person has to do for each client, where the to-dos are of OikSys.
     todos: async () => todoRows(await read("/api/work/v1/todos")),
+    later: async () => laterOf(await read("/api/work/v1/later")),
     registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
     block: (name) => BLOCKS[name] ?? null,
     /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */

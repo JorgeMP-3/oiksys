@@ -111,7 +111,9 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await json(work + "/tasks/t1/done", { done: false, revision: 2 });
   const assign = () => request(work + "/tasks/t1/assign", { person_id: paid.session.user.id, revision: 3 }).then(r => r.status);
   assert.deepEqual((await Promise.all([assign(), assign()])).sort(), [200, 409]);
-  await json(work + "/tasks/t1/assign", { person_id: admin.session.user.id, revision: 4 }, 404);
+  // Whoever gave it may take it back while nobody has touched it since.
+  await json(work + "/tasks/t1/assign", { person_id: admin.session.user.id, revision: 4 });
+  await json(work + "/tasks/t1/assign", { person_id: paid.session.user.id, revision: 5 });
   assert.ok((await paid.json(tasks)).items.some(item => item.id === "t1"));
   assert.ok(!(await json(tasks)).items.some(item => item.id === "t1"));
   await json(work + "/notifications/n1/seen", { seen: true });

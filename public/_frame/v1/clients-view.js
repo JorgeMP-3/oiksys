@@ -8,8 +8,8 @@ import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
 import { CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
 import { needsOf, problemText } from "./work-actions.js";
-import { shortDay } from "./work-dates.js";
-import { ask, askEnd, button, doneLine, empty, focusRow, icon, label, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { namedDay, shortDay } from "./work-dates.js";
+import { ask, askEnd, because, button, closeButton, doneLine, empty, focusRow, icon, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
 
 const t = T.clients, a = T.actions;
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -22,8 +22,6 @@ function changeOf(value, lowerIsBetter = false) {
 /** What is not known is a dash, never a zero. */
 const valueOf = (value) => (value == null || value === "—" ? html`<span aria-hidden="true">—</span><span class="ok-sr">${t.crm.unknown}</span>` : value);
 const amount = (n, currency) => (n == null ? null : money(n, currency)), number = (n) => (n == null ? null : count(n));
-/** Something said beside what it is about, and why when it is pressed. */
-const because = (needs, name, why) => html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${why}</p></details>`;
 const simulated = (app) => because("simulated", t.simulated, t.simulatedAbout(app));
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const figures = (items) => html`<dl class="ok-figures">${items.map(([name, value, change = nothing]) => html`<div><dt>${name}</dt><dd>${valueOf(value)}${change}</dd></div>`)}</dl>`;
@@ -58,7 +56,7 @@ const BLOCKS = {
   studio: (answer) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review)}${pieces(t.studio.pending, answer.pending)}</div>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
-const formProblem = (problem) => (problem.kind === "changed" && problem.name ? t.form.changed(problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
+const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.archived ? "repeatedArchived" : "repeated"](problem.name) : ["changed", "renamed"].includes(problem.kind) && problem.name ? t.form[problem.kind](problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
 
 /**
  * @param {Element} place
@@ -66,7 +64,7 @@ const formProblem = (problem) => (problem.kind === "changed" && problem.name ? t
  */
 export function mountClients(place, { clients, blocks, data, costs, manages }) {
   // What is only of this screen: the to-do being written for the open client, and the question that is open.
-  const ui = { text: "", problem: null }, seen = { open: null, focus: null, problem: null }, me = data.person?.id;
+  const ui = { text: "", problem: null }, seen = { open: null, focus: null, problem: null, rows: 0 }, left = settling(place), me = data.person?.id;
   let question = null;
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
 
@@ -81,7 +79,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!todos ? nothing : html`<span class="ok-client-next">${next ? html`<i>${t.yours}: </i>${next.title}${next.due ? html`<span ?data-late=${next.due < today()}> · ${shortDay(next.due)}</span>` : nothing}` : t.nothingYours}</span>`}
+        ${!todos ? nothing : html`<span class="ok-client-next">${next ? html`<i>${t.yours}: </i>${next.title}${next.until ? html`<span> · ${t.backOn(namedDay(next.until))}</span>` : next.due ? html`<span ?data-late=${next.due < today()}> · ${shortDay(next.due)}</span>` : nothing}` : t.nothingYours}</span>`}
       </a>
     </li>`;
   }
@@ -97,7 +95,17 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null, state.todos.kind === "ready" ? clients.todosOf(one.id) : null))}</ul>
       ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${own.simulated ? simulated(own.label) : nothing}</div>` : nothing}
+      ${manages ? archived(state) : nothing}
     </section>`;
+  }
+
+  /** What was archived, under the list and only when it is asked for: each one with its way back. */
+  function archived({ archived: known, busy }) {
+    const w = t.archived;
+    return html`<button class="ok-older" type="button" aria-expanded=${String(Boolean(known))} @click=${() => clients.archived(!known)}>${w.show}</button>
+      ${!known ? nothing : known.kind === "loading" ? loading() : known.kind === "down" ? problemLine(w.down, html`<button type="button" @click=${() => clients.archived(true)}>${T.retry}</button>`)
+        : !known.rows.length ? html`<p class="ok-list-note" role="status">${w.none}</p>`
+        : html`<ul class="ok-rows" aria-label=${w.name}>${repeat(known.rows, (one) => one.id, (one) => html`<li class="ok-client is-archived" ?data-busy=${busy.has(one.id)}><b>${one.name}</b>${button({ label: w.back, disabled: busy.has(one.id), click: () => clients.recover(one) })}</li>`)}</ul>`}`;
   }
 
   // ── The open client ───────────────────────────────────────────────────────
@@ -108,22 +116,28 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       event.preventDefault();
       const field = event.currentTarget.querySelector("input"), text = ui.text.trim();
       if (text) {
-        ui.problem = await clients.add(text, me);
-        if (!ui.problem) ui.text = "";
+        const problem = await clients.add(text, me);
+        // The second Enter of two: the first one is on its way, and says how it went.
+        if (problem?.kind === "busy") return;
+        ui.problem = problem;
+        // The client is no longer of this person: what was written stays in this tab, and nothing else does.
+        if (!clients.client()) return;
+        // What was written meanwhile is another one, and stays.
+        if (!problem && ui.text.trim() === text) clients.draft(ui.text = "");
         draw();
       }
       field.focus();
     };
-    return html`${answer.kind === "empty" ? quiet(t.todos.empty) : html`<ul class="ok-todos">${repeat(answer.rows, (row) => row.key, (row) => {
+    return html`${answer.kind === "empty" ? quiet(t.todos.empty) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
       const why = state.problems.get(row.key), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
-        <span><b>${row.title}</b><small>${who ? html`<span>${who.id === me ? t.todos.mine : who.name}</span>` : nothing}${row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
+        <span><b>${row.title}</b><small>${who ? html`<span>${who.id === me ? t.todos.mine : who.name}</span>` : nothing}${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
         ${row.actions.includes("done") ? button({ label: a.done, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}
         ${why ? problemLine(problemText(why)) : nothing}
       </li>`;
     })}</ul>`}
     <form class="ok-add" @submit=${add}>
-      <label><span class="ok-sr">${t.todos.add}</span><input type="text" maxlength="200" enterkeyhint="done" placeholder=${t.todos.add} .value=${ui.text} @input=${(event) => { Object.assign(ui, { text: event.target.value, problem: null }); draw(); }}></label>
+      <label><span class="ok-sr">${t.todos.add}</span><input type="text" maxlength="200" enterkeyhint="done" placeholder=${t.todos.add} .value=${ui.text} @input=${(event) => { Object.assign(ui, { text: event.target.value, problem: null }); clients.draft(ui.text); draw(); }}></label>
       ${ui.text.trim() ? button({ label: t.todos.save, type: "submit", needs: "todos" }) : nothing}
     </form>
     ${ui.problem ? problemLine(problemText(ui.problem)) : nothing}`;
@@ -155,7 +169,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       <header class="ok-client-top">
         <h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${one.name}</h2>
         ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "reference", label: t.reference, run: copy }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
-        <span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>
+        ${closeButton(close)}
       </header>
       ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></label></p>` : nothing}
       <div class="ok-blocks">${repeat(blocks, (block) => block.id, (block) => blockOf(block, one))}</div>
@@ -167,11 +181,11 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   function form(close) {
     const own = clients.state().form;
     if (!own) return nothing;
-    const archive = own.kind === "archive", create = own.kind === "create", { problem } = own, waiting = own.saving || (!create && own.version == null && !problem);
+    const archive = own.kind === "archive", create = own.kind === "create", { problem } = own, waiting = own.saving || (!create && own.version == null);
     return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); clients.save(); }}>
       ${archive ? nothing : html`<label><span>${t.form.name}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" .value=${own.name} @input=${(event) => clients.type(event.target.value)} aria-invalid=${problem ? "true" : nothing} aria-describedby=${problem ? "ok-form-problem" : nothing}></label>`}
-      ${problem ? problemLine(formProblem(problem), nothing, "ok-form-problem") : nothing}
-      ${askEnd(close, button({ label: archive ? t.archive : create ? t.form.create : t.form.save, type: "submit", variant: "primary", disabled: waiting }))}
+      ${problem ? problemLine(formProblem(problem), problem.kind === "unread" ? html`<button type="button" @click=${clients.again}>${T.retry}</button>` : problem.kind !== "repeated" ? nothing : problem.archived ? html`<button type="button" @click=${() => clients.recover(problem)}>${t.archived.back}</button>` : clients.state().list.clients.some((one) => one.id === problem.id) ? html`<button type="button" @click=${() => { close(); clients.open(problem.id); }}>${a.open}</button>` : nothing, "ok-form-problem") : nothing}
+      ${askEnd(close, button({ label: archive ? t.archive : create ? (problem?.kind === "repeated" ? t.form.another : t.form.create) : t.form.save, type: "submit", variant: "primary", disabled: waiting }))}
     </form>`;
   }
   // The question follows the state: it opens with it, it is drawn again with each letter, and draw() closes it.
@@ -179,7 +193,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     const { form: own } = clients.state();
     if (!own) return;
     if (question) question.draw();
-    else question = ask({ title: own.kind === "archive" ? t.form.archive(one?.name ?? "") : own.kind === "create" ? t.new : t.rename, text: own.kind === "archive" ? t.form.archiveAbout : "", body: form,
+    else question = ask({ title: own.kind === "archive" ? t.form.archive(one?.name ?? "") : own.kind === "create" ? t.new : t.rename, text: own.kind === "archive" ? (clients.waiting() ? t.form.archiveHas(clients.waiting()) : "") + t.form.archiveAbout : "", body: form,
       closed: () => { if (clients.state().form) clients.closeForm(); } });
     if (own.problem && own.problem !== seen.problem) document.querySelector(".ok-ask input")?.focus();
     seen.problem = own.problem;
@@ -188,13 +202,16 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind !== "loading", open = one && side ? one.id : null, opened = open !== seen.open;
-    if (opened) Object.assign(ui, { text: "", problem: null });
+    if (opened) Object.assign(ui, { text: open ? clients.draftOf() : "", problem: null });
     if (!state.form && question) { question.close(); question = null; }
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : all.kind === "ready" ? html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>` : nothing)}
       ${doneLine({ done, name: done && (t.did[done.action] ?? a.did[done.action]), undo: (done?.undo || done?.todo) && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
+    const rows = clients.waiting() ?? 0;
+    if (!opened && rows < seen.rows) left();
+    seen.rows = rows;
     // The focus: to the client that has just opened, and back to its row when it closes.
     if (opened && open) place.querySelector("#ok-client-title")?.focus({ preventScroll: true });
     if (focus !== seen.focus && focus && !chosen.id) focusRow(focus.key);
