@@ -12,9 +12,9 @@ const API = "/api/issues/", PAGE = 20;
  * @param {(url: string) => Promise<any>} o.read  @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
- * @param {string[]} o.offered  the views this company has
+ * @param {string[]} o.offered  the views this company has  @param {boolean} [o.installed]  whether it has the module of the problems
  */
-export function createHelp({ read, send, address, drafts, offered, projects = {}, uuid = () => crypto.randomUUID() }) {
+export function createHelp({ read, send, address, drafts, offered, projects = {}, installed = true, uuid = () => crypto.randomUUID() }) {
   const listeners = new Set();
   let state = { ...placeOf(address.search(), offered), list: { kind: "loading", items: [], next: null }, me: null, admin: null, team: null, item: null, form: null, done: null, busy: null, problem: null, focus: null }, run = 0;
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
@@ -81,7 +81,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     const answer = await send(API + "create", { repo: form.repo ?? state.me?.createRepos[0], title, body, requestId: form.id }).catch(() => null);
     if (!answer || answer.status < 200 || answer.status > 299) return set({ form: { ...state.form, sending: false, problem: !answer ? "unknown" : answer.status === 403 ? "denied" : "failed" } });
     drafts.set("problem", null);
-    set({ form: null, done: { action: "tell", title, needs: "problemOwn", key: keyOf(answer.body) } });
+    set({ form: null, done: { action: "tell", title, needs: installed ? "problemOwn" : "problems", key: keyOf(answer.body) } });
     await load({ quiet: true });
     if (state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null });
   }
@@ -91,7 +91,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     const answer = await send(API + path, body).catch(() => null), ok = answer?.status >= 200 && answer.status < 300;
-    set({ busy: null, ...(ok ? { done: { action, title, ...(action === "solve" ? { needs: "problemSolve" } : {}) } } : { problem: { action, ...(answer ? problemOf(answer.status, answer.body) : { kind: "unknown" }) } }) });
+    set({ busy: null, ...(ok ? { done: { action, title, ...(action === "solve" ? { needs: installed ? "problemSolve" : "problems" } : {}) } } : { problem: { action, ...(answer ? problemOf(answer.status, answer.body) : { kind: "unknown" }) } }) });
     if (ok || answer?.status === 409) await (action === "solve" ? load({ quiet: true }).then(openItem) : loadAdmin());
     return ok;
   }

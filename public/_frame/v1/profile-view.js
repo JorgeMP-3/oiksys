@@ -63,9 +63,9 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
     return html`
       ${group("look", html`
         ${set(mode === "dark" ? "moon" : "sun", T.look.title, T.look.mode, [["light", T.look.light, "sun"], ["dark", T.look.dark, "moon"]], mode, (id) => theme.set({ mode: id }))}
-        ${about.themes ? set("studio", T.look.theme, T.look.theme, about.themes.map((id) => [id, T.look.themes[id]]), look.theme, (id) => theme.set({ theme: id })) : nothing}
+        ${about.themes ? set("piece", T.look.theme, T.look.theme, about.themes.map((id) => [id, T.look.themes[id]]), look.theme, (id) => theme.set({ theme: id })) : nothing}
         ${row({ key: "menu", sign: "all", title: m.title, now: menuNow() })}
-        ${prefs.map((one) => row({ key: `pref-${one.id}`, sign: one.icon, title: one.label, now: "", href: one.href }))}`)}
+        ${prefs.map((one) => row({ key: `pref-${one.id}`, sign: one.icon, title: one.label, now: T.look.opens(one.name), href: one.href }))}`)}
       ${!ready ? loading() : html`
       ${session?.down ? problemLine(T.unreadLong, retry(profile.start)) : nothing}
       ${group("can", html`
@@ -155,7 +155,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
     return panel({ sign: "task", title: c.title }, html`
       <p class="ok-panel-text"><b>${c.ask}</b> ${asked(c.askWho)}</p>
       ${block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
-      ${block(c.open, html`${can.kind === "down" ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
+      ${!open.length && can.kind !== "down" ? nothing : block(c.open, html`${can.kind === "down" ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
       ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : nothing}
       ${missing.length ? block(c.not, html`<p>${T.list(missing)}.</p>`) : nothing}`);
   }
@@ -194,10 +194,12 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
 
   function postsPart() {
     const p = T.posts, id = ui.role ?? user()?.role ?? about.roles[0].id, one = about.roles.find((role) => role.id === id) ?? about.roles[0];
+    // The tools of the team are known by their name in the catalogue of whoever looks.
+    const tool = (name) => (name.startsWith("tool:") ? data.catalogue?.flatMap((own) => own.items).find((item) => item.id === name)?.label : name), menuOf = one.menu.map(tool).filter(Boolean);
     return panel({ sign: "team", title: p.title }, html`
       <div class="ok-fill"><label><span>${p.pick}</span><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></label></div>
       <dl class="ok-about">
-        ${one.menu.length ? html`<div><dt>${p.menu}</dt><dd>${T.list(one.menu)}</dd></div>` : nothing}
+        ${menuOf.length ? html`<div><dt>${p.menu}</dt><dd>${T.list(menuOf)}</dd></div>` : nothing}
         ${one.full.length ? html`<div><dt>${p.opens}</dt><dd>${T.list(one.full)}</dd></div>` : nothing}
         ${one.partial.length ? html`<div><dt>${p.part}</dt><dd>${one.partial.map(([name, part]) => html`<p>${name}${part ? html`<small>${part}</small>` : nothing}</p>`)}</dd></div>` : nothing}
         ${one.none.length ? html`<div><dt>${p.not}</dt><dd>${T.list(one.none)}</dd></div>` : nothing}

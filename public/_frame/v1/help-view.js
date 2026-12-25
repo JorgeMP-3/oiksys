@@ -116,7 +116,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     if (!own || item?.kind === "gone") return missing(p.unknown);
     if (item?.kind === "down") return panel({ kind: ref(own), sign: "issues", title: known.title ?? ref(own) }, problemLine(p.unread, html`<button type="button" @click=${help.openItem}>${W.retry}</button>`));
     const author = authorIn(admin, known), shareWith = author && !author.grants.some((one) => keyOf(one) === key) ? author : null, solves = known.actions?.includes("solve"), state = known.state === "open" ? "open" : "closed";
-    const does = html`${shareWith ? button({ label: a.shareWith(author.label), variant: "primary", disabled: busy === "share", click: () => help.share(author.id, own, author.label) }) : nothing}${solves ? button({ label: p.solve, needs: "problemSolve", variant: shareWith ? undefined : "primary", click: () => solve(known) }) : nothing}`;
+    const does = html`${shareWith ? button({ label: a.shareWith(author.label), variant: "primary", disabled: busy === "share", click: () => help.share(author.id, own, author.label) }) : nothing}${solves ? button({ label: p.solve, needs: about.issues ? "problemSolve" : "problems", variant: shareWith ? undefined : "primary", click: () => solve(known) }) : nothing}`;
     const said = known.text === undefined ? null : blocks(known.text), mine = known.authorId && known.authorId === data.person?.id;
     return panel({ kind: ref(own), sign: "issues", title: known.title ?? "\u00a0", does: shareWith || solves ? does : nothing }, html`
       <p class="ok-quiet">${known.state ? html`<b class="ok-state-word" data-state=${state}>${p.states[state]}</b>` : nothing}${[mine ? p.mine : known.author ? p.by(known.author) : null, known.updatedAt ? p.updated(longMoment(known.updatedAt)) : null].filter(Boolean).map((one) => html`<span>${one}</span>`)}</p>
@@ -177,7 +177,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   function solve(item) {
     let said = "";
     const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${async (event) => { event.preventDefault(); close(); await help.solve(item, said); }}>
-      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" @input=${(event) => { said = event.target.value; }}></textarea></label>${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: "problemSolve" }))}</form>` });
+      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" @input=${(event) => { said = event.target.value; }}></textarea></label>${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems" }))}</form>` });
     return box;
   }
   function addPerson() {

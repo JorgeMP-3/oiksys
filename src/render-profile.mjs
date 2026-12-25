@@ -19,7 +19,8 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&
  */
 export function rolesOf(matrix) {
   const sections = matrix.sections.filter((section) => section.id !== "home" && section.status !== "soon"), name = (section) => sectionName(matrix, section);
-  const nameOf = (id) => (id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : id === "clients" ? F.frame.entries.clients : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
+  // A tool keeps its id: its name is not known by the build.
+  const nameOf = (id) => (id.startsWith("tool:") ? id : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : id === "clients" ? F.frame.entries.clients : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
   return matrix.roles.filter((role) => role.id !== "client").map((role) => {
     const level = (id) => (id === "administration" ? (matrix.administrators?.includes(role.id) ? "full" : "none") : ["full", "partial"].includes(role.access?.[id]) ? role.access[id] : "none");
     const by = (wanted) => sections.filter((section) => level(section.id) === wanted);
@@ -35,7 +36,7 @@ export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }
   const about = {
     local, themes: COMPANY_THEME ? ["oiksys", "company"] : null, roles: rolesOf(matrix), second: INSTALLATION.secondFactor ?? null,
     sections: matrix.sections.filter((section) => !["home", "administration"].includes(section.id) && section.status !== "soon").map((section) => [section.id, sectionName(matrix, section)]),
-    preferences: matrix.sections.filter((section) => section.preferences).map(({ id, icon, preferences: { label, href } }) => ({ id, icon: icon ?? id, label, href })),
+    preferences: matrix.sections.filter((section) => section.preferences).map((section) => ({ id: section.id, icon: section.icon ?? section.id, name: sectionName(matrix, section), label: section.preferences.label, href: section.preferences.href })),
     guides: guides ? P.agent.guides.map(([href, title, text]) => ({ href: framed(href), title, text })) : null,
     plugins: guides && plugins ? { href: installationUrl(plugins.source), roles: Object.fromEntries(Object.entries(plugins.manifest.roles).map(([id, { install = [], pending = [] }]) => [id, { install, pending }])) } : null,
   };
