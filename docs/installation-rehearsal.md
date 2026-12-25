@@ -46,4 +46,6 @@ The [recovery test](../deploy/server/test/recovery.mjs) kept the browser open wh
 
 For an independent check, the first host was stopped and its **32,871,977-byte** private archive was restored on another Ubuntu server with an empty state directory. With upstream images already downloaded, the restore took **99 seconds**. The second PostgreSQL cluster retained the two active portal accounts, the disabled account, the guest classification and all three previous Authentik sign-ins. The original reader's cursor worked on this server too. The new event arrived once. Both names passed the certificate and public route checks again.
 
-A separate pre-enrolment snapshot allows the test to replay sign-in on the replacement server without retaining any test password, factor seed or browser cookie outside the running session.
+A separate pre-enrolment snapshot let us replay sign-in on the replacement server without copying passwords, factor seeds or browser cookies between browsers. After upgrading the installation we resent the first invitation, enrolled all three people, removed Sol and restarted the services. The [administration panel after restart](images/install/restarted.png) distinguishes a completed invitation from current access. Sol remains disabled.
+
+The pictures show the second run, from a temporary Git merge of the installer and the standalone portal. The revision in the source link identifies that exact lab build.
