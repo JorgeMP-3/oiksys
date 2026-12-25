@@ -29,6 +29,7 @@ import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
+import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
@@ -128,7 +129,6 @@ function advertsOf(id, index, query) {
 let equipoMode = "ok";
 async function equipo(path, cookie) {
   if (equipoMode === "503") return [503, { error: { code: "module_unavailable" } }];
-  if (path === "/bajas") return [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }];
   if (path !== "/personas") return [404, { error: { code: "not_found" } }];
   if (equipoMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
   const ours = equipoMode === "vacio" ? [] : (await (await fetch(f.base + "/api/admin/people", { headers: { cookie } })).json()).users ?? [];
@@ -260,7 +260,7 @@ let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-let transport, work;
+let transport, work, admin;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
@@ -377,7 +377,7 @@ async function answer(req, res) {
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
-  if (await work(req, res, url)) return;
+  if (await work(req, res, url) || await admin(req, res, url)) return;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
@@ -397,13 +397,6 @@ async function answer(req, res) {
 <h1>Anuncios</h1><p>Contenido de un módulo que no dice nada de su aspecto: el menú y los colores son los de OikSys.</p>
 <p><button class="ox-btn is-primary" type="button">Acción del módulo</button> <button class="ox-btn is-secondary" type="button">Otra acción</button></p>
 </div></main></div></div></body></html>`);
-  // Administración is the page of the module Equipo, as its container serves it: the static files of its web folder.
-  if (url.pathname.startsWith("/equipo/") && !url.pathname.includes("..")) {
-    const file = url.pathname.slice("/equipo/".length) + (url.pathname.endsWith("/") ? "index.html" : "");
-    const type = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript", json: "application/json", svg: "image/svg+xml" }[file.split(".").pop()];
-    const body = type && await readFile(new URL("../../modulos/equipo/web/" + file, import.meta.url)).catch(() => null);
-    if (body) return res.writeHead(200, { "content-type": type, "cache-control": "no-store" }).end(body);
-  }
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
   if (app) {
@@ -462,15 +455,17 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
     projects: personProjects,
-    renderFrame: writePage,
+    renderFrame: writePage, services: adminServices,
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
   await publishExamples();
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
-  transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
+  transport = demoTransport("oiksys-example", async person => f.sesion(person, { ttl: DEMO_SESSION_MS, anchor: await anchorOf(f.server.db, person) }));
+  admin = adminRoutes({ transport, base: f.base });
   const clients = await directory(f.server);
+  await agencyAdmin(f.server, ids);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(answer, port, host, closers);

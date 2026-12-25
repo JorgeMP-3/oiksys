@@ -14,6 +14,7 @@ import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
+import { adminRoutes, workshopAdmin } from "../example/admin-data.mjs";
 import { attachToolFixtures, manifiesto, publicar, OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
@@ -81,12 +82,14 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     const subject = Object.keys(people).find(key => people[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
+  await workshopAdmin(server);
+  const admin = adminRoutes({ transport, base });
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
   const work = workRoutes({ company: "workshop", server, base, transport, clients, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
-    if (await work(req, res, url)) return;
+    if (await work(req, res, url) || await admin(req, res, url)) return;
     const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);
