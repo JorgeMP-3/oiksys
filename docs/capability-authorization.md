@@ -47,7 +47,7 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
-| `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
+| `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only an owner links the account of an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
 | `GET /api/admin/invitations`, `POST /api/admin/invitations`, `POST /api/admin/invitations/{id}/resend`, `POST /api/admin/invitations/{id}/cancel`, `POST /api/admin/invitations/{id}/retry` | An OikSys sign-in that proved the second factor. A session that comes only from Plane is not enough | scope, `bff-oidc` |
 | `GET /api/admin/adopted-enrollments`, `POST /api/admin/adopted-enrollments/{id}/resend` | The same as the invitations | scope, `bff-oidc` |

@@ -97,6 +97,9 @@ the ones verified with the accounts service.
   `{"error": {"code"}}`; `identity_taken` and `plane_user_taken` say that it already belongs to somebody else. Nothing is
   taken from one person to give it to another: it is removed first.
 - `enlazar`, `enlazar-plane` and the last two need Plane, and otherwise are 404.
+- **Which account is an owner's, only an owner decides, or whoever has the server.** For any other administrator
+  `enlazar`, `enlazar-plane` and `adoptar` are 403 `forbidden` when `user_id` or `plane_user_id` is that of a configured
+  owner, with or without an account yet.
 - Disabling, unlinking or undoing adoption of a configured owner or of the caller is 403 `forbidden`.
   The server resolves the target from the stored link for `retirar`, even when `user_id` is absent.
   `crear` cannot claim the standalone owner's original account if its link is missing.
