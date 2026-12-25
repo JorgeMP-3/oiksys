@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
+import { ALERTS, OFFERS } from "./example/results-data.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -49,8 +50,9 @@ const START = {
       { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
     agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6, link: "/next/resultados/" }],
-    offers: [{ id: "o1", name: "Oferta Nébula Nova", client: client(0), state: "vencida", ads: ["Nova, imagen con precio", "Nova, vídeo corto", "Nova, carrusel"] }],
-    alerts: [{ ad: "Entrega inmediata, carrusel", client: client(0), value: "la misma persona lo ha visto 4 veces" }, { ad: "Financiación al 0 %", client: client(1), value: "el contacto cuesta el doble que hace un mes" }],
+    // The same ones Resultados shows.
+    offers: OFFERS.map(({ id, name, client: at, ads }) => ({ id, name, client: client(at), state: "vencida", ads })),
+    alerts: ALERTS.map(({ ad, client: at, value }) => ({ ad, client: client(at), value })),
     todos: [],
   }),
   workshop: (client) => ({

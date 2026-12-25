@@ -31,7 +31,7 @@ import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
-import { adsOf, paidOf, reportOf } from "./results-data.mjs";
+import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf } from "./results-data.mjs";
 import { previousPeriod } from "../../public/results-model.js";
 import { planAnswer } from "./plan-data.mjs";
 import { websDemo } from "./webs-data.mjs";
@@ -71,16 +71,15 @@ function results(query) {
   const index = PROJECTS.findIndex((project) => project.id === query.get("project_id"));
   return [200, reportOf(index, PROJECTS[index]?.name, query)];
 }
-const FIGURES = [[4212.4, 318, 3890, 287], [3640, 241, 3410, 252], [2318.5, 187, 2400, 179], [1402.2, 76, 1310, 93]];
-// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each, in the
-// order of FIGURES: the third client has none that asks for a look, and the fourth has none being shown.
-const ADVERTS = [[["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
-  [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]]];
-function advertsOf(id, index, query) {
-  const none = mode === "vacio" || !FIGURES[index] || index === 3, rows = none ? [] : ADVERTS[index] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, { from, to } = windowOf(query);
-  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
-  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [{ from, to }], count, next_cursor: null, kpis: { ads: count, by_verdict },
-    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
+// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each: only the
+// ones being shown, and of them it names the ones that ask for a look (ADVERTS in results-data.mjs).
+const CLASSES = { bien: "good", vigilar: "warn", mal: "bad", sin_datos: "insufficient" };
+function attentionOf(id, index, query) {
+  const { from, to } = windowOf(query), shown = mode === "vacio" ? [] : advertsOf(index, from, to).filter((one) => !one.stopped).map((one) => ({ ...one, class: CLASSES[one.verdict] }));
+  const by_verdict = Object.fromEntries([...Object.values(CLASSES), "unknown"].map((name) => [name, shown.filter((one) => one.class === name).length]));
+  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [{ from, to }], count: shown.length, next_cursor: null, kpis: { ads: shown.length, by_verdict },
+    results: ["bad", "warn"].flatMap((name) => shown.filter((one) => one.class === name)).map((one, i) => ({ id: `ad-${i + 1}`, name: one.name, verdict: { class: one.class, source: "jev", uncertain: Boolean(one.doubt) },
+      metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend: one.spend, cpl: one.cpl } }] })) };
 }
 // The module reads of Administración (/equipo/), shaped as its API answers them. The rest of
 // what /equipo/ reads (/api/admin/*: roles, permissions, settings, access, audit) is the real BFF of this process.
@@ -100,7 +99,7 @@ async function equipo(path, cookie) {
 }
 let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
-// ok has two sources, one without sales yet; Talleres de Prueba is never in the CRM.
+// ok has two sources, one without sales yet, with the same leads as Resultados; Talleres de Prueba is never in the CRM.
 let crmClientMode = "ok";
 // The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
 // much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
@@ -114,11 +113,10 @@ function windowOf(query) {
 function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
   const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
-  const { from, to, share } = windowOf(query), part = n => n == null ? null : Math.round(n * share);
-  const source = (provider, source_name, leads, appointments, sales, complete = true) => ({ source_id: `src-${provider}`, provider, source_name, timezone_name: "Europe/Madrid", complete,
-    counts: { leads_total: part(leads), appointments_total: part(appointments), sales_total: part(sales) }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
-  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, from, to, spend: { currency: "EUR", amount: "1200.00", reason: null },
-    sources: status === "ok" ? [source("CRM Ejemplo", null, 214, 61, 9), source("CRM Web", "Formulario web", 88, 20, null, false)] : [] }];
+  const { from, to } = windowOf(query), known = status === "ok";
+  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, from, to, spend: { currency: "EUR", amount: FIGURES[index] ? adsOf(index, FIGURES[index], from, to).spend.toFixed(2) : null, reason: null },
+    sources: known ? crmOf(index, from, to).map(({ leads, appointments, sales, ...source }) => ({ ...source, timezone_name: "Europe/Madrid",
+      counts: { leads_total: leads, appointments_total: appointments, sales_total: sales }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} })) : [] }];
 }
 // All names and IDs come from my-clients. The invented amounts refer only to the initial records.
 function clientBlocks(clients) {
@@ -153,7 +151,7 @@ function clientBlocks(clients) {
     const index = indexOf(id);
     if (crm) return json(...crmOfClient(id, index, url.searchParams));
     if (mode === "parcial" && index === 1) return error(503, "unavailable");
-    if (route.endsWith("/ads")) return json(200, advertsOf(id, index, url.searchParams));
+    if (route.endsWith("/ads")) return json(200, attentionOf(id, index, url.searchParams));
     return json(200, totals(index));
   }
   return {

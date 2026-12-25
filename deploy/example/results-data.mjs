@@ -90,13 +90,48 @@ export function adsOf(index, [spend, leads, spendBefore, leadsBefore], from, to)
   return { spend: share([spend, spendBefore], () => 1, 100), leads: share([leads, leadsBefore], SHAPE[index] ?? SHAPE[2], 1) };
 }
 
+// Spend and leads of the last thirty days and of the thirty before, client by client in the order of the directory.
+export const FIGURES = [[4212.4, 318, 3890, 287], [3640, 241, 3410, 252], [2318.5, 187, 2400, 179], [1402.2, 76, 1310, 93]];
+// The adverts, written once for every page that names one: Piezas, the page of a client, Resultados and Inicio. `share` is
+// what each one takes of the spend and of the leads of its client, so that they add up to it. `campaign`, its number in
+// plan-data.mjs. `says` and `since`, what is wrong with it and for how many days; `doubt`, that Jev is not sure; `stopped`, that
+// it ran in these days and no longer does. Of one «sin_datos» nobody knows its leads yet, and that is not zero.
+const ADVERTS = [
+  { client: 0, campaign: 124, name: "Nova, imagen con precio", verdict: "bien", share: [0.21, 0.22], ctr: "2.04" },
+  { client: 0, campaign: 124, name: "Nova, vídeo corto", verdict: "bien", share: [0.16, 0.15], ctr: "1.87" },
+  { client: 0, campaign: 124, name: "Nova, carrusel", verdict: "vigilar", share: [0.18, 0.09], ctr: "1.12", doubt: true, says: "La misma persona lo ha visto 4 veces", since: 3 },
+  { client: 0, campaign: 125, name: "Mirador, carrusel", verdict: "bien", share: [0.25, 0.3], ctr: "2.31" },
+  { client: 0, campaign: 125, name: "Mirador, imagen con precio", verdict: "bien", share: [0.2, 0.24], ctr: "2.18" },
+  { client: 1, campaign: 129, name: "Cendal, vídeo corto", verdict: "mal", share: [0.3, 0.1], ctr: "0.48", says: "El contacto cuesta el doble que hace un mes", since: 14 },
+  { client: 1, campaign: 129, name: "Cendal, imagen con precio", verdict: "bien", share: [0.48, 0.62], ctr: "1.94" },
+  { client: 1, campaign: 130, name: "Infantil, historia", verdict: "bien", share: [0.22, 0.28], ctr: "1.71", stopped: true },
+  { client: 2, campaign: 118, name: "Desayunos, carrusel", verdict: "bien", share: [0.5, 0.55], ctr: "2.26" },
+  { client: 2, campaign: 118, name: "Desayunos, imagen", verdict: "bien", share: [0.36, 0.37], ctr: "1.90" },
+  { client: 2, campaign: 119, name: "Puertas abiertas, historia", verdict: "sin_datos", share: [0.14, 0.08], ctr: null },
+];
+/** The adverts of a client, by its place in the example, with what each one spent and brought in those dates. */
+export function advertsOf(index, from, to) {
+  const all = FIGURES[index] && adsOf(index, FIGURES[index], from, to);
+  return ADVERTS.filter((one) => one.client === index).map(({ share: [money, people], ...one }) => {
+    const spend = all.spend * money, leads = one.verdict === "sin_datos" ? null : Math.round(all.leads * people);
+    return { ...one, spend: spend.toFixed(2), leads, cpl: leads ? (spend / leads).toFixed(2) : null, impressions: Math.round(spend * 137) };
+  });
+}
+
+/** The CRM of a client in those dates, source by source: the same leads and opportunities as its report in Resultados. */
+export function crmOf(index, from, to) {
+  const { report } = reportOf(index, "", new URLSearchParams({ from, to, compare_from: from, compare_to: to }));
+  return (report?.sources ?? []).map(({ external_source_id: id, provider, name, tables: [leads, opportunities] }) => {
+    const met = opportunities.table.total.total.current;
+    // The forms of the web do not say what was sold in the end.
+    return { source_id: id, provider, source_name: name, complete: leads.status === "complete", leads: leads.table.total.total.current, appointments: met, sales: id === "web" ? null : Math.round(met * 0.4) };
+  });
+}
+
 // What is wrong now: the same three things Inicio says, with when each one began.
 const day = (ago) => iso(midnight() - ago * DAY);
-const ALERTS = [
-  { client: 0, ad: "Entrega inmediata, carrusel", verdict: "vigilar", value: "La misma persona lo ha visto 4 veces", since: 3 },
-  { client: 1, ad: "Financiación al 0 %", verdict: "mal", value: "El contacto cuesta el doble que hace un mes", since: 14 },
-];
-const OFFERS = [{ client: 0, id: "o1", name: "Oferta Nébula Nova", ended: expiredDays, ads: ["Nova, imagen con precio", "Nova, vídeo corto", "Nova, carrusel"] }];
+export const ALERTS = ADVERTS.filter((one) => one.says).map(({ client, name, verdict, says, since }) => ({ client, ad: name, verdict, value: says, since }));
+export const OFFERS = [{ client: 0, id: "o1", name: "Oferta Nébula Nova", ended: expiredDays, ads: ADVERTS.filter((one) => one.campaign === 124).map((one) => one.name) }];
 /**
  * GET /api/sections/paid for the clients this person sees.
  * @param {{ id: string, name: string, plane_project_id: string | null, index: number }[]} clients
