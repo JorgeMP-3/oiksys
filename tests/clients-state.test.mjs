@@ -112,6 +112,19 @@ test("a name that is already there is said before there are two, and after a los
   assert.deepEqual([sent.length, clients.state().form, clients.client().name], [2, null, "Seis"], "it is not sent again");
 });
 
+test("when it is not known which clients there are, none is created", async () => {
+  let down = false;
+  const all = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], registry = { then: (yes, no) => (down ? no(new Error()) : yes(all)) };
+  const { clients, sent } = setup({ registry });
+  await clients.start();
+  await clients.ask("create");
+  clients.type("Seis");
+  await clients.save();
+  down = true;
+  await clients.save();
+  assert.deepEqual([sent.length, clients.state().form.problem.kind], [1, "unknown"]);
+});
+
 test("what was archived is seen when it is asked for, and comes back", async () => {
   const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }, { id: ID(5), name: "Cinco", state: "archived", version: 2 }];
   const { clients, sent } = setup({ registry, answers: [{ status: 200, body: { id: ID(5), name: "Cinco", state: "active", version: 3 } }] });

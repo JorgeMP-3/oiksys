@@ -73,6 +73,9 @@ test("the same to-do is saved once: trying again is the same request, and the se
   const ids = sent.map(([, body]) => body.request_id);
   assert.equal(sent.length, 3);
   assert.equal(ids[0], ids[1]);
+  const lost = await setup({ answers: [undefined, saved, saved] });
+  for (const title of ["Uno", "Dos", "Uno"]) await lost.home.create({ ...one, title });
+  assert.equal(lost.sent[0][1].request_id, lost.sent[2][1].request_id, "another one in between does not make it forgotten");
   assert.notEqual(ids[1], ids[2]);
   assert.deepEqual([rows(), kept.size], [["d1", "d2", "d9"], 0]);
 });
@@ -113,7 +116,7 @@ test("«Comprobar» says whether it was saved", async () => {
   await home.act("done", "todos:d2");
   list = list.slice(0, 1);
   await home.check("todos:d2");
-  assert.deepEqual([home.state().done.action, sent.length], ["checked", 3], "it reads, and sends nothing again");
+  assert.deepEqual([home.state().done.action, sent.length], ["left", 3], "somebody else may have taken it; and nothing is sent again");
 });
 
 test("a source that fails is named, and one that this person does not have is not", async () => {

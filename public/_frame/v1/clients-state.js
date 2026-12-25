@@ -98,7 +98,7 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   const named = (id, name) => set({ list: { ...state.list, clients: state.list.clients.map((other) => (other.id === id ? { ...other, name } : other)) } });
   const fold = (name) => name.trim().toLocaleLowerCase("es");
   /** Another with this name, before there are two: also what a lost answer may have created. */
-  const twinOf = async (name) => { const same = (await reads.registry().catch(() => [])).filter((one) => fold(one.name) === fold(name)); return same.find((one) => one.state !== "archived") ?? same[0] ?? null; };
+  const twinOf = async (name) => { const same = (await reads.registry()).filter((one) => fold(one.name) === fold(name)); return same.find((one) => one.state !== "archived") ?? same[0] ?? null; };
   const say = (change) => set({ form: { ...state.form, ...change } });
   const problem = async (answer) => {
     if (!answer) return { kind: "unknown" };
@@ -114,7 +114,9 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     if (kind === "rename" && name === one.name) return say({ problem: { kind: "same" } });
     say({ saving: true, problem: null });
     // Whoever has read that there is one and presses again wants another one.
-    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name) : null;
+    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name).catch(() => "unread") : null;
+    // Without knowing which ones there are, nothing is sent: it could be the second one.
+    if (twin === "unread") return state.form && say({ saving: false, problem: before?.kind === "unknown" ? before : { kind: "down" } });
     if (twin && before?.kind === "unknown" && twin.state === "active") return saved(kind, null, twin);
     if (twin) return state.form && say({ saving: false, problem: { kind: "repeated", name: twin.name, id: twin.id, archived: twin.state === "archived", version: twin.version } });
     const answer = await (kind === "create" ? send(REGISTRY, { name }) : send(`${REGISTRY}/${encodeURIComponent(one.id)}`, { version: version ?? 0, ...(kind === "rename" ? { name } : { state: "archived" }) }, "PATCH")).catch(() => null);

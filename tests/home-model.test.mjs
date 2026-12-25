@@ -23,6 +23,7 @@ test("a piece is decided only by whoever approves, and never its own", () => {
   assert.deepEqual([own.blocked, own.actions.includes("approve")], ["author", false]);
   const [none] = pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ ...value.to_review[0], can: [] }] }, { link, approves: true });
   assert.deepEqual(none.actions, ["later", "openPlane"], "the server says that nothing may be done with it now");
+  for (const can of [undefined, null, "approve", { approve: true }]) assert.deepEqual(pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ ...value.to_review[0], can }] }, { link, approves: true })[0].actions, ["later", "openPlane"], "and when it does not say, neither");
 });
 
 test("a conversation and a to-do have only the buttons the server gives", () => {

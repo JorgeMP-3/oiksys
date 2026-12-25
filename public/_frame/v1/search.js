@@ -128,6 +128,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
       // Too many searches at once (429) is not a failure to show: the results on screen stay and the query is
       // asked once more after Retry-After. A key meanwhile takes this wait back, as it does any other.
       if (response.status === 429) {
+        eager = false;
         if (!again) { timer = setTimeout(() => ask(query, true), retryDelay(response.headers?.get("Retry-After"))); return; }
         // Again 429: one quiet line, and the list that was there, which is not the answer to what the box holds.
         shown = null;
