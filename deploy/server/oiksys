@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Operate one self-contained installation per Docker host."""
+import argparse
+import fcntl
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import uuid
+
+STATE = Path("/var/lib/oiksys")
+REPO = Path(__file__).resolve().parents[2]
+SITE = STATE / "site"
+RELEASE = STATE / "release"
+SETTINGS = STATE / "settings.json"
+HOST = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False) + "\n")
+
+
+def setup(args):
+    if STATE.exists():
+        sys.exit("Installation already exists. Use start to resume.")
+    if args.portal == args.login or not all(re.fullmatch(HOST, h) for h in (args.portal, args.login)):
+        sys.exit("Use two different lower-case DNS names.")
+    if args.lab and not all(h.endswith(".test") for h in (args.portal, args.login)):
+        sys.exit("The offline lab only accepts .test names.")
+    if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
+        sys.exit("Invalid first administrator address.")
+    if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
+        sys.exit("Use a plain company name of up to 60 characters.")
+    logo = args.logo.read_text().strip()
+    if not logo.startswith("<svg ") or len(logo) > 250000:
+        sys.exit("Supply a trusted, self-contained SVG beginning with <svg .")
+    if args.lab:
+        host, port, user, sender, password = "mailbox", 1025, "", "portal@workshop.test", ""
+    else:
+        host, port, user, sender = args.smtp_host, args.smtp_port, args.smtp_user, args.sender
+        if not (host and re.fullmatch(HOST, host) and user and 1 <= port <= 65535
+                and sender and re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, sender)):
+            sys.exit("Supply --smtp-host, --smtp-user and --sender for authenticated STARTTLS.")
+        if not sys.stdin.isatty():
+            sys.exit("Run from a terminal to enter the private SMTP password.")
+        password = getpass.getpass("SMTP password: ")
+        if not password:
+            sys.exit("An SMTP password is required.")
+
+    STATE.mkdir(mode=0o700)
+    write_json(SETTINGS, dict(PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
+                             TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
+                             SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner))
+    folder = STATE / "secrets"
+    folder.mkdir()
+
+    def secret(name, data, uid=1000):
+        path = folder / name
+        path.write_bytes(data)
+        path.chmod(0o400)
+        os.chown(path, uid, uid)
+
+    for name in ("bff", "iam", "admin", "door", "oidc", "key", "unused"):
+        value = secrets.token_hex(40).encode()
+        secret(name, value, 70 if name == "admin" else 1000)
+        if name in ("bff", "iam"):
+            secret("pg_" + name, value, 70)
+    secret("sessions", secrets.token_bytes(32))
+    secret("owners", json.dumps([str(uuid.uuid4())]).encode())
+    secret("smtp", password.encode())
+    (STATE / "postgres").mkdir()
+    os.chown(STATE / "postgres", 70, 70)
+    (STATE / "caddy").mkdir()
+    (SITE / "public/brand").mkdir(parents=True)
+    (SITE / "public/brand/logo.svg").write_text(logo)
+    (SITE / "public/brand/favicon.svg").write_text(logo)
+    (SITE / "theme.css").touch()
+    write_json(SITE / "news.json", {"items": []})
+    write_json(SITE / "site.json", {
+        "title": "{company} {MARCA}", "issuesEnabled": False,
+        "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
+                         "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys"},
+    })
+    write_json(SITE / "roles-plugins.json", {
+        "source": {"repository": "local/plugins", "commit": "0"*40},
+        "manifest": {"schema_version": "oiksys.roles-plugins.v1", "roles": {
+            name: {"install": [], "pending": []} for name in
+            ("admin", "management", "studio", "paid", "accounts", "agile", "administration", "client")}}})
+    for path in [SITE, *SITE.rglob("*")]:
+        path.chmod(0o755 if path.is_dir() else 0o644)
+
+
+def stage():
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    RELEASE.mkdir()
+    archive = RELEASE / "source.tar.gz"
+    run("git", "archive", "--format=tar.gz", "-o", archive, revision, cwd=REPO)
+    run("tar", "-xzf", archive, "-C", RELEASE)
+    (RELEASE / "revision").write_text(revision)
+    # Only the committed source tree enters the image builder.
+    build()
+
+
+def build():
+    with (RELEASE / "source.tar.gz").open("rb") as source:
+        run("docker", "build", "-t", "oiksys-local:" + revision(), "-f", "deploy/server/Dockerfile", "-", stdin=source)
+
+
+def revision():
+    return (RELEASE / "revision").read_text().strip()
+
+
+def compose(*args):
+    config = json.loads(SETTINGS.read_text())
+    config.update(STATE=str(STATE), REVISION=revision())
+    files = ["-f", "compose.yaml"]
+    if config["LAB"] == "1":
+        files.extend(["-f", "test/lab.yaml"])
+    run("docker", "compose", *files, *args, cwd=RELEASE / "deploy/server", env={**os.environ, **config})
+
+
+def start():
+    config = json.loads(SETTINGS.read_text())
+    compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
+            *(["mailbox"] if config["LAB"] == "1" else []))
+    dist = STATE / "dist"
+    dist.mkdir(exist_ok=True)
+    os.chown(dist, 1000, 1000)
+    # The portal build replaces dist. Give it a writable parent inside an ephemeral container.
+    run("docker", "run", "--rm", "--network=none", "-v", f"{SITE}:/site:ro",
+        "-v", f"{dist}:/output", "oiksys-local:" + revision(), "node", "--input-type=module", "-e",
+        "import {buildAll} from './src/build.mjs'; import {cp} from 'node:fs/promises'; "
+        "await buildAll('/tmp/build'); await cp('/tmp/build', '/output', {recursive:true})")
+    admin = STATE / "admin"
+    shutil.copytree(RELEASE / "modulos/equipo/web", admin, dirs_exist_ok=True)
+    (admin / "installation.js").write_text(
+        f'export const LOGIN = "https://{config["LOGIN"]}";\nexport const PLANE = null;\n')
+    compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
+    compose("up", "-d", "--wait", "--wait-timeout", "120")
+    print("Portal https://" + config["PORTAL"] + " · " + revision())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    install = commands.add_parser("install")
+    install.add_argument("portal")
+    install.add_argument("login")
+    install.add_argument("name")
+    install.add_argument("owner")
+    install.add_argument("logo", type=Path)
+    install.add_argument("--lab", action="store_true")
+    install.add_argument("--smtp-host")
+    install.add_argument("--smtp-user")
+    install.add_argument("--smtp-port", type=int, default=587)
+    install.add_argument("--sender")
+    for action in ("start", "stop", "status", "resend"):
+        commands.add_parser(action)
+    args = parser.parse_args()
+    if os.getuid() != 0:
+        sys.exit("Run as root.")
+    os.umask(0o077)
+    lock = open("/run/lock/oiksys.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if args.action == "install":
+        setup(args)
+        stage()
+        start()
+    elif args.action == "start":
+        start()
+    elif args.action == "resend":
+        compose("run", "--rm", "--no-deps", "-T", "portal", "node", "bootstrap.mjs", "resend")
+    else:
+        compose("stop" if args.action == "stop" else "ps")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError:
+        sys.exit("Command failed. Check service status before retrying.")

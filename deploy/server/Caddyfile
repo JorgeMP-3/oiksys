@@ -1,0 +1,100 @@
+{
+	admin off
+	persist_config off
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+	}
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>uri delete
+				resp_headers delete
+				msg delete
+			}
+		}
+	}
+}
+
+(public) {
+	{$TLS}
+	header {
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+		Strict-Transport-Security max-age=31536000
+		-Server
+	}
+	request_header -X-Oiksys-*
+	request_header -X-Auth-*
+	request_header -X-Authentik-*
+	request_header -X-Forwarded-*
+	request_header -Forwarded
+	request_header -X-Real-IP
+	request_header -Remote-User
+	request_header -X-User
+	request_header -X-Email
+	request_header -Authorization
+}
+
+{$PORTAL} {
+	import public
+	@private path /internal /internal/* /healthz* /__* /auth/login /auth/callback
+	respond @private 404
+	redir /equipo /equipo/ 308
+	handle_path /equipo/* {
+		# Static panel only. Ask the BFF for live administration rights on each request.
+		forward_auth portal:8080 {
+			uri /api/admin/roles
+			header_up Host {$PORTAL}
+		}
+		header Cache-Control "private, no-store"
+		header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+		root * /admin
+		file_server
+	}
+	handle {
+		reverse_proxy portal:8080 {
+			header_up Host {$PORTAL}
+			header_down -X-Oiksys-*
+		}
+	}
+}
+
+(authentik) {
+	reverse_proxy login:9000 {
+		header_up Host {$LOGIN}
+		header_up X-Forwarded-Host {$LOGIN}
+		header_up X-Forwarded-Proto https
+	}
+}
+
+{$LOGIN} {
+	import public
+	header Cache-Control "private, no-store"
+	@brand path /static/brand/logo.svg
+	handle @brand {
+		uri strip_prefix /static
+		root * /
+		file_server
+	}
+	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-activate|company-start|company-authorize)/$
+	@public path /static/* /application/o/authorize/ /api/v3/root/config/ /api/v3/root/brands/current/ /api/v3/core/users/me/
+	handle @flows {
+		import authentik
+	}
+	handle @public {
+		import authentik
+	}
+	respond 404
+}
+
+# The code exchange must see the same issuer as the browser.
+:8081 {
+	@exchange path /application/o/token/ /application/o/oiksys-app/jwks/
+	handle @exchange {
+		import authentik
+	}
+	respond 404
+}

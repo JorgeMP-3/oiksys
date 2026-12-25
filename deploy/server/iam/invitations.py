@@ -1,0 +1,170 @@
+"""Private Authentik adapter for the four operations of PuertaAltas."""
+from datetime import timedelta
+from email.message import EmailMessage
+import hmac
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from importlib import import_module
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import smtplib
+import ssl
+import sys
+from urllib.parse import quote
+import uuid
+
+from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
+from django.db import close_old_connections, transaction
+from django.db.models import Q
+from django.test import RequestFactory
+from django.utils.timezone import now
+from authentik.brands.models import Brand
+from authentik.core.models import User
+from authentik.flows.models import FlowToken
+from authentik.flows.planner import FlowPlanner, PLAN_CONTEXT_PENDING_USER
+from authentik.flows.views.executor import QS_KEY_TOKEN
+from authentik.stages.authenticator_totp.models import TOTPDevice
+
+sys.path.insert(0, "/app")
+from configure import configure, TEXT
+
+CREDENTIAL = "Bearer " + Path("/run/secrets/door").read_text()
+if not re.fullmatch("Bearer [0-9a-f]{80}", CREDENTIAL):
+    raise RuntimeError("Invalid invitation credential")
+
+
+class Rejected(Exception):
+    pass
+
+
+def check(ok):
+    if not ok:
+        raise Rejected()
+
+
+def identifier(value):
+    try:
+        check(isinstance(value, str) and str(uuid.UUID(value)) == value)
+        return value
+    except ValueError:
+        raise Rejected() from None
+
+
+def send(address, url):
+    message = EmailMessage()
+    message["From"] = os.environ["SMTP_FROM"]
+    message["To"] = address
+    message["Subject"] = TEXT["subject"]
+    message.set_content(TEXT["body"].format(link=url))
+    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=8) as smtp:
+        if os.environ["LAB"] != "1":
+            smtp.starttls(context=ssl.create_default_context())
+            smtp.login(os.environ["SMTP_USER"], Path("/run/secrets/smtp").read_text())
+        smtp.send_message(message)
+
+
+def reset(user):
+    FlowToken.objects.including_expired().filter(user=user).delete()
+    TOTPDevice.objects.filter(user=user).delete()
+    user.set_unusable_password()
+    user.attributes.pop("grant", None)
+
+
+def issue(user, request_id):
+    check(user.is_active and user.last_login is None)
+    if user.attributes.get("delivery") == request_id:
+        return
+    reset(user)
+    expires = now() + timedelta(hours=24)
+    nonce = secrets.token_urlsafe(32)
+    user.attributes.update(delivery=request_id, grant={"nonce": nonce, "expires": expires.timestamp()})
+    user.save()
+    request = RequestFactory().get("/")
+    request.user = AnonymousUser()
+    request.session = import_module(settings.SESSION_ENGINE).SessionStore()
+    request.brand = Brand.objects.get(default=True)
+    flow = request.brand.flow_recovery
+    if not flow or flow.slug != "company-activate":
+        raise RuntimeError("Activation not configured")
+    planner = FlowPlanner(flow)
+    planner.allow_empty_flows = True
+    plan = planner.plan(request, {PLAN_CONTEXT_PENDING_USER: user, "grant": nonce})
+    token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow,
+                                     _plan=FlowToken.pickle(plan), revoke_on_execution=True, expires=expires)
+    next_path = "/if/flow/company-activate/?" + QS_KEY_TOKEN + "=" + token.key
+    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-start/?next=" + quote(next_path, safe=""))
+
+
+@transaction.atomic
+def handle(path, data):
+    check(isinstance(data, dict))
+    users = User.objects.select_for_update()
+    if path == "/invitar":
+        check(set(data) == {"solicitud", "nombre", "correo", "admin"})
+        request_id = identifier(data["solicitud"])
+        email, name = data["correo"], data["nombre"]
+        check(isinstance(email, str) and len(email) <= 254
+              and re.fullmatch(r"[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}", email))
+        check(isinstance(name, str) and 1 <= len(name.strip()) <= 150 and isinstance(data["admin"], bool))
+        user = users.filter(attributes__invitation=request_id).first()
+        if user is None:
+            check(not users.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists())
+            user = User.objects.create(username=email, email=email, name=name, is_active=True,
+                                       attributes={"invitation": request_id})
+            issue(user, request_id)
+        check(user.email == email and user.name == name and user.is_active)
+        return {"subject": str(user.uuid), "completada": user.last_login is not None}
+    if path == "/anular":
+        check(set(data) == {"solicitud"})
+        user = users.filter(attributes__invitation=identifier(data["solicitud"])).first()
+        if user:
+            check(user.last_login is None)
+            reset(user)
+            user.is_active = False
+            user.email = ""
+            user.username = "cancelled-" + str(user.uuid)
+            user.save()
+        return {"ok": True}
+    user = users.filter(uuid=identifier(data.get("subject"))).first()
+    check(user and user.is_active and user.attributes.get("invitation"))
+    if path == "/reenviar":
+        check(set(data) == {"subject", "solicitud"})
+        issue(user, identifier(data["solicitud"]))
+    else:
+        # The installation requires TOTP for everyone. Lifting a role requirement
+        # can never weaken this independent site-wide minimum.
+        check(path == "/grupo-mfa" and set(data) == {"subject", "opcional"}
+              and isinstance(data["opcional"], bool))
+    return {"ok": True}
+
+
+class Door(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        try:
+            self.connection.settimeout(10)
+            status, body = 401, {}
+            if hmac.compare_digest(self.headers.get("Authorization", ""), CREDENTIAL):
+                size = int(self.headers.get("Content-Length", "0"))
+                check(0 < size <= 4096 and self.headers.get_content_type() == "application/json")
+                status, body = 200, handle(self.path, json.loads(self.rfile.read(size)))
+        except (Rejected, json.JSONDecodeError):
+            status, body = 409, {}
+        except Exception as error:
+            print("Invitation unavailable:", type(error).__name__, flush=True)
+            status, body = 503, {}
+        finally:
+            close_old_connections()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+
+configure()
+HTTPServer(("0.0.0.0", 8082), Door).serve_forever()

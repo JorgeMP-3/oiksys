@@ -1,0 +1,11 @@
+{
+  "owner": "Administración",
+  "subject": "Activa tu cuenta",
+  "body": "Para crear tu contraseña y configurar el segundo factor, abre este enlace en una ventana privada. Caduca en 24 horas.\n\n{link}\n",
+  "signIn": "Entra en {company}",
+  "activate": "Activa tu cuenta de {company}",
+  "start": "Vas a crear tu contraseña y a configurar una aplicación de códigos de verificación. Ten a mano el móvil.",
+  "password": "Contraseña nueva (12 caracteres como mínimo)",
+  "repeat": "Repite la contraseña",
+  "expired": "Este enlace ya no sirve. Pide otra invitación."
+}
