@@ -14,7 +14,7 @@
 //   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
-import { demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
+import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -536,7 +536,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];
   await publishExamples();
-  transport = demoTransport("oiksys-example", person => f.sesion(person));
+  transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
   return listenDemo(answer, port, host, closers);
 }
 

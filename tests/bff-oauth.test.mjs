@@ -268,6 +268,41 @@ test("lost refresh response closes session and never retries consumed refresh",a
   assert.equal((await f.authenticated(login.cookie,"/auth/session")).status,401); assert.equal(f.counts.refresh,1);
 });
 
+test("a failed refresh takes the first page to sign-in while the API still answers 401", async t => {
+  const f = await fixture(t, { staticFiles: { "next/entrada/index.html": "entry" } });
+  f.config.newFrame = true;
+  for (const [path, status, result] of [
+    ["/", 200, "public homepage"], ["/next/", 200, "entry"],
+    ["/next/clientes/?untrusted=1", 302, "/next/?next=%2Fnext%2Fclientes%2F"],
+    ["/perfil/", 302, "/?next=%2Fperfil%2F"],
+  ]) {
+    f.control.tokenFailure = false;
+    const { cookie } = await f.login();
+    f.advance(3600_000);
+    f.control.tokenFailure = true;
+    const response = await f.authenticated(cookie, path);
+    assert.equal(response.status, status, path);
+    assert.equal(status === 302 ? response.headers.get("location") : await response.text(), result);
+    assert.ok(response.headers.getSetCookie().some(line => line.startsWith("__Host-nexo=;")));
+    assert.equal((await f.authenticated(cookie, "/auth/session")).status, 401);
+  }
+  f.control.tokenFailure = false;
+  const { cookie } = await f.login();
+  f.advance(3600_000);
+  f.control.unreachable = true;
+  assert.equal((await f.authenticated(cookie, "/next/")).status, 503);
+  f.control.unreachable = false;
+  assert.equal((await f.authenticated(cookie, "/auth/session")).status, 200);
+  f.advance(7 * 3600_000);
+  assert.equal((await f.authenticated(cookie, "/auth/session")).status, 401);
+});
+
+test("the agency session lasts through the next day", async t => {
+  const { checkDemoSession } = await import("../test-support/demo-session.mjs");
+  const { startExample } = await import("../deploy/example/server.mjs");
+  await checkDemoSession(t, startExample);
+});
+
 test("logout requires CSRF+Origin, deletes local session and retries only revocation",async t=>{
   const f=await fixture(t), login=await f.login(), session=await (await f.authenticated(login.cookie,"/auth/session")).json();
   assert.equal((await f.authenticated(login.cookie,"/auth/logout",{method:"POST"})).status,403);

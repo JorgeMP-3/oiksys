@@ -32,8 +32,8 @@ export class SessionStore {
     cipher.setAuthTag(tag);
     return JSON.parse(Buffer.concat([cipher.update(data), cipher.final()]).toString("utf8"));
   }
-  async create(tokens) {
-    const cookie = randomToken(), id = tokenHash(cookie), csrf = randomToken(), expires = this.now() + this.ttl;
+  async create(tokens, ttl = this.ttl) {
+    const cookie = randomToken(), id = tokenHash(cookie), csrf = randomToken(), expires = this.now() + ttl;
     await this.db.run("INSERT INTO sessions (id, tokens, csrf, expires) VALUES ($1, $2, $3, $4)", [id, this.encrypt(tokens, id), csrf, expires]);
     return { cookie, id, tokens, csrf, expires, generation: 0 };
   }
