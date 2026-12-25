@@ -583,7 +583,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-writes-phone { display: none; }
 @media (max-width: 44.99rem), (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
   :root:has(.ok-writes) { overflow: hidden; }
-  .ok.ok-work .ok-writes { --ok-paper: var(--ok-raised); position: fixed; inset: var(--ok-seen-top, 0px) 0 auto; display: flex; flex-direction: column; gap: 0.875rem; width: 100%; max-width: none; height: var(--ok-seen, 100%); max-height: none; margin: 0; padding: 0 max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: calc(4rem + env(safe-area-inset-top)) 3.5rem; border: 0; background: var(--ok-paper); box-shadow: none; }
+  .ok.ok-work .ok-writes { --ok-paper: var(--ok-raised); position: fixed; inset: var(--ok-seen-top, 0px) 0 auto; display: flex; flex-direction: column; gap: 0.875rem; width: 100%; max-width: none; height: var(--ok-seen, 100%); max-height: none; margin: 0; padding: 0 max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: calc(4rem + env(safe-area-inset-top)) 3.5rem; border: 0; background: var(--ok-paper); box-shadow: 0 0 0 100vmax var(--ok-paper); }
   .ok.ok-work .ok-panel.ok-writes { --ok-paper: var(--ok-surface); z-index: 50; }
   .ok-writes form { display: contents; }
   .ok-writes > *, .ok-writes form > * { flex: none; }
