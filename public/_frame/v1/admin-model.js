@@ -28,13 +28,13 @@ export function placeOfTab(hash) { const [view, open = null] = TABS[String(hash 
 // ── What each application lets do ──
 /** What a permission covers: "*" (every client, or yes), a list of clients, or [] (nothing). */
 const validValue = (value, app) => value === "*" || (Array.isArray(value) && value.every((id) => isUuid(id) || CLIENT.test(id)) && (app.byClient || !value.length));
-export function permitsOf(body, { local = false, installed = [] } = {}) {
+export function permitsOf(body, { local = false, installed = [], clientsTitle } = {}) {
   if (body?.schema_version !== "oiksys.permisos.v1" || !Number.isInteger(body.version) || !Array.isArray(body.apps)) throw new Error("schema");
   const trees = [body.templates, body.exceptions, body.agent_grants], used = (id) => trees.some((tree) => Object.values(tree ?? {}).some((row) => row && Object.hasOwn(row, id)));
   const labels = body.action_labels ?? {};
   // A company without Plane has only some of the applications; what somebody already has stays in view.
   const apps = list(body.apps).filter((app) => typeof app?.id === "string" && typeof app.label === "string" && (!local || used(app.id) || (app.id !== "plane" && (installed.includes(app.id) || Object.hasOwn(labels, app.id)))))
-    .map((app) => ({ id: app.id, label: app.label, byClient: app.por_cliente === true, names: labels[app.id] ?? {}, actions: list(body.app_actions?.[app.id] ?? body.actions).filter((action) => typeof action === "string"), agents: list(body.agent_apps).includes(app.id) }));
+    .map((app) => ({ id: app.id, label: app.id === "clientes" && clientsTitle ? clientsTitle : app.label, byClient: app.por_cliente === true, names: labels[app.id] ?? {}, actions: list(body.app_actions?.[app.id] ?? body.actions).filter((action) => typeof action === "string"), agents: list(body.agent_apps).includes(app.id) }));
   const tools = list(body.herramientas).filter((tool) => typeof tool?.id === "string" && typeof tool.titulo === "string").map((tool) => ({ id: tool.id, label: tool.titulo, state: tool.state, tool: true, byClient: false, names: {}, actions: ["usar"] }));
   return { version: body.version, apps, tools, templates: body.templates ?? {}, exceptions: body.exceptions ?? {}, agents: body.agent_grants ?? {}, toolRoles: body.herramientas_roles ?? {}, toolPeople: body.herramientas_personas ?? {},
     invalid: new Set(list(body.invalid).map((one) => [one?.user_id, one?.app, one?.action].join("|"))),
