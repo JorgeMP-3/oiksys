@@ -166,7 +166,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
       "next/conectar/clickup/index.html": connectClickupFramePage(common),
     } : {}),
   };
-  if (matrix.sections.some(section => section.id === "administration")) pages["equipo/index.html"] = adminPage({ ...common, matrix });
+  if (matrix.sections.some(section => section.id === "administration")) pages["equipo/index.html"] = adminPage({ ...common, matrix, company: pages["next/empresa/index.html"] ? "/next/empresa/" : "" });
   // The sheet of each application and the written guides (src/render-frame-sheets.mjs), one for each of pages.js.
   const sheets = { "guia-webs": () => websGuidePage(common), "guia-movil": () => mobileGuidePage(common),
     ...Object.fromEntries([...apps, websApp].map((app) => [`app-${app.id}`, () => appSheetPage({ ...common, app, model: architecture, guides })])) };

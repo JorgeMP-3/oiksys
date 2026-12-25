@@ -6,9 +6,9 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
-import { LEVELS, GROUPS, changed, levelOf, permitChange, reasons, same, seen, thingOf, valueOf } from "./admin-model.js";
+import { LEVELS, GROUPS, levelOf, permitChange, reasons, seen, thingOf, valueOf } from "./admin-model.js";
 import { problemText, wayOut } from "./work-actions.js";
-import { longMoment, shortMoment } from "./work-dates.js";
+import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, doneLine, empty, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf } from "./admin-more.js";
 
@@ -30,13 +30,13 @@ export function mountAdmin(place, { admin, data }) {
   const more = moreOf({ admin, data, name, roleName, scope, verb });
 
   // ── The list ──────────────────────────────────────────────────────────────
-  const main = (one, inside) => html`<a class="ok-row-main" href=${admin.href(one.id)} aria-current=${one.id === state().open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); if (one.href) return location.assign(one.href); admin.go({ view: state().view, open: one.id }); } }}>${inside}</a>`;
+  const main = (one, inside) => html`<a class="ok-row-main" href=${one.href ?? admin.href(one.id)} aria-current=${one.id === state().open ? "true" : nothing} @click=${(event) => { if (!one.href && plain(event)) { event.preventDefault(); admin.go({ view: state().view, open: one.id }); } }}>${inside}</a>`;
   const row = (one, inside) => html`<li class="ok-client adm-row" data-key=${one.id} ?data-open=${one.id === state().open}>${main(one, inside)}</li>`;
   function personRow(one) {
     const why = reasons(state().permits, one), wants = one.kind === "person" ? admin.asks(one) : null, agent = one.kind === "agent", sees = seen(why);
     const given = [...new Set(why.given.map((line) => line.thing.label))], taken = [...new Set(why.taken.map((line) => line.thing.label))], apart = agent ? [] : [given.length ? A.apart.more(A.first(given, 2)) : "", taken.length ? A.apart.less(A.first(taken, 2)) : ""].filter(Boolean);
     return row(one, html`<b>${name(one)}${one.mine ? html`<small> ${A.you}</small>` : nothing}</b>
-      <span class="adm-role">${agent ? (one.paused ? "En pausa" : A.kinds.agent) : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : roleName(one.role)}</span>
+      <span class="adm-role">${agent ? (one.paused ? A.kinds.paused : A.kinds.agent) : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : roleName(one.role)}</span>
       <span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>
       ${wants ? html`<span class="adm-apart is-ask" ?data-late=${["failed", "invalid"].includes(wants)}>${A.asks[wants]}</span>` : apart.length ? html`<span class="adm-apart">${apart.join("; ")}</span>` : nothing}
       ${agent ? nothing : html`<span class="adm-status" data-status=${one.status} ?data-late=${one.status === "out"}>${status(one)}</span>`}`);
@@ -64,8 +64,8 @@ export function mountAdmin(place, { admin, data }) {
   function take(target, line, group) {
     const { permits } = state(), value = target.kind === "person" && group === "role" ? [] : null, whose = target.kind === "person" ? roleName(target.role) : "";
     const stays = target.kind === "person" && group === "given" && (line.role === "*" || line.role.length) ? f.take.role(whose, says(line.thing, line.actions, line.role)) : f.take.own(says(line.thing, line.actions, line.value));
-    admin.ask("permit", { target, thing: line.thing.id, taking: group !== "taken", giving: group === "taken", changes: line.actions.map((action) => permitChange(permits, target, line.thing, action, value)), title: f.take.title(line.thing.label, name(target)),
-      text: target.kind === "role" ? `${stays} ${f.take.of(target.people.map(name))}` : stays });
+    admin.ask("permit", { target, thing: line.thing.id, actions: line.actions, taking: group !== "taken", giving: group === "taken", changes: line.actions.map((action) => permitChange(permits, target, line.thing, action, value)), title: (group === "taken" ? p.giveBack : f.take.title)(line.thing.label, name(target)),
+      text: group === "taken" ? p.gives(whose, says(line.thing, line.actions, line.role)) : target.kind === "role" ? `${stays} ${f.take.of(target.people.map(name))}` : stays });
     if (group === "taken") admin.save();
   }
   function lineOf(target, line, group, fixed) {
@@ -98,7 +98,7 @@ export function mountAdmin(place, { admin, data }) {
   const panel = ({ kind, sign, title, actions = nothing, body, wide = false }) => html`<article class="ok-panel is-admin" ?data-do=${actions !== nothing} aria-labelledby="ok-admin-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p><span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span></header>
       <h2 class="ok-panel-title" id="ok-admin-title" tabindex="-1">${title}</h2>${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}${body}</article>`;
-  const day = (at) => (at ? longMoment(new Date(Number(at)).toISOString()).replace(/^el /, "el ") : "");
+  const day = (at) => (at ? longMoment(new Date(Number(at)).toISOString()) : "");
   function access(one) {
     const { invite } = one, s = A.statusAbout;
     if (one.status === "failed") return invite.reason === "rejected" ? s.rejected : s.failed;
@@ -108,7 +108,7 @@ export function mountAdmin(place, { admin, data }) {
   function person(one) {
     const may = admin.may(one), wants = admin.asks(one), role = () => admin.ask("role", { person: one, role: one.proposed ?? one.role ?? "" }), go = (action, more = {}) => () => admin.ask(action, { person: one, ...more }), item = (id, action, more) => ({ id, label: A.menu[id], run: go(action ?? id, more) });
     const items = [may.role && wants !== "role" && { id: "role", label: A.menu.role, run: role }, may.resend && wants !== null && item("resend"), may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
-      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, grave: true } : entry));
+      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
     const give = (variant) => (may.permit ? button({ label: p.give, variant, click: () => admin.pick(null, { target: one, give: true }) }) : nothing);
     // The main button is what this person lacks; when nothing is missing, it is giving a permission.
     const [firstAction, second] = wants === "role" && may.role ? [button({ label: A.asks.role, variant: "primary", click: role }), give()] : wants === "unknown" ? [button({ label: A.menu.type2, variant: "primary", click: go("type", { type: null }) }), nothing] : one.status === "failed" ? [may.retry ? button({ label: A.menu.retry, variant: "primary", click: go("retry") }) : nothing, give()]
@@ -138,14 +138,15 @@ export function mountAdmin(place, { admin, data }) {
   const teamRoles = () => state().roles.filter((one) => one.id !== "client");
   function permitForm(form) {
     const { permits: all, clients } = state(), { target } = form, thing = thingOf(all, form.thing), now = thing ? valueOf(all, target, thing, form.actions[0] ?? thing.actions[0]) : null;
-    const can = (one) => target.kind !== "agent" || one.agents, had = form.give && now && now.value !== "*" ? now.value : [], ids = form.clients, missing = ids.filter((id) => !clients.some((one) => one.id === id));
+    const has = (id) => form.actions.length > 0 && form.actions.every((action) => { const { value } = valueOf(all, target, thing, action); return value === "*" || value.includes(id); });
+    const can = (one) => target.kind !== "agent" || one.agents, had = form.give && thing ? clients.map((one) => one.id).filter(has) : [], full = form.give && thing && form.actions.length > 0 && form.actions.every((action) => valueOf(all, target, thing, action).value === "*"), ids = [...had, ...form.clients.filter((id) => !had.includes(id))], missing = ids.filter((id) => !clients.some((one) => one.id === id));
     const option = (one) => html`<option value=${one.id} .selected=${one.id === form.thing}>${one.label}</option>`, tools = target.kind === "agent" ? [] : all.tools.filter((tool) => tool.state === "published");
     const whose = target.kind === "person" && target.role ? roleName(target.role) : null;
     return html`${!form.give ? nothing : html`<label><span>${p.thing}</span><select aria-invalid=${form.problem?.field === "thing" ? "true" : nothing} @change=${(event) => admin.pick(event.target.value)}><option value="" disabled .selected=${!form.thing}>${p.pickThing}</option><optgroup label=${p.apps}>${all.apps.filter(can).map(option)}</optgroup>${tools.length ? html`<optgroup label=${p.tools}>${tools.map(option)}</optgroup>` : nothing}</select></label>`}
       ${!thing ? nothing : html`${A.notes[thing.id] ? html`<p class="ok-fill-note">${A.notes[thing.id]}</p>` : nothing}
         ${form.give && thing.actions.length > 1 && target.kind !== "agent" ? picks(p.what, thing.actions.map((action) => [action, verb(thing, action)]), form.actions, (id, on) => admin.change({ actions: toggle(form.actions, id, on) }), "checkbox") : nothing}
-        ${thing.byClient ? html`${form.give && now.value === "*" ? html`<p class="ok-fill-note">${p.already(p.all)}</p>` : html`${picks(p.scope, [["some", p.scopes.some], ["all", p.scopes.all], ...(form.give ? [] : [["none", p.scopes.none]])], form.scope, (id) => admin.change({ scope: id }))}
-          ${form.scope === "some" ? html`<div class="adm-clients">${picks(html`<span class="ok-sr">${p.scopes.some}</span>`, [...clients.map((one) => [one.id, one.name, had.includes(one.id) ? "ya lo tiene" : "", had.includes(one.id)]), ...missing.map((id) => [id, p.client])], ids, (id, on) => admin.change({ clients: toggle(ids, id, on) }), "checkbox")}</div>` : nothing}`}` : form.give && now.value === "*" ? html`<p class="ok-fill-note">${p.already("")}</p>` : nothing}
+        ${thing.byClient ? html`${full ? html`<p class="ok-fill-note">${p.already(p.all)}</p>` : html`${picks(p.scope, [["some", p.scopes.some], ["all", p.scopes.all], ...(form.give ? [] : [["none", p.scopes.none]])], form.scope, (id) => admin.change({ scope: id }))}
+          ${form.scope === "some" ? html`<div class="adm-clients">${picks(html`<span class="ok-sr">${p.scopes.some}</span>`, [...clients.map((one) => [one.id, one.name, had.includes(one.id) ? p.had : "", had.includes(one.id)]), ...missing.map((id) => [id, p.client])], ids, (id, on) => admin.change({ clients: toggle(form.clients, id, on) }), "checkbox")}</div>` : nothing}`}` : full ? html`<p class="ok-fill-note">${p.already("")}</p>` : nothing}
         ${whose ? html`<p class="ok-fill-note">${now.role.length ? p.roleGives(whose, scope(thing, now.role)) : p.roleNot(whose)}</p>` : target.kind === "role" ? html`<p class="ok-fill-note">${p.affects(target.people.map(name))}</p>` : nothing}`}`;
   }
   const BODIES = {
@@ -186,7 +187,7 @@ export function mountAdmin(place, { admin, data }) {
     if (question && (!own || own.quiet || own.request !== seenBefore.form)) { const before = question; question = null; before.close(); }
     if (!own || own.quiet) return;
     if (question) question.draw();
-    else if (!own.giving) { const { title, text } = wordsOf(own), mine = own.request; seenBefore.form = mine; question = ask({ title, text, body: form, closed: () => { if (state().form?.request === mine) admin.closeForm(); } }); if (["invite", "link", "whatsapp"].includes(own.action)) document.querySelector(".ok-ask input")?.focus(); }
+    else if (!own.giving || own.problem) { const { title, text } = wordsOf(own), mine = own.request; seenBefore.form = mine; question = ask({ title, text, body: form, closed: () => { if (state().form?.request === mine) admin.closeForm(); } }); if (["invite", "link", "whatsapp"].includes(own.action)) document.querySelector(".ok-ask input")?.focus(); }
     if (own.problem && own.problem !== seenBefore.problem && own.problem.field) document.querySelector(".ok-ask [aria-invalid]")?.focus();
     seenBefore.problem = own.problem;
   }
@@ -202,7 +203,7 @@ export function mountAdmin(place, { admin, data }) {
     render(html`<div class="ok-split is-admin" data-view=${view} ?data-side=${side}>${list()}${keyed(now, side ? content() : nothing)}
       ${doneLine({ done: done && { ...done, title: words.title }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
     if (opened && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
-    if (opened && now) document.querySelector(".ok-stage")?.scrollTo?.(0, 0);
+    if (opened && now) scrollTo(0, 0);
     if (focus !== seenBefore.focus && focus && !open) focusRow(focus.key);
     Object.assign(seenBefore, { open: one || !side ? now : seenBefore.open, focus });
     askWhatIsAsked();

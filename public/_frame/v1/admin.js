@@ -9,7 +9,7 @@ startFrame();
 const place = document.querySelector("[data-ok-admin]"), { user } = await session(), local = !data.plane;
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, hash: () => location.hash, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
-const admin = createAdmin({ read, send, address, me: { id: user.id, owner: user.is_owner === true, role: user.role ?? null }, where: { local, issuer: place.dataset.issuer, installed: place.dataset.installed.split(" ") } });
+const admin = createAdmin({ read, send, address, me: { id: user.id, owner: user.is_owner === true, role: user.role ?? null }, where: { local, issuer: place.dataset.issuer, installed: place.dataset.installed.split(" "), company: place.dataset.company } });
 
 const top = band({ onAction: () => admin.ask("invite", { name: "", email: "", role: "" }), onView: (view) => admin.go({ view, open: null }), onBack: () => admin.go({ view: admin.state().view, open: null }) });
 const show = () => {
