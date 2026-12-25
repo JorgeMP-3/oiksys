@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { readFile, writeFile, chmod, symlink, link, rm, glob } from "node:fs/promises";
 import { join } from "node:path";
 import { loadConfig, loadPermissionsConfig, loadClientRegistryConfig } from "../src/config.mjs";
@@ -100,7 +101,57 @@ test("removed applications leave no credentials in either internal API and never
   assert.deepEqual([...services.keys()], ["mcp"]);
   assert.deepEqual(services.get("mcp").apps, ["crm"]);
   assert.deepEqual([...(await loadClientRegistryConfig(env, identity)).services.keys()], ["mcp"]);
-  assert.equal(await loadPermissionsConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), null);
+  await assert.rejects(loadPermissionsConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), /identity of the modules/);
+});
+
+test("after the last application is removed each independent service can still start", async t => {
+  const { env, dir } = await external(t);
+  const file = async (name, value) => {
+    const path = join(dir, name);
+    await writeFile(path, value, { mode: 0o600 });
+    return path;
+  };
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const settings = { ...env, OIKSYS_IDENTITY_KID: "test",
+    OIKSYS_IDENTITY_KEY_FILE: await file("signer", privateKey.export({ type: "pkcs8", format: "pem" })),
+    OIKSYS_IDENTITY_PEERS: JSON.stringify({ proxy: ["127.0.0.1"], cita: ["127.0.0.2"], visits: ["127.0.0.3"] }),
+    OIKSYS_IDENTITY_MODULES: JSON.stringify({ cita: ["team"] }) };
+  const services = await file("services", JSON.stringify({
+    cita: { apps: ["cita", "crm"], token_sha256: "a".repeat(64), client_registry: "read" },
+    visits: { apps: ["*"], token_sha256: "c".repeat(64), client_registry: "read" },
+    mcp: { apps: ["cita", "crm"], token_sha256: "b".repeat(64), client_registry: "read" },
+  }));
+  await t.test("permissions and client registry keep only the surviving service and applications", async () => {
+    const config = await loadConfig({ ...settings, OIKSYS_PERMISOS_SERVICES_FILE: services });
+    assert.deepEqual([...config.permissions.services.keys()], ["mcp"]);
+    assert.deepEqual(config.permissions.services.get("mcp").apps, ["crm"]);
+    assert.deepEqual([...config.clientRegistry.services.keys()], ["mcp"]);
+    const peer = ip => ({ socket: { remoteAddress: ip } });
+    assert.equal(await config.identity.isInternalRequest(peer("127.0.0.1"), "proxy"), true);
+    assert.equal(await config.identity.isInternalRequest(peer("127.0.0.2"), "proxy"), false);
+    assert.equal(await config.identity.isInternalRequest(peer("127.0.0.2"), "cita"), false);
+    await assert.rejects(loadConfig({ ...settings, OIKSYS_PERMISOS_SERVICES_FILE: services, OIKSYS_IDENTITY_PEERS: "{}" }));
+    await assert.rejects(loadConfig({ ...settings, OIKSYS_PERMISOS_SERVICES_FILE: services, OIKSYS_IDENTITY_KEY_FILE: undefined }));
+  });
+  await t.test("events", async () => {
+    const secrets = await file("events", JSON.stringify({ schema: "oiksys.eventos.secretos.v1",
+      suscripciones: { "bff-inicio-crm": ["whsec_" + randomBytes(32).toString("base64")] } }));
+    assert.ok((await loadConfig({ ...settings, OIKSYS_BFF_EVENTOS: "1", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: secrets })).events);
+  });
+  await t.test("WhatsApp binding", async () => {
+    assert.ok((await loadConfig({ ...settings, OIKSYS_BFF_WHATSAPP_BINDING: "1",
+      OIKSYS_BFF_WHATSAPP_KEY_FILE: await file("binding", randomBytes(32)) })).whatsappBinding);
+  });
+  await t.test("MCP connect signs no module passes", async () => {
+    const { identity } = await loadConfig({ ...settings, OIKSYS_MCP_CONNECT: "1" });
+    assert.deepEqual(identity.signer.modules, []);
+    assert.ok(identity.signer.mcpConnect({ userId: OWNER, request: randomBytes(32).toString("base64url") }));
+    for (const audience of ["cita", "crm"]) {
+      assert.equal(identity.signer.allowsMember(audience, "team"), false);
+      assert.throws(() => identity.signer.issue({ audience, startedAt: Date.now(), authorization_version: "a".repeat(64),
+        user: { id: OWNER, member_type: "team", email: null, email_verified: false, language: "es" } }), /invalid_identity/);
+    }
+  });
 });
 
 test("section filters preserve opaque cursor and restrict dates, identity and granularity",()=>{

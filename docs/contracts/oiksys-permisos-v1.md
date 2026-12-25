@@ -136,8 +136,11 @@ are 404.
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |
 
-An application that is no longer installed is ignored, with a line in the server's output. A service that is left with
-none, or that is itself that application, loses its credential for everything.
+An application that is no longer installed is ignored, with a line in the server's output. A service that loses its
+last listed application loses its credential for everything. The same applies to the application's own service,
+identified by the same ID in its application list, installation policy or module and peer settings. Delete that
+credential before removing the last reference to the application. Other services keep their existing scopes and
+the registry and permissions APIs through the configured proxy, even if no module receives passes.
 
 ### The three questions
 

@@ -38,13 +38,10 @@ async function serviceConfig(env, identity, others) {
   if (others.includes(file.identity)) throw new Error("Each private file must be a different file");
   const source = file.data.toString("utf8");
   const services = parseServices(source);
+  // A stale application's own credential must also lose wildcard and directory-only access.
+  for (const id of identity?.inactiveApplications ?? []) services.delete(id);
   if (!services.size) return off;
-  if (!identity) {
-    // Removing the last native audience also removes the authenticated proxy peer.
-    if (!env.OIKSYS_IDENTITY_KEY_FILE) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE needs the identity of the modules");
-    console.error("Ignoring OIKSYS_PERMISOS_SERVICES_FILE because no identity audience is active");
-    return off;
-  }
+  if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE needs the identity of the modules");
   const registry = parseRegistryServices(source);
   for (const name of registry.keys()) if (!services.has(name)) registry.delete(name);
   return { permissions: { services }, clientRegistry: { services: registry } };

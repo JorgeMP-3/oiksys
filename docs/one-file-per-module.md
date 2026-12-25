@@ -42,7 +42,9 @@ For a tool built with the kit see [the tool contract](contracts/oiksys-modulo-v1
    No menu, signing or effective grant survives for that application. The database retains its rows for
    reinstatement. Keep an ID permanently associated with the same application. Revoke its grants before
    retirement. Removing its key from `roles.json` disables the application too. The portal reports stale
-   signing, peer and permission references. Delete these references when retiring an application.
+   signing, peer and permission references. Remove the application's service credential and these references
+   when retiring it. Keep the proxy peer, key and key ID as long as other [services](contracts/oiksys-identity-v1.md#settings)
+   use them, even after the last application is gone.
    If two entries use the same path or ID, the first valid entry in `roles.json` keeps it.
 
 Run `node --test --test-global-setup=test-support/tmp.mjs tests/installed-application.test.mjs` to try
