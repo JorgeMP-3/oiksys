@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generateKeyPairSync } from "node:crypto";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
@@ -9,6 +9,8 @@ import { bff, publicar, manifiesto, ANA, BEA, OWNER, GUEST } from "../test-suppo
 import { MATRIX, validateMatrix } from "../src/installation-roles.mjs";
 import { personMenu, preferences } from "../src/person-menu.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import ICONS from "../src/work-icons.mjs";
+import { HELP } from "../public/_frame/v1/menu-model.js";
 
 const template = '<nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><!--ok:name--><!--ok:role--><!--ok:data-->';
 const data = html => JSON.parse(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/.exec(html)[1]);
@@ -31,10 +33,28 @@ test("views and tools share one deadline and can fail independently", async () =
   assert.deepEqual(await preferences(fails, never, 10), { order: undefined, tools: [] });
 });
 
+test("every icon the frame asks for has its own drawing", async () => {
+  const scripts = new URL("../public/_frame/v1/", import.meta.url), files = (await readdir(scripts)).filter(name => /^(work-|home|clients|all)[a-z-]*\.js$/.test(name)).map(name => new URL(name, scripts));
+  const asked = new Set([...MATRIX.sections.map(section => section.icon ?? section.id), ...HELP.map(([, , icon]) => icon), "clients", "tray", "tools", "profile", "plane", "all", "help", "tool"]);
+  for (const file of [...files, new URL("../src/frame-person.mjs", import.meta.url), new URL("../src/render-layout.mjs", import.meta.url)])
+    for (const [, name] of (await readFile(file, "utf8")).matchAll(/(?:\b(?:icon|glyph)\(|icon: )"([a-z]+)"/g)) asked.add(name);
+  assert.ok(asked.size > 25);
+  assert.deepEqual([...asked].filter(name => !ICONS[name]), []);
+  const pages = ["clients", "tray", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
+  assert.equal(new Set(pages).size, pages.length);
+});
+
+test("Todo lists first what a person uses, and last the administration and their account", () => {
+  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
+  const [pages] = page.data.catalogue;
+  assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "studio"]);
+  assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
+});
+
 for (const panel of ["0", "sombra", "1"]) test("the page follows the module's identity scope with client panel " + panel, async t => {
   const project = { id: "11111111-1111-4111-8111-111111111111", name: "Uno", identifier: "UNO" };
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "test" });
-  const f = await bff(t, { newFrame: true, signer, clientesPanel: panel, projects: () => [project] });
+  const f = await bff(t, { signer, clientesPanel: panel, projects: () => [project] });
   await mkdir(join(f.dist, "next"));
   await writeFile(join(f.dist, "next/index.html"), template);
   const { db } = f.server;
@@ -67,7 +87,7 @@ for (const panel of ["0", "sombra", "1"]) test("the page follows the module's id
 });
 
 test("the frame reads the grants for twenty published tools in one snapshot", async t => {
-  const f = await bff(t, { newFrame: true });
+  const f = await bff(t);
   await mkdir(join(f.dist, "next"));
   await writeFile(join(f.dist, "next/index.html"), template);
   const names = Array.from({ length: 20 }, (_, i) => "tool-" + i).sort();
@@ -86,11 +106,11 @@ test("the frame reads the grants for twenty published tools in one snapshot", as
 
 test("the first document uses this session and the current panel, even with a chosen view", async t => {
   const name = 'Ana </script><img src=x> & "';
-  const f = await bff(t, { newFrame: true, views: true, buscador: true, clientesPanel: "1", names: { [ANA]: name, [OWNER]: "Olga", [BEA]: "Bea" } });
+  const f = await bff(t, { views: true, buscador: true, clientesPanel: "1", names: { [ANA]: name, [OWNER]: "Olga", [BEA]: "Bea" } });
   const { db } = f.server;
-  for (const dir of ["next", "next/clientes", "tu-proyecto", "next/entrada"]) {
+  for (const dir of ["next", "next/clientes", "next/invitado", "next/entrada"]) {
     await mkdir(join(f.dist, dir), { recursive: true });
-    await writeFile(join(f.dist, dir, "index.html"), dir.includes("entrada") || dir === "tu-proyecto" ? "public" : template);
+    await writeFile(join(f.dist, dir, "index.html"), dir.includes("entrada") || dir.includes("invitado") ? "public" : template);
   }
   await publicar(f.raiz, manifiesto("propia"));
   const [{ id: tool }] = await db.query("SELECT id FROM tool_registry WHERE name='propia'");

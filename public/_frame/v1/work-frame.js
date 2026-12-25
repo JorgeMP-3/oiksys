@@ -2,24 +2,42 @@
 // the search box, signing out, and not leaving anything of one person for the next. The menu, the name and the title
 // are already in the document (src/frame-person.mjs); nothing here draws them again.
 import PAGES from "./pages.js";
-import { read } from "./dom.js";
+import { read as get } from "./dom.js";
 import { signedOut } from "./session-model.js";
+import { sender } from "./work-actions.js";
 import T from "./es-work.js";
 
 const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
 /** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
 export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
 
+let over;
+/**
+ * A 401: when the session has ended, nothing this page had read stays on screen, and the server answers the same address
+ * with the sign in, which comes back here. A module can say 401 of its own with the session open: then only it fails.
+ * @returns {Promise<boolean>}
+ */
+export const ended = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store" }).then(({ status }) => {
+  if (status !== 401) return (over = null, false);
+  document.body.replaceChildren();
+  location.reload();
+  return true;
+}, () => (over = null, false)));
+const closed = new Promise(() => {});
+export const read = (...asked) => get(...asked).catch(async (error) => { if (error.status === 401 && await ended()) return closed; throw error; });
+
 // The session, asked once and only when something needs it: a write needs its token.
 let asked;
 export const session = () => (asked ??= read("/auth/session").catch((error) => { asked = null; throw error; }));
 export const csrf = async () => (await session()).csrf_token;
+const write = sender(csrf);
+export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
 
-const DRAFTS = "ok:draft:";
-/** What is half written, in this tab until it is sent, and gone when the person signs out. */
+const DRAFTS = "ok:draft:", MINE = `${DRAFTS}${data.person?.id ?? ""}:`;
+/** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
 export const drafts = {
-  get: (key) => { try { return sessionStorage.getItem(DRAFTS + key); } catch { return null; } },
-  set: (key, value) => { try { value ? sessionStorage.setItem(DRAFTS + key, value) : sessionStorage.removeItem(DRAFTS + key); } catch { /* private mode */ } },
+  get: (key) => { try { return sessionStorage.getItem(MINE + key); } catch { return null; } },
+  set: (key, value) => { try { value ? sessionStorage.setItem(MINE + key, value) : sessionStorage.removeItem(MINE + key); } catch { /* private mode */ } },
 };
 function forget() { try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key); } catch { /* private mode */ } }
 
@@ -59,7 +77,7 @@ function search() {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended: () => location.reload(), sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended, sheets: (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;

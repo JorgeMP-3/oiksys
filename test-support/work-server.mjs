@@ -38,14 +38,20 @@ export const COMPANIES = {
 export async function workServer(name) {
   const libraries = new Map(await frameLibraries());
   const company = COMPANIES[name], demo = workDemo({ company: name, clients: company.clients });
+  // Everybody sees every client but the last person, who does not see the first one.
+  const all = company.clients.map((one) => one.id), team = new Map(PEOPLE[name].map(([key], i, { length }) => [key, new Set(i === length - 1 ? all.slice(1) : all)]));
   const brand = async (file) => (await readFile(at(`public/_frame/v1/brand/${file}`), "utf8")).trim();
   const lockup = brandLockup({ site: company.site, mark: await brand("oiksys-mark-small.svg"), wordmark: await brand("oiksys-wordmark.svg") });
   const [me, person] = PEOPLE[name][0], pages = { [PAGES.home]: homePage };
-  let fails = "ok";
+  let fails = "ok", over = false;
   return createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost"), path = url.pathname;
     const json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
     if (url.searchParams.has("guardar")) fails = url.searchParams.get("guardar");
+    // ?sesion=fin: the session has ended, and whatever is asked says so, as the BFF does; ?sesion=si, they are in again.
+    if (url.searchParams.has("sesion")) over = url.searchParams.get("sesion") === "fin";
+    if (over && Object.hasOwn(pages, path)) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" }).end("<!doctype html><html lang=es><title>Entrar</title><h1>Entrar</h1></html>");
+    if (over && /^\/(api|auth)\//.test(path)) return json(401, { error: "authentication_required" });
     if (path === "/") return res.writeHead(302, { location: PAGES.home }).end();
     if (Object.hasOwn(pages, path)) {
       const html = pages[path]({ site: company.site, lockup });
@@ -62,7 +68,7 @@ export async function workServer(name) {
         if (fails === "perdido") return req.socket.destroy();
         return json(Number(fails), { error: { code: { 403: "forbidden", 409: "changed", 503: "unavailable" }[fails] ?? "failed" } });
       }
-      const answer = demo.answer(req.method, url, body ? JSON.parse(body) : undefined);
+      const answer = demo.answer(req.method, url, body ? JSON.parse(body) : undefined, { team });
       return answer ? json(...answer) : json(404, { error: { code: "not_found" } });
     }
     const file = normalize(path), place = file.startsWith("/pieces/") ? at("deploy" + file) : at("public" + file);

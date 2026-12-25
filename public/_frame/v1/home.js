@@ -1,10 +1,8 @@
 // OikSys frame v1 · Inicio: it reads the sources, keeps what the person does (home-state.js) and gives it to whoever
 // draws it (home-view.js). Which sources there are, the server says it in the page.
-import { data, session, csrf, drafts, band, startFrame, PAGES } from "./work-frame.js";
-import { read } from "./dom.js";
+import { data, session, read, send, drafts, band, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
 import { agentRows, clientRows, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
-import { sender } from "./work-actions.js";
 import { connectHref } from "./plane-link.js";
 import { readAgentNotices } from "../../agent-notices.js";
 import { mountHome } from "./home-view.js";
@@ -31,7 +29,7 @@ const READS = {
 };
 const sources = Object.fromEntries(Object.entries(READS).filter(([id]) => (data.sources ?? []).includes(id)));
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
-const home = createHome({ sources, later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send: sender(csrf), address, drafts });
+const home = createHome({ sources, later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
 
 const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
 const show = () => {
@@ -47,4 +45,4 @@ home.start();
 // Whether they can connect their account by themselves, only the session knows.
 const NOTES = { choose_role: async () => ({ id: "choose_role", href: PAGES.perfil }), connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
-mountHome(document.querySelector("[data-ok-home]"), { home, data, read, send: sender(csrf), notes: notes.filter(Boolean) });
+mountHome(document.querySelector("[data-ok-home]"), { home, data, read, send, notes: notes.filter(Boolean) });

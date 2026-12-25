@@ -51,13 +51,13 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   daily.push(clients);
   const home = see("home");
   if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
-  if (gallery) pages.push(entry("tools", T.frame.entries.tools, PAGES.tools, "apps"));
+  if (gallery) pages.push(entry("tools", T.frame.entries.tools, PAGES.tools));
   for (const [id, , icon] of HELP) {
     if (id === "incidencias" ? !SITE.issuesEnabled : !full && id !== "noticias") continue;
     pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
   }
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
-  if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "out", "", true));
+  if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
   for (const tool of tools) {
     const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "tool", tool.descripcion);
     published.push(item);
@@ -67,6 +67,10 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   // Views refer to stable registry IDs. Reusing the retired name of a tool never restores its old place.
   const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id);
   const menu = (order ?? role?.menu)?.map(lookup).filter(Boolean) ?? [...index.values()];
+  // Todo lists first what this person uses, in their order, and last who administers and their own account.
+  const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "perfil"];
+  const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
+  for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
   const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.help ?? (full ? PAGES.guias : PAGES.noticias))];
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);

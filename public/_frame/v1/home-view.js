@@ -141,7 +141,13 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
   // until it is saved, also if the person changes page or the server does not answer.
   function newTodo() {
     const w = T.todo, kept = JSON.parse(home.draftOf(NEW) || "{}"), form = { title: "", client_id: "", due: "", assignee_id: data.person?.id ?? "", ...kept }, who = able(form.client_id), close = () => home.go({ view: home.state().view });
-    const change = (name) => (event) => { ui.problem = ""; home.draft(NEW, JSON.stringify({ ...kept, [name]: event.target.value })); };
+    // Whoever cannot see the client that is chosen is no longer the one it is for, and does not come back by themselves.
+    const change = (name) => (event) => {
+      const next = { ...kept, [name]: event.target.value };
+      if (name === "client_id" && ui.people.length && !able(next.client_id).some((person) => person.id === form.assignee_id)) next.assignee_id = "";
+      ui.problem = "";
+      home.draft(NEW, JSON.stringify(next));
+    };
     if (!who.some((person) => person.id === form.assignee_id)) form.assignee_id = "";
     const choose = (name, nobody, all) => html`<select @change=${change(name)}><option value="" .selected=${!form[name]}>${nobody}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select>`;
     const save = async (event) => {

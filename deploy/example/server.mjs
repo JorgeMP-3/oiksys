@@ -128,7 +128,6 @@ function advertsOf(id, index, query) {
 let equipoMode = "ok";
 async function equipo(path, cookie) {
   if (equipoMode === "503") return [503, { error: { code: "module_unavailable" } }];
-  if (path === "/salud") return [200, { ok: true }];
   if (path === "/bajas") return [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }];
   if (path !== "/personas") return [404, { error: { code: "not_found" } }];
   if (equipoMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
@@ -406,6 +405,7 @@ async function answer(req, res) {
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
   if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app));
+  if (url.pathname === "/api/equipo/salud") return res.writeHead(equipoMode === "503" ? 503 : 200, { "content-type": "application/json", "cache-control": "no-store" }).end("{}");
   if (url.pathname.startsWith("/api/equipo/v1/")) {
     const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));

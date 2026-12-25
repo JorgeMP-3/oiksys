@@ -1,6 +1,6 @@
 /* The colours, the type and the corners are the portal's (/_shell/v1/shell.css): this tool chooses none. */
 body { margin: 0; background: var(--ox-surface); font-size: var(--ox-t-body); line-height: var(--ox-lh-body); }
-main { max-width: 26rem; padding: var(--ox-sp-2) var(--ox-sp-6) var(--ox-sp-8); }
+main { max-width: 26rem; padding: var(--ox-sp-5) var(--ox-sp-6) var(--ox-sp-8); }
 p { margin: 0 0 var(--ox-sp-5); }
 label { display: block; color: var(--ox-fg-2); }
 input { width: 100%; box-sizing: border-box; min-height: var(--ox-h-lg); margin: var(--ox-sp-1) 0 var(--ox-sp-4); padding: 0 var(--ox-sp-3); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); color: var(--ox-fg); font: 1rem var(--ox-font); }

@@ -34,13 +34,13 @@ const ads = ({ groups }) => groups.map(({ figures: own, missing }) => html`${gro
     [t.ads.spend, money(own.spend, own.currency), own.change.spend == null ? nothing : html`<span class="ok-change">${delta(own.change.spend)}</span>`],
     [t.ads.cpl, amount(own.cpl, own.currency), changeOf(own.change.cpl, true)],
   ])}${missing ? quiet(t.ads.coverage(missing.days, missing.of)) : nothing}`);
-/** The adverts that are expensive or to be watched, with their figures, and how many there are of each kind. */
+/** The adverts that are expensive or to be watched, with their figures, and how many of the others there are of each kind. */
 function attention({ verdicts, ads: adverts, extra }) {
+  const others = verdicts.filter(({ id }) => t.attention.others[id]).map(({ id, count: many }) => t.attention.others[id](count(many)));
   const said = (group) => t.attention.figures(money(group.spend, group.currency), group.cpl === null ? "—" : money(group.cpl, group.currency));
-  return html`${figures(verdicts.map(({ id, count: many }) => [t.attention.verdicts[id], count(many)]))}
-    ${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${one.name ?? t.attention.unnamed}</b>
+  return html`${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${one.name ?? t.attention.unnamed}</b>
       <small><span ?data-late=${one.verdict === "bad"}>${t.attention.verdicts[one.verdict]}</span>${one.doubt ? html`<span>${t.attention.doubt}</span>` : nothing}${one.figures.filter((group) => group.spend !== null).map((group) => html`<span>${said(group)}</span>`)}</small></span></li>`)}</ul>`}
-    ${extra > 0 ? quiet(t.attention.more(extra)) : nothing}`;
+    ${extra > 0 ? quiet(t.attention.more(extra)) : nothing}${others.length ? quiet(t.attention.rest(others.join(", "))) : nothing}`;
 }
 function crm(answer, { costs }) {
   const cost = costs(answer), names = [t.crm.source, t.crm.leads, t.crm.appointments, t.crm.sales, ...(cost ? [t.crm.cpl, t.crm.cpa, t.crm.cps] : [])];
@@ -134,7 +134,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
     if (["omit", "ended", "link"].includes(kind) || (one.directoryOnly && id !== "todos") || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
-    const href = block.href && (["ads", "attention", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), name = id === "attention" ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
+    const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient)}`
       : kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
@@ -142,7 +142,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       : id === "todos" ? todos(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>
-      <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${block.simulated && ready ? simulated(block.label) : nothing}${href ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
+      <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${block.simulated && ready ? simulated(block.label) : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
       ${said()}
     </section>`;
   }

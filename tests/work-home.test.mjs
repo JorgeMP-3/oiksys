@@ -140,6 +140,27 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(row(PIECE), { state: "detached" });
     });
 
+    open("when the session has ended, nothing that was read stays, and what was half written waits for this person", "agency", `/next/?abre=${PIECE}`, async ({ page, origin }) => {
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
+      const field = page.getByLabel("Qué hay que cambiar");
+      await field.fill("Falta el logotipo");
+      await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=fin`);
+      await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
+      await page.getByRole("heading", { name: "Entrar" }).waitFor();
+      assert.doesNotMatch(await page.content(), /Brisa|Ejemplo|ok-data/);
+      await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=si`);
+      await page.reload();
+      assert.equal(await field.inputValue(), "Falta el logotipo");
+    });
+
+    open("a module that says 401 with the session open fails alone", "agency", "/next/", async ({ page }) => {
+      await page.route("**/api/sections/plan", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      await page.reload();
+      await page.waitForSelector(row(PIECE));
+      await page.getByRole("button", { name: "Reintentar" }).waitFor();
+      assert.equal(await page.locator(row("tasks:t1")).count(), 0);
+    });
+
     open("a conversation is given to a client", "agency", "/next/", async ({ page }) => {
       await page.locator(row("reception:rcp_1")).getByRole("button", { name: "Clasificar" }).click();
       await page.getByLabel("Motor Ejemplo").check();
@@ -153,6 +174,19 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole("button", { name: /^Vistos/ }).click();
       await page.waitForSelector(row("notifications:n1"));
       await page.waitForSelector(row("notifications:n3"));
+    });
+
+    open("whoever does not see the client is taken off, and does not come back by themselves", "workshop", "/next/?nuevo=1", async ({ page }) => {
+      const who = page.getByLabel("Quién lo hace"), client = page.locator(".ok-fill").getByLabel("Cliente"), chosen = () => who.evaluate((node) => node.selectedOptions[0].textContent);
+      await who.locator("option", { hasText: "Mateo" }).waitFor({ state: "attached" });
+      await client.selectOption({ label: "Café de la Plazuela" });
+      await who.selectOption({ label: "Mateo Lino" });
+      await client.selectOption({ label: "Librería Papel de Río" });
+      assert.equal(await who.locator("option", { hasText: "Mateo" }).count(), 0);
+      assert.equal(await chosen(), "Nadie");
+      await client.selectOption({ label: "Café de la Plazuela" });
+      assert.equal(await chosen(), "Nadie");
+      assert.equal(await who.locator("option", { hasText: "Mateo" }).count(), 1);
     });
 
     open("in the workshop, a new to-do, and the word Plane nowhere", "workshop", "/next/", async ({ page, focused }) => {
