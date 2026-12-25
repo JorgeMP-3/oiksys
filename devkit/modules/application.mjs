@@ -21,9 +21,13 @@ const unique = (values, valid, max = 50) => Array.isArray(values) && values.leng
 // route, an identity purpose or a built-in permission even when it has no page.
 const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path]),
   "bff", "proxy", "oiksys", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
+  "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
   "next", "apps", "clients", "clientes", "sections", "views", "conectar", "conexiones", "brand", "vendor", "webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
   "profile", "roles", "tools", "tray", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion", "studio", "results", "paid"]);
+
+const titleKey = title => title.trim().normalize("NFKC").toLowerCase();
+const builtInTitles = new Set([...BUILT_INS.flatMap(m => [m.id, m.label].filter(Boolean)), "Administración", "Incidencias", "Correo", "Clientes"].map(titleKey));
 
 export const availableName = name => id(name) && !reserved.has(name);
 
@@ -33,7 +37,7 @@ export function application(m) {
   check(m.schema === "oiksys-modulo.v1", "schema");
   check(m.tipo === "aplicacion", "tipo");
   check(id(m.nombre) && !reserved.has(m.nombre), "nombre");
-  check(plain(m.titulo, 60) && !/oiksys|nexo/i.test(m.titulo), "titulo");
+  check(plain(m.titulo, 60) && !/oiksys|nexo/i.test(m.titulo) && !builtInTitles.has(titleKey(m.titulo)), "titulo");
   check(plain(m.descripcion, 280), "descripcion");
   check(typeof m.version === "string" && /^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}$/.test(m.version), "version");
   fields(m.dueno, "dueno", ["nombre", "correo"]);
@@ -101,6 +105,7 @@ function readApplication(dir, name, policy, matrix) {
   const app = application(manifest);
   check(app.id === name && !matrix.sections.some(s => s.id === name), "nombre");
   check(!matrix.sections.some(s => s.href?.split("/")[1] === app.path), "ruta");
+  check(!matrix.sections.some(s => s.status === "module" && titleKey(s.label) === titleKey(app.label)), "titulo");
   check(!policy.agents || (app.perClient && app.actions.includes("leer")), field + ".agents");
   return { ...app, roles: policy.roles, agent: policy.agents === true };
 }
@@ -110,19 +115,23 @@ function readApplication(dir, name, policy, matrix) {
 export function discover(dir, matrix, report = console.error) {
   if (matrix.applications === undefined) return [];
   if (!object(matrix.applications)) { report("Invalid " + join(dir, "roles.json") + " field applications"); return []; }
-  const result = [], conflicts = new Set(), owners = new Map();
+  const result = [], owners = new Map();
   const invalid = (name, field) => report("Invalid " + join(dir, "modules", name, "oiksys-modulo.json") + " field " + field);
   for (const [name, policy] of Object.entries(matrix.applications)) {
     if (!availableName(name)) { report("Invalid roles.json applications." + JSON.stringify(name)); continue; }
     try {
       const app = readApplication(dir, name, policy, matrix);
-      for (const key of new Set([app.id, app.path])) {
-        if (owners.has(key)) { conflicts.add(owners.get(key)); conflicts.add(app); }
-        owners.set(key, app);
+      // Installation order breaks ties. A rejected file never claims either name.
+      const collision = owners.has(app.id) ? "nombre" : owners.has(app.path) ? "ruta" : null;
+      if (collision) {
+        const owner = owners.get(collision === "nombre" ? app.id : app.path);
+        invalid(name, collision + " (already claimed by " + owner + ")");
+        continue;
       }
+      owners.set(app.id, app.id);
+      owners.set(app.path, app.id);
       result.push(app);
     } catch (error) { invalid(name, error.code ?? error.message); }
   }
-  for (const app of conflicts) invalid(app.id, "ruta (conflict)");
-  return result.filter(app => !conflicts.has(app));
+  return result;
 }

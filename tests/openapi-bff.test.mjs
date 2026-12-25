@@ -204,6 +204,15 @@ const readRouters = async () => Object.fromEntries(await Promise.all([
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/eventos.mjs'], ['eventosSalida', 'src/eventos-salida.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
+test('an installed application cannot claim an API prefix from the BFF routers or their specification', async () => {
+  const { availableName } = await import('../devkit/modules/application.mjs');
+  const spec = JSON.parse(await read('openapi/bff.v1.json'));
+  // Include routes outside OpenAPI and regex-based guards in the same inventory as rutasBff.
+  const sources = [...Object.keys(spec.paths), ...Object.values(await readRouters())];
+  const prefixes = new Set(sources.flatMap(source => [...source.replaceAll('\\/', '/').matchAll(/\/api\/([a-z][a-z0-9-]*)/g)].map(m => m[1])));
+  for (const prefix of prefixes) assert.equal(availableName(prefix), false, '/api/' + prefix + ' must be reserved');
+});
+
 test('OpenAPI BFF corresponde a los routers representados', async () => {
   const [spec, routers] = await Promise.all([read('openapi/bff.v1.json').then(JSON.parse), readRouters()]);
   assert.deepEqual(rutasBff(routers), operations(spec));

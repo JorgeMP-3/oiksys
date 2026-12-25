@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { generateKeyPairSync } from "node:crypto";
-import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { chromium } from "playwright-core";
-import { application, discover } from "../devkit/modules/application.mjs";
+import { application, availableName, discover } from "../devkit/modules/application.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const example = JSON.parse(await readFile("deploy/example/roles.json"));
@@ -47,11 +47,21 @@ test("only the installation admits applications, with isolated diagnostics for b
   assert.deepEqual(read().map(m => m.id), ["cita"]);
   assert.ok(messages.at(-1).includes(failed + " field servidor.salud"));
   await put(dir, "avisador", { ...manifest, nombre: "avisador" });
-  assert.deepEqual(read(), []);
-  assert.ok(messages.some(m => m.includes(file + " field ruta")));
+  assert.deepEqual(read().map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes(failed + " field ruta (already claimed by cita)"));
+  const reversed = discover(dir, { ...matrix, applications: { avisador: policy, cita: policy } }, m => messages.push(m));
+  assert.deepEqual(reversed.map(m => m.id), ["avisador"]);
+  assert.ok(messages.at(-1).includes(file + " field ruta (already claimed by avisador)"));
+  await put(dir, "avisador", { ...api, ruta: "/cita/", servidor: { ...api.servidor, salud: "/api/cita/salud", protegida: "/api/cita/estado" } });
+  assert.deepEqual(read().map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes(failed + " field ruta (already claimed by cita)"));
+  await put(dir, "citas", { ...api, nombre: "citas" });
+  assert.deepEqual(discover(dir, { ...matrix, applications: { cita: policy, citas: policy } }, m => messages.push(m)).map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes("field nombre (already claimed by cita)"));
   await rm(failed);
   await symlink(file, failed);
   assert.deepEqual(read().map(m => m.id), ["cita"]);
+  for (const titulo of ["CRM", " Plane ", "Administración", "aNuNcIos"]) assert.throws(() => application({ ...manifest, titulo }), /titulo/);
   for (const bad of [{ nombre: "crm" }, { nombre: "constructor" }, { ruta: "/api/" }, { ruta: "/next/" },
     { ruta: "/citas/../" }, { roles: ["admin"] }, { interfaz: { menu: true, busqueda: ["editar"] } },
     { acceso: { por_cliente: false, acciones: { constructor: "Texto" } } }, { servidor: { ...manifest.servidor, timeout_s: 0 } }])
@@ -86,6 +96,11 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "example" });
   const f = await bff(t, { construir: true, newFrame: true, frameDefault: true, views: true, signer });
   const { db, permisosStore: store } = f.server;
+  const { APP_OF } = await import("../public/_frame/v1/menu-model.js");
+  for (const name of Object.keys(APP_OF)) assert.equal(availableName(name), false, "Menu alias " + name);
+  for (const entry of await readdir(f.dist, { withFileTypes: true })) {
+    if (entry.isDirectory()) assert.equal(availableName(entry.name), false, "Portal directory /" + entry.name + "/ must be reserved");
+  }
   // Removing the policy too must not bring a stale menu entry back from an earlier build.
   assert.equal(JSON.parse(await readFile(join(f.dist, "roles.json"))).sections.some(s => s.id === "cita"), false);
   const clients = ["cl_00000000000000000000000000", "cl_00000000000000000000000001"];
