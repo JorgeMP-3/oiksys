@@ -198,11 +198,29 @@ test("audit (oiksys.audit.v1): what is malformed does not show, with no addresse
   const labels = { roles: new Map([["admin", "Administrador"], ["paid", "Paid"]]), settings: new Map([["administran.roles", "Quién administra"]]) };
   assert.equal(describe(entries[0], labels), "Ana cambió el rol de Sin nombre: sin rol → Administrador", "a name with @ does not show");
   assert.equal(describe(entries[1], labels), "Ana cambió «Quién administra»: Administrador → Administrador, Paid");
-  assert.equal(describe(entries[2]), "Alguien dio de baja a Bea");
-  assert.equal(describe({ kind: "identidad", action: "emergency_issued", target: { name: "Bea" } }), "Desde el host se emitió una entrada de emergencia para Bea");
-  assert.equal(describe({ kind: "identidad", action: "emergency_login", target: { name: "Bea" } }), "Desde el host se usó una entrada de emergencia para Bea");
-  assert.equal(describe({ kind: "identidad", action: "nueva_cosa", actor: null, target: null }), "Alguien: nueva_cosa (Alguien)");
+  assert.equal(describe(entries[2]), "Quien administra el servidor dio de baja a Bea");
+  assert.equal(describe({ kind: "identidad", action: "emergency_issued", target: { name: "Bea" } }), "Desde el servidor se emitió una entrada de emergencia para Bea");
+  assert.equal(describe({ kind: "identidad", action: "emergency_login", target: { name: "Bea" } }), "Desde el servidor se usó una entrada de emergencia para Bea");
+  assert.equal(describe({ kind: "identidad", action: "nueva_cosa", actor: null, target: null }), "Quien administra el servidor: nueva_cosa (Alguien)");
+  // Every action the portal writes in the record of identities and invitations has its words: none shows its code.
+  for (const [kind, action] of [["identidad", "recovery_requested"], ["identidad", "recovery_sent"], ["identidad", "email_set"], ["identidad", "email_cleared_unverified"],
+    ["identidad", "probe_created"], ["identidad", "probe_expired"], ["identidad", "probe_revoked"], ["invitacion", "enrollment_factor_optional_by_role"]])
+    assert.doesNotMatch(describe({ kind, action, actor: null, target: { name: "Bea" } }), /_/, action);
+  assert.equal(describe({ kind: "identidad", action: "recovery_sent", actor: null, target: { name: "Bea" } }), "Quien administra el servidor envió un enlace de recuperación a Bea");
   assert.equal(parseAudit({ schema_version: "oiksys.audit.v1", entries: [], next: "" }).next, null);
+});
+
+test("the changes made to clients appear in the log, with the name of the client", () => {
+  const actor = { id: A, display_name: "Ana" }, client = { id: "cl_1", name: "Café Uno" };
+  const { entries } = parseAudit({ schema_version: "oiksys.audit.v1", entries: [
+    { at: 6, action: "client_created", before: null, after: "Café" }, { at: 5, action: "client_renamed", before: "Café", after: "Café Uno" },
+    { at: 4, action: "client_archived", before: "active", after: "archived" }, { at: 3, action: "client_restored", before: "archived", after: "active" },
+    { at: 2, action: "plane_linked", before: null, after: B }, { at: 1, action: "plane_unlinked", before: B, after: null },
+  ].map(entry => ({ kind: "cliente", target: null, actor, client, ...entry })) });
+  assert.deepEqual(entries.map(entry => describe(entry)), ["Ana añadió el cliente «Café Uno»", "Ana cambió el nombre de un cliente: «Café» → «Café Uno»",
+    "Ana archivó el cliente «Café Uno»", "Ana recuperó el cliente «Café Uno»", "Ana enlazó con Plane el cliente «Café Uno»", "Ana quitó el enlace con Plane del cliente «Café Uno»"]);
+  // The first load of the registry is run on the server, under a name that is no person's.
+  assert.equal(describe({ ...entries[0], actor: { id: "sembrar-clientes", name: "" } }), "Quien administra el servidor añadió el cliente «Café Uno»");
 });
 
 test('membership changes appear in the administration audit', () => {

@@ -392,7 +392,7 @@ async function invitations(section, me, options, pending, lock, reload, current)
   const block = el("div", "adm-invites"), title = el("h3", "adm-sub-t", "Invitaciones");
   block.append(title);
   if (response.status !== 200 || !Array.isArray(response.body?.invitations)) {
-    block.append(el("p", "ok-alert is-bad", "No se pueden cargar las invitaciones ahora."));
+    block.append(el("p", "ok-alert is-bad", response.body?.error?.code === "mfa_required" ? ES.invitationsNeedFactor : "No se pueden cargar las invitaciones ahora."));
     section.append(block); return;
   }
   const form = el("form", "adm-inv-form"), nombre = el("input", "adm-input"), correo = el("input", "adm-input"), rol = el("select"), submit = el("button", "ok-btn is-primary is-sm", "Invitar");
@@ -870,7 +870,7 @@ async function jevSection(section, me, notice = "", pending = false) {
 async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
-    el("p", "adm-help", "Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos y ajustes. No se puede cambiar ni borrar."), status);
+    el("p", "adm-help", "Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes y ajustes. No se puede cambiar ni borrar."), status);
   const [first, matrix, config, perms] = await Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISOS_URL)]);
   const labels = { roles: new Map(), settings: new Map(), apps: new Map() };
   for (const app of Array.isArray(perms.body?.apps) ? perms.body.apps : []) if (typeof app?.id === "string" && typeof app.label === "string") labels.apps.set(app.id, app.label);
@@ -958,7 +958,7 @@ async function start() {
   const me = parseMe(session.body), readOnly = me ? "" : "No he podido comprobar quién eres: la lista es de solo lectura. Recarga la página.";
   await Promise.all([accounts(section, me, readOnly), clients(clientSection, me, readOnly),
     jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permisos(permisosSection, me, session.body, readOnly), audit(auditSection)]);
-  await personalTokens(auditSection, me);
+  if (session.body?.capabilities?.personal_tokens === true) await personalTokens(auditSection, me);
 }
 
 async function personalTokens(parent, me) {

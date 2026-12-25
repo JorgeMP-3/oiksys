@@ -278,14 +278,16 @@ const IDENTITY_ACTIONS = {
   adopted_resend_requested: "pidió reenviar el alta de", adopted_resent: "reenvió el alta de",
   adopted_resend_rejected: "no pudo reenviar el alta de", adopted_resend_retry_scheduled: "dejó pendiente el reenvío del alta de",
   mfa_required: "exigió segundo factor a", mfa_by_role: "dejó el segundo factor según el rol de",
+  ...ES.audit.identity,
 };
 const person = value => value && typeof value.id === "string"
   ? { id: value.id, name: typeof value.display_name === "string" && value.display_name && !value.display_name.includes("@") ? value.display_name : "" } : null;
 export function parseAudit(body) {
   if (body?.schema_version !== "oiksys.audit.v1" || !Array.isArray(body.entries)) throw new Error("schema");
-  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia"].includes(e.kind) && typeof e.action === "string")
+  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia", "cliente"].includes(e.kind) && typeof e.action === "string")
     .map(e => ({ at: e.at, kind: e.kind, action: e.action, actor: person(e.actor), target: person(e.target), key: e.key, before: e.before, after: e.after,
-      role: e.role, section: e.section, scope: e.scope, app: e.app, operation: e.operation }));
+      role: e.role, section: e.section, scope: e.scope, app: e.app, operation: e.operation,
+      client: e.kind === "cliente" && typeof e.client?.name === "string" ? e.client.name : "" }));
   return { entries, next: typeof body.next === "string" && body.next ? body.next : null };
 }
 export const LEVEL = { full: "completo", partial: "parcial", none: "sin acceso" };
@@ -302,8 +304,17 @@ export function describe(entry, labels = {}) {
   if (entry.kind === "rol") return `${who(entry.actor)} cambió el rol de ${who(entry.target)}: ${role(entry.before)} → ${role(entry.after)}`;
   if (entry.kind === "ajuste")
     return `${who(entry.actor)} cambió «${labels.settings?.get(entry.key) ?? entry.key}»: ${shown(entry.before, role)} → ${shown(entry.after, role)}`;
-  if (entry.action === "emergency_issued") return `Desde el host se emitió una entrada de emergencia para ${who(entry.target)}`;
-  if (entry.action === "emergency_login") return `Desde el host se usó una entrada de emergencia para ${who(entry.target)}`;
+  if (entry.kind === "cliente") {
+    const text = Object.hasOwn(ES.audit.client, entry.action) ? ES.audit.client[entry.action] : null;
+    // The first load of the registry is an order of the server, with a name of its own that is not a person's.
+    const by = uuid(entry.actor?.id) ? who(entry.actor) : ES.audit.host, quoted = value => typeof value === "string" && value ? `«${value}»` : "«Sin nombre»";
+    return text ? text(by, quoted(entry.client), quoted(entry.before), quoted(entry.after)) : `${by}: ${entry.action} (${quoted(entry.client)})`;
+  }
+  if (Object.hasOwn(ES.audit.probe, entry.action)) return ES.audit.probe[entry.action];
+  if (entry.action === "email_set") return ES.audit.emailSet(who(entry.target));
+  if (entry.action?.startsWith("email_cleared_")) return ES.audit.emailCleared(who(entry.target));
+  if (entry.action === "emergency_issued") return `Desde el servidor se emitió una entrada de emergencia para ${who(entry.target)}`;
+  if (entry.action === "emergency_login") return `Desde el servidor se usó una entrada de emergencia para ${who(entry.target)}`;
   if (entry.kind === "acceso")
     return `${who(entry.actor)} cambió el acceso de ${role(entry.role)} a «${labels.sections?.get(entry.section) ?? entry.section}»: ${LEVEL[entry.before] ?? entry.before} → ${LEVEL[entry.after] ?? entry.after}`;
   if (entry.kind === "permiso") {
@@ -314,8 +325,8 @@ export function describe(entry, labels = {}) {
       : entry.operation === "usar" && typeof v === "boolean" ? v ? "sí" : "no" : scopeLabel(v);
     return `${who(entry.actor)} cambió ${subject} en ${app} · ${action}: ${value(entry.before)} → ${value(entry.after)}`;
   }
-  const verb = IDENTITY_ACTIONS[entry.action];
-  return verb ? `${who(entry.actor)} ${verb} ${who(entry.target)}` : `${who(entry.actor)}: ${entry.action} (${who(entry.target)})`;
+  const verb = IDENTITY_ACTIONS[entry.action], by = entry.kind === "identidad" && !entry.actor ? ES.audit.host : who(entry.actor);
+  return verb ? `${by} ${verb} ${who(entry.target)}` : `${by}: ${entry.action} (${who(entry.target)})`;
 }
 
 // Roles y secciones (oiksys.access.v1, oiksys#140): the access of each role to each section. The sections come from the

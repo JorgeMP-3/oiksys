@@ -112,6 +112,7 @@ The codes of `identidad` do not change:
 - Emergency sign-in: `emergency_issued` and `emergency_login`. Their `actor` is `null`, because the order is run on the
   host and identifies nobody; `target` is the administrator who gets in.
 - Probes of the modules: `probe_created`, `probe_expired` and `probe_revoked`.
+- Recovery: `recovery_requested` and `recovery_sent`, also run on the host, with `actor` `null`.
 
-It never gives an email address or the identifier of the sign-in. The page shows an `action` it does not know as it is,
-and today leaves out the entries of `cliente`.
+It never gives an email address or the identifier of the sign-in. The page names the author of an entry of `identidad`
+without `actor` as whoever administers the server, and shows an `action` it does not know as it is.

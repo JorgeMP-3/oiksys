@@ -1,7 +1,7 @@
 // Administration panel (#205): a block per owner of settings, read and saved with oiksys.config.v1. If an owner fails,
 // only its block says so. Everything with DOM and textContent: nothing inline (CSP).
 import { MARCA } from "./marca.js?v=asset-cache-1411";
-import { BAJAS_URL, bajaMessage, parseBajas, PLANE_HOME } from "./admin-model.js?v=asset-cache-1411";
+import { BAJAS_URL, bajaMessage, MATRIX_URL, parseBajas, PLANE_HOME } from "./admin-model.js?v=asset-cache-1411";
 import { IDENTITIES_URL, ISSUES, OWNERS, PEOPLE_URLS, PLANE_ROLES, adoptionMessage, adoptionOrders, changes, message, parseAdoption, parseConfig,
   peopleView, putBody, toggleRole } from "./panel-model.js?v=asset-cache-1411";
 
@@ -102,9 +102,11 @@ async function people() {
   const note = document.querySelector("[data-people-note]"), table = document.querySelector("[data-people-table]");
   const tbody = document.querySelector("[data-people-rows]"), cell = document.querySelector("[data-people-load]");
   const failed = { status: 503, body: null };
-  const [oiksys, plane, bajas] = await Promise.all([PEOPLE_URLS.oiksys, PEOPLE_URLS.plane, BAJAS_URL].map(url => getJson(url).catch(() => failed)));
+  const [oiksys, plane, bajas, matrix] = await Promise.all([PEOPLE_URLS.oiksys, PEOPLE_URLS.plane, BAJAS_URL, MATRIX_URL].map(url => getJson(url).catch(() => failed)));
   if (mine !== peopleGeneration) return;
   const { rows, note: notice, planeDown } = peopleView(oiksys, plane);
+  // The name of each role, as the rest of the page says it. Without the matrix, its identifier.
+  const roleNames = new Map((Array.isArray(matrix.body?.roles) ? matrix.body.roles : []).map(role => [role.id, role.label]));
   let pending = null;
   try { if (bajas.status === 200) pending = parseBajas(bajas.body); } catch {}
   cell.querySelector("[data-plane-down]")?.remove();
@@ -132,7 +134,7 @@ async function people() {
     const tr = el("tr"); if (row.issue) tr.dataset.issue = row.issue;
     tr.append(el("th", undefined, row.name)); tr.lastChild.scope = "row";
     // What is missing («—», «No disponible»), muted: what is there is read first.
-    tr.append(el("td", row.oiksys ? undefined : "adm-none", row.oiksys ? (row.oiksys.role ?? "Sin confirmar") : "—"));
+    tr.append(el("td", row.oiksys ? undefined : "adm-none", row.oiksys ? (row.oiksys.role ? roleNames.get(row.oiksys.role) ?? row.oiksys.role : "Sin confirmar") : "—"));
     tr.append(el("td", row.plane ? undefined : "adm-none", row.plane === undefined ? "No disponible" : row.plane
       ? PLANE_ROLES[row.plane.role] + (row.plane.active ? "" : " · desactivada") : "—"));
     const cell = el("td"); if (row.issue) cell.append(el("span", "adm-issue", ISSUES[row.issue]));
