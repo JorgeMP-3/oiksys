@@ -1,14 +1,14 @@
-# `oiksys/` · lo pone el devkit
+# `oiksys/` · written by the kit
 
-Esta carpeta la escribe `./devkit preparar` y **no se edita a mano**: `./devkit comprobar` falla si no coincide con la
-del devkit. Para actualizarla, `./devkit preparar <carpeta>` otra vez.
+`./devkit preparar` writes this folder and **nobody edits it by hand**: `./devkit comprobar` fails if it is not the one of the kit. To renew it, run `./devkit preparar <folder of the tool>` again.
 
-| Qué | Para qué |
+| What | What for |
 |---|---|
-| `ui/` | `@oiksys/ui`, el sistema de diseño de OikSys (copia fija; su origen, en `ui/README.md`) |
-| `cliente/` | `@oiksys/cliente`: `leer()`, `useCapacidad()` y los tipos de cada capacidad del catálogo |
-| `vite.mjs` | La base `/m/<nombre>/`, los alias y el simulador en `pnpm dev` |
-| `pruebas.mjs` | Arranca el simulador en las pruebas: `conSimulador()` |
+| `ui/` | `@oiksys/ui`, the components and tokens of OikSys |
+| `cliente/` | `@oiksys/cliente`: `leer()`, `useCapacidad()`, `ejecutar()`, `llamar()` and the types of each capability of the catalogue |
+| `servidor/` | `oiksys/servidor`, the library for the server of a full module |
+| `vite.mjs` | The address `/m/<name>/`, the names above and, in `pnpm dev`, the simulator |
+| `pruebas.mjs` | Starts the simulator in the tests: `conSimulador()` |
+| `es.mjs` | What `pnpm dev` says in the terminal |
 
-**Licencias.** `ui/` es AGPL-3.0 (`ui/LICENSE`). El resto de esta carpeta es Apache-2.0 (`LICENSE`). El build de la
-herramienta incluye `ui/`: tenlo en cuenta antes de repartirla fuera de tu empresa.
+**Licences.** `ui/` is AGPL-3.0 (`ui/LICENSE`). The rest of this folder is Apache-2.0 (`LICENSE`). The build of the tool includes `ui/`: bear it in mind before you give it to somebody outside your company.

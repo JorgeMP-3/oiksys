@@ -1,13 +1,22 @@
-# Panel de cliente
+# Example: dashboard of a client
 
-Una herramienta de ejemplo con datos inventados: elige un cliente y un periodo para ver anuncios, resultados del CRM por fuente y piezas de Plane. Cada pestaña conserva sus propios estados y permisos. El gráfico compara los leads del periodo actual y el anterior dentro de cada grupo de moneda.
+It comes from the example company of the simulator, a marketing agency: choose a client and a period to see its ads, the results of its CRM by source and its design work in Plane. Each tab keeps its own state and permissions. The chart compares the leads of the period with the ones before, for each currency. All the data is invented.
 
-Desde `devkit/`, prepara la copia con `./devkit preparar examples/client-dashboard`; después, en esta carpeta, ejecuta `pnpm install --frozen-lockfile` y `pnpm dev`. En `/_sim/` cambia de persona o simula una caída. Antes de proponer una herramienta, ejecuta `../../devkit comprobar .`.
+```sh
+../../devkit preparar .
+pnpm install --frozen-lockfile
+pnpm dev                        # change the person or make something fail at /_sim/
+../../devkit comprobar .
+```
 
-## Recetas
+## What to copy
 
-- Selector de cliente: [`src/App.tsx`, línea 10](src/App.tsx#L10), con `bff.clientes` y `FilterSelect`.
-- Periodo: [`src/App.tsx`, línea 13](src/App.tsx#L13), con `Segmented` y solo esa preferencia en `localStorage`.
-- Pestañas y errores independientes: [`src/App.tsx`, línea 42](src/App.tsx#L42); los estados se presentan en la línea 36.
-- Gráfico: [`src/App.tsx`, línea 51](src/App.tsx#L51), con Recharts y el tema de `@oiksys/ui`.
-- Diálogo de detalle: [`src/App.tsx`, línea 69](src/App.tsx#L69), con una lectura de `plane.encargo` al abrirlo.
+All of it is in [`src/App.tsx`](src/App.tsx).
+
+| What | Where |
+|---|---|
+| Choose a client | `App`: `bff.clientes` with `FilterSelect` |
+| Choose a period | `App`: `Segmented`, and `localStorage` for that preference only |
+| Tabs that fail one by one | `ClientTabs`, and `StateMessage` for what is not ready |
+| Figures and a chart | `AdsView`: `Stat`, and Recharts with the theme of `@oiksys/ui` |
+| A dialog with the detail | `WorkView` opens it, and only then `WorkDetail` reads `plane.encargo` |

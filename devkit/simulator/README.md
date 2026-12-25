@@ -1,32 +1,31 @@
-# Simulador: un OikSys de mentira
+# The simulator
 
-Hace en local lo que una herramienta toca de OikSys, con **datos inventados**:
+What a tool touches of OikSys, on your computer and with **invented data**:
 
-1. **El shell:** la cabecera de la página (`/_shell/v1/…`, `/styles.css`) con los tokens del sistema de diseño y una
-   barra mínima con la persona de prueba.
-2. **La identidad:** en cada petición a `/api/<módulo>/…` firma una identidad de prueba con la forma de
-   `oiksys.identity.v1` (RS256, 15 segundos, para ese módulo) y el módulo la comprueba como en OikSys. La clave se
-   genera al arrancar y no sirve para nada más.
-3. **Los módulos:** responden las capacidades del catálogo con la forma de sus contratos y los mismos errores (400,
-   401, 403, 404, 409, 503). Lo que no está en el catálogo da 404.
+1. **The page around it:** the styles and the scripts OikSys serves (`/_shell/v1/…`, `/styles.css`), and a small bar with the test person.
+2. **The identity.** On each request to `/api/<application>/…` it signs a test pass in the shape of [`oiksys.identity.v1`](../../docs/contracts/oiksys-identity-v1.md): RS256, 15 seconds, for that application only. It is checked as in OikSys. The key is made on start and is good for nothing else.
+3. **The applications.** They answer the capabilities of the catalogue with the shape of their contracts and the same errors (400, 401, 403, 404, 409, 503). What is not in the catalogue is 404, except a few reads it keeps for trying what is not published yet (`unpublished-capabilities.openapi.json`).
+4. **The server of a full module,** with a database that lives in memory: each start is a new one.
+
+`pnpm dev`, in a tool, starts it by itself. To serve it alone, or with the build of one or several tools:
 
 ```sh
-node simulator/server.mjs [--puerto 4810] [carpeta de una herramienta …]
-./devkit simular [carpeta …]                    # lo mismo
+./devkit simular [folder …] [--puerto 4810]
 ```
 
-`/_sim/` cambia de persona o simula caídas. `/_sim/identidad` enseña la identidad firmada que recibe el módulo, para
-aprender (en OikSys nunca llega al navegador). Las personas están en `people.json` y los datos salen de una semilla
-en `datos.mjs`: los mismos para la misma fecha, en cualquier máquina.
+A build served like this shows no data: outside OikSys its reads are refused. To see data, `pnpm dev`.
 
-El build de producción servido con `devkit simular` se abre sin la caja de OikSys, por lo que sus lecturas fallan
-cerradas. Para probar las lecturas en local usa `pnpm dev` o las pruebas contra el simulador.
+| Address | What it is |
+|---|---|
+| `/_sim/` | Change the test person or make something fail |
+| `/_sim/identidad` | The pass an application receives now. In OikSys it never reaches the browser |
+| `/__bloques/<tool>/<lugar>/<id>` | A block, with its size and, in one for a client, its client. With a single tool, its name can be left out |
 
-Para probar una herramienta con datos reales, crea un token personal en tu cuenta del portal y guárdalo en
-`~/.config/oiksys/token` con permisos `0600`, o establece `OIKSYS_TOKEN`. Ejecuta `OIKSYS_REAL=1 pnpm dev` desde la
-herramienta. Los datos llegan a tu ordenador y usan los permisos de quien creó el token; no los guardes en pruebas ni
-ejemplos. Para volver a los datos inventados, ejecuta `pnpm dev` sin `OIKSYS_REAL`.
-
-Los bloques se abren en `/__bloques/<herramienta>/<lugar>/<id>`; con una sola herramienta montada también vale
-`/__bloques/<lugar>/<id>`. Para un bloque de cliente se puede elegir un `cl_…` sintético con el selector o con
-`?cliente=cl_…`. Cambia persona y tamaño para probar cada estado. El marco puede asignar otro tamaño al declarado.
+| File | What it has |
+|---|---|
+| `people.json` | The test people and their permissions |
+| `data.mjs` | The clients, ads and figures. They come from a seed: the same for the same date on any computer |
+| `es.mjs` | Everything it writes on the screen, and the names of the invented people and clients |
+| `ads.mjs`, `comment-action.mjs` | The answers |
+| `block-relay.mjs`, `blocks.js` | The page that shows a block, and which reads it lets through |
+| `real.mjs` | Reads with real data. **Not usable yet:** it needs a portal in service that gives personal keys ([AGENTS.md](../AGENTS.md), «Real data») |

@@ -1,25 +1,33 @@
 # Mi herramienta
 
-Escribe aquí, para personas, qué hace y para quién. La descripción corta va en `oiksys-modulo.json`.
+Write here, for people, what it does and who it is for. The short description goes in `oiksys-modulo.json`.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev                    # contra el simulador de OikSys, con datos inventados
-pnpm test                   # pruebas contra el simulador
-../../devkit comprobar .    # lo que se mira antes de proponerla
+pnpm dev                    # against the simulator of OikSys, with invented data
+pnpm test                   # the tests, against the simulator
+../../devkit comprobar .    # what is checked before proposing it
 ```
 
-Hecha con [`oiksys-devkit`](../../README.md). Para proponerla, [`publishing.md`](../../publishing.md).
+| File | What it is |
+|---|---|
+| `src/App.tsx` | The screen |
+| `src/es.ts` | Its texts, in Spanish |
+| `src/data.ts` | What the screen needs of each answer |
+| `src/App.spec.tsx` | The tests |
+| `oiksys-modulo.json` | The manifest: name, who answers for it, what it reads and who it is for |
+| `oiksys/` | Written by the kit: do not edit it |
 
-### Ejemplo opcional de bloque
+Made with the [OikSys kit](../../README.md). To propose it, [`publishing.md`](../../publishing.md).
 
-El documento `blocks/home.html` está apagado. Para ofrecerlo en Inicio, añade al manifiesto (JSON no admite
-comentarios) el campo siguiente y cambia el ejemplo por tu contenido:
+## Optional: a block
+
+`blocks/home.html` is a small page for Inicio, turned off. The portal does not show blocks yet; the simulator does. To turn it on, add this field to the manifest and change the example for your content:
 
 ```json
 "bloques": [{"id":"resumen", "titulo":"Resumen", "lugar":"inicio", "documento":"blocks/home.html", "alto":"m"}]
 ```
 
-El test `[bloque:resumen] sin permiso` prueba el estado vacío con Carla. El tamaño del marco puede cambiar: adapta el
-contenido al `alto` de `contexto()` y escucha `alCambiarContexto()`. Para un bloque de cliente usa el `cliente` de ese
-contexto en cada lectura por cliente, y prueba que otro cliente recibe `cliente_no_permitido`.
+With `pnpm dev` running, open `/__bloques/inicio/resumen` in the address of the simulator.
+
+The test `[bloque:resumen] sin permiso` tries the empty state with Carla; the kit looks for that name. The frame can have another size: adapt to the `alto` of `contexto()` and listen to `alCambiarContexto()`. A block for a client uses the `cliente` of that context in each read, and has a test where another client gets `cliente_no_permitido`.

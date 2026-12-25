@@ -1,15 +1,12 @@
-# Catálogo de capacidades
+# The catalogue
 
-Lo que una herramienta puede leer o proponer en OikSys: `capacidades.openapi.json`, en OpenAPI 3.1. Borrador del contrato
-`oiksys-capacidades.v1` (**propuesta**).
+What a tool can read or propose in OikSys: `capabilities.openapi.json`, in OpenAPI 3.1. It follows [`oiksys-capacidades.v1`](../../docs/contracts/oiksys-capacidades-v1.md).
 
-Cada operación es una capacidad. Su `operationId` es el id que se usa en `leer("<id>")`, y `x-oiksys-capacidad` dice
-su versión, el módulo que la sirve, su contrato, los permisos que pide a quien mira y si es estable.
+Each operation is a capability. `x-oiksys-capacidad` has its id, which is the one used in `leer("<id>")`, its version, the application that answers it, its contract and the permissions it asks of whoever is looking.
 
-- Lecturas y acciones solo por rutas públicas de OikSys. La herramienta llega con la sesión de quien la abre; las acciones requieren confirmación.
-- Dentro de una versión, el módulo dueño solo añade campos: ignora los que no conozcas.
-- `./devkit catalogo` lo lista. `./devkit preparar` escribe los tipos de cada respuesta en `oiksys/cliente/`.
-- Lo mantiene quien mantiene OikSys: cuando cambia una capacidad, cambian a la vez el catálogo y el simulador
-  (`tests/catalogue.test.mjs` lo comprueba).
+- `./devkit catalogo` lists it. `./devkit preparar` writes the types of each answer in the `oiksys/cliente/` of a tool.
+- Within a version, the application that answers only adds fields: ignore the ones you do not know.
+- When a capability changes, the catalogue, the simulator and its line in `bin/es.mjs` change together. `tests/catalogue.test.mjs` checks it.
+- `published-areas.json` has the areas of the menu that published tools already use. It is empty: none is published.
 
-`clientes.listar` y `anuncios.muro` solo están en el simulador: `devkit comprobar` rechaza un manifiesto que las pida.
+`clientes.listar` and `anuncios.muro` are only in the simulator: `devkit comprobar` refuses a tool that asks for them.

@@ -1,23 +1,30 @@
 # `./devkit comprobar`
 
-Lo que se mira antes de proponer una herramienta, y otra vez cuando se revisa.
+What is looked at before a tool is proposed, and again when it is reviewed. It prints the steps with their Spanish names; the code and the tests use the English id. It ends with 0 if everything passes.
 
-| Paso | Qué mira |
-|---|---|
-| `manifiesto` | `oiksys-modulo.json` cumple `oiksys-modulo.v1`; sus capacidades están en el catálogo; sus permisos son exactamente la unión de los de sus capacidades |
-| `continuidad` | Compara nombre y ruta con `origin/main`; `--renombrar` permite revisar el cambio con un aviso |
-| `oiksys` | La carpeta `oiksys/` es la de este devkit, sin tocar |
-| `lecturas` | Solo lee con `leer`/`useCapacidad`/`rutaDe` y un id literal del manifiesto; ninguna otra red (`fetch`, `WebSocket`…) ni rutas a mano |
-| `sin-cdn` | Nada de otro servidor en el código, la página o los estilos; nada en línea en el HTML |
-| `dependencias` | `pnpm-lock.yaml`, versiones exactas, `packageManager` fijo, `minimumReleaseAge` ≥ 14 días, sin scripts de instalación y las versiones de `@oiksys/ui` |
-| `secretos` | Claves, tokens, JWT, contraseñas escritas y ficheros `.env` |
-| `instalar`, `tipos`, `pruebas`, `build` | `pnpm install --frozen-lockfile --ignore-scripts`, `typecheck`, `test` (contra el simulador) y `build` |
-| `build-sin-cdn` | El build no pide nada a otro servidor ni lleva nada en línea |
+| Step on the screen | Id | What it looks at |
+|---|---|---|
+| `manifiesto` | `manifest` | `oiksys-modulo.json` follows [`oiksys-modulo.v1`](../../docs/contracts/oiksys-modulo-v1.md), its capabilities are in the catalogue and its permissions are exactly theirs. Sample texts are refused unless the tool is `personal` |
+| `continuidad` | `continuity` | The name and the address are the ones of `origin/main`. `--renombrar` lets a change pass, with a warning |
+| `oiksys` | `oiksys` | The `oiksys/` folder is the one of this kit, untouched |
+| `lecturas` | `reads` | It only uses `leer`, `useCapacidad`, `rutaDe` and `ejecutar`, with the id written as it is and present in the manifest. No other network and no address by hand. A tool with actions has the tests of a cancelled one and of a preview that has changed |
+| `servidor` | `server` | Full module only: migrations numbered and that only add, tests of isolation and retention, and no forbidden import or call |
+| `sin-cdn` | `no-cdn` | Nothing from another server in the code, the page or the styles, and nothing inline in the HTML |
+| `dependencias` | `dependencies` | `pnpm-lock.yaml`, exact versions, a fixed `packageManager`, `minimumReleaseAge` of 14 days or more, no install scripts, and the versions of `@oiksys/ui` |
+| `secretos` | `secrets` | Keys, tokens, passwords written in the code and `.env` files |
+| `bloques-sin-permiso` | `block-tests` | Only with blocks: each one has its test without permission |
+| `instalar`, `tipos`, `pruebas`, `pruebas-servidor`, `build` | `install`, `types`, `tests`, `server-tests`, `build` | `pnpm install --frozen-lockfile --ignore-scripts`, `typecheck`, `test` against the simulator, the tests of `servidor/` and `build` |
+| `aislamiento-clientes` | `isolation` | Full module only: below |
+| `build-sin-cdn` | `build-no-cdn` | The build asks no other server for anything, has nothing inline, and has the page of each block |
 
-`--rapido` hace solo las comprobaciones estáticas, sin instalar nada. Sale con 0 si todo está en verde.
+`--rapido` leaves out what installs or builds: from `instalar` on.
 
-No es la barrera: la API de cada módulo vuelve a comprobar los permisos de quien mira, y otra persona revisa el código.
+**It is not the barrier.** The API of each application checks the permissions of whoever is looking again, and another person reviews the code. It does not look for `.pnpmfile` or `configDependencies`, or ask whether the tests that remain say anything useful: that belongs to the review.
 
-Al final de la comprobación completa, el kit calcula una huella de los ficheros antes y después de probar el aislamiento y falla si cambian. El servidor del módulo corre en un proceso propio, separado del simulador y del que realiza las peticiones; una salida anticipada no cuenta como éxito.
+## Isolation
 
-La comprobación de aislamiento propia del kit prueba `GET` y `POST /notas?cliente=…`, la convención de la plantilla, con un cliente que Bruno no alcanza. Primero comprueba que la ruta y el cuerpo funcionan con Ana; si no, falla sin afirmar que haya aislamiento. `comprobar` muestra un aviso de cobertura parcial: las rutas y cuerpos personalizados requieren pruebas adicionales: el manifiesto todavía no los declara.
+For a full module, the kit starts its server and tries `GET` and `POST /notas`, the routes of the template, with two people. First it checks that they work for somebody who may; if not, it fails without saying that there is isolation. Then it checks that nobody reads or writes the rows of a client or a person they do not reach, and that a refused write stored nothing.
+
+- The server of the module runs in a process of its own, apart from the simulator and from the one that asks. If it ends early, that is a failure.
+- The files are compared before and after. If they changed meanwhile, that is a failure.
+- It always warns that its cover is partial. Other routes and other bodies need tests of their own: the manifest does not declare them yet.

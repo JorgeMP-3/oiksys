@@ -1,7 +1,6 @@
-# Resumen de clientes
+# Example: list of clients
 
-Ejemplo de herramienta que muestra los clientes visibles para cada persona con `bff.clientes`.
-Prueba los estados de carga, lista vacía, falta de acceso y fallo de OikSys con el simulador.
+The simplest tool: it shows the clients each person can see, with `bff.clientes`. Look here for the states of a screen (loading, empty, no access, OikSys does not answer) and a test for each one. All the data is invented.
 
 ```sh
 ../../devkit preparar .

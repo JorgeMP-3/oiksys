@@ -1,44 +1,58 @@
-# Proponer y publicar una herramienta
+# Proposing and publishing a tool
 
-## 1. Crear y probar
+**Today a tool gets as far as its proposal.** To publish one, three things are missing: the command that does it, the server for full modules, and an OikSys in service. The first section works now. The others say how it is planned, so that a tool made today fits later.
 
-Crea la herramienta con `./devkit crear <nombre> --titulo "<Título>"`. Completa en `oiksys-modulo.json` la
-`descripcion`, la persona `dueno` y el nivel de publicación. En su carpeta, instala con
-`pnpm install --frozen-lockfile` y arranca `pnpm dev`. El simulador usa datos inventados: prueba con Ana, Bruno y
-Carla y simula un fallo de identidad.
+## 1. Check it and propose it
 
-Pasa `../../devkit comprobar .` completo. Corrige los errores antes de proponer la herramienta. Declara solo las
-capacidades que necesite y sus permisos exactos; esos permisos no se conceden por escribirlos en el manifiesto.
+In `oiksys-modulo.json`, write the description, who answers for the tool (`dueno`) and who it is for:
 
-## 2. Pedir su repositorio y abrir una PR
+| `publicacion` | Who it is for |
+|---|---|
+| `{ "nivel": "personal" }` | Only you, on your computer. It cannot be proposed |
+| `{ "nivel": "grupo", "roles": ["studio"] }` | The people with one of those roles |
+| `{ "nivel": "general" }` | The whole team |
 
-Desde la carpeta de la herramienta ejecuta `../../devkit proponer .` (en Windows, `node ../../bin/devkit.mjs proponer .`). Comprueba todo y prepara la issue con los datos necesarios; añade `--seco` para verla sin crearla. Quien mantiene OikSys crea el repositorio `oiksys-mod-<nombre>` y te da acceso.
+Ask for only the capabilities it uses. Writing a permission does not grant it.
 
-Clona ese repositorio, copia la herramienta en él, crea una rama y abre una PR contra `main`. Sube también `oiksys/`
-y `pnpm-lock.yaml`; no subas `node_modules/`, `dist/`, secretos ni datos reales. Para publicar, el manifiesto debe
-indicar `publicacion.nivel` `grupo` (con sus roles) o `general`. `personal` es solo para uso local.
+Then, from the folder of the tool:
 
-## 3. Revisión y publicación
+```sh
+../../devkit comprobar .
+../../devkit proponer . --seco    # shows the text, sends nothing
+../../devkit proponer .
+```
 
-Quien mantiene OikSys revisa la PR, pasa de nuevo `devkit comprobar` y comprueba, entre otras cosas, que sin permiso no se ve nada
-y que un fallo de OikSys se muestra como tal. Si hace falta corregir algo, te lo pide en la PR. Una vez aprobada y
-mergeada, la publicación necesita la aprobación correspondiente: quien mantiene OikSys aprueba `grupo`;
-quien lo administra aprueba `general`, cualquier módulo completo (B2) y cualquier herramienta que toque datos personales. **Mergear no es aprobar
-ni publicar.** Tras la aprobación, se publica la versión revisada en `/m/<nombre>/`.
+`proponer` checks everything again and prepares the text. If the installation of the kit names a repository for proposals and you have GitHub's `gh` with a session, it asks and opens the issue for you. The kit of this repository names none, so it prints the text: send it to whoever maintains the OikSys of your company.
 
-Una persona administradora concede en Administración el permiso `herramientas:<nombre>:usar` a quienes deban abrirla.
-En una herramienta de grupo también debe corresponderles uno de los roles declarados. Cada persona necesita además
-los permisos de los datos que lee la herramienta: la lista del manifiesto no concede acceso. El menú «Herramientas»
-y la dirección directa respetan esos permisos, y las lecturas usan la identidad de quien abre la herramienta.
+## 2. Its repository and its first pull request
 
-## 4. Nueva versión
+Whoever maintains OikSys creates the repository, `oiksys-mod-<name>`, and gives you access. The folder of the tool can stay where it is, next to the kit. From it:
 
-Sube `version` en el manifiesto, prueba y abre otra PR. Quien mantiene OikSys revisa y publica la nueva versión; puede volver a la
-anterior si hace falta. Si actualizas el devkit, usa `devkit preparar` para renovar `oiksys/` en la herramienta y vuelve
-a pasar `devkit comprobar` antes de proponer el cambio.
+```sh
+git init -b first-version
+git remote add origin <address of the repository>
+git fetch origin main
+git reset origin/main
+git add -A
+git commit -m "First version"
+git push -u origin first-version
+```
 
-La identidad no se escribe en el manifiesto (`id`, `uuid` o `identidad`): si se asigna, lo hace el registro.
-Para `grupo` o `general`, sustituye el nombre, título, descripción y correo de
-ejemplo.
-Cambiar `nombre` o `ruta`, o reutilizar un nombre retirado, no conserva la herramienta ni sus concesiones; pide una
-operación revisada. `devkit comprobar --renombrar` solo permite revisar el cambio y muestra ese aviso.
+Then open a pull request against `main`. `oiksys/` and `pnpm-lock.yaml` go in it; `node_modules/`, `dist/`, secrets and real data do not.
+
+In another folder, or on another computer, the tool looks for the kit where `OIKSYS_DEVKIT` says: `OIKSYS_DEVKIT=<path of devkit/> pnpm dev`.
+
+## 3. Review and publication (not available yet)
+
+1. Somebody who did not write the tool reviews it and runs `devkit comprobar` again. They look above all at whether it shows nothing without permission, and whether it says so when OikSys does not answer.
+2. **Merging does not publish.** Whoever maintains OikSys approves a `grupo` tool. Whoever administers it approves a `general` one, any full module and any tool with personal data.
+3. The reviewed version appears at `/m/<name>/`, and an administrator gives the permission `herramientas:<name>:usar` to whoever should open it. In a `grupo` tool they also need one of its roles, and in all of them, the permissions of the data it reads.
+
+The portal gives each tool an identity when it is first published. It is not written in the manifest: `id`, `uuid` and `identidad` are refused.
+
+## After the first version
+
+Raise `version` in the manifest, try it and open another pull request.
+
+- **If the kit has changed,** `devkit preparar .` renews `oiksys/`, and `devkit comprobar .` says whether the tool still passes.
+- **Changing `nombre` or `ruta` does not keep the tool:** its permissions and its data stay with the old one. `comprobar` refuses the change against `origin/main`; `--renombrar` lets you see the rest of the checks, and warns. Ask whoever maintains OikSys.

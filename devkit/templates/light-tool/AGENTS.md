@@ -1,17 +1,13 @@
-# Herramienta de OikSys · para agentes
+# A tool of OikSys · for agents
 
-Esta herramienta se hizo con `oiksys-devkit` y vive en su carpeta `herramientas/`. **Las reglas están en el
-`AGENTS.md` del devkit (`../../AGENTS.md`): léelo antes de cambiar nada.** En corto:
+This tool was made with the OikSys kit and lives in its `herramientas/` folder. **The rules are in the `AGENTS.md` of the kit (`../../AGENTS.md`): read it before you change anything.** In short:
 
-- Lee de OikSys solo con `leer("<id>")` o `useCapacidad("<id>")` de `@oiksys/cliente`, y solo lo que dice
-  `oiksys-modulo.json` (con sus permisos exactos). `../../devkit catalogo` lista lo que hay.
-- Interfaz con `@oiksys/ui`. Nada de un CDN ni en línea. Dependencias con versión exacta y preguntando antes, solo del
-  registro público (ni `git`, ni `file:`, ni URLs) y sin `.pnpmfile`: OikSys no publica una herramienta que lo traiga.
-- `oiksys/` no se toca. Ningún secreto ni dato real.
-- Antes de dar nada por terminado: `../../devkit comprobar .` en verde.
+- Speak to the person in their language, in plain words: they probably do not program. You do the technical steps.
+- Code, comments and tests in English. What is read on the screen, in Spanish, in `src/es.ts`.
+- Read from OikSys only with `leer("<id>")` or `useCapacidad("<id>")` of `@oiksys/cliente`, and only what `oiksys-modulo.json` lists, with its exact permissions. `../../devkit catalogo` says what there is.
+- The interface, with `@oiksys/ui`. Nothing from a CDN and nothing inline.
+- Ask before you add a dependency. An exact version, from the public registry, and no `.pnpmfile`.
+- Do not touch `oiksys/`. No secrets and no real data.
+- Before you say that something is done, `../../devkit comprobar .` has to pass.
 
-La identidad no se escribe en el manifiesto (`id`, `uuid` o `identidad`): si se asigna, lo hace el registro.
-Para `grupo` o `general`, sustituye el nombre, título, descripción y correo de
-ejemplo.
-Cambiar `nombre` o `ruta`, o reutilizar un nombre retirado, no conserva la herramienta ni sus concesiones; pide una
-operación revisada. `devkit comprobar --renombrar` solo permite revisar el cambio y muestra ese aviso.
+In the manifest, do not write an identity (`id`, `uuid` or `identidad`). For `grupo` or `general`, change the sample name, title, description and email. Changing `nombre` or `ruta` of a published tool does not keep it: `../../publishing.md`, «After the first version».
