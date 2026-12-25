@@ -323,7 +323,7 @@ on beside the previous one, are not read any more: an installation that still ha
   «Agente de WhatsApp» is drawn by `profile.js` only when `GET /api/whatsapp-binding` answers with `state`
   `verified` («Aceptar acceso», `opt_in`) or `opted_in` («Revocar acceso», `revoke`) (`whatsappBlock` in
   `profile-model.js`); otherwise the part is omitted. After a write that works the state is read again and the
-  page says what happened; a failure says so and leaves the button usable; a 401 says the session ended.
+  page says what happened; a failure says so and leaves the button usable.
   «Plugins para tu rol» is written by the build, one card per role (`data-ok-plugins="<role>"`), from the installation's
   `roles-plugins.json`: what to install, with the link to its instructions, and what is on its way. A role with neither
   has no card.
@@ -358,8 +358,7 @@ on beside the previous one, are not read any more: an installation that still ha
   because `PUT` replaces the whole document, it reads it again just before the save and sends it back as it is
   with only the two fields changed (`withProposal`); if that read fails nothing is written, and a document that
   was `new` is saved as `complete`. Any other failure of PATCH (400, 403, 5xx, no answer) is the save's failure:
-  it says so, keeps what was chosen and leaves the button, without falling back. One save at a time; a 401 is
-  the end of the session. Theme, blocks, applications and interests of that document are shown and can be deleted, as
+  it says so, keeps what was chosen and leaves the button, without falling back. One save at a time. Theme, blocks, applications and interests of that document are shown and can be deleted, as
   above, and are not used.
 - **Profile proposal API.** `PATCH /api/profile` accepts a nonempty JSON object containing only
   `proposed_role` and/or `proposed_department`, with the same allowed values and nulls as PUT. It atomically
@@ -381,7 +380,7 @@ on beside the previous one, are not read any more: an installation that still ha
   names cannot be read the counts stay and a line says so. «Tus herramientas» lists the tools with a link to each
   `path` (only a path inside the site); with none, one line; with 404 (tools off) the block is not shown; if it
   cannot be read it says so alone. Permissions that cannot be read are «no se han podido leer» with «Reintentar»,
-  never «No»; a 401 of any of the three reads is the end of the session; a 403 (a guest) hides the section. No
+  never «No»; a 403 (a guest) hides the section. No
   names of other people and no source of a grant: the reads carry neither.
   The table is a data table in its box (`tableBox`) and takes the phone form (`phoneRows`): at 390 px each
   application is a block with «Ver», «Editar» and «Borrar» named beside their answers, and nothing scrolls sideways.
@@ -465,18 +464,18 @@ only arranges. The rules live in `public/_frame/v1/views-model.js` (no DOM); `sh
   with a checkbox and «Subir» / «Bajar» (`aria-disabled` at the ends, so focus stays; after a move focus returns
   to the button used); `home` is fixed and first. Every write sends `X-CSRF-Token`, a change the `revision` it read;
   one write at a time. 409 `revision_conflict` shows the current view and «Guardar mis cambios encima» (the same
-  draft with the current revision); 400, 403, 404, other 409s and a failure say what happened and keep the form;
-  401 is the frame's «Tu sesión ha terminado». After a write the list and the menu (`applyView`) show the result
+  draft with the current revision); 400, 403, 404, other 409s and a failure say what happened and keep the form.
+  After a write the list and the menu (`applyView`) show the result
   without a reload. Every action draws the list again, so the focus is placed where the person goes on: on the
   message after a write (it takes the focus: `tabindex="-1"`), on «Sí, borrar» after «Borrar» and back on «Borrar»
-  after «Cancelar», on «Editar» or «Nueva vista» when the editor closes, on the problem (or the current view) when a
-  save fails, and on «Entrar de nuevo» when the session ends on a write. Names and descriptions go in as text. The defaults per role and installation (`PUT /defaults`)
+  after «Cancelar», on «Editar» or «Nueva vista» when the editor closes, and on the problem (or the current view) when a
+  save fails. Names and descriptions go in as text. The defaults per role and installation (`PUT /defaults`)
   belong to Administración, not here. No new class: the section uses `.ok-item`, `.ok-form`, `.ok-form-row`,
   `.ok-check`, `.ok-field`, `.ok-badge`, `.ok-alert` and `.ok-state`.
 - **Checked by** `tests/views-model.test.mjs` (every role of `deploy/example/roles.json`: no view, built-in, 404 and
   malformed answers give the menu of `menuFor` byte for byte; no view adds or removes a destination; the rows of Inicio; the
   editor's moves; what each write answer means) and `tests/frame-views.test.mjs` (the built scripts on a fake page:
-  every write, 409, 401, failures, the double click, the menu after «Usar», where the focus lands after each action, and Inicio mounting only the view's blocks).
+  every write, 409, the end of the session, failures, the double click, the menu after «Usar», where the focus lands after each action, and Inicio mounting only the view's blocks).
   `?vistas=no|si` in `test-support/frame-dev.mjs` (no, the default: no `views` in the session and 404; si: `views: true` and the real BFF with Views on).
 
 ## Search
@@ -502,7 +501,7 @@ The top bar carries a search box for clients and tools the person may see. It is
   never asks with fewer than 2 characters. The line says «Escribe al menos dos letras», «Buscando…»,
   «Sin resultados» or «No se pudo buscar»; a source that failed while the other answered is named («No se pudo
   buscar en Herramientas»), and so is one with more results than fit. A list is never left empty without its
-  reason. A 401 is the end of the session, as everywhere in the frame; any other failure is «No se pudo buscar».
+  reason: a failure is «No se pudo buscar».
 - **The request limit.** The BFF answers 429 past 10 searches at once and 5 a second per session
   (`oiksys-busqueda-v1.md`). One box asks at most once every 200 ms, so it stays within that alone; several tabs
   may not. A 429 is not a failure to show: the results on screen stay, the list stays `aria-busy` and the last
@@ -532,6 +531,36 @@ The top bar carries a search box for clients and tools the person may see. It is
   hand, or to the first one; Escape closes and gives the focus back to where it was. The input is a WAI-ARIA
   combobox (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`) over a
   `role="listbox"` whose options carry `aria-selected`; focus never leaves the input.
+
+## The end of the session
+
+One rule for every page of the frame, in `/_frame/v1/session.js` and `sessionEnded` of `shell.js`. No page, block or
+button has one of its own.
+
+- **What ends it.** A 401 of the portal, from any request made while the person works: a read, a button, the search
+  box. The addresses the portal answers itself are listed in `session.js`. A 401 from any other address may be the
+  portal's, which stands in front of the modules, or the module's own, so `GET /auth/session` is asked, once for all
+  the requests that are waiting, and only its 401 ends the session. If it cannot answer, the session goes on and the
+  401 is the failure of whoever asked. A 503, any other status and no answer never end it: the block says so, with
+  «Reintentar» where there was one.
+- **What stays on screen.** The brand, «Tu sesión ha terminado» and «Entrar de nuevo», which gets the focus. The menu
+  and its button, the name, the initials, the role, the search box, the content of the page, its title and an open dialog go. On the page of
+  a module or a tool, what it had drawn is taken out of the document too, so a module that draws again does it where
+  nobody sees it.
+- **What comes late is not used.** A request that was on its way gives no answer and no failure, and one made later is not
+  sent.
+- **The same place.** «Entrar de nuevo» leads to the address of the page. The sign-in brings back only its path, so
+  the query and the fragment (the client, the month) wait in `sessionStorage` as `ok:place`, for that path and for one
+  return, and `pre.js` puts them back. Another person who signs in in that tab gets the address and their own
+  permissions.
+- **A script asks with `ask(url, options)`** of `session.js`, with the arguments and the answer of `fetch`, or with
+  `read` of `dom.js`, which uses it. `credentials: "same-origin"` and `cache: "no-store"` are its defaults. A module
+  mounted by `mount.js` may import `/_frame/v1/session.js` for its own requests: until then its 401 is its own business
+  and the frame hears of the end by its own requests. `oiksys:session-ended`, an event of `document`, comes just
+  before the page is cleared, for whoever keeps something personal elsewhere (the publishing key of Webs).
+- **Checked by** `tests/frame-session.test.mjs`, a test per rule and, in a browser, every page of `pages.js`,
+  Administración, a tool and the two kinds of module page. No script of the frame calls `fetch` by itself, except the
+  pages without a session and the start of the frame, which that test names.
 
 ## A page of the shell
 
@@ -641,8 +670,8 @@ it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`
   matrix and no view moves it. The search box finds it under «Ir a» with the other entries of the menu, and a client
   it finds opens that client's page («Search»). In Inicio, «Tus clientes» carries «Ver todos» to the list beside
   «Abrir Anuncios», `hidden` in the markup until the menu (`menuReady`) has the entry.
-- **Everything waits for the list:** `GET /api/bff/v1/my-clients` (`oiksys.bff-my-clients.v1`). 401 is the frame's
-  «sesión terminada»; 403 «esta página es del equipo», which says who to ask as every denial does («Who
+- **Everything waits for the list:** `GET /api/bff/v1/my-clients` (`oiksys.bff-my-clients.v1`).
+  403 is «esta página es del equipo», which says who to ask as every denial does («Who
   administers»: a sentence,
   then the names); 404 (an older BFF), 503 or an answer of another shape, the
   page's failure with «Reintentar». An empty list is a state («Todavía no ves ningún cliente»), not an error: it
@@ -721,7 +750,7 @@ it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`
     failure, an absent/ambiguous match stays text. A Plane UUID never becomes the client-page address.
 
   The two Plane blocks exist only when `plane_project_id` is not null; otherwise one line says why they are not
-  there. A 401 of a BFF read ends the session as everywhere; a 401 of Anuncios is the module's failure.
+  there. A 401 of Anuncios alone is the module's failure («The end of the session»).
   `409 plane_link_required` puts `planeLinkState` once on the page, above the blocks, and takes the Plane blocks out.
 - **An unknown `?cliente=`** (not in `my-clients`, malformed, repeated or empty) gives one state, «No encontramos ese
   cliente», with a link to the list: the same words for «does not exist» and «not yours». The ID of the address is
@@ -793,8 +822,8 @@ is in `FRAME_OWN` of `src/frame-pages.mjs`. It writes nothing.
   a person finds out how to make one; it is not a section of the role matrix and no view moves it.
 - **One read, the menu's own:** `GET /api/herramientas/v1` (`oiksys-herramientas.menu.v1`). The BFF decides which
   tools the person may use; the page lists those by title, each with its description and «Abrir». A tool whose
-  address is not a tool's (`/m/<name>/`) or that has no title is left out, as in the menu. 401 is the frame's
-  «sesión terminada»; 404 says the installation has no team tools; any other failure says so with «Reintentar».
+  address is not a tool's (`/m/<name>/`) or that has no title is left out, as in the menu.
+  404 says the installation has no team tools; any other failure says so with «Reintentar».
   With no tool the page says who gives them; it never lists a tool the person may not use.
   Each tool's title is an `h2` (`.ok-item-title` keeps its size), as «Crea la tuya» is: the page has one `h1` and
   no heading level is skipped.
@@ -824,8 +853,9 @@ A module or a team tool keeps serving its own page, and links the frame instead 
 - **The host is any element.** It is `<main>` only when the content brings no `<main>` of its own; a module whose
   screens each render theirs (Anuncios) uses a `<div data-ok-frame>`, so the page keeps one `<main>`.
 - **The module does not depend on the frame.** If `frame.json` or the session cannot be read, the content stays, the
-  host gets `data-ok-frame-error` and a plain link to Inicio; a notice about the session goes above the content,
-  never in its place.
+  host gets `data-ok-frame-error` and a plain link to Inicio; a notice that the session was not there or cannot be read
+  goes above the content, never in its place. A session that ends while the person works in the page is another matter
+  («The end of the session»): what the module had drawn goes with it.
 - **No module logic enters the shell, and no shell logic enters the module.** The module adopts the frame in its own
   release; its previous slot keeps the page that links `oiksys-shell.v1`, so it rolls back alone.
 - The module's own styles use the tokens and the `.ok-*` components; they do not redefine either.
@@ -840,7 +870,8 @@ modules that already exist load it while they run. The rail beside its content i
   menu button of the drawer) beside the module's content, marks the host with `data-ok-bridge`, sets `data-ok-current`
   from the module's `data-oiksys-module`, and calls `startFrame()`. In a page that names no entry (a module without that
   attribute, a team tool) the open one is that whose address the page's own starts with. A notice about the session
-  (ended, or that cannot be read) goes in `.ok-bridge-notice`, above the module's content, never in its place.
+  (not there when the page opens, or that cannot be read) goes in `.ok-bridge-notice`, above the module's content, never
+  in its place. When the session ends later, that content goes («The end of the session»).
 - **What it does not change:** the module's content, its styles and scripts, its release and its rollback.
 - **The rail goes in whole or not at all.** If `frame.json` cannot be read, the stylesheet does not load, the markup
   cannot be put or `startFrame()` rejects, the bridge takes back what it put (its elements and stylesheet,
@@ -867,6 +898,9 @@ modules that already exist load it while they run. The rail beside its content i
 - **A module that says nothing of its looks is born with that of OikSys.** The own values of `/_shell/v1/shell.css`,
   the ones that count where the build puts nothing after them (the kit, a tool on its own, the pages of the
   connector), are those of the theme `oiksys`, light and dark: `tests/frame-tokens.test.mjs` compares them one by one.
+  **One exception, on purpose: the letters of the connector's three widgets** (`mcp/web/widgets`). Inside Claude or
+  ChatGPT a widget is a guest. It takes the font the chat gives it (`--font-sans`) and, if the chat gives none, the
+  one of the device. Archivo and JetBrains Mono do not travel in it: they would weigh more than they add.
 - **Two attributes, two meanings.** `data-ok-frame="next"` says «the rail is coming»: `/_shell/v1/pre.js` sets it on a
   page that is not inside another. `data-ok-look="next"` says «paint with the frame's
   look»: the appended `pre.js` sets it together with theme and mode, and the first-paint block is keyed on it.
@@ -903,9 +937,8 @@ modules that already exist load it while they run. The rail beside its content i
   `issues-model.js` holds what it decides without the DOM. It uses the API of the module `issues`
   (`/api/issues/me`, `issues`, `issue`, `create`, `admin`, `admin/grant`, `admin/user`,
   `admin/pending`, and `/api/admin/people` for the team), with the CSRF token of the session. A send goes once, with the same `requestId` until it works; a failure keeps what was typed and
-  offers to send it again; only a 401 ends the page (`T.frame.noSession`, nothing left to use and nothing asked
-  again), a 403 says why and names who to ask (the names of `admins-model.js`, read before the alert is painted, so it is
-  said once; the sentence without names when there are none) and no answer or a 5xx offers to retry. The 30 s refresh
+  offers to send it again; a 403 says why and names who to ask (the names of `admins-model.js`, read before the alert is painted, so it is
+  said once; the sentence without names when there are none) and no answer, a 5xx or a 401 of the module alone offers to retry. The 30 s refresh
   does not repaint a state already on the screen; a «Reintentar» that fails again answers once and keeps the
   focus on its button. What an action did is said in the page (or in
   the open dialog), not in a toast. The links `#ver=<owner>/<repo>/<number>`, `#admin` and `#crear` open that issue, the
@@ -980,7 +1013,7 @@ read `GET /api/bff/v1/administrators` (`oiksys.bff-administrators.v1`) through o
   `role.waitsNamed`, `role.changeNamed`, `permissions.ledeNamed`, `planeLink.askNamed`; `{who}` from `admins`): one name, «A o B», «A, B o C», and with more
   than three the first three «u otra persona que administra {marca}». Names go in as text.
 - Anything else (404 of an older BFF, 401, 403, an empty list, a failure, an answer that is not the contract)
-  leaves that sentence and shows no error. A 401 is not treated here: each page already handles its session.
+  leaves that sentence and shows no error.
 - `profile.js` asks once per page load, and the
   places of Mi perfil that name them (the permissions line, a proposal that waits, the missing Plane link) share
   that one answer; `plane-link.js` asks only when it draws the state without `connect` (never for the one-line blocks).

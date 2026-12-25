@@ -128,6 +128,7 @@ def test_the_error_the_browser_keeps_wears_the_consent_page(client, monkeypatch,
     (tmp_path / 'index.html').write_text('<!doctype html><head>' + link + '</head>', 'utf-8')
     monkeypatch.setattr(pages, 'BUILT', tmp_path)
     mounted = next(route.app for route in main.app.routes if getattr(route, 'name', '') == 'connect-assets')
+    monkeypatch.setattr(mounted, 'directory', assets)
     monkeypatch.setattr(mounted, 'all_directories', [assets])
     pages.stylesheet.cache_clear()
     try:

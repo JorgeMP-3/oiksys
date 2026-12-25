@@ -90,14 +90,20 @@ async function websPage(t, capabilities, search = "") {
     } };
 }
 const heading = (page) => page.host.querySelector("h2")?.textContent;
-// The screen is gone and the notice is in its place: nothing to press, nothing to type in, no prototype.
+// The screen is gone and the notice of the frame is in its place: nothing to press, nothing to type in, no prototype.
 function assertEnded(page, why) {
-  const [alert, ...rest] = page.host.children;
-  assert.deepEqual([rest.length, alert?.getAttribute("role"), alert?.className, alert?.textContent], [0, "alert", "ok-alert is-warn", "Tu sesión ha terminado.Entrar de nuevo"], why);
+  const sheet = page.document.querySelector("#ok-main"), [alert, ...rest] = sheet.children;
+  assert.deepEqual([rest.length, alert?.getAttribute("role"), alert?.className, alert?.textContent], [0, "alert", "ok-state is-center", "Tu sesión ha terminado.Entrar de nuevo"], why);
   assert.equal(alert.querySelector("a").getAttribute("href"), "/next/webs/", why);
-  assert.deepEqual(page.host.querySelectorAll("button, input, select, textarea, form, iframe"), [], why + ": no controls");
-  assert.equal(page.adapter.getSession(), null, why + ": the screen no longer has a session");
+  assert.equal(sheet.querySelectorAll("button, input, select, textarea, form, iframe").length, 0, why + ": no controls");
+  assert.equal(page.host.isConnected, false, why + ": the screen is not on the page");
   return alert;
+}
+// What is asked once the session has ended never settles. `settled()` says whether it did, after letting answers land.
+function unanswered(page, promise) {
+  let settled = false;
+  promise.then(() => { settled = true; }, () => { settled = true; });
+  return async () => { await page.settle(); return settled; };
 }
 
 test("Webs in the frame: the write controls come out only with their capability", async (t) => {
@@ -209,14 +215,14 @@ test("Webs in the frame: a 401 on writing takes the screen away, empties the key
   assert.equal(page.writes().length, 1);
   const alert = assertEnded(page, "after the 401");
 
-  // Nothing leaves any more: a further request, read or write, fails before reaching the network.
+  // Nothing leaves any more: a further request, read or write, does not reach the network and gets no answer.
   page.api.override = () => undefined;
   const sent = page.requests.length;
-  await assert.rejects(page.adapter.request("/api/webs"), { message: "authentication_required" });
-  await assert.rejects(page.adapter.request("/api/webs/admin", { method: "PUT", headers: page.adapter.csrfHeaders(), body: "{}" }), { message: "authentication_required" });
-  await page.settle();
+  const read = unanswered(page, page.adapter.request("/api/webs"));
+  const write = unanswered(page, page.adapter.request("/api/webs/admin", { method: "PUT", headers: page.adapter.csrfHeaders(), body: "{}" }));
+  assert.deepEqual([await read(), await write()], [false, false]);
   assert.equal(page.requests.length, sent, "no request after the 401");
-  assert.equal(assertEnded(page, "after insisting"), alert, "the notice is put only once");
+  assert.ok(assertEnded(page, "after insisting") === alert, "the notice is put only once");
 
   // The publish key on screen when a write is answered 401: the field is emptied before it leaves the page.
   const keyed = await websPage(t, OWNER);
@@ -226,7 +232,8 @@ test("Webs in the frame: a 401 on writing takes the screen away, empties the key
   const field = keyed.host.querySelector("[data-webs-secret]");
   assert.deepEqual([field.value, field.type], [KEY, "password"]);
   keyed.api.override = () => ({ status: 401 });
-  await assert.rejects(keyed.adapter.request("/api/webs/demo/publish-token", { method: "DELETE", headers: keyed.adapter.csrfHeaders() }), { message: "authentication_required" });
+  const revoking = unanswered(keyed, keyed.adapter.request("/api/webs/demo/publish-token", { method: "DELETE", headers: keyed.adapter.csrfHeaders() }));
+  assert.equal(await revoking(), false);
   assert.deepEqual([field.value, field.isConnected], ["", false], "the key does not stay in the field");
   assertEnded(keyed, "with the key on screen");
 });
@@ -243,23 +250,22 @@ test("Webs in the frame: an answer that arrives after the 401 brings back neithe
   const alert = assertEnded(page, "after the 401");
   generating.answer({ body: { publish_token: KEY } });
   await page.settle();
-  assert.equal(assertEnded(page, "after the late answer"), alert, "the same notice");
-  assert.equal(page.host.querySelector("[data-webs-secret]"), null, "the late key is not shown");
+  assert.ok(assertEnded(page, "after the late answer") === alert, "the same notice");
+  assert.ok(!page.host.querySelector("[data-webs-secret]"), "the late key is not shown");
 
   // Two reads pending at once: one is answered 401, then the other 200 and then a second 401.
   const reading = await websPage(t, OWNER), versions = later(), admin = later(), again = later();
   reading.api.override = (request) => ({ "/api/webs/demo": versions, "/api/webs/admin": admin, "/api/webs/demo/versions/v1": again })[request.path]?.promise;
-  const first = reading.adapter.request("/api/webs/admin"), last = reading.adapter.request("/api/webs/demo/versions/v1");
+  const first = unanswered(reading, reading.adapter.request("/api/webs/admin")), last = unanswered(reading, reading.adapter.request("/api/webs/demo/versions/v1"));
   await reading.press("Ver versiones");
   assert.deepEqual([heading(reading), reading.host.getAttribute("aria-busy")], ["Versiones", "true"]);
   admin.answer({ status: 401 });
-  await assert.rejects(first, { message: "authentication_required" });
+  assert.equal(await first(), false);
   const notice = assertEnded(reading, "after the 401");
   versions.answer({ body: { web: WEB, versions: [VERSION], capabilities: OWNER } });
   again.answer({ status: 401 });
-  await assert.rejects(last, { message: "authentication_required" });
-  await reading.settle();
-  assert.equal(assertEnded(reading, "after the late answers"), notice, "the notice is not repeated");
+  assert.equal(await last(), false);
+  assert.ok(assertEnded(reading, "after the late answers") === notice, "the notice is not repeated");
   assert.equal(reading.host.hasAttribute("aria-busy"), false);
 });
 

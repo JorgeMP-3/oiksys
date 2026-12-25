@@ -2,9 +2,8 @@
 // rules are today's (/results-model.js); here, only what to say when the report cannot be read and how the
 // rows of a segment are named.
 
-/** Why the report could not be read: "ended" (no session), "denied", "too-big" or "down". */
+/** Why the report could not be read: "denied", "too-big" or "down". */
 export function reportFailure(error) {
-  if (error?.status === 401) return "ended";
   if (error?.status === 403) return "denied";
   if (error?.status === 409 && error?.code === "read_limit") return "too-big";
   return "down";

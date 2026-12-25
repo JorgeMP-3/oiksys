@@ -9,7 +9,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
@@ -48,7 +48,7 @@ test("my-clients: by name, only well-formed clients, a Plane project only when i
   assert.deepEqual(myClientsOf(mine({ id: "cl_b", name: "árbol", plane_project_id: "x" }, { id: "cl_a", name: "Árbol" }, { id: "nope", name: "X" }, { id: "cl_c", name: " " }, null)).map((c) => [c.id, c.plane]), [["cl_a", null], ["cl_b", null]]);
   assert.deepEqual(myClientsOf(mine()), []);
   for (const body of [null, {}, { clients: [] }, { schema_version: "oiksys.bff-clientes.v1", clients: [] }, mine(...[]).clients]) assert.throws(() => myClientsOf(body), { status: 502 });
-  assert.deepEqual([401, 403, 404, 503, 502, undefined].map((status) => listFailure({ status })), ["ended", "denied", "down", "down", "down", "down"]);
+  assert.deepEqual([401, 403, 404, 503, 502, undefined].map((status) => listFailure({ status })), ["down", "denied", "down", "down", "down", "down"]);
   // Plane membership not applied: a line, never an error; the missing link when the session has none, else Plane down.
   // Without the field (an older BFF) or with true: nothing.
   for (const [known, connected, notice] of [[undefined, true, null], [true, false, null], ["false", false, null], [false, true, "down"], [false, undefined, "down"], [false, false, "link"]])
@@ -94,8 +94,8 @@ test("the filter: every word starts a word of the name, without accents or case"
 });
 
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {
-  assert.deepEqual([[{ status: 403 }], [{ status: 404 }], [{ status: 409, code: "plane_link_required" }], [{ status: 401 }], [{ status: 401 }, { bff: true }], [{ status: 409, code: "read_limit" }], [{ status: 503 }], [new TypeError("network")]]
-    .map(([error, o]) => blockFailure(error, o)), ["omit", "omit", "link", "down", "ended", "big", "down", "down"]);
+  assert.deepEqual([[{ status: 403 }], [{ status: 404 }], [{ status: 409, code: "plane_link_required" }], [{ status: 401 }], [{ status: 409, code: "read_limit" }], [{ status: 503 }], [new TypeError("network")]]
+    .map(([error]) => blockFailure(error)), ["omit", "omit", "link", "down", "big", "down", "down"]);
   // Anuncios
   assert.deepEqual(adsBlockOf({ groups: [] }), { kind: "empty" });
   assert.deepEqual(adsBlockOf(null), { kind: "down" });
@@ -366,13 +366,15 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
   });
 
   await t.test("the list: its own failures and the empty list", async () => {
-    for (const [status, body, text, retry] of [[401, {}, ES.frame.noSession, false], [404, {}, T.states.down[0], true], [503, {}, T.states.down[0], true], [200, { clients: [] }, T.states.down[0], true]]) {
+    for (const [status, body, text] of [[404, {}, T.states.down[0]], [503, {}, T.states.down[0]], [200, { clients: [] }, T.states.down[0]]]) {
       const page = await opened();
       await page.answer(MINE, status, body);
       assert.ok(fill(page.body.textContent).startsWith(text), `${status}: ${page.body.textContent}`);
       assert.deepEqual(page.urls(), [MINE], String(status));
-      assert.equal(page.buttons().length, retry ? 1 : 0, String(status));
-      if (retry) { page.buttons()[0].fire("click"); await settled(); assert.deepEqual(page.urls(), [MINE, MINE]); }
+      assert.equal(page.buttons().length, 1, String(status));
+      page.buttons()[0].fire("click");
+      await settled();
+      assert.deepEqual(page.urls(), [MINE, MINE]);
     }
     // 403: the page is the team's, and it says who to ask, as every other denial: today's sentence, then the names.
     const denied = await opened();
@@ -734,12 +736,13 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const ended = await opened("?cliente=cl_sur");
     await ended.answer(MINE, 200, MY);
     await ended.answer(PLAN, 401, {});
-    assert.equal(ended.body.textContent, ES.frame.noSession + ES.frame.again);
+    assert.deepEqual(ended.ended(), signIn("/next/clientes/?cliente=cl_sur"));
     // A 401 of Anuncios is the module's answer, not the end of the portal's session.
     const module = await opened("?cliente=cl_sur");
     await module.answer(MINE, 200, MY);
     await module.answer(TOTALS, 401, {});
     assert.ok(module.block("ads").textContent.includes(T.ads.down));
+    assert.equal(module.ended(), null);
   });
 
   await t.test("409 plane_link_required: one whole state on the page, the Plane blocks out, nothing to retry", async () => {

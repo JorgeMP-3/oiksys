@@ -5,6 +5,7 @@
 import { session } from "./page.js";
 import T from "./es.js";
 import { el } from "./dom.js";
+import { ask } from "./session.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { accessOf, authorIn, blocks, canRead, inbox, nameOf, pagerSteps, project, ref, said, shown, splitBody } from "./issues-model.js";
 
@@ -18,12 +19,12 @@ if (host) {
   const when = (at) => new Intl.DateTimeFormat("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
   const who = (id) => nameOf(id, admin, team);
   let me = null, admin = null, team = [], selected = null, open = null, painted = "loading", paints = 0, retried = false;
-  let requestId = crypto.randomUUID(), offset = 0, filter = "open", listRun = 0, loading = false, listFailed = false, sending = false, over = false;
+  let requestId = crypto.randomUUID(), offset = 0, filter = "open", listRun = 0, loading = false, listFailed = false, sending = false;
 
   async function api(path, data) {
     let response;
     try {
-      response = await fetch(`/api/issues/${path}`, { cache: "no-store", credentials: "same-origin",
+      response = await ask(`/api/issues/${path}`, {
         ...(data ? { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": session.csrf_token }, body: JSON.stringify(data) } : {}) });
     } catch { throw Object.assign(new Error(t.notAnswering), { status: 0 }); }
     let value = {};
@@ -100,13 +101,6 @@ if (host) {
     if (dialog === detail) { open = null; dBody.replaceChildren(); }
     if (dialog.open) dialog.close();
   }
-  // The session ended: it is said, and nothing of the page is left to use (nor is anything asked again).
-  function ended() {
-    over = true;
-    close(detail); close(editor);
-    host.replaceChildren(el("div", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again })));
-    host.removeAttribute("aria-busy");
-  }
   // A state already on the screen stays as it is: the refresh every 30 s neither says it again nor takes the focus
   // from «Reintentar». Only a «Reintentar» that fails again answers, once, and the focus stays on its button.
   function paint(kind, message) {
@@ -130,15 +124,13 @@ if (host) {
   async function deny(message) {
     if (painted === "denied") return paint("denied");
     const run = paints, names = await readAdministrators();
-    // Something else was painted meanwhile, or the session ended: that stands.
-    if (over || run !== paints) return;
+    // Something else was painted meanwhile: that stands.
+    if (run !== paints) return;
     paint("denied", namedSentence(t.deniedNamed, names, T.admins) ?? message);
   }
-  // A read that did not work: the session ended, the person has no access, or Incidencias is not answering. The
-  // parts stay as they are (also what was typed) and come back when it answers again.
+  // A read that did not work: the person has no access, or Incidencias is not answering. The parts stay as they are
+  // (also what was typed) and come back when it answers again.
   function fail(error) {
-    if (over) return;
-    if (error.status === 401) return ended();
     close(detail); close(editor);
     if (error.status === 403) return deny(error.message);
     // Without an HTTP status it is a failure of this page, not of the service: it stays in the console.
@@ -146,14 +138,11 @@ if (host) {
     paint("down");
   }
   // One write at a time for each control: while it is on its way the control does nothing. A failure is said and
-  // the control serves again; a 401 ends the page.
+  // the control serves again.
   async function act(control, work) {
-    if (over || control.disabled) return;
+    if (control.disabled) return;
     control.disabled = true;
-    try { await work(); } catch (error) {
-      if (error.status === 401) return ended();
-      say(error.message, true);
-    }
+    try { await work(); } catch (error) { say(error.message, true); }
     control.disabled = false;
   }
 
@@ -198,7 +187,7 @@ if (host) {
   // rest stands and the next refresh tries again.
   async function listOrNotice() {
     try { await renderList(); listFailed = false; } catch (error) {
-      if (error.status === 401 || error.status === 403) throw error;
+      if (error.status === 403) throw error;
       listFailed = true;
       count.textContent = "";
       pager.replaceChildren();
@@ -208,7 +197,6 @@ if (host) {
   }
   const block = (one) => (one.type === "code" ? el("pre", {}, el("code", { text: one.text })) : one.items ? el(one.type, {}, ...one.items.map((item) => el("li", { text: item }))) : el(one.type === "h" ? "h4" : "p", { text: one.text }));
   async function show(item) {
-    if (over) return;
     open = { repo: item.repo, number: item.number };
     dRef.textContent = label(item);
     dTitle.textContent = t.detail.loading;
@@ -225,7 +213,6 @@ if (host) {
       const target = me.admin ? authorIn(admin, parts) : null;
       if (target && item.share) { dActions.replaceChildren(shareButton(item, target.id)); dActions.hidden = false; }
     } catch (error) {
-      if (error.status === 401) return ended();
       close(detail);
       say(error.message, true);
     }
@@ -235,7 +222,7 @@ if (host) {
   // A failure leaves what was typed where it is, with a button to send it again.
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (over || sending) return;
+    if (sending) return;
     sending = true;
     send.disabled = true;
     send.textContent = c.sending;
@@ -249,7 +236,6 @@ if (host) {
       result.replaceChildren(el("p", { class: "ok-alert is-good", role: "status", text: c.sent(label(receipt)) }));
       if (me.admin) loadAdmin().catch(fail);
     } catch (error) {
-      if (error.status === 401) return ended();
       result.replaceChildren(el("div", { class: "ok-alert is-bad", role: "alert" }, text([el("b", { text: error.message }), el("span", { text: c.kept })]), el("button", { class: "ok-btn is-sm", type: "submit", text: T.frame.retry })));
     } finally {
       sending = false;
@@ -316,7 +302,7 @@ if (host) {
   // The team, from the directory of the BFF (oiksys.people.v1): who administers Incidencias administers roles.
   async function loadTeam() {
     try {
-      const response = await fetch("/api/admin/people", { cache: "no-store", credentials: "same-origin" });
+      const response = await ask("/api/admin/people");
       team = response.ok ? (await response.json()).users.filter((one) => !one.is_guest) : [];
     } catch { team = []; }
   }
@@ -385,12 +371,10 @@ if (host) {
     });
   });
   gPreview.addEventListener("click", async () => {
-    if (over) return;
     try {
       const issue = await api(`issue?repo=${encodeURIComponent(gRepo.value)}&number=${Number(gNumber.value)}`);
       gText.textContent = `#${issue.number} · ${issue.title}`;
     } catch (error) {
-      if (error.status === 401) return ended();
       gText.textContent = error.message;
     }
   });
@@ -401,7 +385,7 @@ if (host) {
 
   // ── Reading and refreshing ─────────────────────────────────────────────────────────────────────────────────
   async function refresh(full = true) {
-    if (loading || over) return;
+    if (loading) return;
     loading = true;
     try {
       const before = JSON.stringify(me?.grants);

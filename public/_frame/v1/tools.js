@@ -22,11 +22,7 @@ if (root) {
     status.textContent = t.loading;
     let gallery;
     try { gallery = galleryOf(await read("/api/herramientas/v1", { timeout: 10_000 })); }
-    catch (error) {
-      const why = galleryFailure(error);
-      if (why === "ended") return location.reload();
-      gallery = { kind: why };
-    }
+    catch (error) { gallery = { kind: galleryFailure(error) }; }
     if (gallery.kind === "off") return show(state(t.states.off), t.states.off[0]);
     if (gallery.kind !== "ready") {
       const retry = el("button", { class: "ok-btn is-sm", type: "button", text: t.states.retry });
