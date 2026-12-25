@@ -20,7 +20,7 @@ const work = items => ({ schema_version: "oiksys-work.v1", items });
 function home({ today, items }) {
   return work(items.filter(item => item.date === today && !item.arrived).map(item => ({
     id: item.id, title: t.arrival(item.name, item.time, item.preparation), due: today, client: item.client,
-    ...(item.canRecord && { completion: { label: t.arrived, past: t.registered }, revision: item.revision }),
+    ...(item.canRecord && { completion: { label: t.arrived, past: t.registered(item.name) }, revision: item.revision }),
     context: `${item.reason} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
   })));
 }
@@ -76,6 +76,7 @@ function document(app, lockup, schedule, query, patient) {
       return `<section class="schedule"><h3 class="ok-group">${day === today ? t.today : full(day)} <span>${t.count(rows.length)}</span></h3>
         ${rows.length ? `<ol>${rows.map(item => visit(item, selected?.id)).join("")}</ol>` : `<p class="ok-quiet">${t.none}</p>`}</section>`;
     }).join("")}
+    <div data-arrival-status></div>
   </div>`;
   return workDocument({ site: SITE, lockup, current: app.id, title: app.label, main,
     views: [{ id: "day", label: t.day, href: link(date, false) }, { id: "week", label: t.week, href: link(date, true) }],
@@ -88,7 +89,8 @@ function visitActions(item) {
   return `<div class="visit-actions">
     <button class="ok-btn is-sm" type="button" aria-live="polite" data-arrival="${esc(item.id)}" data-revision="${item.revision}"
       data-recorded="${item.arrived}" data-name="${esc(item.name)}" aria-label="${label}: ${esc(item.name)}"
-      data-label="${t.arrived}" data-undo="${t.undo}" data-refresh="${t.refresh}" data-failed="${t.saveFailed}" data-changed="${t.changed}">${label}</button>
+      data-confirmation="${esc(t.registered(item.name))}" data-label="${t.arrived}" data-undo="${t.undo}"
+      data-refresh="${t.refresh}" data-failed="${t.saveFailed}" data-changed="${t.changed}">${label}</button>
   </div>`;
 }
 

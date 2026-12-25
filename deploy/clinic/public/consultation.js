@@ -1,9 +1,17 @@
 import { band, data, send, startFrame } from "/_frame/v1/work-frame.js";
-import { ask, button as control } from "/_frame/v1/work-controls.js";
+import { ask, button as control, doneLine } from "/_frame/v1/work-controls.js";
+import { render } from "/_frame/v1/lib/lit-html.js";
 
 startFrame();
 band().view(new URLSearchParams(location.search).get("vista") === "semana" ? "week" : "day");
 document.querySelector(".visit[aria-current]")?.scrollIntoView({ block: "nearest" });
+
+const status = document.querySelector("[data-arrival-status]");
+function confirmation(button = null) {
+  render(doneLine({ done: button && {}, name: button?.dataset.confirmation,
+    undo: () => button.click(), dismiss: () => { confirmation(); button.focus({ preventScroll: true }); } }), status);
+}
+confirmation();
 
 // Use the very same grant and version as the row in Inicio. Never resubmit an uncertain write.
 const current = document.body.dataset.okCurrent;
@@ -12,6 +20,7 @@ for (const button of document.querySelectorAll("[data-arrival]")) {
   if (!endpoint) { button.hidden = true; continue; }
   button.addEventListener("click", async () => {
     const visit = button.dataset, done = visit.recorded !== "true", revision = Number(visit.revision);
+    confirmation();
     button.disabled = true;
     const result = await send(endpoint, { id: visit.arrival, revision, done }).catch(() => null);
     if (result?.status !== 200 || result.body?.done !== done || !Number.isSafeInteger(result.body.revision)) {
@@ -26,5 +35,6 @@ for (const button of document.querySelectorAll("[data-arrival]")) {
     button.setAttribute("aria-label", button.textContent + ": " + visit.name);
     button.disabled = false;
     button.focus({ preventScroll: true });
+    if (done) confirmation(button);
   });
 }
