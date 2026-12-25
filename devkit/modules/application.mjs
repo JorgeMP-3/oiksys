@@ -36,7 +36,7 @@ export function application(m) {
     "capacidades", "permisos", "datos_propios", "publicacion", "servidor", "acceso", "interfaz"]);
   check(m.schema === "oiksys-modulo.v1", "schema");
   check(m.tipo === "aplicacion", "tipo");
-  check(id(m.nombre) && !reserved.has(m.nombre), "nombre");
+  check(availableName(m.nombre), "nombre");
   check(plain(m.titulo, 60) && !/oiksys|nexo/i.test(m.titulo) && !builtInTitles.has(titleKey(m.titulo)), "titulo");
   check(plain(m.descripcion, 280), "descripcion");
   check(typeof m.version === "string" && /^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}$/.test(m.version), "version");
@@ -65,7 +65,7 @@ export function application(m) {
     && m.publicacion.roles.length, "publicacion.roles");
 
   const path = typeof m.ruta === "string" && m.ruta.slice(1, -1);
-  check(id(path) && m.ruta === "/" + path + "/" && !reserved.has(path), "ruta");
+  check(availableName(path) && m.ruta === "/" + path + "/", "ruta");
   const endpoint = url => typeof url === "string" && url.startsWith("/api" + m.ruta)
     && url.length <= 200 && /^\/api\/[a-z0-9-]+(?:\/[a-z0-9_-]+)+$/.test(url);
   const server = m.servidor;

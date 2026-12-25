@@ -15,7 +15,11 @@ The common required fields in the table below still apply with these specific ru
 
 - `nombre` must match the directory name. `ruta` is exactly `/<path>/`, where the path is a single
   identifier following the name syntax. Neither can claim another active application's ID or path, a portal
-  route or a built-in ID. Both are reserved for the portal and kit. A conflict excludes both applications.
+  route, a built-in ID or a menu alias such as `ads` or `boards`. The first valid entry in the order of
+  `roles.json` keeps its ID and path. The portal and kit reject a later collision and identify the conflicting
+  field and the existing owner. A rejected file reserves nothing.
+- `titulo` cannot be a built-in application title or an existing module section label, even with a change
+  in capitalization or surrounding whitespace.
 - `publicacion`, `capacidades` and `permisos` document requests. They confer no access or service credential,
   and never register a capability. A native server enforces each capability contract separately.
 - `datos_propios` is null or an object with `base` (1–60 characters), `que` (1–280), `datos_personales`

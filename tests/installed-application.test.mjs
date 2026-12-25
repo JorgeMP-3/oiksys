@@ -159,19 +159,31 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.equal((await write([{ ...grant, clients: [] }])).status, 200);
   assert.equal((await verify(ana)).status, 403);
   assert.equal((await me()).status, 403);
-  await rm(join(dir, "modules", "cita"), { recursive: true });
-  const removed = loadInstallation(rolesFile, () => {});
-  assert.deepEqual(removed.applications, []);
-  assert.deepEqual(removed.matrix, example);
-  const { stderr } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+  const restart = () => promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
     import { APPS, RESERVED_NAMES, ROUTES, IDENTITY_MODULES } from "./src/modules.mjs";
     import { loadIdentityConfig } from "./src/identity/config.mjs";
+    import { parseServices } from "./src/permisos.mjs";
     assert.equal(APPS.some(m => m.id === "cita"), false);
     assert.equal(RESERVED_NAMES.has("citas"), false);
     assert.equal(Object.hasOwn(IDENTITY_MODULES, "cita"), false);
     assert.deepEqual(ROUTES, []);
-    assert.equal(await loadIdentityConfig({ OIKSYS_IDENTITY_MODULES: '{"cita":["team"]}' }), undefined);
+    assert.equal(await loadIdentityConfig({ OIKSYS_IDENTITY_MODULES: '{"cita":["team"]}',
+      OIKSYS_IDENTITY_PEERS: '{"proxy":["proxy"],"cita":["cita"]}', OIKSYS_IDENTITY_KEY_FILE: "unused" }), undefined);
+    const services = parseServices(JSON.stringify({ reader: { token_sha256: "a".repeat(64), apps: ["crm", "cita"] } }));
+    assert.deepEqual(services.get("reader").apps, ["crm"]);
   `]);
+  for (const disabled of [example, { ...example, applications: [] }]) {
+    await writeFile(rolesFile, JSON.stringify(disabled));
+    const { stderr } = await restart();
+    assert.match(stderr, /OIKSYS_IDENTITY_MODULES.*cita/);
+    assert.match(stderr, /OIKSYS_PERMISOS_SERVICES_FILE.*cita/);
+  }
+  await writeFile(rolesFile, JSON.stringify(matrix));
+  await rm(join(dir, "modules", "cita"), { recursive: true });
+  const removed = loadInstallation(rolesFile, () => {});
+  assert.deepEqual(removed.applications, []);
+  assert.deepEqual(removed.matrix, example);
+  const { stderr } = await restart();
   assert.ok(stderr.includes(join(dir, "modules/cita/oiksys-modulo.json") + " field ENOENT"));
 });

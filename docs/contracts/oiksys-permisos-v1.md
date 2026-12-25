@@ -139,6 +139,12 @@ BFF); on the public one it is 404, like all of `/internal/*`. With no browser se
   `client_registry: "read"` (`oiksys.client-registry.v1`), `scopes: ["identidad:resolve"]` (the resolver Plane→person) and
   `directorio: "read"` ([`oiksys.directorio.v1`](oiksys-directorio-v1.md)). None is deduced from `apps`.
 
+On restart, the portal reports and ignores references to disabled installation applications in `apps`.
+A service whose explicit list is now empty, or whose own listed application is disabled, loses its
+credential for both the permission and registry APIs. Retire the corresponding configuration when removing
+an application. Other services retain their active scopes. With a wildcard, the connector ignores applications
+it does not support in both person and agent snapshots. Malformed grants for supported applications still deny.
+
 `GET /internal/permisos/v1/personas/<user_id>`: the effective permissions of X, only what is granted and only for the apps
 of the service. `<user_id>` is the `sub` of `oiksys.identity.v1`.
 
