@@ -12,9 +12,10 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
-import { opening } from "../public/_frame/v1/pieces-model.js";
-import { planState } from "../public/_frame/v1/plan-model.js";
-import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
+import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
+import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
+import { FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { currentMonth, monthName } from "../public/planner-model.js";
 import { clientsPage } from "../src/render-frame.mjs";
 
@@ -77,17 +78,36 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const contract = await readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
-    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
+    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
     [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
+    [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "#mi-vista"],
   ]);
+  // What each row says after its address, as the page reads it.
+  const row = (page, rest) => contract.split("\n").find((line) => line.startsWith(`| \`${page}${rest}`));
+  const says = (line, words) => { for (const word of words) assert.ok(line.includes(`\`${word}`), `${word} · ${line}`); };
   assert.equal(clientPageOf("cl_sur", PAGES.clients), linked[0].join("").replace("<cl_…>", "cl_sur"));
-  assert.equal(opening(linked[1][1].replace("<uuid>", P1)).who, P1);
-  assert.equal(opening("?mias=1").who, "1");
-  assert.equal(planState(`${PAGES.plan}${linked[2][1]}`).view, "areas");
-  const source = (file) => readFile(new URL(`../public/_frame/v1/${file}`, import.meta.url), "utf8");
-  assert.ok((await source("webs.js")).includes('new URLSearchParams(location.search).get("web")'));
-  const fragment = (await source("issues.js")).match(/const link = \/(.+)\/\.exec\(location\.hash\)/)?.[1];
+  says(row(PAGES.clients, "?cliente"), ["periodo", ...CLIENT_PERIODS]);
+  assert.equal(listFilterOf("?buscar=sur"), "sur");
+  assert.ok(row(PAGES.clients, "?buscar").includes(`${FILTER_MAX} characters`));
+  assert.deepEqual(filtersOf(`?persona=${P1}&proyecto=${P2}&tipo=video&desde=2026-01-02&hasta=2026-01-03`),
+    { who: P1, project_id: P2, kind: "video", from: "2026-01-02", to: "2026-01-03" });
+  assert.deepEqual([opening("?mias=1").who, opening("?vista=rendimiento").view], ["1", "performance"]);
+  says(row(PAGES.studio, "?persona"), ["mias=1", "proyecto=", "tipo=design", "video", "desde", "hasta", "vista=rendimiento"]);
+  const plan = planState(`${PAGES.plan}?vista=areas&month=2026-01&brand=x&model=y&dealer=z&type=vo&show=undecided`);
+  assert.deepEqual(plan, { month: "2026-01", view: "areas", brand: "x", model: "y", filters: { type: "vo", dealer: "z", show: "undecided" } });
+  assert.equal(planAddress(PAGES.plan, planState(PAGES.plan, "2026-01"), { campaign: P1 }), `${PAGES.plan}?month=2026-01#campaign-${P1}`);
+  says(row(PAGES.plan, "?vista"), ["month=", "brand", "model", "dealer", "type=vn", "vo", "show=alerts", "live", "pending", "undecided", "#campaign-"]);
+  assert.equal(trayView(TRAY_ALL_QUERY), "all");
+  says(row(PAGES.tray, TRAY_ALL_QUERY), SECTIONS.map(({ anchor }) => `#${anchor}\``));
+  const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
+  assert.ok((await source("public/_frame/v1/webs.js")).includes('new URLSearchParams(location.search).get("web")'));
+  assert.ok((await source("public/webs.js")).includes('new URLSearchParams(location.search).get("webs") === "admin"'));
+  const issues = await source("public/_frame/v1/issues.js"), fragment = issues.match(/const link = \/(.+)\/\.exec\(location\.hash\)/)?.[1];
   assert.match("#ver=empresa/portal/7", new RegExp(fragment));
+  for (const part of ["#admin", "#crear"]) { says(row(PAGES.incidencias, "#ver"), [part]); assert.ok(issues.includes(`location.hash === "${part}"`)); }
+  assert.ok((await source("public/_frame/v1/page.js")).includes('const KIND = "tipo"'));
+  assert.ok((await source("src/render-frame.mjs")).includes('id="mi-vista"'));
+  assert.ok((await source("src/render-frame-connect.mjs")).includes('id="app-${esc(app.id)}"'));
 });
 
 test("the figure columns and the dates of a period: only from what the answers bring", () => {

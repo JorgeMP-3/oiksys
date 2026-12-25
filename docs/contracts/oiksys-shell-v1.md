@@ -109,7 +109,9 @@ Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`
  "href":"/anuncios/","health":"/api/anuncios/salud"}
 ```
 
-- **Who sees it:** the roles with that section.
+- **Who sees it:** the roles with that section. Somebody of the team without a role sees Anuncios, CRM and Tableros if a
+  permission of their own lets them `leer` some client there. Administración is only for who administers, whatever the
+  role says. A guest has no menu of the team.
 - **Which one is open:** the one whose `href` starts the address of the page, or `data-oiksys-module="<id>"` on `<body>`.
 - **If it is down:** the bar asks for `health`. With a 5xx, no answer in 5 seconds or no network, its link says «No
   disponible». Any other answer is not being down: neither a 401 or a 403, nor the 404 of a module that opens and has

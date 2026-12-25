@@ -8,6 +8,8 @@ This is the promise to modules, tools and whoever installs OikSys. How each page
 
 ## What a page links
 
+This is for a page that the proxy serves directly: a module. **A [tool](oiksys-caja-v1.md) runs in a box that blocks these files,** all but the fonts: it links `shell.css` and `pre.js` of [`oiksys-shell.v1`](oiksys-shell-v1.md), and the menu stays outside, in the page around it.
+
 | File | What it is |
 |---|---|
 | `/_frame/v1/pre.js` | A classic script, before the stylesheets. It sets theme and mode before the first paint, and leaves `oiksysTheme` |
@@ -20,7 +22,7 @@ This is the promise to modules, tools and whoever installs OikSys. How each page
 The other files of the folder belong to the pages of the portal: do not link them.
 
 - **It does not touch what is outside.** `frame.css` only styles the element with the class `ok` and what is inside it. `tokens.css` only sets `--ok-*` on the root element.
-- **It is always today's.** Scripts and stylesheets are served with `Cache-Control: public, no-cache` and an `ETag`: the browser asks on each load whether they changed.
+- **It is always today's.** At these addresses, scripts and stylesheets are served with `Cache-Control: public, no-cache` and an `ETag`: the browser asks on each load whether they changed. Do not add `?v=`: the portal's own pages use it, with the hash of the file, to keep it for a year.
 - **It fits a strict content policy.** Nothing inline, no `@import` and no address of another site.
 
 ## A page of a module
@@ -45,8 +47,17 @@ A module serves its own page and asks for the frame:
 ```
 
 - **Order.** As above: the sheets of the module after those of the frame, and its scripts after `mount.js`. `marca.js` gives the visible name of the product ([`oiksys-shell.v1`](oiksys-shell-v1.md)).
-- **The host** is the one element with `data-ok-frame`. It becomes the sheet of the page. Use `<main>`, or a `<div>` if the content already has its own `<main>`. `data-ok-current` is the entry of the menu to mark.
-- **If the frame fails, the content stays.** When `frame.json` or the session cannot be read, the host gets `data-ok-frame-error` and a link to Inicio. A notice about the session goes above the content, never in its place.
+- **The host** is the one element with `data-ok-frame`. It becomes the sheet of the page and gets the class `ok-sheet`, so `:not(.ok-sheet)` styles it until then, or if the frame never comes. Use `<main>`, or a `<div>` if the content already has its own `<main>`. `data-ok-current` is the entry of the menu to mark.
+- **If the frame fails, the content stays:**
+
+  | What fails | What the page gets |
+  |---|---|
+  | `frame.json` cannot be read | No menu. The host gets `data-ok-frame-error` and a link to `/` |
+  | The session has ended (401) | The frame, with a notice above the content and a link to sign in again |
+  | The session cannot be read (503, no answer) | The frame, with a notice above the content and a link to try again on the same page |
+
+  Only the first one sets `data-ok-frame-error`.
+- **A guest** has no menu: the page takes them to `/`, which is theirs.
 - **If `mount.js` does not even arrive,** `frame-link.js` shows the hidden link. Each module serves its own copy of that file, the same in all: [`modulos/equipo/web/frame-link.js`](../../modulos/equipo/web/frame-link.js).
 - **The styles of a module** read the tokens and use the components. They do not define `--ok-*` nor write a colour by hand.
 
@@ -55,8 +66,9 @@ A module serves its own page and asks for the frame:
 A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the tools of the kit do, does nothing to have the look and the menu of the frame: the shell puts them.
 
 - **What changes.** The menu and the top bar go beside the content. The variables `--ox-*` of the shell take the values of the frame, in the theme and mode of the person, from the first paint: grounds, lines, text, the main action, states, focus, shadows, corners and type.
-- **What does not.** The content of the page, its styles and its scripts. Nor sizes, spacing, the colours of the series of a chart (`--ox-chart-1` to `-5`) and any colour written by hand.
-- **All or nothing.** If the menu cannot be put, nothing of it stays: the page goes on alone, with `data-shell-error` on its host and a link to Inicio. A notice about the session goes above the content, never in its place.
+- The older names of `/styles.css` and `/nexo-ui.css` take them too, and so do the grid, the axes and the single line of a chart. `.btn` and `.btn-outline` inside `.ox-main` become the button of the frame, with its height and padding. `data-theme` on `<html>` follows the mode, also when it changes.
+- **What does not.** The content of the page and its scripts, the rest of the sizes and spacing, the colours of the series of a chart (`--ox-chart-1` to `-5`) and any colour written by hand.
+- **All or nothing.** If the menu cannot be put, nothing of it stays: the page goes on alone, with `data-shell-error` on its host and a link to `/`. A session that ended or cannot be read, and a guest, are as in [a page of a module](#a-page-of-a-module).
 - **With the search on,** the top bar also shows on wide screens, and the content starts 3.5 rem lower.
 - **Inside the box of a tool** there is no storage and no menu, so the portal gives the look in the name of the browser frame, exactly `ok:frame=next;theme=<theme>;mode=light|dark` ([`oiksys-caja.v1`](oiksys-caja-v1.md)). With any other name the tool keeps the values of the shell. The name is read once: a theme or a mode changed with the tool open reaches it on the next load.
 
@@ -74,11 +86,15 @@ A theme only changes the values of the tokens. The markup and the components are
 | `data-ok-mode` | `light`, `dark` | That of the system |
 
 - The choice of a person is kept in the browser, in `ok:theme` and `ok:mode`. An unknown value is ignored.
-- `oiksysTheme.get()` gives `{ theme, mode, chosen }`. `oiksysTheme.set({ theme, mode })` applies a choice and keeps it, and `null` goes back to the default. Without storage it lasts until the page is loaded again.
+- `oiksysTheme.get()` gives `{ theme, mode, chosen }`. `oiksysTheme.set({ theme, mode })` applies a choice and keeps it. `oiksysTheme.set({ mode: null })` goes back to the default of that part, and the same with `theme`. Without storage it lasts until the page is loaded again.
 - `document` receives `oiksys:theme` each time theme or mode is applied, also when the system changes.
 - An installation names its theme, its logo and the rest in [`site.json`](../../deploy/example/README.md#sitejson). Its fonts go in its
   public files, under `/brand/`.
-- A new theme needs its two blocks of values, each pair of text and ground with the contrast of WCAG 2.2 AA (`tests/frame-tokens.test.mjs`), and its name in `pre.js`. It never changes the colours of the mark of OikSys.
+- A theme, that of a company included, has two blocks of values, which `tests/frame-tokens.test.mjs` checks:
+  - the one for light defines every token; the one for dark, only colours and shadows;
+  - each pair of text and ground has the contrast of WCAG 2.2 AA;
+  - **`--ok-shadow-1` and `--ok-shadow-2` are always a shadow.** For a flat look, `0 0 0 0 transparent`. With `none`, the outline of what is chosen disappears, because it is written in the same list;
+  - the colours of the mark of OikSys do not change.
 
 ## Tokens
 
@@ -123,7 +139,7 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 | States | `.ok-skel` (`.is-figure`), `.ok-loading`, `.ok-state` (`.is-center`) | Loading, empty, failed and denied are four states, each with its text |
 | Helpers | `.ok-sr` (only for a screen reader), `.ok-ic` (an icon), `.ok-label` | |
 
-**Of the portal.** These classes are published because the menu and the pages of the portal need them. Do not use them: they change with those pages.
+**Made for the portal.** The menu and the portal's own pages use these. They are promised like the others, but a module does not need them, except `.ok-sheet`, which `mount.js` puts on its host.
 
 | Where | Classes |
 |---|---|
@@ -150,21 +166,35 @@ The pages of the portal live under `/next/`.
 | Address | Without a session | With a session |
 |---|---|---|
 | `/next/` | The entry page | Inicio |
-| `/next/<page>/` | 302 to the entry page, which comes back here after signing in | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section |
+| `/next/<page>/` | 302 to the entry page, which comes back here after signing in, without what followed the address. Only `?ver=todo` of Bandeja is kept | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section |
 | Any other under `/next/` | 404 | 404 |
 
-The usual addresses, those people know and keep (`/`, `/noticias/`, `/apps/crm/`…), answer 302 to their page with the same query, and are the ones to link: **`/` for Inicio, not `/next/`.** `src/frame-pages.mjs` has the list. A guest gets their own page at any of them. `/api/`, `/auth/`, `/m/` and the addresses of the modules are never redirected.
+A session that turns out to have ended while the page is asked for counts as none.
 
-A module may also link to these. Nothing in an address gives access: the page asks again.
+The usual addresses, those people know and keep (`/`, `/noticias/`, `/apps/crm/`…), answer 302 to their page with the same query, and are the ones to link: **`/` for Inicio, not `/next/`.** `src/frame-pages.mjs` has the list. A guest gets their own page at any of them.
+
+- `/api/`, `/auth/`, `/m/<tool>/` and the addresses of the modules are not in that list. The page of a tool or of a module, without a session, does go to the sign-in, by `/?next=<path>`, and comes back.
+- The fragments of the home that came before still lead to their page: `/#plan`, `/#results`, `/#studio`, `/#paid`, `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. They also survive the sign-in, unless the address says another `next`.
+- `/#emergencia=<code>` is the [emergency sign-in](../without-plane.md#emergency-sign-in). The page takes the code out of the address and the history, and sends it once, in the body of `POST /auth/callback`.
+- Every page of the portal links `/manifest.webmanifest`, so it can be installed. A phone that has it opens `/movil/`, or `/next/` in an installation without Plane. Once installed, `/sw.js` keeps only files with `?v=` that the portal marks as public and unchanging, and is emptied on signing out.
+
+These can be linked and shared. Nothing in an address gives access: the page asks again.
 
 | Address | What it opens |
 |---|---|
-| `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it |
-| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `?mias=1`: those of who opens it |
-| `/next/planificador/?vista=areas` | The plan by areas instead of by month |
-| `/next/bandeja/?ver=todo` | Everything that waits, by section |
-| `/next/webs/?web=<slug>` | The versions of a web |
-| `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue |
+| `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
+| `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
+| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), and `vista=rendimiento` |
+| `/next/planificador/?vista=areas` | The plan by areas instead of by month. Also `month=YYYY-MM`, `brand`, `model`, `dealer`, `type=vn` or `vo`, `show=alerts`, `live`, `pending` or `undecided`, and `#campaign-<uuid>` |
+| `/next/bandeja/?ver=todo` | Everything that waits, by section: `#ha-entrado`, `#en-mis-piezas`, `#avisos` |
+| `/next/webs/?web=<slug>` | The versions of a web. `?webs=admin`: its administration |
+| `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
+| `/next/noticias/?tipo=<application>` | The news of that application |
+| `/next/guias/?tipo=<application>` | The guides of that application |
+| `/next/conexiones/#app-<application>` | Its place in the map |
+| `/next/perfil/#mi-vista` | «Mi vista» |
+
+A filter that is not one of these is ignored.
 
 ## What the server says
 
@@ -174,9 +204,12 @@ A module may also link to these. Nothing in an address gives access: the page as
 |---|---|
 | `search: true` | The [search](oiksys-busqueda-v1.md) is on and the person is of the team |
 | `views: true` | The [views](oiksys-views-v1.md) are on, there is Plane and the person is of the team |
-| `plane_connected` | Always. `true` if this session can read Plane |
+| `client_access` | Always. `false`: guests may not enter, and their page shows no project |
+| `plane_connected` | Always. `true` if the account of this session is connected to Plane. **It does not say that Plane answers** |
 | `plane_connectable` | Always. `true` if this person can connect their account now, at `/auth/plane/connect` |
 | `installed` | Only if a service is missing: see below |
+
+**How many projects.** With Plane down, `plane_connected` is still `true`, `user.plane_role` is `null` and `user.projects` is empty. That is «not known», not zero. The list is Plane's only if `user.plane_role` is 5, 10, 15 or 20.
 
 **A read that needs Plane.** For who has no account of Plane connected, the reads under `/api/sections/` answer 409 with `Cache-Control: private, no-store`:
 
@@ -197,9 +230,11 @@ Asking again gives the same. `connect` is only there when the person can do it a
 | Not connected | `plane_connected` is `false`, or the 409 above | It offers to connect if the person can |
 | Down | 503, or no answer | The data is unknown, and it can be asked again |
 
+**If any of the three is missing,** the build leaves out what explains them together: Guías, Aplicaciones with the page of each one, Conexiones and the first page of Conectar. The menu does not have them and their addresses answer 404.
+
 Without Plane, `GET /auth/metodos` answers `{"plane":false,"propio":true,"unico":true}`, the portal serves Administración at `/equipo/` if the installation has that section, and `capabilities.invitations` says whether invitations can be sent.
 
 ## Versions
 
 - `v1` may gain files, tokens, components and themes, and change their values. A page sees it on the next load.
-- Removing or renaming a token or a component, or changing what it means, is `/_frame/v2/`. `v1` stays while a page uses it. The classes «of the portal» are outside this promise.
+- Removing or renaming a token or a component, or changing what it means, is `/_frame/v2/`. `v1` stays while a page uses it.

@@ -22,7 +22,7 @@ An **installation** is one folder like this one.
 
 ### `site.json`
 
-An address is `https://` and a host, without a path or a final slash. The portal does not start with one that is not. An optional service that is missing is left out of the menus and the texts.
+`origin`, `login`, `plane`, `vista`, `correoUrl` and `vaultUrl` are `https://` and a host, without a path or a final slash. `mcpUrl` is `https://` with its path. The portal does not start if one of them is not. An optional service that is missing is left out of the menus and the texts.
 
 | Field | What it says | Without it |
 |---|---|---|
@@ -30,8 +30,8 @@ An address is `https://` and a host, without a path or a final slash. The portal
 | `installation.origin`, `installation.login` | The address of the portal, and that of the accounts service | It does not start |
 | `installation.plane`, with `workspaceSlug` and `planeUrl` | The address of Plane, its workspace, and the same address for the links | [An installation without Plane](../../docs/without-plane.md) |
 | `installation.vista` | The address that shows the previews of Webs. Required with Plane | There is no Webs |
-| `installation.theme` | What everybody meets first: `oiksys` or `company`, the one of `theme.css` | `oiksys` |
-| `installation.logo` | The logo of the company in the entry page: an SVG under `/brand/`, which is the folder `public/brand/` | None |
+| `installation.theme` | What everybody meets first: `oiksys` or `company`, the one of `theme.css`. With `company` and a logo, the icons of the tab are the company's: `favicon.svg`, `favicon-32.png` and `apple-touch-icon.png` in `public/brand/` | `oiksys` |
+| `installation.logo` | The logo of the company in the entry page: an SVG under `/brand/`, which is the folder `public/brand/`. The file starts with `<svg`, without an XML declaration, or it is not shown. Its dark shapes use `currentColor`, to be seen in the dark too | None |
 | `installation.newInterfaceUntil` | Until which day Inicio says that the interface is new, `YYYY-MM-DD` | It does not say it |
 | `mcpUrl` | The address of the connector, with its path. Required with Plane | No connector |
 | `correoUrl`, `vaultUrl` | The address where each person prepares their mail for agents, and that of the password manager | Not installed |
