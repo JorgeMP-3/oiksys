@@ -6,13 +6,16 @@ import ICONS from "./icons.js";
 import PAGES from "./pages.js";
 import { menuFor, readableApps } from "./menu-model.js";
 import { menuWithView, toolPathsOf, toolsNeeded } from "./views-model.js";
-import { openSession } from "./session.js";
+import { keepPlace, openSession } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
 import { el, icon, read } from "./dom.js";
 
 const t = T.frame, root = document.documentElement, $ = (selector) => document.querySelector(selector);
 const HOME = PAGES.home;
 let rail, scrim, opener, main, current, pageTitle, working = false;
+// The server has already written the menu, the name and the search box of this page (src/frame-person.mjs): what is
+// left to do here is what they do, and that is in work-frame.js.
+const written = document.body?.classList?.contains?.("ok-work") === true;
 
 // The drawer (narrow screens): focus goes into it, the page behind is inert, Escape closes and focus returns.
 function drawer(open, { focus = true } = {}) {
@@ -138,8 +141,8 @@ function sessionEnded() {
   for (const node of document.querySelectorAll("[data-ok-menu], [data-ok-menu-foot], [data-ok-name], [data-ok-role], [data-ok-initials], [data-ok-top-initials]")) node.replaceChildren();
   for (const node of document.querySelectorAll("[data-ok-me], [data-ok-top-me], [data-ok-rail-open]")) node.hidden = true;
   if (pageTitle) document.title = pageTitle;
-  const { pathname, search: query = "", hash = "" } = location;
-  try { if (pathname !== HOME && query + hash) sessionStorage.setItem("ok:place", JSON.stringify({ path: pathname, rest: query + hash })); } catch { /* private mode: it comes back to the page alone */ }
+  const { pathname, search: query = "" } = location;
+  if (pathname !== HOME) keepPlace();
   const again = el("a", { class: "ok-btn is-primary", href: pathname + query, text: t.again });
   if (working) clearModule();
   stop(t.noSession, null, again);
@@ -175,7 +178,22 @@ export const activeView = () => (viewRead ??= !viewsOn ? Promise.resolve({ on: f
 let pathsRead;
 export const toolPathsFor = async (active) => (toolsNeeded(active) ? (pathsRead ??= read("/api/views/v1/catalogue").then(toolPathsOf, () => { pathsRead = null; return {}; })) : {});
 const withView = async (menu, active) => menuWithView(menu, active, await toolPathsFor(active));
+// The menu of a written page after a change in Mi vista: the server writes it again, and only the menu is taken.
+async function writtenAgain() {
+  const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: "same-origin", cache: "no-store" })).text(), "text/html");
+  for (const part of [".ok-menu:not(.is-foot)", ".ok-menu.is-foot", ".ok-bar"]) { const now = $(part), next = page.querySelector(part); if (now && next) now.replaceChildren(...next.childNodes); }
+}
+// «Ver como»: the entries another role would have, in the order of that role, in the menu and in the bar of the phone.
+function writtenAs(menu, role) {
+  const all = [...menu.top, ...menu.areas.flatMap((area) => area.items)], order = menuSource.matrix.roles.find((one) => one.id === role)?.menu, mine = order ? order.map((id) => all.find((item) => item.id === id)).filter(Boolean) : all;
+  $(".ok-menu:not(.is-foot)").replaceChildren(el("ul", {}, ...mine.slice(0, 6).map((item) => link(item))));
+  // «Todo» is everybody's, and always the last of the bar.
+  const bar = $(".ok-bar ul"), manages = $(`.ok-menu.is-foot a[href="${ownMenu.foot.find(({ id }) => id === "administration")?.href}"]`);
+  bar?.replaceChildren(...mine.slice(0, 4).map((item) => link(item)), bar.lastElementChild);
+  if (manages) manages.parentElement.hidden = !menu.foot.some(({ id }) => id === "administration");
+}
 function drawMenu(menu) {
+  if (written) return;
   const host = $("[data-ok-menu]");
   // Help is folded: its links are looked up now and then, not every day.
   const help = el("details", { class: "ok-nav-more", open: menu.help.some((item) => item.id === current) }, el("summary", {}, icon(ICONS.guides), el("span", { id: "ok-g-help", text: t.groups.help })), list(menu.help, "ok-g-help"));
@@ -189,6 +207,7 @@ function drawMenu(menu) {
 // After Mi perfil → Mi vista changed which view applies: the menu follows it without a reload.
 export async function applyView(active) {
   viewRead = Promise.resolve({ on: true, active });
+  if (written) return writtenAgain();
   if (ownMenu && !previewed) drawMenu(await withView(ownMenu, active));
 }
 
@@ -200,11 +219,12 @@ export async function applyView(active) {
 export async function previewMenu(role) {
   if (!ownMenu) return null;
   previewed = role;
+  if (!role && written) { await writtenAgain(); return ownMenu; }
   if (!role) { const { active } = await activeView(); if (!previewed) drawMenu(await withView(ownMenu, active)); return ownMenu; }
   // Who administers is a setting that this page cannot read for another role: the installation's own list stands for it.
   const manages = menuSource.matrix.administrators?.includes(role) === true;
   const menu = menuFor({ ...menuSource, user: { is_guest: false, role, can_manage_roles: manages }, tools: [], readable: undefined });
-  drawMenu(menu);
+  written ? writtenAs(menu, role) : drawMenu(menu);
   return menu;
 }
 
@@ -218,6 +238,7 @@ async function loadMenu(session) {
   const host = $("[data-ok-menu]"), user = session.user, grants = readable(user);
   let matrix;
   try { matrix = await roles(); } catch {
+    if (written) return;
     const retry = el("button", { class: "ok-btn is-sm", type: "button", text: t.retry });
     retry.addEventListener("click", () => loadMenu(session));
     host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: t.menuDown }), retry));
@@ -225,7 +246,7 @@ async function loadMenu(session) {
   }
   let tools = [];
   if (session.capabilities?.herramientas) tools = await read("/api/herramientas/v1", { timeout: 10_000 }).then((r) => r?.herramientas ?? [], () => []);
-  const plane = host.dataset.okPlane, workspace = session.workspace?.slug;
+  const plane = written ? JSON.parse($("#ok-data")?.textContent ?? "{}").plane : host.dataset.okPlane, workspace = session.workspace?.slug;
   menuSource = { matrix, user, tools, installed: session.installed, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
     plane: plane && workspace ? `${plane}/${encodeURIComponent(workspace)}/` : "", readable: await grants,
     gallery: session.capabilities?.herramientas === true };
@@ -233,7 +254,7 @@ async function loadMenu(session) {
   ownMenu = menu;
   drawMenu(await withView(menu, (await activeView()).active));
   menuKnown(menu);
-  $("[data-ok-role]").textContent = matrix.roles.find((role) => role.id === user.role)?.label ?? "";
+  if (!written) $("[data-ok-role]").textContent = matrix.roles.find((role) => role.id === user.role)?.label ?? "";
 }
 
 /**
@@ -243,29 +264,33 @@ async function loadMenu(session) {
  * @returns the session of the person, or null when there is none to work with (the page then shows why).
  */
 export async function startFrame({ session: known, signal } = {}) {
-  wire(signal);
+  if (written) {
+    const frame = await import("./work-frame.js");
+    // It knows who the person is and how this page is emptied when their session ends: session.js tells it.
+    frame.startFrame();
+  } else wire(signal);
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
-  openSession(sessionEnded);
+  if (!written) openSession(sessionEnded);
   working = true;
-  try { sessionStorage.removeItem("ok:place"); } catch { /* private mode */ }
   // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
   if (user.is_guest) { location.replace("/"); return null; }
   // What a page says only where something is on for this session (the written guide: the search box, Mi vista).
   for (const [name, on] of [["search", session.search === true], ["views", session.views === true]]) if (on) for (const node of document.querySelectorAll(`[data-ok-if="${name}"]`)) node.hidden = false;
   // Search is on only when the session says so (oiksys-busqueda.v1 is behind a flag of the BFF).
-  if (session.search === true) showSearch(session);
+  if (!written && session.search === true) showSearch(session);
 
   const name = user.display_name || user.name || "";
-  $("[data-ok-name]").textContent = name;
+  if (!written) $("[data-ok-name]").textContent = name;
   // The person is in two places: the foot of the rail and, where the rail is a drawer, the bar that stays at the top
   // (a page built before the bar had it simply has no such link).
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("");
   for (const node of [$("[data-ok-initials]"), $("[data-ok-top-initials]")]) if (node) node.textContent = initials;
   if (current === "perfil") for (const node of [$("[data-ok-me]"), $("[data-ok-top-me]")]) node?.setAttribute("aria-current", "page");
-  // Signing out lives in Mi perfil: a page without that button has nothing to wire.
-  const logout = $("[data-ok-logout]");
+  // Signing out lives in Mi perfil: a page without that button has nothing to wire. On a written page the frame does it
+  // (`leave` in work-frame.js), for every button of the page.
+  const logout = written ? null : $("[data-ok-logout]");
   logout?.addEventListener("click", async () => {
     const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": session.csrf_token } }).catch(() => null);
     // The session may still be open: say so and leave the button to try again.

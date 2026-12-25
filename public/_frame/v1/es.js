@@ -36,7 +36,8 @@ export default {
     closed: { title: "Acceso no activo",
       text: "Tu acceso a {marca} no está activo ahora. Si lo necesitas, pídeselo a tu contacto en {company}. Tu cuenta de Plane sigue igual." },
     // In a company without Plane there are no projects to show: the account, and whom to ask.
-    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta." },
+    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de cliente. Aquí todavía no hay nada tuyo que abrir: para lo que necesites, escribe a tu contacto en {company}." },
+    pending: { title: "Tu alta está pendiente", text: "Tu cuenta funciona, y falta que alguien de {company} confirme que eres del equipo. Cuando lo haga, entra otra vez con la misma cuenta: no tienes que pedirla de nuevo." },
     aloneClosed: { title: "Tu acceso no está activo", text: "Pide a quien administra que revise tu acceso." },
   },
   agentNotices: {
@@ -220,6 +221,7 @@ export default {
     notices: {
       "sin-vinculo": "Tu cuenta de {marca} existe, pero todavía no tiene acceso al equipo. Pide a un administrador que la enlace y vuelve a entrar.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
+      "sesion-terminada": "Tu sesión ha terminado. Al entrar vuelves a esta página.",
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
       // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.
       "emergencia-no-valida": "El enlace de emergencia no es válido o ha caducado.",
@@ -660,7 +662,7 @@ export default {
   // Names and descriptions of views are typed by people and go in as text.
   views: {
     title: "Mi vista",
-    lede: "Ordena tu menú y elige qué ves en Inicio. Una vista no da ni quita acceso: lo que puedes ver sigue en su área.",
+    lede: "Ordena tu menú. Una vista no da ni quita acceso: lo que no pongas en ella sigue en Todo.",
     applies: "Se aplica",
     builtinName: "Vista por defecto",
     sources: { chosen: "La has elegido tú.", role: "Es la vista de tu rol.", installation: "Es la vista de {marca} para todo el equipo.", builtin: "Es la vista de siempre de {marca}." },
@@ -707,7 +709,7 @@ export default {
       description: "Descripción (opcional)",
       shared: "Compartirla con el equipo: otras personas podrán usarla o copiarla",
       menu: "Arriba en el menú",
-      menuHint: "Lo que marques va arriba, en este orden. Lo demás sigue en su área. Las seis primeras después de Inicio son tus «Accesos rápidos» de Inicio.",
+      menuHint: "Lo que marques es tu menú, en este orden. Se ven las seis primeras, y las cuatro primeras en la barra del teléfono. Lo demás sigue en Todo.",
       quick: "Acceso rápido",
       inicio: "Bloques de Inicio",
       inicioHint: "Inicio mostrará solo los que marques, en este orden.",

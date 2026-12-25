@@ -5,6 +5,7 @@
 import T from "./es.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
+import FRAME from "../public/_frame/v1/es.js";
 import { sectionName, TOP, menuAreas } from "../public/_frame/v1/menu-model.js";
 
 export const VIEWS_SCHEMA = "oiksys-views.v1";
@@ -84,10 +85,14 @@ export class ViewsStore {
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];
     const entries = ordered.map(s => ({ id: s.id, title: sectionName(this.matrix, s), kind: s.status === "module" ? "module" : "section" }));
+    entries.push({ id: "clients", title: FRAME.frame.entries.clients, kind: "section" });
     for (const tool of tools) entries.push({ id: `tool:${tool.id}`, title: tool.title, kind: "tool", path: tool.path });
     const seen = new Set(entries.map(e => e.id));
     const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
-    return { entries, blocks, entryIds: seen, blockIds: new Set(blocks.map(b => b.id)) };
+    const roleMenu = this.matrix.roles.find(role => role.id === person.role)?.menu;
+    const builtin = roleMenu?.map(id => id.startsWith("tool:") ? entries.find(e => e.path === "/m/" + id.slice(5) + "/")?.id : id)
+      .filter(id => seen.has(id)) ?? [...seen];
+    return { entries, blocks, builtin, entryIds: seen, blockIds: new Set(blocks.map(b => b.id)) };
   }
 
   // A stored view as this reader may see it: only the IDs of their own catalogue.
@@ -97,9 +102,9 @@ export class ViewsStore {
       menu: parse(row.menu).filter(id => catalogue.entryIds.has(id)), inicio: parse(row.inicio).filter(id => catalogue.blockIds.has(id)),
       revision: Number(row.revision), updated_at: new Date(Number(row.updated_at)).toISOString() };
   }
-  // What a person sees with no view at all: every entry they may see, in the order of the frame, and every block.
+  // Without a saved view, use the installed role order, limited to entries in this catalogue.
   #builtin(catalogue) {
-    return { id: null, name: "", description: "", author: null, shared: false, menu: catalogue.entries.map(e => e.id),
+    return { id: null, name: "", description: "", author: null, shared: false, menu: catalogue.builtin,
       inicio: catalogue.blocks.map(b => b.id), revision: 0, updated_at: null };
   }
   static #SELECT = `SELECT v.*, i.name AS author_name,
@@ -135,6 +140,14 @@ export class ViewsStore {
   }
   #read(callback) {
     return this.db.tx(async tx => { await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"); return callback(tx); });
+  }
+
+  // Internal only. The page filters this order against its own current catalogue (including tool IDs).
+  menuOrder(person) {
+    return this.#read(async tx => {
+      const { row } = await this.#resolve(tx, person);
+      return row ? parse(row.menu) : undefined;
+    });
   }
 
   /** GET /active */

@@ -35,7 +35,7 @@ test("the guide needs a session and is the first of the written ones in Guías",
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Fprimer-dia%2F"]);
   const served = await on.pedir(FIRST_DAY_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
-  assert.match(html, /<body class="ok" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
   assert.match(html, /<title>Tu primer día · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=/, "no bridge and no inline styles");

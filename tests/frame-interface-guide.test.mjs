@@ -39,7 +39,7 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   const served = await on.pedir(INTERFACE_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   // A native page of the frame: its rail in the markup, Guías as the menu entry, page.js, no v1 stylesheet.
-  assert.match(html, /<body class="ok" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
   assert.match(html, /<title>La interfaz nueva · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
@@ -130,7 +130,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   // the guide's row follows the same signal of the session; what it says is what the section says.
   assert.match(profile, /id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
   assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Mi vista<\/b><p>Ordenas tu menú y eliges qué ves en Inicio\. No da ni quita acceso: lo que puedes ver sigue en su área\.<\/p>/);
-  assert.ok(T.views.lede.startsWith("Ordena tu menú y elige qué ves en Inicio.") && T.views.lede.includes("no da ni quita acceso"));
+  assert.ok(T.views.lede.startsWith("Ordena tu menú.") && T.views.lede.includes("no da ni quita acceso"));
   // Mi agente also has the WhatsApp agent, for whoever has it (the page keeps that block hidden until it knows).
   assert.match(profile, /data-ok-whatsapp hidden>/);
   // So does the card of the plugins of each role, hidden until the page knows the role.

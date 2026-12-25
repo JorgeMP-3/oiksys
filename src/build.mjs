@@ -12,7 +12,7 @@ import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import { issuesPage } from "./render-frame-issues.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, guidesPage, installation, newsPage, notFoundPage, plannerPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles, videosManifest } from "./guides.mjs";
@@ -26,7 +26,9 @@ import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
-import { localHomePage, localAdminPage } from "./render-local.mjs";
+import { frameLibraries } from "./frame-libraries.mjs";
+import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
+import { localAdminPage } from "./render-local.mjs";
 import { COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -49,7 +51,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.
@@ -135,7 +137,9 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "403.html": accessDeniedPage(common),
     "404.html": notFoundPage(common),
     "next/entrada/index.html": entryPage({ ...common, mark: frameMark, company: frameCompany, ownOnly: !SERVICES.plane }),
-    "next/index.html": SERVICES.plane ? framePage(common) : localHomePage(common),
+    "next/index.html": homePage(common),
+    "next/todo/index.html": allPage(common),
+    "_frame/v1/tool.html": toolPage(common), // half a page: the BFF puts the tool in it
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),
@@ -197,12 +201,16 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\nexport const APP_ICONS = ${JSON.stringify(APP_ICONS)};\n`);
   // What a module's page needs to put the frame around itself (mount.js), with the visible name in place.
   await writeFile(join(frameDir, "frame.json"), withNames(JSON.stringify(frameManifest(common))));
+  for (const [name, bytes] of await frameLibraries()) {
+    await mkdir(dirname(join(frameDir, name)), { recursive: true });
+    await writeFile(join(frameDir, name), bytes);
+  }
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's
   // default theme travels with it, so a module's page does not flash the other theme.
   // Without a theme of the company there is only one to choose, also for a browser that kept the other.
   const pre = await readFile(join(frameDir, "pre.js"), "utf8");
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${COMPANY_THEME ? pre : pre.replace('["oiksys", "company"]', '["oiksys"]')}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.

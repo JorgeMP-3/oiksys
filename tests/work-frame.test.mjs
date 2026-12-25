@@ -1,0 +1,201 @@
+// The frame of the application, the same around every page: what the plan asks of each one (docs/interface-plan.md,
+// «Checks that are the same for every piece»), in the example agency and in both engines.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { startExample } from "../deploy/example/server.mjs";
+import { OWNER } from "../test-support/herramientas.mjs";
+
+const PAGES = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/", "/next/perfil/", "/next/guias/"], WIDTHS = [1440, 1024, 768, 390];
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
+after(() => demo?.close());
+
+for (const { name, launch, context } of browsers(["computer"])) {
+  describe(name.split(",")[0], { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-band" }, use));
+
+    open("the title and the search are in the same place in every page and width, and nothing overflows", "/next/", async ({ page, origin }) => {
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        const seen = [];
+        for (const path of PAGES) {
+          await page.goto(origin + path, { waitUntil: "load" });
+          seen.push(await page.evaluate(() => {
+            const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = [...document.querySelectorAll("[data-ok-search-input], [data-ok-search-open]")].find((one) => one.offsetParent);
+            return { title: box(document.querySelector(".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+          }));
+        }
+        for (const [i, one] of seen.entries()) assert.deepEqual(one, { ...seen[0], wide: 0 }, `${PAGES[i]} at ${width}`);
+      }
+    });
+
+    open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
+      for (const path of PAGES) {
+        await page.goto(origin + path);
+        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-side [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
+        assert.ok(marked.length <= 1, path);
+        // A page that is in no list of the menu is under «Menú completo».
+        if (marked.length && path !== "/next/guias/") assert.ok([title, "Menú completo"].includes(marked[0]), path);
+        assert.equal(h1, 1, `${path} has one title`);
+      }
+    });
+
+    open("the search finds a page of the whole list and a client", "/next/", async ({ page }) => {
+      await page.waitForSelector(".ok-row");
+      await page.keyboard.press("/");
+      await page.keyboard.type("bandeja");
+      await page.getByRole("option", { name: /Bandeja/ }).waitFor();
+      await page.locator("[data-ok-search-input]").fill("calamiga");
+      await page.getByRole("option", { name: /Panadería Calamiga/ }).click();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Panadería Calamiga");
+    });
+
+    open("Todo leaves what is written in its filter, and Enter opens the first", "/next/todo/", async ({ page }) => {
+      const input = page.getByRole("searchbox", { name: "Filtrar" });
+      await input.fill("zzz");
+      await page.getByText("Nada con ese nombre").waitFor();
+      await input.fill("guia");
+      assert.ok(await page.locator(".ok-all li:visible").count() < 5);
+      await input.fill("clientes trabajo");
+      await input.press("Enter");
+      await page.waitForURL(/\/next\/clientes\/$/);
+    });
+
+    open("light and dark are chosen in the menu of the person and stay", "/next/todo/", async ({ page }) => {
+      await page.locator(".ok-who.is-side summary").click();
+      await page.getByRole("button", { name: "Oscuro" }).click();
+      await page.reload();
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
+    });
+
+    open("the look of the company is chosen in Mi perfil, and it is marked", "/next/perfil/", async ({ page }) => {
+      const company = page.locator('main [data-ok-theme-set="company"]');
+      if (!await company.count()) return; // An installation without a look of its own.
+      await company.click();
+      assert.deepEqual([await page.evaluate(() => document.documentElement.dataset.okTheme), await company.getAttribute("aria-pressed")], ["company", "true"]);
+    });
+
+    open("signing out in Mi perfil is asked once, and when it fails it says so and can be tried again", "/next/perfil/", async ({ page, writes }) => {
+      await page.route("**/auth/logout", (route) => route.fulfill({ status: 503, json: { error: "iam_unavailable" } }));
+      const out = page.locator("main [data-ok-logout]");
+      await out.click();
+      await page.getByText("No se pudo salir. Reintenta").waitFor();
+      assert.deepEqual([writes.filter((path) => path === "/auth/logout").length, await out.isEnabled()], [1, true]);
+    });
+
+    open("an older page of the frame keeps nothing when the session has ended", "/next/planificador/", async ({ page }) => {
+      await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      // The page as it was once more, and then what the server answers to who has no session.
+      let asked = 0;
+      await page.route(/\/next\/planificador\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
+      await page.reload();
+      await page.getByRole("heading", { name: "Entrar" }).waitFor();
+      assert.equal(await page.locator(".ok-who-name").count(), 0);
+    });
+
+    open("nothing of a person is seen by the next one, going back included", "/next/", async ({ page, origin }) => {
+      await page.waitForSelector(".ok-row");
+      for (const path of ["/next/perfil/", "/next/"]) await page.goto(origin + path);
+      await page.goto(origin + "/next/todo/?rol=accounts");
+      for (const _ of [1, 2, 3]) {
+        await page.goBack();
+        await page.waitForLoadState();
+        await page.waitForFunction(() => !document.body.hidden);
+        assert.equal(await page.locator(".ok-who.is-side .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
+        assert.equal(await page.locator("[data-key='tasks:t1']").count(), 0, "a row of the one before");
+      }
+      await page.goto(origin + "/next/?rol=admin");
+    });
+
+    // The server does not answer who is signed in: nothing of the one before may be waiting for it.
+    for (const told of [true, false]) open(`when another person signs in, the pages that were open are emptied before the server answers${told ? "" : ", also in one that was not told"}`, "/next/", async ({ page, origin }) => {
+      const mine = [page, await page.context().newPage(), await page.context().newPage(), await page.context().newPage()], paths = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/"], other = await page.context().newPage();
+      for (const [i, one] of mine.entries()) {
+        if (!told) await one.addInitScript(() => addEventListener("storage", (event) => event.stopImmediatePropagation(), true));
+        await one.goto(origin + paths[i]);
+        await one.route("**/auth/session", () => {});
+      }
+      await other.goto(origin + "/next/todo/?rol=accounts");
+      for (const [i, one] of mine.entries()) {
+        if (!told) assert.equal(await one.evaluate(() => { dispatchEvent(new Event("focus")); return document.body.hidden; }), true, paths[i]);
+        await one.waitForFunction(() => document.querySelector(".ok-who.is-side .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
+      }
+      await other.goto(origin + "/next/?rol=admin");
+    });
+
+    // The server takes its time to answer, and a read that was under way writes the title once more. The page notes it itself.
+    open("the name of what was open leaves the tab too when somebody signs out in another one", "/next/clientes/", async ({ page, origin }) => {
+      await page.locator(".ok-row-main").first().click();
+      await page.waitForFunction(() => document.title.split(" · ").length === 3);
+      const name = await page.title(), other = await page.context().newPage();
+      await page.evaluate((title) => {
+        const note = (key) => sessionStorage.setItem(key, `${document.body.hidden} ${document.title}`);
+        new MutationObserver((_, own) => { if (!document.body.hidden) return; own.disconnect(); note("emptied"); document.title = title; setTimeout(() => note("written")); }).observe(document.querySelector("title"), { childList: true });
+      }, name);
+      await page.route(page.url(), async (route) => { await new Promise((done) => { setTimeout(done, 500); }); await route.continue(); });
+      await other.goto(origin + "/next/perfil/");
+      const loaded = page.waitForEvent("load");
+      await other.locator("main [data-ok-logout]").click();
+      await loaded;
+      assert.deepEqual(await page.evaluate(() => [sessionStorage.getItem("emptied"), sessionStorage.getItem("written")]), ["true OikSys", "true OikSys"]);
+      assert.notEqual(await page.title(), name);
+    });
+
+    open("after more than a minute out of sight, nothing is seen until it has been read again", "/next/", async ({ page }) => {
+      await page.waitForSelector(".ok-row");
+      const session = "**/auth/session", row = page.locator(".ok-row").first();
+      const back = (ms) => page.evaluate((away) => {
+        const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); };
+        set(true); Date.now = () => now() + away; set(false); Date.now = now;
+        return [getComputedStyle(document.querySelector(".ok-row b")).visibility, getComputedStyle(document.querySelector(".ok-band-title")).visibility, document.title === "OikSys"];
+      }, ms);
+      let answer; const held = new Promise((done) => { answer = done; }), title = await page.title();
+      await page.route(session, async (route) => { await held; await route.continue(); });
+      assert.deepEqual(await back(30_000), ["visible", "visible", false], "a moment away changes nothing");
+      assert.deepEqual(await back(61_000), ["hidden", "visible", true], "the frame stays");
+      answer();
+      await row.waitFor();
+      assert.equal(await page.title(), title);
+      await page.unroute(session);
+      // Nobody answers: it says so, and it can be asked again.
+      await page.route(session, (route) => route.abort());
+      await back(61_000);
+      await page.getByText("No se ha podido volver a leer esta pantalla.").waitFor();
+      assert.equal(await row.isVisible(), false);
+      await page.unroute(session);
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      await row.waitFor();
+      assert.equal(await page.locator(".ok-covered").count(), 0);
+    });
+
+    open("a page that was taken from somebody leaves their menu when they come back to the tab", "/next/", async ({ page }) => {
+      const loads = []; page.on("load", () => loads.push(page.url()));
+      const back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.waitForSelector(".ok-row");
+      await Promise.all([page.waitForResponse((one) => one.request().resourceType() === "fetch" && new URL(one.url()).pathname === "/next/"), back()]);
+      await page.waitForTimeout(300);
+      assert.equal(loads.length, 0, "nothing has changed");
+      const less = (text) => text.replace(/<li>(?:(?!<\/li>).)*Clientes(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",');
+      await page.route((url) => url.pathname === "/next/", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: less(await answer.text()) }); });
+      await Promise.all([page.waitForEvent("load"), back()]);
+      assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 0);
+    });
+
+    open("the page does not move while it loads", "/next/todo/", async ({ page, origin }) => {
+      if (name.startsWith("webkit")) return; // It does not measure it.
+      await page.addInitScript(() => { globalThis.moved = 0; new PerformanceObserver((list) => { for (const one of list.getEntries()) if (!one.hadRecentInput) globalThis.moved += one.value; }).observe({ type: "layout-shift", buffered: true }); });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const path of ["/next/", "/next/clientes/", "/next/todo/"]) {
+          await page.goto(origin + path, { waitUntil: "networkidle" });
+          const moved = await page.evaluate(() => globalThis.moved);
+          assert.ok(moved <= 0.1, `${path} at ${width}: ${moved}`);
+        }
+      }
+    });
+  });
+}

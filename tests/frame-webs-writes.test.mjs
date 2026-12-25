@@ -25,6 +25,8 @@ const WRITE_CONTROLS = ["Añadir web", "Administrar Webs", "Publicar versión", 
 // The Webs API as the screen reads it, for a person with these capabilities. `override` answers first when it
 // returns something: a 401, or a promise the test resolves later.
 function backend(capabilities) {
+  // The portal's 401 is a session that has ended, and it says so when asked.
+  let over = false;
   const api = { override: () => undefined, answer(request) {
     const [path] = request.path.split("?"), route = `${request.method} ${path}`;
     const known = {
@@ -40,7 +42,10 @@ function backend(capabilities) {
       "POST /api/webs/demo/versions/v1/decisions": {},
       "PUT /api/webs/admin": {},
     }[route];
-    return api.override(request) ?? (known ? { body: known } : { status: 404, body: { error: { code: "not_found" } } });
+    if (over && path === "/auth/session") return { status: 401 };
+    const answer = api.override(request) ?? (known ? { body: known } : { status: 404, body: { error: { code: "not_found" } } });
+    Promise.resolve(answer).then(({ status }) => { over ||= status === 401; });
+    return answer;
   } };
   return api;
 }

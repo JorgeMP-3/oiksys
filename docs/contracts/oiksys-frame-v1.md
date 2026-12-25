@@ -81,10 +81,11 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 
 One rule for every page with the frame, by `mount.js` or by the bridge, once the page knows who the person is.
 
-- **What ends it.** A 401 of the portal to a request made with `ask`. The reads of the frame and of its pages use it; the health of the modules and signing out do not. After a 401 of a module, `GET /auth/session` is asked, and only its 401 ends the session. Any other status, or no answer, never ends it: it is the failure of whoever asked.
+- **What ends it.** A 401 of `GET /auth/session`, and nothing else. It is asked once after any 401 to a request made with `ask`, because a module answers 401 of its own and so does a list of the portal that Plane refuses. The reads of the frame and of its pages use `ask`; the health of the modules and signing out do not. Any other status, or no answer, never ends it: it is the failure of whoever asked.
 - **What stays on screen.** The mark, «Tu sesión ha terminado» and «Entrar de nuevo», with the focus. Taken out of the document, not only hidden: the menu, the name of the person, the search box with what was typed and found, every dialog, open or closed, and **the content of the module**. The title of the page goes back to the one it opened with.
 - **What was on its way** gives no answer and no failure, and `ask` sends nothing else.
-- **The way back** is the same address. Its query and fragment wait in this tab, in `ok:place` of `sessionStorage`, and `pre.js` puts them back once. Without storage, the page opens without them, and Inicio always does.
+- **The way back** is the same address. Its query and fragment wait in this tab, in `ok:place` of `sessionStorage`, and `pre.js` puts them back once. Without storage, the page opens without them, and so does the Inicio that `shell.js` draws.
+- **A page the server writes for the person** has the same rule and leaves nothing on screen: it empties itself whole and loads again, and the sign-in says why ([`oiksys-work.v1`](oiksys-work-v1.md#the-frame-around-it)).
 
 A module takes part with the requests it makes itself:
 
@@ -166,7 +167,7 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 |---|---|
 | The menu and the bar | `.ok-app`, `.ok-main`, `.ok-sheet` (`.is-bare`), `.ok-top`, `.ok-top-grow`, `.ok-top-brand`, `.ok-top-me`, `.ok-rail`, `.ok-rail-foot`, `.ok-nav`, `.ok-nav-group`, `.ok-nav-more`, `.ok-me`, `.ok-menu-btn`, `.ok-scrim`, `.ok-skip` |
 | The mark and the company | `.ok-brand`, `.ok-brandset` (`.is-beside`, `.is-above`), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-company-logo`, `.ok-inst`, `.ok-inst-mark`, `.ok-lockup`, `.ok-wordmark`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps` |
-| The search | `.ok-search-box`, `.ok-search`, `.ok-search-input`, `.ok-search-open`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-note`, `.ok-search-list`, `.ok-search-group`, `.ok-search-option` |
+| The search | `.ok-search-box`, `.ok-search`, `.ok-search-input`, `.ok-search-open`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-note`, `.ok-search-list`, `.ok-search-group`, `.ok-search-option` On a touch screen, closing the keyboard leaves the results where they are; a press outside the box closes them |
 | One page | `.ok-org`, `.ok-area`, `.ok-new`, `.ok-approval`, `.ok-approval-actions`, `.ok-player`, `.ok-plan-heading`, `.ok-plan-chain`, `.ok-plan-area`, `.ok-tray-mine`, `.ok-tray-body`, `.ok-tray-row`, `.ok-tray-mark`, `.ok-tray-what`, `.ok-tray-line`, `.ok-tray-when`, `.ok-tray-actions` |
 | The map of connections | `.ok-map`, `.ok-dg`, `.ok-dg-wide`, `.ok-dg-tall`, `.ok-dg-node`, `.ok-dg-center`, `.ok-dg-core`, `.ok-dg-core-label`, `.ok-dg-label`, `.ok-dg-sub`, `.ok-dg-start`, `.ok-dg-edge`, `.ok-dg-dashed`, `.ok-dg-head`, `.ok-dg-flow-number`, `.ok-dg-legend`, `.ok-dg-n` |
 | Pages without a menu | `.ok-outside`, `.ok-outside-title`, `.ok-standin-actions` |

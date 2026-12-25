@@ -11,6 +11,7 @@ import { appIcon } from "./icons.mjs";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./guides.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
+import { workDocument } from "./render-layout.mjs";
 import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 
@@ -204,25 +205,12 @@ export const notFoundPage = ({ site, lockup }) => outsidePage({ site, lockup, ..
 export const accessDeniedPage = ({ site, lockup }) => outsidePage({ site, lockup, ...T.noAccess });
 
 /**
- * A whole page of the shell inside the frame. `current` is the menu entry it belongs to; `main` is its content,
+ * A whole page of the shell inside the frame the server writes for each person (render-layout.mjs), with its content as
+ * it was. `current` is the menu entry it belongs to; `main` is its content,
  * already escaped; `script` is its module script, which starts the frame (shell.js) and then its own content.
  */
 export function frameDocument({ site, lockup, title, current, main, script, styles = [], panel = false }) {
-  const { theme, logo } = installation(site), { rail, top } = frameChrome({ site, lockup });
-  return `${head({ title, theme, logo, styles, script })}
-<body class="ok" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
-<div class="ok-app">
-${rail}
-<div class="ok-main">
-${top}
-<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">
-${main}
-</main>
-</div>
-</div>
-</body>
-</html>
-`;
+  return workDocument({ site, lockup, current, title: title.split(" · ")[0], script, styles, fresh: false, main: `<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">\n${main}\n</main>` });
 }
 
 // Inicio is the panel: one strip

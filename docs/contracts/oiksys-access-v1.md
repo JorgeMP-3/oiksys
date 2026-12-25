@@ -41,6 +41,9 @@ and raises `version`.
 If the database cannot be read, the file decides. A saved row with a role, a section or a level that no longer exists
 does not count.
 
+The [personal menu](oiksys-work-v1.md#1-the-page-the-server-writes) reads the current levels directly. If that read fails, the
+page gives 503: a menu is never written from the file alone.
+
 ## Installation matrix
 
 The build, server and profile proposals use the same `roles.json` beside `site.json`. See [the example](../../deploy/example/roles.json).
@@ -48,6 +51,7 @@ Without this file, the example's is used. An unreadable or malformed one stops t
 
 - Keep `version: 1`. IDs start with a lowercase ASCII letter and contain up to 41 lowercase letters, digits, underscores or hyphens. Keep them stable, as assignments and grants refer to them. Never recycle an ID.
 - Each role has an `id`, a Spanish `label` and an `access` map from section IDs to `full`, `partial` or `none`. An omitted level gives no access. Keep `admin` for an owner without an assignment and `client` for guests. Only the other roles and `admin` can be assigned. `administrators` lists the initial roles that can administer, empty by default. An explicit setting takes precedence.
+- Each team role can have a `menu` listing distinct active section IDs, `clients` and `tool:<name>` in order. Include `home` and leave out `administration`, which has a fixed place. Only accessible entries are shown. A personal view can change their order.
 - `departments` lists IDs for profile proposals. `departmentLabels` can give Spanish names, otherwise the role label is used.
 - Keep the `home` section. Use existing page IDs for `ready`, local application paths for `module`, and `soon` for a closed section. Future sections stay out of the menu, views and editable levels, and the BFF denies their section reads. Removing a section removes its entry and excludes it from editing. Module permissions remain independent.
 - Optional `areas` groups menu sections by ID with a Spanish `label` and an ordered `entries` list. Use `[]` for a flat menu. Keep `home` and `plan` at the top and `administration` at the foot.

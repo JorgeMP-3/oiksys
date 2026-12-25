@@ -8,6 +8,8 @@ export default { home: "/next/", plan: "/next/planificador/", results: "/next/re
   incidencias: "/next/incidencias/",
   // The frame's own: no address in today's shell (src/frame-pages.mjs, FRAME_OWN). The list, and with ?cliente= one client.
   clients: "/next/clientes/",
+  // Everything the person may open, by groups.
+  all: "/next/todo/",
   // Bandeja (#1237): what is waiting for the person, from the sources Inicio reads. With ?ver=todo, by section.
   tray: "/next/bandeja/",
   // The gallery of the team tools the person may use, and how to make one (#1240). The frame's own, like Clientes.

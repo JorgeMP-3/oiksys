@@ -75,11 +75,10 @@ async function open(t, allowed) {
     const cookie = await env.sesion(id);
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
     await context.addCookies([{ name: "__Host-nexo", value: cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
-    const seen = { externas: [], anuncios: [], herramienta: [], menu: 0, rutas: [] };
+    const seen = { externas: [], anuncios: [], herramienta: [], rutas: [] };
     await context.route("**/*", async route => {
       const request = route.request(), url = new URL(request.url()), headers = { ...await request.allHeaders(), host: url.host };
       if (url.origin !== PUBLIC_ORIGIN) { seen.externas.push(url.href); return route.abort("blockedbyclient"); }
-      if (url.pathname === "/api/herramientas/v1") seen.menu++;
       seen.rutas.push(url.pathname);
       if (url.pathname.startsWith("/m/prueba/") && url.pathname !== "/m/prueba/") seen.herramienta.push({ ruta: url.pathname, cookie: headers.cookie ?? null, origin: headers.origin ?? null });
       // Synthetic Anuncios: it answers with who asks (the shell carries the cookie, not the tool).
@@ -119,12 +118,9 @@ test("box: the tool does not see the session, does not go out to the network and
   const { como: as } = await open(t, new Set([`${ANA}:prueba`]));
   const { page, registro: seen, errores: errors } = await as(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
-  // The usual menu brings its link, in the group «Herramientas», marked as open.
-  const enlace = page.locator('[data-ok-menu] ul[aria-labelledby="ok-g-tools"] a[href="/m/prueba/"]');
-  await enlace.waitFor();
-  assert.equal(await enlace.getAttribute("href"), "/m/prueba/");
-  assert.equal(await enlace.getAttribute("aria-current"), "page");
-  assert.equal((await enlace.innerText()).trim(), "Herramienta de prueba");
+  // The page is the portal's, with its menu and the name of the tool.
+  assert.equal(await page.locator("h1").innerText(), "Herramienta de prueba");
+  assert.equal(await page.locator('.ok-menu a[href="/next/"]').isVisible(), true);
 
   const frame = page.frameLocator("iframe[data-caja]");
   await frame.locator("body[data-resultado]").waitFor({ state: "attached" });
@@ -169,23 +165,19 @@ test("box: the tool does not see the session, does not go out to the network and
 test("box: whoever has no permission neither sees it in the menu nor opens it; opened outside the frame, it has no session either", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
   const { como: as } = await open(t, new Set([`${ANA}:prueba`]));
   const bea = await as(BEA);
-  await bea.page.goto(PUBLIC_ORIGIN + "/next/");
-  await bea.page.locator("[data-ok-menu]:not([aria-busy])").waitFor();
-  for (let i = 0; i < 50 && !bea.registro.menu; i++) await bea.page.waitForTimeout(100);
-  await bea.page.waitForTimeout(300);
-  assert.equal(bea.registro.menu, 1, "the frame asked for the menu");
-  assert.equal(await bea.page.locator('[data-ok-menu] a[href^="/m/"]').count(), 0);
+  await bea.page.goto(PUBLIC_ORIGIN + "/next/todo/");
+  assert.equal(await bea.page.locator('[data-ok-all-group] a[href="/next/"]').isVisible(), true);
+  assert.equal(await bea.page.locator('a[href^="/m/"]').count(), 0);
   const direct = await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   assert.equal(direct.status(), 404);
   assert.equal((await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/index.html")).status(), 404);
 
-  // Ana does see it in the menu. Opened loose in a tab, the document of the tool does not exist (it does
+  // Ana does see it in Todo. Opened loose in a tab, the document of the tool does not exist (it does
   // not run outside the box: neither a script nor a meta refresh that takes it away), and an SVG of the bundle is
   // inert.
   const ana = await as(ANA);
-  await ana.page.goto(PUBLIC_ORIGIN + "/next/");
-  await ana.page.locator('[data-ok-menu] a[href="/m/prueba/"]').waitFor();
-  ana.registro.anuncios.length = 0; // what Inicio asked for does not count
+  await ana.page.goto(PUBLIC_ORIGIN + "/next/todo/");
+  assert.equal(await ana.page.locator('[data-ok-all-group] a[href="/m/prueba/"]').innerText().then(text => text.split("\n")[0]), "Herramienta de prueba");
   for (const path of ["/m/prueba/index.html", "/m/prueba/fuga.html"]) {
     assert.equal((await ana.page.goto(PUBLIC_ORIGIN + path)).status(), 404, path);
     await ana.page.waitForTimeout(500);

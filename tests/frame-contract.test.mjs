@@ -50,8 +50,8 @@ function checkMatrix(body) {
     if (section.id === 'ads') { keys(section.preferences, ['label', 'href']); types(section.preferences, { label: 'string', href: 'string' }); }
   }
   for (const role of body.roles) {
-    keys(role, ['id', 'label', 'access', ...(!['admin', 'management'].includes(role.id) ? ['partial'] : [])]);
-    types(role, { id: 'string', label: 'string' });
+    keys(role, ['id', 'label', ...(role.id === 'client' ? [] : ['menu']), 'access', ...(!['admin', 'management'].includes(role.id) ? ['partial'] : [])]);
+    types(role, { id: 'string', label: 'string' }); assert.ok((role.menu ?? []).every(entry => typeof entry === 'string'));
     keys(role.access, ['home', 'plan', 'results', 'ads', 'boards', 'crm', 'team', 'accounts', 'studio', 'paid', 'agile', 'administration', 'webs']);
     for (const value of Object.values(role.access)) assert.equal(typeof value, 'string');
   }

@@ -6,6 +6,7 @@ import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
+import { framePage } from "../src/render-frame.mjs";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -131,7 +132,9 @@ async function open(t, dist, { body, script, views = viewsServer(), answer = () 
   const html = make("html", {}, body), requests = [];
   page = { html, body, requests, focused: null };
   const session = { authenticated: true, workspace: { slug: "demo" }, csrf_token: CSRF, capabilities: {}, ...(on ? { views: true } : {}), user: { id: ME, role: "admin", display_name: "Persona de Prueba", projects: [], ...who } };
-  const reply = (status, json) => ({ ok: status >= 200 && status < 300, status, json: async () => json });
+  // The portal's 401 is a session that has ended, and it says so when asked.
+  let over = false;
+  const reply = (status, json) => { over ||= status === 401; return { ok: status >= 200 && status < 300, status, json: async () => json }; };
   const previous = Object.fromEntries(["document", "localStorage", "fetch", "matchMedia", "addEventListener", "location"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   t.after(() => { for (const [name, descriptor] of Object.entries(previous)) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
   const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -146,7 +149,7 @@ async function open(t, dist, { body, script, views = viewsServer(), answer = () 
     const headers = Object.fromEntries(Object.entries(options.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
     const request = { method, path: pathname, headers, body: options.body === undefined ? undefined : JSON.parse(options.body) };
     requests.push(request);
-    if (pathname === "/auth/session") return reply(200, session);
+    if (pathname === "/auth/session") return reply(over ? 401 : 200, session);
     if (pathname === "/roles.json") return reply(200, roles);
     const first = await answer(method, pathname, request.body);
     if (first) return reply(...first);
@@ -177,7 +180,8 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
   const dist = await tempDir(t, "frame-views-dist-");
   await build(dist);
   // The fake pages have the hooks of the real ones.
-  const [built, home] = await Promise.all(["next/perfil/index.html", "next/index.html"].map((file) => readFile(join(dist, file), "utf8")));
+  // The Inicio that a view arranges is the previous one: it is kept, unused, until the proposed one is chosen.
+  const built = await readFile(join(dist, "next/perfil/index.html"), "utf8"), home = framePage({ site: { installation: {} }, lockup: "" });
   for (const hook of ['id="mi-vista"', "data-ok-views-section hidden", "data-ok-views "]) assert.ok(built.includes(hook), `Mi perfil no longer brings ${hook}`);
   for (const id of ["work.notices", "work.today", "plane.notifications", "org.work", "ads.clients", "reception.inbox"]) assert.ok(home.includes(`data-ok-block="${id}"`), id);
   assert.equal(home.split("data-ok-row").length - 1, 2);
@@ -456,7 +460,7 @@ test("Mi vista and the Inicio of the view, running the built scripts", async (t)
     }
     // A guest never reaches the frame (shell.js sends them to /), so the link waits hidden in the markup until the menu,
     // which is where the entry is decided (menuFor), says the person has it.
-    const built = await readFile(join(dist, "next/index.html"), "utf8");
+    const built = home;
     assert.match(built, /<a class="ok-link" href="\/next\/clientes\/" data-ok-clients-all hidden>Ver todos<\/a><\/div>/);
     // The links sit beside the heading, in its row; «Abrir Anuncios» is found by its own mark (it hides with no client).
     assert.match(built, /<div class="ok-h2"><h2 class="ok-h2" id="ok-s-clients">[^<]*<span class="ok-meta">[^<]*<\/span><\/h2><a class="ok-link" href="\/anuncios\/" data-ok-clients-ads>/);

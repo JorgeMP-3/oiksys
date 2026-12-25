@@ -51,7 +51,7 @@ test("the model of whoever administers: reading, to be shared, access, names and
 
 test("the markup: the document of the frame, with no inline styles or name written by hand, and with its script", () => {
   const html = issuesPage({ site: { title: "x", issuesEnabled: true, issueProjects: { [PLANE]: "Plane" }, installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
-  assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">\n<div class="ok-app">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="1" data-ok-current="incidencias">\n<div class="ok-frame">/);
   assert.match(html, /<h1 class="ok-h1">Incidencias<\/h1><p class="ok-lede">Pide algo en un proyecto y consulta las incidencias que te han compartido\.<\/p>/);
   assert.match(html, /<div data-ok-ix data-ok-projects="\{&quot;empresa-ejemplo\/plane&quot;:&quot;Plane&quot;\}" aria-busy="true"><div class="ok-state" role="status"><p>Comprobando tu acceso a Incidencias…<\/p>/);
   assert.equal(html.split("data-ok-ix").length - 1, 1);
@@ -69,7 +69,7 @@ test("/next/incidencias/ exists only with the frame on and with a session; /inci
   assert.equal(served.status, 200);
   const html = await served.text();
   // A page of the frame: its document and its own versioned script.
-  assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="1" data-ok-current="incidencias">/);
   assert.doesNotMatch(html, /\{marca\}|\{MARCA\}|data-oiksys-shell|_shell\/v1|incidencias\.(?:js|css)|\sstyle=|<style/i);
   const src = /<script type="module" src="(\/_frame\/v1\/issues\.js\?v=[0-9a-f]{16})"/.exec(html)?.[1];
   assert.ok(src, "the page does not load a versioned issues.js");

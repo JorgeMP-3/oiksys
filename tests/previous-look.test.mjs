@@ -101,9 +101,9 @@ for (const site of await requiredFiles("deploy/*/site.json")) {
     `, dist, site], { cwd: root, env: { ...process.env, OIKSYS_INSTALLATION_DIR: installation } });
     const outputs = JSON.parse(stdout);
     assert.ok(outputs.length);
-    // The workshop has no alternate theme. Only the example agency offers its own palette.
-    const withoutCompany = site === "deploy/example/site.json"
-      ? companyRules(await readFile(join(installation, "theme.css"), "utf8")) : undefined;
+    // An example with a theme.css has its own palette. The workshop has none.
+    const theme = join(installation, "theme.css");
+    const withoutCompany = existsSync(theme) ? companyRules(await readFile(theme, "utf8")) : undefined;
     for (const outDir of outputs) await checkOutput(t, outDir, outDir.slice(dist.length + 1) || "workshop", withoutCompany);
   });
 }

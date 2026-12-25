@@ -29,7 +29,7 @@ test('shared views filter every answer, preserve more, and fall back when privat
   const created = await store.create(a,payload,auth(a),[]), view = created.body.view;
   assert.equal(created.status,201);
   const builtin = await store.active(b,[]); assert.equal(builtin.body.source,'builtin');
-  assert.deepEqual(builtin.body.view.menu, ['home','webs','results','crm']);
+  assert.deepEqual(builtin.body.view.menu, ['home','clients','results','crm','webs']);
   await store.choose(b,{view_id:view.id},auth(b),[]);
   const active = (await store.active(b,[])).body;
   assert.equal(active.source,'chosen'); assert.deepEqual(active.view.menu,['home']);
@@ -284,7 +284,7 @@ test('the view editor uses the same installed names as the menu', async t => {
   const { store } = await setup(t);
   const names = async () => {
     const { entries } = await store.catalogue(a, []);
-    const menu = menuFor({ matrix: store.matrix, user: a });
+    const menu = menuFor({ matrix: store.matrix, user: a, pages: { clients: "/next/clientes/" } });
     const labels = new Map([...menu.top, ...menu.areas.flatMap(area => area.items)].map(item => [item.id, item.label]));
     for (const entry of entries) assert.equal(entry.title, labels.get(entry.id), entry.id);
     return Object.fromEntries(entries.map(entry => [entry.id, entry.title]));
