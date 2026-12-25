@@ -136,8 +136,10 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   }
 
   // ── The team, and how the pieces went ─────────────────────────────────────
-  function team({ team: own }) {
-    const m = P.team, area = (body) => html`<section class="ok-list-area" aria-label=${P.views.team} aria-busy=${String(own.kind === "loading")} @keydown=${walk}>${body}</section>`;
+  function team({ team: own, flow: read }) {
+    const lost = !["loading", "ready"].includes(read.kind), m = P.team, area = (body) => html`<section class="ok-list-area" aria-label=${P.views.team} aria-busy=${String(own.kind === "loading" && !lost)} @keydown=${walk}>${body}</section>`;
+    // The first read is the one of the list: without it there is no team either, for the same reason.
+    if (lost) return area(stopped(read.kind));
     if (own.kind === "loading") return area(loading());
     if (own.kind !== "ready") return area(own.kind === "empty" ? empty(P.empty.team) : empty(own.denied ? P.denied : m.down, own.denied ? nothing : button({ label: T.retry, click: pieces.retryTeam })));
     const figure = (id, n, less) => html`<span class="pz-n is-${id}" ?data-late=${id === "late" && n > 0} ?data-none=${!n} ?data-null=${n == null}><em>${known(n == null ? null : count(n))}${n != null && less ? html`<i aria-hidden="true">+</i><i class="ok-sr"> ${m.orMore}</i>` : nothing}</em><i> ${n == null ? m.cols[id] : m.said[id](n).replace(/^\S+ /, "")}</i></span>`;
