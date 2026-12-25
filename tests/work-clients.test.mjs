@@ -123,6 +123,29 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.getByText(name).count(), 0);
     });
 
+    open("the page of a client says which to-dos nobody has and which messages nobody has answered", "/next/clientes/", async ({ page, api }) => {
+      await api("/api/work/v1/todos", "POST", { request_id: "00000000-0000-4000-8000-0000000000a1", title: "Llamar por el cartel", client_id: await client(page, "Concesionario Norte").getAttribute("data-key"), due: null, assignee_id: null });
+      await client(page, "Concesionario Norte").getByRole("link").click();
+      assert.match(await page.locator('[data-block="todos"] li', { hasText: "Llamar por el cartel" }).innerText(), /Sin asignar/);
+      await page.getByLabel("Añadir un pendiente").fill("Pedir las fotos");
+      await page.getByText("Se guarda en OikSys, no en Plane").waitFor();
+      const rows = page.locator('[data-block="reception"] li');
+      await rows.first().waitFor();
+      const messages = await rows.allInnerTexts();
+      assert.ok(messages.every((one) => /Contestado|Sin contestar/.test(one)), messages.join(" | "));
+    });
+
+    open("the blocks of a client stay where they are first seen", "/next/clientes/", async ({ page }) => {
+      await page.evaluate(() => {
+        const seen = globalThis.seen = {}, look = () => { for (const one of document.querySelectorAll("[data-block]")) { const top = Math.round(one.getBoundingClientRect().top + scrollY), all = seen[one.dataset.block] ??= []; if (one.offsetHeight && all.at(-1) !== top) all.push(top); } requestAnimationFrame(look); };
+        look();
+      });
+      await client(page, "Motor Ejemplo").getByRole("link").click();
+      await page.waitForFunction(() => document.querySelectorAll("[data-block]").length > 3 && !document.querySelector("[data-block][aria-busy]"));
+      const tops = await page.evaluate(() => new Promise((done) => { setTimeout(() => done(globalThis.seen), 300); }));
+      assert.deepEqual(Object.entries(tops).filter(([, all]) => all.length > 1), []);
+    });
+
     open("a block that fails says it beside the others, and can be asked again", "/next/clientes/", async ({ page }) => {
       let down = true;
       await page.route("**/api/anuncios/v1/clients/*/crm?*", (route) => (down ? route.fulfill({ status: 503, body: "{}" }) : route.continue()));

@@ -18,14 +18,17 @@ let over;
  * A module can say 401 of its own with the session open: then only it fails.
  * @returns {Promise<boolean>}
  */
-export const ended = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store" }).then(async (response) => {
-  if (response.status !== 401 && !another(response.ok ? await response.json() : null)) return (over = null, false);
-  // The sign-in says why they are there (entry.js).
-  if (response.status === 401) try { sessionStorage.setItem("ok:ended", "1"); } catch { /* private mode */ }
+export const ended = () => theirs().catch(() => false);
+// The same, for whoever needs to know that nobody could answer.
+const theirs = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(10_000) }).then(async (response) => {
+  if (!response.ok && response.status !== 401) throw new Error(String(response.status));
+  if (response.ok && !another(await response.json())) return (over = null, false);
+  // The sign-in says why they are there (entry.js), and the other tabs find out.
+  if (response.status === 401) { try { sessionStorage.setItem("ok:ended", "1"); } catch { /* private mode */ } sign(ENDED); }
   document.body.replaceChildren();
-  location.reload();
+  blank();
   return true;
-}).catch(() => (over = null, false)));
+}).catch((error) => { over = null; throw error; }));
 const another = (session) => Boolean(data.person?.id && session?.user?.id && session.user.id !== data.person.id);
 const closed = new Promise(() => {});
 export const read = (...asked) => get(...asked).catch(async (error) => { if (error.status === 401 && await ended()) return closed; throw error; });
@@ -45,7 +48,11 @@ export const drafts = {
 };
 function forget() { try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key); } catch { /* private mode */ } }
 
-const SIGNED_OUT = "ok:signed-out";
+// Who is signed in in this browser, as each page notes it: the others know at once, without asking anybody, also a page
+// that nobody is looking at. Empty when they have left, and `null` where the browser keeps nothing.
+const WHO = "ok:person", ENDED = "ended";
+const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
+const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
 async function leave(button) {
   button.disabled = true;
   const token = await csrf().catch(() => null);
@@ -53,7 +60,7 @@ async function leave(button) {
   // The session may still be open: it says so, and the button is there to try again.
   if (!signedOut(response)) { button.disabled = false; button.textContent = T.frame.logoutFailed; return; }
   forget();
-  try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch { /* the other tabs find out on their next request */ }
+  sign("");
   location.assign(PAGES.home);
 }
 
@@ -95,36 +102,86 @@ function search(root, source, signal, own) {
 
 /**
  * Nothing of one person is left for the next. A page the browser keeps to go back to is kept empty, and asked again
- * when somebody comes back to it; so is the one of somebody who has signed out in another tab, and the one that is still
- * open when another person has signed in: their page tells the others. Each one also asks when it is looked at.
+ * when somebody comes back to it. When somebody signs out or another person signs in, the pages that were open are
+ * emptied at once: the browser tells them, and each one looks before it is seen, without waiting for the server.
+ *
+ * Whoever comes back to their own tab sees what they had in front, and what has been taken from them leaves when it is
+ * read again. After more than `AWAY` out of sight, nothing is seen until that has been read.
  */
+const AWAY = 60_000;
 export function guard(signal) {
-  const again = () => { document.body.hidden = true; location.reload(); };
+  const id = data.person?.id, again = () => {
+    // Whoever comes back after their session ended by itself finds what they had half written.
+    if (whose() !== ENDED) forget();
+    blank();
+  };
+  if (id) sign(id);
+  // Where the browser keeps nothing, only the server knows: nothing is seen until it answers.
+  const own = id ?? whose(), known = whose() === own;
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
-  addEventListener("pageshow", (event) => { if (event.persisted) again(); }, { signal });
-  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { forget(); again(); } }, { signal });
-  const others = "BroadcastChannel" in globalThis && data.person?.id ? new BroadcastChannel("ok:person") : null;
-  others?.addEventListener("message", (event) => { if (event.data !== data.person.id) { forget(); again(); } }, { signal });
-  others?.postMessage(data.person.id);
-  for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => { if (!document.hidden) ended(); }, { signal });
-  if (others) signal?.addEventListener("abort", () => others.close(), { once: true });
+  addEventListener("pageshow", (event) => { if (event.persisted) blank(); }, { signal });
+  addEventListener("storage", (event) => { if (event.key === WHO && (event.newValue ?? "") !== own) again(); }, { signal });
+  let since = 0, timer;
+  for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => {
+    clearTimeout(timer);
+    // Covered while nobody looks, there is no first image to be late for. A phone stops the clock: it is seen on coming back.
+    if (document.hidden) { since ||= Date.now(); timer = setTimeout(cover, AWAY); return; }
+    if (known && whose() !== own) return again();
+    if (!known || (since && Date.now() - since > AWAY)) cover();
+    since = 0;
+    look();
+  }, { signal });
+  addEventListener("online", () => covered && look(), { signal });
 }
 
-/**
- * Somebody looks at the tab again: when it is still theirs, the page reads what they may see now. What was taken from them
- * meanwhile leaves without waiting for them to do anything.
- * @param {() => void} tell
- */
-export function returned(tell) {
-  let told = false;
-  for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, async () => {
-    // Coming back to a tab says both: it is one return.
-    if (document.hidden || await ended() || told) return;
-    told = true;
-    setTimeout(() => { told = false; });
-    tell();
-  });
+// The name of what is open is in the title too. While it may not be seen, what a page writes there is only kept.
+let named = "";
+const hold = () => { if (document.title !== "OikSys") { named = document.title; document.title = "OikSys"; } }, titles = new MutationObserver(hold);
+const untitle = () => { named = document.title; hold(); titles.observe($("title"), { childList: true }); };
+/** Nothing of this page is seen again, its title included: the server is asked for the page that goes here now. */
+function blank() { turn++; document.body.hidden = true; untitle(); location.reload(); }
+
+let covered = null, turn = 0;
+/** What the page had read is not seen; its frame is. What was being written stays where it was, and so does the focus. */
+function cover() {
+  if (covered || !$(".ok-stage")) return;
+  const note = Object.assign(document.createElement("p"), { className: "ok-covered", textContent: T.loading });
+  note.setAttribute("role", "status");
+  covered = { note, focus: document.activeElement };
+  untitle();
+  document.body.setAttribute("data-ok-covered", "");
+  (document.querySelector("dialog[open]") ?? document.body).append(note);
 }
+function uncover() {
+  const { note, focus } = covered;
+  covered = null;
+  note.remove();
+  document.body.removeAttribute("data-ok-covered");
+  titles.disconnect();
+  if (document.title === "OikSys") document.title = named;
+  if (focus?.isConnected && document.activeElement === document.body) focus.focus({ preventScroll: true });
+}
+const returns = new Set();
+/** Somebody is back: whether it is still theirs, and then what they may see now. Of two at once, the last one counts. */
+async function look() {
+  const mine = ++turn;
+  try {
+    if (await (covered ? theirs() : ended()) || mine !== turn) return;
+    await Promise.all([...returns].map((tell) => tell(Boolean(covered))));
+    if (covered && mine === turn) uncover();
+  } catch {
+    if (!covered || mine !== turn) return;
+    const retry = Object.assign(document.createElement("button"), { type: "button", textContent: T.retry });
+    retry.addEventListener("click", () => { covered.note.textContent = T.loading; look(); });
+    covered.note.replaceChildren(T.frame.unread, retry);
+  }
+}
+/**
+ * What a page reads again when somebody comes back to it, so that what was taken from them leaves without waiting for them
+ * to do anything. It says when it has ended; `sure`, that nothing may stay that could not be read again.
+ * @param {(sure: boolean) => Promise<unknown> | void} tell
+ */
+export const returned = (tell) => { returns.add(tell); };
 
 // The menu, the catalogue and what the page may ask for are written by the server. When it would write them otherwise now,
 // because somebody has changed what this person may open, the page is loaded again: where it was is in its address, and
@@ -133,7 +190,8 @@ const written = (from) => from.querySelector("#ok-data")?.textContent;
 async function renew() {
   const now = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok && !response.redirected ? response.text() : ""), () => "");
   const next = now && written(new DOMParser().parseFromString(now, "text/html"));
-  if (next && next !== written(document)) location.reload();
+  // It does not end: nothing is to be seen again before it is loaded.
+  if (next && next !== written(document)) { location.reload(); return closed; }
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */

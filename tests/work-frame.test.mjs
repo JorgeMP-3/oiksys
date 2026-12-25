@@ -87,11 +87,11 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual([writes.filter((path) => path === "/auth/logout").length, await out.isEnabled()], [1, true]);
     });
 
-    open("an older page of the frame keeps nothing when the session has ended", "/next/planificador/", async ({ page }) => {
+    open("an older page of the frame keeps nothing when the session has ended", "/next/conexiones/", async ({ page }) => {
       await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
       // The page as it was once more, and then what the server answers to who has no session.
       let asked = 0;
-      await page.route(/\/next\/planificador\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
+      await page.route(/\/next\/conexiones\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
       await page.reload();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
       assert.equal(await page.locator(".ok-who-name").count(), 0);
@@ -111,18 +111,65 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.goto(origin + "/next/?rol=admin");
     });
 
-    for (const told of [true, false]) open(`when another person signs in, the pages that were open are theirs${told ? "" : ", also in a browser that does not tell the other tabs"}`, "/next/", async ({ page, origin }) => {
+    // The server does not answer who is signed in: nothing of the one before may be waiting for it.
+    for (const told of [true, false]) open(`when another person signs in, the pages that were open are emptied before the server answers${told ? "" : ", also in one that was not told"}`, "/next/", async ({ page, origin }) => {
       const mine = [page, await page.context().newPage(), await page.context().newPage(), await page.context().newPage()], paths = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/"], other = await page.context().newPage();
       for (const [i, one] of mine.entries()) {
-        if (!told) await one.addInitScript(() => { delete globalThis.BroadcastChannel; });
+        if (!told) await one.addInitScript(() => addEventListener("storage", (event) => event.stopImmediatePropagation(), true));
         await one.goto(origin + paths[i]);
+        await one.route("**/auth/session", () => {});
       }
       await other.goto(origin + "/next/todo/?rol=accounts");
       for (const [i, one] of mine.entries()) {
-        if (!told) await one.evaluate(() => dispatchEvent(new Event("focus")));
+        if (!told) assert.equal(await one.evaluate(() => { dispatchEvent(new Event("focus")); return document.body.hidden; }), true, paths[i]);
         await one.waitForFunction(() => document.querySelector(".ok-who.is-side .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
       }
       await other.goto(origin + "/next/?rol=admin");
+    });
+
+    // The server takes its time to answer, and a read that was under way writes the title once more. The page notes it itself.
+    open("the name of what was open leaves the tab too when somebody signs out in another one", "/next/clientes/", async ({ page, origin }) => {
+      await page.locator(".ok-row-main").first().click();
+      await page.waitForFunction(() => document.title.split(" · ").length === 3);
+      const name = await page.title(), other = await page.context().newPage();
+      await page.evaluate((title) => {
+        const note = (key) => sessionStorage.setItem(key, `${document.body.hidden} ${document.title}`);
+        new MutationObserver((_, own) => { if (!document.body.hidden) return; own.disconnect(); note("emptied"); document.title = title; setTimeout(() => note("written")); }).observe(document.querySelector("title"), { childList: true });
+      }, name);
+      await page.route(page.url(), async (route) => { await new Promise((done) => { setTimeout(done, 500); }); await route.continue(); });
+      await other.goto(origin + "/next/perfil/");
+      const loaded = page.waitForEvent("load");
+      await other.locator("main [data-ok-logout]").click();
+      await loaded;
+      assert.deepEqual(await page.evaluate(() => [sessionStorage.getItem("emptied"), sessionStorage.getItem("written")]), ["true OikSys", "true OikSys"]);
+      assert.notEqual(await page.title(), name);
+    });
+
+    open("after more than a minute out of sight, nothing is seen until it has been read again", "/next/", async ({ page }) => {
+      await page.waitForSelector(".ok-row");
+      const session = "**/auth/session", row = page.locator(".ok-row").first();
+      const back = (ms) => page.evaluate((away) => {
+        const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); };
+        set(true); Date.now = () => now() + away; set(false); Date.now = now;
+        return [getComputedStyle(document.querySelector(".ok-row b")).visibility, getComputedStyle(document.querySelector(".ok-band-title")).visibility, document.title === "OikSys"];
+      }, ms);
+      let answer; const held = new Promise((done) => { answer = done; }), title = await page.title();
+      await page.route(session, async (route) => { await held; await route.continue(); });
+      assert.deepEqual(await back(30_000), ["visible", "visible", false], "a moment away changes nothing");
+      assert.deepEqual(await back(61_000), ["hidden", "visible", true], "the frame stays");
+      answer();
+      await row.waitFor();
+      assert.equal(await page.title(), title);
+      await page.unroute(session);
+      // Nobody answers: it says so, and it can be asked again.
+      await page.route(session, (route) => route.abort());
+      await back(61_000);
+      await page.getByText("No se ha podido volver a leer esta pantalla.").waitFor();
+      assert.equal(await row.isVisible(), false);
+      await page.unroute(session);
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      await row.waitFor();
+      assert.equal(await page.locator(".ok-covered").count(), 0);
     });
 
     open("a page that was taken from somebody leaves their menu when they come back to the tab", "/next/", async ({ page }) => {

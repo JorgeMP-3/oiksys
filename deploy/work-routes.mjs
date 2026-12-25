@@ -12,15 +12,16 @@ import { choicesFile, withChoices } from "./choices/choices.mjs";
 export function workPage(company, page) {
   const { data } = page, items = data.catalogue.flatMap(group => group.items);
   const home = items.some(item => item.id === "home");
-  data.can.push("later");
+  data.can.push("later", "done");
   if (company === "agency") {
     if (home) {
-      data.sources = [...new Set([...data.sources, "reception", "agents"])];
-      const order = ["tasks", "pieces", "reception", "signals", "notifications", "agents"];
+      data.sources = [...new Set([...data.sources, "todos", "reception", "agents"])];
+      data.can.push("todos");
+      const order = ["tasks", "todos", "pieces", "reception", "signals", "notifications", "agents"];
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
-    if (home) data.blocks.push({ id: "reception", label: W.home.sources.reception, href: null, simulated: false });
+    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
   } else {
     if (home) { data.sources.push("todos"); data.can.push("todos"); }
     const tool = items.find(item => item.id === "tool:cortes");

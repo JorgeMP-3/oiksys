@@ -227,7 +227,8 @@ Two things about writing are **assumed and not checked**, because the additions 
 | | «Visto» on an agent's notice | | With its application | `POST /api/agentes/v2/notices/<id>/read`. Inicio already has it, as «Marcar como leído» |
 | | «Clasificar» a conversation | | With its application | It opens the item in Recepción. Without it, in Plane |
 | | «Más tarde» | | New in OikSys | One table: person, source, identifier, until when. For the tasks and notices of Plane it also needs their identifier, new to read |
-| | «Nuevo pendiente» and «Hecho» on it | In a company without Plane | New in OikSys | A small to-do list, as an application. [Decision 3](#8-what-the-owner-decides-and-what-is-least-certain) |
+| | «Nuevo pendiente» and «Hecho» on it | Yes, the first one | New in OikSys | A small to-do list, as an application. [Decision 3](#8-what-the-owner-decides-and-what-is-least-certain). The proposal has it also beside the tasks of Plane, because whoever tried the agency had nowhere to note something down: what is written there stays in OikSys, Plane does not know it, and the form says so. Whether it should be a task of Plane goes with decision 2 |
+| | «Ver lo hecho», «Reabrir» | | New in OikSys, and new to read from Plane | What this person finished in the last two weeks, at the end of «Te toca», asked for when it is opened |
 | | «Hecho», «Asignar» on a task | In the panel | New to write in Plane | Agents already do both, through the connector (`update_work_item`) |
 | | «Visto» on a notice of Plane | | New to write in Plane | |
 | | «Pedir cambios» on a piece | | New to write in Plane | Agents already do it for videos, through the connector (`decide_work_item_video_review`) |
@@ -493,7 +494,7 @@ D is worth being the first application made with one file: it is small, a compan
 |---|---|
 | Everything in its place | The title and the main button have the same coordinates on every page, at 1440, 1024 and 390 px. Today the title has six heights |
 | It does not blink | Menu, search and the person's name are in the first paint of every page. Administración enters in piece 3 and the tools in piece 4: until then they are the exception |
-| Nothing is left behind | After signing out, with another account, or when a permission is taken away, nothing that is no longer theirs is in the first image, also on going back. With personal views and with the pages of the tools too |
+| Nothing is left behind | After signing out, with another account, or when a permission is taken away, nothing that is no longer theirs is in the first image, also on going back. With personal views and with the pages of the tools too. Another person, a closed session and going back: never, not even while the server answers. The same person, back in their tab after more than a minute out of sight: the frame, and nothing else until it has been read again. Before a minute: what they had in front, put right when it has been read |
 | The menu tells the truth | For each role, for somebody without a role and for a person with only one permission: every entry opens, and what Administración has closed is not there |
 | Nothing jumps | Layout shift (CLS) of 0.1 or less on every page. Today Inicio has 0.32 on the computer and 0.43 on the phone ([how](#how-it-was-measured)) |
 | What waits, in sight | The first row with its verb is seen without moving the page at 390 × 844 |

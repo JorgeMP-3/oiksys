@@ -289,3 +289,28 @@ test("the first list comes at once, and does not wait for a source that takes to
   home.show();
   assert.deepEqual([flat(home.lists(), "mine").length, home.late(), home.state().focus.key], [2, 0, "pieces:e1"]);
 });
+
+test("what was done is found again, and reopening it brings it back to the list", async () => {
+  const sent = [], world = { list: items("Uno"), done: [{ key: "todos:d9", source: "todos", id: "d9", title: "Herrajes", context: "", at: "2026-12-25T10:00:00Z", revision: 4, reopens: true }] };
+  const home = createHome({ sources: { todos: async () => world.list }, finished: async () => world.done, address: { search: () => "", push() {}, replace() {} },
+    send: async (url, body) => { sent.push([url, body]); if (body.done) return { status: 200, body: { revision: 2 } }; world.done = []; world.list = [...world.list, { ...world.list[0], key: "todos:d9", id: "d9", title: "Herrajes" }]; return { status: 200, body: { revision: 5 } }; } });
+  await home.start();
+  assert.equal(home.state().finished, null, "it is not read until somebody asks");
+  await home.finished();
+  assert.deepEqual(home.state().finished.rows.map((row) => row.title), ["Herrajes"]);
+  await home.reopen(home.state().finished.rows[0]);
+  assert.deepEqual(sent, [["/api/work/v1/todos/d9/done", { revision: 4, done: false }]]);
+  assert.deepEqual([home.state().finished.rows.length, home.find("todos:d9")?.title, home.state().done.action, home.state().focus.key], [0, "Herrajes", "reopened", "todos:d9"]);
+  await home.finished(false);
+  assert.equal(home.state().finished, null);
+});
+
+test("a to-do left with nobody says who will see it", async () => {
+  for (const [client, free] of [[null, ""], [{ id: "c1", name: "Kira" }, "Kira"]]) {
+    const home = createHome({ sources: { todos: async () => [] }, me: "me", address: { search: () => "", push() {}, replace() {} },
+      send: async () => ({ status: 201, body: { schema_version: "oiksys-work.v1", item: { id: "n1", title: "Llamar", client, assignee: null, revision: 1, can: ["done"] } } }) });
+    await home.start();
+    assert.equal(await home.create({ title: "Llamar", client_id: client?.id ?? null, due: null, assignee_id: null }), null);
+    assert.equal(home.state().done.free, free);
+  }
+});

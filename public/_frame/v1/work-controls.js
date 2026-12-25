@@ -129,13 +129,15 @@ const narrow = matchMedia("(max-width: 45rem)");
 /**
  * On a phone what opens takes the place of the list. It starts at its beginning, wherever the list was, and the list comes
  * back where it was. The browser is told not to do it as well, because it would leave one at the height of the other.
- * @returns {{ keep: () => void, opened: () => void, closed: () => void }}  `keep`, before the list goes; the others, once it is drawn
+ * Its height is noted while it moves: when something opens, the page is already another one, and shorter.
+ * @returns {{ opened: () => void, closed: () => void }}  to be called once it is drawn
  */
 export function heights() {
   let list = 0;
   history.scrollRestoration = "manual";
+  addEventListener("scroll", () => { if (!document.body.hasAttribute("data-ok-open")) list = scrollY; }, { passive: true });
   const to = (y) => { if (narrow.matches) scrollTo(0, y); };
-  return { keep: () => { list = scrollY; }, opened: () => to(0), closed: () => to(list) };
+  return { opened: () => to(0), closed: () => to(list) };
 }
 /** Tells whoever draws that the screen went from phone to computer or back: a menu is not the same in both. */
 export const onNarrow = (tell) => narrow.addEventListener("change", tell);
@@ -180,7 +182,7 @@ export const problemLine = (text, way = nothing, id = nothing) => html`<p class=
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */
 export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
-  <p><b>${name}</b>${done.title ? html`<span>${done.title}</span>` : nothing}</p>
+  <p><b>${name}</b>${done.title && done.free == null ? html`<span>${done.title}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${done.needs ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}

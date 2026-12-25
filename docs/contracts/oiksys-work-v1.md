@@ -79,7 +79,7 @@ The optional reads (tools, active view) have a time limit of 1 second between th
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later`, `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later`, `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
@@ -167,6 +167,10 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 `GET /api/work/v1/later` gives what this person put off: `{ "items": [{ "source": "tasks", "id": "…", "until": "2026-12-28" }] }`.
 The day is that of the installation's time zone. A row comes back alone on that day, and the server does not delete it.
 
+`GET /api/work/v1/done` gives the tasks and to-dos this person has finished in the last two weeks, the latest first, for «Ver lo
+hecho»: `{ "items": [{ "source": "todos", "id": "…", "title": "…", "client": { … }, "done_at": "…", "revision": 2, "can": ["done"] }] }`.
+«Reabrir» is `done` with `{ revision, done: false }`. It is offered with `done` in `can` of the page (new, answered only by the example).
+
 `GET /api/work/v1/people` gives the team members who can receive work.
 
 ```json
@@ -177,7 +181,8 @@ The day is that of the installation's time zone. A row comes back alone on that 
 with a client, «Asignar» and «Nuevo pendiente» offer only people whose list includes that client. A missing
 or malformed list qualifies for no client. Without a client, everyone in the response may receive it.
 If the client changes and the person already chosen cannot see it, they stay chosen, the page says so and does not send it:
-a to-do that ends with nobody is never saved without the person knowing. While the list has not been read, only the
+a to-do that ends with nobody is never saved without the person knowing. Once saved with nobody, the page says who will
+see it: only who wrote it, or, with a client, whoever opens that client. While the list has not been read, only the
 person themselves is offered.
 The server checks the recipient again when the person saves.
 
@@ -229,7 +234,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` | Yes |
 | The figures and each block | The reads of today: Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` | Yes |
 | The to-dos of a client | `GET /api/work/v1/todos?client=<id>` | New |
-| The conversations of a client, only with Recepción installed | `GET /api/reception/v1/summary?client=<id>` | New |
+| The conversations of a client, only with Recepción installed, with their whole `text`, also once somebody has said whose they are | `GET /api/reception/v1/summary?client=<id>`. `answered` is `true` or `false`, and the page says it; `null` when the server cannot know, because it was done by phone or in another mailbox, and then nothing is said | New |
 
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
@@ -242,9 +247,9 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 
 | | Agency | Workshop |
 |---|---|---|
-| `sources` | `tasks`, `pieces`, `reception`, `signals`, `notifications`, `agents` | `todos` |
-| `can` | By role: `approve` for who approves, `clients` for who administers, `later` for all | `todos`, `later`; `clients` for the manager |
-| `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it | `todos`, `tool:cortes` |
+| `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `notifications`, `agents` | `todos` |
+| `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later` and `done` for all | `todos`, `later`, `done`; `clients` for the manager |
+| `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it, `todos` and `reception` | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
 
 The clinic supplies the same demo adapter with its own staff, to-dos and messages in `deploy/clinic/day.mjs`.
