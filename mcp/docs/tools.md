@@ -77,6 +77,26 @@ Anuncios serves the ad tools enabled in `ANUNCIOS_TOOLS`. An unknown name preven
 
 | Tools | Worth knowing |
 |---|---|
-| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. `list_clickup_tasks` goes on with `next_page` **and** `next_offset`, and an empty part can have more after it. Importing twice does not duplicate |
+| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. `list_clickup_tasks` goes on with `next_page` **and** `next_offset`, and an empty part can have more after it. Importing twice does not duplicate. [Who can import](#who-can-import-from-clickup) |
 | `list_client_changes` | What changed for the person's clients, up to 7 days back. It exists only with `PLANE_MCP_EVENTOS_ENABLED` |
 | `get_project_status` | The status of the project itself, from the file that `tools/project-status/generate.py` writes |
+
+## Who can import from ClickUp
+
+ClickUp is read with one credential for the whole company, so `preview_clickup_import` and `import_clickup_task` check
+the person twice: that they may read or edit the destination project, and that they may read the client the campaign
+belongs to. `project_id` chooses the destination and changes nothing in the second check.
+
+The client is the name of the ClickUp space or, inside «Producción Audiovisual», of the folder. The name is compared
+with the Plane projects the person sees and with every client in the portal's registry:
+
+| The campaign and each of its subtasks | Needs |
+|---|---|
+| Has the name of one or more clients or projects | `plane · leer` on all of them |
+| Has the name of none | `plane · editar` on every client |
+
+Otherwise the answer is `Permission denied`, also when the registry does not answer. Without `project_id`, a campaign
+that matches no visible project is `project_mapping_required`, as before. Both are the same for a client the person must
+not know about and for one that does not exist. If a campaign of one's own is refused, the client's name in the
+registry is usually different from the one in ClickUp. The service that keeps Plane in step with ClickUp acts for no
+person and does not go through here.

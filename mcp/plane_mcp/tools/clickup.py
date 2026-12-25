@@ -76,6 +76,9 @@ async def run(bridge, workspace_slug, task, project_id, subtasks, confirm_token=
     http = OAuthHTTP(bridge, loop)
     settings = get_settings()
 
+    def authorize_source(names, projects):
+        asyncio.run_coroutine_threadsafe(bridge.authorize_clickup_source(names, projects), loop).result()
+
     def prepare_sync():
         import fcntl
         # Shared by connections to serialize imports of the same source/destination.
@@ -93,7 +96,7 @@ async def run(bridge, workspace_slug, task, project_id, subtasks, confirm_token=
             plane = Plane(http, workspace_slug)
             mapping = mapping_file(settings.clickup_audiovisual_mapping_file, private=True)
             prepared = prepare(source(), plane, identity, project_id=target, subtasks=subtasks,
-                recording_members=recording_map(mapping))
+                recording_members=recording_map(mapping), authorize_source=authorize_source)
             root_preview = prepared[3]
             key = hashlib.sha256(f'{settings.plane_base_url}:{workspace_slug}:{root_preview["project_id"]}:{root_preview["root_task_id"]}:{subtasks}'.encode()).hexdigest()
             return lock, key, prepared
@@ -179,7 +182,7 @@ def register(server, bridge):
     @server.tool(structured_output=True, annotations=READ)
     async def preview_clickup_import(workspace_slug: Slug, task: Task, project_id: Id | None = None,
                                     subtasks: Subtasks = 'steps') -> dict[str, Any]:
-        """Preview an archived ClickUp campaign by task URL or ID. Resolves its client space or Producción Audiovisual client folder to a readable Plane project, or uses project_id. Returns existing identity, resources, mapping issues and confirm_token. Show the preview before importing. Subtasks become pending Pasos by default; child_items explicitly preserves child pieces. ClickUp is GET-only; credentials never leave the server."""
+        """Preview an archived ClickUp campaign by task URL or ID. Resolves its client space or Producción Audiovisual client folder to a readable Plane project, or uses project_id as the destination. The person must be able to read the campaign's client in Plane, also with project_id; a campaign of no known client needs edit access to every client. Returns existing identity, resources, mapping issues and confirm_token. Show the preview before importing. Subtasks become pending Pasos by default; child_items explicitly preserves child pieces. ClickUp is GET-only; credentials never leave the server."""
         return await run(bridge, workspace_slug, task, project_id, subtasks, preview_only=True)
 
     @server.tool(structured_output=True, annotations=SET)
