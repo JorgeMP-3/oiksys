@@ -1,7 +1,8 @@
 # What the application receives: `oiksys-work.v1`
 
 > **State: proposed.** It is what the pages of the [proposal](../interface-plan.md#5-the-proposal) read and write. The two
-> example companies answer it. A real installation answers what already exists, and nothing else is offered to anybody.
+> example companies answer it. [Personal deferrals and local to-dos](oiksys-work-storage-v1.md)
+> use the portal database. The linked contract specifies retries, editing, deletion and hand-off notices.
 
 The pages of the application (the frame, Inicio, Clientes and Todo) decide nothing about permissions. The server says who
 the person is, what they may open and what they may do with each row, and the page draws it. This contract has three parts:
@@ -187,7 +188,8 @@ changed it, so the page says «Alguien».
 
 ## 5. What the two example companies answer
 
-`deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of both companies, the actions
+The example servers use the portal for deferrals and the workshop's to-dos, including people. Only the fixtures of
+`deploy/work-demo.mjs` keep the other invented sources in memory with the dates counted from today: the agency's rows, the actions
 above with their errors, and `restart()`, that leaves everything as at the beginning. An example server only has to call it before its own routes.
 
 | | Agency | Workshop |

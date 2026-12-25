@@ -5,7 +5,7 @@ import { HELP, sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
-import about from "./person-menu.es.mjs";
+import about, { todoBlock } from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
 export async function preferences(tools, order, ms = 1000) {
@@ -76,6 +76,14 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (admin) foot.push(admin);
 
   const sources = [], can = [], notes = [], blocks = [];
+  if (home) {
+    can.push("later");
+    if (!plane) {
+      sources.push("todos");
+      can.push("todos");
+      blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
+    }
+  }
   if (linked) {
     if (home) sources.push("tasks");
     if (index.has("studio") && approve) { sources.push("pieces"); can.push("approve"); }

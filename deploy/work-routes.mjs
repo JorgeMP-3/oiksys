@@ -3,15 +3,15 @@ import { readFile } from "node:fs/promises";
 import { myClients } from "../src/my-clients.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
-import { todoBlock } from "../src/person-menu.es.mjs";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
+import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import { workDay } from "../src/work.mjs";
 import { choicesFile, withChoices } from "./choices/choices.mjs";
 
 export function workPage(company, page) {
   const { data } = page, items = data.catalogue.flatMap(group => group.items);
   const home = items.some(item => item.id === "home");
-  data.can.push("later");
   if (company === "agency") {
     if (home) {
       data.sources.push("reception", "agents");
@@ -20,9 +20,7 @@ export function workPage(company, page) {
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
   } else {
-    if (home) { data.sources.push("todos"); data.can.push("todos"); }
     const tool = items.find(item => item.id === "tool:cortes");
-    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
     if (tool) data.blocks.push({ id: tool.id, label: tool.label, href: tool.href, simulated: false });
   }
   return page;
@@ -51,9 +49,26 @@ async function restoreClients(server, original, owner) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export function workRoutes({ company, server, base, transport, clients, ids, owner, extra, projects, configure = page => page, mode = () => null }) {
+export async function workRoutes({ company, server, base, transport, clients, ids, owner, extra, projects, configure = page => page, mode = () => null }) {
   const demo = workDemo({ company, clients, ids });
   const people = Object.values(ids);
+  // Only test fixtures use the in-memory workshop. The running examples use the portal.
+  async function seed() {
+    await server.db.tx(async tx => {
+      await tx.run("DELETE FROM work_later");
+      if (company !== "workshop") return;
+      await tx.run("DELETE FROM work_todo_requests");
+      await tx.run("DELETE FROM work_todos");
+      for (const me of people) {
+        const [, { items }] = demo.answer("GET", new URL("/api/work/v1/todos", base), null, { me });
+        for (const row of items) {
+          await tx.run(`INSERT INTO work_todos (id,title,note,due,client_id,created_by,assignee_id)
+            VALUES ($1,$2,$3,$4,$5,$6,$6)`, [row.id, row.title, row.note, row.due, row.client?.id ?? null, me]);
+        }
+      }
+    });
+  }
+  await seed();
   // Both the picker and a later write use the same directory as the recipient's own page.
   async function recipientScope(id) {
     if ((await server.permisosStore.person(id))?.member_type !== "team") return null;
@@ -66,10 +81,15 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (strip) return res.writeHead(200, { "content-type": strip.type, "cache-control": "no-cache" }).end(strip.body);
     const path = url.pathname, write = !["HEAD", "GET"].includes(req.method);
     const failure = transport.failure(req), simulate = write && failure && failure !== "ok";
-    const registry = write && isRegistry(path);
-    if (!isWork(path) && !(registry && simulate) && !extra?.handles(path)) return false;
     const json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
     const error = (status, code) => json(status, { error: { code } });
+    const persistent = path.startsWith("/api/work/v1/") && (company === "workshop" || path.endsWith("/later"));
+    if (persistent && !simulate) {
+      if (write && req.headers.origin && req.headers.origin !== demoOrigin(req)) return error(403, "forbidden");
+      return false;
+    }
+    const registry = write && isRegistry(path);
+    if (!isWork(path) && !(registry && simulate) && !extra?.handles(path)) return false;
     let body;
     if (write) {
       let size = 0;
@@ -93,6 +113,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       if (req.method !== "POST") return error(405, "method_not_allowed");
       await restoreClients(server, clients, owner);
       demo.restart();
+      await seed();
       return json(200, {});
     }
     if (simulate) {
@@ -100,6 +121,25 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       if (failure === "409" && registry) return json(409, { error: { code: "version_conflict" }, version: (body?.version ?? 0) + 1 });
       if (failure === "403") return error(403, "forbidden");
       if (failure !== "409") return error(503, "unavailable");
+      if (persistent && company === "workshop") {
+        // A second tab changes the due day using the same real permissions as the first.
+        const row = /^\/api\/work\/v1\/todos\/([^/]+)\/(done|assign|edit|delete)$/.exec(path);
+        if (!row) return error(409, "changed");
+        const edit = changes => fetch(base + "/api/work/v1/todos/" + row[1] + "/edit", {
+          method: "POST", headers: { cookie: transport.upstreamCookie(req.headers.cookie), origin: PUBLIC_ORIGIN,
+            "x-csrf-token": session.csrf_token, "content-type": "application/json" }, body: JSON.stringify(changes),
+        });
+        const conflict = () => edit({ revision: Number.MAX_SAFE_INTEGER, due: null });
+        let current = await conflict(), value = await current.json();
+        if (current.status === 409 && value.item.revision === body?.revision) {
+          const due = new Date(Date.parse(value.item.due ?? workDay(Date.now())) + 86400000).toISOString().slice(0, 10);
+          const competing = await edit({ revision: body.revision, due });
+          if (!competing.ok) return json(competing.status, await competing.json());
+          current = await conflict();
+          value = await current.json();
+        }
+        return json(current.status, value);
+      }
     }
     if (registry) return error(422, "invalid_request");
     const page = configure(workPage(company, await server.pageFor(session))), { data } = page;
@@ -114,7 +154,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       context.team = new Map(await Promise.all(people.map(async id => [id, await recipientScope(id)])));
     }
     // Never move a task to someone who would have no way to see it, including after a grant was withdrawn.
-    const recipient = path.endsWith("/assign") ? body?.person_id : path === "/api/work/v1/todos" ? body?.assignee_id : null;
+    const recipient = path.endsWith("/assign") ? body?.person_id : null;
     if (write && recipient != null) {
       if (!people.includes(recipient)) return error(422, "invalid_request");
       context.recipientClients = await recipientScope(recipient);

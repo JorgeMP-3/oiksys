@@ -99,4 +99,11 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   await manager.json("/api/sections/plan", undefined, 404);
   await manager.json("/api/reception/v1/summary", undefined, 404);
   await manager.json("/api/agentes/v2/notices", undefined, 404);
+  const fresh = await manager.json(todos, { title: "Colocar", due: "2027-02-28" }, 201);
+  const address = todos + "/" + fresh.item.id;
+  await manager.request("/next/?guardar=409");
+  const conflict = await manager.json(address + "/done", { revision: 1, done: true }, 409);
+  assert.equal(conflict.item.due, "2027-03-01");
+  assert.equal(conflict.item.done, false);
+  assert.equal((await manager.json(todos)).items.find(row => row.id === fresh.item.id).revision, 2);
 });

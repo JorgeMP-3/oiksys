@@ -1,0 +1,53 @@
+// The unmodified proposal pages served by real portal sessions in the workshop.
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
+const { startWorkshop } = await import("../deploy/workshop/server.mjs");
+
+test("the workshop pages use persisted work through the portal", async t => {
+  const demo = await startWorkshop({ port: 0 });
+  t.after(demo.close);
+  for (const { name, launch, context, wide } of browsers()) {
+    await t.test(name, { skip: !launch }, async child => {
+      const browser = await launch();
+      child.after(() => browser.close());
+      await openOn(child, { browser, context, origin: demo.address, path: "/next/?rol=admin", ready: ".ok-row" },
+        async ({ page, api }) => {
+          page.setDefaultTimeout(15000);
+          const title = "Barnizar la mesa " + name;
+          await page.getByRole("button", { name: "Nuevo pendiente" }).click();
+          await page.getByLabel("Qué hay que hacer").fill(title);
+          await page.locator(".ok-fill").getByLabel("Cliente").selectOption({ label: "Librería Papel de Río" });
+          const saved = page.waitForResponse(response => response.url().endsWith("/api/work/v1/todos") && response.request().method() === "POST");
+          await page.getByRole("button", { name: "Guardar pendiente" }).click();
+          const response = await saved;
+          assert.equal(response.status(), 201);
+          const { item } = await response.json();
+          const row = page.locator('[data-key="todos:' + item.id + '"]');
+          await row.waitFor();
+          await page.reload();
+          await row.locator(".ok-row-main").click();
+          await page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" }).click();
+          await page.getByRole(wide ? "menuitem" : "button", { name: /En una semana/ }).click();
+          await row.waitFor({ state: "detached" });
+          await page.reload();
+          await page.getByRole("link", { name: /Más tarde/ }).click();
+          await row.getByRole("button", { name: "Traer ahora" }).click();
+          await row.waitFor({ state: "detached" });
+          await page.getByRole("link", { name: /Te toca/ }).click();
+          await row.getByRole("button", { name: "Hecho" }).click();
+          await row.waitFor({ state: "detached" });
+          await page.getByRole("button", { name: "Deshacer" }).click();
+          await row.waitFor();
+          const read = await api("/api/work/v1/todos?client=" + item.client.id);
+          assert.equal(read.body.items.find(entry => entry.id === item.id).revision, 3);
+          await page.goto(demo.address + "/next/clientes/");
+          await page.locator(".ok-client", { hasText: "Librería Papel de Río" }).getByRole("link").click();
+          await page.getByText(title, { exact: true }).first().waitFor();
+        });
+    });
+  }
+});
