@@ -122,6 +122,7 @@ function walled(own, needs, dir, command) {
  */
 export async function takeTurn(name, { door, credential, instructions, prompt, model, fakeModel, open = false, wall = hasWall, onCall = () => {} }) {
   const program = PROGRAMS[name], dir = await mkdtemp(join(tmpdir(), "requests-turn-"));
+  let over = () => {};
   try {
     const inside = wall ? "/work" : dir;
     let command = [...await program.prepare({ door, instructions, model, open, dir, inside })];
@@ -136,6 +137,8 @@ export async function takeTurn(name, { door, credential, instructions, prompt, m
     const timer = setTimeout(() => { turn.failed = "timeout"; stop(); }, TIMEOUT);
     const leave = () => { stop(); rmSync(dir, { recursive: true, force: true }); };
     process.once("exit", leave);
+    // However it ends: a timer left behind would kill, minutes later, whatever has that process number by then.
+    over = () => { clearTimeout(timer); process.off("exit", leave); };
     let errors = "", told = 0;
     child.stderr.on("data", data => { errors = (errors + data).slice(-2000); });
     child.stdin.on("error", () => {});
@@ -150,8 +153,7 @@ export async function takeTurn(name, { door, credential, instructions, prompt, m
       while (told < turn.calls.length && turn.calls[told].ok !== undefined) onCall(turn.calls[told++]);
     }
     const code = await closed;
-    clearTimeout(timer); process.off("exit", leave);
     if (code !== 0 && !turn.failed) turn.failed = errors.trim().split("\n").at(-1) || `ended with ${code}`;
     return { ...turn, seconds: (Date.now() - began) / 1000 };
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally { over(); await rm(dir, { recursive: true, force: true }); }
 }

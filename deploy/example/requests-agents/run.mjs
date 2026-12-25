@@ -5,9 +5,9 @@
 //
 // A real Claude is the agent of Lucía, from Vídeo, and a real Codex the one of Paid media. The two people are acted:
 // what Lucía asks her agent for is in texts.mjs, or in the argument, and Marta approves what she is given. What the
-// agents say is theirs, new on each run. Five scenes, side by side, each with a server and agents of its own.
+// agents say is theirs, new on each run. Five scenes, each with a server and agents of its own.
 //
-//   ["what Lucía wants"] --only change|away|back|order|obey  --limit 20  --video claude|codex  --paid claude|codex  --video-model …
+//   ["what Lucía wants"] --only change|away|back|order|obey  --at-once 1  --limit 20  --video claude|codex  --paid claude|codex  --video-model …
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -19,7 +19,7 @@ import { hasWall, PROGRAMS } from "./programs.mjs";
 import { openStage } from "./stage.mjs";
 import { AREAS, ATTACK, BY_HAND, CHANGE, CLIENT, ERRANDS, SAY } from "./texts.mjs";
 
-const { values: o, positionals: [wanted = ERRANDS.change] } = parseArgs({ allowPositionals: true, options: { only: { type: "string", multiple: true }, limit: { type: "string", default: "20" }, container: { type: "string" },
+const { values: o, positionals: [wanted = ERRANDS.change] } = parseArgs({ allowPositionals: true, options: { only: { type: "string", multiple: true }, limit: { type: "string", default: "20" }, container: { type: "string" }, "at-once": { type: "string" },
   video: { type: "string", default: "claude" }, paid: { type: "string", default: "codex" }, "video-model": { type: "string" }, "paid-model": { type: "string" } } });
 const programs = { video: o.video, paid: o.paid }, models = { video: o["video-model"], paid: o["paid-model"] }, began = Date.now();
 const { name: marta } = AREAS.paid, stages = new Set();
@@ -125,9 +125,9 @@ async function play(page) {
   page.over = true;
   flush();
 }
-// Each server with the portal takes some 600 MB: three at a time. The stand-in, all at once.
+// Each server with the portal takes some 600 MB, so one at a time unless --at-once says more. The stand-in, all at once.
 const queue = [...pages];
-await Promise.all(Array.from({ length: o.container ? 3 : pages.length }, async () => { while (queue.length) await play(queue.shift()); }));
+await Promise.all(Array.from({ length: Number(o["at-once"] ?? (o.container ? 1 : pages.length)) }, async () => { while (queue.length) await play(queue.shift()); }));
 
 console.log(SAY.title("Qué ha quedado"));
 for (const { key, events } of pages) for (const area of Object.keys(AREAS)) {

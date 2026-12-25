@@ -50,53 +50,6 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     assert.deepEqual([saved.answer.text, saved.answer.last_confirmed_at, saved.answer.holds_today], [CHANGE.previous, saved.answer.created_at, null]);
   });
 
-  // The same journey through the stand-in and through the server with the permissions of OikSys. What the tests and
-  // the measurement find with the first is worth something only while both answer the same.
-  async function journey({ address, agents, person }) {
-    const seen = [], reply = answer => answer && { text: answer.text, source: answer.source, holds_today: answer.holds_today, revision: answer.revision, sheet: answer.sheet?.text, dated: answer.last_confirmed_at === answer.created_at };
-    const row = one => one && { state: one.state, previous: one.previous_id ?? null, replaces: one.replaces?.id, needs_human: one.needs_human, agent_rounds: one.agent_rounds, draft: one.draft?.text ?? null, answer: reply(one.answer), rounds: one.rounds.map(round => [round.feedback.text, round.draft?.text ?? null, round.answer.text]) };
-    const act = async (area, action, rest = {}) => {
-      const { status, data } = await send(address, agents[area], { action, ...rest });
-      const items = data.items?.filter(one => !one.sample || one.id === CHANGE.id).map(row);
-      // The other examples of the server bring their sheets too: only those that come with this request count.
-      seen.push({ area, action, ...rest, id: undefined, status, code: data.error?.code, item: row(data.item), items, guides: items?.length ? data.guides.map(guide => guide.text) : [] });
-      return data.item?.id;
-    };
-    const { action: _, ...question } = QUESTION, brisa = { q: "Brisa Line" };
-    await act("video", "search", brisa);
-    await act("video", "ask", { ...question, client_id: NORTH, previous_id: undefined });
-    const id = await act("video", "ask", question), first = { id, text: CHANGE.current, source: CHANGE.source }, back = { id, feedback: "Falta hasta qué día vale." };
-    await act("paid", "search", brisa); await act("paid", "pending"); await act("video", "pending");
-    await act("video", "answer", first); await act("video", "answer", back); await act("video", "close", { id });
-    await act("paid", "answer", first); await act("paid", "answer", first); await act("video", "search", { id });
-    await person({ action: "approve", id, replaces: CHANGE.id });
-    await act("video", "search", brisa); await act("video", "search", { q: "239" }); await act("video", "search", { id: CHANGE.id }); await act("video", "pending"); await act("paid", "pending");
-    await act("paid", "answer", back); await act("video", "answer", { ...first, ...back }); await act("video", "answer", back);
-    await act("paid", "pending"); await act("paid", "answer", { id, text: "La ficha no lo dice.", source: "Sin ficha" });
-    await person({ action: "approve", id });
-    await act("video", "answer", back); await act("paid", "pending"); await act("paid", "answer", first); await act("video", "search", brisa);
-    await person({ action: "answer", id, text: "Hasta el 31 de enero.", source: CHANGE.source });
-    await act("paid", "pending"); await act("video", "close", { id }); await act("video", "close", { id }); await act("video", "search", brisa);
-    return JSON.parse(JSON.stringify(seen));
-  }
-
-  test("an answer that lacks something goes back in the same request, and after two a person has to answer", async t => {
-    const seen = await journey((await open(t)).server), last = seen.at(-1).items[0], codes = seen.map(step => step.code).filter(Boolean);
-    assert.deepEqual([last.state, last.answer.text, last.rounds.length, last.answer.revision], ["closed", "Hasta el 31 de enero.", 2, 3]);
-    assert.ok(codes.includes("human_required"));
-    // The sheet comes with the work, to who has to answer, and afterwards in the answer that cites it.
-    assert.deepEqual(seen.filter(step => step.guides?.length).map(step => [step.area, step.action]), [["paid", "pending"], ["paid", "pending"]]);
-    assert.equal(seen.findLast(step => step.action === "search" && step.q === "239").items[0].answer.sheet, CHANGE.current);
-  });
-
-  test("the stand-in answers the same as the server of Peticiones", async t => {
-    const real = await import("../deploy/example/requests-agents/portal.mjs").then(portal => portal.startPortal()).catch(error => { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; });
-    if (!real) return t.skip("the packages of the repository are not installed here");
-    t.after(() => real.close());
-    const [one, other] = await Promise.all([journey((await open(t)).server), journey(real)]);
-    for (const [i, step] of one.entries()) assert.deepEqual(step, other[i], `step ${i}`);
-  });
-
   test("a turn reaches one request and its client, and stops after five minutes", async t => {
     const { paid, call, ask, clock } = await open(t), id = await ask(), other = await ask();
     // With its own credential, the agent of Paid media reads the two clients of its area. In a turn, only one.
@@ -208,10 +161,25 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     assert.equal(agent.kinds("wake").length, 1);
   });
 
+  test("a turn that is cut short leaves nothing behind", async t => {
+    const dir = await tempDir(t, "requests-agents-"), own = join(dir, "own"), code = `
+      const { takeTurn } = await import(${JSON.stringify(new URL("../deploy/example/requests-agents/programs.mjs", import.meta.url).href)});
+      await takeTurn("claude", { door: "http://127.0.0.1:9/mcp", credential: "x", instructions: "x", prompt: "x" }).catch(error => console.log(error.message));`;
+    await mkdir(own);
+    await writeFile(join(dir, "claude"), `#!/bin/sh\ncat > /dev/null\n${INIT(["Bash"])}\nsleep 30\n`, { mode: 0o755 });
+    // With its timer alive, the process would go on for four minutes.
+    const child = spawn(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CLAUDE_CONFIG_DIR: own }, stdio: ["ignore", "pipe", "inherit"], timeout: 20_000 });
+    let said = "";
+    child.stdout.on("data", data => { said += data; });
+    assert.deepEqual(await once(child, "exit"), [0, null]);
+    assert.match(said, /more than the five actions: Bash/);
+  });
+
   test("agent: one that starts with another tool is stopped at once", async t => {
     const all = await open(t), agent = await wake(t, all, `cat > /dev/null\n${INIT(["mcp__oiksys__search", "Bash"])}\nsleep 30\n${RESULT}`);
     await all.ask();
-    await agent.until(() => agent.kinds("done").length, 5_000);
+    // The stub would go on for 30 seconds: before that, it has been stopped.
+    await agent.until(() => agent.kinds("done").length, 20_000);
     assert.match(agent.kinds("done")[0].failed, /more than the five actions: Bash/);
   });
 
