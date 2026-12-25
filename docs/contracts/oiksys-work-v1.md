@@ -160,10 +160,14 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
   without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
   A page inside another one, the preview of «Tu empresa», writes nothing there: who is signed in is still who looks.
-- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
-  sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
-  ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
-  a guest does the same.
+- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document: what was there stays and is
+  put right. After more than a minute out of sight the frame loads the page again instead, and goes back to where it was
+  scrolled; no page has anything to do for it. What was only chosen or marked, and not in the address, has to be chosen again.
+- **What is half written** is not lost by that. With something written in a `<form>`, or something shown only once
+  (`data-ok-once`, as a new password), everything else is hidden and only that stays (`data-ok-apart`), with «Dejarlo sin
+  guardar». When it is saved or left, the page loads. A search box and a form with `data-ok-kept`, which keeps its own draft,
+  do not count. A write that is on its way ends first. The page of a guest, which is one block, covers itself and reads the
+  session and that block again.
 - **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
 - **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
   server. The person, the session and the permissions stay the same.
@@ -239,10 +243,10 @@ link to it. It is new and only the example answers it: the page asks when `can` 
 moment out. It asks for the same permission as the list the row was in. What still waits, does not exist or this person may
 not see gives the same 404, and the page only says that it no longer waits. It is asked again each time somebody comes back
 to the tab, like the lists.
-After more than a minute away, what was still on its way ends before anything is read again: an answer of before never puts
-back what this person has lost. Of two answers to the same question, only the one asked for last counts. The line that says
-what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away or
-deleted keeps «Deshacer» without its name, and the server decides.
+Of two answers to the same question, only the one asked for last counts. The line that says
+what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away,
+deleted or finished in an application keeps «Deshacer» without its name, because nobody can tell whose it is now: the server
+or the application decides.
 
 `GET /api/work/v1/people` gives the team members who can receive work.
 
@@ -313,7 +317,11 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
 last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
-Both pages read through `home-reads.js`, so a new source is in the two.
+Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
+next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
+there when the client is closed, while it is read again.
+**Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
+gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
 
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
@@ -359,6 +367,7 @@ messages. The unfiltered summary drops a message once classified. All four roles
 contributions within their individual scopes. The directory grants, clinical notes and visit grants are independent.
 
 - **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
+- **What comes from Plane is of the projects the person is in**: the pieces, the notifications and the expired offers. Seeing a client in Anuncios does not bring them.
 - **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.
 - **To see each failure:** `?guardar=403`, `409`, `503` or `perdido` (the answer never comes) makes the next writes of that browser fail so, until `?guardar=ok`.
   A simulated conflict on a current task or to-do moves its due date one day forward and returns that revised row.

@@ -161,6 +161,25 @@ for (const { name, wide, launch, context } of browsers()) {
       await crm.locator("table").waitFor();
     });
 
+    open("an open client asks only for what is its own, and the list for the rest of Inicio when it is back", "/next/clientes/", async ({ page, origin }) => {
+      const asked = [], besideNames = /^\/api\/(sections\/(plan|paid|notifications)$|sections\/studio(\?mine=1)?$|inicio\/avisos|work\/v1\/later|anuncios\/v1\/clients(\/totals\?.*)?$)/;
+      page.on("request", (one) => { const { pathname, search } = new URL(one.url()); if (pathname.startsWith("/api/")) asked.push(pathname + search); });
+      const href = await client(page, "Motor Ejemplo").getByRole("link").getAttribute("href");
+      await page.goto("about:blank");
+      asked.length = 0;
+      await page.goto(new URL(href, origin + "/next/clientes/").href);
+      await page.waitForSelector('[data-block="ads"] .ok-figures');
+      await page.waitForLoadState("networkidle");
+      assert.deepEqual(asked.filter((one) => besideNames.test(one)), []);
+      assert.ok(asked.length <= 15, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
+      asked.length = 0;
+      await back(page, wide);
+      await page.waitForSelector(".ok-client-n");
+      await page.waitForLoadState("networkidle");
+      assert.ok(asked.some((one) => besideNames.test(one)), "now it says what Inicio says");
+      assert.ok(asked.length <= 13, `the list asks ${asked.length} times: ${asked.join(" ")}`);
+    });
+
     open("a role without the registry has no button, and one without an application has no block", "/next/clientes/?rol=accounts", async ({ page }) => {
       assert.equal(await page.getByRole("button", { name: "Nuevo cliente" }).count(), 0);
       await client(page, "Grupo Ejemplo Sur").getByRole("link").click();

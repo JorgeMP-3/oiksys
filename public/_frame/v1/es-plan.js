@@ -1,7 +1,7 @@
 // OikSys frame v1 · the Spanish text of Plan. What it shares with Inicio and Clientes is in es-work.js.
 import { catalogue, clientText } from "./client-words.js";
 
-const missing = "Plane aún no indica cuándo sale cada campaña ni quién la lleva. Hoy el retraso solo se puede estimar por el fin de la oferta.";
+const missing = "Plane aún no da la fecha de salida de cada campaña ni quién la lleva: las del ejemplo son inventadas. Sin ellas, el retraso solo se puede estimar por el fin de la oferta.";
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default catalogue({
@@ -14,7 +14,7 @@ export default catalogue({
   state: {
     offer: { available: "Lista", undated: "Sin fecha de fin", missing: "Falta la ficha" }, until: (day) => `Hasta el ${day}`, expired: (day) => (day ? `Caducó el ${day}` : "Caducada"),
     legal: { generado: "Generados", aportado: "Aportados", descuadre: "No cuadran", faltan_datos: "Faltan datos", sin_plantilla: "Sin plantilla", condicion_no_cumplida: "No cumple la condición", waiting: "Esperan la oferta", unknown: "Sin dato" },
-    piece: { approved: "Aprobada", completed: "Terminada", review: "En revisión", producing: "En producción", ready_for_design: "Por diseñar", briefing: "En briefing", needs_information: "Faltan datos", needs_attention: "Necesita atención", cancelled: "Cancelada", unknown: "Sin estado" },
+    piece: { approved: "Aprobada", completed: "Terminada", review: "En revisión", producing: "En curso", ready_for_design: "Lista para diseñar", briefing: "En briefing", needs_information: "Falta información", needs_attention: "Necesita atención", cancelled: "Cancelada", unknown: "Sin estado" },
     ads: { missing: "Sin publicar", paused: "Anuncios parados", unknown: "Sin dato" }, running: (n) => plural(n, "anuncio en marcha", "anuncios en marcha"), runningShort: (n) => plural(n, "anuncio", "anuncios"),
   },
   standing: { late: "Con retraso", tight: "Va justa", preparing: "En preparación", live: "En marcha", paused: "Parada", finished: "Terminada", cancelled: "Cancelada", unknown: "Publicación sin confirmar" },
@@ -35,7 +35,7 @@ export default catalogue({
   next: { sigue: "Sigue", pausada: "Anuncios parados", pendiente: "Sin decidir", sin_clon: "Sin continuación" },
   open: { plane: "Abrir en Plane", pieces: "Piezas del cliente" },
   total: (month, spend, leads, cpl) => `En ${month}: ${spend} de gasto y ${plural(leads, "lead", "leads")}${cpl ? `, a ${cpl} por lead` : ""}.`, refresh: "Actualizar", read: (time) => `Leído de Plane a las ${time}.`,
-  dates: "Fechas de salida y personas", missing, needs: `Aún no existe. ${missing}`,
+  dates: "Fechas de salida y personas simuladas", missing, needs: `Aún no existe. ${missing}`,
   partial: "Hay más campañas de las que se han podido leer: los números son al menos estos.", least: (n) => `al menos ${n}`,
   incomplete: ["Sin coincidencias en las páginas leídas", ""], empty: (month) => [`No hay campañas en ${month}`, clientText("Salen de los ciclos del mes de cada cliente en Plane.")], emptyArea: (area) => [`Nada pendiente para ${area}`, "Lo que haya que preparar este mes aparecerá aquí."], noMatch: ["Ninguna campaña con esos filtros", ""],
   gone: ["Esa campaña no está en este mes", "Puede ser de otro mes, o de un cliente que no ves."],
