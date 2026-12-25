@@ -14,6 +14,9 @@ RUN corepack pnpm install --frozen-lockfile --prod --ignore-scripts
 FROM base
 COPY --from=deps /app/node_modules node_modules
 COPY package.json LICENSE THIRD_PARTY_NOTICES.md ./
+COPY deploy/server/postgres-LICENSE.txt ./licenses/
+RUN cp /usr/local/LICENSE licenses/node-LICENSE.txt && \
+    test -s node_modules/postgres/package.json && grep -q '"license": "Unlicense"' node_modules/postgres/package.json
 COPY src src
 COPY public public
 COPY content content

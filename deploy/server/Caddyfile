@@ -42,6 +42,19 @@
 	import public
 	@private path /internal /internal/* /healthz* /__* /auth/login /auth/callback
 	respond @private 404
+	handle /source/oiksys-{$REVISION}.tar.gz {
+		forward_auth portal:8080 {
+			uri /auth/session
+			header_up Host {$PORTAL}
+		}
+		header Cache-Control "private, no-store"
+		header Content-Disposition "attachment"
+		root * /
+		file_server
+	}
+	handle /source/* {
+		respond 404
+	}
 	redir /equipo /equipo/ 308
 	handle_path /equipo/* {
 		# Static panel only. Ask the BFF for live administration rights on each request.

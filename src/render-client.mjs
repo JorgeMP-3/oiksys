@@ -1,4 +1,5 @@
 import { esc } from "./render.mjs";
+import { sourceLink } from "./source-link.mjs";
 
 export function clientPage({ logo, guides }) {
   // The public card of Plane explains reading; the guides about managing are internal.
@@ -10,5 +11,5 @@ export function clientPage({ logo, guides }) {
 <section aria-labelledby="projects-title"><h2 id="projects-title">Tus proyectos</h2><p role="status" data-client-status>Cargando tus proyectos…</p><div class="shell-work-grid" data-client-projects></div></section>
 <section id="guias" aria-labelledby="guides-title"><h2 id="guides-title">Guías de Plane</h2><div class="shell-work-grid">${planeGuides.map(guide => `<article class="nx-card"><h3>${esc(guide.title)}</h3><p>${esc(guide.text)}</p><ul>${guide.script.map(step => `<li>${esc(step)}</li>`).join("")}</ul></article>`).join("")}</div></section>
 <section class="shell-session-error" role="alert" hidden data-session-error><h2>Vuelve a entrar</h2><p>Tu sesión no está disponible.</p><a class="btn" href="/auth/login">Entrar con Plane</a></section><div class="shell-view-notice" hidden data-plane-connect><h2 data-plane-connect-title>Conecta tu cuenta de Plane</h2><p data-plane-connect-text>Has entrado con tu cuenta de {marca}. Lo que vive en Plane necesita que la conectes una vez: después vuelves aquí.</p><a class="btn" href="/auth/plane/connect" data-plane-connect-link>Conectar Plane</a></div></div></main>
-<footer class="shell-footer"><div class="wrap"><span>{COMPANY} {MARCA}</span><a href="#guias">Guías de Plane</a></div></footer></div><script src="/client.js" type="module"></script></body></html>`;
+<footer class="shell-footer"><div class="wrap"><span>{COMPANY} {MARCA}</span>${sourceLink()}<a href="#guias">Guías de Plane</a></div></footer></div><script src="/client.js" type="module"></script></body></html>`;
 }

@@ -139,12 +139,14 @@ services:
       PORTAL: ${PORTAL}
       LOGIN: ${LOGIN}
       TLS: ${TLS}
+      REVISION: ${REVISION}
       XDG_CONFIG_HOME: /tmp
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${STATE}/caddy:/data
       - ${STATE}/site/public/brand:/brand:ro
       - ${STATE}/admin:/admin:ro
+      - ${STATE}/release/source.tar.gz:/source/oiksys-${REVISION}.tar.gz:ro
     networks: [edge, front, login]
     ports: ["80:80", "443:443"]
     depends_on: {portal: {condition: service_healthy}}
