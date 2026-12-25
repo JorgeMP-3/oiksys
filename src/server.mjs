@@ -387,6 +387,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (tokens.provider === "emergency") return Boolean(await emergencyPerson(map?.db ?? db, roles, tokens.user?.id));
     return (tokens.provider !== OIDC && !tokens.oidc) || Boolean(await anchorPerson(tokens, map));
   }
+  // Whoever sends an enrolment mail proves the second factor in an OikSys sign-in, also with Plane connected. A session
+  // that only comes from Plane, or an emergency one, carries no proof.
+  const provedSecondFactor = ({ tokens }) => (tokens.oidc ?? (tokens.provider === OIDC ? tokens : null))?.mfa === true;
   // Agentes (/agentes/, Hermes's panel and /api/agentes, #1530): whoever holds agente · administrar enters only from a
   // session that proved the second factor, whatever its provider. A Plane-only session and an emergency one carry no
   // proof, so they still administer and recover everything else but not Agentes. Asked by identity.v1 on every verify of
@@ -1396,6 +1399,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (adoptedResendPath) {
           if (!adoptedResends) throw new OAuthError(404, "not_found");
           if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (!provedSecondFactor(session)) throw new OAuthError(403, "mfa_required");
           if (url.search) throw new OAuthError(400, "invalid_request");
           const [, personId] = adoptedResendPath;
           if ((!personId && req.method !== "GET") || (personId && req.method !== "POST"))
@@ -1418,8 +1422,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (invitationPath) {
           if (!invitations) throw new OAuthError(404, "not_found");
           if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
-          const oidcSession = session.tokens.oidc ?? (session.tokens.provider === OIDC ? session.tokens : null);
-          if (oidcSession?.mfa !== true) throw new OAuthError(403, "mfa_required");
+          if (!provedSecondFactor(session)) throw new OAuthError(403, "mfa_required");
           if (url.search) throw new OAuthError(400, "invalid_request");
           const [, invitationId, action] = invitationPath;
           if ((!invitationId && !["GET", "POST"].includes(req.method)) || (invitationId && req.method !== "POST"))

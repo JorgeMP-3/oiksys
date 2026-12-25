@@ -11,6 +11,6 @@
 | How to add an application | [One file per module](one-file-per-module.md) |
 | Why try the kit in the portal, what it costs and what to use if it falls short | [Comparison of interface foundations](interface-foundation.md) |
 | Which screens OikSys will have, what each button needs and how they are built | [The plan of the interface](interface-plan.md), not built |
-| Which check protects each operation | [Capability authorization](capability-authorization.md), an audit made in the previous repository |
+| Which check protects each operation of the portal, and which test proves it | [Capability authorization](capability-authorization.md) |
 
 Each piece keeps its own guide: [the connector](../mcp/README.md), [the kit](../devkit/README.md), [the example tool](../example/README.md) and [the example company](../deploy/example/README.md).
