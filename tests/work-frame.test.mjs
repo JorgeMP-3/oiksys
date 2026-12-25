@@ -1,0 +1,99 @@
+// The frame of the application, the same around every page: what the plan asks of each one (docs/interface-plan.md,
+// «Checks that are the same for every piece»), in the example agency and in both engines.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { startExample } from "../deploy/example/server.mjs";
+import { OWNER } from "../test-support/herramientas.mjs";
+
+const PAGES = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/", "/next/perfil/", "/next/guias/"], WIDTHS = [1440, 1024, 768, 390];
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true, frame: "defecto", person: OWNER, news: "vacio" }); });
+after(() => demo?.close());
+
+for (const { name, launch, context } of browsers(["computer"])) {
+  describe(name.split(",")[0], { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-band" }, use));
+
+    open("the title and the search are in the same place in every page and width, and nothing overflows", "/next/", async ({ page, origin }) => {
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        const seen = [];
+        for (const path of PAGES) {
+          await page.goto(origin + path, { waitUntil: "load" });
+          seen.push(await page.evaluate(() => {
+            const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = [...document.querySelectorAll("[data-ok-search-input], [data-ok-search-open]")].find((one) => one.offsetParent);
+            return { title: box(document.querySelector(".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+          }));
+        }
+        for (const [i, one] of seen.entries()) assert.deepEqual(one, { ...seen[0], wide: 0 }, `${PAGES[i]} at ${width}`);
+      }
+    });
+
+    open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
+      for (const path of PAGES) {
+        await page.goto(origin + path);
+        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-side [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
+        assert.ok(marked.length <= 1, path);
+        if (marked.length && path !== "/next/guias/") assert.equal(marked[0], title);
+        assert.equal(h1, 1, `${path} has one title`);
+      }
+    });
+
+    open("the search finds a page of the whole list and a client", "/next/", async ({ page }) => {
+      await page.keyboard.press("/");
+      await page.keyboard.type("bandeja");
+      await page.getByRole("option", { name: /Bandeja/ }).waitFor();
+      await page.locator("[data-ok-search-input]").fill("motor");
+      await page.getByRole("option", { name: /Motor Ejemplo/ }).click();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Motor Ejemplo");
+    });
+
+    open("Todo leaves what is written in its filter, and Enter opens the first", "/next/todo/", async ({ page }) => {
+      const input = page.getByRole("searchbox", { name: "Filtrar" });
+      await input.fill("zzz");
+      await page.getByText("Nada con ese nombre").waitFor();
+      await input.fill("guia");
+      assert.ok(await page.locator(".ok-all li:visible").count() < 5);
+      await input.fill("clientes trabajo");
+      await input.press("Enter");
+      await page.waitForURL(/\/next\/clientes\/$/);
+    });
+
+    open("light and dark are chosen in the menu of the person and stay", "/next/todo/", async ({ page }) => {
+      await page.locator(".ok-who.is-side summary").click();
+      await page.getByRole("button", { name: "Oscuro" }).click();
+      await page.reload();
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
+    });
+
+    open("nothing of a person is seen by the next one, going back included", "/next/", async ({ page, origin }) => {
+      await page.waitForSelector(".ok-row");
+      for (const path of ["/next/perfil/", "/next/"]) await page.goto(origin + path);
+      await page.goto(origin + "/next/todo/?rol=accounts");
+      for (const _ of [1, 2, 3]) {
+        await page.goBack();
+        await page.waitForLoadState();
+        await page.waitForFunction(() => !document.body.hidden);
+        assert.doesNotMatch(await page.locator("body").innerText(), /Olga Ejemplo/, page.url());
+      }
+      await page.goto(origin + "/next/?rol=admin");
+    });
+
+    open("the page does not move while it loads", "/next/todo/", async ({ page, origin }) => {
+      if (name.startsWith("webkit")) return; // It does not measure it.
+      await page.addInitScript(() => { globalThis.moved = 0; new PerformanceObserver((list) => { for (const one of list.getEntries()) if (!one.hadRecentInput) globalThis.moved += one.value; }).observe({ type: "layout-shift", buffered: true }); });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const path of ["/next/", "/next/clientes/", "/next/todo/"]) {
+          await page.goto(origin + path, { waitUntil: "networkidle" });
+          const moved = await page.evaluate(() => globalThis.moved);
+          assert.ok(moved <= 0.1, `${path} at ${width}: ${moved}`);
+        }
+      }
+    });
+  });
+}
