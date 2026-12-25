@@ -12,6 +12,7 @@ import { ALIASES, CANONICAL } from "../src/frame-pages.mjs";
 import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import H from "../public/_frame/v1/es-help.js";
 import T from "../public/_frame/v1/es.js";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -44,11 +45,11 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
 
-  // The first of the written guides of the frame's Guías, and only there.
+  // Ayuda answers it by itself, with the menu of today, and does not lead here (tests/frame-first-day-guide.test.mjs says the same of its own).
   const guides = await (await on.pedir("/next/guias/", cookie)).text();
   const { guides: written } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
-  // «Tu primer día» goes first (tests/frame-first-day-guide.test.mjs), this one right after it.
-  assert.deepEqual(written.filter((one) => one.group === "first").map((one) => [one.href, one.title])[1], [INTERFACE_GUIDE, "La interfaz nueva"]);
+  assert.ok(!written.some((one) => one.href === INTERFACE_GUIDE));
+  assert.equal(H.answers.interfaz[1], "La interfaz nueva");
   assert.deepEqual(written.filter((one) => one.href && !one.href.startsWith("/next/")), [], "no written guide leads to the earlier frame");
   // A video recorded with the interface of before (content/guides.json, old_interface) says so.
   assert.deepEqual(written.filter((one) => one.old).map((one) => one.id), ["nexo", "incidencias", "webs-publicar", "webs-comparar", "webs-aprobar"]);

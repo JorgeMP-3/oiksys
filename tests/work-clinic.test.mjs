@@ -183,6 +183,7 @@ test("whoever opens an agenda they may not read, or a patient who is not theirs,
   assert.match(page, /Ese paciente no está entre los que puedes ver\./);
   assert.match(page, /href="\/citas\/">Ver toda la agenda/);
   assert.doesNotMatch(page, /class="visit"/);
+  assert.match(page, /data-arrival-status/, "the script of the agenda writes there as soon as it starts");
 
   // Without «Ver citas» and with «Registrar llegadas» the entry is still in the menu, and the page is refused by the application.
   const { version } = await admin.json(grants);

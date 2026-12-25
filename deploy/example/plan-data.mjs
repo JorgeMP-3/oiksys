@@ -6,7 +6,9 @@ import { shiftMonth as shift } from "../../public/planner-model.js";
 import { workday } from "../calendar.mjs";
 
 const DAY_MS = 86400_000, DEFINITION = "00000000-0000-4000-8000-0000000000d1";
-export const dayOf = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(date);
+// One calendar for all: each one made holds memory that JavaScript does not count, and the figures ask for thousands of days.
+const MADRID = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
+export const dayOf = (date) => MADRID.format(date);
 const plus = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
 const lastDay = (month) => plus(shift(month, 1) + "-01", -1);
 
