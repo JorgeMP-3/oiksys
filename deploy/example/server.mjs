@@ -14,14 +14,14 @@
 //   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
-import { createServer } from "node:http";
+import { demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
+import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { withNews } from "./news-preview.mjs";
@@ -307,14 +307,7 @@ let newsMode = "vacio", viewsMode = "no";
 const options = { signIn: false, person: ANA };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-// The BFF's session cookie (__Host-nexo) needs https or a browser that takes http://localhost for it. This server is
-// plain http, so the browser keeps the same value under another name, without Secure.
-const COOKIE = "oiksys-example", OUT = "out", SIGNED_OUT = `${COOKIE}=${OUT}; Path=/; HttpOnly; SameSite=Lax`;
-const cookieOf = (header) => new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]*)`).exec(header ?? "")?.[1] ?? "";
-const upstreamCookie = (header) => (header ?? "").replace(`${COOKIE}=`, "__Host-nexo=");
-const browserCookie = (line) => (!line.startsWith("__Host-nexo=") ? line : /^__Host-nexo=(?:;|$)/.test(line) ? SIGNED_OUT
-  : line.replace("__Host-nexo=", `${COOKIE}=`).replace(/;\s*Secure/i, ""));
-const signedIn = async (person) => `${COOKIE}=${await f.sesion(person)}; Path=/; HttpOnly; SameSite=Lax`;
+const { enter, forward, upstreamCookie } = demoTransport("oiksys-example", person => f.sesion(person));
 
 async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -469,13 +462,7 @@ async function answer(req, res) {
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
-  if (url.pathname === "/auth/oidc/login" || url.pathname === "/auth/login") return res.writeHead(302, { location: "/__entrar" }).end();
-  // A new session each time: «Salir» in the page ends the session for real, and the next visit must still get in.
-  if (url.pathname === "/__entrar") return res.writeHead(302, { "set-cookie": await signedIn(PEOPLE[url.searchParams.get("quien")] ?? options.person), location: "/next/" }).end();
-  if (url.pathname === "/__salir") return res.writeHead(302, { "set-cookie": SIGNED_OUT, location: "/next/" }).end();
-  // The first visit is already signed in; after «Salir» it is not, until the person enters again.
-  if (options.signIn && req.method === "GET" && !cookieOf(req.headers.cookie) && (req.headers.accept ?? "").includes("text/html"))
-    return res.writeHead(302, { "set-cookie": await signedIn(options.person), location: req.url }).end();
+  if (await enter(req, res, url, options, PEOPLE)) return;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
@@ -520,14 +507,7 @@ async function answer(req, res) {
     const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
-  // A write reaches the BFF as the browser would send it in production: with its body and the portal's origin.
-  const writes = !["GET", "HEAD"].includes(req.method), chunks = [];
-  if (writes) for await (const chunk of req) chunks.push(chunk);
-  const upstream = await fetch(f.base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
-    headers: { cookie: upstreamCookie(req.headers.cookie), ...(writes ? { origin: PUBLIC_ORIGIN } : {}), ...Object.fromEntries(["x-csrf-token", "content-type", "range", "if-range", "accept", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-site"].filter((name) => req.headers[name]).map((name) => [name, req.headers[name]])) } });
-  const headers = Object.fromEntries([...upstream.headers].filter(([name]) => !["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(name)));
-  const cookies = upstream.headers.getSetCookie().map(browserCookie);
-  if (cookies.length) headers["set-cookie"] = cookies;
+  const { upstream, headers } = await forward(req, f.base);
   if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(await withNews(await upstream.text(), newsMode, "OikSys"));
   // The synthetic person has no Plane behind: their projects are put into the session the page reads.
   if (url.pathname === "/auth/session" && upstream.ok) {
@@ -538,9 +518,7 @@ async function answer(req, res) {
       projects: projectsKnown && projectsMode !== "ninguno" ? PROJECTS : [] };
     return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(frameMode === "defecto" ? { frame_default: true } : {}), ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
   }
-  // The BFF writes its public origin in the policy of a tool and of the page that frames it; here that is this address.
-  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, `http://${req.headers.host}`);
-  res.writeHead(upstream.status, headers).end(Buffer.from(await upstream.arrayBuffer()));
+  return respond(req, res, url, upstream, headers);
 }
 
 /**
@@ -555,16 +533,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];
   await publishExamples();
-  const front = createServer((req, res) => answer(req, res).catch((error) => {
-    console.error(req.method, req.url.split("?")[0], error);
-    if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" });
-    res.end();
-  }));
-  await new Promise((resolve, reject) => front.once("error", reject).listen(port, host, resolve));
-  return { address: `http://localhost:${front.address().port}`, close: async () => {
-    front.closeAllConnections(); await new Promise((resolve) => front.close(resolve));
-    for (const close of closers.reverse()) await close();
-  } };
+  return listenDemo(answer, port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

@@ -2,7 +2,9 @@
 
 Everything here is invented. `pnpm start` runs [`server.mjs`](server.mjs): the real server of the portal, with a PostgreSQL that lives in memory, and made-up answers for the applications that are not in this repository. It contacts nobody and keeps nothing.
 
-An **installation** is one folder like this one:
+For a company without Plane, use the [workshop example](../workshop/README.md) or follow the [installation guide](../../docs/without-plane.md).
+
+An **installation** is one folder like this one.
 
 | File | What it says |
 |---|---|

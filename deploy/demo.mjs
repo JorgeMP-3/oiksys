@@ -1,0 +1,57 @@
+// Local demos only. The real BFF owns sessions, permissions, documents and tool responses.
+import { createServer } from "node:http";
+import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+
+export function demoTransport(COOKIE, session) {
+  // The BFF's session cookie (__Host-nexo) needs https or a browser that takes http://localhost for it. This server is
+  // plain http, so the browser keeps the same value under another name, without Secure.
+  const OUT = "out", SIGNED_OUT = `${COOKIE}=${OUT}; Path=/; HttpOnly; SameSite=Lax`;
+  const cookieOf = (header) => new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]*)`).exec(header ?? "")?.[1] ?? "";
+  const upstreamCookie = (header) => (header ?? "").replace(`${COOKIE}=`, "__Host-nexo=");
+  const browserCookie = (line) => (!line.startsWith("__Host-nexo=") ? line : /^__Host-nexo=(?:;|$)/.test(line) ? SIGNED_OUT
+    : line.replace("__Host-nexo=", `${COOKIE}=`).replace(/;\s*Secure/i, ""));
+  const signedIn = async (person) => `${COOKIE}=${await session(person)}; Path=/; HttpOnly; SameSite=Lax`;
+
+  async function enter(req, res, url, options, people) {
+    if (url.pathname === "/auth/oidc/login" || (options.plane !== false && url.pathname === "/auth/login")) return res.writeHead(302, { location: "/__entrar" }).end();
+    // A new session each time: «Salir» in the page ends the session for real, and the next visit must still get in.
+    if (url.pathname === "/__entrar") return res.writeHead(302, { "set-cookie": await signedIn(people[url.searchParams.get("quien")] ?? options.person), location: "/next/" }).end();
+    if (url.pathname === "/__salir") return res.writeHead(302, { "set-cookie": SIGNED_OUT, location: "/next/" }).end();
+    // The first visit is already signed in; after «Salir» it is not, until the person enters again.
+    if (options.signIn && req.method === "GET" && !cookieOf(req.headers.cookie) && (req.headers.accept ?? "").includes("text/html"))
+      return res.writeHead(302, { "set-cookie": await signedIn(options.person), location: req.url }).end();
+  }
+
+  async function forward(req, base) {
+    // A write reaches the BFF as the browser would send it in production: with its body and the portal's origin.
+    const writes = !["GET", "HEAD"].includes(req.method), chunks = [];
+    if (writes) for await (const chunk of req) chunks.push(chunk);
+    const upstream = await fetch(base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
+      headers: { cookie: upstreamCookie(req.headers.cookie), ...(writes ? { origin: PUBLIC_ORIGIN } : {}), ...Object.fromEntries(["x-csrf-token", "content-type", "range", "if-range", "accept", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-site"].filter((name) => req.headers[name]).map((name) => [name, req.headers[name]])) } });
+    const headers = Object.fromEntries([...upstream.headers].filter(([name]) => !["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(name)));
+    const cookies = upstream.headers.getSetCookie().map(browserCookie);
+    if (cookies.length) headers["set-cookie"] = cookies;
+    return { upstream, headers };
+  }
+
+  return { enter, forward, upstreamCookie };
+}
+
+export async function respond(req, res, url, upstream, headers) {
+  // The BFF writes its public origin in the policy of a tool and of the page that frames it; here that is this address.
+  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, `http://${req.headers.host}`);
+  res.writeHead(upstream.status, headers).end(Buffer.from(await upstream.arrayBuffer()));
+}
+
+export async function listenDemo(answer, port, host, closers) {
+  const front = createServer((req, res) => answer(req, res).catch((error) => {
+    console.error(req.method, req.url.split("?")[0], error);
+    if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" });
+    res.end();
+  }));
+  await new Promise((resolve, reject) => front.once("error", reject).listen(port, host, resolve));
+  return { address: `http://localhost:${front.address().port}`, close: async () => {
+    front.closeAllConnections(); await new Promise((resolve) => front.close(resolve));
+    for (const close of closers.reverse()) await close();
+  } };
+}
