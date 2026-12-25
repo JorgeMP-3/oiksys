@@ -23,7 +23,7 @@ const FOOT = [entry("all", "Menú completo", "/next/todo/", "all"), entry("help"
 export const COMPANIES = {
   agency: {
     site: { installation: { name: "Empresa Ejemplo" } }, role: "Administrador", plane: "http://plane.example.test",
-    clients: ["Grupo Ejemplo Sur", "Concesionario Norte", "Motor Ejemplo", "Talleres de Prueba", "Prueba Hermanos"].map((name, i) => ({ id: id(i + 1), name })),
+    clients: ["Hotel Cala Surna", "Óptica Nortelia", "Panadería Calamiga", "Academia Trazal", "Gimnasio Ritmara"].map((name, i) => ({ id: id(i + 1), name })),
     menu: [HOME, CLIENTS, entry("studio", "Piezas", PAGES.studio, "studio"), entry("results", "Resultados", PAGES.results, "results"), entry("plan", "Plan", PAGES.plan, "plan"), entry("webs", "Webs", PAGES.webs, "webs")],
     data: { sources: ["tasks", "todos", "pieces", "reception", "signals", "notifications", "agents"], can: ["approve", "todos", "done", "later", "outcome", "clients", "tools"] },
   },

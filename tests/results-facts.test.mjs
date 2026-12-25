@@ -5,7 +5,7 @@ import { reportOf } from "../deploy/example/results-data.mjs";
 import R from "../public/_frame/v1/es-results.js";
 import { adsVerdictOf, beforeOf, causesOf, datesOf, partedOf, periodOf, placeOf, queryOf, segmentsOf, todayIs, totalOf, verdictOf, whyOf } from "../public/_frame/v1/results-facts.js";
 
-const today = todayIs(), dates = datesOf("last_30_days", today), before = beforeOf(dates), LABELS = { noBrand: "Sin marca", noVehicle: "Sin clasificar", noModel: "Sin modelo", meta: "Meta" };
+const today = todayIs(), dates = datesOf("last_30_days", today), before = beforeOf(dates), LABELS = { noBrand: "Sin marca", noVehicle: "Sin clasificar", noModel: "Sin producto", meta: "Meta" };
 const report = (index) => segmentsOf(reportOf(index, "x", new URLSearchParams({ from: dates.from, to: dates.to, compare_from: before.from, compare_to: before.to, granularity: "day" })).report, null);
 const points = (values) => values.map((total, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, metrics: { total } }));
 
@@ -22,7 +22,7 @@ test("each invented client tells its own story, also when they are read one afte
   const [better, worse, missing] = [0, 1, 2].map(report);
   assert.deepEqual([better, worse, missing].map((segments) => verdictOf(segments).kind), ["good", "bad", "incomplete"]);
   assert.notDeepEqual(totalOf(better[0]), totalOf(worse[0]));
-  assert.equal(whyOf(worse[0], LABELS).name, "Brisa, Nuevo");
+  assert.equal(whyOf(worse[0], LABELS).name, "Nortelia, Sol");
   assert.ok(partedOf(worse[0].series), "the day it began is known");
   assert.equal(partedOf(missing[0].series), null);
 });

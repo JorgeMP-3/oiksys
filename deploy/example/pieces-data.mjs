@@ -7,24 +7,24 @@ import { advertsOf } from "./results-data.mjs";
 // `due` is counted in days from today and `ago` in hours before now, as in ../work-demo.mjs.
 const image = (name, width, height) => ({ src: `/pieces/${name}.webp`, width, height });
 export const morePieces = (client) => [
-  { n: 7, name: "Carrusel Nova de ocasión", format: "1080 × 1350", client: client(0), author: "marta", ago: 7, preview: image("nova-ocasion", 1080, 1350), note: "Cambia el precio de la tarjeta 3, como pedisteis.", state: "review" },
-  { n: 8, name: "Vídeo de neumáticos de invierno", format: "1080 × 1920", client: client(1), author: "luis", ago: 52, preview: image("neumaticos", 1080, 1920), note: "Dura 12 segundos. La locución es la definitiva.", state: "review" },
+  { n: 7, name: "Carrusel Dunas con desayuno", format: "1080 × 1350", client: client(0), author: "marta", ago: 7, preview: image("nova-ocasion", 1080, 1350), note: "Cambia el precio de la tarjeta 3, como pedisteis.", state: "review" },
+  { n: 8, name: "Vídeo de gafas de sol Cendal", format: "1080 × 1920", client: client(1), author: "luis", ago: 52, preview: image("neumaticos", 1080, 1920), note: "Dura 12 segundos. La locución es la definitiva.", state: "review" },
   { n: 10, name: "Propuesta de campaña de primavera", client: client(2), author: "marta", ago: 75, what: "proposal", state: "review" },
-  { n: 11, name: "Banner de la revisión gratis", client: client(1), author: "marta", due: 1, state: "doing" },
-  { n: 12, name: "Carrusel de financiación al 0 %", format: "1080 × 1350", client: client(0), author: "marta", due: 0, preview: image("financiacion", 1080, 1350), state: "doing",
-    changes: { by: "luis", text: "El TAE no se lee en el móvil: súbelo de tamaño. Y quita la segunda línea del precio, que ya sale en la tarjeta 2.", ago: 5 } },
+  { n: 11, name: "Banner de la revisión visual gratuita", client: client(1), author: "marta", due: 1, state: "doing" },
+  { n: 12, name: "Carrusel de la suite Mirador", format: "1080 × 1350", client: client(0), author: "marta", due: 0, preview: image("financiacion", 1080, 1350), state: "doing",
+    changes: { by: "luis", text: "El precio no se lee en el móvil. Ponlo más grande. Y quita la segunda línea del precio, que ya sale en la tarjeta 2.", ago: 5 } },
   { n: 13, name: "Historia de puertas abiertas", client: client(2), author: "luis", due: 3, state: "doing" },
-  { n: 14, name: "Carrusel de mantenimiento de verano", client: client(1), author: null, due: 14, phase: "needs_information", state: "todo" },
-  { n: 15, name: "Vídeo de presentación de Brisa Sport", client: client(0), author: "marta", due: 6, phase: "ready_for_design", state: "todo" },
-  { n: 16, name: "Banner del plan de ayudas", client: client(2), author: "ana", state: "todo" },
-  { n: 17, name: "Banner Nova, entrega en 48 h", format: "1200 × 628", client: client(0), author: "marta", approvedAgo: 22, preview: image("entrega-48", 1200, 628), state: "approved" },
-  { n: 18, name: "Vídeo de cita previa en el taller", format: "1080 × 1920", client: client(1), author: "marta", approvedAgo: 47, preview: image("cita-previa", 1080, 1920), state: "approved" },
-  { n: 19, name: "Carrusel de renting para autónomos", format: "1080 × 1350", client: client(2), author: "luis", approvedAgo: 74, preview: image("autonomos", 1080, 1350), state: "approved" },
+  { n: 14, name: "Carrusel de cuidado de las lentillas", client: client(1), author: null, due: 14, phase: "needs_information", state: "todo" },
+  { n: 15, name: "Vídeo de presentación de la suite Mirador", client: client(0), author: "marta", due: 6, phase: "ready_for_design", state: "todo" },
+  { n: 16, name: "Banner del curso de masa madre", client: client(2), author: "ana", state: "todo" },
+  { n: 17, name: "Banner de salida tardía el domingo", format: "1200 × 628", client: client(0), author: "marta", approvedAgo: 22, preview: image("entrega-48", 1200, 628), state: "approved" },
+  { n: 18, name: "Vídeo de cita para una revisión visual", format: "1080 × 1920", client: client(1), author: "marta", approvedAgo: 47, preview: image("cita-previa", 1080, 1920), state: "approved" },
+  { n: 19, name: "Carrusel de desayunos en la oficina", format: "1080 × 1350", client: client(2), author: "luis", approvedAgo: 74, preview: image("autonomos", 1080, 1350), state: "approved" },
 ];
 
 // What there is to know of a piece before deciding (what the client asked for and nobody has answered, and what changed after
 // the version that waits), and how many versions it has had: what no server joins today.
-const NEWS = { 1: [{ kind: "change", by: "luis", text: "La cuota de la oferta pasa de 239 a 249 € al mes.", ago: 3 }], 2: [{ kind: "message", from: "carmen.soler@correo.example", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", ago: 26, answered: false }] };
+const NEWS = { 1: [{ kind: "change", by: "luis", text: "El precio de la escapada para dos pasa de 239 a 249 €.", ago: 3 }], 2: [{ kind: "message", from: "carmen.soler@correo.example", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", ago: 26, answered: false }] };
 const VERSION = { 7: 2, 8: 3, 12: 2, 17: 2 }, UNDO_MS = 30 * 60_000;
 const extras = (one, at) => ({ version: { n: one.version ?? VERSION[one.n] ?? 1, at: at.ago(one.ago ?? 0), by: at.person(one.author) },
   news: (NEWS[one.n] ?? []).map(({ by, ago, ...what }) => ({ ...what, ...(by ? { by: at.person(at.id(by)) } : {}), at: at.ago(ago) })) });

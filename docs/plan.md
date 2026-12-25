@@ -56,7 +56,7 @@ The owner chose the blue design, with the OikSys logo and name at top left and t
 2. **Contracts that only say what is promised.** Most are done. The longest one, `oiksys-frame-v1`, still tells its history.
 3. **Fewer switches.** `src/config.mjs` names 61 distinct `NEXO_…` and `OIKSYS_…` settings, including 20 binary switches and two modes that also accept `sombra` (shadow). Remove obsolete rollout switches after each transition. Keep the [tool contract](contracts/oiksys-caja-v1.md) opt-ins. A directory alone enables nothing. Tools require `OIKSYS_BFF_HERRAMIENTAS=1` and a directory. Full modules also need `OIKSYS_BFF_HERRAMIENTAS_B2=1`. Team actions that write need `OIKSYS_BFF_ACCIONES_EQUIPO=1` and the person's confirmation.
 4. **Move client permissions towards `cl_…`.** The [permissions](contracts/oiksys-permisos-v1.md) and [client registry](contracts/oiksys-client-registry-v1.md) contracts still accept Plane project UUIDs in grants and requests outside `clientes`. Current and former projects map to the same client. Unlinked UUIDs match only themselves in a list, but a wildcard can cover them. Preserve these rules while migrating stored grants, the connector and other callers. Resolve unmapped grants explicitly, test access before and after, and version both contracts before rejecting UUIDs.
-5. **Use language that fits any company.** Some texts still say «concesionario», and the monthly plan assumes brands and models. Move industry-specific wording and features to an installation or a module.
+5. **Use language that fits any company.** Some texts still say «cliente», and the monthly plan assumes brands and models. Move industry-specific wording and features to an installation or a module.
 
 ### 4. The applications
 

@@ -138,7 +138,7 @@ What a person can do today inside Bandeja, Inicio and Resumen, and where they wi
 | Bandeja, «Para mí» | Inicio, «Te toca» and what is unread in «Ha llegado» |
 | Bandeja, «Todo» (`?ver=todo`), with the notices already read | Inicio, «Ha llegado», filter «Vistos» |
 | «Ha entrado» (`#ha-entrado`): conversations to classify, and the older ones | «Te toca», filter «Por clasificar», with «Ver más antiguas» |
-| «En mis piezas» (`#en-mis-piezas`), with the link to all of them in Plane | «Ha llegado», with the same link |
+| «En mis tareas» (`#en-mis-piezas`), with the link to all of them in Plane | «Ha llegado», with the same link |
 | «Avisos» (`#avisos`) | Those of the departments are signals in «Te toca». Those of the agents, in «Ha llegado» |
 | «Te toca hoy», with its group «Más adelante» for after this week | «Te toca», with the same five groups |
 | «Mi organización»: the open pieces of each person, for whoever sees Estudio | Piezas. The same block moves there with the new Inicio |

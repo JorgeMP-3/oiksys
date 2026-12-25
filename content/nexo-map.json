@@ -9,7 +9,7 @@
         "OAuth",
         "API"
       ],
-      "connection_text": "Plane gestiona el trabajo de diseño y se conecta con las demás piezas por su API."
+      "connection_text": "Plane organiza los proyectos del equipo y se conecta con las demás aplicaciones por su API."
     },
     {
       "id": "administracion",
@@ -30,7 +30,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "Tableros reúne las pizarras de campañas del equipo. Sigue usando ClickUp como origen."
+      "connection_text": "Tableros reúne las pizarras de proyectos del equipo. Sigue usando ClickUp como origen."
     },
     {
       "id": "crm",
@@ -40,7 +40,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "CRM reúne los contactos y resultados de los concesionarios. El módulo está en pruebas antes de abrirse al equipo."
+      "connection_text": "CRM reúne los contactos y resultados de los clientes. El módulo está en pruebas antes de abrirse al equipo."
     },
     {
       "id": "anuncios",
@@ -111,7 +111,7 @@
     }
   ],
   "url": "{installation.origin}/",
-  "intro": "Las personas y los asistentes usan {marca} y sus herramientas. Plane gestiona el trabajo de diseño; los módulos tienen sus propios datos y despliegue.",
+  "intro": "Las personas y los asistentes usan {marca} y sus herramientas. Plane organiza los proyectos del equipo; los módulos tienen sus propios datos y despliegue.",
   "layers": [
     {
       "id": "personas",
@@ -199,17 +199,17 @@
       "id": "plane",
       "layer": "motor",
       "name": "Plane-v2",
-      "sub": "Trabajo de diseño",
+      "sub": "Gestión de proyectos",
       "row": 0,
       "app": "plane"
     },
     {
       "id": "piezas",
       "layer": "motor",
-      "name": "Piezas y pasos",
+      "name": "Tareas y etapas",
       "sub": "Proyectos y permisos",
       "row": 2.2,
-      "what": "Plane conserva proyectos, encargos, briefing, aprobaciones y adjuntos.",
+      "what": "Plane conserva los proyectos, sus tareas, las aprobaciones y los adjuntos.",
       "parent": "plane"
     },
     {
@@ -251,7 +251,7 @@
       "name": "CRM Walcu",
       "sub": "Vía lector CRM",
       "row": 4.8,
-      "what": "El navegador del CRM recoge los datos permitidos de los concesionarios."
+      "what": "El navegador del CRM recoge los datos permitidos de los clientes."
     },
     {
       "id": "github",
@@ -281,7 +281,7 @@
       "id": "crm",
       "layer": "entradas",
       "name": "CRM",
-      "sub": "Contactos y resultados de concesionarios",
+      "sub": "Contactos y resultados de clientes",
       "row": 11.2,
       "app": "crm"
     },
@@ -289,7 +289,7 @@
       "id": "tableros",
       "layer": "entradas",
       "name": "Tableros",
-      "sub": "Pizarras de campañas del equipo",
+      "sub": "Pizarras de proyectos del equipo",
       "row": 12.4,
       "app": "tableros"
     },

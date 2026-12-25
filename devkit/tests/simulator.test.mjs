@@ -129,7 +129,7 @@ test("the identity has the shape of oiksys.identity.v1 and is refused for anothe
 
 test("each person sees what is theirs", async () => {
   assert.equal((await clientsOf("ana")).length, 4);
-  assert.deepEqual((await clientsOf("bruno")).map((c) => c.name), ["Concesionario Ejemplo Norte (sintético)"]);
+  assert.deepEqual((await clientsOf("bruno")).map((c) => c.name), ["Óptica Nortelia (sintético)"]);
   assert.deepEqual(await clientsOf("carla"), []);
   assert.equal((await get("/api/anuncios/v1/clients", "invitado")).status, 403);
   assert.equal((await get("/api/anuncios/v1/clients", "nobody")).status, 401);
@@ -335,7 +335,7 @@ test("ads and CRM reads provide figures, empty data and denied or failed reads",
   })));
   assert.ok(results.some(r => r.ads.status === 200 && r.ads.body.groups.length));
   assert.ok(results.some(r => r.crm.status === 200 && r.crm.body.sources.length));
-  const levante = (await clientsOf()).find(c => c.name.includes("Levante"));
+  const levante = (await clientsOf()).find(c => c.name.includes("Calamiga"));
   assert.deepEqual((await get(`/api/anuncios/v1/clients/${levante.id}/totals`)).body.groups, []);
   assert.deepEqual((await get(`/api/anuncios/v1/clients/${levante.id}/crm`)).body.sources, []);
   for (const read of ["totals", "crm"]) {

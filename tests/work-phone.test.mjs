@@ -83,7 +83,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   });
 
   for (const [where, path] of [["Inicio", "/next/"], ["Piezas", "/next/estudio/"]]) open(`changes are asked for with the field and its buttons in one sight (${where})`, path, ".ok-row", async ({ page }) => {
-    await page.locator(".ok-row-main", { hasText: "Carrusel Brisa Line 239 €" }).first().click();
+    await page.locator(".ok-row-main", { hasText: "Carrusel Escapada Salina 239 €" }).first().click();
     await page.evaluate(() => { const { focus } = HTMLElement.prototype; window.focused = []; HTMLElement.prototype.focus = function (how) { window.focused.push([this.tagName, how?.preventScroll ?? false]); focus.call(this, how); }; });
     await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
     const own = page.locator(".ok-writes-in"), [field, send, out] = [await own.locator("textarea").boundingBox(), await own.locator("[type=submit]").boundingBox(), await own.getByRole("button", { name: "Cancelar" }).boundingBox()];
