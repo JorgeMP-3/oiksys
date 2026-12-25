@@ -100,3 +100,24 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   await manager.json("/api/reception/v1/summary", undefined, 404);
   await manager.json("/api/agentes/v2/notices", undefined, 404);
 });
+
+test("each person has a cut list, and a stale or malformed edit cannot overwrite it", async t => {
+  const demo = await startWorkshop({ port: 0 });
+  t.after(demo.close);
+  const manager = await account(demo.address, "admin"), worker = await account(demo.address, "carpentry");
+  const list = "/api/m/cortes/list";
+  const first = await worker.json(list);
+  assert.deepEqual(first.rows, []);
+  const rows = [["72,5", "2"], ["80", "6"], ["", "2,5"]];
+  const put = { revision: first.revision, rows };
+  const saved = await worker.json(list, put, 200, "PUT");
+  assert.deepEqual(await worker.json(list), { ...saved, rows });
+  assert.deepEqual((await manager.json(list)).rows, []);
+  await manager.json(list, { revision: saved.revision, rows }, 409, "PUT");
+  await worker.json(list, put, 409, "PUT");
+  await worker.json(list, { ...saved, rows: [["80", 6]] }, 422, "PUT");
+  assert.deepEqual(await worker.json(list), { ...saved, rows });
+  await (await account(demo.address, "client")).json(list, undefined, 403);
+  await worker.json("/demo/restart", {});
+  assert.deepEqual((await worker.json(list)).rows, []);
+});

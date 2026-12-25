@@ -97,6 +97,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       if (req.method !== "POST") return error(405, "method_not_allowed");
       await restoreClients(server, clients, owner);
       demo.restart();
+      extra?.restart?.();
       return json(200, {});
     }
     if (simulate) {
@@ -109,7 +110,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     const page = configure(workPage(company, await server.pageFor(session))), { data } = page;
     const { clients: visible } = await myClients(server.permisosStore, session.user, session.plane_connected);
     const entries = new Set(data.catalogue.flatMap(group => group.items.map(item => item.id)));
-    if (extra?.handles(path)) return extra.answer({ path, url, req, res, json, error, visible, entries, page, user: session.user });
+    if (extra?.handles(path)) return extra.answer({ path, url, req, res, body, json, error, visible, entries, page, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
     const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results"),

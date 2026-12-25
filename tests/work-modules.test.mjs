@@ -115,6 +115,27 @@ for (const { name, launch, context } of browsers(["computer"])) {
       }
     });
 
+    open("a background tab verifies the frame again before showing it", async ({ page, origin }) => {
+      await page.goto(origin + examples[0]);
+      await ready(page);
+      const old = await frame(page);
+      // Headless tabs may all stay visible. Exercise the two visibility transitions
+      // explicitly while a request in the same browser changes the real session.
+      const hidden = value => page.evaluate(value => {
+        Object.defineProperty(document, "hidden", { configurable: true, value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, value);
+      await hidden(true);
+      assert.equal(await page.locator(".ok-side").isVisible(), false);
+      await page.request.get(origin + "/next/?rol=accounts");
+      await hidden(false);
+      await page.waitForFunction(name => {
+        const next = document.querySelector(".ok-who-name b");
+        return next && next.textContent !== name && !next.closest("[inert]");
+      }, old.name);
+      assert.notDeepEqual((await frame(page)).items, old.items);
+    });
+
     open("account switch and sign out never restore a previous frame", async ({ page, origin }) => {
       for (const path of examples) {
         await page.goto(origin + path);
