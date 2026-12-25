@@ -179,7 +179,7 @@ test("a to-do of a client is corrected or given from its page, with the version 
   assert.equal(await clients.edit(old, change), null);
   assert.deepEqual([clients.state().done.action, clients.state().done.to], ["given", "Mateo"]);
   await clients.undo();
-  assert.deepEqual(sent.map(([, , body]) => body), [{ revision: 1, title: "Hacer 4 patas", due: null, client_id: ID(1), assignee_id: "other" }, { revision: 2, title: "Hacer 4 patas", due: null, client_id: ID(1), assignee_id: "other" }, { revision: 3, title: "Hacer 5 patas", due: null, client_id: ID(1), assignee_id: "me" }]);
+  assert.deepEqual(sent.map(([, , body]) => body), [{ revision: 1, title: "Hacer 4 patas", assignee_id: "other" }, { revision: 2, title: "Hacer 4 patas", assignee_id: "other" }, { revision: 3, title: "Hacer 5 patas", assignee_id: "me" }], "only what changes is sent");
 });
 
 test("a to-do that nobody knows whether it was saved is looked at before it is sent again", async () => {

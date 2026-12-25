@@ -6,6 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { button, closeButton, doneLine, empty, focusRow, icon, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { PAGES, T } from "./work-frame.js";
 import { longMoment, shortMoment } from "./work-dates.js";
+import { simulated } from "./work-actions.js";
 import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf } from "./webs-model.js";
 import { forms } from "./webs-forms.js";
 import { administration, storage } from "./webs-admin.js";
@@ -76,7 +77,7 @@ export function mountWebs(host, webs, data) {
 
   function actions(web, version) {
     const upload = web.caps.can_upload, decide = web.caps.can_decide && version;
-    const decisions = decide ? DECISIONS.filter((action) => version.state !== action) : [];
+    const decisions = decide ? DECISIONS.filter((action) => version.state !== action && (action !== "cambios" || simulated("websChanges"))) : [];
     if (!upload && !decide) return version?.state === "propuesta" ? html`<p class="ok-quiet">${W.waits}</p>` : nothing;
     return html`<div class="ok-panel-do">
       ${decisions.map((action) => button({ label: W.acts[action], variant: action === "aprobada" ? "primary" : action === "descartada" ? "quiet" : undefined,

@@ -173,7 +173,10 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     if (kind === "archive" && state.chosen.id === one.id) { address.replace(query({ cliente: null })); set({ ...place(), focus: { key: null, at: Date.now() } }); }
     await readList();
     if (kind === "archive" && state.archived) readArchived();
-    if (kind === "create" && open_ && !state.form) open(body.id);
+    if (kind !== "create") return;
+    // Registering a client does not let anybody see it: that is another permission, and the page of one it cannot show would say that it does not exist.
+    if (state.list.kind === "ready" && !state.list.clients.some((other) => other.id === body.id)) set({ done: { action: kind, title: body.name, undo: null, problem: { kind: "unseen" } } });
+    else if (open_ && !state.form) open(body.id);
   }
 
   // ── What was archived, and its way back ──
@@ -243,12 +246,12 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
       return result.problem;
     }
     const given = change.person && change.person !== row.people[0]?.id;
-    set({ done: { action: given ? "given" : action, title: change.title ?? row.title, to: change.name, free: action === "edit" && !change.person ? change.at?.name ?? "" : null, needs: "todos", did: action, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
+    set({ done: { action: given ? "given" : action, title: change.title ?? row.title, to: change.name, free: action === "edit" && !change.person ? change.at?.name ?? "" : null, needs: "todos", did: action, input: change, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
     await again(one);
     return null;
   }
   async function unfinish() {
-    const { todo, client: one, did = "done" } = state.done, [action, input] = undoOf(did, todo);
+    const { todo, client: one, did = "done" } = state.done, [action, input] = undoOf(did, todo, state.done.input);
     set({ done: { ...state.done, todo: null } });
     const made = did === "delete" ? await make(copyOf(todo)) ?? { ok: false, problem: { kind: "busy" } } : null, result = made ?? await perform(send, action, todo, input);
     if (!result.ok) { set({ done: { ...state.done, todo, problem: result.problem } }); return refused(result.problem); }

@@ -2,7 +2,7 @@
 // draws it (home-view.js). Which sources there are, the server says it in the page.
 import { data, session, read, send, drafts, band, returned, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { agentRows, applicationRows, clientRows, countOf, doneRows, laterOf, notificationRows, ownPieceRows, pieceRows, planeLink, incomingReader, outcomeOf, signalRows, taskRows, todoRows } from "./home-model.js";
+import { agentRows, applicationRows, clientRows, countOf, doneRows, laterOf, notificationRows, ownPieceRows, pieceRows, planeLink, incomingReader, outcomeOf, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "./home-model.js";
 import { connectHref } from "./plane-link.js";
 import { readAgentNotices } from "../../agent-notices.js";
 import { mountHome } from "./home-view.js";
@@ -31,7 +31,11 @@ const READS = {
   notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
   agents: async () => agentRows(await readAgentNotices()),
   clients: async () => clientRows(await read("/api/inicio/avisos")),
-  todos: async () => todoRows(await read("/api/work/v1/todos")),
+  // Theirs, what they are told about them, and what they gave to others.
+  todos: async () => {
+    const [own, sent] = await Promise.all(["", "?sent=1"].map((what) => read("/api/work/v1/todos" + what)));
+    return [...todoRows(own), ...todoNoticeRows(own), ...sentRows(sent, data.person?.id)];
+  },
 };
 const applications = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
 for (const app of applications) {

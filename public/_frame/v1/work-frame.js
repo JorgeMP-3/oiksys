@@ -4,12 +4,14 @@
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
 import { signedOut } from "./session-model.js";
-import { sender } from "./work-actions.js";
+import { sender, simulates } from "./work-actions.js";
 import T from "./es-work.js";
 
 const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
 /** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
 export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
+// Only an example says that it simulates something: where it does not, nothing on screen has dots.
+simulates(data.simulated);
 
 let over;
 /**

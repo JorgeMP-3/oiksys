@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -112,4 +112,14 @@ test("what somebody decided is said only when it is known whole, and without a n
   assert.deepEqual(say({ action: "approve", title: "Cartel", by: { id: "u1", name: "Olga" }, at: "2026-12-25T10:30:00Z" }), { action: "approve", title: "Cartel", by: "Olga", by_id: "u1", at: "2026-12-25T10:30:00Z" });
   assert.deepEqual(say({ action: "done", title: "Cartel", by: null, at: null }), { action: "done", title: "Cartel", by: "", by_id: null, at: null });
   assert.deepEqual([say({ action: "exploded", title: "Cartel" }), say({ action: "done" }), outcomeOf(null)], [null, null, null]);
+});
+
+test("what this person gave to others comes last, says who has it, is not counted and cannot be put off", () => {
+  const who = { id: "other", name: "Mateo" }, item = (id, own) => ({ id, title: id, due: "2026-12-20", client: { id: "c1", name: "Uno" }, assignee: who, revision: 1, can: ["done", "assign", "edit"], ...own });
+  const rows = sentRows({ schema_version: "oiksys-work.v1", items: [item("a"), item("b", { done: true }), item("c", { assignee: null })] }, "me");
+  assert.deepEqual(rows.map((one) => [one.id, one.context, one.actions]), [["a", "Uno · Lo lleva Mateo", ["done", "assign", "edit"]]]);
+  const lists = listsOf(rows, new Map([["todos:a", "2027-01-01"]]), { now });
+  assert.deepEqual([lists.mine.map((group) => group.id), countOf(lists), lists.later.length], [["others"], 0, 0]);
+  const back = placed({ ...rows[0], people: [{ id: "me", name: "Lucía" }] }, "me");
+  assert.deepEqual([back.sent, back.context, back.actions.includes("later")], [false, "Uno", true]);
 });

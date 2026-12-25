@@ -1,6 +1,7 @@
 // The short forms use the frame's dialog. Only the text of a decision survives closing it, in this person's tab.
 // Files and publication keys never go in storage.
 import { html, nothing } from "./lib/lit-html.js";
+import { simulated } from "./work-actions.js";
 import { ask, askEnd, button, problemLine } from "./work-controls.js";
 import { drafts, T } from "./work-frame.js";
 import W from "./es-webs.js";
@@ -39,7 +40,7 @@ export function forms(webs, data) {
     const question = ask({ title, closed: () => { if (dialog === question) dialog = null; closed?.(); }, body: (cancel) => html`
       <form class="ok-fill ok-web-form" novalidate @submit=${submit}>
         ${content(box)}
-        ${needs ? note(html`<b>${T.needs.title}.</b> ${T.needs[needs]}`) : nothing}
+        ${simulated(needs) ? note(html`<b>${T.needs.title}.</b> ${T.needs[needs]}`) : nothing}
         ${box.error ? problemLine(box.error, box.problem === "unknown" ? button({ label: T.actions.check, click: () => { cancel(); check(); } }) : nothing) : nothing}
         ${askEnd(cancel, button({ label: box.saving ? busy : box.problem === "down" ? T.retry : typeof confirm === "function" ? confirm() : confirm, type: "submit", variant: "primary", needs, disabled: box.saving || box.blocked }))}
       </form>` });

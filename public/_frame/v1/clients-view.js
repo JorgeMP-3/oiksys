@@ -25,7 +25,7 @@ function changeOf(value, lowerIsBetter = false) {
 /** What is not known is a dash, never a zero. */
 const valueOf = (value) => (value == null || value === "—" ? html`<span aria-hidden="true">—</span><span class="ok-sr">${t.crm.unknown}</span>` : value);
 const amount = (n, currency) => (n == null ? null : money(n, currency)), number = (n) => (n == null ? null : count(n));
-const simulated = (app) => because("simulated", t.simulated, t.simulatedAbout(app));
+const simulated = (app) => because("figures", t.simulated, t.simulatedAbout(app));
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const figures = (items) => html`<dl class="ok-figures">${items.map(([name, value, change = nothing]) => html`<div><dt>${name}</dt><dd>${valueOf(value)}${change}</dd></div>`)}</dl>`;
 

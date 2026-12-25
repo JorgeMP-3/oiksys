@@ -6,6 +6,7 @@ import { alerts, count, currentMonth, decision, monthLabel, monthName, shiftMont
 import { dinero } from "../../dinero.js";
 import { before, byClient, byStanding, byTask, figuresOf, find, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
 import { connectHref } from "./plane-link.js";
+import { simulated } from "./work-actions.js";
 import T from "./es-work.js";
 import t from "./es-plan.js";
 
@@ -14,7 +15,7 @@ const monthText = (month) => monthLabel(month) + " " + month.slice(0, 4);
 const numbered = (n, partial) => partial ? t.least(count(n)) : count(n);
 const due = (row) => row.due_date ? shortDate(row.due_date) : t.undated;
 const explain = () => ask({ title: T.needs.title, text: t.missing, body: () => nothing });
-const simulated = (name) => because(true, name, t.needs);
+const undatedYet = (name) => because("dates", name, t.needs);
 const leads = (row) => row.results?.length === 1 && row.results[0].leads != null ? t.leads(count(row.results[0].leads)) : row.results?.length ? t.results.title : t.noFigures;
 function stepText(row, { id, state }, full = false) {
   if (id === "offer") {
@@ -119,7 +120,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const { value, month, view, partial } = state, previous = monthName(value.previous_month), clients = view === "month" ? byClient(state) : [];
     const rows = (items, grouped, prev = false) => html`<ul class="ok-rows">${items.map((row) => campaign(state, row, grouped, prev))}</ul>`;
     const title = (name, n, late = false) => html`<h2 class="ok-group" ?data-late=${late}>${name}${n ? html`<span>${numbered(n, partial)}</span>` : nothing}</h2>`;
-    const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label(true, t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>`;
+    const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), simulated("dates") && value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label("dates", t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>`;
     const no = () => empty(partial ? t.incomplete : narrowed(state) ? t.noMatch : view === "month" ? t.empty(monthName(month)) : t.emptyArea(t.views[view]));
     if (view !== "month" || phone.matches) {
       const area = view !== "month", groups = area ? byTask(state, view) : byStanding(state);
@@ -165,7 +166,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         ${piecesHref ? linkButton({ label: t.open.pieces, href: piecesHref + "?proyecto=" + encodeURIComponent(project.id) }) : nothing}
       </div>` : nothing}
       ${facts(details.filter(([key]) => key))}
-      ${"due_date" in row || row.assignees ? html`<div class="ok-quiet">${simulated(t.dates)}</div>` : nothing}
+      ${"due_date" in row || row.assignees ? html`<div class="ok-quiet">${undatedYet(t.dates)}</div>` : nothing}
       ${results(value, row, list, prior)}
     </article>`;
   }
@@ -183,7 +184,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       ${board(state)}
       <footer class="ok-list-foot">
         ${sum ? html`<span>${t.total(monthName(value.month), dinero(sum.spend), count(sum.leads), sum.cpl == null ? null : dinero(sum.cpl))}</span>` : nothing}
-        ${value.current.some((row) => "due_date" in row) ? simulated(t.dates) : nothing}
+        ${value.current.some((row) => "due_date" in row) ? undatedYet(t.dates) : nothing}
         <span>${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }))}</span>
         ${button({ label: t.refresh, variant: "quiet", click: plan.load })}
       </footer>`;

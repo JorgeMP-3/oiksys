@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { flat, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
@@ -18,6 +18,8 @@ async function setup({ answers = [], sources = {}, search = "", send, ...more } 
   return { home, sent, kept, rows: () => home.lists().mine.flatMap((group) => group.rows.map((row) => row.id)), query: () => query };
 }
 
+const mine = (home) => home.lists().mine.flatMap((group) => (group.id === "others" ? [] : group.rows.map((row) => row.id)));
+const others = (home) => home.lists().mine.flatMap((group) => (group.id === "others" ? group.rows.map((row) => [row.id, row.context, row.actions.includes("later")]) : []));
 test("a row leaves when the server says yes, and comes back with its new version", async () => {
   const { home, sent, rows } = await setup({ answers: [{ status: 200, body: { revision: 2 } }, { status: 200, body: { revision: 3 } }] });
   const doing = home.act("done", "todos:d1");
@@ -44,12 +46,12 @@ test("if somebody was first, the row is as it is now and says who", async () => 
   assert.deepEqual([home.state().problems.get("todos:d1").who, row.title, row.revision], ["Luis Pardo", "Otro nombre", 7]);
 });
 
-test("what is given to another person leaves this list at once, and can be taken back", async () => {
+test("what is given to another person waits for them at once, says who has it, and can be taken back", async () => {
   const { home, sent, rows } = await setup({ answers: [{ status: 200, body: { revision: 2 } }, { status: 200, body: { revision: 3 } }, { status: 200, body: { revision: 4 } }] });
   await home.act("assign", "todos:d1", { person: OTHER.id, people: [OTHER], name: OTHER.name });
-  assert.deepEqual([rows(), home.state().done.action, home.state().done.to, home.state().focus.key], [["d2"], "given", "Mateo", "todos:d2"]);
+  assert.deepEqual([mine(home), others(home), home.state().done.action, home.state().done.to, home.state().focus.key], [["d2"], [["d1", "Lo lleva Mateo", false]], "given", "Mateo", "todos:d2"]);
   await home.undo();
-  assert.deepEqual([rows(), sent[1]], [["d2", "d1"], ["/api/work/v1/todos/d1/assign", { revision: 2, person_id: null }]]);
+  assert.deepEqual([rows(), others(home), sent[1]], [["d2", "d1"], [], ["/api/work/v1/todos/d1/assign", { revision: 2, person_id: null }]]);
   await home.act("assign", "todos:d1", { person: ME.id, people: [ME] });
   assert.deepEqual([rows(), home.state().done.action], [["d2", "d1"], "assign"], "what I take stays with me");
 });
@@ -99,10 +101,10 @@ test("the same to-do is saved once: trying again is the same request, and the se
   assert.deepEqual([rows(), kept.size], [["d1", "d2", "d9"], 0]);
 });
 
-test("a to-do for another person is not in this list, and it says whose it is", async () => {
-  const { home, rows } = await setup({ answers: [{ status: 201, body: { item: { id: "d9", title: "Barnizar", assignee: OTHER, revision: 1, can: [] } } }] });
+test("a to-do for another person waits for them, and it says whose it is", async () => {
+  const { home } = await setup({ answers: [{ status: 201, body: { item: { id: "d9", title: "Barnizar", assignee: OTHER, revision: 1, can: [] } } }] });
   assert.equal(await home.create({ title: "Barnizar", client_id: null, due: null, assignee_id: OTHER.id }), null);
-  assert.deepEqual([rows(), home.state().done.action, home.state().done.to], [["d1", "d2"], "givenNew", "Mateo"]);
+  assert.deepEqual([mine(home), others(home), home.state().done.action, home.state().done.to], [["d1", "d2"], [["d9", "Lo lleva Mateo", false]], "givenNew", "Mateo"]);
 });
 
 test("what is open and nobody has any more closes, and one line says it; if something could not be read, it does not say it", async () => {
@@ -238,15 +240,32 @@ test("coming back reads as many pages as were on screen", async () => {
   assert.deepEqual(rows(), ["d1", "d2"]);
 });
 
-test("a to-do is corrected where it is, goes when it is given to somebody else, and either can be taken back", async () => {
+test("a to-do is corrected where it is, waits for whoever it is given to, and either can be taken back", async () => {
   const ok = (revision) => ({ status: 200, body: { revision } }), { home, sent, rows } = await setup({ answers: [ok(2), ok(3), ok(4)] });
   await home.act("edit", "todos:d1", { title: "Uno, bien", due: "2026-12-30", client: "c1", at: { id: "c1", name: "Café" }, person: ME.id, people: [ME], name: ME.name });
   assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due, home.find("todos:d1").context, home.state().done.action, home.state().done.title], ["Uno, bien", "2026-12-30", "Café", "edit", "Uno, bien"]);
   await home.undo();
   assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due], ["Uno", null]);
   await home.act("edit", "todos:d1", { title: "Uno", due: null, client: null, at: null, person: OTHER.id, people: [OTHER], name: OTHER.name });
-  assert.deepEqual([rows(), home.state().done.action, home.state().done.to], [["d2"], "given", "Mateo"]);
-  assert.deepEqual(sent.map(([url, body]) => [url.split("/").pop(), body]), [["edit", { revision: 1, title: "Uno, bien", due: "2026-12-30", client_id: "c1", assignee_id: ME.id }], ["edit", { revision: 2, title: "Uno", due: null, client_id: null, assignee_id: null }], ["edit", { revision: 3, title: "Uno", due: null, client_id: null, assignee_id: OTHER.id }]]);
+  assert.deepEqual([mine(home), others(home), home.state().done.action, home.state().done.to], [["d2"], [["d1", "Lo lleva Mateo", false]], "given", "Mateo"]);
+  assert.deepEqual(sent.map(([url, body]) => [url.split("/").pop(), body]), [["edit", { revision: 1, title: "Uno, bien", due: "2026-12-30", client_id: "c1", assignee_id: ME.id }], ["edit", { revision: 2, title: "Uno", due: null, client_id: null, assignee_id: null }], ["edit", { revision: 3, assignee_id: OTHER.id }]], "only what changes is sent");
+});
+
+test("who gave a to-do and who finished one are notices of the same source: seen, unseen, and the way to reopen it", async () => {
+  const item = (id, done) => ({ id, title: id, due: null, done, revision: 4, can: ["done", "assign"] }), told = todoNoticeRows({ notices: [
+    { id: "n1", kind: "assigned", from: OTHER, item: item("d1", false), at: "2026-12-25T09:00:00Z", seen: false, can: ["seen"] },
+    { id: "n2", kind: "completed", from: null, item: item("d5", true), at: "2026-12-25T10:00:00Z", seen: false, can: ["seen"] }, { id: "n3", kind: "other", item: item("d6", true) }] });
+  assert.deepEqual(told.map((row) => row.title), ["Mateo te ha pasado «d1»", "Alguien ha terminado «d5»"]);
+  let finished = true;
+  const answers = [1, 2, 3].map(() => ({ status: 200, body: { revision: 5 } })), { home, sent } = await setup({ answers, sources: { todos: async () => [...items("Uno"), ...told.slice(0, finished ? 2 : 1)] } });
+  assert.deepEqual(home.lists().arrived.map((row) => row.id), ["n2", "n1"], "the latest first");
+  await home.act("seen", "todo-notices:n1");
+  assert.deepEqual([home.lists().arrived.length, home.lists().seen.map((row) => row.id)], [1, ["n1"]]);
+  await home.undo();
+  assert.deepEqual([home.lists().arrived.length, sent], [2, [["/api/work/v1/todo-notices/n1/seen", { seen: true }], ["/api/work/v1/todo-notices/n1/seen", { seen: false }]]]);
+  finished = false;
+  await home.reopen(home.find("todo-notices:n2").about);
+  assert.deepEqual([sent[2], home.state().done.action, home.state().finished, home.find("todo-notices:n2")], [["/api/work/v1/todos/d5/done", { revision: 4, done: false }], "reopened", null, null]);
 });
 
 test("a deleted to-do leaves, and taking it back writes another one like it, once", async () => {

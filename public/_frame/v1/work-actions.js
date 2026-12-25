@@ -16,16 +16,27 @@ const NEEDS = {
   done: { tasks: "plane", todos: "todos" }, assign: { tasks: "plane", todos: "todos" }, seen: { notifications: "plane", agents: "agents", reception: "reception" },
   edit: { any: "todos" }, delete: { any: "todos" }, later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" }, unapprove: { any: "undo" },
 };
+// What this server only plays at doing, by those same names. An example writes the list in its page (oiksys-work.v1): there
+// a button that needs one of them is underlined with dots, and says it when it is pressed. A server that does not write it
+// simulates nothing, so its buttons have no dots, and what it does not have it does not offer either.
+const played = new Set();
+/** @param {string[]} [ids]  `simulated` of the page */
+export const simulates = (ids) => { played.clear(); for (const id of Array.isArray(ids) ? ids : []) played.add(id); };
+export const simulated = (id) => played.has(id);
 export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[action]?.any ?? null;
 
+// The fields of a to-do that can be corrected, by the name each one has in the request.
+const FIELDS = { title: "title", due: "due", client: "client_id", person: "assignee_id" };
+const fieldsOf = (row) => ({ title: row.title, due: row.due ?? null, client: row.client?.id ?? null, person: row.people[0]?.id ?? null });
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
   done: (row, { undo = false } = {}) => row.completion
     ? [row.completion.endpoint, versioned(row, { id: row.id, done: !undo })]
     : [`${own(row)}/done`, versioned(row, { done: !undo })],
   assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
-  // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go.
-  edit: (row, { title, due, client, person }) => [`${own(row)}/edit`, versioned(row, { title, due, client_id: client, assignee_id: person })],
+  // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go, and only what is not as it was. Who
+  // had it may be out of sight for a while: correcting a word must not take it from them.
+  edit: (row, { was = fieldsOf(row), ...now }) => [`${own(row)}/edit`, versioned(row, Object.fromEntries(Object.entries(FIELDS).filter(([key]) => now[key] !== was[key]).map(([key, name]) => [name, now[key]])))],
   delete: (row) => [`${own(row)}/delete`, versioned(row, {})],
   // The module of the agents has its own route for this, and it cannot be taken back.
   seen: (row, { undo = false } = {}) => (row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
@@ -41,8 +52,8 @@ const REQUESTS = {
 export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve", "delete"]);
 // An approval, only when the server says until when: it may have gone out already.
 export const undoable = (action, row, body) => ["done", "later", "edit", "delete"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
-/** The action that takes back another one, as [action, input]. */
-export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "edit" ? ["edit", { title: row.title, due: row.due, client: row.client?.id ?? null, person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
+/** The action that takes back another one, as [action, input]. `input`: what that one was done with. */
+export const undoOf = (action, row, input = {}) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "edit" ? ["edit", { ...fieldsOf(row), was: input }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
 
 /** What a deleted to-do is written again with: the server keeps nothing of it, so taking it back makes another one like it. */
 export const copyOf = (row) => ({ title: row.title, note: row.body ?? "", client_id: row.client?.id ?? null, due: row.due ?? null, assignee_id: row.people[0]?.id ?? null });

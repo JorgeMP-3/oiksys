@@ -17,7 +17,7 @@ export default catalogue({
   home: {
     views: { mine: "Te toca", arrived: "Avisos", later: "Más tarde" },
     groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", others: "Espera a otra persona" }, byYou: "Hecha por ti", askedBack: "Cambios pedidos",
-    sources: { tasks: "Tarea", todos: "Pendiente", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
+    sources: { tasks: "Tarea", todos: "Pendiente", "todo-notices": "Pendiente", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", spent: "Gastado", ads: "Anuncios" },
     nobody: "Nadie", late: (day) => `${day}, con retraso`, noClient: "Sin cliente", you: "Tú",
     review: (name) => `${name} espera tu revisión`,
@@ -27,12 +27,15 @@ export default catalogue({
     running: (n) => plural(n, "anuncio en marcha", "anuncios en marcha"),
     channels: { whatsapp: "WhatsApp", email: "Correo", web: "Formulario", phone: "Teléfono" },
     changes: { mention: "te ha mencionado en", comment: "ha comentado en", state: "ha movido", assign: "te ha asignado", priority: "ha cambiado la prioridad de", other: "ha cambiado" },
-    toState: (state) => ` a «${state}»`, someone: "Alguien",
+    toState: (state) => ` a «${state}»`, someone: "Alguien", has: (name) => `Lo lleva ${name}`,
+    told: { assigned: (who, what) => `${who} te ha pasado «${what}»`, completed: (who, what) => `${who} ha terminado «${what}»` }, seeTodo: "Ver el pendiente",
     empty: {
-      mine: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí."],
-      arrived: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."],
+      mine: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí."], mineNew: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí. Para apuntar algo, pulsa «Nuevo pendiente»."],
+      arrived: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."], arrivedTeam: ["No ha llegado nada nuevo", "Aquí verás quién te pasa algo y quién termina lo que tú has pasado."],
       later: ["No has aplazado nada", "Con «Más tarde», algo sale de tu lista y vuelve el día que elijas."],
     },
+    // The first day of a company: what nobody has done yet, and where it is done.
+    start: { name: "Para empezar", client: [agree("Añade tu primer cliente", "Añade tu primera cliente"), "Con su nombre basta"], team: ["Invita a tu equipo", "Entran con una invitación en su correo"], todo: ["Apunta lo primero que hay que hacer", "Para ti o para otra persona"] },
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
     missingNames: { tasks: "tus tareas", todos: "los pendientes", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes" },
@@ -105,6 +108,7 @@ export default catalogue({
     denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado antes. Esto es lo que hay ahora.`,
     busy: "Se está guardando el anterior. Prueba otra vez.", down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
+    unseen: agree("Está creado, pero tu puesto no tiene permiso para verlo. Dáselo en Administración, en «Puestos».", "Está creada, pero tu puesto no tiene permiso para verla. Dáselo en Administración, en «Puestos»."),
     taken: "Ya no se puede deshacer: ha pasado el rato o la pieza ya ha salido.", author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.

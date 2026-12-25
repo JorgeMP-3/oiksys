@@ -7,12 +7,12 @@ import "./lib/basecoat.js";
 import "./lib/dropdown-menu.js";
 import ICONS from "./work-icons.js";
 import T from "./es-work.js";
-import { problemText } from "./work-actions.js";
+import { problemText, simulated } from "./work-actions.js";
 
 /** An icon of the frame. Its shapes are the repository's own markup, never data. */
 export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${unsafeSVG(ICONS[name] ?? ICONS.apps)}</svg>`;
-/** A label, underlined with dots when what it does needs something that does not exist yet. */
-export const label = (needs, text) => (needs ? html`<span class="ok-needs">${text}</span>` : text);
+/** A label, underlined with dots when what it does is only simulated here (work-actions.js → simulated). */
+export const label = (needs, text) => (simulated(needs) ? html`<span class="ok-needs">${text}</span>` : text);
 
 /** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, needs?: string | null, type?: string, disabled?: boolean, popup?: string, about?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row */
 export const button = ({ label: name, click, variant, icon: sign, only = false, needs = null, type = "button", disabled = false, popup, about }) => html`<button
@@ -117,8 +117,8 @@ export function facts(items) {
   const known = items.filter(([, value]) => value);
   return known.length ? html`<dl class="ok-about">${known.map(([name, value, late]) => html`<div><dt>${name}</dt><dd ?data-late=${late}>${value}</dd></div>`)}</dl>` : nothing;
 }
-/** Something said beside what it is about, and why when it is pressed. */
-export const because = (needs, name, why) => html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${why}</p></details>`;
+/** Something said beside what it is about, and why when it is pressed: `needs`, that it is only simulated (work-actions.js). Without that, only its name. */
+export const because = (needs, name, why) => !simulated(needs) ? html`<span>${name}</span>` : html`<details class="ok-simulated"><summary>${label(needs, name)}</summary><p>${why}</p></details>`;
 /** What somebody had written for something that is no longer theirs: to be copied, with one press that chooses it all. */
 export const kept = (text) => (text ? html`<span class="ok-kept">${T.written}<q>${text}</q></span>` : nothing);
 /** A day that may be left out. Without one it says so: on an iPhone an empty date is a blank box. */
@@ -185,5 +185,5 @@ export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div 
   <p><b>${name}</b>${done.title && done.free == null ? html`<span>${done.title}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
-  ${done.needs ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}
+  ${simulated(done.needs) ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}
   ${left ? html`<span class="ok-sr">${left}</span>` : nothing}</div>` : nothing}</div>`;

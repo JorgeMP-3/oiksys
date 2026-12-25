@@ -198,9 +198,26 @@ export function agentRows(notices) {
 /** The to-do list of OikSys, for a company without a task manager: GET /api/work/v1/todos (oiksys-work.v1). */
 export function todoRows(value) {
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("todos");
-  return value.items.filter((item) => text(item?.id) && text(item.title) && !item.done).map((item) => {
-    const client = clientOf(item.client), can = item.revision == null ? new Set() : canOf(item);
-    return row("todos", item.id, "work", { title: text(item.title), client, context: client?.name ?? "", due: day(item.due), body: text(item.note), people: peopleOf(item.assignee ? [item.assignee] : []), revision: item.revision ?? null, actions: [...(can.has("done") ? ["done"] : []), "later", ...(can.has("assign") ? ["assign"] : []), ...["edit", "delete"].filter((one) => can.has(one))] });
+  return value.items.filter((item) => !item?.done).map(todoOf).filter(Boolean);
+}
+function todoOf(item) {
+  if (!text(item?.id) || !text(item.title)) return null;
+  const client = clientOf(item.client), can = item.revision == null ? new Set() : canOf(item);
+  return row("todos", item.id, "work", { title: text(item.title), client, context: client?.name ?? "", due: day(item.due), body: text(item.note), people: peopleOf(item.assignee ? [item.assignee] : []), revision: item.revision ?? null, actions: [...(can.has("done") ? ["done"] : []), "later", ...(can.has("assign") ? ["assign"] : []), ...["edit", "delete"].filter((one) => can.has(one))] });
+}
+/** A to-do where it goes, by who has it: what another person has waits for them, says who, and cannot be put off by this one. */
+export function placed(todo, me) {
+  const [who] = todo.people, sent = Boolean(who) && who.id !== me, rest = todo.actions.filter((one) => one !== "later");
+  return { ...todo, sent, context: [todo.client?.name, sent && t.has(who.name)].filter(Boolean).join(" · "), actions: sent ? rest : [...rest, "later"] };
+}
+/** What this person has given to others and is still to be done: GET /api/work/v1/todos?sent=1. */
+export const sentRows = (value, me) => todoRows(value).filter((one) => one.people.length).map((one) => placed(one, me));
+/** Who gave this person a to-do, and who finished one of theirs: `notices` of GET /api/work/v1/todos. `about` is that to-do. */
+export function todoNoticeRows(value) {
+  return list(value?.notices).filter((item) => text(item?.id) && Object.hasOwn(t.told, item.kind) && todoOf(item.item)).map((item) => {
+    const about = todoOf(item.item), can = canOf(item);
+    return row("todo-notices", item.id, "notice", { title: t.told[item.kind](text(item.from?.name) || t.someone, about.title), client: about.client, context: about.context, at: instant(item.at), body: about.body, unread: item.seen !== true, about: { ...about, done: item.kind === "completed" },
+      actions: !item.seen && can.has("seen") ? ["seen"] : [] });
   });
 }
 
@@ -233,7 +250,7 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * The three lists of Inicio. A row is in one of them: put off until a day that has not come, «Más tarde»; a notice,
  * «Ha llegado», with the ones already read apart (`seen`); and the rest, «Te toca», by how urgent its day is: what is
  * for after this week stays there, under «Más adelante». What waits for a person and has no day is for today, and what
- * this person has made and somebody else has to approve comes last: there is nothing to do with it here.
+ * waits for somebody else, because they have it or have to approve it, comes last: there is nothing to do with it here.
  * @param {object[]} rows  the rows of every source that answered, in any order
  * @param {Map<string, string>} later  laterOf
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
@@ -241,9 +258,9 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
 export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
   // A piece that is also one of the tasks of Plane is said once, as the task.
   const tasks = new Set(all.filter((one) => one.source === "tasks" && one.href).map((one) => one.href)), rows = all.filter((one) => !(one.plane && tasks.has(one.plane)));
-  const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
+  const today = localDay(now), waiting = rows.filter((one) => !one.sent && later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
-  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.blocked === "author" ? "others" : one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }));
+  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.sent || one.blocked === "author" ? "others" : one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }));
   return {
     mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
     arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),

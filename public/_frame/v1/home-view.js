@@ -7,13 +7,13 @@ import T from "./es-work.js";
 import { flat, laterDays, addressOf } from "./home-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
-import { needsOf, problemText, wayOut } from "./work-actions.js";
+import { needsOf, problemText, simulated, wayOut } from "./work-actions.js";
 import { editTodo } from "./todo-edit.js";
 import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, closeButton, dayField, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, onNarrow, plain, problemLine, heights, reach, settling, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, NEW = "new-todo";
-const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
+const SOURCE_ICON = { tasks: "task", todos: "task", "todo-notices": "notice", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
 // The first of these a row admits is its button in the list; the panel has them all.
 const FIRST = ["done", "review", "classify", "seen", "see", "back", "open", "openPlane"];
 const names = (people) => people.map((person) => person.name).join(", ");
@@ -23,7 +23,7 @@ const names = (people) => people.map((person) => person.name).join(", ");
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, sheet: () => typeof import("./piece-sheet.js") | null, notes?: { id: string, href?: string }[] }} o  sheet: what is drawn of a piece before it is approved; it is there once there are pieces
  */
 export function mountHome(place, { home, data, read, sheet, notes = [] }) {
-  const left = settling(place), at = heights();
+  const left = settling(place), at = heights(), writes = Boolean(data.sources?.includes("todos") && data.can?.includes("todos"));
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ??
     data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id)?.label;
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
@@ -50,7 +50,8 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   /** The button of a row in the list. A decision and a signal open; the rest is done there and then. */
   function rowButton(row, view, disabled) {
     if (view === "later") return button({ label: a.back, about: row.title, needs: needsOf("back", row), disabled, click: () => home.act("back", row.key) });
-    const id = FIRST.find((one) => row.actions.includes(one));
+    // What another person has is theirs to do: here it only opens.
+    const id = row.sent ? null : FIRST.find((one) => row.actions.includes(one));
     if (!id) return nothing;
     if (["review", "classify", "see"].includes(id)) return button({ label: a[id], about: row.title, needs: needsOf(id, row), click: () => home.go({ view, open: row.key }) });
     if (id === "openPlane" || id === "open") return row.href ? linkButton({ label: a.open, href: row.href, out: row.out }) : nothing;
@@ -83,6 +84,14 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
         : !known.rows.length ? html`<p class="ok-list-note" role="status">${w.none}</p>`
         : html`<ul class="ok-rows" aria-label=${w.name}>${repeat(known.rows, (row) => row.key, (row) => html`<li class="ok-client is-archived" ?data-busy=${busy.has(row.key)}><span><b>${row.title}</b><small>${row.context ? `${row.context} · ` : ""}${shortMoment(row.at)}</small></span>${row.reopens ? button({ label: w.back, about: row.title, needs: needsOf("done", row), disabled: busy.has(row.key), click: () => home.reopen(row) }) : nothing}</li>`)}</ul>`}`;
   }
+  /** What a company that has just started has not done yet: only for whoever can do it, and while there is nothing else to see. */
+  function start() {
+    const page = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.href;
+    const steps = [data.can?.includes("clients") && ui.clients && !ui.clients.length && ["client", page("clients")], page("administration") && ui.people && !ui.people.some((one) => one.id !== data.person?.id) && ["team", page("administration")]].filter(Boolean);
+    if (!steps.length) return nothing;
+    if (writes) steps.push(["todo", addressOf(location.search, { view: "mine", form: true }), () => home.go({ view: "mine", form: true })]);
+    return html`<section aria-labelledby="ok-g-start"><h2 class="ok-group" id="ok-g-start">${t.start.name}</h2><ul class="ok-rows">${steps.map(([id, href, run]) => html`<li class="ok-client"><a class="ok-row-main" href=${href} @click=${(event) => { if (run && plain(event)) { event.preventDefault(); run(); } }}><b>${t.start[id][0]}</b><span class="ok-row-context"><span>${t.start[id][1]}</span></span></a></li>`)}</ul></section>`;
+  }
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
     const waiting = of("loading").length > 0, down = of("down"), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
@@ -97,7 +106,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${gone}${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : down.length ? html`<p class="ok-problem is-list" role="alert"><span>${t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" @click=${() => down.forEach((id) => home.load(id))}>${T.retry}</button></p>` : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }) => group(id, t.groups[id], items.length, rows(items), id === "late")) : none ? nothing : rows(flat(lists, view))}
-      ${!none ? nothing : waiting ? loading() : down.length ? nothing : empty(t.empty[view])}
+      ${!none ? nothing : waiting ? loading() : down.length ? nothing : html`${empty(t.empty[mine && writes ? "mineNew" : view === "arrived" && !data.sources?.includes("agents") ? "arrivedTeam" : view])}${mine ? start() : nothing}`}
       ${/* Where nothing sends rows yet, the page has their clients and not only a sentence. */ mine && !sources.length && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
@@ -110,7 +119,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   // ── The open item ─────────────────────────────────────────────────────────
   // An image that does not come: the piece may have been resolved meanwhile, so the list is read again.
   const lost = (key) => { if (ui.lost !== key) { set({ lost: key }); home.load("pieces"); } };
-  const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img .style=${image.width && image.height ? `--ok-w: ${image.width}px; --ok-ratio: ${image.width / image.height}` : ""} @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>`);
+  const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img .style=${image.width && image.height ? `--ok-w: ${image.width}px; --ok-ratio: ${image.width / image.height}` : ""} @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span>${simulated("preview") ? html`<details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details>` : nothing}</figcaption></figure>`);
 
   function changes(row) {
     // Whoever may not ask for changes any more can still copy what they had written.
@@ -142,10 +151,13 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", needs: needsOf("delete", row), run: () => home.act("delete", row.key) }] : []),
     ];
     const own = [
-      main ? button({ label: row.completion?.label ?? a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing,
+      main ? button({ label: row.completion?.label ?? a[main], variant: row.sent ? undefined : "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing,
       has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing,
       has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
+      // What a notice of a to-do is about: the to-do itself, while it waits; when it is finished, the way to reopen it.
+      row.about?.done && row.about.actions.includes("done") ? button({ label: t.finished.back, needs: needsOf("done", row.about), disabled: busy, click: () => { close(); home.reopen(row.about); } })
+        : row.about && home.find(row.about.key) ? button({ label: t.seeTodo, click: () => home.go({ view: "mine", open: row.about.key }) }) : nothing,
       !later && has("later") ? menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, needs: needsOf("later", row), disabled: busy } }) : nothing,
     ];
     // «…» alone does not say what can be done: with no other button, the first of what it had is the button.

@@ -166,6 +166,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       if (route === "todos") {
         const id = query.get("client");
         if (id !== null && !directory.has(id)) return missing();
+        if (query.get("sent") === "1") return [200, work({ items: rows("todos").filter(one => one.who && one.who !== me && one.giver === me).map(todo) })];
         return [200, work({ items: rows("todos").filter(one => id !== null ? one.client === id :
           !one.done && (one.who === me || (!one.who && one.creator === me))).map(todo) })];
       }
@@ -246,7 +247,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       if (body.client_id != null && !directory.has(body.client_id)) return missing();
       if (!canReceive(body.client_id)) return error(403, "recipient_unavailable");
       const one = { id: randomUUID(), title, text: body.note ?? "", creator: me, client: body.client_id ?? null,
-        due: body.due ?? null, who: body.assignee_id ?? null, revision: 1, request: body.request_id ?? null };
+        due: body.due ?? null, who: body.assignee_id ?? null, giver: me, revision: 1, request: body.request_id ?? null };
       if (context.conflict) return conflict(one);
       world.todos.push(one);
       return [201, work({ item: todo(one) })];
@@ -302,9 +303,9 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           return conflict(one);
         }
         if (action === "done") Object.assign(one, { done: body.done, doneBy: me, doneAt: now().toISOString() });
-        else if (action === "edit") Object.assign(one, { title: next.title.trim(), due: next.due, client: next.client_id, who: next.assignee_id });
+        else if (action === "edit") Object.assign(one, { title: next.title.trim(), due: next.due, client: next.client_id, giver: next.assignee_id === (one.who ?? null) ? one.giver : me, who: next.assignee_id });
         else if (action === "delete") world.todos.splice(world.todos.indexOf(one), 1);
-        else one.who = body.person_id;
+        else Object.assign(one, { who: body.person_id, giver: me });
       } else if (source === "reception" && action === "classify") {
         // `null` takes it back, for whoever has just classified it.
         if (body?.client_id === null) {

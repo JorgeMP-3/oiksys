@@ -10,7 +10,7 @@ import { count, money } from "../../inicio-anuncios.js";
 import { metricValue } from "../../display-numbers.js";
 import { COLUMNS, performanceRows } from "./pieces-model.js";
 import { askApprove, kindOf, markOf, moment, newerOf, newsOf } from "./piece-sheet.js";
-import { needsOf, problemText, wayOut } from "./work-actions.js";
+import { needsOf, problemText, simulated, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, reach, walk } from "./work-controls.js";
 
@@ -205,7 +205,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       ${row.undo ? html`<p class="ok-fill-note">${P.until(moment(row.undo.until))}</p>` : nothing}
       ${ui.writing && has("changes") ? changes(row) : nothing}
       ${row.asked ? html`<blockquote class="ok-said-text">${row.asked.text}<footer>${[row.asked.by, row.asked.at && longMoment(row.asked.at)].filter(Boolean).join(", ")}</footer></blockquote>` : nothing}
-      ${row.preview ? html`<figure class="ok-shot"><img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${row.format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
+      ${row.preview ? html`<figure class="ok-shot"><img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${row.format}</span>${simulated("preview") ? html`<details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details>` : nothing}</figcaption></figure>` : nothing}
       ${row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([[t.facts.client, row.client.name], [P.facts.step, [P.steps[row.step], row.said].filter(Boolean).join(". ")], [t.facts.due, row.due ? (row.late ? t.late(longDay(row.due)) : longDay(row.due)) : row.dated && row.step !== "review" ? P.undated : "", row.late],
         [row.step === "review" && row.author ? t.facts.author : t.facts.who, row.step === "review" && row.author ? row.author : names(row.people) || (row.assigned ? P.unassigned : "")], [P.facts.reviewers, names(row.reviewers)],
