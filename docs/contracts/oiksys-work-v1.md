@@ -88,8 +88,9 @@ The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
 ### Installed applications
 
-A [manifest](oiksys-modulo-v1.md#installation-applications) with a page and a current per-client
-`leer` grant can contribute two optional reads. Each is independent. A missing grant, failed discovery
+A [manifest](oiksys-modulo-v1.md#installation-applications) with a page can contribute two optional reads for whoever has
+its `leer` grant now: the rows of Inicio, also when its permissions are not by client, as in holidays, shifts or stock, and the
+block on a client's page, only when they are. Each is independent. A missing grant, failed discovery
 or a missing endpoint leaves it out. Use the same portal origin and check each action and client again
 inside the application. No HTML or arbitrary link is accepted from a row.
 

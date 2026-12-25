@@ -51,6 +51,16 @@ test("only the installation admits applications, with isolated diagnostics for b
     { ruta: "/citas/../" }, { roles: ["admin"] }, { interfaz: { menu: true, busqueda: ["editar"] } },
     { acceso: { por_cliente: false, acciones: { constructor: "Texto" } } }, { servidor: { ...manifest.servidor, timeout_s: 0 } }])
     assert.throws(() => application({ ...manifest, ...bad }));
+  // What the portal would never ask for is said, with what is missing. The rows of Inicio do not need permissions by client.
+  const { inicio, cliente } = manifest.interfaz, plain = { por_cliente: false, acciones: manifest.acceso.acciones }, unread = { por_cliente: true, acciones: { ver: "Ver" } };
+  assert.equal(application({ ...manifest, acceso: plain, interfaz: { menu: true, inicio } }).perClient, false);
+  for (const [field, missing, bad] of [["inicio", /"menu": true/, { interfaz: { menu: false, inicio } }], ["inicio", /"leer"/, { acceso: unread, interfaz: { menu: true, inicio } }],
+    ["cliente", /"menu": true/, { interfaz: { menu: false, cliente } }], ["cliente", /"leer"/, { acceso: unread, interfaz: { menu: true, cliente } }], ["cliente", /"por_cliente": true/, { acceso: plain, interfaz: { menu: true, cliente } }]]) {
+    assert.throws(() => application({ ...manifest, ...bad }), error => error.message.startsWith("interfaz." + field) && missing.test(error.message));
+  }
+  await put(dir, "cita", { ...manifest, interfaz: { menu: false, inicio } });
+  assert.deepEqual(discover(dir, matrix, m => messages.push(m)), []);
+  assert.match(messages.at(-1), /oiksys-modulo\.json field interfaz\.inicio \(it needs "menu": true/);
   for (const roles of [["client"], ["unknown"], ["admin", "admin"], true])
     assert.deepEqual(discover(dir, { ...matrix, applications: { cita: { roles } } }, m => messages.push(m)), []);
 });
