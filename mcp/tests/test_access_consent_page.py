@@ -1,7 +1,7 @@
 """What the page where a person says yes is told about who asks.
 
-Anybody may register a program with any name and any https address, so the page has to receive where the access goes
-and whether anybody backs the name. Only invented data.
+Anybody may register a program with any name and any https address, so the page has to receive where the access goes,
+which site backs the program and whether that is verified. They are not the same site. Only invented data.
 """
 import json
 
@@ -30,24 +30,31 @@ def page(client, sign, client_id, redirect):
     answer = client.post('/oauth/connect/receive', json={'assertion': sign(request=request)},
                          headers={'Origin': tokens.issuer()})
     assert answer.status_code == 200, answer.text
-    return {key: answer.json()[key] for key in ('client_name', 'client_host', 'verified')}
+    return {key: answer.json()[key] for key in ('client_name', 'client_host', 'verified', 'redirect_host')}
 
 
 def test_the_page_is_told_where_the_access_goes(client, connect_fixture):  # noqa: F811
     _, sign = connect_fixture
     cid = _register(client, (ELSEWHERE,), 'Asistente de la empresa')
     assert page(client, sign, cid, ELSEWHERE) == {
-        'client_name': 'Asistente de la empresa', 'client_host': 'otro-sitio.invalid', 'verified': False}
+        'client_name': 'Asistente de la empresa', 'client_host': 'otro-sitio.invalid', 'verified': False,
+        'redirect_host': 'otro-sitio.invalid'}
 
 
-def test_a_program_backed_by_its_site_is_verified(client, connect_fixture, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize('registered,redirect,goes_to', [
+    ('http://localhost/callback', 'http://localhost:4567/callback', 'localhost'),
+    ('http://[::1]/callback', 'http://[::1]:4567/callback', '::1'),
+    ('https://vuelta.invalid/callback', 'https://vuelta.invalid/callback', 'vuelta.invalid'),
+    ('https://asistente.invalid/callback', 'https://asistente.invalid/callback', 'asistente.invalid'),
+])
+def test_a_verified_program_also_says_where_the_access_goes(client, connect_fixture, monkeypatch, registered, redirect, goes_to):  # noqa: F811
     _, sign = connect_fixture
 
     async def document(url):
-        return {'client_id': url, 'client_name': 'Asistente', 'redirect_uris': ['http://localhost/callback']}
+        return {'client_id': url, 'client_name': 'Asistente', 'redirect_uris': [registered]}
     monkeypatch.setattr(clients, 'fetch_metadata_document', document)
-    assert page(client, sign, DOCUMENT, 'http://localhost:4567/callback') == {
-        'client_name': 'Asistente', 'client_host': 'asistente.invalid', 'verified': True}
+    assert page(client, sign, DOCUMENT, redirect) == {
+        'client_name': 'Asistente', 'client_host': 'asistente.invalid', 'verified': True, 'redirect_host': goes_to}
 
 
 @pytest.mark.parametrize('host', ['otro-sitio.invalid\\.claude.ai', 'cl\u0430ude.ai', 'claude%2eai', 'claude.ai otro.invalid'])

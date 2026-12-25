@@ -5,6 +5,7 @@ import secrets
 import time
 from pathlib import Path
 from html import escape
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -142,8 +143,10 @@ async def receive(request: Request):
             session.rollback()
             return error()
         data = json.loads(pending.request_data)
+    # The redirect was checked against the registered ones when the request was stored: the access goes there.
     return JSONResponse({'marca': branding.NAME, 'client_name': data['client_name'], 'client_host': data['client_host'],
-                         'verified': data['verified'] is True, 'csrf': csrf}, headers=HEADERS)
+                         'verified': data['verified'] is True, 'redirect_host': urlsplit(data['redirect_uri']).hostname,
+                         'csrf': csrf}, headers=HEADERS)
 
 
 @router.post('/oauth/connect/consent')

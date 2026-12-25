@@ -13,7 +13,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  let submitted, asking = { client_host: 'asistente.invalid', verified: false };
+  let submitted, asking;
   const server = createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/oauth/connect/receive') {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
@@ -43,19 +43,29 @@ test('connection form preserves permission levels and sends CSRF protection', { 
     await page.getByRole('heading', { name: 'Conectar a Marca sintética' }).waitFor();
     return page.locator('.page').innerText();
   };
-  asking = { client_host: 'claude.ai', verified: true };
-  let text = await open();
-  assert.match(text, /Asistente sintético solicita acceso\. El acceso será para claude\.ai\./);
-  assert.doesNotMatch(text, /Nadie ha comprobado/);
-  for (const client_host of ['localhost', '127.0.0.1', '::1']) {
-    asking = { client_host, verified: false };
+  let text;
+  for (const redirect_host of ['asistente.invalid', 'vuelta.invalid']) {
+    asking = { client_host: 'asistente.invalid', verified: true, redirect_host };
+    text = await open();
+    assert.ok(text.includes(`Asistente sintético solicita acceso. El acceso será para ${redirect_host}.`), text);
+    assert.match(text, /Comprobado: el programa es de asistente\.invalid\./);
+    assert.doesNotMatch(text, /Nadie ha comprobado/);
+  }
+  for (const redirect_host of ['localhost', '127.0.0.1', '::1']) {
+    asking = { client_host: 'asistente.invalid', verified: true, redirect_host };
+    text = await open();
+    assert.match(text, /solicita acceso\. El acceso será para un programa de este dispositivo\./);
+    assert.match(text, /Dice ser un programa de asistente\.invalid\. Ese sitio está comprobado, pero no que sea su programa/);
+    assert.doesNotMatch(text, /Comprobado: el programa es de|Nadie ha comprobado/);
+    asking = { client_host: redirect_host, verified: false, redirect_host };
     text = await open();
     assert.match(text, /El acceso será para un programa de este dispositivo\./);
     assert.match(text, /Nadie ha comprobado este programa\..*desde este dispositivo\./);
   }
-  asking = { client_host: `${'a'.repeat(60)}.${'b'.repeat(60)}.invalid`, verified: false };
+  const long = `${'a'.repeat(60)}.${'b'.repeat(60)}.invalid`;
+  asking = { client_host: long, verified: false, redirect_host: long };
   text = await open();
-  assert.ok(text.includes(`El acceso será para ${asking.client_host}.`));
+  assert.ok(text.includes(`El acceso será para ${long}.`));
   assert.match(text, /Nadie ha comprobado este programa\..*reconoces esa dirección\./);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a long address widens the page');
   assert.equal(await page.evaluate(() => location.hash), '');

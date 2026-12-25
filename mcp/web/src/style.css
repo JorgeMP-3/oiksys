@@ -8,7 +8,7 @@
 @font-face { font-family: "OK Mono"; src: url("../../../public/_frame/v1/fonts/jetbrains-mono-latin-wght-5.3.0.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 .page { max-width: 42rem; margin: 3rem auto; padding: 1.5rem; line-height: var(--ox-lh-body); }
 .page h1 { margin-bottom: var(--ox-sp-3); font-size: var(--ox-t-h1); font-weight: var(--ox-w-bold); letter-spacing: var(--ox-ls-display); }
-.requester { overflow-wrap: anywhere; }
+.requester { margin-bottom: var(--ox-sp-3); overflow-wrap: anywhere; }
 .unverified { margin: var(--ox-sp-3) 0; padding: var(--ox-sp-3); border-left: 3px solid var(--ox-warn); border-radius: var(--ox-r-s); background: var(--ox-warn-soft); }
 .page form { margin-top: var(--ox-sp-5); padding: var(--ox-pad-card); border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); }
 .page select { height: var(--ox-h); padding: 0 var(--ox-sp-2); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); }

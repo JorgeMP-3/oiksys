@@ -9,11 +9,14 @@ const areas = [['plane', 'Plane'], ['anuncios', 'Anuncios'], ['crm', 'CRM'], ['t
 // Programs installed on the person's own computer receive the access there.
 const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
 
-function Requester({ name, host, verified }) {
-  const here = LOOPBACK.includes(host);
+// Where the access goes is one thing and who backs the program another: a verified one can also come back to this device.
+function Requester({ name, goesTo, backedBy, verified }) {
+  const here = LOOPBACK.includes(goesTo), site = <strong>{backedBy}</strong>;
   return <>
-    <p className="requester"><strong>{name}</strong> {es.asks} {here ? es.thisDevice : <>{es.goesTo} <strong>{host}</strong>.</>}</p>
-    {!verified && <p className="unverified"><strong>{es.unverified}</strong> {here ? es.unverifiedDevice : es.unverifiedSite}</p>}
+    <p className="requester"><strong>{name}</strong> {es.asks} {here ? es.thisDevice : <>{es.goesTo} <strong>{goesTo}</strong>.</>}</p>
+    {verified
+      ? <p className="requester">{here ? <>{es.saysItIs} {site}. {es.verifiedDevice}</> : <>{es.verified} {site}.</>}</p>
+      : <p className="unverified"><strong>{es.unverified}</strong> {here ? es.unverifiedDevice : es.unverifiedSite}</p>}
     <p>{es.ceiling}</p>
   </>;
 }
@@ -30,7 +33,7 @@ function App() {
   }, []);
   if (error) return <div className="page"><p role="alert">{error}</p></div>;
   if (!data) return <div className="page"><p>Comprobando tu sesión…</p></div>;
-  return <div className="page"><h1>Conectar a {data.marca}</h1><Requester name={data.client_name} host={data.client_host} verified={data.verified}/>
+  return <div className="page"><h1>Conectar a {data.marca}</h1><Requester name={data.client_name} goesTo={data.redirect_host} backedBy={data.client_host} verified={data.verified}/>
     <form method="post" action="/oauth/connect/consent"><input type="hidden" name="csrf" value={data.csrf}/>
       {areas.map(([id, label]) => <div className="field" key={id}><label htmlFor={id}>{label}</label><select id={id} name={id} defaultValue="none"><option value="none">Sin acceso</option><option value="read">Leer</option><option value="write">Leer y editar</option></select></div>)}
       <label><input type="checkbox" name="allow_delete" value="yes"/> Permitir borrar, cuando el panel también lo permita</label>

@@ -35,13 +35,17 @@ Open them in this order: Plane, the portal, the connector.
    carry `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. Without JavaScript it stops there.
 4. The connector checks the signature, the key, every claim, the cookie and that `request` is this one, still open. The
    `jti` is used once, also with several instances and after a restart. If anything fails there is no consent.
-   The page receives `marca`, `client_name`, `client_host`, `verified` and `csrf`. **Anybody can register a program with
-   any name,** so the page always says where the access goes:
+   The page receives `marca`, `client_name`, `client_host`, `verified`, `redirect_host` and `csrf`. **Anybody can
+   register a program with any name,** so the page always says two things apart:
 
-   | `verified` | `client_host` | Who backs the name | What the page says |
-   |---|---|---|---|
-   | `true` | The host of the client's metadata document | That site | The host |
-   | `false` | The host of the redirect, which receives the access | Nobody | The host, or «this device» if it is a loopback, and a warning |
+   - **Where the access goes:** `redirect_host`, the host of the redirect already checked, or «this device» if it is a
+     loopback. Also for a verified program, which can come back to another site or to this device.
+   - **Who the program says it is, and whether that is verified:**
+
+   | `verified` | `client_host` | What the page says |
+   |---|---|---|
+   | `true` | The host of the client's metadata document, which backs it | That it is verified, and the host. If the access goes to this device, that the site is verified but not which program here is asking |
+   | `false` | The same as `redirect_host` | That nobody has verified the program, as a warning |
 5. The person chooses and accepts or cancels. The POST needs the CSRF token of this request and the exact `Origin`.
    Cancelling returns `access_denied` to the client through the redirect already checked.
 
