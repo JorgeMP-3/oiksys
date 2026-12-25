@@ -85,7 +85,7 @@ export function mountResults(place, { results, spot, ads: application }) {
   }
   function wrongBlock(client) {
     const { wrong, clients } = results.state(), own = wrongOfClient(client);
-    if (wrong.kind === "absent") return nothing;
+    if (wrong.kind === "absent" || (wrong.kind === "ready" && !own.length && !wrong.lost.length && !wrong.more && !wrong.late)) return nothing;
     if (wrong.kind !== "ready") return block("now", R.now.name, wrong.kind === "loading" ? waiting : problemLine(R.now.down, html`<button type="button" @click=${results.retry}>${T.retry}</button>`));
     return block("now", R.now.name, html`${own.length ? html`<ul class="ok-todos ok-rs-wrong">${own.map((row) => wrongRow(row, client ? null : clients.find((one) => isOf(row.item, one)) ?? (row.item.project?.name ? { name: row.item.project.name } : null)))}</ul>` : wrong.lost.length < 2 ? quiet(R.now.none) : nothing}
       ${wrong.lost.map((part) => quiet(R.now.part[part]))}${wrong.more ? quiet(R.now.more) : nothing}`, own.length ? html`<span>${own.length}</span>` : nothing);
@@ -127,6 +127,9 @@ export function mountResults(place, { results, spot, ads: application }) {
       ${unavailable ? quiet(R.rest.noSalespeople) : nothing}</details>`;
   }
 
+  /** Until it is known whether something is wrong, what goes under it is not drawn: it would move. */
+  const under = (blocks) => { const { wrong } = results.state(); return wrong.kind === "loading" && !wrong.late ? waiting : blocks(); };
+
   // ── The open client ───────────────────────────────────────────────────────
   const says = ({ kind, parts }) => html`<p class="ok-rs-verdict">${R.goes[kind] ? html`<b data-good=${kind === "good"}>${R.goes[kind]}</b>: ` : nothing}${R.says[kind](parts)}</p>`;
   function missing(segments) {
@@ -143,12 +146,12 @@ export function mountResults(place, { results, spot, ads: application }) {
     const none = !answer || answer.kind === "loading" ? null : answer.kind !== "ready" ? answer.kind : segments.length ? null : "none";
     return html`<div class="ok-rs-says">${said ? says(said) : !answer || answer.kind === "loading" || own.kind === "loading" ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : said && !segments.length ? html`<p>${R.byAds}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}
         ${none ? html`<p class="ok-note"><b>${R.report[none][0]}.</b> ${R.report[none][1]}${none === "down" ? html` <button type="button" @click=${results.retry}>${T.retry}</button>` : nothing}</p>` : nothing}</div>
-      <div class="ok-blocks" ?data-wide=${wide}>
+      <div class="ok-blocks" ?data-wide=${wide}>${under(() => html`${wrongBlock(client)}
         ${answer?.kind === "loading" ? block("crm", R.crm.name, waiting) : segments.length ? block("crm", R.crm.name, figures(segments.map((one) => ({ name: R.unit(one.unit), comparison: totalOf(one), write: reading, sure: !doubtful(one) }))),
           source ? html`<span>${R.rest.only(source.name ?? source.provider ?? R.rest.unnamed)}</span><button class="ok-rs-link" type="button" @click=${() => results.go({ source: null }, { quiet: true })}>${R.rest.everything}</button>` : html`<span>${R.crm.about}</span>`) : nothing}
-        ${adsBlock(client)}${wrongBlock(client)}
+        ${adsBlock(client)}
         ${segment ? html`${segments.length > 1 ? html`<div class="ok-rs-units">${choices({ name: R.units, list: segments.map((one) => [one.unit, R.unit(one.unit)]), chosen: segment.unit, choose: (unit) => results.go({ unit: unit === segments[0].unit ? null : unit }, { quiet: true }) })}</div>` : nothing}
-          ${causeBlock(segment, seen.by)}${whenBlock(segment, answer.weekly)}${restOf(report, segments, segment, answer.unavailable)}` : nothing}
+          ${causeBlock(segment, seen.by)}${whenBlock(segment, answer.weekly)}${restOf(report, segments, segment, answer.unavailable)}` : nothing}`)}
       </div><p class="ok-sr" role="status">${said ? `${client.name}. ${R.goes[said.kind] ?? ""} ${R.says[said.kind](said.parts)}` : ""}</p>`;
   }
   /** Every client together: what is wrong first, and then the same table as Clientes. */
@@ -156,9 +159,9 @@ export function mountResults(place, { results, spot, ads: application }) {
     const { clients } = results.state(), cols = T.clients.cols;
     const cells = ({ spend, leads, cpl, currency }) => html`<span class="ok-client-n"><i>${cols.spend} </i>${known(hasReading(spend.current) ? money(spend.current, currency) : null)}</span><span class="ok-client-n is-leads"><i>${cols.leads} </i>${known(hasReading(leads.current) ? count(leads.current) : null)}<em aria-hidden="true"> leads</em></span>
       <span class="ok-client-n is-cpl"><i>${cols.cpl} </i>${known(hasReading(cpl.current) ? money(cpl.current, currency) : null)}</span><span class="ok-client-n is-change"><i>${cols.change} </i>${changeOf(leads)}</span>`;
-    return html`<div class="ok-blocks">${wrongBlock(null)}${block("ads", R.ads.name, html`<div class="ok-list-area" @keydown=${walk}><div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${cols[id]}</span>`)}</div>
+    return html`<div class="ok-blocks">${under(() => html`${wrongBlock(null)}${block("ads", R.ads.name, html`<div class="ok-list-area" @keydown=${walk}><div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${cols[id]}</span>`)}</div>
       <ul class="ok-rows">${clients.map((client) => { const { kind, groups: [first] } = results.ads(client);
-        return html`<li class="ok-client"><a class="ok-row-main" href=${results.href({ client: client.id })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(client.id); } }}><b>${client.name}</b>${first ? cells(first) : html`<span class="ok-client-next">${kind === "loading" ? "\u00a0" : kind === "empty" ? T.clients.noFigures : R.ads.down}</span>`}</a></li>`; })}</ul></div>`)}</div>`;
+        return html`<li class="ok-client"><a class="ok-row-main" href=${results.href({ client: client.id })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(client.id); } }}><b>${client.name}</b>${first ? cells(first) : html`<span class="ok-client-next">${kind === "loading" ? "\u00a0" : kind === "empty" ? T.clients.noFigures : R.ads.down}</span>`}</a></li>`; })}</ul></div>`)}`)}</div>`;
   }
   function page() {
     const client = results.client(), { place: { dates } } = results.state(), before = results.before(), name = client?.name ?? R.all, fiche = client?.page ? clientPageOf(client.page, PAGES.clients) : null;

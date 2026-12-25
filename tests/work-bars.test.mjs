@@ -32,6 +32,33 @@ for (const { name, launch, context } of browsers(["computer"])) {
       return bad;
     };
 
+    const blocks = (page) => page.locator(".ok-blocks > .ok-block-of").evaluateAll((all) => all.map((one) => one.dataset.block));
+    const pick = (page, client) => page.locator(".is-results > .ok-list-area .ok-client a", { hasText: client }).click();
+
+    open("on a computer what is wrong also goes before the figures, and with nothing wrong there is no gap", { width: 1440, height: 900 }, "/next/resultados/?rol=admin", ".ok-rs-wrong li", async ({ page }) => {
+      await page.waitForSelector('[data-block="crm"] .ok-figures');
+      assert.deepEqual((await blocks(page)).slice(0, 3), ["now", "crm", "ads"]);
+      await pick(page, "Motor Ejemplo");
+      await page.waitForSelector('[data-block="now"]', { state: "detached" });
+      await page.waitForSelector('[data-block="crm"] .ok-figures');
+      assert.deepEqual((await blocks(page)).slice(0, 2), ["crm", "ads"]);
+    });
+
+    open("when what is wrong comes late, the figures are already there and do not move", { width: 1440, height: 900 }, "/next/resultados/?rol=admin", ".ok-rs-wrong li", async ({ page }) => {
+      await pick(page, "Motor Ejemplo");
+      await page.waitForSelector('[data-block="now"]', { state: "detached" });
+      let release;
+      const held = new Promise((done) => { release = done; });
+      await page.route((url) => url.pathname === "/api/sections/paid" && !url.searchParams.has("from"), async (route) => { await held; await route.continue(); });
+      await page.reload();
+      const figures = page.locator('[data-block="crm"] .ok-figures');
+      await figures.waitFor();
+      const before = await figures.boundingBox();
+      release();
+      await page.getByText("Nada que mirar ahora.").waitFor();
+      assert.equal((await figures.boundingBox()).y, before.y);
+    });
+
     for (const [width, height] of [[720, 450], [1440, 700]]) for (const path of PAGES) open(`nothing with the focus is behind a bar: ${path} at ${width} × ${height}`, { width, height }, `${path}?rol=admin`, ".ok-row, .ok-client, .ok-panel", async ({ page }) => {
       await page.waitForTimeout(800); // The blocks that come later move what is under them.
       assert.deepEqual(await walk(page, 45), []);
@@ -45,11 +72,12 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual(await walk(page, 12), []);
     });
 
-    open("on a phone the band has the period, it opens the six, and the first thing wrong is above the bar", { width: 390, height: 844 }, "/next/resultados/?rol=admin", ".ok-rs-wrong li", async ({ page }) => {
+    open("on a phone the band has the period, it opens the six, and what is wrong is seen whole before the figures", { width: 390, height: 664 }, "/next/resultados/?rol=admin", ".ok-rs-wrong li", async ({ page }) => {
       const chosen = page.getByRole("button", { name: /^Periodo:/ });
       assert.match(await chosen.innerText(), /30 días/);
       const [wrong, bar] = [await page.locator(".ok-rs-wrong li").first().boundingBox(), await page.locator(".ok-bar").boundingBox()];
       assert.ok(wrong.y + wrong.height <= bar.y, `it ends at ${wrong.y + wrong.height} and the bar begins at ${bar.y}`);
+      assert.deepEqual((await blocks(page)).slice(0, 3), ["now", "crm", "ads"]);
       await chosen.click();
       const list = page.getByRole("dialog", { name: "Periodo" });
       assert.deepEqual(await list.locator("li").evaluateAll((all) => all.map((one) => one.innerText.split("\n")[0])), ["7 días", "30 días", "Este mes", "Mes pasado", "90 días", "Otras fechas"]);
