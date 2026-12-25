@@ -112,7 +112,7 @@ test("the drawer closes on passing to the desktop width, at the same point as th
 test("the sample only uses classes that exist and has no inline styles or scripts", async () => {
   const html = await page();
   assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|<script(?![^>]*\ssrc=)/i);
-  assert.match(html, /class="ok-lockup"/);
+  assert.match(html, /class="ok-brandset is-[a-z]+"/);
   const classes = new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => c.startsWith("ok")));
   for (const name of classes) assert.ok(new RegExp(`\\.${name}(?![a-z0-9-])`).test(css), `la muestra usa .${name}, que no está en frame.css`);
   // The eleven components of the plan, each with its root class.
@@ -497,7 +497,7 @@ function topPersonProblems(sheet) {
   const rule = /\.ok \.ok-top-me \{([^}]*)\}/.exec(narrow)?.[1] ?? "";
   if (!/display: inline-flex;/.test(rule)) problems.push("no se enseña donde el raíl es un cajón");
   if (!/min-width: 2\.75rem;/.test(rule) || !/min-height: 2\.75rem;/.test(rule)) problems.push("menos de 44 px para el dedo");
-  if (!/order: 2;/.test(rule) || !/margin-left: auto;/.test(rule)) problems.push("no va al final de la barra");
+  if (!/margin-left: auto;/.test(rule)) problems.push("no va al final de la barra");
   if (!/\.ok \.ok-search-box:not\(\[hidden\]\) ~ \.ok-top-me \{ margin-left: 0; \}/.test(narrow)) problems.push("con el buscador, se separa de él");
   return problems;
 }
@@ -507,7 +507,7 @@ test("the person in the top bar: only where the rail is a drawer, at the end and
     "también junto al raíl": (s) => s.replace(".ok .ok-top-me { display: none; }\n", ""),
     "oculta en el cajón": (s) => s.replace(".ok .ok-top-me { display: inline-flex;", ".ok .ok-top-me { display: none;"),
     "pequeña": (s) => s.replace("min-width: 2.75rem; min-height: 2.75rem;", "min-width: 1.875rem; min-height: 1.875rem;"),
-    "antes del buscador": (s) => s.replace("justify-content: center; order: 2;", "justify-content: center;"),
+    "pegada a lo anterior": (s) => s.replace("min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill);", "min-height: 2.75rem; border-radius: var(--ok-r-pill);"),
     "separada del buscador": (s) => s.replace("  .ok .ok-search-box:not([hidden]) ~ .ok-top-me { margin-left: 0; }\n", ""),
   };
   for (const [name, mutate] of Object.entries(mutations)) {
@@ -549,9 +549,10 @@ test("on the phone a button with long text wraps inside the button instead of wi
   assert.match(css, /\.ok \.ok-btn \{[^}]*white-space: nowrap;/);
 });
 
-test("narrow bar: the search box goes at the end except with the preview line, which leaves the order of the document", () => {
-  // Tab walks the document's order (menu, search, the preview line, the person): with the line shown nothing reorders it.
-  assert.match(css, /\n  \.ok \.ok-search-box \{ position: static; flex: none; \}\n/);
-  assert.match(css, /\n  \.ok \.ok-top:not\(:has\(> \[data-ok-old\]:not\(\[hidden\]\)\)\) > \.ok-search-box \{ margin-left: auto; order: 1; \}\n/);
-  assert.equal(css.match(/\.ok-search-box[^{]*\{[^}]*order:/g).length, 1, "el buscador solo cambia de sitio en esa regla");
+test("narrow bar: it is drawn in the order of the document, with the preview line in a row of its own", () => {
+  // Tab walks the document's order (menu, brand, search, the person, the preview line): nothing reorders it.
+  const [, narrow] = css.match(/@media \(max-width: 60rem\) \{([\s\S]*?\n)\}/);
+  assert.match(narrow, /\n  \.ok \.ok-search-box \{ position: static; flex: none; margin-left: auto; \}\n/);
+  assert.match(narrow, /\n  \.ok \.ok-top > \.ok-top-grow \{ flex-basis: 100%;/);
+  assert.doesNotMatch(narrow, /[\s;{]order:/);
 });

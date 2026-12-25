@@ -1,55 +1,92 @@
-// The frame's brand (#1270): the company that runs the installation goes first, OikSys under it.
+// The frame's brand: OikSys first, and under it the company that runs the installation, by its name.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { brandLockup, entryPage, frameChrome, frameDocument, installation, notFoundPage } from "../src/render-frame.mjs";
+import { BRAND_FORM, brandLockup, companyLogo, entryPage, frameChrome, frameDocument, frameManifest, installation, notFoundPage } from "../src/render-frame.mjs";
 
-const LOCKUP = '<svg class="ok-lockup" role="img" aria-label="OikSys"></svg>';
+const MARK = '<svg class="ok-brand-mark" aria-hidden="true"></svg>', WORDMARK = '<svg class="ok-brand-name" role="img" aria-label="OikSys"></svg>';
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 5"><path d="M0 0h10v5H0z"/></svg>';
 const site = (installation) => ({ installation: { name: "Acme & Co", theme: "oiksys", ...installation } });
+const brandOf = (s, form) => brandLockup({ site: s, mark: MARK, wordmark: WORDMARK, ...(form ? { form } : {}) });
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("with a logo of the installation, it is the only logo and the product is named under it as text", () => {
-  const brand = brandLockup({ site: site({ logo: "/brand/acme/logo.svg" }), lockup: LOCKUP, logo: LOGO });
-  assert.match(brand, /^<span class="ok-brandset"><svg class="ok-company-logo" role="img" aria-label="Acme &amp; Co" xmlns=/);
-  // Only the company's logo; the product's name under it as text, with no symbol.
-  assert.ok(brand.endsWith('<span class="ok-brand-by">{marca}</span></span>'));
-  assert.ok(!brand.includes("ok-lockup") && brand.match(/<svg/g).length === 1, "no logo of the product beside the company's");
-  const { rail } = frameChrome({ site: site({ logo: "/brand/acme/logo.svg" }), lockup: brand });
-  assert.ok(!rail.includes("ok-inst"), "the chip would say the company twice");
+test("the mark and the name of OikSys go first and the company under them, by its name, with a logo or without one", () => {
+  for (const s of [site({}), site({ logo: "/brand/acme/logo.svg" }), site({ theme: "company", logo: "/brand/acme/logo.svg" })])
+    assert.equal(brandOf(s), `<span class="ok-brandset is-${BRAND_FORM}">${MARK}${WORDMARK}<span class="ok-brand-company">Acme &amp; Co</span></span>`);
+  assert.ok(!brandOf({}).includes("ok-brand-company"), "without a name, no empty line");
 });
 
-test("without a logo the frame stays as it was: OikSys alone and the company in its chip", () => {
-  assert.equal(brandLockup({ site: site({}), lockup: LOCKUP, logo: "" }), LOCKUP);
-  const { rail } = frameChrome({ site: site({}), lockup: LOCKUP });
-  assert.match(rail, /<div class="ok-inst">.*Acme &amp; Co/);
+test("one word changes the form of the brand, and both forms have their styles", async () => {
+  const css = await read("../public/_frame/v1/frame.css");
+  assert.ok(["beside", "above"].includes(BRAND_FORM));
+  for (const form of ["beside", "above"]) {
+    assert.ok(brandOf(site({}), form).startsWith(`<span class="ok-brandset is-${form}">`));
+    assert.ok(css.includes(`.ok .ok-brandset.is-${form} {`) && css.includes(`.ok .is-${form} > .ok-brand-mark {`), form);
+  }
 });
 
-test("the logo is only an SVG of the site under /brand/, and only SVG text is inlined", () => {
+test("the brand is in the rail and in the bar of narrow screens, also in the pages of modules, and leads to Inicio", () => {
+  const s = site({ logo: "/brand/acme/logo.svg" }), brand = brandOf(s);
+  for (const { rail, top } of [frameChrome({ site: s, lockup: brand }), frameManifest({ site: s, lockup: brand })]) {
+    assert.ok(rail.includes(`<a class="ok-brand" href="/next/" aria-label="{marca}, Acme &amp; Co, inicio">${brand}</a>`));
+    // Right after the menu button: the bar is drawn, and walked with Tab, in the order of the document.
+    assert.match(top, /data-ok-rail-open>.*<\/button>\n<a class="ok-brand ok-top-brand" href="\/next\/" aria-label="\{marca\}, Acme &amp; Co, inicio">/);
+    assert.ok(top.includes(brand));
+    assert.ok(!rail.includes("ok-inst"), "the chip would say the company twice");
+  }
+});
+
+test("in the bar a long name is cut on its line and never sends the buttons to another row; in the rail it is whole", async () => {
+  const css = await read("../public/_frame/v1/frame.css"), [, narrow] = css.match(/@media \(max-width: 60rem\) \{([\s\S]*?\n)\}/);
+  assert.match(css, /\n\.ok \.ok-top-brand \{ display: none; \}/);
+  assert.match(narrow, /\.ok \.ok-top-brand \{ display: flex; flex: 1 1 0; min-width: 0; max-width: max-content; min-height: 2\.75rem;/);
+  assert.match(narrow, /\.ok \.ok-top-brand \.ok-brand-company \{[^}]*text-overflow: ellipsis; white-space: nowrap;/);
+  assert.doesNotMatch(css.match(/\n\.ok \.ok-brand-company \{[^}]*\}/)[0], /ellipsis|nowrap/);
+});
+
+test("the company's logo is only an SVG of the site under /brand/, and only SVG text is inlined", () => {
+  assert.match(companyLogo({ site: site({ logo: "/brand/acme/logo.svg" }), logo: LOGO }), /^<svg class="ok-company-logo" role="img" aria-label="Acme &amp; Co" xmlns=/);
   for (const logo of ["https://example.invalid/logo.svg", "/brand/../secret.svg", "/brand/logo.png", "//host/brand/a.svg", "/_frame/v1/brand/a.svg", 7, null]) {
     assert.equal(installation(site({ logo })).logo, "", String(logo));
-    assert.equal(brandLockup({ site: site({ logo }), lockup: LOCKUP, logo: LOGO }), LOCKUP, String(logo));
+    assert.equal(companyLogo({ site: site({ logo }), logo: LOGO }), "", String(logo));
   }
-  assert.equal(brandLockup({ site: site({ logo: "/brand/acme/logo.svg" }), lockup: LOCKUP, logo: "<p>not an svg</p>" }), LOCKUP);
+  assert.equal(companyLogo({ site: site({}) }), "");
+  assert.equal(companyLogo({ site: site({ logo: "/brand/acme/logo.svg" }), logo: "<p>not an svg</p>" }), "");
 });
 
-test("this installation's logo exists, follows the theme and carries nothing the CSP refuses", async () => {
-  const { installation: own } = JSON.parse(await readFile(new URL("../deploy/example/site.json", import.meta.url), "utf8"));
-  const path = installation({ installation: own }).logo;
+test("the entry page says whose door it is: the company's logo or, without one, its name in a chip", () => {
+  const DISC = '<svg class="ok-entry-disc" aria-hidden="true"></svg>';
+  const door = (s, logo) => { const html = entryPage({ site: s, lockup: brandOf(s), mark: DISC, company: companyLogo({ site: s, logo }) }); return [html.slice(0, html.indexOf("ok-entry-door")), html.slice(html.indexOf("ok-entry-door"))]; };
+  const [hero, own] = door(site({ logo: "/brand/acme/logo.svg" }), LOGO), [bare, chip] = door(site({}));
+  assert.ok(hero.includes(brandOf(site({}))) && !hero.includes("ok-company-logo") && !hero.includes(DISC));
+  assert.ok(own.includes("ok-company-logo") && !own.includes("ok-inst"));
+  assert.ok(bare.includes(brandOf(site({}))) && bare.includes(DISC));
+  assert.match(chip, /<div class="ok-inst">.*Acme &amp; Co/);
+});
+
+test("the tab's icon goes with the look: the company's with its theme and a logo, the product's otherwise", () => {
+  const OWN = /<link rel="icon" href="\/brand\/favicon\.svg" type="image\/svg\+xml">\n<link rel="icon" href="\/brand\/favicon-32\.png" sizes="32x32" type="image\/png">\n<link rel="apple-touch-icon" href="\/brand\/apple-touch-icon\.png">/;
+  const pages = (s) => [entryPage({ site: s, lockup: "", mark: "" }), notFoundPage({ site: s, lockup: "" }), frameDocument({ site: s, lockup: "", title: "T", current: "home", main: "", script: "/x.js" })];
+  for (const page of pages(site({ theme: "company", logo: "/brand/acme/logo.svg" }))) { assert.match(page, OWN); assert.ok(!page.includes("/_frame/v1/brand/")); }
+  for (const s of [site({ logo: "/brand/acme/logo.svg" }), site({ theme: "company" }), site({})])
+    for (const page of pages(s)) assert.ok(page.includes('href="/_frame/v1/brand/favicon.svg"') && !page.includes('href="/brand/'));
+});
+
+test("the inlined mark follows light and dark, and is the one for small sizes: that of the tab's icon", async () => {
+  const [mark, wordmark, favicon] = await Promise.all(["oiksys-mark-small", "oiksys-wordmark", "favicon"].map((name) => read(`../public/_frame/v1/brand/${name}.svg`)));
+  const paths = (svg) => [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(paths(mark), paths(favicon));
+  for (const piece of ["ok-piece-people", "ok-piece-agents", "ok-piece-apps"]) assert.ok(mark.includes(`class="${piece}"`), piece);
+  assert.ok(wordmark.includes('class="ok-wordmark"') && wordmark.includes('aria-label="OikSys"'));
+  for (const svg of [mark, wordmark]) assert.doesNotMatch(svg, /style=|<style|<script|\son\w+=|href=|url\(|\sid=/i);
+});
+
+test("the example opens with the look of OikSys, and its logo exists, follows the theme and carries nothing the CSP refuses", async () => {
+  const { installation: own } = JSON.parse(await read("../deploy/example/site.json")), { theme, logo: path } = installation({ installation: own });
+  assert.equal(theme, "oiksys");
   assert.equal(path, "/brand/company/logo.svg");
-  const svg = await readFile(new URL(`../deploy/example/public${path}`, import.meta.url), "utf8");
+  const svg = await read(`../deploy/example/public${path}`);
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+">/);
   assert.ok(svg.includes('fill="currentColor"'), "its dark shapes follow light and dark");
   assert.doesNotMatch(svg, /style=|<style|<script|\son\w+=|href=|url\(/i);
-});
-
-test("with a logo, the tab's icon is the company's and the entry page drops the product's disc; without one, the frame's", () => {
-  const MARK = '<svg class="ok-entry-disc" aria-hidden="true"></svg>';
-  const own = site({ logo: "/brand/acme/logo.svg" }), brand = brandLockup({ site: own, lockup: LOCKUP, logo: LOGO });
-  const pages = (s, lockup) => [entryPage({ site: s, lockup, mark: MARK }), notFoundPage({ site: s, lockup }), frameDocument({ site: s, lockup, title: "T", current: "home", main: "", script: "/x.js" })];
-  for (const page of pages(own, brand)) {
-    assert.match(page, /<link rel="icon" href="\/brand\/favicon\.svg" type="image\/svg\+xml">\n<link rel="icon" href="\/brand\/favicon-32\.png" sizes="32x32" type="image\/png">\n<link rel="apple-touch-icon" href="\/brand\/apple-touch-icon\.png">/);
-    assert.ok(!page.includes("/_frame/v1/brand/") && !page.includes("ok-entry-disc") && !page.includes("ok-lockup"));
-  }
-  const [entry, , inside] = pages(site({}), LOCKUP);
-  assert.ok(entry.includes(MARK) && entry.includes('href="/_frame/v1/brand/favicon.svg"') && inside.includes('href="/_frame/v1/brand/favicon.svg"'));
 });
