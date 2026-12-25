@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, realpath, rename, symlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, realpath, rename, rmdir, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { NOMBRE, RegistroHerramientas } from "../../src/herramientas.mjs";
 import { UUID } from "../../src/roles.mjs";
@@ -8,6 +8,15 @@ import { checkArea, withBundle } from "./bundle.mjs";
 async function exists(file) {
   try { return await lstat(file); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
+}
+
+// A rejected COMMIT may also mean that only its reply was lost. Never discard an
+// unfinished publication in that case, or move an already retired tool back.
+async function committed(db, id, state) {
+  return db.tx(async tx => {
+    await new ToolRegistry(tx).lock(tx);
+    return (await tx.query("SELECT id FROM tool_registry WHERE id=$1 AND state=$2", [id, state])).length === 1;
+  });
 }
 
 async function withdraw(db, dir, id) {
@@ -29,7 +38,7 @@ async function withdraw(db, dir, id) {
       return { id, name: active.name, state: "retired" };
     });
   } catch (error) {
-    if (restore) await restore();
+    if (restore && !await committed(db, id, "retired").catch(() => false)) await restore();
     throw error;
   }
 }
@@ -61,6 +70,7 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
     // Commit the immutable registration before touching the live link. Every previous
     // version still resolves, even if the connection dies while waiting for COMMIT.
     const pending = uuid => join(dir, ".pending-" + uuid);
+    let created;
     const toolId = await db.tx(async tx => {
       await registry.lock(tx);
       await checkCurrent(tx);
@@ -75,8 +85,15 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
         }
       }
       const uuid = await new ToolRegistry(tx).register({ id: id ?? null, name, title: manifest.titulo, version, digest });
-      if (first) await mkdir(pending(uuid), { mode: 0o700 });
+      if (first) {
+        await mkdir(pending(uuid), { mode: 0o700 });
+        created = uuid;
+      }
       return uuid;
+    }).catch(async error => {
+      if (created && !await committed(db, created, "active").catch(() => true))
+        await rmdir(pending(created));
+      throw error;
     });
 
     // A competing withdrawal or publication can run between transactions. Recheck
@@ -90,12 +107,12 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
         if (await registry.resolve(name, version, digest, tx) !== toolId) throw new Error("tool_identity_mismatch");
         const destination = first ? pending(toolId) : folder;
         if (!(await exists(destination))?.isDirectory()) throw new Error("invalid_tool_directory");
+        await chmod(destination, 0o755);
         const target = join(destination, version);
         const previous = await exists(target);
         if (previous && (!previous.isDirectory() || await bundleDigest(target) !== digest)) throw new Error("tool_bundle_collision");
         const next = join(dirname(dist), "next");
         await symlink(version, next);
-        await chmod(destination, 0o755);
         if (!previous) await rename(dist, target);
         await rename(next, join(destination, "actual"));
         if (first) await rename(destination, folder);

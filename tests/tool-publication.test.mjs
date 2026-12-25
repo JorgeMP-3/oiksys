@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { lstat, mkdir, readFile, readlink, symlink, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, readlink, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
@@ -94,7 +94,10 @@ test("the administrator publishes, updates and retires a reviewed build in a run
 // Simulate both sides of a lost COMMIT reply. The registry lock is real, including
 // on PostgreSQL, and a rejection inside the callback rolls back the transaction.
 function interrupted(db, afterCommit = false) {
+  let interrupted = false;
   return { ...db, async tx(callback) {
+    if (interrupted) return db.tx(callback);
+    interrupted = true;
     await db.tx(async tx => {
       await callback(tx);
       if (!afterCommit) throw new Error("before_commit");
@@ -112,6 +115,7 @@ test("a failed commit can be retried without losing the active version, identity
   const fail = (operation, after) => publish({ db: interrupted(db, after), root }, operation);
   await assert.rejects(fail(first), /before_commit/);
   assert.deepEqual(await reader.publicadas(), []);
+  assert.deepEqual(await readdir(root), []);
   assert.deepEqual(await db.query("SELECT id FROM tool_registry"), []);
   await assert.rejects(fail(first, true), /after_commit/);
   assert.deepEqual(await reader.publicadas(), []);
@@ -129,6 +133,12 @@ test("a failed commit can be retried without losing the active version, identity
   await stillWorking();
   await assert.rejects(fail(next, true), /after_commit/);
   await stillWorking();
+  // A collision on disk after registration must leave the active link alone.
+  const conflict = join(root, "libreta", "1.1.0");
+  await mkdir(conflict);
+  await assert.rejects(publish({ db, root }, next), /tool_bundle_collision/);
+  await stillWorking();
+  await rmdir(conflict);
   await assert.rejects(fail({ command: "withdraw", id }), /before_commit/);
   await stillWorking();
   assert.equal((await publish({ db, root }, next)).id, id);
@@ -137,6 +147,9 @@ test("a failed commit can be retried without losing the active version, identity
   await save("1.0.0", "Primera");
   await publish({ db, root }, { ...first, command: "update", id });
   await stillWorking();
+  await assert.rejects(fail({ command: "withdraw", id }, true), /after_commit/);
+  assert.deepEqual(await reader.publicadas(), []);
+  assert.deepEqual(await readdir(root), [".retired-" + id]);
 });
 
 test("strict publisher umask does not limit the portal reader", async t => {

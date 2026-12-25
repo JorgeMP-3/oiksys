@@ -94,7 +94,10 @@ export async function withBundle(root, source, b2, use) {
     check(!checkBuild(stage, manifest).errors.length, "invalid_build");
     await rename(join(stage, FILE), join(dist, FILE));
     return await use({ manifest, dist, digest: await bundleDigest(dist) });
-  } finally { await rm(stage, { recursive: true, force: true }); }
+  } finally {
+    // Cleanup cannot undo a successful activation or replace its result.
+    await rm(stage, { recursive: true, force: true }).catch(() => console.error("staging_cleanup_failed"));
+  }
 }
 
 // Check active links under the same registry lock as the switch. Any unreadable
