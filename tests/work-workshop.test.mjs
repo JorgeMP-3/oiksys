@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 
@@ -99,7 +100,9 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   await manager.json("/api/sections/plan", undefined, 404);
   await manager.json("/api/reception/v1/summary", undefined, 404);
   await manager.json("/api/agentes/v2/notices", undefined, 404);
-  const fresh = await manager.json(todos, { title: "Colocar", due: "2027-02-28" }, 201);
+  const body = { title: "Colocar", due: "2027-02-28", request_id: randomUUID() };
+  const fresh = await manager.json(todos, body, 201);
+  assert.deepEqual(await manager.json(todos, body, 200), fresh);
   const address = todos + "/" + fresh.item.id;
   await manager.request("/next/?guardar=409");
   const conflict = await manager.json(address + "/done", { revision: 1, done: true }, 409);
