@@ -416,7 +416,7 @@ test('the new responses identify their schema and the pending routes explain the
   for (const op of withoutCapability.filter(op => /^(identidades\.administrar|mfa\.persona_editar|roles\.persona_editar|invitaciones\.(crear|resend|cancel|retry))$/.test(op.operationId)))
     assert.match(op['x-oiksys-sin-capacidad'], /IAM/);
   assert.equal(spec.paths['/internal/jev/v1/estado'].put['x-oiksys-capacidad'].alcance_servicio, 'jev:productor');
-  assert.match(spec.paths['/api/capacidades/v1'].get['x-oiksys-sin-capacidad'], /decisión de producto/);
-  assert.match(spec.paths['/api/herramientas/v1'].get['x-oiksys-sin-capacidad'], /#749/);
-  assert.match(spec.paths['/api/herramientas/v1/{nombre}'].get['x-oiksys-sin-capacidad'], /control de acceso/);
+  assert.match(spec.paths['/api/capacidades/v1'].get['x-oiksys-sin-capacidad'], /product decision/);
+  assert.match(spec.paths['/api/herramientas/v1'].get['x-oiksys-sin-capacidad'], /bff\.my-tools/);
+  assert.match(spec.paths['/api/herramientas/v1/{nombre}'].get['x-oiksys-sin-capacidad'], /access control/);
 });

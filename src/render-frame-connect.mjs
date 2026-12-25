@@ -1,5 +1,6 @@
 // «Cómo se conecta» (/next/conexiones/) and the connector guides (/next/conectar/…). Their copy is written here, on
 // the build's side, so it is not shipped to every page inside es.js.
+import S from "./connect.es.mjs";
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { frameDocument } from "./render-frame.mjs";
@@ -68,14 +69,7 @@ ${where}
 // --- The connector guides -------------------------------------------------------------------------------
 
 function claudeSteps(name, url, after) {
-  return `<ol>
-  <li>En <b>claude.ai</b>, abre <b>Customize → Connectors</b> (Personalizar → Conectores).</li>
-  <li>Pulsa <b>+ Add → Add custom connector</b>. Si tu organización ya lo ofrece, elígelo y pulsa <b>Connect</b>.</li>
-  <li>Nombre: <code>${esc(name)}</code>. URL: ${url}. Pulsa <b>Continue</b> y revisa la autenticación.</li>
-  <li>Termina de añadirlo y pulsa <b>Connect</b>. ${after}</li>
-</ol>
-<p>En Team y Enterprise debe estar habilitado antes por una persona con permisos para gestionar conectores. Después, cada persona conecta su propia cuenta.</p>
-<p>Ruta contrastada con la <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" rel="noopener">ayuda de Claude</a>, consultada el 23 oct 2026. Aún no se han probado con una cuenta real.</p>`;
+  return S.steps.claude(esc(name), url, after);
 }
 
 // The way given by OpenAI's help «Connecting custom MCP servers in ChatGPT», looked up on 23 Oct 2026: it is added from
@@ -83,15 +77,7 @@ function claudeSteps(name, url, after) {
 const OPENAI_HELP = "https://developers.openai.com/api/docs/guides/custom-mcp-server";
 
 function chatgptSteps(name, url, after, { dcr = true } = {}) {
-  return `<ol>
-  <li>En <b>chatgpt.com</b>, en la web, abre <b>Plugins</b>, pulsa <b>+</b> y elige <b>Add custom MCP server</b>.</li>
-  <li>Nombre: <code>${esc(name)}</code>. En <b>Connection → Server URL</b>, la URL: ${url}.</li>
-  <li>Autenticación: <b>OAuth</b>.${dcr ? " Si pregunta por el registro del cliente, elige el automático (DCR)." : ""}</li>
-  <li>Lee el aviso de riesgo, marca <b>I understand and want to continue</b> y pulsa <b>Create as a plugin</b>.</li>
-  <li>Instala el plugin. ${after} Para usarlo, escribe <b>@</b> en el chat y elígelo.</li>
-</ol>
-<p>Se configura desde ChatGPT en la web. Añadir y usar el conector depende de los permisos y restricciones del espacio de trabajo. Si no ves la opción, avisa a quien administra {marca}.</p>
-<p>Pasos sacados de la <a href="${OPENAI_HELP}" rel="noopener">documentación de OpenAI</a>, consultada el 23 oct 2026. Aún no se han probado con una cuenta real.</p>`;
+  return S.steps.chatgpt(esc(name), url, dcr ? S.steps.registration : "", after, OPENAI_HELP);
 }
 
 const steps = (html) => `<div class="ok-prose">${html}</div>`;
@@ -121,99 +107,72 @@ export function connectHubPage({ site, lockup }) {
 ${checks(points)}
 <div class="ok-app-actions"><a class="ok-btn is-sm" href="${href}">${esc(t.open)}</a></div>
 </article>`;
-  return guide({ site, lockup, title: "Conecta tu asistente con {company}.",
-    lede: "Claude y ChatGPT pueden trabajar con Plane, con tu correo y con los datos de ClickUp durante la migración a través de tres conectores. Cada uno se añade una vez, con tu cuenta, y tú eliges qué puede hacer.",
+  return guide({ site, lockup, title: S.hub.title,
+    lede: S.hub.lede,
     body: `<section class="ok-section">
 <div class="ok-grid is-fill">
-${sheet("mcp", "MCP de {marca}", "Tu asistente consulta y crea tareas en Plane y accede a las herramientas conectadas según tus permisos.", ["Una dirección para todo el equipo", "Entras con tu cuenta de Plane", "Eliges los permisos por áreas"], PAGES["conectar-plane"])}
-${sheet("correo", "Correo para agentes", "Tu asistente busca y lee tu correo y escribe a las personas que tú permitas.", ["Una dirección por buzón", "Lo preparas tú en " + hostOf(site.correoUrl), "El envío empieza apagado"], PAGES["conectar-correo"])}
-${sheet("clickup", "ClickUp (origen temporal)", "Tu asistente consulta los datos de ClickUp durante la migración.", ["El conector oficial de ClickUp", "Entras con tu cuenta de ClickUp", "Solo para consultar"], PAGES["conectar-clickup"])}
+${sheet("mcp", S.hub.plane.title, S.hub.plane.text, [S.hub.plane.address, S.hub.plane.account, S.hub.plane.permissions], PAGES["conectar-plane"])}
+${sheet("correo", S.hub.mail.title, S.hub.mail.text, [S.hub.mail.address, S.hub.mail.host(hostOf(site.correoUrl)), S.hub.mail.sending], PAGES["conectar-correo"])}
+${sheet("clickup", S.hub.clickup.title, S.hub.clickup.text, [S.hub.clickup.connector, S.hub.clickup.account, S.hub.clickup.readOnly], PAGES["conectar-clickup"])}
 </div>
 </section>
 <section class="ok-section">
-${card("Lo que conviene saber", checks([
-    "Ninguno te pide una clave para pegar en el chat. Entras en la web de cada servicio y apruebas el acceso.",
-    "En los planes Team y Enterprise de Claude o ChatGPT, un administrador tiene que habilitar antes los conectores personalizados.",
-    "El asistente actúa en tu nombre: ve lo mismo que tú, o menos si se lo limitas.",
-    "Puedes retirar el acceso cuando quieras, sin borrar nada de Plane, de tu correo ni de ClickUp.",
+${card(S.hub.know.title, checks([
+    S.hub.know.noKey,
+    S.hub.know.enabled,
+    S.hub.know.onYourBehalf,
+    S.hub.know.withdraw,
   ]), { level: 2 })}
 </section>` });
 }
 
 export function connectPlaneFramePage({ site, lockup }) {
-  const t = T.connect, url = esc(site.mcpUrl), after = "Se abre Plane: entra con tu cuenta y aprueba los permisos.";
-  return guide({ site, lockup, crumb: "MCP de {marca}", title: "Plane, dentro de Claude y ChatGPT.",
-    lede: "Con el MCP de {marca}, tu asistente trabaja en Plane con tu cuenta y solo con los permisos que tú apruebes. Esta es la dirección que vas a necesitar:",
+  const t = T.connect, url = esc(site.mcpUrl), after = S.plane.after;
+  return guide({ site, lockup, crumb: S.plane.crumb, title: S.plane.title,
+    lede: S.plane.lede,
     extra: `<div class="ok-copy"><code id="ok-mcp-url">${url}</code><button class="ok-btn is-sm" type="button" data-ok-copy="ok-mcp-url">${esc(t.copy)}</button></div>`,
-    body: `${clients("Paso a paso", "Añádelo una vez. Elige tu asistente.", steps(claudeSteps("Plane", `<code>${url}</code>`, after)), steps(chatgptSteps("Plane", `<code>${url}</code>`, after)))}
+    body: `${clients(S.stepByStep, S.once, steps(claudeSteps("Plane", `<code>${url}</code>`, after)), steps(chatgptSteps("Plane", `<code>${url}</code>`, after)))}
 <section class="ok-section">
-${pair(card("Qué pasa al conectar", `<ol class="ok-prose">
-<li>Tu asistente abre Plane en el navegador. Entra con tu cuenta.</li>
-<li>Revisa qué permisos se conceden al asistente y autoriza solo lo que necesites.</li>
-<li>Plane crea un acceso a tu nombre, llamado «MCP · <i>nombre del asistente</i>», que dura 90 días.</li>
-<li>Para cortarlo, revoca ese acceso desde tus ajustes de Plane.</li>
-</ol>`, { level: 2 }), card("Para quien programa", `<div class="ok-prose">
-<p>Claude Code:</p>
-<pre><code>claude mcp add --transport http plane ${url}</code></pre>
-<p>Después, dentro de Claude Code, escribe <code>/mcp</code>, elige <code>plane</code> y entra.</p>
-<p>Codex:</p>
-<pre><code>codex mcp add plane --url ${url}
-codex mcp login plane</code></pre>
-</div>`, { level: 2 }))}
+${pair(card(S.plane.happens.title, S.plane.happens.text, { level: 2 }), card(S.plane.developers.title, S.plane.developers.text(url), { level: 2 }))}
 </section>` });
 }
 
 export function connectMailFramePage({ site, lockup }) {
   const mail = esc(site.correoUrl), host = esc(hostOf(site.correoUrl));
-  const yourUrl = `<code>${mail}/mcp/…</code> (la tuya, la que copiaste)`;
-  const after = "Entra con el código que te llega al correo, comprueba que es tu buzón y pulsa <b>Autorizar</b>.";
-  return guide({ site, lockup, crumb: "Correo para agentes", title: "Tu correo, en Claude y ChatGPT, con tus reglas.",
-    lede: `Lo preparas tú en ${host}: conectas tu buzón, eliges qué puede leer el asistente y a quién puede escribir, y copias tu dirección de conector.`,
-    extra: `<p><a class="ok-btn" href="${mail}">Abrir ${host}</a></p>`,
+  const yourUrl = S.mail.yourUrl(mail);
+  const after = S.mail.after;
+  return guide({ site, lockup, crumb: S.mail.crumb, title: S.mail.title,
+    lede: S.mail.lede(host),
+    extra: S.mail.open(mail, host),
     body: `<section class="ok-section">
-<p class="ok-label">Paso 1</p><h2 class="ok-h2">Prepara tu buzón. En ${host}.</h2>
-${pair(`<article class="ok-card"><ol class="ok-prose">
-<li>Abre <a href="${mail}">${host}</a> y escribe tu correo de la empresa. Te llega un código para entrar.</li>
-<li><b>Conecta tu correo</b> con su contraseña. Solo se escribe en esa web, y se guarda cifrada. Nunca se la des al asistente.</li>
-<li><b>Elige qué puede leer</b>: carpetas, remitentes que quieras ocultar, antigüedad y adjuntos.</li>
-<li><b>Elige a quién puede escribir.</b> El envío empieza apagado; actívalo solo si lo necesitas.</li>
-<li>Revisa la muestra de correos que verá tu asistente y <b>copia la dirección de tu conector</b>. Tiene esta forma: <code>${mail}/mcp/…</code></li>
-</ol></article>`, card("Lo que está garantizado", checks([
-    "Solo puedes conectar tu propio correo. Los buzones compartidos los añade el administrador.",
-    "Lo que ocultas no existe para el asistente: no aparece ni en búsquedas ni en recuentos.",
-    "Cada correo que envía va firmado con el nombre del agente, la tarea y «Enviado automáticamente desde tu buzón en tu nombre».",
-    "Puedes cambiar las reglas cuando quieras, sin volver a escribir la contraseña.",
+<p class="ok-label">${S.mail.first}</p><h2 class="ok-h2">${S.mail.prepare(host)}</h2>
+${pair(S.mail.prepareSteps(mail, host), card(S.mail.guaranteed.title, checks([
+    S.mail.guaranteed.own,
+    S.mail.guaranteed.hidden,
+    S.mail.guaranteed.signed,
+    S.mail.guaranteed.rules,
   ])))}
 </section>
-${clients("Paso 2", "Añádelo a tu asistente. Con tu dirección.", steps(claudeSteps("Correo", yourUrl, after)), steps(chatgptSteps("Correo", yourUrl, after)))}
+${clients(S.mail.second, S.mail.add, steps(claudeSteps(S.mail.connector, yourUrl, after)), steps(chatgptSteps(S.mail.connector, yourUrl, after)))}
 <section class="ok-section">
-${card("Para cortar el acceso", `<div class="ok-prose"><p>En la ficha de tu buzón, en ${host}:</p></div>${checks([
-    "<b>Revocar accesos de agentes</b>: los asistentes dejan de entrar y tendrán que pedir permiso otra vez. Tu buzón sigue conectado.",
-    "<b>Borrar conector y contraseña</b>: se borra todo, también la contraseña guardada.",
+${card(S.mail.cut.title, `<div class="ok-prose"><p>${S.mail.cut.text(host)}</p></div>${checks([
+    S.mail.cut.revoke,
+    S.mail.cut.remove,
   ])}`, { level: 2 })}
 </section>` });
 }
 
 export function connectClickupFramePage({ site, lockup }) {
   const t = T.connect, url = "https://mcp.clickup.com/mcp";
-  return guide({ site, lockup, crumb: "ClickUp (origen temporal)", title: "Las campañas anteriores, a mano en tu asistente.",
-    lede: "ClickUp es origen de datos durante la migración. El trabajo de diseño está en Plane. Conecta el conector oficial de ClickUp para consultar esos datos.",
-    extra: `<div class="ok-alert is-warn"><p><b>Solo para consultar.</b> El conector de ClickUp también puede crear y editar tareas. Desactiva sus herramientas de escritura si tu plan lo permite y, si no, no le pidas que cree, mueva, comente ni cambie nada en ClickUp.</p></div>`,
-    body: `${clients("Paso a paso", "Añádelo una vez. Elige tu asistente.", `<ol class="ok-prose">
-<li>En <b>claude.ai</b>, abre <b>Ajustes → Conectores</b>.</li>
-<li>Busca <b>ClickUp</b>, el conector publicado por ClickUp, y pulsa <b>Conectar</b>.</li>
-<li>Inicia sesión en ClickUp y autoriza el workspace <b>{company}</b>.</li>
-<li>Si no aparece en la lista, usa <b>Añadir conector personalizado</b> con la URL <code>${url}</code>.</li>
-<li>En los permisos del conector, <b>desactiva las herramientas de escritura</b> si tu plan lo permite.</li>
-</ol>`, steps(chatgptSteps("ClickUp", `<code>${url}</code>`, "Entra en ClickUp, elige el workspace <b>{company}</b> y autoriza. La misma regla: <b>solo consultar</b>.", { dcr: false })))}
+  return guide({ site, lockup, crumb: S.clickup.crumb, title: S.clickup.title,
+    lede: S.clickup.lede,
+    extra: S.clickup.warning,
+    body: `${clients(S.stepByStep, S.once, S.clickup.claude(url), steps(chatgptSteps("ClickUp", `<code>${url}</code>`, S.clickup.after, { dcr: false })))}
 <section class="ok-section">
-${pair(card("Para tener en cuenta", checks([
-    "En los planes Team y Enterprise de Claude o ChatGPT, un administrador tiene que habilitar antes los conectores personalizados.",
-    "En ClickUp, solo los propietarios y administradores del workspace pueden configurar conectores. Si te sale un error de permisos, avisa a quien administra {marca}.",
-    "Cada persona ve en ClickUp lo mismo que ya veía con su cuenta.",
-  ]), { level: 2 }), card(`Traer una campaña a Plane <span class="ok-badge">${esc(t.soon)}</span>`, `<div class="ok-prose">
-<p>Pídeselo a tu agente con el conector de Plane: «importa desde ClickUp la tarea <i>URL de la tarea</i>». La creará como pieza en el proyecto del cliente, con sus pasos, comentarios y adjuntos. Se avisará cuando esté disponible.</p>
-<p>Fuente: <a href="https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server-1" rel="noopener">ClickUp, «Connect an AI assistant to ClickUp's MCP server»</a>. Los nombres de los menús pueden variar un poco según la versión de cada aplicación.</p>
-</div>`, { level: 2 }))}
+${pair(card(S.clickup.know.title, checks([
+    S.clickup.know.enabled,
+    S.clickup.know.owners,
+    S.clickup.know.same,
+  ]), { level: 2 }), card(S.clickup.bring.title(esc(t.soon)), S.clickup.bring.text, { level: 2 }))}
 </section>` });
 }

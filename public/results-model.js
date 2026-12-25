@@ -1,13 +1,14 @@
+import T from "./es.js";
 const day = 86400_000;
 export const hasReading = value => typeof value === "number" && Number.isFinite(value);
-export const reading = value => hasReading(value) ? new Intl.NumberFormat("es-ES").format(value) : "Sin lectura";
+export const reading = value => hasReading(value) ? new Intl.NumberFormat("es-ES").format(value) : T.numbers.noReading;
 
 export function metricDelta(comparison, sentiment = "higher-good") {
   const {current, previous} = comparison ?? {};
-  if (!hasReading(current)) return {text:"Sin lectura", tone:"missing"};
-  if (!hasReading(previous) || previous <= 0) return {text:"Sin periodo anterior", tone:"missing"};
+  if (!hasReading(current)) return {text:T.numbers.noReading, tone:"missing"};
+  if (!hasReading(previous) || previous <= 0) return {text:T.numbers.noPrevious, tone:"missing"};
   const percent = (current - previous) / previous * 100;
-  if (!Number.isFinite(percent)) return {text:"Sin lectura", tone:"missing"};
+  if (!Number.isFinite(percent)) return {text:T.numbers.noReading, tone:"missing"};
   const neutral = percent === 0 || sentiment === "neutral";
   return {
     text:new Intl.NumberFormat("es", {maximumFractionDigits:1, signDisplay:"exceptZero"}).format(percent) + " %",

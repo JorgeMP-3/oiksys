@@ -3,6 +3,7 @@ export const REPORTING_ENDPOINTS = 'csp="/api/bff/v1/csp-informes"';
 
 // The built files and their headers, for the portal (server.mjs), and a server of those files alone, with the CSP of the
 // portal and no session, which is what the tests of a page open. To see the portal, `pnpm start`.
+import T from "./es.mjs";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
@@ -109,7 +110,7 @@ export function createPortalServer({ dist = defaultDist } = {}) {
       const asset = assets.get(join(realDist, relative(resolve(dist), resolve(file))));
       return staticResponse(req, res, asset?.data ?? await readFile(file), types[extname(file)] ?? "application/octet-stream", asset);
     } catch {
-      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end(T.notFound);
     }
   });
 }
