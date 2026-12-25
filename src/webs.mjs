@@ -18,7 +18,7 @@ export function requestHost(req) {
   return host.toLowerCase().replace(/:443$/, "");
 }
 export class Webs {
-  constructor(db, directory, now) { this.store = new WebsStore(db,now); this.directory = resolve(directory); this.ingesting = false; }
+  constructor(db, directory, now, person) { this.store = new WebsStore(db,now,person); this.directory = resolve(directory); this.ingesting = false; }
   async ingest(req, slug, params, user) {
     let web;
     let bearer;

@@ -43,6 +43,11 @@ private and are not stored. Lists go from the newest to the oldest.
 - `slug`: `[a-z0-9][a-z0-9-]{0,62}`, except `api`, `auth`, `shell`, `aplicaciones`, `healthz` and `admin`. `name`, 1 to
   120 characters. `repository`, only with `github`: `https://github.com/<owner>/<repository>`. `comment`, 1 to 1,000.
 - A token is shown once and only its hash is kept. Changing the rule `publish` cancels every token.
+- **A token publishes while the person who made it may.** On every upload the portal looks at whoever made the token in
+  use: that they are active and of the team, that their role still sees the section, that they may still publish and that
+  they may read that web. Otherwise it is 401. If they may again, the token works again; to end it, revoke it.
+- A program has no session of Plane to ask with. What depends on Plane, who administers its workspace and who is in a
+  project, is what Plane said on that person's last visit to the portal. If it has never said it, the answer is no.
 - `storage_warning_bytes` only warns, with `storage: {used_bytes, warning_bytes, warning, retention: "keep_all"}`.
 
 ```text
@@ -61,8 +66,9 @@ changed or deleted, and neither shows a token.
 `POST /api/webs/<slug>/ingest?label=<label>&source_type=commit|branch|upload&source_ref=<ref>` → 201 `{version}`, with
 `Content-Type: application/gzip` and a tar.gz: `tar --format=ustar -czf … -C dist .`
 
-- From a program, with `Authorization: Bearer <the token of this web>` and without cookies or `Origin`. From the page,
-  with the session of somebody who may publish, `Origin` and the CSRF token.
+- From a program, with `Authorization: Bearer <the token of this web>` and without cookies or `Origin`; 401 if the token
+  is not the one in use, or if whoever made it may no longer publish. From the page, with the session of somebody who may
+  publish, `Origin` and the CSRF token.
 - `label`, `[a-z0-9][a-z0-9-]{0,79}`. `source_ref`, up to 200 characters: with `commit`, the whole hash of 40 or 64;
   with `upload`, optional.
 - 25 MiB compressed, 100 MiB once open and 10,000 entries. Only ordinary files of a website and folders, without links,

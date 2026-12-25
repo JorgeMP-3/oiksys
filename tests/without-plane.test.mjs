@@ -242,3 +242,80 @@ test("a guest invitation is never a team account, even before delivery or after 
   for (const path of ["/api/bff/v1/my-clients", "/api/admin/membership"])
     assert.equal((await guest(path)).status, 403);
 });
+
+test("an administrator cannot remove an owner or themselves, and reactivation cannot restore prior access", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  const primary = randomUUID(), secondary = randomUUID(), subject = randomUUID();
+  await map.firstOwner(issuer, primary, owner);
+  const admin = (await map.createUser(issuer, secondary, owner)).id;
+  await db.run("INSERT INTO identities VALUES ($1,'First',true),($2,'Second',true)", [owner, admin]);
+  await db.run("INSERT INTO local_membership VALUES ($1,'team')", [admin]);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [admin, owner]);
+  const suspensions = [];
+  let available = false;
+  config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
+    exchange: async () => ({ issuer, subject, name: "Third", mfa: true }) };
+  config.puertaAltas = { async orden(order, data) {
+    if (order === "invitar") return { subject };
+    if (order === "grupo-mfa") return { ok: true };
+    assert.equal(order, "suspend");
+    suspensions.push(data.solicitud);
+    return { ok: available };
+  } };
+  const server = createBffServer(config, { db });
+  assert.equal(await server.membershipReady, true);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const login = (id, subject) => server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, mfa: true });
+  const original = await login(owner, primary), actor = await login(admin, secondary);
+  const inspect = session => fetch(base + "/auth/session", { headers: { cookie: "__Host-nexo=" + session.cookie } });
+  const post = (body, path = "identities", session = actor) => fetch(base + "/api/admin/" + path, { method: "POST",
+    headers: { cookie: "__Host-nexo=" + session.cookie, origin: INSTALLATION.origin,
+      "content-type": "application/json", "x-csrf-token": session.csrf }, body: JSON.stringify(body) });
+  for (const [id, sub] of [[owner, primary], [admin, secondary]]) {
+    for (const order of [{ orden: "desactivar", user_id: id }, { orden: "retirar", issuer, subject: sub },
+      { orden: "retirar", issuer, subject: sub, user_id: randomUUID() }]) {
+      const result = await post(order);
+      assert.equal(result.status, 403);
+      assert.deepEqual(await result.json(), { error: { code: "forbidden" } });
+    }
+  }
+  assert.equal((await post({ orden: "desactivar", user_id: owner }, "identities", original)).status, 403);
+  assert.equal((await inspect(original)).status, 200);
+  assert.equal((await map.resolve(issuer, primary)).id, owner);
+  const invited = await post({ nombre: "Third", correo: "third@veta.example", role: "admin" }, "invitations");
+  assert.equal(invited.status, 202);
+  const { id, user_id } = await invited.json();
+  const first = await login(user_id, subject), second = await login(user_id, subject);
+  const unused = await issueForInstallation(db, config, user_id);
+  const started = await fetch(base + "/auth/oidc/login", { redirect: "manual" });
+  const state = new URL(started.headers.get("location"), base).searchParams.get("state");
+  const off = () => post({ orden: "desactivar", user_id }), on = () => post({ orden: "activar", user_id });
+  assert.equal((await off()).status, 200);
+  assert.equal((await post({}, "invitations/" + id + "/resend")).status, 409);
+  assert.equal((await on()).status, 503);
+  assert.equal((await map.list(user_id))[0].status, "disabled");
+  available = true;
+  assert.equal((await on()).status, 200);
+  assert.deepEqual(suspensions, [id, id, id]);
+  const late = await fetch(base + "/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }),
+    { redirect: "manual", headers: { cookie: started.headers.get("set-cookie").split(";")[0] } });
+  assert.equal(late.status, 401, "a sign-in started before the disable cannot finish after reactivation");
+  for (const previous of [first, second]) {
+    assert.equal(await server.sessionStore.active(previous.id), false);
+    assert.equal((await inspect(previous)).status, 401);
+  }
+  assert.equal((await fetch(base + "/auth/callback", { method: "POST",
+    headers: { origin: INSTALLATION.origin, "content-type": "application/json" },
+    body: JSON.stringify({ emergency: unused.code }) })).status, 400);
+  const fresh = await login(user_id, subject);
+  assert.equal((await inspect(fresh)).status, 200);
+  // An older installation can have a disabled account with sessions and no queued suspension.
+  await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [user_id]);
+  assert.equal((await on()).status, 200);
+  assert.deepEqual(suspensions, [id, id, id, id]);
+  assert.equal((await inspect(fresh)).status, 401);
+  assert.equal((await inspect(original)).status, 200);
+});

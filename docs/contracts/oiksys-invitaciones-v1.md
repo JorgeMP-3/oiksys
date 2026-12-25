@@ -40,7 +40,7 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 | Request | What it does |
 |---|---|
 | `POST /api/admin/invitations` with `{"nombre", "correo", "role", "plane"?}` | 202 `{"id", "user_id"}`. The person is already active, with that role, before the mail goes out |
-| `POST /api/admin/invitations/<id>/resend` | 202. Another mail, and the earlier link stops working. Only for a `sent` one |
+| `POST /api/admin/invitations/<id>/resend` | 202. Another mail, and the earlier link stops working. Only for a `sent` one whose person is active |
 | `POST /api/admin/invitations/<id>/cancel` | 202. The person is deactivated when the accounts service confirms it, and it refuses if they have already completed the sign-up |
 | `POST /api/admin/invitations/<id>/retry` | 202. Repeats what failed five times: the invitation, the resend or the cancellation. Not for one that was refused |
 
@@ -97,6 +97,12 @@ the ones verified with the accounts service.
   `{"error": {"code"}}`; `identity_taken` and `plane_user_taken` say that it already belongs to somebody else. Nothing is
   taken from one person to give it to another: it is removed first.
 - `enlazar`, `enlazar-plane` and the last two need Plane, and otherwise are 404.
+- Disabling, unlinking or undoing adoption of a configured owner or of the caller is 403 `forbidden`.
+  The server resolves the target from the stored link for `retirar`, even when `user_id` is absent.
+  `crear` cannot claim the standalone owner's original account if its link is missing.
+- Disabling ends existing portal sessions and invalidates unused emergency links. Reactivation never restores them.
+  Without Plane, a configured gateway must also confirm suspension before the person can be reactivated.
+  A pending initial invitation without a confirmed subject is cancelled by its original request ID.
 - If the person needs the second factor and the accounts service does not confirm it, nothing is saved: 503.
 - `GET` of the same address gives `{"schema_version": "oiksys.identidades.v1", "identities"}`: each person with their
   links, their `status` and their `last_seen`.
@@ -130,6 +136,7 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 | `anular` | `{"solicitud"}`, that of the invitation | `{"ok": true}` |
 | `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
 | `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
+| `suspend` | `{"solicitud"}`, the original invitation ID. Without Plane, sign out all sessions and invalidate any unfinished enrolment, including an open browser flow. Preserve completed credentials | `{"ok": true}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
 - **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
@@ -140,6 +147,8 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 - `logout` ends that session of the accounts service, or all those of the person when `sid` is `null`. **The portal does
   not say that somebody has signed out until the gateway confirms it:** any other answer is 503 `iam_unavailable`, and the
   person can press again.
+- The portal commits the local disable and queues `suspend` together. It retries until confirmed, including before
+  reactivation. Repeating `suspend` clears current sessions and enrolment again. It sends no mail.
 
 ### For the accounts that existed before
 
@@ -167,8 +176,11 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 It takes one more order, `recover`, with `{"subject", "email", "solicitud"}`. The portal never sends it: the server's
 operator does, with `oiksys recover <address>`, for somebody who lost their phone or their password.
 
-- It needs an active person and the address of their invitation, or that of the first owner.
+- It needs an active, linked person and the address of their invitation. The original owner may also be disabled or
+  unlinked. Only the original installation address and the subject from the first owner link qualify. A conflict stops recovery.
 - It closes their sessions, deletes their password, their second factor and their earlier links, and sends another link.
-  If the mail does not go out, nothing changes.
+  The portal first commits session closure and a pending request. If delivery fails, the gateway rolls back its changes.
+  `oiksys status` reports pending requests. Repeating the command reuses the request ID. Confirmation closes any
+  intervening sessions, repairs the owner's status and link if needed and clears the pending record in one transaction.
 - The record of identities keeps `recovery_requested` and `recovery_sent`, with `host` as the author, and neither the link
   nor the address.

@@ -19,7 +19,7 @@ export OIKSYS_INSTALLATION_DIR="$PWD/../my-company"
 
 ## Accounts and database
 
-Provision PostgreSQL for this company alone and an OIDC application with client ID `oiksys-app`. Register the exact redirect URI `https://taller.example/auth/oidc/callback` with your portal origin in place of the example. The default issuer is the login origin followed by `/application/o/oiksys-app/`. The provider must support code flow with PKCE, verified ID tokens and the `mfa` authentication method for administrators. See [the identity contract](contracts/oiksys-identity-v1.md).
+Provision PostgreSQL for this company alone and an OIDC application with client ID `oiksys-app`. Register the exact redirect URI `https://taller.example/auth/oidc/callback` with your portal origin in place of the example. The default issuer is the login origin followed by `/application/o/oiksys-app/`. The provider must support code flow with PKCE, verified ID tokens and the `mfa` authentication method for administrators. See [the identity contract](contracts/oiksys-identity-v1.md). If your team will create [personal tokens](contracts/oiksys-token-personal-v1.md), it must also honour `prompt=login` and `max_age` and put `auth_time` in the ID token.
 
 Supply these environment variables to the server and setup commands. File settings are paths to distinct regular files outside the source tree, readable only by the service account (mode `0600`).
 
@@ -52,5 +52,7 @@ The tools gallery is available when `OIKSYS_BFF_HERRAMIENTAS=1` and `OIKSYS_BFF_
 If the identity provider is down, use the portal server's normal installation and database configuration.
 Run `node src/auth-oidc/emergencia.mjs <administrator-uuid>` in a private terminal. Only an active administrator
 classified as team, whose first sign-in is done, can receive a link. The command prints a private single-use link valid for ten minutes and a
-separate reference. Open the link in the administrator's browser. Keep the link out of logs, tickets and screenshots.
+separate reference. Open the link in a private browser window. The proxy must forward `POST /auth/callback`
+to the portal. The [standalone server](install.md#emergency-access-without-mail-or-authentik) does this
+while blocking Plane's `GET` callback. Keep the link out of logs, tickets and screenshots.
 Use `node src/auth-oidc/emergencia.mjs revoke <reference>` for an unused link or `close <reference>` for its session.

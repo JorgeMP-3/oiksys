@@ -395,6 +395,16 @@ test("document: no declarative shadow root in any form, and only clean UTF-8", (
   assert.equal(admissibleDocument(Buffer.from([0x3c, 0xc3, 0x28])), null, "broken UTF-8");
 });
 
+// The browser follows these while it reads the document, before any script. A tool with many documents, each with its
+// own name, would say something by going to one of them.
+const LOOKUPS = ['<link rel="dns-prefetch" href="//a.invalid">', '<LINK REL=PreConnect href="//a.invalid">', '<link rel="icon dns-prefetch" href="//a.invalid">',
+  '<link rel="dns&#45;prefetch" href="//a.invalid">', '<link rel="dns&#x2Dprefetch" href="//a.invalid">', '<link rel="&#0112;reconnect" href="//a.invalid">'];
+test("document: none that asks for a name in advance, in any form", () => {
+  for (const html of LOOKUPS) assert.equal(admissibleDocument(Buffer.from(`<!doctype html><head>${html}`)), null, html);
+  const fine = '<!doctype html><link rel="modulepreload" href="a.js"><link rel="stylesheet" href="a.css"><p>it&#39;s fine &#128512;</p>';
+  assert.equal(admissibleDocument(Buffer.from(fine)), fine);
+});
+
 test("config: OIKSYS_BFF_HERRAMIENTAS off by default; on, it requires an absolute directory", () => {
   assert.equal(loadToolsConfig({}), null);
   assert.equal(loadToolsConfig({ OIKSYS_BFF_HERRAMIENTAS: "0", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/h" }), null);
@@ -475,6 +485,8 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   assert.equal(doc.headers.get("x-content-type-options"), "nosniff");
   assert.equal(doc.headers.get("cache-control"), "private, no-store");
   assert.equal(doc.headers.get("access-control-allow-origin"), null);
+  assert.equal(doc.headers.get("connection-allowlist"), "(response-origin)");
+  assert.equal(doc.headers.get("x-dns-prefetch-control"), "off");
   assert.equal(await doc.text(), '<!doctype html><script src="/herramientas/guarda.js"></script><title>0.1.0</title>', "the guard, before anything else");
   for (const headers of [{}, { "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" }, { "sec-fetch-dest": "document", "sec-fetch-site": "none" },
     { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site" }, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-site" }, { "sec-fetch-dest": "embed", "sec-fetch-site": "same-origin" }])
@@ -485,6 +497,10 @@ test("BFF with the flag: filtered menu, page with the box, document with session
     assert.equal((await pedir(`/m/resumen/sombra${i}.html`, ana, framed)).status, 404, html);
     await rm(join(root, "resumen", "0.1.0", `sombra${i}.html`));
   }
+  await writeFile(join(root, "resumen", "0.1.0", "lookup.html"), `<!doctype html><head>${LOOKUPS[3]}`);
+  assert.equal((await pedir("/m/resumen/lookup.html", ana, framed)).status, 404);
+  await rm(join(root, "resumen", "0.1.0", "lookup.html"));
+  assert.equal((await pedir("/m/resumen/assets/app-AbCd1234.js", ana, framed)).status, 404, "its frame only goes to documents");
   assert.equal((await pedir("/m/resumen/index.html", bea, framed)).status, 404);
   assert.equal((await pedir("/m/resumen/index.html", null, framed)).status, 404);
   // Its files: public (the frame carries no cookie), with CORS for the opaque origin and cache if they have a

@@ -47,7 +47,7 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
-| `GET /api/admin/identities`, `POST /api/admin/identities` | | scope, `bff-oidc` |
+| `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
 | `GET /api/admin/invitations`, `POST /api/admin/invitations`, `POST /api/admin/invitations/{id}/resend`, `POST /api/admin/invitations/{id}/cancel`, `POST /api/admin/invitations/{id}/retry` | An OikSys sign-in that proved the second factor. A session that comes only from Plane is not enough | scope, `bff-oidc` |
 | `GET /api/admin/adopted-enrollments`, `POST /api/admin/adopted-enrollments/{id}/resend` | The same as the invitations | scope, `bff-oidc` |
@@ -68,8 +68,8 @@ All need **administrator**, and every write **administrator, again**.
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
-| `POST /api/bff/v1/personal-tokens` | **Own data**, having signed in again in the last 15 minutes | `personal-tokens`, `bff-oidc` |
-| `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person | `personal-tokens` |
+| `POST /api/bff/v1/personal-tokens` | **Own data**, having typed the password again in the last 15 minutes, as the account provider signs it | `personal-tokens`, `bff-oidc` |
+| `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person, and in an application of the installation, before asking it | `personal-tokens`, `personal-token-application` |
 | `POST /api/bff/v1/csp-informes` | No session: any browser can send one. Limited in size and number, and it keeps no address of a page with an identifier | `bff-oauth` |
 
 ### For other services
@@ -127,7 +127,7 @@ They serve the portal's own pages, so they are not offered to tools or agents.
 | `POST /api/sections/studio/format-approvals` | **Team**, the section Estudio, and a sign-in that included that permission in Plane | `bff-oauth` |
 | `GET /api/inicio/avisos` | **Team**, the section Inicio, and for each notice the permission on its client, read at that moment | `events-bff` |
 | `/api/webs/…` | **Section**, and the rules of [Webs](contracts/nexo-webs-v1.md): who reads, creates, publishes and decides. A web of a client is only seen by who is in its project in Plane, and by the owner | `webs`, `installation-roles` |
-| `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web | `webs` |
+| `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web, while whoever made it may publish. What depends on Plane is what it said on their last visit | `webs` |
 | `POST /api/herramientas/v1/{nombre}/acciones/…` | **Tool**, asked in the preview and again before applying it. Only the session that saw the preview can confirm it | `tools`, `team-actions` |
 | `GET /api/profile`, `PUT /api/profile`, `DELETE /api/profile` | The person of the session, guests included | `profile-http` |
 | `/m/{nombre}/` | **Tool** for its page and documents. Its styles and code are public, like those of the portal | `tools` |
