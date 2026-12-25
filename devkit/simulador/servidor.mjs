@@ -59,12 +59,15 @@ const MODULOS = {
   },
   "bff.my-permissions": ({ persona, busqueda }) => {
     if ([...busqueda].length) throw new ErrorApi(400, "invalid_request");
-    const apps = APPS.map(({ id, perClient: per_client = false, actions = ACTIONS, label, labels }) => ({
-      id, per_client, ...(labels ? { label, action_labels: labels } : {}), actions: Object.fromEntries(actions.map((accion) => {
-      const alcance = persona.permisos?.[id]?.[accion];
-      if (!per_client) return [accion, { all: alcance === "*", clients: [] }];
-      return [accion, { all: alcance === "*", clients: CLIENTES.filter((c) => puede(persona, id, accion, c)).map(idDe).sort() }];
-    })) }));
+    const apps = APPS.filter(app => !app.roles || app.roles.includes(persona.rol))
+      .map(({ id, perClient: per_client = false, actions = ACTIONS, label, labels }) => ({
+        id, per_client, ...(labels ? { label, action_labels: labels } : {}),
+        actions: Object.fromEntries(actions.map((accion) => {
+          const alcance = persona.permisos?.[id]?.[accion];
+          if (!per_client) return [accion, { all: alcance === "*", clients: [] }];
+          return [accion, { all: alcance === "*", clients: CLIENTES.filter((c) => puede(persona, id, accion, c)).map(idDe).sort() }];
+        })),
+      }));
     return { schema_version: "oiksys.bff-my-permissions.v1", apps };
   } } },
 };
