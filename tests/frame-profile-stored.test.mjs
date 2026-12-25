@@ -53,7 +53,7 @@ test("«Quién ve qué» says of each role what its menu has, with what a partia
   assert.doesNotMatch(profilePage({ site, lockup: "" }), /data-ok-who-sees/, "without a matrix there is nothing to compare");
 });
 
-test("in a browser: somebody of the team reads who sees what, and sees and deletes what is stored about them", { skip: !browserModule && "needs the pinned browser", timeout: 180_000 }, async (t) => {
+test("in a browser: somebody of the team reads who sees what, and sees and deletes what is stored about them", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const dist = await tempDir(t, "frame-profile-stored-");
