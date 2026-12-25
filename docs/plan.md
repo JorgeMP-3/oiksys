@@ -1,12 +1,12 @@
 # The plan
 
-What OikSys lacks and in what order it is done, what could be added, and how agents carry it out. Written on 2026-12-25 for the owner, who chooses, and for whoever takes the next piece of work.
+This plan uses `integration` at `cd228ca` on 25 December 2026 as its baseline. It sets out the work in priority order, the choices still open to the owner and a proposed way to divide the work among agents.
 
 **In short**
 
-- **The goal does not change:** any company installs its own OikSys, its people and their agents work in it under the same permissions, and anybody can build an application for it.
-- **What it lacks most is being used.** It can be installed on a server from one page of documentation: an agent that had never seen it did so, with invented people. Nobody has worked in it yet. So a first installation comes first, small and without client data, and what happens in it will change the order of the rest.
-- **Agents do it in small pieces.** One writes, another program reviews, and somebody uses the result before it is delivered. There are no permanent operators or judges.
+- **The goal stays the same.** Any company can install its own OikSys. People and their agents work under the same permissions, and anyone can build an application for it.
+- **The next step is a small pilot without client data.** An operator installed the portal from the guide with invented accounts. Let the first users set the priorities for applications. Production stays off until the owner approves activation.
+- **The owner has approved the Peticiones demo with invented data.** A real trial needs a separate decision. The pilot alone does not connect agents.
 
 [Where it stands](#where-it-stands) · [What is missing](#what-is-missing-in-order) · [The next round](#the-next-round) · [What could be added](#what-could-be-added) · [How agents carry it out](#how-agents-carry-it-out) · [What the owner decides](#what-the-owner-decides)
 
@@ -16,14 +16,16 @@ What is on the left was tried with invented data. Nobody has done what is on the
 
 | It can be done | It has not been done |
 |---|---|
-| Work in one interface, with one design, on a computer and on a phone | Work in it every day |
-| Run a company with Plane and another without it, each with its own roles and menu | Connect it to a real Plane: the connector has only met doubles of it |
-| Install it with accounts, second factor and invitations; restore a backup on another server; update, and go back | Send an invitation through a real mail service, or get a public certificate |
+| Use the blue interface on a computer and a phone | Retire the earlier design everywhere. With Plane enabled and both frame switches off, the [earlier pages still open](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/docs/architecture.md#the-interface) |
+| Run one example with a simulated Plane and another without Plane, each with its own roles and menu | Connect the portal and connector to a compatible, live Plane |
+| Install accounts, second factor and invitations, restore a physical backup on another server, update and roll back | Send an invitation through a real mail service or obtain a public certificate |
 | Add an application from one manifest, and publish, update and withdraw a tool with one command | Do it with an application made by somebody from outside |
+
+**Evidence from the [review of PR 43](https://github.com/JorgeMP-3/oiksys/pull/43#issuecomment-8072134969).** The portal configuration and capability checks passed on the reviewed branch (`8d72cf2`, 59 checks) and combined with `cd228ca` (61 checks). On that combined tree the connector had **1,785 passed, 0 failed and 30 skipped**. Of the 27 skips tied to integration dependencies, 13 need the Plane HTTP test setup, four also need MinIO, nine need special fixtures and one needs the Plane overlay source. The other three are widget checks run separately in Node. These were targeted checks.
 
 ## What is missing, in order
 
-Stages 1, 2 and 3 touch different files, so they go at the same time. The order says which one goes first when there is not room for all.
+Start with stage 1. Stages 2 and 3 can advance alongside it where files and test capacity allow. Schedule shared files [in sequence](#the-next-round).
 
 | Stage | It ends when |
 |---|---|
@@ -35,30 +37,32 @@ Stages 1, 2 and 3 touch different files, so they go at the same time. The order 
 
 ### 1. The first real installation
 
-1. **Where, and who enters.** [The owner decides it](#what-the-owner-decides).
-2. **Somebody tries to break it.** An agent that only attacks an installation of its own, with the list of what must hold in [SECURITY.md](../SECURITY.md). Nobody from outside has reviewed the security of OikSys either; that is worth asking for before it holds data of clients.
-3. **Real mail and a real certificate.** The two things that the rehearsal could not try.
-4. **The connector against a real Plane,** if that company has one. 39 of its tests wait for it, and its sign-in has only been tried with doubles.
-5. **Events that survive a restore.** They are ordered by the transaction number of PostgreSQL, which starts again in a new server: after restoring a `pg_dump`, new events come before the place where each reader was, and are never delivered. The backup of the installer copies the whole data folder and does not have this fault; a `pg_dump` does not replace it.
-6. **Before the data of clients go in:** a confirmation that an agent cannot give itself, and backups that prove they can be restored. They are ideas [C and D](#what-could-be-added), and the owner chooses.
+1. **Choose the host and the people.** The owner decides where the pilot runs and who may enter. Only the owner can approve activation or a change in access. Agents stay off the production machine.
+2. **Check security before activation.** Use a separate rehearsal installation and the requirements in [SECURITY.md](../SECURITY.md). Resolve and retest blocking findings before requesting activation. Seek an independent external review before introducing client data.
+3. **Start with the portal.** Once authorised, a human operator follows [the installation guide](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/docs/install.md), checks the public certificate and sends a real invitation. The installer leaves Plane and the connector disconnected. Three people with different roles can try the portal for two weeks without client data.
+4. **Prove the agent connection separately.** The current [connector](../mcp/README.md) needs a compatible Plane with additional routes. Enable the connection settings in Plane, then the portal, then the connector as the [connection contract](contracts/oiksys-mcp-connect-v1.md) specifies. Verify sign-in, consent and permissions end to end. Without Plane, design and test a separate connection path before a real Peticiones trial.
+5. **Preserve event delivery after a restore.** Readers track PostgreSQL transaction numbers. After a logical restore from `pg_dump` on a new server, new events can fall behind the saved positions and go unseen. Fix and test this before relying on a logical restore. The installer's physical backup preserves the transaction history.
+6. **Before using client data**, I recommend requiring independent confirmation for irreversible actions and checking that backups restore successfully. The owner decides on [C and D](#what-could-be-added).
 
 ### 2. The interface
 
-It has [a plan of its own](interface-plan.md), with its [research](interface-research.md) and its [technical base](interface-foundation.md): from 22 entries in the menu to six, one list in Inicio with what waits for each person, and a page for each client where every application puts its part.
+The [interface plan](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/docs/interface-plan.md), [research](interface-research.md) and [technical comparison](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/docs/interface-foundation.md) propose six main entries plus Todo in place of 22, one list in Inicio for each person and one page per client where applications contribute their information.
 
-A proposal the owner can touch comes first, with invented data. Nothing beyond it is built until the owner says yes, and then it is built page by page, each one usable when it lands.
+The owner chose the blue design, with the OikSys logo and name at top left and the company beneath. Finish removing the earlier design and merge regression checks that catch its return ([PR 37](https://github.com/JorgeMP-3/oiksys/pull/37), pending at this baseline). Show the owner the proposed navigation, Inicio and Clientes with invented data before building the rest page by page.
 
 ### 3. What is left over
 
 1. **The code in English.** Names of functions, files and folders in `src/`, `modulos/` and `deploy/`, and the descriptions of `openapi/`. Texts of the screen that are still inside the logic go to their text files.
 2. **Contracts that only say what is promised.** Most are done. The longest one, `oiksys-frame-v1`, still tells its history.
-3. **Fewer switches.** The server reads 59 settings, and some twenty only turn something on or off. Many served to turn a change on little by little in the previous server. What is finished comes on, and its switch goes; what needs a key or a folder is on when it has it.
-4. **A permission is asked for with the client's `cl_…` only.** The identifier of a Plane project is still accepted. It opens nothing to anybody who did not have it, but it is a second way of asking that no contract needs, and the connector still uses it.
-5. **Clients, not car dealers.** Some texts still say «concesionario», and the month plan is made of brands and models. What only an agency of that kind uses goes to its installation or to a module.
+3. **Fewer switches.** `src/config.mjs` names 61 distinct `NEXO_…` and `OIKSYS_…` settings, including 20 binary switches and two modes that also accept `sombra` (shadow). Remove obsolete rollout switches after each transition. Keep the [tool contract](contracts/oiksys-caja-v1.md) opt-ins. A directory alone enables nothing. Tools require `OIKSYS_BFF_HERRAMIENTAS=1` and a directory. Full modules also need `OIKSYS_BFF_HERRAMIENTAS_B2=1`. Team actions that write need `OIKSYS_BFF_ACCIONES_EQUIPO=1` and the person's confirmation.
+4. **Move client permissions towards `cl_…`.** The [permissions](contracts/oiksys-permisos-v1.md) and [client registry](contracts/oiksys-client-registry-v1.md) contracts still accept Plane project UUIDs in grants and requests outside `clientes`. Current and former projects map to the same client. Unlinked UUIDs match only themselves in a list, but a wildcard can cover them. Preserve these rules while migrating stored grants, the connector and other callers. Resolve unmapped grants explicitly, test access before and after, and version both contracts before rejecting UUIDs.
+5. **Use language that fits any company.** Some texts still say «concesionario», and the monthly plan assumes brands and models. Move industry-specific wording and features to an installation or a module.
 
 ### 4. The applications
 
-They stayed in the previous repository. Each one is a task of its own, with its tests, and comes in as [a module with one manifest](one-file-per-module.md). The order is set by what the first company needs, not by what is easiest.
+Bring each application from the archive as a separate task with its own tests. The first users set priorities, subject to dependencies such as Events.
+
+**Before converting a built-in**, check its name, route and title. The [one-manifest example](one-file-per-module.md) works for a new application, but the [validator](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/devkit/modules/application.mjs) rejects reserved names such as `crm`, `anuncios`, `issues`, `reception`, `agente` and `agentes`. First integrate the service behind its existing built-in entry or migrate the catalogue entry, routes and grants together. Test that permission keys and identity audiences still reach the same application and that an unrelated module cannot claim them.
 
 | Application | What it does | Size there | Before bringing it |
 |---|---|---:|---|
@@ -71,12 +75,15 @@ They stayed in the previous repository. Each one is a task of its own, with its 
 
 ### 5. Open the repository
 
-It can be done at any moment before opening it, in this order. Copies made by others cannot be recalled, so the last point is the last.
+Prepare the following in order. Publication needs the owner's explicit approval because copies cannot be recalled.
 
 1. **Write who holds the copyright** next to each licence: `LICENSE`, `devkit/LICENSE`, `devkit/base/LICENSE`, `devkit/ui/LICENSE` and `example/LICENSE`. The owner decides whose name.
-2. **Complete the notices** in `THIRD_PARTY_NOTICES.md` and inside each build: the SDK of Plane for Python is missing from the summary; the image of the connector lacks the licence of OikSys and those of its packages, and has to say where the source of `certifi` is; the build of a tool carries none of those of React, Radix UI, `clsx`, `tailwind-merge`, Lucide and `devkit/ui/`.
+2. **Finish licensing and packaging.** [Third-party notices](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/THIRD_PARTY_NOTICES.md) already count four projects behind the connector helpers, including the Plane Python SDK in the [linked notice](../mcp/THIRD_PARTY_NOTICES.md).
+   - Resolve GSAP before publication by replacing it or confirming its terms.
+   - The reviewed image contained Python package licence or COPYING files. Add OikSys's missing `/service/LICENSE` and document where to get the source of `certifi`.
+   - Check the connector web bundle and built tools separately. Include notices for the components each ships, including React, Radix UI, `clsx`, `tailwind-merge`, Lucide and `devkit/ui/`.
 3. **A clean history.** Every commit carries a personal email address as author, and earlier versions of the test data had real makes of cars, addresses under domains that are not reserved for examples, and an offer whose figures have no known origin. The simplest way is a new repository that begins with one commit of the final state, with an address of the project as its author, and this one kept private as the archive.
-4. **Review what is not in the files:** the text of the pull requests, the names of the branches and the settings of the repository. Turn on the private report of vulnerabilities that `SECURITY.md` announces.
+4. **Review the repository settings, pull requests and branch names.** Verify that private vulnerability reporting works as [SECURITY.md](../SECURITY.md) describes and enable it if necessary. Its current status is unconfirmed.
 5. **Look for secrets once more** in the exact history that is going to be published, and open it.
 
 ### Upkeep
@@ -86,47 +93,51 @@ None is urgent. The first two are good first tasks.
 | Task | Why |
 |---|---|
 | An automatic check of style and common mistakes (a linter), for JavaScript and Python | There is none. Free software does it: choose it, do not write it |
-| 81 of the 220 checks of the portal that something must fail accept any error | They pass even if it fails for another reason, such as a typo. Begin with identity, permissions and consent |
-| Split `src/server.mjs` by area, with no change in what it answers | 1,787 lines with nearly all the routes |
-| Run the tests by themselves on each change | They do not, to avoid the cost while the repository is private. When it is public, GitHub does it for free |
+| Tighten 129 of 371 portal `throws` and `rejects` assertions across 195 test files | 123 have no error matcher and six supply only message text. An unrelated error can pass. Start with identity, permissions and consent |
+| Split `src/server.mjs` by area without changing its responses | The file has 1,814 lines and handles most routes |
+| Consider automating local test runs on each change | Keep tests in local containers. Queue full runs and browsers with `box turn` |
 | A test of the search that depends on the speed of the machine | It meets the limit of one second of the search itself when three whole runs coincide |
 | The connector keeps its state in one file, so two copies cannot run at a time | It matters only if one is not enough |
 
 ## The next round
 
-It starts from `main`, when the owner has said yes to what is in `integration`. Each piece has files of its own; where two share them, the table says which one waits.
+**Proposed order.** Branch from `integration` under the [current contribution rules](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/CONTRIBUTING.md). The owner decides separately what reaches `main`. The approved demo can proceed independently of that decision.
 
 | Piece | Writes → reviews | Where | Waits for |
 |---|---|---|---|
-| **The first real installation.** An agent does it with `docs/install.md` and the owner's data, and stays for the first days | Codex → the people who use it | A server. Its faults, in `deploy/server/` | Where it goes, and who enters |
-| **What the security review flags** | Codex → Claude | the files its report names | The review (started today) |
-| **Inicio, as the owner approves it** | Claude → Codex | `public/_frame/v1/`, `src/render-frame.mjs` | The owner's yes to the proposal |
-| **Fewer switches,** and then permissions with `cl_…` only | Codex → Claude | `src/config.mjs`, `src/server.mjs`, the permissions, `mcp/` | Nothing. The second follows the first |
-| **Events that survive a restore** | Codex → Claude | The outgoing events and one migration | Nothing |
-| **The idea the owner chooses** | C and D: Codex → Claude. B: Claude → Codex | C: `mcp/` and a page. D: `deploy/server/` and Administración. B: `docs/contracts/` and `devkit/` | The owner's yes |
+| **Security review and fixes** | Codex → Claude | Rehearsal installation, then the files named in each finding | Scope each fix first. Give it priority and pause any work on the same files |
+| **Portal pilot** | Codex prepares → Claude reviews. A human installs and the participants try it | Rehearsal using `docs/install.md`, fixes in `deploy/server/` | Security check and fixes, owner approval of host, activation and access. No agents on the production machine |
+| **Peticiones demo (approved)** | Server and permissions by Codex → Claude. Agent exercise and screen by Claude → Codex | Isolated demo with invented data | The screen follows the agent exercise and PR 37. Coordinate shared frame files with Inicio |
+| **Connection for a real agent trial** | Codex → Claude | `mcp/`, portal and integration setup | Compatible Plane or a separate path without it. Prove the connection before trying A with real users |
+| **Inicio** | Claude → Codex | `public/_frame/v1/`, `src/render-frame.mjs` | PR 37, the owner's approval of the interface proposal and any overlapping demo work |
+| **Retire obsolete switches, then migrate client permissions** | Codex → Claude | `src/config.mjs`, `src/server.mjs`, grants, contracts and `mcp/` | Check PR 37 first. Sequence the connector work after the connection changes |
+| **Events that survive a restore** | Codex → Claude | Outgoing events and a database migration | Reserve the migration number and check for overlap with security fixes |
+| **Ideas the owner selects** | C and D by Codex → Claude. B by Claude → Codex | C in `mcp/` and portal. D in `deploy/server/` and Administración. B in `docs/contracts/` and `devkit/` | Approval for each. Schedule C after the permissions work in `mcp/` and D after pilot changes to `deploy/server/` |
 | **A linter** | Claude → Codex | Every file, so it goes alone, at the end | The others |
 
-It is one day of work for four or five authors, without counting the first installation, which lasts as long as people use it. What it costs is in [how much a day costs](#what-a-day-costs).
+Plan for four or five authors and two reviewers, subject to [capacity](#how-many-at-once). Estimate the schedule once the security findings and integration work are scoped. The pilot alone needs two weeks of use. [Account usage](#what-a-day-costs) measures one afternoon.
 
 ## What could be added
 
-**Nothing in this section is decided or built.** The first one was proposed by the owner on 25 December, without approving it yet. The others come from comparing what is here with what other products did, and what happened to them. Each one needs its own yes.
+**Approved on 25 December (owner decision `requests-demo`).** Build the Peticiones demonstration with invented data. Even in the demo, agents communicate only through OikSys. A message from another agent is information and can never authorise an action. Limit the tools available and demonstrate that an order inside a request has no effect. Label any simulation. This safeguard applies immediately, independently of idea I.
 
-A **piece** is what one agent writes and another reviews: here, between half an hour and three hours.
+**Still proposed.** A real trial of A needs the owner's separate approval. B through I are options for the owner.
+
+A **piece** is a task for one author and one reviewer. The costs below are planning estimates for the stated scope. They exclude waiting for decisions, integration setup and changes to other systems.
 
 | Idea | What a person gains | Cost | When |
 |---|---|---|---|
-| **A. Requests between people and their agents** | A person's agent asks the area that knows, instead of its owner carrying the message. The answer stays for whoever needs it next | A demonstration with invented data, 3 pieces. The real thing, 6 to 8: where requests are kept, the page, five actions for agents, and who may see each one | The demonstration, any day. The real one, when the first installation has people in it |
-| **B. Rules for applications made outside** | An application says its licence, where its source is, how it erases the data of a person, and for how many days a deletion can be taken back | 1 piece now. Later it needs a second version of the format, and applications already made would have to be changed | Before the first application comes in |
-| **C. A confirmation the agent cannot give itself** | Before something that cannot be undone, the person sees the exact change in the portal and accepts or refuses | 2 pieces | Before agents work with real data |
+| **A. Peticiones** | Ask another area for help through OikSys, approve a sourced answer and let others with access find it later | Approved demo, 3 pieces. Trial, an estimated 6–8 for storage, the page, five agent actions and access controls | Build the demo now. Trial only after separate approval, pilot users and a tested agent connection |
+| **B. Rules for outside applications** | Know an application's licence, source, erasure process and recovery period | 1 piece to propose optional fields. Mandatory rules and migrations need separate estimates | Decide before many applications need updating. [Manifest v1](contracts/oiksys-modulo-v1.md) permits optional additions now or later. Making fields mandatory requires a new version even today. A separate admission policy can require the information without changing v1 |
+| **C. Independent confirmation** | For an irreversible connector call, the person sees the exact change in the portal and accepts or refuses. The agent cannot approve it | 2 pieces for irreversible calls | Recommended before agents work with real data |
 | **D. Backups that prove they can be restored** | Administración says «last copy today, restored and checked on Sunday», and an update does not start if its copy fails | 2 pieces, and storage outside the server, which costs money | Before the data of clients go in |
 | **E. A page that says what is wrong** | «Mail does not go out», with what to do. On the first day it is the installation guide | 1 piece | With the first installation |
-| **F. My agents** | Each person sees the agents they connected, what each one changed and when, undoes it or disconnects it | 1 or 2 pieces | When the connector works against a real Plane |
+| **F. My agents** | See connections and changes, disconnect an agent and undo [eligible creations, edits and state changes](../mcp/docs/tools.md) within 30 days if nobody has edited them since. Memberships, relations and subscriptions have no undo | 1–2 pieces for a view over existing operations | After testing the connector with a compatible Plane |
 | **G. Install an application made elsewhere** | An administrator pastes an address, sees who answers for the application, what it reads and whether it passed the checks, and installs it | 4 pieces for those that are only a page. Those with a server, more | When the repository is open |
-| **H. An application brings its actions for agents** | What an application can do reaches everybody's agents, with the same permissions and without touching the connector | 3 pieces | After G |
-| **I. Outside text gives no orders** | An agent that has read a customer's mail needs the confirmation of C to change or send anything | 1 piece | After C |
+| **H. Agent actions from applications** | Let a person use an application's registered actions within their permissions and consent | Estimate after defining registration and consent. Manifest declarations alone register nothing | After G. Register the tools in the connector and obtain [consent](contracts/oiksys-mcp-connect-v1.md) for new areas before enabling them |
+| **I. Safeguards for outside text** | Limit what an agent can do with untrusted messages and require independent approval for sensitive actions | Scope first. The connector cannot tell what an external agent has read. Covering reversible writes and sends would extend C | After C, define which calls always require approval and where to enforce it. A's demo already requires restricted tools |
 
-**What I would choose:** B, because it is cheap only now; C and D, because without them nobody should put real work here; and the demonstration of A, which shows whether the idea works before touching anything real.
+**Recommendation.** Use the approved demo to decide on a real trial. Set B's policy early to reduce later migration work. Prioritise C before irreversible agent actions with real data and D before storing client data.
 
 **What supports it**
 
@@ -134,7 +145,7 @@ A **piece** is what one agent writes and another reviews: here, between half an 
 - **D.** GitLab lost data in 2017 because its copies [had failed in silence and nobody was responsible for testing them](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/). Cloudron [does not update if the copy fails](https://docs.cloudron.io/updates). There is free software for the copies; ours would be the restore test and the line in Administración.
 - **G.** Cloudron installs from [a file with the versions at a public address](https://docs.cloudron.io/packaging/versions). Obsidian reviewed by hand [until it could not keep pace](https://obsidian.md/blog/future-of-plugins/), and now checks every version automatically.
 - **H.** WordPress [does the same](https://developer.wordpress.org/news/2026/02/from-abilities-to-ai-agents-introducing-the-wordpress-mcp-adapter/): only what is marked as public reaches agents.
-- **I.** The British cybersecurity centre says that hidden orders [may never be completely prevented](https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection) inside the model, so the limit has to be outside. A needs it too, because there agents read what other agents wrote.
+- **I.** The British cybersecurity centre says that hidden orders [may never be completely prevented](https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection) inside the model. Enforce limits in the tools and the service that receives a call.
 
 **What I would not add**
 
@@ -144,11 +155,15 @@ A **piece** is what one agent writes and another reviews: here, between half an 
 
 ## How agents carry it out
 
-Two things support this section: a study of 24 December 2026 of how some thirty companies and people run several agents, and of why the previous team of permanent roles delivered so little; and 25 December, when what is in `integration` was made this way with the owner away.
+**In force.** [CONTRIBUTING.md](https://github.com/JorgeMP-3/oiksys/blob/cd228cac12b641f1cfc0efc2f93f649e550ed774/CONTRIBUTING.md) requires branches and pull requests against `integration`, a full `pnpm test` on the author's last commit and a repeat by an independent reviewer. The owner decides what reaches `main`. The local `tests` rule requires local containers and excludes GitHub-hosted tests. Full runs and browsers take turns through `box turn`.
 
-- **Reviewing did not show whether something works for a person; using it did.** The installer had passed all its checks when an agent that had never seen it followed its page. It found four faults: signing out did not sign out, and somebody could be left locked out.
-- **The review by another program is worth its cost.** Fifteen of some thirty-odd changes were held back on their first review, each with a fault shown happening.
-- **What waits is the joining, not the writing.** More than thirty changes went in between midday and six. What cost time was two changes that wrote the same document, and one large change that others were built upon.
+**Evidence from 25 December.**
+
+- **Using the installer exposed faults that checks missed.** An operator working from the guide found four, including incomplete sign-out and a way to get locked out.
+- **Independent review caught problems early.** Reviewers held back 15 distinct pull requests on first review among those later joined.
+- **Shared files delayed integration.** There were 32 first-parent merges into `integration` between 12:00 and 18:00 Madrid time. Two changes touched the same document, and several depended on one large change.
+
+**Proposed operating plan.** The roles, staffing, review limits, sequence and stop rules below are recommendations. Current contribution and local testing rules continue to apply.
 
 ### Who does what
 
@@ -157,10 +172,10 @@ Two things support this section: a study of 24 December 2026 of how some thirty 
 | **Coordinator** | Chooses the order, writes the task, joins what is reviewed, uses it before delivering it and asks the owner. It does not write the code. The state lives in the tracker and on GitHub, so another one can go on if it falls | Permanent, one for the whole area |
 | **Author** | One result, in its own folder, branch and container. It decides how | Opens for the task, closes when it is joined |
 | **Reviewer** | Another program than the author's, because they miss different things. It gets the request and the change, not the opinion of the coordinator. It runs it and looks for what breaks | One change, two rounds at most |
-| **Operator** | Only when something has to be **run** and not written: it installs from the documentation alone, attacks an installation of its own, or walks the demonstration as the owner, an employee and a guest. It has written nothing of what it tries | One run |
+| **Operator** | Independently rehearses installation and security checks on a test system or tries the demonstration as an owner, employee and guest. A human handles production | One run |
 | **Judge** | Only to choose between two **finished** alternatives that no test can score. It does not know who made each one, and the criteria are written first. It never approves changes or decides whether to go on | One choice |
 
-So there are operators and judges, but as jobs that end. A permanent judge was dropped by most of those who tried one, and a permanent operator becomes the queue everybody waits in. On 25 December three operators were needed and no judge.
+Assign operators and judges only when needed. On 25 December the team used three operators and no judge.
 
 ### Which agent
 
@@ -169,58 +184,60 @@ So there are operators and judges, but as jobs that end. A permanent judge was d
 | Interface, what a person reads, planning | Claude Opus 5.6, extra high | Codex |
 | Server, permissions, database, connector, installation | Codex GPT-6.3 Astra, extra high | Claude |
 | Translating, moving and cleaning, when a program can show that nothing else changed | Claude Opus 5.6, high | Codex |
-| Trying it as a person would, or attacking it | The program that did not write it, high | Nobody: it brings pictures and steps |
+| Trying the result as a user or checking a rehearsal installation | The program that did not write it, high | The operator reports steps and evidence to the coordinator |
 
 ### How many at once
 
-Three limits, and the lowest one counts:
+Use the lowest of three limits.
 
-1. **Files.** Two authors never write in the same files. Where it cannot be avoided (`src/server.mjs`), each keeps to its part and brings `integration` in at the end. Several agents on one goal, a **fleet**, only when the work splits by folders and something outside the agents says what is right: a translation, with a program that compares both versions, is the clear case here.
-2. **Memory.** An agent takes 0.2 GB and its container almost nothing at rest. What fills the machine is what they run: an open example portal, 0.45 GB, because its database runs inside it; a browser, 0.5 GB; an installation, 1.2 GB; a whole test run, up to 3.5 GB. On 25 December six runs coincided with nine open portals, the containers reached 22 GB of 26, and the machine stopped answering for three minutes. Since then all containers together may use 17.4 GB, and the other 8 are always for the agents and the system. Whole runs and browsers take turns, two at a time, and each agent has one portal open at most.
+1. **Files.** Sequence changes to shared files, including `src/server.mjs`. Give several authors one goal only when the work splits by folder and there is an independent way to check it, such as a program comparing both versions of a translation.
+2. **Memory.** On 25 December, estimates were 0.2 GB per agent, 0.45 GB per open example portal, 0.5 GB per browser, 1.2 GB per installation and up to 3.5 GB per full test run. With six runs and nine open portals, containers reached 22 GB of 26 and the machine stopped responding for three minutes. The shared container limit is now 17.4 GB. The queue allows two heavy jobs at a time on this machine. Keep at most one portal open per agent.
 3. **Attention.** Five results open at a time is as much as the coordinator can check by using them.
 
-In practice: **four or five authors and two reviewers**.
+Plan for **four or five authors and two reviewers** when all three limits allow it. Reduce the team when files overlap, memory runs low or results are waiting for review.
 
 ### What a day costs
 
-Measured from 14:00 to 18:00, when the log begins: the designers' Claude account spent about eleven of its hundred weekly
-points, and the Codex account about twenty-two. A full five-hour Claude window is worth some fifteen weekly points, so a
-week holds six or seven of them. Through the afternoon the binding limit was never the allowance but the machine's memory:
-the containers may use 17.4 GB together, and whole test runs and browsers take turns, two at a time.
+From 14:00 to 18:04 Madrid time on 25 December, the recorded share of weekly allowance used rose by **+11 percentage points for Claude** and **+22 for Codex**. This sample cannot predict the cost of a full day or how many five-hour windows a week will buy.
 
 ### The way of a change
 
-1. The task says the request in the owner's words, the result, what the agent cannot know and the real limits. Not the steps.
-2. The author delivers a pull request against `integration`, with the tests of the files it touched, what was tried by hand and what nobody tried. The coordinator runs the whole suite once for everybody, on the open changes joined together.
-3. The reviewer answers `READY` or `NOT READY` for one exact commit, showing each fault happening. Only a fault that can be shown holds it back.
-4. The coordinator uses it and joins **that commit and no other**, as one of `integration`, so that it can be taken out alone.
+1. The coordinator states the owner's request, the result, context and limits.
+2. The author follows the current test and pull request rules above and reports manual checks and gaps.
+3. The independent reviewer reruns the tests and answers `READY` or `NOT READY` for the exact commit, with evidence of any defect.
+4. The coordinator tries the result and merges only the reviewed commit into `integration`, keeping each change separately reversible.
 5. After each join that changes what is seen, an operator walks the whole demonstration.
-6. The owner tries the demonstration and decides once: that revision goes into `main`, whole or without some piece.
+6. The owner tries the demonstration and decides which changes can go into `main`.
 
-`integration` exists so that nothing waits for the owner to go on, and nothing reaches `main` without the owner. What the owner decides about does not move while they look at it: it has a branch of its own, and `integration` goes on.
+Keep the candidate for the owner's decision on a separate branch so that `integration` can advance.
+
+**Possible rule change, pending adoption.** Authors could run focused checks and the coordinator could run the full suite on combined changes. Replacing either required full run would first need an agreed change to `CONTRIBUTING.md`. All runs would still use local containers.
 
 ### When to stop
 
 | Sign | What is done |
 |---|---|
-| A change needs a third review | Stop. The fault is in the task: write it again, or give it to another agent |
+| A change needs a third review | Stop and reassess the task. Rewrite it or assign it to another agent |
 | The same failure twice | Change the task, the way or the agent. Repeating fails the same way |
 | An hour without a commit or a message | Look at what it is doing. If it goes round in circles, start again from what is pushed |
 | It needs something only the owner decides | Leave the question with a recommendation, and go on with another piece |
 | `pnpm test` fails on `integration` | Nothing else is joined until it passes |
-| Memory under 3 GB, or little left of the allowance of an agent | Open nobody. Finish what is begun |
+| Less than 3 GB of free memory or little allowance left | Finish active tasks before starting more agents |
 | What it makes is no longer useful | Stop it and keep its branch |
 
 **While the owner is away,** the coordinator leaves itself a warning every hour, so that a silent failure is noticed. The owner gets one summary on coming back, not a stream of news.
 
 ## What the owner decides
 
-| Decision | What I recommend | What waits for it |
+The owner approved the invented-data Peticiones demo (`requests-demo`), the blue design (`one-design`) and the OikSys logo and name at top left with the company beneath (`portal-design`) on 25 December. Production stays off until authorised. The owner controls access, and agents stay off the production machine (`production-start`, `production-approval`, `production-docker-agents`).
+
+| Open decision | Recommendation | What waits for it |
 |---|---|---|
-| Whether what was joined on 25 December goes into `main` | Yes, after opening the demonstration | The next round, which starts from `main` |
-| Where the first real installation goes, and who enters first | A machine of its own in the company's server; the owner and two or three people with different roles; no client data for the first two weeks | Stage 1, and the order of stage 4 |
-| Which of the [ideas](#what-could-be-added) are built | B, C, D and the demonstration of A | Only each one of them |
-| How the interface is arranged, and the logo of the corner | They are shown apart, each with its own demonstration. The design is decided: the blue one | Stage 2 |
+| Which reviewed revision goes into `main` | Try the demonstration and approve a fixed revision | Promotion to `main`. Work on `integration` can continue |
+| Where to run the pilot, when to activate it and who may enter | Use a dedicated host after the security check. Start with three people in different roles and no client data for two weeks | Stage 1 and priorities for stage 4 |
+| Whether to start a real Peticiones trial | Decide after trying the demo and verifying the connection for agents | Real use of A |
+| Which of [B through I](#what-could-be-added) to build | Prioritise B, C and D | Each selected idea |
+| Whether to adopt the proposed navigation, Inicio and Clientes | Try the proposed pages on a computer and phone in both examples | Stage 2 after the prototype |
 | Whose name goes next to the licences | One name, person or company, for every part | Stage 5 |
 | When the repository is opened | When the first installation has held real work for a month | The last point of stage 5 |
 | Whether the commands of the kit have English names too (`create` besides `crear`) | No. Whoever types them reads Spanish, and it would be a second set of names to keep | Nothing |
