@@ -65,8 +65,10 @@ evidence and question for either company.
 ## Check the limits
 
 ```sh
-node --test --test-concurrency=1 --test-global-setup=test-support/tmp.mjs tests/requests-demo.test.mjs tests/requests-workshop.test.mjs tests/requests-screen.test.mjs tests/requests-page.test.mjs
+node --test --test-concurrency=1 --test-global-setup=test-support/tmp.mjs tests/requests-demo.test.mjs tests/requests-workshop.test.mjs tests/requests-screen.test.mjs tests/requests-page.test.mjs tests/requests-workshop-acted.test.mjs
 ```
+
+With [the browser of the tests](../../../README.md), `tests/requests-phone.test.mjs` writes with the keyboard of an iPhone open.
 
 The tests also exercise concurrent questions, stale approvals, reaffirmation
 followed by a change, validity at Madrid midnight, a handoff that blocks

@@ -116,7 +116,7 @@ function actionsOf(one, { changed, saved, forms }) {
   const { busy } = state, t = T.decide;
   // What is being written has its own buttons beside it.
   if (forms.more || forms.reply) return nothing;
-  if (one.next_action === "approve") return html`${button({ label: t.approve, variant: "primary", disabled: busy, click: () => decide(one, { action: "approve", id: one.id, draft_id: one.draft.id }, { done: "approved" }) })}${button({ label: t.correct, disabled: busy, click: () => put(one, "reply") })}`;
+  if (one.next_action === "approve") return html`${button({ label: one.kind === "assignment" ? t.approveReply : t.approve, variant: "primary", disabled: busy, click: () => decide(one, { action: "approve", id: one.id, draft_id: one.draft.id }, { done: "approved" }) })}${button({ label: t.correct, disabled: busy, click: () => put(one, "reply") })}`;
   if (one.next_action === "answer") return button({ label: t.answer, variant: "primary", disabled: busy, click: () => put(one, "reply") });
   if (one.next_action === "close") return html`${button({ label: T.close.yes, variant: "primary", disabled: busy, click: () => finish(one, changed) })}${button({ label: T.close.more, disabled: busy, click: () => put(one, "more") })}`;
   if (changed) return button({ label: T.changed.seen, variant: "primary", disabled: busy, click: () => seen(one) });
