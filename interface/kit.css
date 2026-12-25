@@ -1,0 +1,29 @@
+/* The kit of OikSys inside the portal: its utilities, and its values taken from the frame's tokens, so both look the same
+   in light, in dark and with a finger. There is no reset of the page here: only the pieces of the kit are touched. */
+@layer theme, base, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../devkit/ui/src/tokens.css";
+
+@layer base {
+  [data-slot], [data-slot] + * { font-family: inherit; }
+  :where([role="dialog"], [role="menu"]) :where(h2, p) { margin: 0; }
+}
+
+.ok-work {
+  --ox-font: var(--ok-font); --ox-mono: var(--ok-font-num);
+  --ox-bg: var(--ok-bg); --ox-surface: var(--ok-surface); --ox-surface-2: var(--ok-surface-2); --ox-surface-3: var(--ok-line); --ox-raised: var(--ok-raised); --ox-seg-on: var(--ok-raised);
+  --ox-line: var(--ok-line); --ox-line-strong: var(--ok-line); --ox-fg: var(--ok-fg); --ox-fg-2: var(--ok-fg-2); --ox-fg-3: var(--ok-fg-3);
+  --ox-accent: var(--ok-action); --ox-accent-hover: var(--ok-action-hover); --ox-accent-press: var(--ok-action-hover); --ox-accent-ink: var(--ok-on-action); --ox-accent-soft: var(--ok-accent-soft);
+  --ox-hero-num: var(--ok-fg); --ox-hero-bar: var(--ok-marker);
+  --ox-good: var(--ok-good); --ox-good-soft: var(--ok-good-soft); --ox-warn: var(--ok-warn); --ox-warn-soft: var(--ok-warn-soft); --ox-bad: var(--ok-bad); --ox-bad-soft: var(--ok-bad-soft); --ox-learn: var(--ok-info); --ox-learn-soft: var(--ok-info-soft);
+  --ox-focus: var(--ok-focus); --ox-focus-halo: transparent; --ox-scrim: var(--ok-scrim);
+  --ox-chart-line: var(--ok-fg); --ox-chart-area: var(--ok-marker); --ox-chart-grid: var(--ok-line); --ox-chart-ref: var(--ok-fg-3); --ox-chart-axis: var(--ok-fg-3); --ox-chart-cursor: var(--ok-line-strong);
+  --ox-t-xs: var(--ok-t-caption); --ox-t-s: var(--ok-t-small); --ox-t-m: var(--ok-t-small); --ox-t-b: var(--ok-t-body); --ox-t-card: var(--ok-t-body); --ox-t-lead: var(--ok-t-title); --ox-t-h1: var(--ok-t-title); --ox-t-kpi: var(--ok-t-figure-sm); --ox-t-hero: var(--ok-t-figure);
+  --ox-t-display: var(--ok-t-title); --ox-t-title: var(--ok-t-title); --ox-t-subtitle: var(--ok-t-body); --ox-t-body: var(--ok-t-body); --ox-t-small: var(--ok-t-small); --ox-t-caps: var(--ok-t-caption);
+  --ox-w-regular: 400; --ox-w-medium: 500; --ox-w-semibold: 650; --ox-w-bold: 650; --ox-lh-tight: 1.2; --ox-lh-snug: 1.3; --ox-lh-body: var(--ok-lh-body); --ox-ls-display: -0.01em; --ox-ls-title: -0.01em; --ox-ls-caps: 0;
+  --ox-pad-card: var(--ok-sp-4); --ox-gap: var(--ok-sp-4); --ox-gap-section: var(--ok-sp-6); --ox-page-x: var(--ok-sp-5);
+  --ox-r-xs: var(--ok-r-ctl); --ox-r-s: var(--ok-r-ctl); --ox-r-m: var(--ok-r-ctl); --ox-r-l: var(--ok-r-card); --ox-r-xl: var(--ok-r-sheet);
+  --ox-h: var(--ok-h); --ox-h-sm: var(--ok-h-sm); --ox-h-lg: var(--ok-h-lg); --ox-row: var(--ok-row); --ox-row-dense: var(--ok-h); --ox-row-head: var(--ok-h);
+  --ox-sh-1: none; --ox-sh-2: var(--ok-shadow); --ox-sh-pop: var(--ok-shadow); --ox-sh-seg: none;
+}

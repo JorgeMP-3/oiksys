@@ -1,0 +1,17 @@
+// The line icons of the frame and of the screens people work in: the shapes inside a 24 × 24 box, drawn with a stroke.
+import { ICONS } from "./rail.mjs";
+
+export default {
+  ...ICONS,
+  all: ICONS.menu, help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.9M12 16.6v.1"/>',
+  task: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="m8.2 12.2 2.6 2.6 5-5.4"/>',
+  piece: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="m3.5 16 4.6-4.4 3.6 3.4 3.2-3 5.6 5"/><circle cx="15.6" cy="8.8" r="1.3"/>',
+  chat: '<path d="M4 5.5h16v10.5h-8.5L7 19.5V16H4z"/><path d="M8 9.3h8M8 12.3h5"/>',
+  signal: '<path d="M12 4.5 20.5 19h-17z"/><path d="M12 10v4M12 16.4v.1"/>',
+  notice: '<path d="M6.5 16V11a5.5 5.5 0 0 1 11 0v5l1.5 2H5z"/><path d="M10.2 20.2h3.6"/>',
+  agent: '<path d="M12 3.8 13.9 9l5.3 1.9-5.3 1.9L12 18l-1.9-5.2-5.3-1.9L10.1 9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
+  later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
+  back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', forward: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', down: '<path d="m6 9.5 6 6 6-6"/>',
+  dots: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  sun: ICONS.theme, moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>', tool: '<path d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.6 2.6 1.2 2 2.4.2a4 4 0 0 1-5.4 3.5L8 20.5 4 16.5l7-7a4 4 0 0 1 3.5-3z"/>',
+};

@@ -1,0 +1,183 @@
+# What the application receives: `oiksys-work.v1`
+
+> **State: proposed.** It is what the pages of the [proposal](../interface-plan.md#5-the-proposal) read and write. The two
+> example companies answer it. A real installation answers what already exists, and nothing else is offered to anybody.
+
+The pages of the application (the frame, Inicio, Clientes and Todo) decide nothing about permissions. The server says who
+the person is, what they may open and what they may do with each row, and the page draws it. This contract has three parts:
+
+1. [the page the server writes](#1-the-page-the-server-writes): menu, name and what the scripts read;
+2. [the rows of Inicio](#2-the-rows-of-inicio) and [what their buttons ask for](#3-what-a-button-asks-for);
+3. [Clientes](#4-clientes).
+
+Four rules hold everywhere:
+
+- **What cannot be read is not there.** An entry, a source or an action the server is not sure of is left out.
+- **An unknown figure or date is `null`**, never zero and never today.
+- **Every answer is for one person:** `Cache-Control: private, no-store`.
+- **Fields are only added** within `v1`, and the page ignores the ones it does not know.
+
+## 1. The page the server writes
+
+The build leaves one document for each page, the same for everybody, with marks (`<!--ok:menu-->`). On each request the
+server calls `writeFrame` (`src/frame-person.mjs`), which fills them:
+
+```js
+writeFrame(html, { person, menu, foot, search, data })
+```
+
+| Field | What it is |
+|---|---|
+| `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
+| `menu` | The entries of this person **in their order**, already filtered. The page shows the first six, and the first four on the phone. The rest is in Todo |
+| `foot` | `all` (Todo), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
+| `search` | Whether the installation has the search box |
+| `data` | What the scripts read, below |
+
+An **entry** is `{ id, label, href, icon, out }`. `id` is that of the section (`home`, `clients`, `studio`…) or
+`tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal.
+
+**How the list is made.** For each request, everything this person may open **now**: the levels of their role as
+Administración has them at that moment, their own permissions, the tools they may use and what the installation has. Then
+the order is applied: the active view of the person if the session offers views, or the ordered list `menu` of their role in
+`roles.json`. An order never adds an entry. Without a role, the order is that of the installation's file. A guest, or an
+account nobody has classified, does not get this page.
+
+The optional reads (tools, active view) have a time limit of 1 second between them. Without them the menu comes out with the rest.
+
+### `data`
+
+```json
+{
+  "schema_version": "oiksys-page.v1",
+  "person": { "id": "…", "name": "Olga Ejemplo" },
+  "plane": "https://plane.example.test",
+  "workspace": "demo",
+  "sources": ["tasks", "pieces", "reception", "signals", "notifications", "agents"],
+  "can": ["approve", "later", "clients"],
+  "blocks": [{ "id": "ads", "label": "Anuncios", "href": "/anuncios/", "simulated": true }],
+  "notes": ["connect_plane"],
+  "catalogue": [{ "id": "pages", "items": [{ "id": "clients", "label": "Clientes", "href": "/next/clientes/", "icon": "clients", "about": "…" }] }]
+}
+```
+
+| Field | What it is | In which page |
+|---|---|---|
+| `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
+| `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
+| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later`, `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
+| `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
+| `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
+
+The id is `ok-data` and the type, `application/json`: the browser never runs it.
+
+## 2. The rows of Inicio
+
+Each source is read apart and fails alone. A row can have a button only with these three things in its item:
+
+| Field | Meaning | Without it |
+|---|---|---|
+| `id` | Its own identifier. With the source it tells this row from any other, today and tomorrow | Only «Abrir», if its link is valid |
+| `revision` | The version, sent back as it came. Needed for what changes something for everybody | Not «Hecho» nor «Asignar» |
+| `can` | What the server would accept **from this person, now**: a list of `done`, `assign`, `seen`, `classify`, `approve`, `changes` | None of them |
+
+Common optional fields: `client` (`{ id, name }`, the one of the registry, or `null`), and `text` (what was written, as plain text).
+
+| Source | Read | Exists | What is added to its answer |
+|---|---|---|---|
+| `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`), the items of `hoy` | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
+| `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
+| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Nothing |
+| `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
+| `reception` | `GET /api/reception/v1/summary` | With its application | `text`. The older ones are asked for with `?cursor=` and its `next_cursor` |
+| `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
+| `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
+| `todos` | `GET /api/work/v1/todos` | **New** | Below |
+
+`preview.src` is an address **of the portal** (the CSP admits no other), that asks for the permission again.
+
+### New reads
+
+`GET /api/work/v1/todos` gives the to-dos of the person that are not done, and with `?client=<id>`, all those of that client:
+
+```json
+{ "schema_version": "oiksys-work.v1", "items": [
+  { "id": "…", "title": "Entregar la barra", "note": "", "due": "2026-12-25", "client": { "id": "cl_…", "name": "…" },
+    "assignee": { "id": "…", "name": "…" }, "done": false, "revision": 1, "can": ["done", "assign"] } ] }
+```
+
+`GET /api/work/v1/later` gives what this person put off: `{ "items": [{ "source": "tasks", "id": "…", "until": "2026-12-28" }] }`.
+The day is that of the installation's time zone. A row comes back alone on that day, and the server does not delete it.
+
+`GET /api/work/v1/people` gives who a task can be given to: `{ "people": [{ "id": "…", "name": "…" }] }`.
+
+## 3. What a button asks for
+
+All are `POST`, with the session's `x-csrf-token`, JSON both ways and at most 15 seconds. **The page sends each one once.**
+If no answer comes, it says that it does not know whether it was saved, and offers to read again.
+
+| Button | Address | Body | Level today |
+|---|---|---|---|
+| «Hecho» | `/api/work/v1/<tasks or todos>/<id>/done` | `{ revision, done }`. `done: false` takes it back | New |
+| «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }` | New |
+| «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
+| «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
+| «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
+| «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }` | New |
+| «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |
+| «Aprobar» | `/api/sections/studio/format-approvals` | The one of today, with one item | Today |
+| «Nuevo pendiente» | `/api/work/v1/todos` | `{ title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty | New |
+
+It went well: `200` and `{ "schema_version": "oiksys-work.v1", "id", "revision" }`, with the new version. Creating gives `201` and
+`{ "item": … }`, the same shape as in the list.
+
+It did not. The permission is checked **again** on each request, whatever `can` said:
+
+| Status | Body | What the page says |
+|---|---|---|
+| `401` | | The session has ended |
+| `403` | `{ "error": { "code": "forbidden" } }` | «Ya no tienes permiso para esto». What was written stays, to be copied |
+| `404` | `not_found` | It is no longer there. Also what the person may not know that exists |
+| `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien» |
+| `422` | `invalid_request` | It was not saved |
+| `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |
+
+## 4. Clientes
+
+| What | Read or write | Exists |
+|---|---|---|
+| The list | `GET /api/bff/v1/my-clients` | Yes |
+| The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` | Yes |
+| «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` | Yes |
+| The figures and each block | The reads of today: Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` | Yes |
+| The to-dos of a client | `GET /api/work/v1/todos?client=<id>` | New |
+
+**A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
+After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
+changed it, so the page says «Alguien».
+
+## 5. What the two example companies answer
+
+`deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of both companies, the actions
+above with their errors, and `restart()`, that leaves everything as at the beginning. An example server only has to call it before its own routes.
+
+| | Agency | Workshop |
+|---|---|---|
+| `sources` | `tasks`, `pieces`, `reception`, `signals`, `notifications`, `agents` | `todos` |
+| `can` | By role: `approve` for who approves, `clients` for who administers, `later` for all | `todos`, `later`; `clients` for the manager |
+| `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it | `todos`, `tool:lista-de-cortes` |
+| `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
+
+- **The clients are those of the registry of the example**, created when it starts, and `my-clients` gives each person theirs.
+- **Each role is a session of its own** on the server: `?rol=` changes who the server sees, before it writes the menu.
+- **To see each failure:** `?guardar=403`, `409`, `503` or `perdido` (the answer never comes) makes the next writes of that browser fail so, until `?guardar=ok`.
+- **«Volver a empezar»:** `POST /demo/restart`, only in the examples.
+
+## How it is checked
+
+- For each role, for somebody without a role and for a person with one permission: every entry of `menu`, `foot` and `catalogue` opens, and what Administración closes is gone on the next page.
+- The page of one person never has the name, the menu or a row of another, also on going back.
+- Each action, twice at the same time with the same `revision`: one `200` and one `409`.
+- Without `id`, `revision` or `can`, the row has no button (`tests/home-model.test.mjs`).
+- In the workshop, no answer and no page has the word Plane.

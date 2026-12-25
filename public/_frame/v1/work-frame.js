@@ -1,0 +1,92 @@
+// OikSys frame v1 · what every page of the application shares once it is on screen: the person's menu, light and dark,
+// the search box, signing out, and not leaving anything of one person for the next. The menu, the name and the title
+// are already in the document (src/frame-person.mjs); nothing here draws them again.
+import PAGES from "./pages.js";
+import { read } from "./dom.js";
+import { signedOut } from "./session-model.js";
+import T from "./es-work.js";
+
+const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
+/** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
+export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
+
+// The session, asked once and only when something needs it: a write needs its token.
+let asked;
+export const session = () => (asked ??= read("/auth/session").catch((error) => { asked = null; throw error; }));
+export const csrf = async () => (await session()).csrf_token;
+
+const DRAFTS = "ok:draft:";
+/** What is half written, in this tab until it is sent, and gone when the person signs out. */
+export const drafts = {
+  get: (key) => { try { return sessionStorage.getItem(DRAFTS + key); } catch { return null; } },
+  set: (key, value) => { try { value ? sessionStorage.setItem(DRAFTS + key, value) : sessionStorage.removeItem(DRAFTS + key); } catch { /* private mode */ } },
+};
+function forget() { try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key); } catch { /* private mode */ } }
+
+const SIGNED_OUT = "ok:signed-out";
+async function leave(button) {
+  button.disabled = true;
+  const token = await csrf().catch(() => null);
+  const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
+  if (!signedOut(response)) { button.disabled = false; return; }
+  forget();
+  try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch { /* the other tabs find out on their next request */ }
+  location.assign(PAGES.home);
+}
+
+function person() {
+  const menus = $$("[data-ok-who]");
+  const mark = () => { for (const button of $$("[data-ok-mode-set]")) button.setAttribute("aria-pressed", String(button.dataset.okModeSet === document.documentElement.dataset.okMode)); };
+  document.addEventListener("click", (event) => {
+    const mode = event.target.closest("[data-ok-mode-set]"), out = event.target.closest("[data-ok-logout]");
+    if (mode) globalThis.oiksysTheme?.set({ mode: mode.dataset.okModeSet });
+    if (out) leave(out);
+    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    const open = event.key === "Escape" && menus.find((menu) => menu.open);
+    if (open) { open.open = false; $("summary", open).focus(); }
+  });
+  document.addEventListener("oiksys:theme", mark);
+  mark();
+}
+
+// «/» and Ctrl or ⌘+K open the search, never while the person writes somewhere else.
+const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
+function search() {
+  const box = $("[data-ok-search]"), input = box && $("[data-ok-search-input]", box);
+  if (!box || data.search === false) return box?.remove();
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
+  const open = () => { box.setAttribute("data-open", ""); input.focus(); };
+  $("[data-ok-search-open]", box).addEventListener("click", open);
+  const start = (event) => Promise.all([import("./search.js"), import("./es.js")]).then(([module, words]) => module.startSearch(box, { from: event.relatedTarget, menu: Promise.resolve(data.catalogue ?? null), groups: words.default.frame.groups }), () => input.addEventListener("focus", start, { once: true }));
+  input.addEventListener("focus", start, { once: true });
+  addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
+    if (event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); open(); }
+  });
+}
+
+/** A page the browser had kept, or that belongs to somebody who has left in another tab: it is asked again. */
+function guard() {
+  addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } });
+  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } });
+}
+
+/** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
+export function band({ onAction, onView, onBack } = {}) {
+  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
+  for (const view of views) view.addEventListener("click", (event) => { if (plain(event) && onView) { event.preventDefault(); onView(view.dataset.okView); } });
+  action?.addEventListener("click", () => onAction?.(action.dataset.okAction));
+  back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
+  return {
+    count: (n) => { $("[data-ok-count]").textContent = n == null ? "" : n; },
+    view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } },
+    offer: (on) => { if (action) action.hidden = !on; },
+    /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */
+    open: (on) => { if (back) back.hidden = !on; document.body.toggleAttribute("data-ok-open", on); },
+  };
+}
+
+export function startFrame() { person(); search(); guard(); }
+export { PAGES, T };
