@@ -12,6 +12,8 @@ In `oiksys-modulo.json`, write the description, who answers for the tool (`dueno
 | `{ "nivel": "grupo", "roles": ["studio"] }` | The people with one of those roles |
 | `{ "nivel": "general" }` | The whole team |
 
+The roles are the ones of your company, without `client`. If one is not, `comprobar` prints the list. `studio` is a role of the invented company.
+
 Ask for only the capabilities it uses. Writing a permission does not grant it.
 
 Then, from the folder of the tool:

@@ -262,13 +262,39 @@ test("the owner's email has to be text", async () => {
   assert.match((await errorsOf(dir)).manifest, /dueno:/);
 });
 
-test("publication only accepts real roles of the team", async () => {
+test("group publication accepts only team roles from the installation", async (t) => {
   copyExample();
-  const roles = ["admin", "management", "studio", "paid", "accounts", "agile", "administration"];
+  const previous = process.env.OIKSYS_INSTALLATION_DIR;
+  t.after(() => { if (previous === undefined) delete process.env.OIKSYS_INSTALLATION_DIR; else process.env.OIKSYS_INSTALLATION_DIR = previous; });
+  process.env.OIKSYS_INSTALLATION_DIR = dir;
+  const roles = ["admin", "mechanic"];
+  writeFileSync(path.join(dir, "roles.json"), JSON.stringify({ roles: [...roles, "client"].map((id) => ({ id })) }));
   editManifest((m) => ({ ...m, dueno: { ...m.dueno, correo: "prueba@example.com" }, publicacion: { nivel: "grupo", roles } }));
   assert.equal((await errorsOf(dir)).manifest, undefined);
-  editManifest((m) => ({ ...m, publicacion: { nivel: "grupo", roles: ["sales"] } }));
-  const error = (await errorsOf(dir)).manifest;
+  editManifest((m) => ({ ...m, publicacion: { nivel: "grupo", roles: ["paid", "client"] } }));
+  let error = (await errorsOf(dir)).manifest;
   assert.match(error, /publicacion.roles/);
   for (const role of roles) assert.ok(error.includes(role), error);
+  writeFileSync(path.join(dir, "roles.json"), "{");
+  editManifest((m) => ({ ...m, publicacion: { nivel: "grupo", roles: ["admin"] } }));
+  error = (await errorsOf(dir)).manifest;
+  assert.match(error, /no se pudo leer roles\.json/);
+});
+
+test("a standalone kit keeps the example roles only while the company file is absent", async (t) => {
+  const { inCore, defaultRoles, snapshot } = await import("../scripts/roles.mjs");
+  const { teamRoles } = await import("../installation.mjs");
+  if (inCore) assert.equal(readFileSync(snapshot, "utf8"), defaultRoles(), "Run node devkit/scripts/roles.mjs");
+  const directory = copyExample(), keys = ["OIKSYS_INSTALLATION_DIR", "OIKSYS_KIT_INSTALLATION"];
+  const before = new Map(keys.map((key) => [key, process.env[key]]));
+  t.after(() => { for (const [key, value] of before) {
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  } });
+  process.env.OIKSYS_KIT_INSTALLATION = path.join(directory, "installation.json");
+  for (const root of [directory, ""]) {
+    process.env.OIKSYS_INSTALLATION_DIR = root;
+    assert.ok(teamRoles().includes("paid"));
+  }
+  writeFileSync(path.join(directory, "roles.json"), "{");
+  assert.throws(teamRoles, SyntaxError);
 });

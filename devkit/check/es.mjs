@@ -41,6 +41,7 @@ export default {
   rolesNeeded: "publicacion.roles: con nivel grupo, la lista de roles",
   publicationFields: "publicacion: campos inesperados o ausentes",
   rolesValid: (roles) => `publicacion.roles: roles válidos: ${roles}`,
+  rolesUnreadable: "publicacion.roles: no se pudo leer roles.json de la instalación",
   sampleName: "nombre: sustituye el nombre de ejemplo antes de publicar",
   sampleTitle: "titulo: sustituye el título de ejemplo antes de publicar",
   sampleDescription: "descripcion: sustituye la descripción de ejemplo antes de publicar",

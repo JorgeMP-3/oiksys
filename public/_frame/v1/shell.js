@@ -101,9 +101,9 @@ function wire(signal) {
 const link = (item) => el("li", {}, el("a", { href: item.href, "aria-current": item.id === current ? "page" : null, target: item.out ? "_blank" : null, rel: item.out ? "noopener" : null }, icon(ICONS[item.icon]), el("span", { text: item.label })));
 const list = (items, labelledby = null) => el("ul", { class: "ok-nav", "aria-labelledby": labelledby }, ...items.map(link));
 // An area of the menu: its title and its applications under it.
-function group(id, items) {
+function group(id, items, label = t.groups[id]) {
   if (!items.length) return [];
-  const heading = el("p", { class: "ok-nav-group ok-label", id: `ok-g-${id}`, text: t.groups[id] });
+  const heading = el("p", { class: "ok-nav-group ok-label", id: `ok-g-${id}`, text: label });
   return [heading, list(items, heading.id)];
 }
 
@@ -149,7 +149,7 @@ function drawMenu(menu) {
   const host = $("[data-ok-menu]");
   // Help is the same five links as in the v1 rail, folded: they are looked up now and then, not every day.
   const help = el("details", { class: "ok-nav-more", open: menu.help.some((item) => item.id === current) }, el("summary", {}, icon(ICONS.guides), el("span", { id: "ok-g-help", text: t.groups.help })), list(menu.help, "ok-g-help"));
-  host.replaceChildren(list(menu.top), ...menu.areas.flatMap((area) => group(area.id, area.items)), ...group("tools", menu.tools), help);
+  host.replaceChildren(list(menu.top), ...menu.areas.flatMap((area) => group(area.id, area.items, area.label)), ...group("tools", menu.tools), help);
   host.removeAttribute("aria-busy");
 }
 // After Mi perfil → Mi vista changed which view applies: the menu follows it without a reload.

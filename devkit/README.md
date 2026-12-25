@@ -90,6 +90,7 @@ From the folder of the tool:
 
 - **Language.** Code, comments, tests and documents are in English. What a person reads on a screen is in Spanish, in files with `es` in their name (`es.mjs`, `es.ts`). The commands, the fields of `oiksys-modulo.json` and what `@oiksys/cliente` and `oiksys/servidor` export have Spanish names that tools depend on: they are contracts ([`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md)).
 - **Which OikSys it works for** is in `installation.json`: its address and the repository that receives the proposals. With `null`, `proponer` only prints the text to send. The one here belongs to an invented company; `OIKSYS_KIT_INSTALLATION` points at another file.
+- **The roles a tool can be for** come from the company's `roles.json`, beside that file or in the folder `OIKSYS_INSTALLATION_DIR` names. Without it, the kit uses the ones of the invented company, `default-roles.json`: `node scripts/roles.mjs` renews that copy.
 - **The colours** of the simulator are a copy of the portal's: `node scripts/tokens.mjs` renews it.
 - **After changing** `ui/`, `client/`, `server/`, `base/` or the catalogue, the tools that already exist need `./devkit preparar <folder>` before `comprobar` accepts them.
 - **The tests:** `npm test` here, or `pnpm test kit` at the root of the repository. They need Linux or macOS, Git and pnpm. They create whole tools and check them, and the first time they download their packages.

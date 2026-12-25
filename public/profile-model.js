@@ -1,6 +1,6 @@
 // Shared by browser and BFF: closed options, with no personal data or permissions.
-export const ROLES = { admin: "Administrador", management: "Gerencia / CEO", studio: "Estudio", paid: "Paid Media", accounts: "Cuentas", agile: "Agile Coach", administration: "Administración" };
-export const DEPARTMENTS = { studio: "Estudio", paid: "Paid Media", accounts: "Cuentas", agile: "Agile", administration: "Administración", management: "Gerencia" };
+import { PROFILE_OPTIONS } from "../src/installation-roles.mjs";
+export const { roles: ROLES, departments: DEPARTMENTS } = PROFILE_OPTIONS;
 export const THEMES = { light: "Claro", dark: "Oscuro" };
 export const BACKGROUNDS = { neutral: "Gris neutro", warm: "Gris cálido", cool: "Gris frío" };
 export const APPLICATIONS = { plane: "Plane", analysis: "Analysis (retirado)", grapheus: "Grapheus", crm: "CRM", correo: "Correo", recepcion: "Recepción", mcp: "Conectores MCP", clickup: "ClickUp", vault: "Vaultwarden" };

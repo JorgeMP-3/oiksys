@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
 import es from "./es.mjs";
@@ -120,7 +121,6 @@ export function checkManifest(dir, catalogue = loadCatalogue()) {
   if (!exact(m.dueno, ["nombre", "correo"]) || m.dueno.nombre?.length > 120 || m.dueno.correo?.length > 254) errors.push(es.ownerFields);
   if ([m.titulo, m.descripcion, m.dueno?.nombre, m.dueno?.correo].some((v) => typeof v === "string" && /[\u0000-\u001f\u007f]/.test(v))) errors.push(es.controlCharacters);
   if (m.tipo === "herramienta-ligera" && m.datos_propios !== null) errors.push(es.ownDataNull);
-  const roles = ["admin", "management", "studio", "paid", "accounts", "agile", "administration"];
   const levels = ["personal", "grupo", "general"];
   if (!m.publicacion || !levels.includes(m.publicacion.nivel)) errors.push(es.level);
   else if (m.publicacion.nivel === "grupo" && !(Array.isArray(m.publicacion.roles) && m.publicacion.roles.length)) errors.push(es.rolesNeeded);
@@ -128,7 +128,12 @@ export function checkManifest(dir, catalogue = loadCatalogue()) {
   if (levels.includes(m.publicacion?.nivel)) {
     const group = m.publicacion.nivel === "grupo";
     if (!exact(m.publicacion, group ? ["nivel", "roles"] : ["nivel"])) errors.push(es.publicationFields);
-    if (group && Array.isArray(m.publicacion.roles) && m.publicacion.roles.some((r) => !roles.includes(r))) errors.push(es.rolesValid(roles.join(", ")));
+    if (group && Array.isArray(m.publicacion.roles)) {
+      try {
+        const roles = teamRoles();
+        if (m.publicacion.roles.some((r) => !roles.includes(r))) errors.push(es.rolesValid(roles.join(", ")));
+      } catch { errors.push(es.rolesUnreadable); }
+    }
     if (m.publicacion.nivel !== "personal") {
       if (m.nombre === TEMPLATE.nombre) errors.push(es.sampleName);
       if (m.titulo === TEMPLATE.titulo) errors.push(es.sampleTitle);
