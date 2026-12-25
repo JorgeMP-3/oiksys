@@ -11,7 +11,7 @@ const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
 async function setup({ answers = [], sources = {}, search = "", send, ...more } = {}) {
   let query = search;
   const sent = [], kept = new Map();
-  const home = createHome({ me: ME.id, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: () => new Date("2026-12-25T11:00:00Z"),
+  const home = createHome({ me: ME.id, writes: more.writes, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: () => new Date("2026-12-25T11:00:00Z"),
     send: send ?? (async (url, body) => { sent.push([url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) } });
   await home.start();
@@ -130,6 +130,31 @@ test("what was written is not lost when the permission or the piece goes, and it
   };
   assert.deepEqual(await refused([piece]), [2, "pieces:e1", ["later"], "Falta el logotipo", null]);
   assert.deepEqual(await refused([]), [2, null, undefined, "Falta el logotipo", { who: "", text: "Falta el logotipo" }]);
+});
+
+test("what cannot be read again after a no is not on screen, and what was written is still there to copy", async () => {
+  const piece = { id: "e1", key: "pieces:e1", source: "pieces", kind: "decision", title: "Cartel", people: [], waits: true, approval: { execution_id: "e1" }, actions: ["review", "approve", "changes"] };
+  let reads = 0;
+  const { home } = await setup({ search: "?abre=pieces:e1", sources: { pieces: async () => { if (reads++) throw Object.assign(new Error(), { status: 503 }); return [piece, { ...piece, id: "e2", key: "pieces:e2" }]; } }, answers: [{ status: 403, body: {} }] });
+  home.draft("pieces:e1", "Falta el logotipo");
+  await home.act("changes", "pieces:e1", { text: "Falta el logotipo" });
+  assert.deepEqual([home.find("pieces:e1"), home.find("pieces:e2").id, home.state().open, home.state().gone], [null, "e2", null, { who: "", text: "Falta el logotipo", unsure: true }]);
+});
+
+test("while nobody knows whether it was saved, pressing again looks and does not send", async () => {
+  const { home, sent } = await setup({ answers: [undefined, { status: 200, body: {} }] });
+  await home.act("done", "todos:d1");
+  await home.act("done", "todos:d1");
+  assert.deepEqual([sent.length, home.state().problems.get("todos:d1").kind], [1, "notSaved"]);
+  await home.act("done", "todos:d1");
+  assert.deepEqual([sent.length, home.find("todos:d1")], [2, null]);
+});
+
+test("who may not write a to-do has no form, whatever the address says", async () => {
+  assert.equal((await setup({ search: "?nuevo=1" })).home.state().form, true);
+  const { home } = await setup({ search: "?nuevo=1", writes: false });
+  home.moved();
+  assert.equal(home.state().form, false);
 });
 
 test("what is written while the one before is being saved stays, with its form; and whoever closed the form is told that it was not saved", async () => {

@@ -138,7 +138,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       return html`<li data-key=${row.key} ?data-busy=${busy}>
         <span><b>${row.title}</b><small>${who ? html`<span>${who.id === me ? t.todos.mine : who.name}</span>` : nothing}${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
         ${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}
-        ${why ? problemLine(problemText(why)) : nothing}
+        ${why ? problemLine(problemText(why), why.kind === "unknown" ? html`<button type="button" @click=${() => clients.finish(row)}>${a.check}</button>` : nothing) : nothing}
       </li>`;
     })}</ul>`}
     <form class="ok-add" @submit=${add}>

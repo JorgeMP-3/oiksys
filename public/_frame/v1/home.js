@@ -33,7 +33,7 @@ for (const app of applications) {
 }
 const sources = Object.fromEntries((data.sources ?? []).filter(id => Object.hasOwn(READS, id)).map(id => [id, READS[id]]));
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
-const home = createHome({ sources, me: data.person?.id, later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
+const home = createHome({ sources, me: data.person?.id, writes: "todos" in sources && may("todos"), later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
 
 const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
 const show = () => {

@@ -185,6 +185,17 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   async function finish(row) {
     const one = client();
     if (state.busy.has(row.key)) return;
+    // Nobody knows whether the last one was saved: it is looked at, and it is not sent again.
+    if (state.problems.get(row.key)?.kind === "unknown") {
+      set({ busy: new Set([...state.busy, row.key]) });
+      await again(one);
+      const answer = answers.get(keyOf(one, "todos")), left = new Set(state.busy), problems = new Map(state.problems);
+      left.delete(row.key);
+      if (!["ready", "empty"].includes(answer?.kind)) return set({ busy: left });
+      const still = answer.rows?.some((other) => other.key === row.key);
+      still ? problems.set(row.key, { kind: "notSaved" }) : problems.delete(row.key);
+      return set({ busy: left, problems, ...(still ? {} : { done: { action: "left", title: row.title } }) });
+    }
     set({ busy: new Set([...state.busy, row.key]), problems: new Map([...state.problems].filter(([key]) => key !== row.key)), done: null });
     const result = await perform(send, "done", row), busy = new Set(state.busy);
     busy.delete(row.key);
