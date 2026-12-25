@@ -187,6 +187,7 @@ export default {
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña.",
     },
   },
+  sourceCode: "Código fuente de esta versión",
   frame: {
     title: "Inicio · {marca}",
     nav: "Navegación de {marca}",

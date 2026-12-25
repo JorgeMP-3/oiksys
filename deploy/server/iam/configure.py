@@ -1,0 +1,132 @@
+"""Apply a small, closed set of Authentik flows on the dedicated instance."""
+import json
+import os
+import time
+from pathlib import Path
+
+from django.db import transaction
+from authentik.brands.models import Brand
+from authentik.core.models import Application, User
+from authentik.crypto.models import CertificateKeyPair
+from authentik.flows.models import Flow, FlowStageBinding
+from authentik.policies.expression.models import ExpressionPolicy
+from authentik.policies.models import PolicyBinding
+from authentik.policies.password.models import PasswordPolicy
+from authentik.providers.oauth2.models import OAuth2Provider, RedirectURI, RedirectURIMatchingMode, ScopeMapping
+from authentik.stages.authenticator_totp.models import AuthenticatorTOTPStage
+from authentik.stages.authenticator_validate.models import AuthenticatorValidateStage
+from authentik.stages.deny.models import DenyStage
+from authentik.stages.identification.models import IdentificationStage
+from authentik.stages.password.models import PasswordStage
+from authentik.stages.prompt.models import Prompt, PromptStage
+from authentik.stages.redirect.models import RedirectStage
+from authentik.stages.user_login.models import UserLoginStage
+from authentik.stages.user_write.models import UserWriteStage
+
+TEXT = json.loads(Path("/app/es.json").read_text())
+COMPANY = json.loads(Path("/site.json").read_text())["installation"]["name"]
+PORTAL = "https://" + os.environ["PORTAL"]
+CLIENT = "oiksys-app"
+SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "email", "profile")]
+# A consumed link can still have an open browser plan. Recheck it on every stage and submission.
+VALID = """
+from django.utils.timezone import now
+user = request.context.get("pending_user")
+current = ak_user_by(pk=user.pk) if user else None
+if not current or not current.is_active or current.last_login:
+    return False
+grant = current.attributes.get("grant", {})
+return (grant.get("expires", 0) > now().timestamp()
+        and grant.get("nonce") == request.context.get("grant")
+        and bool(request.context.get("grant")))
+"""
+
+
+def stage(model, name, **values):
+    return model.objects.update_or_create(name="company-" + name, defaults=values)[0]
+
+
+def flow(name, title, kind, stages, guard=None):
+    slug = "company-" + name
+    obj, _ = Flow.objects.update_or_create(slug=slug, defaults=dict(
+        name=slug, title=title, designation=kind, background="",
+        authentication="require_authenticated" if kind == "authorization" else "none"))
+    FlowStageBinding.objects.filter(target=obj).delete()
+    for order, item in enumerate(stages, 1):
+        if not guard:
+            FlowStageBinding.objects.create(target=obj, stage=item, order=order * 10)
+            continue
+        deny = stage(DenyStage, "expired", deny_message=TEXT["expired"])
+        for step, negate in [(deny, True), (item, False)]:
+            binding = FlowStageBinding.objects.create(
+                target=obj, stage=step, order=order * 10 - int(negate),
+                evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all")
+            PolicyBinding.objects.create(target=binding, policy=guard, order=0, negate=negate,
+                                         failure_result=False)
+    return obj
+
+
+@transaction.atomic
+def apply():
+    # A company owner is never an Authentik administrator.
+    User.objects.filter(username="akadmin").update(is_active=False)
+    password = stage(PasswordStage, "password", backends=["authentik.core.auth.InbuiltBackend"])
+    identify = stage(IdentificationStage, "identify", user_fields=["email"], password_stage=password,
+                     case_insensitive_matching=True, pretend_user_exists=True, show_matched_user=False,
+                     enrollment_flow=None, recovery_flow=None, passwordless_flow=None)
+    verify = stage(AuthenticatorValidateStage, "verify", device_classes=["totp"],
+                   not_configured_action="deny", last_auth_threshold="seconds=0")
+    session = stage(UserLoginStage, "session", remember_device="seconds=0", session_duration="hours=8")
+    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication", [identify, verify, session])
+    title = TEXT["activate"].format(company=COMPANY)
+    # A mail preview should not consume the one-time token.
+    start = stage(PromptStage, "start")
+    start.fields.set([Prompt.objects.update_or_create(name="company-info", defaults=dict(
+        field_key="info", label="", type="static", required=False, order=0, initial_value=TEXT["start"]))[0]])
+    flow("start", title, "stage_configuration", [start])
+    prompt = stage(PromptStage, "choose")
+    fields = []
+    for order, (key, label) in enumerate([("password", "password"), ("password_repeat", "repeat")]):
+        field, _ = Prompt.objects.update_or_create(name="company-" + key, defaults=dict(
+            field_key=key, label=TEXT[label], type="password", required=True, order=order))
+        fields.append(field)
+    prompt.fields.set(fields)
+    policy, _ = PasswordPolicy.objects.update_or_create(name="company-length", defaults=dict(length_min=12))
+    prompt.validation_policies.set([policy])
+    totp = stage(AuthenticatorTOTPStage, "totp", digits=6)
+    save = stage(UserWriteStage, "save", user_creation_mode="never_create")
+    # Require a fresh password + TOTP login. Setup alone never creates an SSO session.
+    done = stage(RedirectStage, "done", mode="static", target_static=PORTAL + "/auth/oidc/login", keep_context=False)
+    guard, _ = ExpressionPolicy.objects.update_or_create(name="company-grant", defaults=dict(expression=VALID))
+    activate = flow("activate", title, "recovery", [prompt, totp, save, done], guard)
+    authorize = flow("authorize", COMPANY, "authorization", [])
+    brand = Brand.objects.select_for_update().get(default=True)
+    brand.flow_authentication = login
+    brand.flow_recovery = activate
+    brand.branding_title = COMPANY
+    brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
+    brand.branding_default_flow_background = ""
+    brand.branding_custom_css = Path("/app/theme.css").read_text()
+    brand.attributes = {"settings": {"locale": "es", "theme": "light"}}
+    brand.save()
+    provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(
+        client_id=CLIENT, client_secret=Path("/run/secrets/oidc").read_text(), client_type="confidential",
+        grant_types=["authorization_code"], authentication_flow=login, authorization_flow=authorize,
+        signing_key=CertificateKeyPair.objects.get(name="authentik Self-signed Certificate"),
+        issuer_mode="per_provider", sub_mode="user_uuid", include_claims_in_id_token=True,
+        access_code_validity="minutes=1", access_token_validity="minutes=5",
+        redirect_uris=[RedirectURI(RedirectURIMatchingMode.STRICT, PORTAL + "/auth/oidc/callback")]))
+    provider.property_mappings.set(ScopeMapping.objects.filter(managed__in=SCOPES))
+    Application.objects.update_or_create(slug=CLIENT, defaults=dict(name=COMPANY, provider=provider))
+
+
+def configure():
+    # The worker applies blueprints asynchronously after the server becomes healthy.
+    for _ in range(75):
+        if (Brand.objects.filter(default=True).exists() and User.objects.filter(username="akadmin").exists()
+                and CertificateKeyPair.objects.filter(name="authentik Self-signed Certificate").exists()
+                and ScopeMapping.objects.filter(managed__in=SCOPES).count() == len(SCOPES)):
+            apply()
+            return
+        time.sleep(2)
+    raise RuntimeError("Authentik blueprints incomplete")

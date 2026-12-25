@@ -2,6 +2,7 @@
 // Built once per visible name, like the rest of the site; what depends on the person arrives through
 // /_frame/v1/frame.js. No inline styles or scripts (CSP), and no text outside public/_frame/v1/es.js.
 import T from "../public/_frame/v1/es.js";
+import { sourceLink } from "./source-link.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import { CANONICAL_PATHS } from "./frame-pages.mjs";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
@@ -212,7 +213,7 @@ ${rail}
 <div class="ok-main">
 ${top}
 <main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">
-${main}
+${main}${current === "guest" ? sourceLink() : ""}
 </main>
 </div>
 </div>
@@ -468,6 +469,7 @@ ${a.guides.map(([href, title, text]) => `<li class="ok-item"><div><a class="ok-i
 <section class="ok-section" aria-labelledby="ok-s-session">
 <h2 class="ok-h2" id="ok-s-session">${esc(t.session)}</h2>
 <p><button class="ok-btn" type="button" data-ok-logout>${esc(f.logout)}</button></p>
+${sourceLink()}
 </section>` });
 }
 

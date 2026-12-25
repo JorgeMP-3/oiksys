@@ -12,8 +12,7 @@ The portal, the connector and the kit are here. These other pieces stayed in the
 | Incidencias (the module) | The page is here; the example company answers for the module |
 | Eventos (the module) | The server's side is here, with the four files of the module its tests use |
 | Equipo (the module's service) | The portal serves Administración directly without Plane. The example agency simulates the additional Plane directory and removals |
-| Login (IAM), mail, WhatsApp, gateway | Both local demos sign you in automatically. A real installation uses its own identity provider |
-| Proxy, containers, release kits, runbooks | `pnpm start:production` runs the server alone; its settings are read in `src/config.mjs` |
+| Personal mail connector, WhatsApp, gateway | [The standalone server](install.md) uses Authentik for accounts and an SMTP relay for invitations. Both local demos sign you in automatically |
 | Analysis and Grapheus | Retired blocks. Their tests stay skipped, with that reason |
 
 ## Of each installation, not of the product

@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Check the two public names, with full TLS verification, from the isolated lab host."""
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import socket
+import ssl
+import subprocess
+
+root = Path("/var/lib/oiksys")
+config = json.loads((root / "settings.json").read_text())
+assert config["LAB"] == "1"
+portal, login = config["PORTAL"], config["LOGIN"]
+context = ssl.create_default_context(cafile=root / "caddy/caddy/pki/authorities/local/root.crt")
+revision = (root / "release/revision").read_text().strip()
+
+
+def check(host, path, expected, headers=None, tls=True):
+    port = 443 if tls else 80
+    conn = HTTPConnection(host, port, timeout=10)
+    sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+    conn.sock = context.wrap_socket(sock, server_hostname=host) if tls else sock
+    try:
+        conn.request("GET", path, headers=headers or {})
+        response = conn.getresponse()
+        print(host, path, response.status)
+        assert response.status in expected, (path, response.status)
+        assert not response.getheader("X-Oiksys-Identity")
+        if not tls:
+            assert response.getheader("Location") == "https://" + host + path
+        if path == "/auth/oidc/login":
+            assert response.getheader("Location").startswith("https://" + login + "/application/o/authorize/?")
+    finally:
+        conn.close()
+
+
+def docker(*args):
+    return subprocess.check_output(["docker", *args], text=True)
+
+
+bindings = set()
+for container in docker("ps", "--filter", "label=com.docker.compose.project=oiksys", "-q").split():
+    ports = json.loads(docker("inspect", "-f", "{{json .HostConfig.PortBindings}}", container))
+    for port, targets in (ports or {}).items():
+        for target in targets:
+            bindings.add((port, target["HostPort"]))
+assert bindings == {("80/tcp", "80"), ("443/tcp", "443")}, bindings
+for notice in ("LICENSE", "devkit/LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/node-LICENSE.txt",
+               "licenses/postgres-LICENSE.txt", "public/brand/rubik-OFL.txt",
+               "public/_frame/v1/fonts/archivo-LICENSE.txt", "public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt"):
+    docker("exec", "oiksys-portal-1", "test", "-s", "/app/" + notice)
+for secret in (root / "secrets").iterdir():
+    assert secret.is_file() and not secret.is_symlink() and secret.stat().st_mode & 0o077 == 0
+for host in (login, portal):
+    check(host, "/", [308], tls=False)
+check(portal, "/", [200, 302])
+check(portal, "/auth/metodos", [200])
+check(portal, "/equipo/", [302])
+check(portal, "/auth/oidc/login", [302])
+for path in ["/auth/session", "/api/admin/invitations", "/source/oiksys-" + revision + ".tar.gz"]:
+    check(portal, path, [401], {"X-Oiksys-Identity": "untrusted", "X-Forwarded-Host": login, "Remote-User": "unknown"})
+for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz", "/__entrar", "/auth/login"]:
+    check(portal, path, [404])
+for path in ["/", "/if/admin/", "/if/flow/initial-setup/", "/api/v3/flows/executor/initial-setup/",
+             "/api/v3/core/users/", "/application/o/token/", "/application/o/oiksys-app/jwks/"]:
+    check(login, path, [404])
+for path in ["/if/flow/company-login/", "/static/brand/logo.svg",
+             "/static/fonts/archivo-latin-standard-5.3.0.woff2",
+             "/static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2"]:
+    check(login, path, [200])

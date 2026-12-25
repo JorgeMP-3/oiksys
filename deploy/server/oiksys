@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Operate one self-contained installation per Docker host."""
+import argparse
+import fcntl
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+
+STATE = Path("/var/lib/oiksys")
+REPO = Path(__file__).resolve().parents[2]
+SITE = STATE / "site"
+RELEASE = STATE / "release"
+SETTINGS = STATE / "settings.json"
+HOST = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False) + "\n")
+
+
+def preflight():
+    if os.uname().machine != "x86_64":
+        sys.exit("This release requires Linux x86-64.")
+    for program in ("git", "tar", "docker"):
+        if not shutil.which(program):
+            sys.exit("Required program missing: " + program)
+    run("git", "rev-parse", "--verify", "HEAD", cwd=REPO, stdout=subprocess.DEVNULL)
+    run("docker", "info", stdout=subprocess.DEVNULL)
+    run("docker", "buildx", "version", stdout=subprocess.DEVNULL)
+    help_text = subprocess.check_output(["docker", "compose", "up", "--help"], text=True)
+    if "--wait-timeout" not in help_text:
+        sys.exit("Use Compose v2 with --wait-timeout.")
+
+
+def setup(args):
+    if STATE.exists():
+        sys.exit("Installation already exists. Use start to resume.")
+    if args.portal == args.login or not all(re.fullmatch(HOST, h) for h in (args.portal, args.login)):
+        sys.exit("Use two different lower-case DNS names.")
+    if args.lab and not all(h.endswith(".test") for h in (args.portal, args.login)):
+        sys.exit("The offline lab only accepts .test names.")
+    if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
+        sys.exit("Invalid first administrator address.")
+    if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
+        sys.exit("Use a plain company name of up to 60 characters.")
+    logo = args.logo.read_text().strip()
+    if not logo.startswith("<svg ") or len(logo) > 250000:
+        sys.exit("Supply a trusted, self-contained SVG beginning with <svg .")
+    if args.lab:
+        host, port, user, sender, password = "mailbox", 1025, "", "portal@workshop.test", ""
+    else:
+        host, port, user, sender = args.smtp_host, args.smtp_port, args.smtp_user, args.sender
+        if not (host and re.fullmatch(HOST, host) and user and 1 <= port <= 65535
+                and sender and re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, sender)):
+            sys.exit("Supply --smtp-host, --smtp-user and --sender for authenticated STARTTLS.")
+        if not sys.stdin.isatty():
+            sys.exit("Run from a terminal to enter the private SMTP password.")
+        password = getpass.getpass("SMTP password: ")
+        if not password:
+            sys.exit("An SMTP password is required.")
+
+    STATE.mkdir(mode=0o700)
+    write_json(SETTINGS, dict(PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
+                             TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
+                             SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner))
+    folder = STATE / "secrets"
+    folder.mkdir()
+
+    def secret(name, data, uid=1000):
+        path = folder / name
+        path.write_bytes(data)
+        path.chmod(0o400)
+        os.chown(path, uid, uid)
+
+    for name in ("bff", "iam", "admin", "door", "oidc", "key"):
+        value = secrets.token_hex(40).encode()
+        secret(name, value, 70 if name == "admin" else 1000)
+        if name in ("bff", "iam"):
+            secret("pg_" + name, value, 70)
+    secret("sessions", secrets.token_bytes(32))
+    secret("owners", json.dumps([str(uuid.uuid4())]).encode())
+    secret("smtp", password.encode())
+    (STATE / "postgres").mkdir()
+    os.chown(STATE / "postgres", 70, 70)
+    (STATE / "caddy").mkdir()
+    (SITE / "public/brand").mkdir(parents=True)
+    (SITE / "public/brand/logo.svg").write_text(logo)
+    (SITE / "public/brand/favicon.svg").write_text(logo)
+    (SITE / "theme.css").touch()
+    write_json(SITE / "news.json", {"items": []})
+    write_json(SITE / "site.json", {
+        "title": "{company} {MARCA}", "issuesEnabled": False,
+        "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
+                         "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys"},
+    })
+    shutil.copyfile(Path(__file__).with_name("roles.json"), SITE / "roles.json")
+    for path in [SITE, *SITE.rglob("*")]:
+        path.chmod(0o755 if path.is_dir() else 0o644)
+
+
+def stage(destination=RELEASE):
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    destination.mkdir()
+    archive = destination / "source.tar.gz"
+    run("git", "archive", "--format=tar.gz", "-o", archive, revision, cwd=REPO)
+    run("tar", "-xzf", archive, "-C", destination)
+    (destination / "revision").write_text(revision)
+    # Only the committed source tree enters the image builder.
+    build(destination)
+
+
+def build(destination=RELEASE):
+    with (destination / "source.tar.gz").open("rb") as source:
+        run("docker", "build", "-t", "oiksys-local:" + revision(destination),
+            "-f", "deploy/server/Dockerfile", "-", stdin=source)
+
+
+def revision(destination=None):
+    return ((destination or RELEASE) / "revision").read_text().strip()
+
+
+def compose(*args):
+    config = json.loads(SETTINGS.read_text())
+    config.update(STATE=str(STATE), REVISION=revision())
+    files = ["-f", "compose.yaml"]
+    if config["LAB"] == "1":
+        files.extend(["-f", "test/lab.yaml"])
+    run("docker", "compose", *files, *args, cwd=RELEASE / "deploy/server", env={**os.environ, **config})
+
+
+def start():
+    config = json.loads(SETTINGS.read_text())
+    if subprocess.run(["docker", "image", "inspect", "oiksys-local:" + revision()],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        build()
+    compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
+            *(["mailbox"] if config["LAB"] == "1" else []))
+    dist = STATE / "dist"
+    if not dist.exists():
+        with tempfile.TemporaryDirectory(dir=STATE) as folder:
+            os.chown(folder, 1000, 1000)
+            run("docker", "run", "--rm", "--network=none", "-e", "OIKSYS_SOURCE_REVISION=" + revision(),
+                "-v", f"{SITE}:/site:ro",
+                "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
+            (Path(folder) / "dist").rename(dist)
+    compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
+    compose("up", "-d", "--wait", "--wait-timeout", "120")
+    print("Portal https://" + config["PORTAL"] + " · " + revision())
+
+
+def backup(target):
+    if target.resolve().is_relative_to(STATE) or target.exists():
+        sys.exit("Choose a new backup file outside the installation.")
+    # One cold snapshot includes both databases, IAM grants, keys, TLS state and the exact code.
+    # Hard-link the completed archive, so a failed backup never replaces an earlier one.
+    with tempfile.NamedTemporaryFile(dir=target.parent) as output:
+        try:
+            compose("down")
+            run("tar", "--numeric-owner", "-C", STATE.parent, "-czf", "-", STATE.name, stdout=output)
+            os.fsync(output.fileno())
+            os.link(output.name, target)
+        finally:
+            compose("up", "-d", "--wait", "--wait-timeout", "300")
+    print("Private backup written to", target)
+
+
+def restore(source):
+    if STATE.exists():
+        sys.exit("Restore needs an empty host.")
+    if source.stat().st_mode & 0o077:
+        sys.exit("Only restore a private archive (mode 600).")
+    with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
+        run("tar", "--numeric-owner", "-C", folder, "-xpzf", source)
+        candidate = Path(folder) / STATE.name
+        if not all((candidate / file).is_file() for file in (
+                "settings.json", "site/site.json", "site/roles.json", "secrets/sessions", "secrets/owners",
+                "release/revision", "release/source.tar.gz", "postgres/18/docker/PG_VERSION")):
+            sys.exit("Incomplete archive.")
+        candidate.rename(STATE)
+    start()
+
+
+def switch(rollback):
+    previous = STATE / "previous"
+    with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
+        candidate = previous if rollback else Path(folder) / "candidate"
+        if rollback:
+            if not candidate.is_dir():
+                sys.exit("No previous release.")
+        else:
+            stage(candidate)
+        if revision(candidate) == revision():
+            sys.exit("Already running that revision.")
+        # A PostgreSQL major upgrade needs a separate data migration. Keep this command
+        # to compatible application releases, including additive portal migrations.
+        def infrastructure(path):
+            manifest = (path / "deploy/server/compose.yaml").read_text()
+            return sorted(re.findall(r"^\s*image: (.*@sha256:[a-f0-9]{64})$", manifest, re.M))
+        if infrastructure(candidate) != infrastructure(RELEASE):
+            sys.exit("Infrastructure versions differ. Use a migration plan.")
+        # A failed Compose invocation or interruption must leave a durable recovery tree.
+        old = STATE / "recovery"
+        if old.exists():
+            sys.exit("A previous switch was interrupted. Check the recovery folder first.")
+        compose("down")
+        RELEASE.rename(old)
+        candidate.rename(RELEASE)
+        try:
+            rebuild()
+        except (Exception, KeyboardInterrupt):
+            print("Release failed. Returning to the previous version.", file=sys.stderr)
+            try:
+                compose("down")
+            except subprocess.CalledProcessError:
+                # The candidate's own manifest may be invalid. The previous manifest
+                # still has to reclaim the project and start the known-good release.
+                print("Could not stop the candidate with its manifest.", file=sys.stderr)
+            finally:
+                RELEASE.rename(candidate)
+                old.rename(RELEASE)
+            rebuild()
+            raise
+        if previous.exists():
+            shutil.rmtree(previous)
+        old.rename(previous)
+
+
+def rebuild():
+    if (STATE / "dist").exists():
+        shutil.rmtree(STATE / "dist")
+    start()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    install = commands.add_parser("install")
+    install.add_argument("portal")
+    install.add_argument("login")
+    install.add_argument("name")
+    install.add_argument("owner")
+    install.add_argument("logo", type=Path)
+    install.add_argument("--lab", action="store_true")
+    install.add_argument("--smtp-host")
+    install.add_argument("--smtp-user")
+    install.add_argument("--smtp-port", type=int, default=587)
+    install.add_argument("--sender")
+    for action in ("backup", "restore"):
+        commands.add_parser(action).add_argument("archive", type=Path)
+    for action in ("start", "stop", "status", "resend", "update", "rollback"):
+        commands.add_parser(action)
+    args = parser.parse_args()
+    if os.getuid() != 0:
+        sys.exit("Run as root.")
+    os.umask(0o077)
+    lock = open("/run/lock/oiksys.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if args.action in ("install", "update"):
+        preflight()
+    if args.action not in ("install", "restore") and not SETTINGS.exists():
+        sys.exit("No installation found. Use install or restore first.")
+    if args.action == "install":
+        setup(args)
+        stage()
+        start()
+    elif args.action == "backup":
+        backup(args.archive)
+    elif args.action == "restore":
+        restore(args.archive)
+    elif args.action in ("update", "rollback"):
+        switch(args.action == "rollback")
+    elif args.action == "start":
+        start()
+    elif args.action == "resend":
+        compose("run", "--rm", "--no-deps", "-T", "portal", "node", "bootstrap.mjs", "resend")
+    else:
+        compose("stop" if args.action == "stop" else "ps")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError:
+        sys.exit("Command failed. Check service status before retrying.")
