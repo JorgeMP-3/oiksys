@@ -33,6 +33,9 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   const registry = "/api/admin/client-registry";
   const [shared] = (await worker.json(list)).clients;
   const privateClient = (await manager.json(list)).clients.find(c => c.id !== shared.id);
+  assert.equal((await manager.json("/api/work/v1/people")).people.length, 2);
+  await manager.json(todos + "/d2/assign", { revision: 1, person_id: worker.session.user.id }, 403);
+  await manager.json(todos, { title: "Lijar", client_id: privateClient.id, assignee_id: worker.session.user.id }, 403);
   const own = (await worker.json(todos)).items;
   assert.deepEqual(own.map(item => item.id), ["d3"]);
   assert.deepEqual((await manager.json(todos)).items.map(item => item.id), ["d1", "d2", "d4"]);

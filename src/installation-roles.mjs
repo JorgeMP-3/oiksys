@@ -66,7 +66,8 @@ export function installedMatrix(matrix, services) {
   if (!INSTALLATION.vista) absent.add("webs");
   const sections = matrix.sections.filter(s => !absent.has(s.id)).map(({ preferences, ...s }) =>
     preferences && services.correo ? { ...s, preferences } : s);
-  const roles = matrix.roles.map(role => ({ ...role, access: Object.fromEntries(Object.entries(role.access).filter(([id]) => !absent.has(id))) }));
+  const roles = matrix.roles.map(role => ({ ...role, access: Object.fromEntries(Object.entries(role.access).filter(([id]) => !absent.has(id))),
+    ...(role.menu && { menu: role.menu.filter(id => !absent.has(id)) }) }));
   const areas = matrix.areas?.map(area => ({ ...area, entries: area.entries.filter(id => !absent.has(id)) }));
   return { ...matrix, sections, roles, areas, ...(!services.plane ? { note: "" } : {}) };
 }

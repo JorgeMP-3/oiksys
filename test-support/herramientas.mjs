@@ -81,12 +81,13 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(raiz, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", buscador, newFrame, frameDefault, views,
+    ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", buscador, newFrame, frameDefault,
+    get views() { return typeof views === "function" ? views() : views; },
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
     db, now, renderFrame, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
-      return permiso(personId, tool?.name);
+      return permiso(personId, tool?.name, () => server.permisosStore.puedeUsarHerramienta(personId, toolId, tx));
     } : undefined, catalogo: async () => catalogo(),
     fetchImpl: async (url, options) => {
       if (ownerFetch && String(url).startsWith('http://proxy:8081/')) return ownerFetch(url, options);

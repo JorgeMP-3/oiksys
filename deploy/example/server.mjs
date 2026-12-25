@@ -240,7 +240,7 @@ function issues(path, query, data) {
   return [404, { error: "No existe." }];
 }
 
-let newsMode = "vacio", viewsMode = "no";
+let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 // What the server was started with (startExample).
 const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
@@ -251,10 +251,11 @@ function configure(page) {
   const { data } = page;
   if (linkMode !== "ok") {
     data.notes.push("connect_plane");
+    for (const group of data.catalogue) group.items = group.items.filter(item => item.id !== "plane");
     data.sources = data.sources.filter(source => !["tasks", "pieces", "signals", "notifications"].includes(source));
     data.blocks = data.blocks.filter(block => !["studio", "plan"].includes(block.id));
   }
-  if (linkMode !== "ok" || approveMode === "sin") {
+  if (linkMode !== "ok" || approveMode === "sin" || projectsMode === "503") {
     data.can = data.can.filter(action => action !== "approve");
     data.sources = data.sources.filter(source => source !== "pieces");
   }
@@ -303,10 +304,7 @@ async function answer(req, res) {
     return res.writeHead(Number(myClientsMode), { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify({ error: { code: "unavailable" } }));
   if (url.searchParams.has("anuncios")) mode = url.searchParams.get("anuncios");
   if (url.searchParams.has("lote")) batchMode = url.searchParams.get("lote");
-  if (url.searchParams.has("herramientas")) {
-    const publishedMode = url.searchParams.get("herramientas");
-    await f.server.db.run("UPDATE permisos_herramientas_rol SET permitido=$1", [publishedMode === "ok"]);
-  }
+  if (url.searchParams.has("herramientas")) publishedMode = url.searchParams.get("herramientas");
   if (url.searchParams.has("equipo")) equipoMode = url.searchParams.get("equipo");
   if (url.searchParams.has("plan")) planMode = url.searchParams.get("plan");
   // The notices of the departments (nexo-avisos.v1). ?avisos=ok|vacio|503.
@@ -434,18 +432,19 @@ async function answer(req, res) {
  */
 export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "si", names } = {}) {
   const closers = [], t = { after: (fn) => closers.push(fn) };
-  f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: views === "si", marca: "OikSys",
+  f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: () => viewsMode === "si", marca: "OikSys",
     members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true,
+    permiso: (_id, _name, allowed) => publishedMode === "ok" && allowed(),
     projects: id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [],
     renderFrame: renderWork("agency", MATRIX, configure),
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
-  [frameMode, newsMode, viewsMode] = [frame, news, views];
+  [frameMode, newsMode, viewsMode, publishedMode] = [frame, news, views, "ok"];
   await publishExamples();
   transport = demoTransport("oiksys-example", person => f.sesion(person));
   const clients = await directory(f.server);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
-    configure, mode: sourceMode, extra: clientBlocks(clients) });
+    configure, mode: sourceMode, extra: clientBlocks(clients), projects });
   return listenDemo(answer, port, host, closers);
 }
 

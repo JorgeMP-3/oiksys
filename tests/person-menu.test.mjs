@@ -74,10 +74,24 @@ test("the first document uses this session and the current panel, even with a ch
   assert.deepEqual(links(closed), ["/next/", "/next/clientes/"]);
   assert.doesNotMatch(closed, /"studio"|"ads"|tool:propia/);
   assert.equal((await f.pedir("/api/sections/studio", ana)).status, 403);
+  const query = db.query.bind(db);
+  const failLevels = t.mock.method(db, "query", (sql, ...args) => {
+    if (sql.includes("FROM role_access")) throw new Error("Cannot read the current levels");
+    return query(sql, ...args);
+  });
+  const unavailable = await f.pedir("/next/clientes/", ana);
+  assert.equal(unavailable.status, 503);
+  assert.doesNotMatch(await unavailable.text(), /id="ok-data"|Ana|"studio"/);
+  failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
   assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/paid-media/", "/next/webs/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
+  const { permissions } = await f.server.websStore.settings();
+  permissions.read = { all_internal: false, roles: [], user_ids: [] };
+  await db.run("UPDATE webs_settings SET permissions=$1 WHERE id=1", [JSON.stringify(permissions)]);
+  assert.ok(!ids(await open(bea)).includes("webs"));
+  assert.ok(ids(await open(admin)).includes("webs"));
   assert.match(await open(admin), /Olga/);
   assert.ok(ids(await open(admin)).includes("administration"));
   assert.equal(await open(guest), "public");

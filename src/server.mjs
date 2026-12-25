@@ -733,6 +733,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
       const data = asset?.data ?? await readFile(file);
       if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
+        if (session.tokens.provider === "sonda") return res.writeHead(403).end();
         const page = await pageFor({ user: session.user, plane_connected: session.planeIdentity === true,
           views: config.views, search: config.buscador,
           capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } });
