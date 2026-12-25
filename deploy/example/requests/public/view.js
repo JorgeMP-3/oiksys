@@ -21,10 +21,10 @@ export const validity = (answer) => html`<span class="rq-holds" data-holds=${Str
 // ── The lists ──
 const rowHref = (row) => hrefOf({ view: state.place.view, open: row.id });
 const openRow = (row) => () => (state.place.open === row.id ? close() : go({ view: state.place.view, open: row.id }));
-function row(one, does = nothing, context = rowWords(one, state.board, state.mine)) {
-  const { board, place: { open } } = state, today_ = one.due && one.due <= today();
-  return detailRow({ key: one.id, sign: SIGNS[one.kind], title: one.subject, href: rowHref(one), open: open === one.id, toggle: openRow(one),
-    context: [context, board.clients.length > 1 ? clientName(board, one.client_id) : null].filter(Boolean).join(" · "), when: one.due && one.state !== "closed" ? T.row.due(shortDay(one.due), one.due < today()) : shortMoment(one.updated_at ?? one.created_at), does, late: Boolean(today_ && one.next_action) });
+function row(one, does = nothing, context = rowWords(one, state.board, state.mine), title = one.subject) {
+  const { board, place: { open } } = state;
+  return detailRow({ key: one.id, sign: SIGNS[one.kind], title, href: rowHref(one), open: open === one.id, toggle: openRow(one),
+    context: [context, board.clients.length > 1 ? clientName(board, one.client_id) : null].filter(Boolean).join(" · "), when: one.due && one.state !== "closed" ? T.row.due(shortDay(one.due), one.due < today()) : shortMoment(one.updated_at ?? one.created_at), does, late: Boolean(one.due && one.due < today() && one.next_action) });
 }
 const go_ = { answer: T.row.answer, approve: T.row.approve, close: T.row.close };
 const does = (one, name) => (state.place.open ? nothing : button({ label: name, about: one.subject, click: openRow(one) }));
@@ -32,7 +32,7 @@ function openList() {
   const shown = groups(state.board).filter(({ rows }) => rows.length);
   if (!shown.length) return empty(T.empty.open, noneMore());
   return shown.map(({ id, rows }) => html`<section aria-label=${T.groups[id]}><h2 class="ok-group">${T.groups[id]} <span>${rows.length}</span></h2>
-    <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => row(one, id === "mine" ? does(one, go_[one.next_action]) : id === "changed" ? does(one, T.row.open) : nothing, id === "changed" ? T.row.changed(first(one.answer.author.name)) : undefined))}</ul></section>`);
+    <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => row(one, id === "mine" ? does(one, go_[one.next_action]) : id === "changed" ? does(one, T.row.open) : nothing, ...(id === "changed" ? [T.row.changed(first(one.answer.author.name)), one.replaces?.subject] : [])))}</ul></section>`);
 }
 const noneMore = () => (state.board.grants.ask.length ? html`<div class="ok-none-do">${button({ label: T.new, click: () => go({ view: "open", form: "1" }) })}</div>` : nothing);
 function savedList() {

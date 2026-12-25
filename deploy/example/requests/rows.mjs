@@ -14,8 +14,9 @@ export function homeRows({ actor, clients, areas, items, changes }) {
     context: [row.next_action === "close" ? area(row.to)?.name : t.of(row.requester.name, area(row.requester.area)?.name), place(row)].filter(Boolean).join(" · "),
     text: row.next_action === "close" ? row.answer.text : row.text }));
   const busy = new Set(mine.map(row => row.id));
+  // The title is the one of the answer they had: whoever asked again may have called it something else.
   // Whoever asked and has just been answered has the row of the answer: the same thread is not also a notice.
-  const notices = changes.filter(row => !busy.has(row.id)).map(row => ({ ...about(row), kind: "notice", at: row.answer.created_at, title: t.changed(row.subject),
+  const notices = changes.filter(row => !busy.has(row.id)).map(row => ({ ...about(row), kind: "notice", at: row.answer.created_at, title: t.changed(row.replaces?.subject ?? row.subject),
     context: place(row), text: row.replaces ? t.wasNow(row.replaces.answer.text, row.answer.text) : row.answer.text,
     revision: row.answer.revision, completion: { label: T.changed.seen, past: T.changed.past } }));
   const waiting = items.filter(row => !row.next_action && row.requester.person_id === actor.person_id && ["open", "waiting"].includes(row.state))
