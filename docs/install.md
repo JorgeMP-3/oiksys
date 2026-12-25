@@ -24,8 +24,10 @@ Replace the invented names, addresses and logo path below. The company name take
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   "Blue Workshop" owner@workshop.example /root/logo.svg \
   --smtp-host smtp.workshop.example --smtp-user invitations@workshop.example \
-  --sender invitations@workshop.example
+  --sender invitations@workshop.example --time-zone Atlantic/Canary
 ```
+
+`--time-zone` is where the company's day begins and ends: at that midnight, what somebody put off comes back. Use the [name of the zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/Mexico_City`. Without it, the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `oiksys stop` and `oiksys start`. With a name that does not exist the portal does not start, and `docker logs oiksys-portal-1` says which one it is.
 
 Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
 

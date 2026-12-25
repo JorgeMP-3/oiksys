@@ -1,13 +1,13 @@
 // The portal owns the personal marks. Only installations without Plane own the underlying to-dos.
 import { createHash, randomUUID } from "node:crypto";
 import { allowedClients, CLIENT_ID } from "./clientes.mjs";
-import { SERVICES, SITE } from "./installation.mjs";
+import { SERVICES, TIME_ZONE } from "./installation.mjs";
 import { byClientName, LOCAL_CLIENT_READS } from "./my-clients.mjs";
 import { REGISTRY } from "./permisos.mjs";
 import { UUID } from "./roles.mjs";
 
 const day = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: SITE.installation.timeZone ?? "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit",
+  timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
 });
 export const workDay = now => day.format(now);
 const validDay = date => typeof date === "string" && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date)
