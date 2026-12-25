@@ -2,6 +2,7 @@
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
 // and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
+import { atWork, workday } from "./calendar.mjs";
 import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
@@ -20,7 +21,7 @@ const video = {
   note: "El cliente ha escrito después de recibir esta versión. Pide una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
 };
 
-// Count deadlines in days and past events in hours from the start of this example.
+// Count deadlines in days and past events in hours from the start of this example, on days and at hours of work (calendar.mjs).
 const START = {
   agency: (client) => ({
     tasks: [
@@ -92,7 +93,8 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   const start = now().getTime(), firstDay = madrid.format(start);
   const today = () => madrid.format(now());
   const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
-  const ago = (hours) => new Date(start - hours * 3600_000).toISOString();
+  const due = (value) => (typeof value === "number" ? workday(firstDay, value, { saturdays: fixtures?.saturdays }) : value ?? null);
+  const ago = (hours) => new Date(atWork(start - hours * 3600_000)).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
@@ -123,12 +125,12 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     // Whoever wrote it, has it or gave it last may correct it; and anybody who sees it, while it is nobody's.
     const manages = one => !one.who || [one.who, one.creator, one.changedBy].includes(me);
-    const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: client(one.client),
+    const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
       assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit", "delete"] : [])] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
     const current = (one, value) => Object.entries(approval(one)).every(([key, expected]) => value?.[key] === expected);
-    const path = url.pathname, query = url.searchParams, at = { client, clients: clients.map(c => directory.has(c.id) ? c.id : null), day, ago, link, person, projectOf, approval, id: name => ids[name] ?? name };
+    const path = url.pathname, query = url.searchParams, at = { client, clients: clients.map(c => directory.has(c.id) ? c.id : null), day, due, ago, link, person, projectOf, approval, id: name => ids[name] ?? name };
     if (path.startsWith("/pieces/")) {
       const match = rows("pieces").find(one => one.preview?.src === path && (may("pieces") || (may("signals") && one.state === "approved")));
       return match && method === "GET" ? [200, match.preview] : missing();
@@ -173,7 +175,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       }
       if (route === "tasks") return [200, { schema_version: "nexo-plan.v1", timezone: ZONE, day: today(), state: "available", more: false,
         sources: { hoy: { state: "available" } }, items: rows("tasks").filter(one => !one.done).map(one => ({
-          id: one.id, revision: one.revision, can: ["done", "assign"], title: one.title, reason: one.text, date: day(one.due),
+          id: one.id, revision: one.revision, can: ["done", "assign"], title: one.title, reason: one.text, date: due(one.due),
           client: client(one.client), assignees: [person(one.who)], href: link("browse", one.id), urgent: false, scope: "own", source: { section: "hoy" },
         })) }];
       if (route === "pieces") {
@@ -216,7 +218,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       const owner = one.who ?? one.author;
       const by = one.changedBy ?? (context.conflict ? other : null);
       return [409, { error: { code: "changed", by: people.get(by) },
-        item: { title: one.title ?? one.name ?? one.piece, due: day(one.due), revision: one.revision,
+        item: { title: one.title ?? one.name ?? one.piece, due: due(one.due), revision: one.revision,
           people: owner ? [{ id: owner, name: people.get(owner) }] : [] } }];
     }
     if (path === "/api/sections/studio/format-approvals") {
@@ -287,7 +289,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         if (action === "edit") {
           if (!manages(one)) return forbidden();
           // What is not sent stays as it was.
-          next = { title: one.title, due: day(one.due), client_id: one.client, assignee_id: one.who ?? null, ...body };
+          next = { title: one.title, due: due(one.due), client_id: one.client, assignee_id: one.who ?? null, ...body };
           if (typeof next.title !== "string" || !next.title.trim() || next.title.length > 200 || (next.due !== null && !validDay(next.due))
             || (next.assignee_id !== null && !people.has(next.assignee_id))) return invalid();
           if (next.client_id !== null && !directory.has(next.client_id)) return missing();
@@ -298,7 +300,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
         if (context.conflict) {
           // A competing edit changes the date. The requested action is never applied.
-          one.due = day(1, day(one.due));
+          one.due = day(1, due(one.due));
           one.revision++;
           one.changedBy = other;
           return conflict(one);

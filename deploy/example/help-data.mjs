@@ -2,8 +2,11 @@
 // (/api/issues/*), which is not in this repository, with the answers it gives; in the workshop, what OikSys would do by
 // itself. Three things do not exist today in the module and are only here, and the page says so (es-help.js → needs):
 // that a person reads what they told, the reply, and closing a problem from OikSys. Kept in memory until it stops.
+import { atWork } from "../calendar.mjs";
+
 const AGENCY = { portal: "empresa-ejemplo/portal", plane: "empresa-ejemplo/plane" }, WORKSHOP = "taller-ejemplo/portal";
-const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+// What is told now has its own time; what was told before, one of work.
+const ago = (hours) => new Date(hours ? atWork(Date.now() - hours * 3_600_000) : Date.now()).toISOString();
 const foot = (name, id) => `\n\n---\nCreada desde OikSys por ${name} · ${id}.`;
 
 /**

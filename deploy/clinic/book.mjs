@@ -1,4 +1,5 @@
-// Day offsets keep the same story when the demo is reopened on another date.
+// Day offsets keep the same story when the demo is reopened on another date, on days the clinic is open (../calendar.mjs).
+import { workday } from "../calendar.mjs";
 import { patients, staff } from "./day.mjs";
 
 const slots = [
@@ -34,7 +35,7 @@ export function book(clients, visible, notes, now = new Date()) {
   for (const [index, offset, time, reason, vet, preparation = "", note] of slots) {
     const client = visible.find(item => clients[index].id === item.id);
     if (!client) continue;
-    const date = addDays(today, offset), patient = patients[index];
+    const date = workday(today, offset, { saturdays: true, time }), patient = patients[index];
     items.push({ id: `${date}-${time.replace(":", "")}`, date, time, reason, vet: staff[vet].name, preparation,
       client: { id: client.id, name: client.name }, name: client.name.split(" · ")[0], species: patient.species, age: patient.age,
       ...(note && notes.has(client.id) ? { note } : {}) });

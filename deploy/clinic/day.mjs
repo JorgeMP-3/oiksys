@@ -18,6 +18,7 @@ export const patients = [
 ].map(([name, family, species, age]) => ({ name, family, species, age }));
 
 export const fixtures = {
+  saturdays: true,
   people: Object.entries(staff).map(([key, person]) => [key, person.name]),
   sources: ["todos", "reception"],
   start: client => ({

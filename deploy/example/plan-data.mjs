@@ -3,6 +3,7 @@
 // client without a cycle has none this month on purpose. `due_date` and `assignees` are not in today's read of Plane:
 // the page says so where it shows them (docs/contracts/oiksys-frame-v1.md, «Plan»).
 import { shiftMonth as shift } from "../../public/planner-model.js";
+import { workday } from "../calendar.mjs";
 
 const DAY_MS = 86400_000, DEFINITION = "00000000-0000-4000-8000-0000000000d1";
 export const dayOf = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(date);
@@ -86,7 +87,7 @@ export function planAnswer({ query, mode, projects, visible, names = {}, ids = {
       origin: reference(CAMPAIGNS.find((other) => other.n === one.from)) ?? null, continued: reference(CAMPAIGNS.find((other) => other.from === one.n)) ?? null,
       ads: { linked: one.ads[0], active: one.ads[1] },
       results: result ? [{ currency: "EUR", definition_id: DEFINITION, data_origin: "synthetic", spend: result[0].toFixed(2), leads: result[1], cpl: result[1] ? (result[0] / result[1]).toFixed(2) : null }] : [],
-      ...("due" in one && { due_date: one.due == null ? null : plus(today, one.due) }),
+      ...("due" in one && { due_date: one.due == null ? null : workday(today, one.due) }),
       ...(one.who && { assignees: one.who.map((key) => ({ id: ids[key] ?? key, display_name: names[ids[key]] ?? key })) }) };
   };
   const rows = (which) => (mode === "vacio" ? [] : CAMPAIGNS.filter((one) => shift(present, one.at) === which && of(one)).map(row));

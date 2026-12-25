@@ -46,7 +46,7 @@ function chosen({ rows, query, me, at }) {
 // Reviews and approvals follow the dates of the read, or the last thirty days without them; what is open does not.
 const inside = (query, instant) => { const day = instant.slice(0, 10), from = query.get("from"), to = query.get("to"); return from && to ? day >= from && day <= to : Date.now() - Date.parse(instant) < 30 * 86400_000; };
 const pieceOf = (one, at) => ({ work_item: { id: `p${one.n}`, name: one.name, href: at.link("browse", `p${one.n}`) }, project: { id: at.projectOf(one.client), name: at.client(one.client)?.name }, client: at.client(one.client),
-  format: one.format, due_date: at.day(one.due), kind: kindOf(one), assignees: one.author ? [at.person(one.author)] : [], preview: one.preview ?? null });
+  format: one.format, due_date: at.due(one.due), kind: kindOf(one), assignees: one.author ? [at.person(one.author)] : [], preview: one.preview ?? null });
 
 export function studioAnswer({ rows, query, me, approve, at }) {
   // Olga reviews what the others make, and Luis what Olga makes.
