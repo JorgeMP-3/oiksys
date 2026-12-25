@@ -92,7 +92,8 @@ def setup(args):
     if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
         sys.exit("Invalid first administrator address.")
     if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
-        sys.exit("Use a plain company name of up to 60 characters.")
+        sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
+                 "spaces, dots, middle dots or hyphens.")
     try:
         logo = args.logo.read_text().strip()
     except (OSError, UnicodeError):

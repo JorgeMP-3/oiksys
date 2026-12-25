@@ -28,6 +28,12 @@ An independent client on the other side of the Linux container's network interfa
 
 The portal exchanges codes and reads signing keys on a private network. The browser only needs the public authorization route and the configured flows.
 
+## Mail and certificate failures
+
+We also exercised the regular installer on a separate disposable fixture. Mailpit required STARTTLS and accepted a generated SMTP credential on a network with no external route. We trusted the test certificate only in the delivery service. Using the wrong relay hostname produced `iam_unavailable` and `SSLCertVerificationError` in the named service log. The documented `smtp` command corrected the hostname and resumed the first installation. Exactly one invitation reached the private inbox.
+
+The regular installer's HTTPS check refused Caddy's untrusted local certificate. After trusting the lab CA for the operator command, `start` succeeded. We then removed the test certificates and pointed Caddy at an unreachable local ACME endpoint. The container health check passed, but the installer returned an error with the failing host and the proxy log to inspect. No public certificate authority or external recipient was involved.
+
 ## Three browser sessions
 
 The [Chromium test](../deploy/server/test/accounts.mjs) used three separate browser contexts. Each person received a unique invitation, chose a randomly generated password, enrolled a time-based one-time password (TOTP) and used a fresh code to sign in. Screenshots exclude mail, passwords and enrolment. The test checked the matching text and HTML links in Mailpit, the absence of remote media in mail and the saved invitation role and expiry before activation.
@@ -54,6 +60,8 @@ An earlier transfer in the opposite direction restored a 32,871,977-byte archive
 The main pictures show the standalone portal after the directory and module catalogue were integrated. We installed `7ad0b7c` from empty state, upgraded to `d652728` for clearer sign-in text, resent the first invitation, enrolled all three people and removed Sol. The [administration panel after restart](images/install/restarted.png) distinguishes a completed invitation from current access. Sol remains disabled. The screenshot after restoring into an empty directory on the same host matched that panel byte for byte.
 
 ## Release changes
+
+Before the corrections, sending SIGHUP to the terminal group during a backup left all services down. During an update it stranded the release switch. We exercised the new `start` on that interrupted installation and verified all 25 public checks against the previous release. With the new commands the same signal during each outage allowed both operations to finish without operator intervention.
 
 The test installed a second local commit. The guest's source link changed from [the initial build](images/install/guest.png) to [the updated build](images/install/updated.png). After [manual rollback](images/install/rolled-back.png) the screenshot matched the initial one byte for byte. At each step the test downloaded and checked the corresponding source archive and verified the owner, guest and disabled user again.
 

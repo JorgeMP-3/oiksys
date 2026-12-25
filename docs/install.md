@@ -18,7 +18,7 @@ read -r revision
 git switch --detach "$revision"
 ```
 
-Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Accents, spaces, dots, middle dots and hyphens are allowed. Use **Muebles Ñandú y Faro** for a name containing an ampersand. The installer asks for the SMTP password without echo. It generates every other service credential locally.
+Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, middle dots and hyphens are allowed. Spell out other punctuation such as `&`, as in **Muebles Ñandú y Faro**. The installer asks for the SMTP password without echo. It generates every other service credential locally.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \

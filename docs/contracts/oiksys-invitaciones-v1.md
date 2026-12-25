@@ -4,6 +4,8 @@ The BFF keeps the request, the person and the role; the door of IAM creates the 
 need a session of administration; the writes need Origin and CSRF, and check the session and the role again inside the
 transaction. The address of the invitation is not added to the directory of verified mail.
 
+## Standalone server
+
 The [standalone server](../install.md) enforces an additional site-wide TOTP minimum. The role and person
 settings cannot waive it. Its private adapter accepts `invitar`, `anular`, `reenviar` and `grupo-mfa` with the
 existing BFF request shapes. It creates a native Authentik user with a stable UUID, issues one-use 24-hour
@@ -24,6 +26,8 @@ The standalone adapter also accepts two private, authenticated operations. Neith
   Delivery failure rolls back the IAM transaction. The portal removes the person's existing sessions.
   The identity audit records `recovery_requested` and, on completion, `recovery_sent` with actor `host`
   and the identity reference. It contains neither the recovery link nor the address.
+
+## Administration API
 
 - `GET /api/admin/invitations`: `{schema_version: "oiksys.invitaciones.v1", invitations: [...]}` with `id`, `user_id`,
   `name`, `email`, `role`, `state`, `retryable`, `created` and `updated`. States: `pending`, `sent`, `completed`,
