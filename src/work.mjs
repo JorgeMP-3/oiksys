@@ -72,7 +72,7 @@ export async function dispatchWork(context, method, url, readBody) {
 // The three local grants are those of my-clients. Batch the directory so listing the
 // team (or finding a replacement for somebody who left) takes a fixed number of queries.
 // `left` has the deactivated accounts. Whoever is neither there nor in the map is only away.
-async function directory(tx, { permisos, roles, issuer }, levels) {
+async function directory(tx, { permissions, roles, issuer }, levels) {
   const members = await tx.query(`SELECT u.id, i.name, a.role FROM oiksys_users u
     JOIN local_membership m ON m.user_id=u.id AND m.member_type='team'
     JOIN oiksys_identities login ON login.user_id=u.id AND login.issuer=$1
@@ -82,8 +82,8 @@ async function directory(tx, { permisos, roles, issuer }, levels) {
     AND NOT EXISTS (SELECT 1 FROM oiksys_users d WHERE d.plane_user_id=u.id AND d.status='disabled')
     ORDER BY i.name, u.id`, [issuer]);
   const registry = await tx.query(REGISTRY);
-  const { tree: templates, invalidRoles } = await permisos.templateRows(tx);
-  const { tree, invalid } = await permisos.exceptionRows(tx);
+  const { tree: templates, invalidRoles } = await permissions.templateRows(tx);
+  const { tree, invalid } = await permissions.exceptionRows(tx);
   const unreadable = new Set(invalid.map(row => row.user_id));
   const team = new Map();
   team.left = new Set((await tx.query(`SELECT id FROM oiksys_users WHERE status='disabled'
@@ -92,7 +92,7 @@ async function directory(tx, { permisos, roles, issuer }, levels) {
     const { role, is_owner } = roles.effectiveRole({ id }, assigned);
     if (!validId(id) || unreadable.has(id) || invalidRoles.has(role)
       || !roles.canSee({ role, is_guest: false }, "home", levels[role])) continue;
-    const grants = permisos.teamPermissions(role, templates[role], tree[id]).permisos;
+    const grants = permissions.teamPermissions(role, templates[role], tree[id]).permisos;
     const clients = new Set(LOCAL_CLIENT_READS.flatMap(app =>
       allowedClients(grants[app]?.leer, registry).clientes));
     // An address used as a name does not come out, here as in the rest of the portal.
@@ -198,11 +198,11 @@ async function seen(tx, team, me, id, body) {
   return result({ id, revision: null });
 }
 
-async function notify(tx, now, actor, todo, kind, ...recipients) {
-  await tx.run("DELETE FROM work_todo_notices WHERE todo_id=$1", [todo]);
+async function notify(tx, now, actor, itemId, kind, ...recipients) {
+  await tx.run("DELETE FROM work_todo_notices WHERE todo_id=$1", [itemId]);
   for (const recipient of new Set(recipients)) if (recipient && recipient !== actor) {
     await tx.run(`INSERT INTO work_todo_notices (id,todo_id,user_id,actor_id,kind,created_at) VALUES ($1,$2,$3,$4,$5,$6)`,
-      [randomUUID(), todo, recipient, actor, kind, now]);
+      [randomUUID(), itemId, recipient, actor, kind, now]);
   }
 }
 
@@ -313,9 +313,9 @@ async function marks(tx, userId, today, team) {
   if (!rows.some(row => row.source === "todos")) return result({ items: rows });
   const mine = new Set();
   if (team) {
-    const todos = await tx.query(SELECT + ` AND NOT t.done AND t.id IN
+    const open = await tx.query(SELECT + ` AND NOT t.done AND t.id IN
       (SELECT item_id FROM work_later WHERE user_id=$1 AND source='todos' AND until_day>$2)`, [userId, today]);
-    for (const row of todos) if (accessTo(team, team.get(userId), row)?.mine) mine.add(row.id);
+    for (const row of open) if (accessTo(team, team.get(userId), row)?.mine) mine.add(row.id);
   }
   return result({ items: rows.filter(row => row.source !== "todos" || mine.has(row.id)) });
 }
@@ -336,7 +336,7 @@ async function defer(tx, userId, today, team, { source, id }, { until }) {
 }
 
 async function workRequest(context, route, body) {
-  const { db, now, identity, roles, sectionAccess, permisos, authorized } = context;
+  const { db, now, identity, roles, sectionAccess, permissions, authorized } = context;
   const { action, source, write, client } = route;
   if (identity.is_guest !== false) return forbidden();
   if (SERVICES.plane && (source === "todos" || !["later", "defer"].includes(action))) return missing();
@@ -354,12 +354,12 @@ async function workRequest(context, route, body) {
         if (!await authorized(tx)) return forbidden();
       } else await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const levels = await sectionAccess.matrix(tx);
-      const actor = await permisos.person(identity.id, tx);
+      const actor = await permissions.person(identity.id, tx);
       if (actor?.member_type !== "team" || !roles.canSee({ role: actor.role, is_guest: false }, "home", levels[actor.role])) return forbidden();
       const today = workDay(now());
       let team, me;
       if (!SERVICES.plane && (action !== "defer" || source === "todos")) {
-        await permisos.comprobarCatalogo(identity.id, tx);
+        await permissions.comprobarCatalogo(identity.id, tx);
         team = await directory(tx, context, levels);
         me = team.get(identity.id);
         if (!me) return forbidden();

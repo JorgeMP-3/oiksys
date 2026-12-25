@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { peticion } from '../public/herramientas/rele.js';
-import { puedeUsar } from './herramientas.mjs';
+import { readRequest } from '../public/herramientas/rele.js';
+import { mayUse } from './tools.mjs';
 
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -30,9 +30,9 @@ export class TeamActions {
   }
 
   async context(person, name, toolId, version, capability, capVersion) {
-    const active = await this.registry.activa(name), tool = active?.manifiesto;
+    const active = await this.registry.active(name), tool = active?.manifest;
     if (!tool || tool.id !== toolId || tool.version !== version) fail(409, 'caja_desactualizada');
-    if (!await puedeUsar(person, tool, this.granted)) fail(403, 'caja_revocada');
+    if (!await mayUse(person, tool, this.granted)) fail(403, 'caja_revocada');
     const declaration = tool.capacidades.find(c => c.id === capability && (!capVersion || c.version === capVersion));
     const cap = declaration && (await this.catalog()).get(`${declaration.id}@${declaration.version}`);
     if (!cap || cap.tipo !== 'accion') fail(409, 'caja_desactualizada');
@@ -75,8 +75,8 @@ export class TeamActions {
       || !UUID.test(input.herramienta ?? '') || typeof input.version !== 'string' || typeof input.capacidad !== 'string') fail(400, 'invalid_request');
     const { tool, cap, capVersion } = await this.context(person, name, input.herramienta, input.version, input.capacidad);
     const config = { capacidades: { [input.capacidad]: cap } };
-    const parsed = peticion(config, { v: 1, id: 'preview', capacidad: input.capacidad, params: input.params }, this.proxyOrigin);
-    if (parsed.respuesta) fail(parsed.respuesta.status, parsed.respuesta.code);
+    const parsed = readRequest(config, { v: 1, id: 'preview', capacidad: input.capacidad, params: input.params }, this.proxyOrigin);
+    if (parsed.answer) fail(parsed.answer.status, parsed.answer.code);
     let body; try { body = JSON.stringify({ modo: 'vista_previa', cuerpo: input.cuerpo }); } catch { fail(400, 'invalid_request'); }
     if (!body || Buffer.byteLength(body) > 65536) fail(400, 'invalid_request');
     await this.rate(person.id, tool.id);
@@ -88,14 +88,14 @@ export class TeamActions {
     if (result.invalid || result.status !== 200 || !validPreview(result.data, this.now())) fail(502, 'respuesta_invalida');
     if (Buffer.byteLength(JSON.stringify({ modo: 'aplicar', confirm_token: result.data.confirm_token, cuerpo: input.cuerpo })) > 65536)
       fail(400, 'invalid_request');
-    const confirmation = randomUUID(), { confirm_token: token, resumen, detalles, expira } = result.data;
+    const confirmation = randomUUID(), { confirm_token: token, resumen, detalles: details, expira: expiresAt } = result.data;
     const target = new URL(parsed.url).pathname + new URL(parsed.url).search;
     const payload = this.secretStore.encrypt({ token, cuerpo: input.cuerpo, catalogEntry: cap }, confirmation);
     await this.db.run(`INSERT INTO team_action_confirmations
       (id,person_id,session_id,tool_id,tool_name,tool_version,capability,capability_version,owner,target,payload,expires,created_at)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-    [confirmation, person.id, session.id, tool.id, name, tool.version, input.capacidad, capVersion, cap.dueno, target, payload, Date.parse(expira), this.now()]);
-    return { confirmacion: confirmation, resumen, detalles: detalles.map(({ etiqueta, valor }) => ({ etiqueta, valor })) };
+    [confirmation, person.id, session.id, tool.id, name, tool.version, input.capacidad, capVersion, cap.dueno, target, payload, Date.parse(expiresAt), this.now()]);
+    return { confirmacion: confirmation, resumen, detalles: details.map(({ etiqueta: tag, valor: value }) => ({ etiqueta: tag, valor: value })) };
   }
 
   async confirm({ person, session, name, input }) {

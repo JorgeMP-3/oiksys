@@ -6,7 +6,7 @@ import { IncomingMessage, request as httpRequest } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createBffServer } from '../src/server.mjs';
 import { ViewsStore, forgetPerson } from '../src/views.mjs';
-import { AccessStore } from '../src/acceso.mjs';
+import { AccessStore } from '../src/access.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 
@@ -51,6 +51,15 @@ test('shared views filter every answer, preserve more, and fall back when privat
   assert.equal((await store.list(a,[])).body.own[0].author,null);
   await db.tx(tx=>forgetPerson(tx,[A]));
   assert.equal((await store.list(a,[])).body.own.length,0);
+});
+
+test('the author whose name is an address comes out without a name', async t => {
+  const {db,store} = await setup(t);
+  await store.create(a,payload,auth(a),[]);
+  const author = async () => (await store.list(b,[])).body.shared[0].author;
+  assert.deepEqual(await author(),{id:A,name:'Ana'});
+  await db.run("UPDATE identities SET name='ana@example.test' WHERE user_id=$1",[A]);
+  assert.deepEqual(await author(),{id:A,name:''});
 });
 
 test('defaults must be shared and cannot be removed or made private', async t => {
@@ -131,7 +140,7 @@ async function teamServer(t, local = false) {
   const [{id:toolId}]=await db.query("SELECT id FROM tool_registry WHERE name='group-tool'");
   const members=new Map([[A,15],[B,15]]), tokens=new Map(), now=Date.now();
   const instance=createBffServer({key:randomBytes(32),secret:'s'.repeat(40),ownerIds:[A],matrix,workspace:'demo',dist:root,views:true,
-    herramientas:{dir:tools},membershipMode:local?'1':'0'}, {db,now:()=>now,fetchImpl:async(_url,options)=>{
+    tools: { dir: tools},membershipMode:local?'1':'0'}, {db,now:()=>now,fetchImpl:async(_url,options)=>{
       const id=tokens.get(options.headers.authorization.slice(7));
       return Response.json({schema_version:'nexo-me.v1',user:{id,display_name:'Person'},workspace:{slug:'demo',role:members.get(id)??15},projects:[]});
     }});

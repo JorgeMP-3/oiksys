@@ -18,7 +18,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
+import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS, selectVolume } from "./directory.mjs";
@@ -396,10 +396,10 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   f = await bff(t, { construir: !dist, dist, buscador: true, views: () => viewsMode === "si",
     members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientesPanel: "1",
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
-      || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
+      || f.server.permisosStore.mayUseTool(person, id, tx)),
     projects: personProjects,
     renderFrame: companyFrame("agency", page => company.configure(page)), services: { ...adminServices, company: true },
-    catalogo: catalogoEmpaquetado });
+    catalogo: packagedCatalogue });
   Object.assign(options, { signIn, person });
   started = Date.now();
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];

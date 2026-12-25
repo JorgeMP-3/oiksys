@@ -5,7 +5,7 @@ import { chmod, lstat, mkdir, mkdtemp, open, readdir, readlink, rename, rm, writ
 import { extname, join } from "node:path";
 import { parse } from "parse5";
 import { checkBuild, checkManifest, checkSecrets } from "../../devkit/check/check.mjs";
-import { documentoAdmisible, NOMBRE, SEGMENTO, TIPOS, validarManifiesto } from "../../src/herramientas.mjs";
+import { admissibleDocument, TOOL_NAME, SEGMENT, MIME_TYPES, validateManifest } from "../../src/tools.mjs";
 import { bundleDigest } from "../../src/tool-registry.mjs";
 
 const FILE = "oiksys-modulo.json";
@@ -53,14 +53,14 @@ async function copyBuild(source, target, files, documents, prefix = "") {
   for (const entry of await readdir(source, { withFileTypes: true })) {
     const name = entry.name, from = join(source, name), to = join(target, name);
     if (name === ".vite" && entry.isDirectory()) continue; // Vite build metadata is never served.
-    check(SEGMENTO.test(name) && name !== FILE && name !== "node_modules", "invalid_bundle_name");
+    check(SEGMENT.test(name) && name !== FILE && name !== "node_modules", "invalid_bundle_name");
     const path = prefix + name;
     if (entry.isDirectory()) { await copyBuild(from, to, files, documents, path + "/"); continue; }
     const ext = extname(name).toLowerCase();
-    check(entry.isFile() && Object.hasOwn(TIPOS, ext), "invalid_bundle_entry");
+    check(entry.isFile() && Object.hasOwn(MIME_TYPES, ext), "invalid_bundle_entry");
     const bytes = await regularFile(from);
     if (ext === ".html") {
-      const html = documentoAdmisible(bytes);
+      const html = admissibleDocument(bytes);
       check(name.endsWith(".html") && html !== null, "invalid_html");
       documents.set(path, html);
     }
@@ -81,7 +81,7 @@ export async function withBundle(root, source, b2, use) {
     await writeFile(join(stage, FILE), raw);
     await chmod(join(stage, FILE), 0o644);
     const { errors, manifest: sourceManifest } = checkManifest(stage);
-    const manifest = validarManifiesto(sourceManifest, { b2 });
+    const manifest = validateManifest(sourceManifest, { b2 });
     check(!errors.length && manifest, "invalid_manifest");
     check(manifest.publicacion.nivel !== "personal", "personal_tool");
     const files = new Set(), documents = new Map();
@@ -105,7 +105,7 @@ export async function withBundle(root, source, b2, use) {
 export async function checkArea(root, name, area) {
   if (!area) return;
   for (const other of await readdir(root)) {
-    if (other === name || !NOMBRE.test(other)) continue;
+    if (other === name || !TOOL_NAME.test(other)) continue;
     const directory = join(root, other);
     check((await lstat(directory)).isDirectory(), "invalid_tool_directory");
     let version;

@@ -77,9 +77,9 @@ export async function startClinic({ port = 4395, host = "127.0.0.1" } = {}) {
   const menus = menuDesk(session => server.pageFor(session));
   const configure = page => menus.configure(clinicSources(page));
   const server = createBffServer({
-    key: randomBytes(32), dist, ownerIds: [owner], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
+    key: randomBytes(32), dist, ownerIds: [owner], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    buscador: true, company: true, oidc: { entrada: true, client: { issuer } },
+    search: true, company: true, oidc: { signIn: true, client: { issuer } },
   }, { db, renderFrame: companyFrame("clinic", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");

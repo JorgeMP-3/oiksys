@@ -51,14 +51,14 @@ test("concurrent first registrations for one name produce exactly one identity",
 });
 
 test("a reused name and version cannot keep an old browser relay authorized", async () => {
-  const { crearRele } = await import("../public/herramientas/rele.js");
+  const { createRelay } = await import("../public/herramientas/rele.js");
   const oldId = "11111111-1111-4111-8111-111111111111", newId = "22222222-2222-4222-8222-222222222222";
   const config = { id: oldId, nombre: "example-tool", version: "1.0.0", capacidades: { "example.read": { ruta: "/api/example/v1/items", query: [], patrones: {} } } };
   let calls = 0;
-  const relay = crearRele(config, { origen: "https://example.invalid", fetchImpl: async () => {
+  const relay = createRelay(config, { origin: "https://example.invalid", fetchImpl: async () => {
     calls++; return Response.json({ id: newId, nombre: config.nombre, version: config.version });
   } });
-  const result = await relay.atender({ v: 1, id: "request", capacidad: "example.read" });
+  const result = await relay.attend({ v: 1, id: "request", capacidad: "example.read" });
   assert.equal(result.code, "caja_desactualizada");
   assert.equal(calls, 1);
 });
@@ -75,7 +75,7 @@ test("schema 20 grants become visible orphans until a verified link moves them",
   }
   await db.run("INSERT INTO permisos_herramientas_rol VALUES ('paid',$1,true,'admin',0)", [bundle.name]);
   await db.run("INSERT INTO permisos_herramientas_persona VALUES ('person',$1,false,'admin',0)", [bundle.name]);
-  assert.deepEqual(await migrate(db), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]);
+  assert.deepEqual(await migrate(db), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_rol"))[0].n, 0);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM legacy_tool_role_grants"))[0].n, 1);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM legacy_tool_person_grants"))[0].n, 1);

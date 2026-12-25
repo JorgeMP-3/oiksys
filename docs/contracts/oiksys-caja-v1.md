@@ -26,7 +26,8 @@ the next request, without deploying anything. A version is published only if:
   other link anywhere.
 
 A tool whose level is `personal` is never served. An `.html` that is not clean UTF-8 or that says `shadowroot` in any
-form is 404, because the guard (below) does not see inside a declarative shadow root.
+form is 404, because the guard (below) does not see inside a declarative shadow root. So is one that says `dns-prefetch`
+or `preconnect`, which the browser follows before the guard runs.
 
 ## Routes
 
@@ -36,7 +37,7 @@ form is 404, because the guard (below) does not see inside a declarative shadow 
 | `GET /api/herramientas/v1/<nombre>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`; 404 if this person may not use it now. Not stored | Session |
 | `GET /m/<nombre>/` | The portal's page with the frame | Session and permission. Without a session, to the sign-in; otherwise 404 |
 | `GET /m/<nombre>/<…>.html` | The document of the tool, only to be loaded in that frame. Opened by itself, 404 | Session and permission; otherwise 404 |
-| `GET /m/<nombre>/<file>` | Code, styles and images | Public, like the portal's own code |
+| `GET /m/<nombre>/<file>` | Code, styles and images. As the destination of a frame, 404 | Public, like the portal's own code |
 
 Who may use a tool is in [Permission to use each tool](oiksys-permisos-herramientas-v1.md). If the permission cannot be
 read, 503.
@@ -57,6 +58,10 @@ read, 503.
   report-uri /api/bff/v1/csp-informes
   ```
 
+- That policy does not reach **name lookups**: a link with `dns-prefetch` or `preconnect` makes the browser ask for the
+  name of a server, and the name can carry data. For them the document also carries `Connection-Allowlist:
+  (response-origin)`, with which the browser refuses every connection and lookup that is not to the portal, and
+  `X-DNS-Prefetch-Control: off`. Chromium applies the first from version 152.
 - Every other file of the tool carries `default-src 'none'; sandbox`, so that opened by itself it does nothing, and all
   carry `X-Content-Type-Options: nosniff`. Files that are not documents carry `Access-Control-Allow-Origin: *`, because
   the frame has an opaque origin.
@@ -64,6 +69,9 @@ read, 503.
   it. The kit leaves it out of the build.
 - **The guard.** The portal puts `/herramientas/guarda.js` as the first script of the document. It removes WebRTC, which
   the policy of Chromium does not stop, any child frame, and the functions that would write a document without it seeing.
+  It never lets a link say `dns-prefetch` or `preconnect`: the attribute is not written, and in a text of HTML that says
+  either word the links come out as an element that means nothing. Everything else stays as the tool wrote it.
+  `XSLTProcessor` does not exist.
 
 ## The page
 
@@ -131,9 +139,15 @@ frame: `ok:frame=next;theme=<id>;mode=light|dark`, and nothing else: no person, 
 
 ## Known limit
 
-The box and the policy leave a tool without network, navigation, forms or windows. WebRTC is closed by the guard, which
-is code that runs in the same document as the tool: a defence, not a border of the browser. A way around it could take
-out what the tool reads. Only the review of the tool stops that (`devkit comprobar` and reading its code).
+The box and the policy leave a tool without network, navigation, forms or windows. Two ways out are not closed by them:
+
+- **WebRTC,** only by the guard.
+- **Name lookups,** by the browser where it applies `Connection-Allowlist`, and in the others (Chromium before 152, Firefox
+  and Safari) only by the guard.
+
+The guard is code that runs in the same document as the tool: a defence, not a border of the browser. A way around it, or
+a new way of asking for a name that a browser brings, could take out, a little at a time, what the tool reads. Only the
+review of the tool stops that: `devkit comprobar`, which looks for those links in its code, and reading it.
 
 ## Its own API: full modules
 
@@ -167,7 +181,9 @@ With its setting on, a tool may ask for an action that is in its manifest and in
 `{v: 1, id, ejecutar: {capacidad, params, cuerpo}}`. **Nothing is done until the person confirms it, outside the box.**
 
 1. The portal asks the owner for a preview and the page shows its text in a dialog, outside the frame, which stays
-   blocked. Only a real click on «Confirmar» goes on. «Cancelar», closing, or a change of session ends in
+   blocked. Only a real click on «Confirmar» goes on. It does nothing
+   during the first second, nor with a press that began in it: the tool chooses when the dialog opens, and could open it
+   under a click already on its way. «Cancelar», closing, or a change of session ends in
    `cancelada_por_persona`, `cancelada` or `caja_revocada`.
 2. The portal applies it and the tool receives `{resumen}` as `datos`. It never sees the owner's token or the identifier
    of the confirmation.

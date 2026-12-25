@@ -11,7 +11,7 @@ It covers this server only. A module checks again by itself, with the [permissio
 3. **The second factor.** With an OikSys sign-in, whoever administers and did not prove it gets 403 everywhere. A session that comes only from Plane, or from the emergency link, carries no proof, and is only refused where it says so below.
 4. **Writes** also need the portal's `Origin` and the token of that same session in `X-CSRF-Token` (403).
 5. **Guests** get 403 in all of `/api/` unless «Los clientes pueden entrar» is on.
-6. **The session of an automatic check** (`src/identity/sonda.mjs`) only reaches the addresses it was created for.
+6. **The session of an automatic check** (`src/identity/probe.mjs`) only reaches the addresses it was created for.
 
 Without a session there are only the sign-in, the reports of the content policy, the reads with a personal key, the upload to Webs with its own key, and the doors for other services. Each one is below.
 
@@ -20,11 +20,11 @@ Without a session there are only the sign-in, the reports of the content policy,
 | Check | What it asks | Where |
 |---|---|---|
 | **Administrator** | A role that administers, or being an owner. Never a guest | `can_manage_roles`, `src/roles.mjs` |
-| **Administrator, again** | The same inside the transaction that writes, with the session, the team and the sign-in as they are at that moment. Whoever loses any of them while the request is on its way writes nothing | `currentActor`, `src/acceso.mjs` |
+| **Administrator, again** | The same inside the transaction that writes, with the session, the team and the sign-in as they are at that moment. Whoever loses any of them while the request is on its way writes nothing | `currentActor`, `src/access.mjs` |
 | **Team** | A person of the team, not a guest | `is_guest === false` in the route |
 | **Own data** | Team, and the answer is made only from the person of the session. No parameter names another person | the route |
 | **Section** | The role sees that section of the menu, as set in Administración. If that cannot be read, as the installation says | `canSee`, `src/roles.mjs` |
-| **Tool** | The tool is published for that person, and Administración lets them use it. A guest, never | `puedeUsar`, `src/herramientas.mjs` |
+| **Tool** | The tool is published for that person, and Administración lets them use it. A guest, never | `mayUse`, `src/tools.mjs` |
 | **Service** | The connection comes from the internal proxy, with the key of a service that has the scope of that door. From anywhere else the door does not exist (404) | `authenticatedService`, `src/permisos.mjs` |
 
 If a permission on a client, an application or a tool cannot be read, the answer is 503, never a yes.
@@ -47,7 +47,7 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
-| `GET /api/admin/identities`, `POST /api/admin/identities` | | scope, `bff-oidc` |
+| `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
 | `GET /api/admin/invitations`, `POST /api/admin/invitations`, `POST /api/admin/invitations/{id}/resend`, `POST /api/admin/invitations/{id}/cancel`, `POST /api/admin/invitations/{id}/retry` | An OikSys sign-in that proved the second factor. A session that comes only from Plane is not enough | scope, `bff-oidc` |
 | `GET /api/admin/adopted-enrollments`, `POST /api/admin/adopted-enrollments/{id}/resend` | The same as the invitations | scope, `bff-oidc` |
@@ -68,8 +68,8 @@ All need **administrator**, and every write **administrator, again**.
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
-| `POST /api/bff/v1/personal-tokens` | **Own data**, having signed in again in the last 15 minutes | `personal-tokens`, `bff-oidc` |
-| `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person | `personal-tokens` |
+| `POST /api/bff/v1/personal-tokens` | **Own data**, having typed the password again in the last 15 minutes, as the account provider signs it | `personal-tokens`, `bff-oidc` |
+| `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person, and in an application of the installation, before asking it | `personal-tokens`, `personal-token-application` |
 | `POST /api/bff/v1/csp-informes` | No session: any browser can send one. Limited in size and number, and it keeps no address of a page with an identifier | `bff-oauth` |
 
 ### For other services
@@ -128,7 +128,7 @@ They serve the portal's own pages, so they are not offered to tools or agents.
 | `POST /api/sections/studio/format-approvals` | **Team**, the section Estudio, and a sign-in that included that permission in Plane | `bff-oauth` |
 | `GET /api/inicio/avisos` | **Team**, the section Inicio, and for each notice the permission on its client, read at that moment | `events-bff` |
 | `/api/webs/…` | **Section**, and the rules of [Webs](contracts/nexo-webs-v1.md): who reads, creates, publishes and decides. A web of a client is only seen by who is in its project in Plane, and by the owner | `webs`, `installation-roles` |
-| `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web | `webs` |
+| `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web, while whoever made it may publish. What depends on Plane is what it said on their last visit | `webs` |
 | `POST /api/herramientas/v1/{nombre}/acciones/…` | **Tool**, asked in the preview and again before applying it. Only the session that saw the preview can confirm it | `tools`, `team-actions` |
 | `GET /api/profile`, `PUT /api/profile`, `DELETE /api/profile` | The person of the session, guests included | `profile-http` |
 | `/m/{nombre}/` | **Tool** for its page and documents. Its styles and code are public, like those of the portal | `tools` |

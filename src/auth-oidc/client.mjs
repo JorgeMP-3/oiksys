@@ -1,4 +1,4 @@
-// Direct OIDC client of the BFF against the OikSys login (Authentik), #153. Code + PKCE S256 + Basic. Like
+// Direct OIDC client of the BFF against the OikSys login (Authentik). Code + PKCE S256 + Basic. Like
 // oauth-client.mjs: neither the browser nor a remote document decides any destination. There is no discovery: the
 // issuer and the paths come from configuration; the exchange and the keys go over the internal network.
 import { createHash, createPublicKey, verify } from "node:crypto";
@@ -11,7 +11,8 @@ export const INTERNAL_ORIGIN = INSTALLATION.login;
 export const CLIENT_ID = "oiksys-app";
 export const CALLBACK = INSTALLATION.oidcCallback;
 export const SCOPE = "openid email profile";
-const SKEW = 60, MAX_AGE = 600, JWKS_TTL = 3600_000, JWKS_MIN_REFRESH = 30_000;
+export const SKEW = 60;
+const MAX_AGE = 600, JWKS_TTL = 3600_000, JWKS_MIN_REFRESH = 30_000;
 
 export class OidcError extends Error {
   constructor(status, code = "upstream_unavailable") { super(code); this.status = status; this.code = code; }
@@ -30,14 +31,14 @@ export const challenge = verifier => createHash("sha256").update(verifier).diges
 export class OidcClient {
   constructor({ secret, issuer = ISSUER, internalOrigin = INTERNAL_ORIGIN, clientId = CLIENT_ID,
                 redirectUri = CALLBACK, fetchImpl = fetch, now = Date.now }) {
-    if (typeof secret !== "string" || secret.length < 32 || /[\r\n]/.test(secret)) throw new Error("Secreto OIDC inválido");
+    if (typeof secret !== "string" || secret.length < 32 || /[\r\n]/.test(secret)) throw new Error("Invalid OIDC secret");
     const iss = new URL(issuer), internal = new URL(internalOrigin), callback = new URL(redirectUri);
     const slug = iss.pathname.match(/^\/application\/o\/([a-z0-9-]+)\/$/)?.[1];
     if (iss.protocol !== "https:" || iss.href !== issuer || !slug || iss.search || iss.hash || iss.username)
-      throw new Error("Issuer OIDC inválido: https://<host>/application/o/<cliente>/");
-    if (internal.origin !== internalOrigin || !["http:", "https:"].includes(internal.protocol)) throw new Error("Origen interno inválido");
-    if (callback.protocol !== "https:" || callback.href !== redirectUri || callback.search || callback.hash) throw new Error("Callback OIDC inválido");
-    if (!/^[A-Za-z0-9._-]+$/.test(clientId)) throw new Error("client_id inválido");
+      throw new Error("Invalid OIDC issuer: https://<host>/application/o/<client>/");
+    if (internal.origin !== internalOrigin || !["http:", "https:"].includes(internal.protocol)) throw new Error("Invalid internal origin");
+    if (callback.protocol !== "https:" || callback.href !== redirectUri || callback.search || callback.hash) throw new Error("Invalid OIDC callback");
+    if (!/^[A-Za-z0-9._-]+$/.test(clientId)) throw new Error("Invalid client_id");
     Object.assign(this, { issuer, clientId, redirectUri, fetch: fetchImpl, now, internalOrigin });
     // Authentik: authorize and token are global; the keys, by provider.
     this.authorizeEndpoint = iss.origin + "/application/o/authorize/";
@@ -47,11 +48,14 @@ export class OidcClient {
   }
 
   authorizationUrl({ state, nonce, verifier, reauthenticate = false }) {
-    for (const value of [state, nonce, verifier]) if (typeof value !== "string" || !/^[\w-]{43,128}$/.test(value)) throw new Error("state/nonce/verifier inválidos");
+    for (const value of [state, nonce, verifier]) if (typeof value !== "string" || !/^[\w-]{43,128}$/.test(value)) throw new Error("Invalid state, nonce or verifier");
     const target = new URL(this.authorizeEndpoint);
     target.search = new URLSearchParams({ response_type: "code", client_id: this.clientId, redirect_uri: this.redirectUri,
       scope: SCOPE, state, nonce, code_challenge: challenge(verifier), code_challenge_method: "S256" });
-    if (reauthenticate === true) target.searchParams.set("prompt", "login");
+    // Authentik keeps the last sign-in it asked to repeat, and from the second time on `prompt` lets the person
+    // through without the password. `max_age`, in seconds, does not depend on that. It is less than SKEW, so whoever
+    // passes for having just signed in is accepted by finishLogin too.
+    if (reauthenticate === true) { target.searchParams.set("prompt", "login"); target.searchParams.set("max_age", "30"); }
     return target.href;
   }
 
@@ -131,6 +135,8 @@ export class OidcClient {
       // Verified only if the identity provider says so: neither the domain nor the account implies it.
       email_verified: claims.email_verified === true,
       mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
+      // When the person really signed in, in milliseconds. null: the identity provider does not say.
+      authenticated_at: Number.isSafeInteger(claims.auth_time) ? claims.auth_time * 1000 : null,
       name: typeof claims.name === "string" ? claims.name.slice(0, 200) : null };
   }
 }

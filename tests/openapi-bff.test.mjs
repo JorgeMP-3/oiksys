@@ -18,7 +18,7 @@ const ROUTER_LINES = {
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",
     'if (path === "/api/views/v1" || path.startsWith("/api/views/v1/")) {': "Views routes use team sessions and role gates; shell presentation, not a capability (docs/capability-authorization.md, «Views API»).",
     'const route = path.slice("/api/views/v1".length);': "Views route dispatch; shell presentation, not a capability.",
-    "if (path === \"/api/bff/v1/buscar\" && !config.buscador) return json(res, 404, { error: { code: \"not_found\" } });": "Draft search flag.",
+    "if (path === \"/api/bff/v1/buscar\" && !config.search) return json(res, 404, { error: { code: \"not_found\" } });": "Draft search flag.",
     "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Service register: extracted by bffRoutes.",
     "const ingest = path.match(/^\\/api\\/webs\\/([a-z0-9][a-z0-9-]{0,62})\\/ingest$/);": "Webs uses a session or its own credential; pending OpenAPI representation.",
     "if (path === \"/api/sections/studio/format-approvals\" && !config.formatApprovalsEnabled) return json(res, 404, { error: { code: \"not_found\" } });": "Shell with a session and access by role; pending OpenAPI representation.",
@@ -29,11 +29,11 @@ const ROUTER_LINES = {
     "if (path === \"/api/profile\") {": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (path === \"/api/inicio/avisos\") {": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (path === \"/api/herramientas/v1\") {": "Menu of the shell with a session and a permission per tool: extracted by bffRoutes.",
-    "const herramientaPedida = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guard of the relay by tool and session: extracted by bffRoutes.",
+    "const requestedTool = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guard of the relay by tool and session: extracted by bffRoutes.",
     "const section = path.match(/^\\/api\\/sections\\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Perimeter guard; it declares no capability.",
     "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs uses a session or its own credential; pending OpenAPI representation.",
-    "if (path === \"/api/capacidades/v1\" && !config.capacidades) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
+    "if (path === \"/api/capacidades/v1\" && !config.capabilities) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "if (path === \"/api/capacidades/v1\") {": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Discovery for a service: extracted by bffRoutes."
   },
@@ -41,13 +41,13 @@ const ROUTER_LINES = {
     "const PREFIX = \"/internal/permisos/v1/\", PERSON = /^\\/internal\\/permisos\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/;": "Service prefix: extracted by bffRoutes."
   },
   "directorio": {
-    "const PREFIX = \"/internal/directorio/v1/\", PATH = PREFIX + \"destinatarios\", NOMBRES = PREFIX + \"nombres\";": "Service prefix: extracted by bffRoutes."
+    "const PREFIX = \"/internal/directorio/v1/\", PATH = PREFIX + \"destinatarios\", NAMES_PATH = PREFIX + \"nombres\";": "Service prefix: extracted by bffRoutes."
   },
   "identity": {
     "const PREFIX = '/internal/identity/v1/plane/';": "Service prefix: extracted by bffRoutes."
   },
   "jev": {
-    "const PREFIX = \"/internal/jev/v1/\", AJUSTES = PREFIX + \"ajustes\", ESTADO = PREFIX + \"estado\";": "Service prefix: extracted by bffRoutes."
+    "const PREFIX = \"/internal/jev/v1/\", SETTINGS_PATH = PREFIX + \"ajustes\", STATE_PATH = PREFIX + \"estado\";": "Service prefix: extracted by bffRoutes."
   },
   "identityRoutes": {
     "|| (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
@@ -57,17 +57,17 @@ const ROUTER_LINES = {
     "if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);": "Selects a safe return path for a module page. The API prefix only excludes API requests from the redirect.",
     "&& !target.pathname.startsWith('/api/')": "Signed identity and navigation guard: pending OpenAPI representation."
   },
-  "eventosSalida": {
+  "eventsOutbox": {
     'if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;': "Internal outbox: extracted by bffRoutes."
   },
   "eventos": {
-    "export const RECIBIR = \"/internal/eventos/v1/recibir\";": "Signed webhook: pending OpenAPI representation."
+    "export const RECEIVE_PATH = \"/internal/eventos/v1/recibir\";": "Signed webhook: pending OpenAPI representation."
   }
 };
 
 // Extracts the operations from the routing of the BFF, including those with no capability.
 function bffRoutes(routers) {
-  const {server, permisos, directorio, identity, jev, eventosSalida} = routers;
+  const {server, permisos, directorio, identity, jev, eventsOutbox} = routers;
   const found = new Set(), add = (method, path) => found.add(`${method} ${path}`);
   function capture(source, regex, name) { const m = source.match(regex); assert.ok(m, name); return m[1]; }
   function literal(source, variable) {
@@ -103,7 +103,7 @@ function bffRoutes(routers) {
   ]) add(method, path);
   const capabilitiesService = literal(server, 'match');
   assert.ok(capabilitiesService.test('/internal/capacidades/v1/personas/00000000-0000-4000-8000-000000000001'));
-  const serviceStart = code.indexOf('async function capacidadesService('), serviceEnd = code.indexOf('\n  }', serviceStart);
+  const serviceStart = code.indexOf('async function capabilitiesService('), serviceEnd = code.indexOf('\n  }', serviceStart);
   add(capture(code.slice(serviceStart, serviceEnd), /req\.method !== "([A-Z]+)"/, 'method of the service capabilities'), '/internal/capacidades/v1/personas/{persona}');
   for (const match of code.matchAll(/\bpath\s*===\s*(["'])(\/api\/admin\/[^"']+)\1/g)) {
     const start = match.index, lineEnd = code.indexOf('\n', start);
@@ -151,9 +151,9 @@ function bffRoutes(routers) {
   const menuStart = server.indexOf(`if (path === "${toolsBase}") {`);
   const menuEnd = server.indexOf('\n        }', menuStart);
   add(capture(server.slice(menuStart, menuEnd), /req\.method !== "([A-Z]+)"/, 'method of the menu'), toolsBase);
-  const toolRegex = literal(server, 'herramientaPedida');
+  const toolRegex = literal(server, 'requestedTool');
   assert.ok(toolRegex.test(`${toolsBase}/ejemplo`));
-  const accessStart = server.indexOf('if (herramientaPedida !== undefined) {');
+  const accessStart = server.indexOf('if (requestedTool !== undefined) {');
   const accessEnd = server.indexOf('\n        }', accessStart);
   add(capture(server.slice(accessStart, accessEnd), /req\.method !== "([A-Z]+)"/, 'method of the tool'), `${toolsBase}/{nombre}`);
   const registry = literal(server, 'registryPath');
@@ -191,19 +191,19 @@ function bffRoutes(routers) {
   assert.match(permisos, /agentId && req.method === "PUT"/);
   add('GET', pp + 'agentes/{agent_id}'); add('PUT', pp + 'agentes/{agent_id}');
   for (const m of permisos.matchAll(/path\s*(?:===|!==)\s*PREFIX\s*\+\s*"([a-z-]+)"/g)) add(get(permisos), pp + m[1]);
-  for (const m of directorio.matchAll(/(?:PATH|NOMBRES) = PREFIX \+ "([a-z-]+)"/g)) add(get(directorio), prefix(directorio) + m[1]);
+  for (const m of directorio.matchAll(/(?:PATH|NAMES_PATH) = PREFIX \+ "([a-z-]+)"/g)) add(get(directorio), prefix(directorio) + m[1]);
   add(get(identity), `${prefix(identity)}{uuid}`);
-  const names = Object.fromEntries([...jev.matchAll(/(AJUSTES|ESTADO) = PREFIX \+ "([a-z-]+)"/g)].map(m => [m[1], m[2]]));
-  const methods = jev.match(/path === AJUSTES \? "([A-Z]+)" : path === ESTADO \? "([A-Z]+)"/); assert.ok(methods);
-  add(methods[1], prefix(jev) + names.AJUSTES); add(methods[2], prefix(jev) + names.ESTADO);
-  add(capture(eventosSalida, /req\.method !== "([A-Z]+)"/, 'outbox method'),
-      capture(eventosSalida, /url\.pathname !== "([^"]+)"/, 'outbox path'));
+  const names = Object.fromEntries([...jev.matchAll(/(SETTINGS_PATH|STATE_PATH) = PREFIX \+ "([a-z-]+)"/g)].map(m => [m[1], m[2]]));
+  const methods = jev.match(/path === SETTINGS_PATH \? "([A-Z]+)" : path === STATE_PATH \? "([A-Z]+)"/); assert.ok(methods);
+  add(methods[1], prefix(jev) + names.SETTINGS_PATH); add(methods[2], prefix(jev) + names.STATE_PATH);
+  add(capture(eventsOutbox, /req\.method !== "([A-Z]+)"/, 'outbox method'),
+      capture(eventsOutbox, /url\.pathname !== "([^"]+)"/, 'outbox path'));
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permisos.mjs'], ['directorio', 'src/directorio.mjs'],
+  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permisos.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
-  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/eventos.mjs'], ['eventosSalida', 'src/eventos-salida.mjs'], ['webs', 'src/webs.mjs'],
+  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/eventos-salida.mjs'], ['webs', 'src/webs.mjs'],
   ['work', 'src/work.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
@@ -428,7 +428,7 @@ test('the new responses identify their schema and the pending routes explain the
   for (const op of withoutCapability.filter(op => /^(identidades\.administrar|mfa\.persona_editar|roles\.persona_editar|invitaciones\.(crear|resend|cancel|retry))$/.test(op.operationId)))
     assert.match(op['x-oiksys-sin-capacidad'], /IAM/);
   assert.equal(spec.paths['/internal/jev/v1/estado'].put['x-oiksys-capacidad'].alcance_servicio, 'jev:productor');
-  assert.match(spec.paths['/api/capacidades/v1'].get['x-oiksys-sin-capacidad'], /decisión de producto/);
-  assert.match(spec.paths['/api/herramientas/v1'].get['x-oiksys-sin-capacidad'], /#749/);
-  assert.match(spec.paths['/api/herramientas/v1/{nombre}'].get['x-oiksys-sin-capacidad'], /control de acceso/);
+  assert.match(spec.paths['/api/capacidades/v1'].get['x-oiksys-sin-capacidad'], /product decision/);
+  assert.match(spec.paths['/api/herramientas/v1'].get['x-oiksys-sin-capacidad'], /bff\.my-tools/);
+  assert.match(spec.paths['/api/herramientas/v1/{nombre}'].get['x-oiksys-sin-capacidad'], /access control/);
 });

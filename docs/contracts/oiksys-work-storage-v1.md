@@ -3,7 +3,7 @@
 **Draft, awaiting the owner's decision on local to-dos.** This is the persistent subset of the
 [interface proposal](https://github.com/JorgeMP-3/oiksys/pull/22). The other sources keep their own APIs.
 The portal owns these twelve operations. They use its existing session, client registry, permissions and
-PostgreSQL database (migrations 35 to 37), with no separate service or scheduler.
+PostgreSQL database (migrations 37 to 39), with no separate service or scheduler.
 
 ## Common rules
 
@@ -120,7 +120,7 @@ delivery or a historical feed.
 
 ### What was finished
 
-Finishing records who did it and when. Reopening clears both, whoever does it. Work finished before migration 37
+Finishing records who did it and when. Reopening clears both, whoever does it. Work finished before migration 39
 keeps no person nor moment: it is in no list of «Ver lo hecho», and its `outcome` has `by` and `at` as `null`.
 A read of `done` gives `{source, id, title, client, done_at, revision, can: ["done"]}`, and reopening is `done`
 with `{revision, done: false}`. The two reads ask for the same permission as the to-do itself, each time.

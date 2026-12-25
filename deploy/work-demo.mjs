@@ -130,7 +130,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     // Whoever wrote it, has it or gave it last may correct it; and anybody who sees it, while it is nobody's.
     const manages = one => !one.who || [one.who, one.creator, one.changedBy].includes(me);
-    const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
+    const shown = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
       assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit", "delete"] : [])] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
@@ -175,9 +175,9 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       if (route === "todos") {
         const id = query.get("client");
         if (id !== null && !directory.has(id)) return missing();
-        if (query.get("sent") === "1") return [200, work({ items: rows("todos").filter(one => one.who && one.who !== me && one.giver === me).map(todo) })];
+        if (query.get("sent") === "1") return [200, work({ items: rows("todos").filter(one => one.who && one.who !== me && one.giver === me).map(shown) })];
         return [200, work({ items: rows("todos").filter(one => id !== null ? one.client === id :
-          !one.done && (one.who === me || (!one.who && one.creator === me))).map(todo) })];
+          !one.done && (one.who === me || (!one.who && one.creator === me))).map(shown) })];
       }
       if (route === "tasks") return [200, { schema_version: "nexo-plan.v1", timezone: ZONE, day: today(), state: "available", more: false,
         sources: { hoy: { state: "available" } }, items: rows("tasks").filter(one => !one.done).map(one => ({
@@ -248,7 +248,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     if (route === "todos") {
       // The same send again, after an answer that was lost: what it had created, and not another one.
       const again = typeof body?.request_id === "string" && world.todos.find(one => one.request === body.request_id && one.creator === me);
-      if (again) return [200, work({ item: todo(again) })];
+      if (again) return [200, work({ item: shown(again) })];
       const title = typeof body?.title === "string" && body.title.trim();
       if (!title || title.length > 200 || (body.due != null && !validDay(body.due))
         || (body.note != null && (typeof body.note !== "string" || body.note.length > 2000))
@@ -259,7 +259,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         due: body.due ?? null, who: body.assignee_id ?? null, giver: me, revision: 1, request: body.request_id ?? null };
       if (context.conflict) return conflict(one);
       world.todos.push(one);
-      return [201, work({ item: todo(one) })];
+      return [201, work({ item: shown(one) })];
     }
     const agent = /^\/api\/agentes\/v2\/notices\/([\w-]+)\/read$/.exec(path);
     const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|edit|delete|classify|changes|undo|later)$/.exec(path);
@@ -344,6 +344,6 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     return [200, work({ id, revision: one.revision })];
   }
   /** The to-dos as they are written above, for a company that keeps them in the portal. */
-  const todos = () => world.todos.map(one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: one.client, who: one.who ?? null, creator: one.creator ?? one.who }));
-  return { answer, restart, todos };
+  const written = () => world.todos.map(one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: one.client, who: one.who ?? null, creator: one.creator ?? one.who }));
+  return { answer, restart, todos: written };
 }

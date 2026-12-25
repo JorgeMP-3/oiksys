@@ -42,7 +42,7 @@ async function setup(t) {
   }
   await scope(other, [b]);
   const config = { key: randomBytes(32), dist: await tempDir(t, "work-"), matrix: MATRIX, ownerIds: [owner],
-    membershipMode: "1", oidc: { client: { issuer }, entrada: true } };
+    membershipMode: "1", oidc: { client: { issuer }, signIn: true } };
   const servers = [];
   for (let i = 0; i < 2; i++) {
     const server = createBffServer(config, { db, now, fetchImpl: () => assert.fail("unexpected network call") });

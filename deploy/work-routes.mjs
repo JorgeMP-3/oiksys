@@ -4,7 +4,7 @@ import { myClients } from "../src/my-clients.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
-import { todoBlock } from "../src/person-menu.es.mjs";
+import { toDoBlock } from "../src/person-menu.es.mjs";
 import { workDay } from "../src/work.mjs";
 import W from "../public/_frame/v1/es-work.js";
 import { IN_MEMORY, SIMULATED, workDemo } from "./work-demo.mjs";
@@ -24,7 +24,7 @@ export function workPage(company, page) {
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
-    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
+    if (home) data.blocks.push({ id: "todos", label: toDoBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
   } else {
     // Their to-dos are those of the portal: it has already said so.
     const tool = items.find(item => item.id === "tool:cortes");
