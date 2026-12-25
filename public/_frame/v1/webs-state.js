@@ -1,6 +1,6 @@
 // Webs: only the catalogue tells us which sites we can ask about. A version is identified by its web and label,
 // never by its position in that catalogue. Older reads cannot reopen a panel or replace a more recent decision.
-import { addressOf, placeOf, problemOf, SLUG, LABEL, STATES, DECISIONS } from "./webs-model.js";
+import { addressOf, placeOf, problemOf, SLUG, LABEL, STATES, DECISIONS, COMMENT_MAX } from "./webs-model.js";
 
 export const api = (web, version) => "/api/webs" + (web ? "/" + web.slug : "") + (version ? "/versions/" + version.label : "");
 const allowed = (caps) => Object.fromEntries(["can_add", "can_admin", "can_decide", "can_upload", "can_publish"].map((key) => [key, caps?.can_read === true && caps[key] === true]));
@@ -93,16 +93,18 @@ export function createWebs({ read, send, session, ingest, address }) {
     return answer.body ? { value: answer.body } : { problem: "unknown" };
   }
   async function decide(web, version, action, comment, expected) {
-    if (!web.caps.can_decide || !DECISIONS.includes(action)) return "denied";
+    if (!web.caps.can_decide || !DECISIONS.includes(action) || web !== current() || chosen() !== version) return "denied";
+    if (!comment.trim() || comment.length > COMMENT_MAX) return "invalid";
     const { value, problem } = await write(api(web, version) + "/decisions", { state: action, expected_state: expected, comment: comment.trim() });
     if (problem) {
       if (problem === "changed" || problem === "denied") await detail(web, version);
       return problem;
     }
     if (value.version?.label !== version.label || value.version.state !== action || !value.decision) return "unknown";
-    ++page;
+    if (web === current() && chosen() === version) ++page;
     Object.assign(version, value.version, { decisions: [...(version.decisions ?? []), value.decision] });
-    done(action, web.name + " · " + version.label);
+    if (web === current() && chosen() === version) done(action, web.name + " · " + version.label);
+    else draw();
   }
   return { state, start, current, chosen, detail, open, moved, href, draw, done, write, decide,
     dismiss() { state.done = null; draw(); }, subscribe(fn) { listeners.add(fn); } };

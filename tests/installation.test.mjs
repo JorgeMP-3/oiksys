@@ -75,7 +75,7 @@ console.log(JSON.stringify({
   preview: versionValue({ id: "v", web_id: "w", label: "v1", source: "{}", slug: "demo" }).preview_url,
   // Hosts named in the guides: the connector of Plane, the one of the mail and the installation itself.
   texts: [connectPlaneFramePage, connectCorreoFramePage, mobileGuidePage].map(page => hostsIn(page({ site: SITE, lockup: "" }))),
-  webs: [...new Set(installationScript(await readFile("public/webs.js", "utf8")).match(/https:[/][/][a-z0-9.-]+/g))].map(u => u.slice(8)),
+  webs: [...new Set((installationScript(await readFile("public/_frame/v1/webs-model.js", "utf8")) + await readFile("public/_frame/v1/es-webs.js", "utf8")).match(/https:[/][/][a-z0-9.-]+/g))].map(u => u.slice(8)),
   profile: hrefs(profilePage({ site: SITE, lockup: "" })), csps,
 }));
 `;
@@ -98,7 +98,7 @@ const TEXTS = [["mcp.oiksys.example"], ["correo.oiksys.example"], ["oiksys.examp
 
 async function probe(t, change) {
   const dir = await tempDir(t, "installation-");
-  for (const path of ["src", "devkit/modules", "content", "deploy/example", "public/_frame/v1", "public/webs.js"]) await cp(join(root, path), join(dir, path), { recursive: true });
+  for (const path of ["src", "devkit/modules", "content", "deploy/example", "public/_frame/v1"]) await cp(join(root, path), join(dir, path), { recursive: true });
   await cp(join(root, "public/profile-model.js"), join(dir, "public/profile-model.js"));
   // src/server.mjs imports the box relay.
   await cp(join(root, "public/herramientas/rele.js"), join(dir, "public/herramientas/rele.js"));
@@ -141,7 +141,7 @@ test("the example installation's settings give exactly its addresses", async t =
   assert.equal(out.preview, "https://vista.oiksys.example/demo/v1/");
   assert.deepEqual(out.texts, TEXTS);
   // The build writes the example's values over the script's own: its source is already the example's.
-  const source = await readFile(join(root, "public/webs.js"), "utf8");
+  const source = await readFile(join(root, "public/_frame/v1/webs-model.js"), "utf8");
   assert.equal(installationScript(source), source);
   assert.deepEqual(out.webs, ["vista.oiksys.example", "github.com"]);
   assert.deepEqual(out.csps, { "https://oiksys.example/": "shell", "https://id.oiksys.example/x": "iam", "https://acme.example/": null, "https://login.example/x": null });

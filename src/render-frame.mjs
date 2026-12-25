@@ -657,19 +657,6 @@ ${kit ? `<div class="ok-app-actions"><a class="ok-btn is-sm" href="${esc(kit)}" 
 </div>` });
 }
 
-/**
- * Webs inside the frame: the page only brings the place; /webs.js fills it (list, versions, preview,
- * decisions, publish key and administration), through /_frame/v1/webs.js.
- * @param {{ site: object, lockup: string }} o
- */
-export function websPage({ site, lockup }) {
-  const t = T.webs;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "webs", script: "/_frame/v1/webs.js", styles: ["/_frame/v1/webs.css"], main: `<header class="ok-ph">
-<div class="ok-ph-main"><p class="ok-label">${esc(T.frame.groups.studio)}</p><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
-</header>
-<div class="ok-webs" data-ok-webs aria-busy="true"></div>` });
-}
-
 // The pages of a department: section of the BFF → its lists, in order.
 // Estudio › Piezas is the flow of a piece: its columns in the order of the flow, and creative performance as
 // a second view of the same page (?vista=rendimiento).

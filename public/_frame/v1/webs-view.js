@@ -3,7 +3,7 @@
 import { html, nothing, render } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
 import { repeat } from "./lib/directives/repeat.js";
-import { button, doneLine, empty, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { button, doneLine, empty, focusRow, icon, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { PAGES, T } from "./work-frame.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf } from "./webs-model.js";
@@ -16,15 +16,14 @@ const moment = (when) => html`<time datetime=${when} title=${longMoment(when)}>$
 const stateName = (v) => html`<span class="ok-web-state" data-state=${v.state}>${W.states[v.state] ?? W.unknownState}</span>`;
 const versionNote = (v) => v.source?.type === "upload" ? v.source.ref : [W.source[v.source?.type], v.source?.ref].filter(Boolean).join(" · ");
 const select = (run) => (event) => { if (plain(event)) { event.preventDefault(); run(); } };
-const nameOf = (item) => item?.name;
-const project = (web, projects) => nameOf(projects.find((p) => p.id === web.project_id));
+const project = (web, projects) => projects.find((p) => p.id === web.project_id)?.name;
 const mode = (title, items, selected, pick) => html`<div class="ok-modes" role="group" aria-label=${title}>
   ${items.map(([id, name]) => html`<button type="button" aria-pressed=${String(id === selected)} @click=${() => pick(id)}>${name}</button>`)}</div>`;
 
 export function mountWebs(host, webs, data) {
   const { state, open } = webs, ask = forms(webs, data), admin = administration(webs);
   const closePanel = () => open(), back = button({ label: T.close, icon: "close", only: true, variant: "quiet", click: closePanel });
-  let size = matchMedia("(max-width: 44.99rem)").matches ? "phone" : "computer", path = "", last = null, large = false;
+  let size = matchMedia("(max-width: 44.99rem)").matches ? "phone" : "computer", path = "", last = null, viewed = null, large = false;
   const scale = new ResizeObserver((entries) => {
     for (const { target, contentRect } of entries) {
       const frame = target.querySelector("iframe");
@@ -102,19 +101,24 @@ export function mountWebs(host, webs, data) {
     if (!url) return problemLine(t.invalid);
     return keyed(url, html`<div class="ok-web-viewport" data-size=${size}>
       <iframe src=${url} title=${t.frame(web.name, item.label, t.sizes[size])} referrerpolicy="no-referrer"
-        sandbox="allow-scripts allow-popups" width=${phone ? 390 : 1440} height=${phone ? 844 : 900}></iframe></div>`);
+        sandbox=${data.vista ? "allow-scripts" : nothing} width=${phone ? 390 : 1440} height=${phone ? 844 : 900}></iframe></div>`);
   }
 
   function viewer(web, version, compare) {
-    const other = compare ?? web.versions.find((item) => item !== version);
+    const other = compare ?? web.versions[web.versions.indexOf(version) + 1] ?? web.versions.find((item) => item !== version);
     const change = (item) => open(href(web, item, version), true);
     const sizes = mode(t.size, [["phone", t.phone], ["computer", t.computer]], size, (next) => { size = next; draw(); });
     const pair = compare ? [compare, version].sort((a, b) => web.versions.indexOf(b) - web.versions.indexOf(a)) : [version];
-    const toggle = () => { large = !large; draw(); if (large) host.querySelector(".ok-web-large").showModal(); };
+    const toggle = () => {
+      large = !large;
+      draw();
+      if (large) host.querySelector(".ok-web-large").showModal();
+      else host.querySelector("[data-enlarge]")?.focus({ preventScroll: true });
+    };
     const screen = html`<div class="ok-web-preview" ?data-compare=${!!compare}>
       <div class="ok-web-controls">${sizes}
         ${other && !large ? button({ label: compare ? t.stop : t.compareShort, click: () => open(href(web, version, compare ? null : other)) }) : nothing}
-        <button class="ok-btn is-icon is-quiet" type="button" title=${large ? T.close : t.large} aria-label=${large ? T.close : t.large} @click=${toggle}>
+        <button class="ok-btn is-icon is-quiet" data-enlarge type="button" title=${large ? T.close : t.large} aria-label=${large ? T.close : t.large} @click=${toggle}>
           ${large ? icon("close") : html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg>`}
         </button>
       </div>
@@ -127,7 +131,7 @@ export function mountWebs(host, webs, data) {
           ${frame(web, v)}
         </div>`)}</div>
     </div>`;
-    return large ? html`<dialog class="ok-ask ok-web-large" aria-label=${t.name} @cancel=${() => { large = false; draw(); }}>${screen}</dialog>` : screen;
+    return large ? html`<dialog class="ok-ask ok-web-large" aria-label=${t.name} @cancel=${toggle}>${screen}</dialog>` : screen;
   }
 
   function history(web, version, compare) {
@@ -182,11 +186,14 @@ export function mountWebs(host, webs, data) {
       ${doneLine({ done, name: done && W.did[done.action], dismiss: webs.dismiss })}
     </div>`, host);
     for (const box of host.querySelectorAll(".ok-web-viewport")) scale.observe(box);
-    if (changed && id) {
+    const version = webs.chosen();
+    if (id && (changed || (viewed !== version && !place.compare && !large))) {
+      host.querySelector(".ok-panel")?.scrollTo(0, 0);
       host.querySelector(".ok-panel-title")?.focus({ preventScroll: true });
       if (matchMedia("(max-width: 59.99rem)").matches) window.scrollTo(0, 0);
     }
     if (changed && !side && kind === "ready") focusRow(last);
+    viewed = version;
     last = id;
   }
   onNarrow(draw);

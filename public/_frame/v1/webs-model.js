@@ -1,5 +1,5 @@
 // OikSys frame v1 · Webs without a screen (docs/contracts/nexo-webs-v1.md): what the address says, how the webs are
-// grouped, what may be sent and where a preview is. No DOM, no requests and no text (tests/webs-model.test.mjs).
+// grouped, what may be sent and where a preview is. No DOM, no requests and no text (tests/frame-webs-writes.test.mjs).
 const VISTA = "https://vista.oiksys.example"/*installation.vista*/; // Written by the build from site.json.
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/, LABEL = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const COMMIT = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/, REPOSITORY = /^https:\/\/github\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/;
