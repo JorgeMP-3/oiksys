@@ -68,8 +68,8 @@ test("what who administers saves changes for everybody, and goes back", { timeou
   const logo = await fetch(demo.address + saved.company.logo.src);
   assert.deepEqual([logo.headers.get("content-type"), logo.headers.get("x-content-type-options"), logo.headers.get("content-security-policy")], ["image/png", "nosniff", "default-src 'none'; sandbox"]);
 
-  const [{ id, name, parts, changed }] = (await admin.json(API)).versions;
-  assert.deepEqual([id, name, changed], [1, first.company.name, parts], "one change after it: what it would undo");
+  const [{ id: before, name, parts, changed }] = (await admin.json(API)).versions;
+  assert.deepEqual([before, name, changed], [1, first.company.name, parts], "one change after it: what it would undo");
   const back = await admin.json(API + "/back", { revision: 2, version: 1 });
   assert.deepEqual(back.company, first.company);
   assert.doesNotMatch(await page(studio, "/next/"), /Zafiro|Mesa azul/);
