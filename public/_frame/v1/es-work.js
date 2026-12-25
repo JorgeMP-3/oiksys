@@ -30,7 +30,7 @@ export default catalogue({
     toState: (state) => ` a «${state}»`, someone: "Alguien", has: (name) => `Lo lleva ${name}`,
     told: { assigned: (who, what) => `${who} te ha pasado «${what}»`, completed: (who, what) => `${who} ha terminado «${what}»` }, seeTodo: "Ver el pendiente",
     empty: {
-      mine: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí."], mineNew: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí. Para apuntar algo, pulsa «Nuevo pendiente»."],
+      mine: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí."], mineNew: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí. Para apuntar algo, pulsa «+ Nuevo pendiente»."],
       arrived: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."], arrivedTeam: ["No ha llegado nada nuevo", "Aquí verás quién te pasa algo y quién termina lo que tú has pasado."],
       later: ["No has aplazado nada", "Con «Más tarde», algo sale de tu lista y vuelve el día que elijas."],
     },
@@ -69,7 +69,7 @@ export default catalogue({
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,
     figuresDown: "Anuncios no responde: la lista va sin cifras.", noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
-    empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso."], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
+    empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso."], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «+ Nuevo cliente»."],
     denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Pídeselo a quien administra."], down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."],
     unknown: ["No encontramos ese cliente", agree("Puede estar archivado, o no estar entre los que puedes ver.", "Puede estar archivada, o no estar entre las que puedes ver.")], choose: "Periodo",
     periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
