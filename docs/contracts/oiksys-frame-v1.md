@@ -76,6 +76,8 @@ A theme only changes the values of the tokens. The markup and the components are
 - The choice of a person is kept in the browser, in `ok:theme` and `ok:mode`. An unknown value is ignored.
 - `oiksysTheme.get()` gives `{ theme, mode, chosen }`. `oiksysTheme.set({ theme, mode })` applies a choice and keeps it, and `null` goes back to the default. Without storage it lasts until the page is loaded again.
 - `document` receives `oiksys:theme` each time theme or mode is applied, also when the system changes.
+- An installation names its theme, its logo and the rest in [`site.json`](../../deploy/example/README.md#sitejson). Its fonts go in its
+  public files, under `/brand/`.
 - A new theme needs its two blocks of values, each pair of text and ground with the contrast of WCAG 2.2 AA (`tests/frame-tokens.test.mjs`), and its name in `pre.js`. It never changes the colours of the mark of OikSys.
 
 ## Tokens
