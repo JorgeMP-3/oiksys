@@ -4,13 +4,13 @@ import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send } = {}) {
+function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, read } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [], kept = new Map();
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } }, todos: { read: async () => block.todos() } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), beside: {},
     drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
-    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: async () => new Map(), todos: async () => [], registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
+    reads: { clients: read ?? (async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }), figures: async () => new Map(), todos: async () => [], registry: async () => (typeof registry === "function" ? registry() : registry), block: (id) => BLOCKS[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -229,6 +229,65 @@ test("after more than a minute away what was just done is not named any more", a
   clients.tell("unsaved", "Medir");
   await clients.fresh(true);
   assert.equal(clients.state().done.title, "Medir", "what was not saved is their own");
+});
+
+test("what was still on its way when somebody left does not bring back a client that was taken from them", async () => {
+  // The list that is read after saving, and the one that is read on coming back: the first may be answered the last.
+  const all = { clients: [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }], missing: null }, left = { ...all, clients: all.clients.slice(1) };
+  for (const [sure, order] of [[false, [0, 1]], [false, [1, 0]], [true, [0, 1]]]) {
+    const waits = [];
+    let first = true;
+    const { clients } = setup({ answers: [{ status: 200, body: { id: ID(2), name: "Dos", version: 4 } }], read: () => (first ? (first = false, Promise.resolve(all)) : new Promise((done) => { waits.push(done); })) });
+    await clients.start();
+    clients.recover({ id: ID(2), name: "Dos", version: 3 });
+    await tick();
+    const reading = clients.fresh(sure);
+    // After more than a minute the second question waits for the first one to end: there is no other order.
+    for (const one of order) { await tick(); waits[one](one ? left : all); }
+    await reading;
+    await tick();
+    assert.deepEqual(clients.state().list.clients.map((client) => client.name), ["Dos"], `${sure} ${order}`);
+  }
+  // The very first read, that nobody had answered when they left.
+  const waits = [], page = setup({ read: () => new Promise((done) => { waits.push(done); }) }).clients, starting = page.start(), looking = page.fresh(true);
+  await tick();
+  waits[0](all);
+  await tick();
+  waits[1](left);
+  await Promise.all([starting, looking]);
+  assert.deepEqual(page.state().list.clients.map((client) => client.name), ["Dos"]);
+  // The names of what was archived, asked for just before leaving.
+  const asked = [], { clients } = setup({ registry: () => new Promise((done, fail) => { asked.push({ done, fail }); }) });
+  await clients.start();
+  clients.archived(true);
+  const reading = clients.fresh(true);
+  await tick();
+  asked[0].done([{ id: ID(3), name: "Tres", state: "archived", version: 1 }]);
+  await tick();
+  asked[1].fail(new Error("down"));
+  await reading;
+  assert.deepEqual(clients.state().archived, { kind: "down", rows: [] });
+});
+
+test("what was just done leaves with its client, also on coming back at once", async () => {
+  const todo = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", people: [], revision: 1 }, ok = () => ({ status: 200, body: { id: ID(1), name: "Uno", version: 4, revision: 2 } });
+  const said = async (what, next) => {
+    const { clients, list } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: "ready", rows: [todo] }) }, answers: [ok(), ok()] });
+    await clients.start();
+    await tick();
+    await what(clients);
+    assert.ok(clients.state().done.title);
+    if (next) list(next);
+    await clients.fresh();
+    return clients.state().done;
+  };
+  const finish = (clients) => clients.finish(todo), move = (clients) => clients.edit(todo, { title: "Medir", person: null, at: { id: ID(2), name: "Dos" } });
+  const archive = async (clients) => { await clients.ask("archive"); await clients.save(); };
+  assert.equal((await said(finish)).title, "Medir", "it is still theirs");
+  for (const what of [finish, move, (clients) => clients.tell("link", "Uno")]) assert.equal(await said(what, [{ id: ID(3), name: "Tres", plane: null }]), null);
+  assert.equal(await said(move, [{ id: ID(1), name: "Uno", plane: "p1" }]), null, "the client it went to is not theirs any more");
+  const archived = await said(archive, [{ id: ID(2), name: "Dos", plane: null }]);
+  assert.deepEqual([archived.action, archived.title, archived.undo.id], ["archive", "", ID(1)]);
 });
 
 test("the draft that goes is the one of the client it was saved for", async () => {
