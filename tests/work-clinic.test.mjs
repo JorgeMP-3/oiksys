@@ -93,6 +93,11 @@ test("five people, four jobs, one directory and separate appointment and clinica
   }
 
   const { admin, vet, assistant, reception } = people;
+  const profile = await (await admin.request("/next/perfil/")).text();
+  assert.doesNotMatch(profile, /Un paciente no está en la tabla/);
+  const config = await admin.json("/api/admin/config");
+  assert.doesNotMatch(JSON.stringify(config), /Los pacientes pueden entrar/);
+  assert.match(JSON.stringify(config), /Las personas invitadas pueden entrar/);
   const clients = (await admin.json(registry)).clients;
   for (const client of clients) {
     const details = await admin.json(record(client));

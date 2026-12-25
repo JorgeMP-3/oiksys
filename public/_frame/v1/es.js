@@ -11,6 +11,7 @@ export default catalogue({
     allClients: agree("Ver todos", "Ver todas"),
     activeClient: "Cliente activo", reference: "Referencia del cliente",
     directoryLabel: "Clientes en el directorio", guestLabel: "Los clientes pueden entrar",
+    guestDirectory: "Personas invitadas en el directorio", guestAccess: "Las personas invitadas pueden entrar",
     planeDirectory: "Si los clientes invitados de Plane aparecen en la lista de personas.",
     planeGuest: "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.",
     directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
@@ -771,6 +772,7 @@ export default catalogue({
   // Mi perfil → Quién ve qué: the sections of each role in the installation's matrix, to read and nothing else.
   whoSees: {
     title: "Quién ve qué",
+    local: "Las secciones de cada rol del equipo. Los permisos de cada persona se ajustan en Administración.",
     text: "Las secciones que tiene cada rol en el reparto de {marca}. Quien administra puede haber cambiado alguna después. Un cliente no está en la tabla: solo ve su propia página.",
     plane: "Dentro de cada sección, los proyectos los decide Plane.",
     open: "Ver los roles",

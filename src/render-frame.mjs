@@ -420,7 +420,7 @@ function whoSeesWhat(matrix, { plane = true } = {}) {
   };
   return `<section class="ok-section" aria-labelledby="ok-s-who" data-ok-who-sees>
 <h2 class="ok-h2" id="ok-s-who">${esc(w.title)}</h2>
-<p class="ok-meta">${esc(w.text)}${plane ? ` ${esc(w.plane)}` : ""}</p>
+<p class="ok-meta">${plane ? `${esc(w.text)} ${esc(w.plane)}` : esc(w.local)}</p>
 <details class="ok-more"><summary>${esc(w.open)}</summary>
 <div class="ok-card"><div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-who"><table class="ok-table is-rows" role="table" aria-labelledby="ok-s-who">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">${esc(w.role)}</th>${sections.map((section) => `<th scope="col" role="columnheader">${esc(sectionName(matrix, section))}</th>`).join("")}</tr></thead>

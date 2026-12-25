@@ -14,10 +14,10 @@ export function descriptor(matrix) {
       help: "Los roles que dan altas y bajas, confirman roles y cambian estos ajustes. Los propietarios administran siempre.", options: roles },
     { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
-    { key: "personas.incluir_clientes", type: "boolean", label: T.local.directoryLabel, default: false, group: "clientes",
+    { key: "personas.incluir_clientes", type: "boolean", label: SERVICES.plane ? T.local.directoryLabel : T.local.guestDirectory, default: false, group: "clientes",
       help: SERVICES.plane ? T.local.planeDirectory : T.local.directorySetting },
     // Clients apart (#205, oiksys#133). With false, a guest does not see their data in OikSys; Plane does not change.
-    { key: "clientes.pueden_entrar", type: "boolean", label: T.local.guestLabel, default: true, group: "clientes",
+    { key: "clientes.pueden_entrar", type: "boolean", label: SERVICES.plane ? T.local.guestLabel : T.local.guestAccess, default: true, group: "clientes",
       help: SERVICES.plane ? T.local.planeGuest : T.local.guestSetting },
     ...(!SERVICES.plane ? [] : [
     // A single button (#506): it is switched on in the release that opens the own sign-in (#416) and switched off from
