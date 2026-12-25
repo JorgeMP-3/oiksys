@@ -68,12 +68,14 @@ async function directory(tx, { permisos, roles, issuer }, levels) {
     AND NOT EXISTS (SELECT 1 FROM oiksys_users d WHERE d.plane_user_id=u.id AND d.status='disabled')
     ORDER BY i.name, u.id`, [issuer]);
   const registry = await tx.query(REGISTRY);
-  const templates = await permisos.templates(tx), { tree, invalid } = await permisos.exceptionRows(tx);
+  const { tree: templates, invalidRoles } = await permisos.templateRows(tx);
+  const { tree, invalid } = await permisos.exceptionRows(tx);
   const unreadable = new Set(invalid.map(row => row.user_id));
   const team = new Map();
   for (const { id, name, role: assigned } of members) {
     const { role, is_owner } = roles.effectiveRole({ id }, assigned);
-    if (!validId(id) || unreadable.has(id) || !roles.canSee({ role, is_guest: false }, "home", levels[role])) continue;
+    if (!validId(id) || unreadable.has(id) || invalidRoles.has(role)
+      || !roles.canSee({ role, is_guest: false }, "home", levels[role])) continue;
     const grants = permisos.teamPermissions(role, templates[role], tree[id]).permisos;
     const clients = new Set(LOCAL_CLIENT_READS.flatMap(app =>
       allowedClients(grants[app]?.leer, registry).clientes));

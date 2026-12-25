@@ -67,7 +67,8 @@ assignee defaults to `null`. The due date is a day, including a past day. A row 
   currently see that active client in [my-clients](oiksys-bff-my-clients-v1.md). Private work without a
   client stays between its creator, latest sender and assignee. Administration alone never opens another person's work.
 - Recipients are active team members with a sign-in link for this installation and access to Inicio.
-  `client_ids` contains only the active clients both people see. Recheck both before saving.
+  An unreadable role template or personal exception rules out the recipient, just as it prevents them
+  from reading their directory. `client_ids` contains only the active clients both people see. Recheck both before saving.
 - The assignee sees open work in Inicio. If unassigned or the assignee loses access, the eligible creator
   sees it as unassigned. If neither can see it, open client work goes to the remaining eligible readers
   of that client. For work without a client only a configured owner with access to Inicio may recover it.
@@ -75,7 +76,7 @@ assignee defaults to `null`. The due date is a day, including a past day. A row 
   its open assignments and bumps their revisions.
 - Archiving a client archives its work with it. The original client link, content and completion state
   remain. Restoration brings it back under current permissions. Both transitions invalidate stale forms.
-  No client work ever becomes private work. If nobody has permission, it waits for an eligible reader.
+  An archive never converts client work to private work. If nobody has permission, it waits for an eligible reader.
 - The creator, latest sender and person responsible (including a recovery reader) may edit and delete.
   The new client must be visible to the editor and the chosen recipient. If the current recipient cannot
   receive it, explicitly choose another or clear the assignment. Only the creator may remove a client.
