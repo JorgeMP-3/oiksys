@@ -36,6 +36,7 @@ import { previousPeriod } from "../../public/results-model.js";
 import { planAnswer } from "./plan-data.mjs";
 import { websDemo } from "./webs-data.mjs";
 import { keyDesk } from "./profile-data.mjs";
+import { createPersonalTokens } from "../../src/personal-tokens.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
@@ -60,7 +61,7 @@ async function publishExamples() {
   await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
 }
 let started;
-let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "verified", entryMode = "propio";
+let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "ok", entryMode = "propio";
 let approveMode = "ok";
 // The projects of the synthetic person and a report (GET /api/sections/results). ?resultados=ok|vacio|403|grande|503.
 function results(query) {
@@ -179,7 +180,7 @@ const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ej
 
 // Incidencias (/api/issues/*, the module `issues`, which is not here): help-data.mjs. ?incidencias=ok|vacio|admin|403|503|401|falla.
 let issuesMode = "ok";
-const answerKeys = keyDesk();
+const answerKeys = keyDesk(() => createPersonalTokens(f.server.db));
 const issues = helpDesk("agency", Object.fromEntries(["ana", "luis", "marta"].map((key) => [key, { id: ids[key], name: directoryNames[ids[key]] }])));
 
 let newsMode = "vacio", viewsMode = "no", publishedMode = "ok", keysMode = "ok";
@@ -283,10 +284,10 @@ async function answer(req, res) {
     }
     return res.writeHead(failed || 200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
-  // The person's WhatsApp binding (Mi perfil → Mi agente). ?whatsapp=verified|opted_in|none|503|falla: `falla`
+  // The person's WhatsApp binding (Mi perfil → Mi agente): the portal's own, or ?whatsapp=verified|opted_in|none|503|falla: `falla`
   // shows a verified number whose write fails. A write that works moves the state, as the BFF would.
   if (url.searchParams.has("whatsapp")) whatsappMode = url.searchParams.get("whatsapp");
-  if (url.pathname === "/api/whatsapp-binding") {
+  if (url.pathname === "/api/whatsapp-binding" && whatsappMode !== "ok") {
     const send = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
     if (whatsappMode === "503") return send(503, { error: { code: "request_failed" } });
     if (req.method === "POST") {
@@ -353,7 +354,7 @@ async function answer(req, res) {
     const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }).then((response) => (response.ok ? response.json() : null));
     return answerHelp(issues, req, res, url, session, issuesMode);
   }
-  // The access keys of Mi perfil: an installation switches them on; here they are in memory.
+  // The access keys of Mi perfil, without asking to sign in again to make one.
   if (url.searchParams.has("claves")) keysMode = url.searchParams.get("claves");
   if (url.pathname.startsWith("/api/bff/v1/personal-tokens")) {
     const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }).then((response) => (response.ok ? response.json() : null));
