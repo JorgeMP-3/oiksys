@@ -71,7 +71,7 @@ with what.
 | `/_frame/v1/clients.js`, `clients-model.js` | Clientes (`/next/clientes/`): the person's clients and the page of one. See «Clientes» |
 | `/_frame/v1/plan.js` | Plan, the month and area queues from `GET /api/sections/planner` (see [Plan](#plan-campaign-chain-and-area-queues)) |
 | `/_frame/v1/dept.js`, `dept-model.js` | The page of a department (Paid Media): its lists, from `GET /api/sections/paid` with the person's filters. `dept-model.js` also holds the rules of a list and a row that Estudio keeps |
-| `/_frame/v1/pieces.js`, `pieces-model.js` | Estudio › Piezas as the flow of a piece (see «Estudio › Piezas»): its columns from `GET /api/sections/studio` and, for who may read Paid Media, `ready_to_publish` of `GET /api/sections/paid`. The formats in review are approved through `/format-approvals.js` (`POST /api/sections/studio/format-approvals`), which receives the frame's classes and nothing else |
+| `/_frame/v1/pieces.js`, `pieces-model.js`, `pieces-state.js`, `pieces-view.js`, `es-pieces.js`, `pieces.css` | Estudio › Piezas, in which step each piece is and approving the ones that wait (see «Estudio › Piezas»), from `GET /api/sections/studio` and `ready_to_publish` of `GET /api/sections/paid`. It approves through `POST /api/sections/studio/format-approvals` |
 | `/_frame/v1/report.js`, `report-model.js` | Resultados: the form, the report and its chart, from `GET /api/sections/results` and the comparison rules of `/results-model.js` |
 | `/_frame/v1/profile.js`, `profile-model.js` | Mi perfil: `page.js` and, in «Mi agente», the person's access to the WhatsApp agent, read from `GET /api/whatsapp-binding` and changed with `POST` (`{ action, binding_id, version }`, `X-CSRF-Token`) |
 | `/_frame/v1/guides.js` | Guías: `page.js` and the video player, which reads `/guias/videos.json` |
@@ -598,66 +598,67 @@ frameDocument({ site, lockup, title, current: "plan", main: "<header class=\"ok-
     with the next page of the server, so it stays hidden while the block holds rows and appears once they are
     shown; the next page is folded again. The filters are a new read, so the fold applies after them. «Rendimiento
     creativo» of Estudio follows the same rule.
-  - **Estudio › Piezas:** a column shows five cards, the button right after its list (before «Aprobar formatos» in
-    «En revisión»). «Ver más» asks the server for the next page of the column's list and adds it to the column, so
-    it stays hidden while the column holds cards. A column the person opened, with either button, is not folded
-    again when more pieces arrive, and the focus goes to the first card that arrived. A held format's checkbox
-    cannot be reached until it is shown: approving takes only what the person saw and checked.
+  - **Estudio › Piezas** has its own rule: see «Estudio › Piezas».
   - **Clientes** has no fold: its Estudio block already cuts its lists and links to Estudio, and its Plan
     block is figures only. «Por clasificar» on Inicio keeps its own button (above).
 
 ## Estudio › Piezas
 
-The page of Estudio (`/next/estudio/`) is the path of a piece, not three lists. It reads and
-asks for nothing new: `GET /api/sections/studio` (`nexo-estudio.v1`/`v2`) and, only for who may read Paid Media by
-the role matrix, `GET /api/sections/paid` (`nexo-paid.v1`). It writes nothing new either: approving formats in
-review stays as it was. Every piece opens in the installation's Plane, in a new tab.
+The page of the pieces (`/next/estudio/`): in which step each one is, and approving the ones that wait. It is the page of
+who makes, approves or picks up pieces; a company that does not work with them does not have it. It reads
+`GET /api/sections/studio` (`nexo-estudio.v1`/`v2`) and `GET /api/sections/paid` (`nexo-paid.v1`). The document is
+`piecesPage` in `src/render-pieces.mjs`; `pieces.js` joins `pieces-model.js` (what is read, as rows), `pieces-state.js`
+(what is remembered and sent, no DOM), `pieces-view.js` (only draws) and `es-pieces.js` (the text). What a write needs
+and answers is in `oiksys-work-v1.md`.
 
-- **Columns, in the order of the flow.** They follow one another in the document, so the keyboard goes through them
-  in that order and a narrow screen (360 px) stacks them as sections, each with its heading and its count. From
-  78rem of window (1248 px: a laptop) they are one row of columns of equal width, as many as the page shows
-  (`grid-auto-flow: column`, in `frame.css`); a column grows with its cards and scrolls with the page, never on its
-  own. Below that the usual grid applies, in the same order. The second view keeps the usual grid.
+- **Each part has its own permission,** the role matrix as the page's `catalogue` says it: Estudio gives the steps, the
+  filters by person, the team and the creative performance; Paid Media gives «Por publicar». Who only has Paid Media sees
+  that list and nothing else, with no views to choose. A refused part leaves the page; a failure is said in its own step.
+  The menu entry «Piezas» still follows Estudio alone (`person-menu.mjs`).
+- **Steps.** Four figures say how many pieces each step has, and pressing one leaves only that step. The list goes in the
+  order of what has to be decided: in review, in progress, to do, to publish; six rows of each, «Ver N más», and «Cargar
+  más» asks for the next page of that list.
 
-  | Column | Read | What is in it |
+  | Step | Read | What is in it |
   |---|---|---|
   | Por hacer (`todo`) | `pending` of Estudio | `phase` `briefing`, `needs_information` or `ready_for_design` |
   | En curso (`doing`) | `pending` of Estudio | `phase` `producing` or `needs_attention` (and a phase the page does not know), except a piece that `to_review` lists |
   | En revisión (`review`) | `to_review` of Estudio | every row: a proposal, a final package or a format (`what`) |
-  | Aprobadas, por publicar (`approved`) | `ready_to_publish` of Paid Media | every row: finally approved in the period and with no linked ad |
+  | Por publicar (`approved`) | `ready_to_publish` of Paid Media | every row: finally approved in the period and with no linked ad |
 
-  Plane folds its native phases `generating_proposal`, `proposal_review`, `producing_deliverables` and
-  `final_review` into `producing`, so a piece that waits for review also comes in `pending`: the page shows it once,
-  in review. `to_review` and `ready_to_publish` follow the period of the read (the dates of the page; without
-  them, the last 30 days); `pending` does not. «Published» has no column: no read says it today.
-- **The last column is only for who may read Paid Media.** Without that section in the person's role, or if the
-  BFF answers 403, the column leaves the document and the read is not asked again. A failure of that read is said
-  in the column, never as a failure of the page.
-- **A count is true.** The lists are paged by cursor and carry no total. Beside its heading a column says a whole
-  number when its list was read to the end, «al menos N» while the list has more pages, and «N a la vista» for
-  «En curso» while `to_review` is not whole or did not arrive: pieces not read yet may still leave that column, so
-  the number is neither whole nor a floor, and a line under the column says why.
-- **A card** says the name, the client (the project's name from the session, or its identifier), the kind (design
-  or video), where it is (the phase, or what waits for review), who has it («Sin asignar» when the read says nobody)
-  and its due date. A piece past its due date says «Con retraso: vencía el …» in words, inside a badge; without a
-  date, «Sin fecha de entrega». A row in review takes kind, people and due date from the same piece in `pending`
-  when the page holds it, and says nothing of them otherwise. Inside a column the earliest due date goes first;
-  in review and approved, what has waited longest.
-- **Filters.** Whose pieces (the team's, `mine=1`, or one person's `assignee_ids`), the client (`project_id`), the
-  kind and the dates. They reach both reads, except the kind: Paid Media's read has none, and the column says «El
-  tipo no filtra esta columna».
-- **A link opens the page already filtered:** `?mias=1` (the person's own pieces) or `?persona=<id>` (one
-  person's; the id is the one `assignee_ids` takes, and anything that is not an identifier is ignored). The filter
-  «Piezas» then has a third choice, named after the person once a piece of theirs carries the name.
-- **The filters live in the address** (`filtersOf` and `pieceAddress` of `pieces-model.js`): besides who,
-  `?proyecto=<project id>`, `?tipo=design|video`, `?desde=` and `?hasta=` (days, `YYYY-MM-DD`). «Aplicar» writes
-  them with `history.pushState` and reads the lists again without loading the page; Back and Forward (`popstate`)
-  return to the filters of before, the form shows what the address says, and the link to the other view carries
-  them. A value the address cannot carry (not an identifier, a kind or a real day) is ignored and never reaches a
-  read. What «Ver N más» has opened is not kept: it is a fold of what is loaded.
-- **«Rendimiento creativo» is a second view of the same page,** `?vista=rendimiento`: the same read of Estudio,
-  only its `performance` list, with the filters and the fold it had. The page links to it beside its heading, and
-  that view links back. The columns and that list are never in the document together, so paper prints one view.
+  Plane folds its native phases `generating_proposal`, `proposal_review`, `producing_deliverables` and `final_review` into
+  `producing`, so a piece that waits for review also comes in `pending`: the page shows it once, in review. `to_review` and
+  `ready_to_publish` follow the period of the read (without one, the last 30 days); `pending` does not. «Published» has no
+  step: no read says it today.
+- **A count is true.** The lists are paged by cursor and carry no total: a whole number when the list was read to the end,
+  «al menos N» while it has more pages, and «N a la vista» for «En curso» while `to_review` is not whole, with a line that
+  says why. In the four figures a minimum carries «+», and what is only in view has no figure.
+- **A row** says the name, the client, who has it («Sin asignar» when the read says nobody) and what matters of its step:
+  since when it waits, for when it is, «Con retraso, …» in words, or when it was approved. In review, what this person can
+  approve goes first and the rest after («Es tuya»); inside each part, what has waited longest. In the other steps, the
+  earliest due date first.
+- **The open piece** (`?abre=<key>`) is the panel of Inicio, with the turn among the ones in review. After «Aprobar» the next
+  one opens by itself; after «Pedir cambios», the list comes back.
+- **What is approved is the version that is seen.** The panel says which one it is and, above its buttons, what has arrived
+  after it (`version` and `news`). A version that arrives while a piece is open does not change under the person's eyes: the
+  panel says so, offers to open it, and nothing is approved until then. The lists are read again on coming back to the tab.
+- **Taking an approval back** is offered only when the server says until when (`undo_until`), and never promised otherwise.
+- **Several at once** (`?aprobar=1`): each piece that can be approved, with its picture, its news and its own mark. «Marcar»
+  leaves out the ones with something new. One request of up to twenty; the ones that fail stay, each with its reason.
+- **An answer that never came** is «No se sabe si se ha guardado»: nothing is sent again, «Comprobar» reads the lists and
+  says what it has found.
+- **Filters.** Whose pieces (the team's, `mine=1`, or one person's `assignee_ids`), the client (`project_id`), the kind and
+  the dates (both or none, 180 days at most). They reach both reads, except the kind: Paid Media's read has none, and that
+  step says so.
+- **The address says what is seen** (`placeOf` and `addressOf` of `pieces-model.js`): `?mias=1` (the person's own),
+  `?persona=<id>` (one person's; the id is the one `assignee_ids` takes), `?proyecto=<project id>`, `?tipo=design|video`,
+  `?desde=` and `?hasta=` (`YYYY-MM-DD`), `?paso=hacer|curso|revision|publicar`, `?vista=equipo|rendimiento`, `?abre=` and
+  `?aprobar=1`. Each change is a step of the history; Back, a refresh and a copied link lead to the same place. A value that
+  cannot be read is ignored and never reaches a read.
+- **«Equipo»** (`?vista=equipo`) is «Mi organización» of the first Inicio (`org-model.js`, same rules of what is a minimum):
+  what each person has open, late and to review, and each one leads to their pieces.
+- **«Rendimiento creativo»** (`?vista=rendimiento`): the `performance` list of the same read, with the filters it had. It is
+  linked from the foot of the list. A figure without a reading is «—», never zero.
 
 ## Clientes
 

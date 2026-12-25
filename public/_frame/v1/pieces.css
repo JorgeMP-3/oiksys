@@ -125,7 +125,8 @@
   .pz-bar > .is-primary { flex: 1; }
   .pz-sheet { padding-bottom: 6rem; }
   .pz-sheet > .pz-sheet-top { padding-top: 0.25rem; }
-  .pz-n.is-client { flex-basis: 100%; }
+  .pz-n.is-client, .pz-when > [data-warn] { flex-basis: 100%; }
+  .pz-when > [data-warn]::after { content: none; }
   .pz-n.is-client::after { content: none; }
 }
 @media (min-width: 60rem) {
