@@ -40,6 +40,10 @@ test("a 401 of the portal ends the session once, and nothing that was on its way
   page.asked[3].answer(401);
   reading.then(() => { read = "read"; });
   await settled();
+  // The portal is asked whether it has ended, and that is all the page asks from here on.
+  assert.deepEqual([page.asked.length, page.asked.at(-1).url, page.cleared], [5, "/auth/session", 0]);
+  page.asked[4].answer(401);
+  await settled();
   page.asked[1].answer(200, { items: ["Mensaje"] });
   page.asked[2].fail();
   await settled();
@@ -49,7 +53,7 @@ test("a 401 of the portal ends the session once, and nothing that was on its way
   // And a button that was already pressed asks for nothing.
   const more = page.ask("/api/sections/inbox?cursor_items=c2");
   await settled();
-  assert.deepEqual([after, more.state, page.asked.length, page.cleared], ["waiting", "waiting", 4, 1]);
+  assert.deepEqual([after, more.state, page.asked.length, page.cleared], ["waiting", "waiting", 5, 1]);
   assert.ok(["waiting", "read"].includes(read));
 });
 
@@ -73,9 +77,9 @@ test("a 503, a refusal or no answer is of whoever asked: the session goes on and
   assert.deepEqual([page.asked[0].options.credentials, page.asked[0].options.cache], ["same-origin", "no-store"]);
 });
 
-test("a 401 of a module alone does not end the session: the portal is asked, once for all of them", async (t) => {
+test("a 401 of a module, or of a list that Plane refuses, does not end the session: the portal is asked, once for all", async (t) => {
   for (const [said, ended] of [[200, false], [503, false], [0, false], [401, true]]) {
-    const page = pageOf(t), two = [page.ask("/api/anuncios/v1/clients"), page.ask("/api/issues/me")];
+    const page = pageOf(t), two = [page.ask("/api/anuncios/v1/clients"), page.ask("/api/sections/plan")];
     page.asked[0].answer(401);
     page.asked[1].answer(401);
     await settled();

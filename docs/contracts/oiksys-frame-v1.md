@@ -83,7 +83,7 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 
 One rule for every page: those of the portal, and those of a module by `mount.js` or by the bridge, once the page has its menu.
 
-- **What ends it.** A 401 of the portal to a request made with `ask`. The reads of the frame and of its pages use it; the health of the modules and signing out do not. After a 401 of a module, `GET /auth/session` is asked, and only its 401 ends the session. Any other status, or no answer, never ends it: it is the failure of whoever asked.
+- **What ends it.** A 401 of `GET /auth/session`, and nothing else. It is asked once after any 401 to a request made with `ask`, because a module answers 401 of its own and so does a list of the portal that Plane refuses. The reads of the frame and of its pages use `ask`; the health of the modules and signing out do not. Any other status, or no answer, never ends it: it is the failure of whoever asked.
 - **Nothing stays on screen,** nor in the document: the page empties itself whole, **the content of the module included**, and loads again. The sign-in takes its place and says «Tu sesión ha terminado». The other tabs of that person do the same.
 - **What was on its way** gives no answer and no failure, and `ask` sends nothing else.
 - **The way back** is the same address. Its query and fragment wait in this tab, in `ok:place` of `sessionStorage`, and `pre.js` puts them back once. Without storage, the page opens without them.
