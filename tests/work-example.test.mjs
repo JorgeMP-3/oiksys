@@ -82,10 +82,12 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   assert.doesNotMatch(await menu(), /Anuncios/);
   await paid.request("/next/?vistas=no&herramientas=ninguna");
   assert.match(await menu(), /Anuncios/);
-  assert.equal((await paid.page()).data.catalogue[2].items.length, 0);
+  const sampleLinks = async () => (await paid.page()).data.catalogue.flatMap(group => group.items).filter(item => ["tool:ejemplo", "tool:muestra"].includes(item.id));
+  assert.deepEqual(await sampleLinks(), []);
   await paid.request("/next/?vistas=si&herramientas=ok");
   assert.doesNotMatch(await menu(), /Anuncios/);
-  assert.equal((await paid.page()).data.catalogue[2].items.length, 2);
+  assert.deepEqual(await sampleLinks(), [], "the agency menu omits both SDK fixtures even when published");
+  for (const path of ["/m/ejemplo/", "/m/muestra/"]) assert.equal((await paid.request(path)).status, 200);
   const { json, request } = admin;
   const before = (await json(registry)).clients[0];
   assert.match(before.id, CLIENT_ID);
