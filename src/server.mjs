@@ -771,7 +771,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
       const data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
       if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
-        if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: servirHerramienta fills it in
+        if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: serveTool fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
         const page = await pageOf(session);
         if (!page || !await store.active(session.id)) return res.writeHead(403).end();
