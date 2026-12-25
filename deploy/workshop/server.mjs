@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { demoTransport, listenDemo, respond } from "../demo.mjs";
+import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { renderWork, workRoutes } from "../work-routes.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
@@ -79,7 +79,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   const transport = demoTransport("oiksys-workshop", async person => {
     const { id, name } = person;
     const subject = Object.keys(people).find(key => people[key] === person);
-    return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true })).cookie;
+    return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
   const work = workRoutes({ company: "workshop", server, base, transport, clients, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });

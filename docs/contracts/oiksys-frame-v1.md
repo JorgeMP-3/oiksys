@@ -163,6 +163,12 @@ A parallel entry, so the new frame can be tried in production without touching t
 | `GET /next/<page>/` of a ported page (`pages.js`: `/next/planificador/`, `/next/resultados/`, `/next/estudio/`, `/next/paid-media/`, `/next/webs/`, `/next/noticias/`, `/next/guias/`, `/next/aplicaciones/`) | 404 | 302 to `/next/?next=/next/<page>/`: the entry page, which brings the person back after signing in | The page inside the frame, after the same session checks as today's page (a guest gets the page of a guest) |
 | Anything else under `/next/` | 404 | 404 | 404 |
 
+If authentication ends a session during a page request, the same request follows the signed-out route,
+including the checked return path. This applies to portal, tool and module pages, including Administración.
+API calls keep their 401.
+A temporary outage that leaves the session valid still reports a failure. The two local examples issue
+48-hour sessions. The default lifetime of a real portal session remains eight hours.
+
 **The switch** (#952). With `OIKSYS_BFF_NEW_FRAME=1` and
 `OIKSYS_BFF_FRAME_DEFAULT=1`, a `GET` or `HEAD` of a canonical address of today's shell that has a page in the new
 frame answers `302` to that page, with the query string kept and `Cache-Control: no-store`, with or without a
