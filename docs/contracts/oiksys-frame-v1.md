@@ -70,7 +70,8 @@ with what.
 | `/_frame/v1/plan.js` | Plan: the board of the month, from `GET /api/sections/planner`, grouped and labelled by `/planner-model.js` |
 | `/_frame/v1/dept.js`, `dept-model.js` | The page of a department (Paid Media): its lists, from `GET /api/sections/paid` with the person's filters. `dept-model.js` also holds the rules of a list and a row that Estudio keeps |
 | `/_frame/v1/pieces.js`, `pieces-model.js` | Estudio › Piezas as the flow of a piece (see «Estudio › Piezas»): its columns from `GET /api/sections/studio` and, for who may read Paid Media, `ready_to_publish` of `GET /api/sections/paid`. The formats in review are approved through `/format-approvals.js` (`POST /api/sections/studio/format-approvals`), which receives the frame's classes and nothing else |
-| `/_frame/v1/report.js`, `report-model.js` | Resultados: the form, the report and its chart, from `GET /api/sections/results` and the comparison rules of `/results-model.js` |
+| `/_frame/v1/results.js`, `results-state.js`, `results-facts.js`, `results-view.js`, `results-chart.js`, `results.css` | Resultados (`/next/resultados/`): the last client and period this person saw, from `GET /api/sections/results` and `GET /api/sections/paid`, each only with its own permission (`results`, `paid`). See «Resultados» |
+| `/_frame/v1/report.js`, `report-model.js` | The previous Resultados, a form. No page loads `report.js` since the interface proposal; `report-model.js` names the rows and the failures of the new one |
 | `/_frame/v1/profile.js`, `profile-model.js` | Mi perfil: `page.js` and, in «Mi agente», the person's access to the WhatsApp agent, read from `GET /api/whatsapp-binding` and changed with `POST` (`{ action, binding_id, version }`, `X-CSRF-Token`) |
 | `/_frame/v1/guides.js` | Guías: `page.js` and the video player, which reads `/guias/videos.json` |
 | `/404.html`, `/403.html` | «Not found»: what the BFF answers, with 404, to a navigation (`Sec-Fetch-Mode: navigate` or `Accept: text/html`, GET or HEAD) that leads nowhere, under `/next/` or anywhere else, with or without a session. «No access»: the same for a page of the portal the person may not open (see «Saved addresses»). Static pages with no rail and no script but `pre.js`. Anything that is not a navigation still gets the plain text |
@@ -323,7 +324,7 @@ on beside the previous one, are not read any more: an installation that still ha
   toca hoy»: what blocks everything is read first. `connect` is used only when it
   is a path of this site (it starts with one `/`); anything else is treated as absent. The link adds
   `?next=<the page's path>` when the BFF would accept that address, so the connection comes back to the page the
-  person was on. Resultados does not read until a project is chosen, and a session without Plane has none: there
+  person was on. Resultados reads the report of one client, and a session without Plane has none: there
   the state comes from the session (`plane_connected: false`, with the link only when `plane_connectable` is true)
   instead of «No tienes proyectos a la vista». Mi perfil reads no section, so it takes the state from the session too
   and shows it whole above «Tu rol»: a person on their first day reads there what is missing and who to ask. A 409 with another code, and every other status, keep their meaning.
@@ -1031,7 +1032,20 @@ What a screen reader gets, kept by `tests/frame-semantics.test.mjs`:
   the top bar is `role="banner"`. In the menu, each list after the first is named by what stands above it
   (`aria-labelledby`: the group's label, and for Ayuda its `<summary>`).
 - What happens says itself once: a live region is never put around another. In Resultados the report is not a live
-  region: «loading», a failure and «Informe cargado.» (`results.ready`) are each a `role="status"` or `alert`.
+  region: one hidden `role="status"` says the client and whether it goes better or worse.
+
+## Resultados
+
+- **The address is what is seen:** `?cliente=` (a `cl_…`, the ID of a project, or `todos`), `desde` and `hasta`, and only
+  when they are not the usual ones `antes_desde` and `antes_hasta`, `dato` (the unit), `fuente`, `por` (`channels`, `models`)
+  and `serie` (`day`, `week`). It carries dates and not «the last 30 days», so whoever receives it sees the same figures on
+  any day. `?periodo=` with a key of Clientes is accepted and turned into its dates. An address that names nobody opens the
+  last client and period of this person, which stay in this browser (`ok:results:<person>`) without names or figures.
+- **Each part has its permission:** without `results` there is no report, without `paid` there are no ads, alerts or offers,
+  and with neither the page says so. The menu shows Resultados only with `results`.
+- **What is not known is said:** with readings missing, a change that could be only what is missing has no verdict and no
+  colour. Leads and opportunities are never added, nor the leads of the CRM and those of the ads.
+- **The alerts are those of now,** whatever period is chosen: they are read without dates.
 
 ## Print
 
@@ -1050,7 +1064,7 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   bar off the paper (`.ok.ok-bridge`); a module's own content and a team tool's frame are theirs.
 - **Printed:** the page heading and the content, whole: a row held behind «Ver N más» (`data-ok-held`) is hidden by a
   `@media screen` rule only, so paper prints every row of Plan, Estudio and Paid Media and not the button. What the hidden filters chose is said by the page itself:
-  Resultados names the project and both periods in its `h2`, Plan the month in its lede and the brand above
+  Resultados names the client in its `h2` and both periods under it, Plan the month in its lede and the brand above
   each model.
 - **Always the light palette** of the theme in use: the dark blocks of `tokens.css` are `@media screen`, and the print
   block sets tokens on `.ok` (`--ok-bg` and `--ok-surface-2` take `--ok-surface`, `--ok-shadow` is `none`, `--ok-link`
