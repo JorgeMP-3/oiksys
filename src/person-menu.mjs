@@ -69,7 +69,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id);
   const menu = (order ?? role?.menu)?.map(lookup).filter(Boolean) ?? [...index.values()];
   // Todo lists first what this person uses, in their order, and last who administers and their own account.
-  const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "company", "perfil"];
+  const place = new Map(menu.map((item, i) => [item.id, i])), last = ["company", "administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
   const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.help ?? (full ? PAGES.guias : PAGES.noticias))];

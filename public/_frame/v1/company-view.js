@@ -23,11 +23,11 @@ const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function mountCompany(place, { company, needs }) {
   // What is only of this screen: a word being corrected by hand, and the logo that is being read.
-  const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: OWN, hex: null }, seen = { role: null, shown: null, looking: false }, look = createLook();
+  const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: OWN, hex: null }, seen = { role: null, shown: null, looking: false, top: 0 }, look = createLook();
   const draft = () => company.state().draft, word = (text, noun = draft().noun) => clientText(text, noun ?? undefined);
   const nameOf = (entry) => (entry.id.startsWith("tool:") ? entry.label : word(entry.label));
   const peopleOf = (id) => company.state().server.people.filter((person) => person.role === id);
-  const labels = (people) => people.map((person) => draft().roles[person.role].label);
+  const labels = (people) => (people.length === company.state().server.people.length ? [T.applications.everyone] : people.map((person) => draft().roles[person.role].label));
   /** What is not right shows once the person has asked to save. */
   const wrongIn = (part, role) => { const { shown } = company.state(); return shown?.part === part && (role === undefined || shown.role === role) ? shown.problem : null; };
   const note = (text, id) => (text ? html`<p class="ok-fill-note" id=${id ?? nothing}>${text}</p>` : nothing);
@@ -46,10 +46,10 @@ export function mountCompany(place, { company, needs }) {
     } catch (error) { Object.assign(ui, { reading: false, logo: error.kind ?? "type" }); draw(); }
   }
   function logo() {
-    const { logo: one } = draft(), choose = (event) => { takeLogo(event.target.files[0]); event.target.value = ""; };
+    const { logo: one } = draft(), fit = one && Math.min(56 / one.height, 150 / one.width), choose = (event) => { takeLogo(event.target.files[0]); event.target.value = ""; };
     return html`<fieldset class="ok-part" @dragover=${(event) => event.preventDefault()} @drop=${(event) => { event.preventDefault(); takeLogo(event.dataTransfer.files[0]); }}>
       <legend>${T.logo.label}</legend>
-      ${one ? html`<div class="ok-grounds">${["light", "dark"].map((ground) => html`<figure data-ground=${ground} data-on=${one.on}><span><img src=${one.src} width=${one.width} height=${one.height} alt=${T.logo[ground]}></span></figure>`)}</div>` : nothing}
+      ${one ? html`<div class="ok-grounds">${["light", "dark"].map((ground) => html`<figure data-ground=${ground} data-on=${one.on}><span><img src=${one.src} width=${Math.round(one.width * fit)} height=${Math.round(one.height * fit)} alt=${T.logo[ground]}></span></figure>`)}</div>` : nothing}
       <div class="ok-part-do">
         <label class="ok-btn ok-file"><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ?disabled=${ui.reading} @change=${choose}><span>${ui.reading ? T.logo.reading : one ? T.logo.change : T.logo.add}</span></label>
         ${one ? button({ label: T.logo.remove, variant: "quiet", click: () => { ui.colours = []; company.change({ logo: null }); } }) : nothing}
@@ -171,7 +171,7 @@ export function mountCompany(place, { company, needs }) {
   const clear = () => Object.assign(ui, { byHand: false, other: false, logo: null, hex: null, colours: [] });
   function pending() {
     const parts = company.parts();
-    return html`<div class="ok-pending" role="status">${parts.length ? html`<span>${T.pending(parts.map((part) => T.parts[part]))}</span>${button({ label: T.discard, variant: "quiet", click: () => { clear(); company.discard(); } })}` : html`<span></span>`}<span class="ok-pending-see">${button({ label: T.see, click: () => company.looking(true) })}</span></div>`;
+    return html`<div class="ok-pending" role="status">${parts.length ? html`<span>${narrow.matches && parts.length > 1 ? T.count(parts.length) : T.pending(parts.map((part) => T.parts[part]))}</span>${button({ label: T.discard, variant: "quiet", click: () => { clear(); company.discard(); } })}` : html`<span></span>`}<span class="ok-pending-see">${button({ label: T.see, click: () => company.looking(true) })}</span></div>`;
   }
 
   const VIEWS = { brand, words, roles, applications };
@@ -189,7 +189,12 @@ export function mountCompany(place, { company, needs }) {
     </div>`, place);
     // The focus: to what is not right, and to the title when the preview takes the screen or leaves it.
     if (state.shown && state.shown !== seen.shown) place.querySelector("[aria-invalid], .ok-problem")?.focus?.();
-    if (looking !== seen.looking) document.querySelector(".ok-band-title").focus({ preventScroll: true });
+    if (looking !== seen.looking) {
+      // On a phone the preview takes the page: it starts at the top, and the form comes back where it was.
+      if (looking) seen.top = scrollY;
+      scrollTo(0, looking ? 0 : seen.top);
+      document.querySelector(".ok-band-title").focus({ preventScroll: true });
+    }
     if (state.role && state.role !== seen.role) place.querySelector(`[data-role="${state.role}"]`)?.scrollIntoView({ block: "nearest" });
     Object.assign(seen, { shown: state.shown, looking, role: state.role });
   }

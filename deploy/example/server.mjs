@@ -474,7 +474,8 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
   const clients = await directory(f.server);
-  const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts, session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure });
+  const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts, session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure,
+    finish: (html, req) => withOwnPlane(html, demoOrigin(req)) });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(company.around(answer), port, host, closers);
