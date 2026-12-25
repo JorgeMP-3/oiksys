@@ -1,16 +1,17 @@
+import T from "../es.mjs";
 import { MODULE_PATHS, CLIENT_MODULES, INSTALLED } from "../modules.mjs";
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { equalSecret, safeNext } from '../session-store.mjs';
 import { IDENTITY_ISSUER, IDENTITY_MODULES } from './jwt.mjs';
 import { INSTALLATION } from '../installation.mjs';
-import { probePerson } from './sonda.mjs';
+import { probePerson } from './probe.mjs';
 
 const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';
 const PERSON = '/internal/identity/v1/people/';
-// Agentes paths (#1530): the proxy matches them decoded, case-insensitive and with merged slashes, so only the canonical
+// Agentes paths: the proxy matches them decoded, case-insensitive and with merged slashes, so only the canonical
 // form is accepted (null: ambiguous, refused with 400); 'hermes' is Hermes's panel, which always needs the factor.
-export function agentesPath(pathname) {
+export function agentsPath(pathname) {
   let normal;
   try { normal = decodeURIComponent(pathname); } catch { return null; }
   normal = posix.normalize(normal.toLowerCase().replace(/\/{2,}/g, '/'));
@@ -22,7 +23,7 @@ export function agentesPath(pathname) {
 // ever forwards it (`@internal`).
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 // An assertion with less life than this is not reused: it would reach the module expired (exp is in seconds and the
-// module gives no margin) and would give 401. Another is issued; the one there was is never extended (#172).
+// module gives no margin) and would give 401. Another is issued; the one there was is never extended.
 export const REUSE_MARGIN = 3_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHADOW_TIMEOUT = 2_000;
@@ -36,39 +37,22 @@ function runShadow(compute) {
       .finally(() => clearTimeout(timer));
   });
 }
-// The only 403 code verify tells apart (#1544): the forward_auth of the proxy hands it to the browser as is.
+// The only 403 code verify tells apart: the forward_auth of the proxy hands it to the browser as is.
 export const SECOND_FACTOR_REQUIRED = 'second_factor_required';
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 // Hermes's panel only (the own agent): a holder of
 // agente · administrar whose session lacks the second factor reads why, in a page of its own when the browser navigates.
 // Same 403 and no script; any other request gets the JSON code. Everyone else keeps the generic refusal.
-export const SECOND_FACTOR_MESSAGE = 'Completa el segundo factor para entrar';
+export const SECOND_FACTOR_MESSAGE = T.secondFactor.message;
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export function secondFactorPage(addFactor = INSTALLATION.secondFactor) {
-  return `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${SECOND_FACTOR_MESSAGE}</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:3rem 1rem;color:#1f2430;background:#f6f7f9}main{max-width:32rem;margin:0 auto}h1{font-size:1.5rem;margin:0 0 .75rem}a{color:#0b57d0}p{margin:0 0 1rem}</style>
-</head>
-<body>
-<main>
-<h1>${SECOND_FACTOR_MESSAGE}</h1>
-<p>Tu cuenta puede administrar los agentes. Para abrir este panel, vuelve a entrar y confirma tu segundo factor. Si aún no lo tienes, añádelo primero.</p>
-<p><a href="${escapeHtml(addFactor)}">Añadir el segundo factor</a></p>
-<p><a href="/">Volver al inicio</a></p>
-</main>
-</body>
-</html>
-`;
+  return T.secondFactor.page(SECOND_FACTOR_MESSAGE, escapeHtml(addFactor));
 }
 const SECOND_FACTOR_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
   'cache-control': 'private, no-store' }).end(JSON.stringify(body));
 
-// Plane down in a session (#227): a mark in identity_snapshots with the time of the outage, and the snapshots with
+// Plane down in a session: a mark in identity_snapshots with the time of the outage, and the snapshots with
 // clients go away. The mark is not an assertion (its jti comes out in no token) and expires like the snapshots. Issuing
 // with clients and withdrawing them go under the same lock per session: an issue that read Plane before the outage no
 // longer saves its snapshot. The mark only moves forward: a degradation that arrives late with an earlier time does not
@@ -85,7 +69,7 @@ export async function withdrawClients(db, sessionId, at) {
 }
 
 function readIdentity(identity) {
-  // OikSys identity without Plane (the own login with no Plane connected, or Plane down, #226): plane_role null and no
+  // OikSys identity without Plane (the own login with no Plane connected, or Plane down): plane_role null and no
   // projects. It comes out with no clients, because Plane still says who sees which client: it never gives more access.
   const local = identity?.plane_role === null && Array.isArray(identity.projects) && identity.projects.length === 0;
   if (!UUID.test(identity?.id) || (!local && ![5, 10, 15, 20].includes(identity.plane_role))
@@ -93,7 +77,7 @@ function readIdentity(identity) {
   const ids = identity.projects.map(project => project.id);
   if (ids.some(id => !UUID.test(id)) || new Set(ids).size !== ids.length) fail(503, 'identity_unavailable');
   // /nexo/me has no profile fields. The additive Plane reader will supply them later. capabilities is part of the hash
-  // of authorization_version: withdrawing the administration changes the version (#205).
+  // of authorization_version: withdrawing the administration changes the version.
   const client = identity.local_membership ? identity.is_guest : local ? identity.is_guest !== false : identity.plane_role === 5;
   return { user: { id: identity.id, member_type: client ? 'client' : 'team', email: null, email_verified: false, language: 'es' },
     clients: ids.sort().map(id => ({ id, level: 'read' })),
@@ -101,20 +85,20 @@ function readIdentity(identity) {
 }
 
 // `revalidate(session)`, if given, is called before an assertion already issued is delivered or read: whatever closes a
-// session without deleting its row yet (a removal in the map of the own login, #153) counts on the next request.
-// `capabilities(userId)`, if given, returns the current capability reading only the BFF's database (#225): withdrawing
+// session without deleting its row yet (a removal in the map of the own login) counts on the next request.
+// `capabilities(userId)`, if given, returns the current capability reading only the BFF's database: withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientesPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
-  // second factor (#1530). Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
+  // second factor. Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
-  // `secondFactorHolder(userId)`: true when that person holds what the factor protects (#1544). Asked only after a refusal
+  // `secondFactorHolder(userId)`: true when that person holds what the factor protects. Asked only after a refusal
   // on verify, so the browser learns that the factor is what is missing (`second_factor_required`, same 403) only from the
   // MFA branch and only if the person holds the grant. A lookup error or anything else keeps the generic refusal.
   const checkApplication = async (id, user) => {
     if (INSTALLED.has(id) && await applicationAllowed?.(id, user) !== true) fail(403, 'module_forbidden');
   };
-  const agentesGate = async (session, userId, hermes = false, visible = false) => {
+  const agentsGate = async (session, userId, hermes = false, visible = false) => {
     if (typeof secondFactor !== 'function') fail(503, 'identity_unavailable');
     if (await secondFactor(session, userId, hermes) === true) return;
     let holder = false;
@@ -140,23 +124,23 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     if (sourceMode === 'local' && membership && await membership(session.user.id) === null) fail(403, 'module_forbidden');
     const value = readIdentity(session.user);
     if (membershipMode && await membershipMode() !== sourceMode) fail(503, 'identity_unavailable');
-    // see_clients comes from the setting in force (personas.incluir_clientes), and only for whoever administers (#225).
+    // see_clients comes from the setting in force (personas.incluir_clientes), and only for whoever administers.
     if (capabilities) value.capabilities.see_clients = value.capabilities.manage_people && (await capabilities(value.user.id)).see_clients === true;
     if (!signer.allowsMember(module, value.user.member_type)) fail(403, 'module_forbidden');
     await checkApplication(module, value.user.id);
     // Installed applications only get registry IDs, never the person's Plane projects.
     if (INSTALLED.has(module)) value.clients = [];
     let shadow;
-    if (INSTALLED.has(module) || clientesPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
+    if (INSTALLED.has(module) || clientsPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
       const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : module;
       const mapped = CLIENT_MODULES.includes(mappedModule);
       const compute = async () => {
         if (!mapped) return { clientes: [] };
-        const result = await panelClients(value.user.id, mappedModule, value.clients, !tool && clientesPanel === 'sombra', value.user.member_type === 'client');
+        const result = await panelClients(value.user.id, mappedModule, value.clients, !tool && clientsPanel === 'sombra', value.user.member_type === 'client');
         if (value.user.member_type === 'client') result.clientes = [];
         return result;
       };
-      if (clientesPanel === 'sombra' && !tool && !INSTALLED.has(module)) {
+      if (clientsPanel === 'sombra' && !tool && !INSTALLED.has(module)) {
         if (mapped) shadow = compute;
       } else {
         const result = await compute();
@@ -235,7 +219,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (INSTALLED.has(module) && (rawPath !== target.pathname || /%|\/\//.test(rawPath)
           || (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');
         // The raw path first: the URL parser already resolved dot segments that the proxy cleans differently.
-        if (module === 'agente' && (rawPath !== target.pathname || agentesPath(rawPath) === null)) fail(400, 'invalid_request');
+        if (module === 'agente' && (rawPath !== target.pathname || agentsPath(rawPath) === null)) fail(400, 'invalid_request');
         const cookies = (req.headers.cookie ?? '').split(';').filter(part => part.slice(0, part.indexOf('=')).trim() === '__Host-nexo');
         const local = cookies.length === 1 ? await sessions.get(cookies[0].slice(cookies[0].indexOf('=') + 1)) : null;
         if (local?.tokens?.provider === 'sonda') {
@@ -300,7 +284,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (!await sessions.active(local.id)) fail(401, 'authentication_required');
         if (revalidate && !await revalidate(local)) { cache.delete(key); fail(401, 'authentication_required'); }
         // The reason is shown only on Hermes's panel: ordinary Agentes keeps the generic refusal.
-        if (module === 'agente') { const hermes = agentesPath(rawPath) === 'hermes'; await agentesGate(local, entry.user, hermes, hermes); }
+        if (module === 'agente') { const hermes = agentsPath(rawPath) === 'hermes'; await agentsGate(local, entry.user, hermes, hermes); }
         await checkApplication(module, entry.user);
         if (own && (entry.user !== toolUser || (await b2.resolve(toolName))?.id !== tool.id)) fail(404, 'not_found');
         res.writeHead(204, { 'x-oiksys-identity': entry.token, 'cache-control': 'private, no-store' }).end();
@@ -349,7 +333,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           }
         }
         delete value._tool;
-        if (claims.aud === 'agente') await agentesGate(row.session_id ? await sessions.byId(row.session_id) : null, value.user.id);
+        if (claims.aud === 'agente') await agentsGate(row.session_id ? await sessions.byId(row.session_id) : null, value.user.id);
         if (membershipMode && (value._membership_mode ?? 'legacy') !== await membershipMode()) fail(401, 'invalid_identity');
         delete value._membership_mode;
         if (membership) {

@@ -1,9 +1,10 @@
-// Planificador (nexo-planificador.v1): it groups and labels what Plane gives. It computes no new figures: the spending
+// «Planificador» (nexo-planificador.v1): it groups and labels what Plane gives. It computes no new figures: the spending
 // and the leads of a group are sums of what each piece brings in the same currency, and what is missing is said, it is
 // never zero. No DOM, to test it with node --test.
+import T from "./es.js";
 import { dinero } from "./dinero.js";
-const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-export const NO_BRAND = "Sin ficha de oferta", NO_MODEL = "Sin modelo";
+const MONTHS = T.planner.months;
+export const NO_BRAND = T.planner.noOffer, NO_MODEL = T.planner.noModel;
 
 export const shiftMonth = (month, delta) => {
   const [year, number] = month.split("-").map(Number), index = year * 12 + number - 1 + delta;
@@ -17,44 +18,42 @@ export const currentMonth = (now = new Date()) => {
 };
 
 const integer = new Intl.NumberFormat("es-ES");
-// Money, with the shell's single formatter (#421): the Planificador only adds up euros.
+// Money, with the shell's single formatter: the «Planificador» only adds up euros.
 export const money = (value) => dinero(value, "EUR");
 export const count = (value) => Number.isFinite(value) ? integer.format(value) : "—";
 export const shortDate = (iso) => iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z")) : "";
 
-const PHASES = { briefing: "Briefing", needs_information: "Falta información", ready_for_design: "Lista para diseñar", producing: "En producción",
-  needs_attention: "Necesita atención", proposal_review: "Propuesta en revisión", final_review: "Revisión final", production: "Lista para publicar" };
-const GROUPS = { backlog: "Pendiente", unstarted: "Sin empezar", started: "En marcha", completed: "Hecha", cancelled: "Cancelada", triage: "Por clasificar" };
-export const stateLabel = (row) => PHASES[row.phase] ?? row.state?.name ?? GROUPS[row.state?.group] ?? "Sin estado";
-export const ORDERS = { new_campaign: "Campaña nueva", modify_elements: "Cambio de elementos", modify_price: "Cambio de precio", clone: "Clon del mes anterior" };
-export const LEGALS = { generado: "Legal generado", aportado: "Legal aportado", sin_plantilla: "Sin plantilla de legal", faltan_datos: "Faltan datos para el legal",
-  condicion_no_cumplida: "No cumple la condición del legal", descuadre: "Descuadre en el legal" };
+const PHASES = T.planner.phases;
+const GROUPS = T.planner.groups;
+export const stateLabel = (row) => PHASES[row.phase] ?? row.state?.name ?? GROUPS[row.state?.group] ?? T.planner.noState;
+export const ORDERS = T.planner.orders;
+export const LEGALS = T.planner.legals;
 const LEGAL_TONE = { generado: "good", aportado: "good", descuadre: "bad", faltan_datos: "warn", condicion_no_cumplida: "warn", sin_plantilla: "warn" };
 
 // Validity of the offer as Plane gives it: inclusive, and with no date = unknown, never in force.
 export function validity(offer) {
-  if (!offer || offer.state !== "available") return { text: "Sin ficha de oferta", tone: "muted" };
-  if (offer.expired === true) return { text: `Oferta caducada el ${shortDate(offer.valid_until)}`, tone: "bad" };
-  if (offer.expired === false) return { text: `Oferta hasta el ${shortDate(offer.valid_until)}`, tone: "good" };
-  return { text: "Oferta sin fecha de validez", tone: "warn" };
+  if (!offer || offer.state !== "available") return { text: T.planner.noOffer, tone: "muted" };
+  if (offer.expired === true) return { text: T.planner.offerExpired(shortDate(offer.valid_until)), tone: "bad" };
+  if (offer.expired === false) return { text: T.planner.offerUntil(shortDate(offer.valid_until)), tone: "good" };
+  return { text: T.planner.offerUndated, tone: "warn" };
 }
 export const legal = (offer) => offer?.state === "available" && offer.legal_status ? { text: LEGALS[offer.legal_status] ?? offer.legal_status, tone: LEGAL_TONE[offer.legal_status] ?? "muted" } : null;
 
-// An alert only if there are active ads: the same as Paid Media warns of (#1079).
+// An alert only if there are active ads: the same as Paid Media warns of.
 export function alerts(row) {
   const out = [], active = row.ads?.active ?? 0;
-  if (active && row.offer?.state === "available" && row.offer.expired === true) out.push("Oferta caducada con anuncios activos");
-  if (active && row.offer?.state === "available" && row.offer.expired == null) out.push("Oferta sin fecha con anuncios activos");
-  if (row.offer?.legal_status === "descuadre") out.push("Descuadre en el legal");
+  if (active && row.offer?.state === "available" && row.offer.expired === true) out.push(T.planner.alertExpired);
+  if (active && row.offer?.state === "available" && row.offer.expired == null) out.push(T.planner.alertUndated);
+  if (row.offer?.legal_status === "descuadre") out.push(T.planner.legalMismatch);
   return out;
 }
 
 // The decision is not saved in Plane (v1): its effect is shown.
 export function decision(row, nextMonth) {
-  if (row.continued) return { id: "sigue", text: `Sigue en ${monthName(nextMonth)}`, tone: "good", link: row.continued };
-  if (row.ads && row.ads.linked > 0 && row.ads.active === 0) return { id: "pausada", text: "Anuncios pausados", tone: "neutral" };
-  if (row.ads?.active > 0) return { id: "pendiente", text: "Sin decidir", tone: "warn" };
-  return { id: "sin_clon", text: `No se ha clonado a ${monthName(nextMonth)}`, tone: "neutral" };
+  if (row.continued) return { id: "sigue", text: T.planner.continues(monthName(nextMonth)), tone: "good", link: row.continued };
+  if (row.ads && row.ads.linked > 0 && row.ads.active === 0) return { id: "pausada", text: T.planner.paused, tone: "neutral" };
+  if (row.ads?.active > 0) return { id: "pendiente", text: T.planner.undecided, tone: "warn" };
+  return { id: "sin_clon", text: T.planner.notCloned(monthName(nextMonth)), tone: "neutral" };
 }
 
 // The result of a piece: the first group of Analysis (currency, definition of lead, source) and how many more there
@@ -84,7 +83,7 @@ const spendOf = (rows) => rows.reduce((sum, row) => sum + (row.results ?? []).re
 // chosen month.
 export const nextOf = (value, list) => list === "previous" ? value.month : shiftMonth(value.month, 1);
 
-export const SHOWS = { all: "Todo", alerts: "Con alertas", live: "Con anuncios activos", pending: "Sin publicar", undecided: "Sin decidir" };
+export const SHOWS = T.planner.shows;
 export function visibleRow(row, { type = "all", dealer = "all", show = "all" } = {}, nextMonth = "") {
   if (type !== "all" && row.vn_vo !== type) return false;
   if (dealer !== "all" && row.project_id !== dealer) return false;
@@ -106,7 +105,7 @@ export function board(value, filters = {}) {
     const models = brands.get(brand);
     if (!models.has(model)) models.set(model, new Map());
     const dealers = models.get(model);
-    if (!dealers.has(row.project_id)) dealers.set(row.project_id, { project: projects.get(row.project_id)?.project ?? { id: row.project_id, name: "Proyecto" }, current: [], previous: [] });
+    if (!dealers.has(row.project_id)) dealers.set(row.project_id, { project: projects.get(row.project_id)?.project ?? { id: row.project_id, name: T.planner.project }, current: [], previous: [] });
     dealers.get(row.project_id)[list].push(row);
   };
   for (const list of ["current", "previous"]) for (const row of value[list] ?? []) if (visibleRow(row, filters, nextOf(value, list))) add(list, row);
