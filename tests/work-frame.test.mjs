@@ -38,7 +38,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.goto(origin + path);
         const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-side [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
         assert.ok(marked.length <= 1, path);
-        if (marked.length && path !== "/next/guias/") assert.equal(marked[0], title);
+        // A page that is in no list of the menu is under «Menú completo».
+        if (marked.length && path !== "/next/guias/") assert.ok([title, "Menú completo"].includes(marked[0]), path);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
@@ -122,6 +123,19 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await one.waitForFunction(() => document.querySelector(".ok-who.is-side .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
       }
       await other.goto(origin + "/next/?rol=admin");
+    });
+
+    open("a page that was taken from somebody leaves their menu when they come back to the tab", "/next/", async ({ page }) => {
+      const loads = []; page.on("load", () => loads.push(page.url()));
+      const back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.waitForSelector(".ok-row");
+      await Promise.all([page.waitForResponse((one) => one.request().resourceType() === "fetch" && new URL(one.url()).pathname === "/next/"), back()]);
+      await page.waitForTimeout(300);
+      assert.equal(loads.length, 0, "nothing has changed");
+      const less = (text) => text.replace(/<li>(?:(?!<\/li>).)*Clientes(?:(?!<\/li>).)*<\/li>/gs, "").replace('"later"', '"later","x"');
+      await page.route((url) => url.pathname === "/next/", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: less(await answer.text()) }); });
+      await Promise.all([page.waitForEvent("load"), back()]);
+      assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 0);
     });
 
     open("the page does not move while it loads", "/next/todo/", async ({ page, origin }) => {

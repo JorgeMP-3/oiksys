@@ -124,6 +124,16 @@ export function returned(tell) {
   });
 }
 
+// The menu, the catalogue and what the page may ask for are written by the server. When it would write them otherwise now,
+// because somebody has changed what this person may open, the page is loaded again: where it was is in its address, and
+// what was half written, in the tab.
+const written = (from) => from.querySelector("#ok-data")?.textContent;
+async function renew() {
+  const now = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok && !response.redirected ? response.text() : ""), () => "");
+  const next = now && written(new DOMParser().parseFromString(now, "text/html"));
+  if (next && next !== written(document)) location.reload();
+}
+
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
   const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
@@ -148,5 +158,5 @@ function health() {
 }
 
 /** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
-export function startFrame({ own } = {}) { person(); search(own); guard(); health(); }
+export function startFrame({ own } = {}) { person(); search(own); guard(); health(); returned(renew); }
 export { PAGES, T };

@@ -116,7 +116,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       context.team = new Map(await Promise.all(people.map(async id => [id, await recipientScope(id)])));
     }
     // Never move a task to someone who would have no way to see it, including after a grant was withdrawn.
-    const recipient = path.endsWith("/assign") ? body?.person_id : path === "/api/work/v1/todos" ? body?.assignee_id : null;
+    const recipient = path.endsWith("/assign") ? body?.person_id : path === "/api/work/v1/todos" || path.endsWith("/edit") ? body?.assignee_id : null;
     if (write && recipient != null) {
       if (!people.includes(recipient)) return error(422, "invalid_request");
       context.recipientClients = await recipientScope(recipient);

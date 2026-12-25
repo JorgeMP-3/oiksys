@@ -11,6 +11,7 @@ import { addressOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText } from "./work-actions.js";
 import { namedDay, shortDay, shortMoment } from "./work-dates.js";
+import { editTodo } from "./todo-edit.js";
 import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, kept, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
 
 const t = T.clients, a = T.actions;
@@ -119,6 +120,11 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
 
   // ── The open client ───────────────────────────────────────────────────────
   /** The to-dos of this client, of everybody: one line to add another without leaving the page. */
+  // Who there is, asked when the first one opens. If it cannot be read, its words and its day can still be corrected.
+  const openTodo = async (row) => { ui.people ??= await clients.people().catch(() => null); editTodo(row, { people: ui.people, clients: clients.state().list.clients, save: (change) => clients.edit(row, change) }); };
+  // A deletion that fails is said beside its row.
+  const remove = async (row) => { ui.why = null; const why = await clients.remove(row); if (why) { ui.why = { key: row.key, ...why }; draw(); } };
+  const more = (row) => [["edit", "edit", openTodo], ["delete", "trash", remove]].filter(([id]) => row.actions.includes(id)).map(([id, sign, run]) => ({ id, label: a[id], icon: sign, needs: needsOf(id, row), run: () => run(row) }));
   function todos(answer) {
     const state = clients.state();
     const add = async (event) => {
@@ -138,10 +144,10 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       field.focus();
     };
     return html`${answer.kind === "empty" ? quiet(t.todos.empty) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
-      const why = state.problems.get(row.key), busy = state.busy.has(row.key), who = row.people[0];
+      const why = state.problems.get(row.key) ?? (ui.why?.key === row.key ? ui.why : null), items = more(row), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
         <span><b>${row.title}</b><small>${who ? html`<span>${who.id === me ? t.todos.mine : who.name}</span>` : nothing}${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
-        ${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}
+        <span class="ok-todo-do">${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}${items.length ? menu({ title: row.title, items, trigger: { label: T.more, about: row.title, icon: "dots", only: true, variant: "quiet", disabled: busy } }) : nothing}</span>
         ${why ? problemLine(problemText(why), why.kind === "unknown" ? html`<button type="button" @click=${() => clients.finish(row)}>${a.check}</button>` : nothing) : nothing}
       </li>`;
     })}</ul>`}
@@ -216,10 +222,10 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, html`${kept(clients.draftOf())}${button({ label: t.list, click: () => clients.open(null) })}`)}</article>`)}
-      ${doneLine({ done, name: done && (t.did[done.action] ?? a.did[done.action]), undo: (done?.undo || done?.todo) && clients.undo, dismiss: clients.dismiss })}
+      ${doneLine({ done, name: done && (done.action === "given" ? a.did.given(done.to) : t.did[done.action] ?? a.did[done.action]), undo: (done?.undo || done?.todo) && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     const rows = clients.waiting() ?? 0;
-    if (!opened && rows < seen.rows) left();
+    if (opened) left(false); else if (rows < seen.rows) left();
     seen.rows = rows;
     // The focus: to the client that has just opened, and back to its row when it closes.
     if (opened && open) place.querySelector("#ok-client-title")?.focus({ preventScroll: true });

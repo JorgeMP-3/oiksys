@@ -70,6 +70,7 @@ export function clientReads({ read, link, session = null }) {
     figures,
     // The next thing this person has to do for each client, where the to-dos are of OikSys.
     todos: async () => todoRows(await read("/api/work/v1/todos")),
+    people: async () => ((await read("/api/work/v1/people")).people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })),
     later: async () => laterOf(await read("/api/work/v1/later")),
     registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
     block: (name) => BLOCKS[name] ?? null,

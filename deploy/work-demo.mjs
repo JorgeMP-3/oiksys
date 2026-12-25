@@ -48,10 +48,10 @@ const START = {
     tasks: [], pieces: [], conversations: null, notices: [], offers: [], alerts: [],
     agents: null,
     todos: [
-      { id: "d1", title: "Llamar al proveedor de herrajes", client: null, due: -1, who: "lucia", text: "Faltan las bisagras de la puerta de la librería." },
-      { id: "d2", title: "Entregar la barra", client: client(1), due: 0, who: "lucia", text: "Llevar también los dos soportes y el aceite." },
-      { id: "d3", title: "Pedir el listón de roble", client: client(0), due: 2, who: "mateo", text: "Doce metros, de 40 × 20." },
-      { id: "d4", title: "Medir las balconeras", client: client(2), due: null, who: "lucia", text: "Son seis. La última hace esquina." },
+      { id: "d1", title: "Llamar al proveedor de herrajes", client: null, due: -1, who: "lucia", creator: "lucia", text: "Faltan las bisagras de la puerta de la librería." },
+      { id: "d2", title: "Entregar la barra", client: client(1), due: 0, who: "lucia", creator: "lucia", text: "Llevar también los dos soportes y el aceite." },
+      { id: "d3", title: "Pedir el listón de roble", client: client(0), due: 2, who: "mateo", creator: "lucia", text: "Doce metros, de 40 × 20." },
+      { id: "d4", title: "Medir las balconeras", client: client(2), due: null, who: "lucia", creator: "lucia", text: "Son seis. La última hace esquina." },
     ],
   }),
 };
@@ -72,7 +72,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     personal = new Map();
     for (const kind of Object.values(world)) for (const item of kind ?? []) {
       item.revision = 1;
-      for (const key of ["who", "author"]) if (item[key]) item[key] = ids[item[key]] ?? item[key];
+      for (const key of ["who", "author", "creator"]) if (item[key]) item[key] = ids[item[key]] ?? item[key];
     }
   }
   restart();
@@ -103,8 +103,10 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       && (source !== "todos" || one.client || one.who === me || one.creator === me);
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
+    // Whoever wrote it, has it or gave it last may correct it; and anybody who sees it, while it is nobody's.
+    const manages = one => !one.who || [one.who, one.creator, one.changedBy].includes(me);
     const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: client(one.client),
-      assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign"] });
+      assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit", "delete"] : [])] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
     const current = (one, value) => Object.entries(approval(one)).every(([key, expected]) => value?.[key] === expected);
@@ -219,17 +221,18 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (again) return [200, work({ item: todo(again) })];
       const title = typeof body?.title === "string" && body.title.trim();
       if (!title || title.length > 200 || (body.due != null && !validDay(body.due))
+        || (body.note != null && (typeof body.note !== "string" || body.note.length > 2000))
         || (body.assignee_id != null && !people.has(body.assignee_id))) return invalid();
       if (body.client_id != null && !directory.has(body.client_id)) return missing();
       if (!canReceive(body.client_id)) return error(403, "recipient_unavailable");
-      const one = { id: randomUUID(), title, creator: me, client: body.client_id ?? null,
+      const one = { id: randomUUID(), title, text: body.note ?? "", creator: me, client: body.client_id ?? null,
         due: body.due ?? null, who: body.assignee_id ?? null, revision: 1, request: body.request_id ?? null };
       if (context.conflict) return conflict(one);
       world.todos.push(one);
       return [201, work({ item: todo(one) })];
     }
     const agent = /^\/api\/agentes\/v2\/notices\/([\w-]+)\/read$/.exec(path);
-    const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|classify|changes|later)$/.exec(path);
+    const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|edit|delete|classify|changes|later)$/.exec(path);
     if (!agent && !match) return null;
     const [, source, id, action] = agent ? ["", "agents", agent[1], "read"] : match;
     const signal = action === "later" && of(source) === "signals";
@@ -239,11 +242,12 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     // the conflict, and with the new one I can take it back, while I can see the client and the last change was mine.
     const moved = () => lists[source].find(item => item.id === id && item.changedBy === me
       && [item.revision, item.revision - 1].includes(body?.revision) && visibleToMe(item));
-    const one = find(source, id) ?? (action === "assign" && ["tasks", "todos"].includes(source) && moved());
+    const one = find(source, id) ?? ((action === "assign" && source === "tasks" || ["assign", "edit"].includes(action) && source === "todos") && moved());
     if (!one) return missing();
-    const versioned = ["tasks", "todos"].includes(source) && ["done", "assign"].includes(action);
+    const versioned = ["tasks", "todos"].includes(source) && (["done", "assign"].includes(action) || source === "todos" && ["edit", "delete"].includes(action));
     if (context.conflict && !versioned) return conflict(one);
     const key = source + ":" + id;
+    let next;
     if (action === "later") {
       if (body?.until === null) later.delete(key);
       else if (validDay(body?.until) && body.until > today()) later.set(key, { source, id, until: body.until });
@@ -258,7 +262,17 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (versioned) {
         if (!Number.isInteger(body?.revision)) return invalid();
         if (body.revision !== one.revision) return conflict(one);
-        if (action === "done" ? typeof body.done !== "boolean" : body.person_id !== null && !people.has(body.person_id)) return invalid();
+        if (action === "edit") {
+          if (!manages(one)) return forbidden();
+          // What is not sent stays as it was.
+          next = { title: one.title, due: day(one.due), client_id: one.client, assignee_id: one.who ?? null, ...body };
+          if (typeof next.title !== "string" || !next.title.trim() || next.title.length > 200 || (next.due !== null && !validDay(next.due))
+            || (next.assignee_id !== null && !people.has(next.assignee_id))) return invalid();
+          if (next.client_id !== null && !directory.has(next.client_id)) return missing();
+          if (body.assignee_id != null && !canReceive(next.client_id)) return error(403, "recipient_unavailable");
+        } else if (action === "delete") {
+          if (!manages(one)) return forbidden();
+        } else if (action === "done" ? typeof body.done !== "boolean" : body.person_id !== null && !people.has(body.person_id)) return invalid();
         if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
         if (context.conflict) {
           // A competing edit changes the date. The requested action is never applied.
@@ -268,6 +282,8 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
           return conflict(one);
         }
         if (action === "done") one.done = body.done;
+        else if (action === "edit") Object.assign(one, { title: next.title.trim(), due: next.due, client: next.client_id, who: next.assignee_id });
+        else if (action === "delete") world.todos.splice(world.todos.indexOf(one), 1);
         else one.who = body.person_id;
       } else if (source === "reception" && action === "classify") {
         // `null` takes it back, for whoever has just classified it.

@@ -164,6 +164,28 @@ test("coming back reads as many pages as were on screen", async () => {
   assert.deepEqual(rows(), ["d1", "d2"]);
 });
 
+test("a to-do is corrected where it is, goes when it is given to somebody else, and either can be taken back", async () => {
+  const ok = (revision) => ({ status: 200, body: { revision } }), { home, sent, rows } = await setup({ answers: [ok(2), ok(3), ok(4)] });
+  await home.act("edit", "todos:d1", { title: "Uno, bien", due: "2026-12-30", client: "c1", at: { id: "c1", name: "Café" }, person: ME.id, people: [ME], name: ME.name });
+  assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due, home.find("todos:d1").context, home.state().done.action, home.state().done.title], ["Uno, bien", "2026-12-30", "Café", "edit", "Uno, bien"]);
+  await home.undo();
+  assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due], ["Uno", null]);
+  await home.act("edit", "todos:d1", { title: "Uno", due: null, client: null, at: null, person: OTHER.id, people: [OTHER], name: OTHER.name });
+  assert.deepEqual([rows(), home.state().done.action, home.state().done.to], [["d2"], "given", "Mateo"]);
+  assert.deepEqual(sent.map(([url, body]) => [url.split("/").pop(), body]), [["edit", { revision: 1, title: "Uno, bien", due: "2026-12-30", client_id: "c1", assignee_id: ME.id }], ["edit", { revision: 2, title: "Uno", due: null, client_id: null, assignee_id: null }], ["edit", { revision: 3, title: "Uno", due: null, client_id: null, assignee_id: OTHER.id }]]);
+});
+
+test("a deleted to-do leaves, and taking it back writes another one like it, once", async () => {
+  const { home, sent, rows } = await setup({ answers: [{ status: 200, body: { id: "d1", revision: 2 } }, undefined, { status: 201, body: { item: { id: "d8", title: "Uno", due: null, revision: 1, can: ["done", "delete"] } } }] });
+  await home.act("delete", "todos:d1");
+  assert.deepEqual([rows(), home.state().done.action], [["d2"], "delete"]);
+  await home.undo();
+  assert.deepEqual([rows(), home.state().done.problem.kind], [["d2"], "unknown"]);
+  await home.undo();
+  assert.deepEqual([rows(), home.state().done], [["d2", "d8"], null]);
+  assert.deepEqual([sent[0], sent[1][1].title, sent[1][1].request_id === sent[2][1].request_id], [["/api/work/v1/todos/d1/delete", { revision: 1 }], "Uno", true]);
+});
+
 test("while nobody knows whether it was saved, pressing again looks and does not send", async () => {
   const { home, sent } = await setup({ answers: [undefined, { status: 200, body: {} }] });
   await home.act("done", "todos:d1");

@@ -4,7 +4,7 @@
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
 import { listsOf, flat, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
-import { perform, needsOf, todoMaker, undoable, undoOf, LEAVES } from "./work-actions.js";
+import { copyOf, perform, needsOf, todoMaker, undoable, undoOf, LEAVES } from "./work-actions.js";
 
 // Each source answers when it can. What arrives in this time is shown at once, so that no row moves under a finger;
 // what takes longer joins the list when it comes, and nobody waits for it.
@@ -141,13 +141,14 @@ export function createHome({ sources, later, send, address, me, writes = true, d
       return false;
     }
     // What is given to another person is no longer in this list.
-    const given = action === "assign" && !input.people?.some((person) => person.id === me), leaves = LEAVES.has(action) || given;
+    const given = ["assign", "edit"].includes(action) && input.people?.length !== 0 && !input.people?.some((person) => person.id === me), leaves = LEAVES.has(action) || given;
     const focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
     if (action === "changes") draft(key, "");
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, title: row.title, to: input.name ?? input.until ?? "", needs: needsOf(action, row), undo: undoable(action, row) ? { action, row: now_, until: state.later.get(key) ?? null } : null } });
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, title: input.title ?? row.title, to: input.name ?? input.until ?? "", needs: needsOf(action, row), undo: undoable(action, row) ? { action, row: now_, until: state.later.get(key) ?? null } : null } });
     if (action === "later") set({ later: with_(state.later, key, input.until) });
     else if (action === "back") set({ later: with_(state.later, key, null) });
     else if (action === "assign" && !given) put(key, { people: input.people ?? row.people, revision: result.body?.revision ?? row.revision });
+    else if (action === "edit" && !given) put(key, { title: input.title, due: input.due, client: input.at ?? null, context: input.at?.name ?? "", people: input.people, revision: result.body?.revision ?? row.revision });
     // What has been seen stays, among the ones already read.
     else if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => !["seen", "later"].includes(one)) });
     else put(key, null);
@@ -160,6 +161,12 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     if (!last) return;
     // Taken: the second of two presses finds nothing to take back.
     set({ done: { ...state.done, undo: null } });
+    if (last.action === "delete") {
+      const made = await make(copyOf(last.row)), [row] = made?.ok ? todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }) : [];
+      if (!row) return set({ done: { ...state.done, undo: last, problem: made?.problem ?? { kind: "busy" } } });
+      const { todos } = state.sources;
+      return set({ done: null, focus: { key: row.key, at: Date.now() }, sources: { ...state.sources, todos: { ...todos, rows: [...todos.rows.filter((one) => one.key !== row.key), row] } } });
+    }
     const [action, input] = undoOf(last.action, last.row), result = await perform(send, action, last.row, input);
     if (!result.ok) return set({ done: { ...state.done, undo: last, problem: result.problem } });
     if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
@@ -180,7 +187,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     left.delete(key);
     set({ busy: left });
     if (!read || state.sources[source].kind !== "ready") return;
-    const saved = action === "later" ? state.later.get(key) === input.until : action === "back" ? !state.later.has(key) : Boolean(now_) && (action === "seen" ? !now_.unread : action === "assign" && now_.people.some((person) => person.id === input.person));
+    const saved = action === "later" ? state.later.get(key) === input.until : action === "back" ? !state.later.has(key) : Boolean(now_) && (action === "seen" ? !now_.unread : action === "edit" ? now_.title === input.title && now_.due === input.due && (now_.client?.id ?? null) === input.client && (now_.people[0]?.id ?? null) === input.person : action === "assign" && now_.people.some((person) => person.id === input.person));
     // A row that is no longer here may have gone for another reason: only that is known, and only that is said.
     const said = saved ? "checked" : now_ ? null : "left";
     set({ problems: with_(state.problems, key, said ? null : { kind: "notSaved", action, input }), ...(said ? { gone: null, done: { action: said, title: row.title, needs: null, undo: null } } : {}) });
@@ -202,8 +209,7 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     if (key && !another) draft(key, "");
     const [row] = todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }), to = item.assignee_id && item.assignee_id !== me ? made.item.assignee?.name : "";
     if (state.form && !another) go({ view: "mine" }, { replace: true });
-    set({ done: { action: to ? "givenNew" : "saved", title: made.item.title, to, needs: "todos", undo: null }, ...(row && !to ? { focus: { key: row.key, at: Date.now() } } : {}) });
-    if (row && !to) { const own = state.sources.todos; set({ sources: { ...state.sources, todos: { ...own, rows: [...own.rows.filter((one) => one.key !== row.key), row] } } }); }
+    set({ done: { action: to ? "givenNew" : "saved", title: made.item.title, to, needs: "todos", undo: null }, ...(row && !to ? { focus: { key: row.key, at: Date.now() }, sources: { ...state.sources, todos: { ...state.sources.todos, rows: [...state.sources.todos.rows.filter((one) => one.key !== row.key), row] } } } : {}) });
     return null;
   }
   function draft(key, value) {

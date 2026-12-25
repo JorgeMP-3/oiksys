@@ -127,6 +127,24 @@ for (const { name, wide, launch, context } of browsers()) {
       await line.waitFor({ state: "detached" });
     });
 
+    open("a to-do that was written wrong is put right, and one that was not needed goes and comes back", "workshop", "/next/", async ({ page }) => {
+      const first = page.locator(".ok-row").first(), choose = async (name) => { await page.getByRole("button", { name: "Más acciones" }).click(); await page.getByRole(wide ? "menuitem" : "button", { name }).click(); };
+      await first.locator(".ok-row-main").click();
+      await choose("Editar");
+      const box = page.getByRole("dialog"), title = box.getByLabel("Qué hay que hacer");
+      await title.fill("Hacer 4 patas");
+      await box.getByLabel("Cliente").selectOption({ label: "Librería Papel de Río" });
+      await box.getByLabel("Quién lo hace").selectOption({ label: "Lucía Roble" });
+      await box.getByRole("button", { name: "Guardar" }).click();
+      await box.waitFor({ state: "detached" });
+      const row = page.locator(".ok-row", { hasText: "Hacer 4 patas" });
+      assert.match(await row.innerText(), /Librería Papel de Río/);
+      await choose("Borrar");
+      await row.waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await row.waitFor();
+    });
+
     open("what is given to another person leaves the list, and can be taken back", "workshop", "/next/", async ({ page }) => {
       const first = page.locator(".ok-row").first(), key = await first.getAttribute("data-key");
       await first.locator(".ok-row-main").click();
@@ -173,7 +191,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
       await page.getByRole("alert").waitFor();
       assert.equal(await field.inputValue(), "Falta el logotipo", "and a no");
+      assert.equal(await field.evaluate((node) => node.readOnly), true, "which leaves it there to be copied");
       await page.evaluate((url) => fetch(url), `${origin}/next/?guardar=ok`);
+      await page.reload();
       await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
       await page.waitForSelector(row(PIECE), { state: "detached" });
     });
