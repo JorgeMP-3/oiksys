@@ -9,7 +9,7 @@ import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, doneLine, empty, enter, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, settling, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, NEW = "new-todo";
 const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
@@ -39,12 +39,12 @@ export function mountHome(place, { home, data, read, notes = [] }) {
 
   /** The button of a row in the list. A decision and a signal open; the rest is done there and then. */
   function rowButton(row, view, disabled) {
-    if (view === "later") return button({ label: a.back, needs: needsOf("back", row), disabled, click: () => home.act("back", row.key) });
+    if (view === "later") return button({ label: a.back, about: row.title, needs: needsOf("back", row), disabled, click: () => home.act("back", row.key) });
     const id = FIRST.find((one) => row.actions.includes(one));
     if (!id) return nothing;
-    if (["review", "classify", "see"].includes(id)) return button({ label: a[id], needs: needsOf(id, row), click: () => home.go({ view, open: row.key }) });
+    if (["review", "classify", "see"].includes(id)) return button({ label: a[id], about: row.title, needs: needsOf(id, row), click: () => home.go({ view, open: row.key }) });
     if (id === "openPlane" || id === "open") return row.href ? linkButton({ label: a.open, href: row.href, out: row.out }) : nothing;
-    return button({ label: a[id], needs: needsOf(id, row), disabled, click: () => home.act(id, row.key) });
+    return button({ label: a[id], about: row.title, needs: needsOf(id, row), disabled, click: () => home.act(id, row.key) });
   }
   function problemOfRow(row, problem) {
     const way = wayOut(problem);
@@ -61,7 +61,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
         <span class="ok-row-context">${row.context ? html`<span>${row.context}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
       ${when ? html`<span class="ok-row-when" ?data-late=${late} aria-hidden="true">${when}</span>` : nothing}
-      <span class="ok-row-do">${view !== "later" && row.actions.includes("later") ? html`<span class="ok-row-wait">${menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, icon: "later", only: true, variant: "quiet", disabled: busy } })}</span>` : nothing}${rowButton(row, view, busy)}</span>
+      <span class="ok-row-do">${view !== "later" && row.actions.includes("later") ? html`<span class="ok-row-wait">${menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, about: row.title, icon: "later", only: true, variant: "quiet", disabled: busy } })}</span>` : nothing}${rowButton(row, view, busy)}</span>
       ${problem && !open ? problemOfRow(row, problem) : nothing}
     </li>`;
   }
@@ -72,11 +72,11 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
     // What this person can put right about their own account: one line above the list, with where it is done.
     const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${t.gone(state.gone.who)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
-    const own = mine ? notes.map(({ id, href }) => html`<p class="ok-own-note"><span>${t.notes[id][0]}</span>${href ? html`<a href=${href}>${t.notes[id][1]}</a>` : nothing}</p>`) : nothing;
+    const own = mine ? notes.map(({ id, href, what }) => { const [said, way] = what ? t.notes[id](what) : t.notes[id]; return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`; }) : nothing;
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
       ${gone}${own}
-      ${down.length ? html`<p class="ok-problem is-list" role="alert"><span>${t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" @click=${() => down.forEach((id) => home.load(id))}>${T.retry}</button></p>` : nothing}
+      ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : down.length ? html`<p class="ok-problem is-list" role="alert"><span>${t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" @click=${() => down.forEach((id) => home.load(id))}>${T.retry}</button></p>` : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }) => group(id, t.groups[id], items.length, rows(items), id === "late")) : none ? nothing : rows(flat(lists, view))}
       ${!none ? nothing : waiting ? loading() : down.length ? nothing : empty(t.empty[view])}
       ${/* Where nothing sends rows yet, the page has their clients and not only a sentence. */ mine && !sources.length && ui.clients.length
@@ -101,14 +101,16 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   }
   // Who may be given something of this client: whoever sees it. The server says it person by person, and checks it again.
   const able = (client) => (ui.people ?? []).filter((person) => !client || person.client_ids?.includes(client));
-  const classify = (row) => html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); if (ui.client) home.act("classify", row.key, { client: ui.client, name: ui.clients.find((one) => one.id === ui.client)?.name }); }}>
-      <fieldset><legend>${t.classify}</legend>${ui.clients.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id })}><span>${one.name}</span></label>`)}</fieldset>
-      <div class="ok-fill-end">${button({ label: a.classify, type: "submit", variant: "primary", disabled: !ui.client, needs: needsOf("classify", row) })}</div>
-    </form>`;
+  // The button is with the others of the panel; what it still needs, here, and it says so when it is pressed without it.
+  const classifyAs = (row) => { if (ui.client) return home.act("classify", row.key, { client: ui.client, name: ui.clients.find((one) => one.id === ui.client)?.name }); set({ problem: t.pickClient }); place.querySelector(".ok-pick input")?.focus(); };
+  const classify = () => html`<div class="ok-fill">
+      <fieldset aria-describedby=${ui.problem ? "ok-pick-problem" : nothing}><legend>${t.classify}</legend>${ui.problem ? problemLine(ui.problem, nothing, "ok-pick-problem") : nothing}${ui.clients.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id, problem: "" })}><span>${one.name}</span></label>`)}</fieldset>
+      <p class="ok-fill-note">${t.pickUnknown}</p>
+    </div>`;
 
   function panel(row, view) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
-    const main = later ? "back" : ["done", "approve", "seen"].find(has), close = () => home.go({ view, open: null }), piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
+    const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
     const approve = () => ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); home.act("approve", row.key); } })) });
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: true }); };
     const rest = [
@@ -119,9 +121,9 @@ export function mountHome(place, { home, data, read, notes = [] }) {
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source])}${t.sources[row.source]}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       <div class="ok-panel-do">
-        ${main ? button({ label: a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : () => home.act(main, row.key) }) : nothing}
+        ${main ? button({ label: a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing}
-        ${has("see") ? linkButton({ label: a.see, href: row.href, variant: "primary" }) : nothing}
+        ${has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing}
         ${has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing}
         ${!later && has("later") ? menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, needs: needsOf("later", row), disabled: busy } }) : nothing}
         ${rest.length ? menu({ title: T.more, items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}
@@ -132,13 +134,13 @@ export function mountHome(place, { home, data, read, notes = [] }) {
       ${preview(row)}
       ${piece && row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([
-        [t.facts.client, row.client?.name], [t.facts.due, row.due && (row.urgency === "late" ? t.late(longDay(row.due)) : longDay(row.due)), row.urgency === "late"],
-        [t.facts.who, row.kind === "work" && (names(row.people) || t.nobody)], [t.facts.author, row.author], [t.facts.since, row.since && longMoment(row.since)],
+        [t.facts.client, row.client && clientOf(row.client)], [t.facts.due, row.due && (row.urgency === "late" ? t.late(longDay(row.due)) : longDay(row.due)), row.urgency === "late"],
+        [t.facts.who, row.kind === "work" ? names(row.people) || t.nobody : names(row.people)], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
         [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""],
       ])}
       ${!row.body || piece ? nothing : said ? html`<blockquote class="ok-said-text">${row.body}</blockquote>` : html`<p class="ok-panel-text">${row.body}</p>`}
-      ${row.ads?.length ? html`<ul class="ok-panel-list">${row.ads.map((ad) => html`<li>${ad}</li>`)}</ul>` : nothing}
-      ${has("classify") ? classify(row) : nothing}
+      ${row.ads?.length ? html`<ul class="ok-panel-list">${row.ads.map((ad) => html`<li><b>${ad.name}</b>${ad.about || ad.client || ad.since ? html`<small>${[ad.client && row.client?.id !== ad.client.id ? clientOf(ad.client) : "", ad.about, ad.since && t.sinceDay(longDay(ad.since) || longMoment(ad.since))].filter(Boolean).map((part) => html`<span>${part}</span>`)}</small>` : nothing}</li>`)}</ul>` : nothing}
+      ${has("classify") ? classify() : nothing}
     </article>`;
   }
 
@@ -151,7 +153,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     // and it is not saved, because nobody would find out that it has reached no one.
     const who = ui.people ? able(form.client_id) : [me], chosen = form.assignee_id && (ui.people ?? [me]).find((person) => person.id === form.assignee_id), unable = Boolean(chosen) && !who.includes(chosen);
     const people = unable ? [...who, chosen] : who, wrong = unable ? w.unable(chosen.name) : ui.problem;
-    const choose = (name, nobody, all, bad = false) => html`<select @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-new-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select>`;
+    const choose = (name, nobody, all, bad = false) => html`<span class="ok-select"><select @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-new-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
     const save = async (event) => {
       event.preventDefault();
       if (!form.title.trim()) { set({ problem: w.missing }); return place.querySelector(".ok-fill input").focus(); }
@@ -172,7 +174,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
           <label><span>${w.who}</span>${choose("assignee_id", t.nobody, people, unable)}</label>
         </div>
         ${wrong ? problemLine(wrong, nothing, "ok-new-problem") : nothing}
-        <div class="ok-fill-end">${button({ label: T.cancel, click: close })}${button({ label: w.save, type: "submit", variant: "primary", needs: "todos", disabled: ui.saving })}</div>
+        <div class="ok-fill-end">${button({ label: T.cancel, click: () => { home.draft(NEW, ""); close(); } })}${button({ label: w.save, type: "submit", variant: "primary", needs: "todos", disabled: ui.saving })}</div>
       </form>
     </article>`;
   }
@@ -204,6 +206,8 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), () => {});
   }
   home.subscribe(draw);
+  enter(place);
+  for (const change of ["online", "offline"]) addEventListener(change, draw);
   onNarrow(draw);
   draw();
 }

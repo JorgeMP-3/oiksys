@@ -19,7 +19,7 @@ const id = (n) => "cl_" + String(n).padStart(26, "0");
 const entry = (name, label, href, icon, about = "") => ({ id: name, label, href, icon, about });
 
 const HOME = entry("home", "Inicio", PAGES.home, "home"), CLIENTS = entry("clients", "Clientes", PAGES.clients, "clients");
-const FOOT = [entry("all", "Todo", "/next/todo/", "all"), entry("help", "Ayuda", PAGES.guias, "help"), entry("administration", "Administración", "/equipo/", "administration")];
+const FOOT = [entry("all", "Menú completo", "/next/todo/", "all"), entry("help", "Ayuda", PAGES.guias, "help"), entry("administration", "Administración", "/equipo/", "administration")];
 export const COMPANIES = {
   agency: {
     site: { installation: { name: "Empresa Ejemplo" } }, role: "Administrador", plane: "http://plane.example.test",

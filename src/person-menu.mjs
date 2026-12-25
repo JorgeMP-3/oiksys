@@ -1,5 +1,5 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
-import { INSTALLATION, SERVICES, SITE } from "./installation.mjs";
+import { INSTALLATION, NEWS, SERVICES, SITE } from "./installation.mjs";
 import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
 import { HELP, sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -53,7 +53,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
   if (gallery) pages.push(entry("tools", T.frame.entries.tools, PAGES.tools));
   for (const [id, , icon] of HELP) {
-    if (id === "incidencias" ? !SITE.issuesEnabled : !full && id !== "noticias") continue;
+    if (id === "incidencias" ? !SITE.issuesEnabled : id === "noticias" ? !NEWS : !full) continue;
     pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
   }
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));

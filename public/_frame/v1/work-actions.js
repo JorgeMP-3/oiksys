@@ -28,9 +28,9 @@ const REQUESTS = {
 };
 // Which of them take the row off the list, and which can be taken back afterwards.
 export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve"]);
-export const undoable = (action, row) => ["done", "later"].includes(action) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
+export const undoable = (action, row) => ["done", "later"].includes(action) || action === "classify" || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
 /** The action that takes back another one, as [action, input]. */
-export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : [action, { undo: true }]);
+export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
 
 /** Why it was not done, from the status and the code of the answer. */
 export function problemOf(status, body) {

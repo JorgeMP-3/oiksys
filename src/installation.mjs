@@ -58,6 +58,8 @@ export const INSTALLATION_DIR = process.env.OIKSYS_INSTALLATION_DIR ? resolve(pr
   : fileURLToPath(new URL("../deploy/example", import.meta.url));
 export const installationFile = name => join(INSTALLATION_DIR, name);
 export const SITE = JSON.parse(readFileSync(installationFile("site.json"), "utf8"));
+// Whether there is any news to read (news.json, written by src/news.mjs). Samples are not news, and without the file there is none.
+export const NEWS = (() => { try { const { example, items } = JSON.parse(readFileSync(installationFile("news.json"), "utf8")); return example !== true && items.length > 0; } catch { return false; } })();
 // The colours and type of the company are optional: an installation that says nothing of them has the look of OikSys.
 export const COMPANY_THEME = existsSync(installationFile("theme.css"));
 if (SITE.installation?.theme === "company" && !COMPANY_THEME) throw new Error('Invalid installation theme: "company" needs its theme.css');

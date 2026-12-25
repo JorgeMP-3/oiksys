@@ -208,6 +208,8 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     todosOf: (id) => state.todos.rows.filter((row) => row.client?.id === id).map(back).sort((a, b) => Boolean(a.until) - Boolean(b.until)),
     back,
     href: (id) => query({ cliente: id }) || "?",
+    // For another person: the client and its period, and not what this one was filtering.
+    link: (id) => query({ cliente: id, buscar: null }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), filter: listFilterOf(address.search()), form: null }); readBlocks(); },
