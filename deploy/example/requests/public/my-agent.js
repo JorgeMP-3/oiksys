@@ -2,6 +2,7 @@
 // have been influenced by what others wrote (docs/contracts/oiksys-requests-my-agent-v1.md).
 import { because, button, drafts, empty, html, icon, loading, longMoment, nothing, problemLine, repeat } from "./frame.js";
 import { draw, go, hrefOf, state, writeToAgent } from "./store.js";
+import { backWords } from "./model.js";
 import { quote } from "./view.js";
 import T from "./texts.js";
 
@@ -34,7 +35,7 @@ export function agentView() {
   const text = drafts.get("agent") ?? "", errands = turns.filter((turn) => turn.kind === "errand"), known = new Set(errands.map(({ id }) => id));
   // An errand brings its second part with it. What arrived for the area by itself goes apart.
   const alone = turns.filter((turn) => turn.kind !== "errand" && !known.has(turn.errand_id)), cards = [...errands, ...alone].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const stop = !accepts && code !== "busy" ? agent.state : null;
+  const stop = !accepts && code !== "busy" ? agent.state : null, about = agent.state === "account_limit" ? t.accountAbout(backWords(agent.back_at)) : stop && t.stateAbout[stop];
   return html`<div class="rq-agent">
     <header class="rq-agent-top"><span class="rq-mark" data-agent aria-hidden="true">${icon("agent")}</span><div><h2>${agent.name}</h2>
       <p><span class="rq-state" data-state=${agent.state}>${t.states[agent.state]}</span>${agent.program ? html`<span>${agent.program}</span>` : nothing}${quota ? html`<span>${t.quota(quota.errands.remaining, quota.errands.limit)}</span>` : html`<span>${t.quotaUnknown}</span>`}</p></div>
@@ -43,7 +44,7 @@ export function agentView() {
     <form class="ok-fill rq-write" novalidate @submit=${submit}>
       <label><span>${t.write}</span><textarea rows="3" maxlength="2000" .value=${text} aria-describedby="rq-write-note" @input=${(event) => { drafts.set("agent", event.target.value); if (problem) { problem = null; draw(); } }}></textarea></label>
       ${problem ? problemLine(t.problems[problem]) : nothing}
-      ${stop && t.stateAbout[stop] ? html`<p class="ok-note">${t.stateAbout[stop]}</p>` : nothing}
+      ${about ? html`<p class="ok-note" role="status">${about}</p>` : nothing}
       <div class="rq-write-end"><p class="ok-fill-note" id="rq-write-note">${acted ? t.actedShort : t.real}</p>${button({ label: t.send, variant: "primary", type: "submit", disabled: busy || !accepts })}</div>
     </form>
     ${!turns.length && mine.example && !text ? html`<div class="rq-offer"><p>${t.offer}</p><button type="button" @click=${() => { drafts.set("agent", mine.example); draw(); document.querySelector(".rq-write textarea")?.focus(); }}>${mine.example}</button></div>` : nothing}

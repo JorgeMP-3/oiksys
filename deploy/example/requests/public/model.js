@@ -35,15 +35,24 @@ export const matching = (board, text, { client_id, to }) => related(text, answer
 export const asking = (board, id) => board.items.find((row) => GOING.includes(row.state) && row.reference?.id === id) ?? null;
 
 const JUST = 25_000;
-/** What the agent of the area that was asked is doing with it: preparing, off, spent, human (it no longer answers) or null. */
+/** What the agent of the area that was asked is doing with it: preparing, off, spent, account_limit, human (it no longer answers) or null. */
 export function doing(row, mine, now = Date.now()) {
   if (row.state !== "open") return null;
   if (row.needs_human) return "human";
   const agent = mine?.agents.find((one) => one.area === row.to);
   if (!agent) return null;
-  if (["off", "spent"].includes(agent.state)) return agent.state;
+  if (["off", "spent", "account_limit"].includes(agent.state)) return agent.state;
   // The ones that were already there wake nobody up. A new one takes it some seconds to notice.
   return agent.request_id === row.id || (!row.sample && row.agent_rounds <= row.rounds.length && now - Date.parse(row.updated_at ?? row.created_at) < JUST) ? "preparing" : null;
+}
+
+const DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }), HOUR = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" });
+/** When an agent whose account is full comes back, in words. Without an hour, or with one that has passed, none is said. */
+export function backWords(at, now = Date.now()) {
+  const when = Date.parse(at ?? ""), t = T.agent.back;
+  if (!(when > now)) return t.unknown;
+  const hour = HOUR.format(when), day = DAY.format(when);
+  return day === DAY.format(now) ? t.today(hour) : day === DAY.format(now + 86_400_000) ? t.tomorrow(hour) : t.unknown;
 }
 
 /** What a row says besides its subject. */
@@ -58,14 +67,14 @@ export function rowWords(row, board, mine) {
 }
 /** Who has the ball, in one sentence, for whoever is reading. */
 export function ballWords(row, board, mine) {
-  const t = T.ball, area = areaOf(board, row.to), what = doing(row, mine), lead = first(area.lead);
+  const t = T.ball, area = areaOf(board, row.to), what = doing(row, mine), lead = first(area.lead), back = backWords(mine?.agents.find((one) => one.area === row.to)?.back_at);
   if (row.next_action === "approve") return t.you.approve;
   if (row.next_action === "close") return t.you.close;
-  if (row.next_action === "answer") return { preparing: t.you.preparing, off: t.you.answerOff, spent: t.you.answerSpent, human: t.you.human }[what] ?? t.you.answer;
+  if (row.next_action === "answer") return { preparing: t.you.preparing, off: t.you.answerOff, spent: t.you.answerSpent, account_limit: t.you.answerAccount(back), human: t.you.human }[what] ?? t.you.answer;
   if (row.state === "closed") return t.closed;
   if (row.state === "answered") return t.close(first(personOf(row.requester, board)));
   if (row.state === "waiting") return t.review(lead);
-  return { preparing: t.preparing(area.agent), off: t.off(area.agent, lead), spent: t.spent(area.agent, lead), human: t.human(lead) }[what] ?? t.has(lead, area.name);
+  return { preparing: t.preparing(area.agent), off: t.off(area.agent, lead), spent: t.spent(area.agent, lead), account_limit: t.account(area.agent, back, lead), human: t.human(lead) }[what] ?? t.has(lead, area.name);
 }
 
 /** The thread, in order: who did what, and what they wrote. */

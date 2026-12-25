@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import T from "../deploy/example/requests/public/texts.js";
-import { answers, asking, ballWords, before, doing, events, groups, matching, rowWords, search } from "../deploy/example/requests/public/model.js";
+import { answers, asking, backWords, ballWords, before, doing, events, groups, matching, rowWords, search } from "../deploy/example/requests/public/model.js";
 
 const at = (hour) => `2026-12-25T${String(hour).padStart(2, "0")}:00:00.000Z`;
 const lucia = { id: "1", person_id: "1", name: "Lucía Prado", area: "video", agent: false }, marta = { id: "2", person_id: "2", name: "Marta Gil", area: "paid", agent: false };
@@ -36,6 +36,17 @@ test("a person knows who has it, also when the agent is off, has nothing left or
   assert.equal(ballWords(one, all, null), "La tiene Marta, de Paid media.");
   assert.equal(rowWords(row("c", { state: "waiting", draft_by: agent }), all, null), "Falta que Marta la apruebe");
   assert.equal(ballWords(row("c", { next_action: "answer" }), { ...all, actor: marta }, desk("spent")), T.ball.you.answerSpent);
+});
+
+test("an agent whose account is full is not a broken one: it says when it is back, only if that is known", () => {
+  const now = Date.parse("2026-12-25T22:45:00Z"), full = (back_at) => ({ agents: [{ area: "paid", state: "account_limit", request_id: null, back_at }] }), one = row("a"), all = board([one]);
+  assert.equal(doing(one, full(null), now), "account_limit");
+  assert.equal(backWords("2026-12-25T22:59:00Z", now), "Vuelve a las 23:59.");
+  assert.equal(backWords("2026-12-26T01:50:00Z", now), "Vuelve mañana a las 02:50.");
+  for (const at of [null, undefined, "", "pronto", "2026-12-25T22:40:00Z", "2026-12-29T01:50:00Z"]) assert.equal(backWords(at, now), "Vuelve por sí solo cuando pueda.", String(at));
+  assert.equal(ballWords(one, all, full(null)), "El agente de Paid media no puede trabajar ahora: su cuenta ha llegado al límite de uso. Vuelve por sí solo cuando pueda. Mientras tanto, Marta puede contestarla a mano.");
+  assert.match(ballWords(row("c", { next_action: "answer" }), { ...all, actor: marta }, full(null)), /^Tu agente no puede trabajar ahora: .* Contéstala tú, o espera\.$/);
+  assert.ok(T.agent.states.account_limit && T.agent.failed.account_limit);
 });
 
 test("the thread says who did each thing, and never what this person may not read", () => {
