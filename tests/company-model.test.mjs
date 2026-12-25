@@ -1,6 +1,7 @@
 // What a company can make its own, and what is right (public/_frame/v1/company-model.js). The page and the server use it.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { changedParts, colourOf, coloursOf, contrast, isLong, nameProblem, nounOf, nounProblem, problemOf } from "../public/_frame/v1/company-model.js";
 
 const company = (over = {}) => ({ name: "Empresa Ejemplo", logo: null, colour: null, noun: null, roles: { admin: { label: "Administrador", menu: ["home"] }, studio: { label: "Estudio", menu: ["home", "clients"] } }, off: [], ...over });
@@ -31,9 +32,26 @@ test("whatever colour is chosen, what is offered can be read in light and dark",
     for (const ground of ["#141519", "#1b1d23", "#1f2128"]) assert.ok(contrast(dark.link, ground) >= 4.5, `${hex} dark link`);
     for (const mode of [light, dark]) assert.ok(contrast(mode["on-accent-soft"], mode["accent-soft"]) >= 4.5 && contrast(mode["on-accent"], mode.accent) >= 4.5, `${hex} accent`);
     assert.ok(contrast(light["on-action"], light.action) >= 4.5 && contrast(light["on-action"], light["action-hover"]) >= 4.5, `${hex} button`);
+    assert.equal(dark.action, dark.link);
+    assert.ok(contrast(dark["on-action"], dark.action) >= 4.5 && contrast(dark["on-action"], dark["action-hover"]) >= 4.5, `${hex} dark button`);
   }
   assert.deepEqual(colourOf("#0047ff"), { problem: null, nearest: null });
   for (const bad of ["red", "#fff", "#0047FF", "url(x)", null]) assert.equal(colourOf(bad).problem, "invalid");
+});
+
+test("the clinic stays plum at night, distinct from overdue work", async () => {
+  const css = await readFile(new URL("../deploy/clinic/theme.css", import.meta.url), "utf8");
+  const dark = Object.fromEntries([...css.split('[data-ok-mode="dark"]')[1].matchAll(/--ok-([a-z0-9-]+): (#[a-f0-9]{6});/g)].map(([, key, value]) => [key, value]));
+  for (const key of ["link", "action", "focus", "accent"]) {
+    assert.equal(dark[key], "#f4afcd");
+    for (const ground of ["bg", "surface", "surface-2", "raised"]) assert.ok(contrast(dark[key], dark[ground]) >= 4.5);
+  }
+  for (const key of ["action", "accent", "accent-soft"]) assert.ok(contrast(dark[key], dark["on-" + key]) >= 4.5);
+  assert.ok(contrast(dark["action-hover"], dark["on-action"]) >= 4.5);
+  assert.equal(dark.bad, "#ff9692");
+  // The custom colour picker must also keep the blue component of plum above its green component.
+  const [r, g, b] = coloursOf("#822b51").dark.link.slice(1).match(/../g).map((part) => parseInt(part, 16));
+  assert.ok(r > b && b > g);
 });
 
 test("what has changed is said by its parts, and the first thing that is wrong with its place", () => {

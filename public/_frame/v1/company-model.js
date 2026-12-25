@@ -74,10 +74,15 @@ export function colourOf(hex) {
 }
 /** What the colour of a company reaches: the main button, where you are, the links and the focus. Never the mark of OikSys. */
 export function coloursOf(hex) {
-  const [L, C, h] = toLch(hex), darker = toHex(Math.max(0, L - 0.07), C, h), bright = readable(hex, DARK, 0.004), soft = mix(bright, "#141519", 0.16);
+  const [L, C, h] = toLch(hex), darker = toHex(Math.max(0, L - 0.07), C, h);
+  // Lift the company's hue into the light range of the dark palette. Keep muted colours muted.
+  // Check the final sRGB values, including the rounding and gamut reduction done by toHex.
+  const night = (lightness) => readable(toHex(Math.max(L, lightness), Math.min(C, 0.09), h), DARK, 0.004);
+  const bright = night(0.83), soft = mix(bright, "#141519", 0.16);
   return {
     light: { accent: hex, "on-accent": "#ffffff", "accent-soft": mix(hex, "#ffffff", 0.1), marker: mix(hex, "#ffffff", 0.22), "on-accent-soft": darker, action: hex, "on-action": "#ffffff", "action-hover": darker, link: hex, "link-line": mix(hex, "#ffffff", 0.4), focus: hex },
-    dark: { accent: bright, "on-accent": "#0b0b0f", "accent-soft": soft, marker: soft, "on-accent-soft": readable(bright, soft, 0.004), link: bright, "link-line": mix(bright, "#141519", 0.5), focus: bright },
+    dark: { accent: bright, "on-accent": "#0b0b0f", "accent-soft": soft, marker: soft, "on-accent-soft": readable(bright, soft, 0.004),
+      action: bright, "on-action": "#0b0b0f", "action-hover": night(0.9), link: bright, "link-line": mix(bright, "#141519", 0.5), focus: bright },
   };
 }
 
