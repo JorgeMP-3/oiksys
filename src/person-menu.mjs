@@ -1,0 +1,92 @@
+// The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
+import { INSTALLATION, SERVICES, SITE } from "./installation.mjs";
+import { CLIENT_MODULES, MODULE_PAGES } from "./modules.mjs";
+import { HELP, sectionName } from "../public/_frame/v1/menu-model.js";
+import PAGES from "../public/_frame/v1/pages.js";
+import T from "../public/_frame/v1/es.js";
+import W from "../public/_frame/v1/es-work.js";
+import about from "./person-menu.es.mjs";
+
+// A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
+export async function preferences(tools, order, ms = 1000) {
+  let timer;
+  const deadline = new Promise(resolve => { timer = setTimeout(resolve, ms); });
+  const read = fn => Promise.race([Promise.resolve().then(fn).catch(() => undefined), deadline]);
+  try {
+    const [published, menu] = await Promise.all([read(tools), read(order)]);
+    return { tools: published ?? [], order: menu };
+  } finally { clearTimeout(timer); }
+}
+
+// OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
+export function personMenu({ matrix, user, see, readable, connected, workspace, search, approve, events, gallery, tools, order }) {
+  if (user?.is_guest !== false || user.role === "client") return null;
+  const role = matrix.roles.find(r => r.id === user.role);
+  const pages = [], applications = [], published = [], daily = [], stable = new Map();
+  const entry = (id, label, href, icon = id, description, out = false) => ({
+    id, label, href, icon, out, about: about[id] ?? description ?? "",
+  });
+  const full = SERVICES.plane && SERVICES.correo && SERVICES.vault;
+  const plane = INSTALLATION.plane, linked = Boolean(plane && connected);
+  for (const section of matrix.sections) {
+    const { id, status, description, icon } = section;
+    if (status === "soon") continue;
+    const module = status === "module", href = module ? section.href : PAGES[id];
+    if (!href || (id === "webs" && !INSTALLATION.vista)) continue;
+    if (id === "administration") {
+      if (user.can_manage_roles !== true) continue;
+    } else if (module) {
+      const app = href.split("/")[1];
+      if (!MODULE_PAGES.includes(app) || (user.role && !see(id))) continue;
+      if (CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
+    } else if (!see(id)) continue;
+    const item = entry(id, sectionName(matrix, section), href, icon, description);
+    (module && id !== "administration" ? applications : pages).push(item);
+    if (id !== "administration") daily.push(item);
+  }
+  const clients = entry("clients", T.frame.entries.clients, PAGES.clients);
+  pages.push(clients);
+  daily.push(clients);
+  const home = see("home");
+  if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
+  if (gallery) pages.push(entry("tools", T.frame.entries.tools, PAGES.tools, "apps"));
+  for (const [id, , icon] of HELP) {
+    if (id === "incidencias" ? !SITE.issuesEnabled : !full && id !== "noticias") continue;
+    pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
+  }
+  pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
+  if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "out", "", true));
+  for (const tool of tools) {
+    const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "apps", tool.descripcion);
+    published.push(item);
+    stable.set("tool:" + tool.id, item);
+  }
+  const index = new Map([...daily, ...published].map(item => [item.id, item]));
+  // Views refer to stable registry IDs. Reusing the retired name of a tool never restores its old place.
+  const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id);
+  const menu = (order ?? role?.menu)?.map(lookup).filter(Boolean) ?? [...index.values()];
+  const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.help ?? (full ? PAGES.guias : PAGES.noticias))];
+  const admin = pages.find(item => item.id === "administration");
+  if (admin) foot.push(admin);
+
+  const sources = [], can = [], notes = [], blocks = [];
+  if (linked) {
+    if (home) sources.push("tasks");
+    if (index.has("studio") && approve) { sources.push("pieces"); can.push("approve"); }
+    if (index.has("paid")) sources.push("signals");
+    if (home) sources.push("notifications");
+  } else if (plane) notes.push("connect_plane");
+  if (events && home) sources.push("clients");
+  if (!user.role) notes.push("choose_role");
+  if (user.can_manage_roles === true) can.push("clients");
+  if (gallery) can.push("tools");
+  for (const id of ["ads", "crm", "studio", "plan", "webs"]) {
+    if (!index.has(id) || (!linked && ["studio", "plan"].includes(id))) continue;
+    const { label, href } = index.get(id);
+    blocks.push({ id, label, href, simulated: false });
+  }
+  const name = user.display_name ?? "";
+  return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
+    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
+      sources, can, notes, blocks, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }] } };
+}

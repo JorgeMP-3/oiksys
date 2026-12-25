@@ -1,4 +1,5 @@
 // Read once, in the same installation as site.json. Older installations shipped without a matrix.
+import { RESERVED_NAMES } from "./modules.mjs";
 import { readFileSync } from "node:fs";
 import { installationFile, INSTALLATION, SERVICES } from "./installation.mjs";
 
@@ -29,7 +30,14 @@ export function validateMatrix(matrix) {
         || areas.some(area => area.entries.some(id => !sections.includes(id) || ["home", "plan", "administration"].includes(id))))
       fail("menu areas");
   }
+  const destinations = new Set(["clients", ...matrix.sections.filter(s => s.status !== "soon" && s.id !== "administration").map(s => s.id)]);
+  // Published tools change without a rebuild. Validate their names here and resolve them against the live registry.
+  const destination = id => typeof id === "string" && (destinations.has(id)
+    || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && !RESERVED_NAMES.has(id.slice(5))));
   for (const role of matrix.roles) {
+    if (role.menu !== undefined && (!Array.isArray(role.menu) || !role.menu.every(destination)
+        || new Set(role.menu).size !== role.menu.length || !role.menu.includes("home") || role.id === "client"))
+      fail("menu for " + role.id);
     if (!label(role.label) || !role.access || typeof role.access !== "object" || Array.isArray(role.access)
         || Object.entries(role.access).some(([id, level]) => !sections.includes(id) || !["full", "partial", "none"].includes(level)))
       fail("access for " + role.id);

@@ -16,6 +16,8 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { join, extname, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SessionStore, equalSecret, randomToken, safeNext } from "./session-store.mjs";
+import { writeFrame } from "./frame-person.mjs";
+import { personMenu, preferences } from "./person-menu.mjs";
 import { frameRoute, frameDefaultLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
 import { SettingsStore } from "./ajustes.mjs";
@@ -146,7 +148,7 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 // uncertain (5xx, timeout, connection cut), the refresh may have been spent: 401, with no retry.
 const unsent = error => error instanceof OAuthError && error.code === "upstream_unreachable";
 
-export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogo = catalogoEmpaquetado, permisoHerramienta, setTimer = setInterval, clearTimer = clearInterval, timingLog } = {}) {
+export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogo = catalogoEmpaquetado, permisoHerramienta, setTimer = setInterval, clearTimer = clearInterval, timingLog, renderFrame = writeFrame } = {}) {
   // With dist/oiksys and dist/nexo (buildAll), each request gets that of the visible name (oiksys#10). A dist with a
   // single output is served as it is.
   const branded = NOMBRES.every(nombre => existsSync(join(config.dist, carpeta(nombre))));
@@ -232,12 +234,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const permisoDeHerramienta = permisoHerramienta ?? (typeof permisos.puedeUsarHerramienta === "function"
     ? (id, nombre) => permisos.puedeUsarHerramienta(id, nombre) : async () => false);
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
-  // Shared by the shell menu and bff.my-tools@1. Public fields only: never the tool's owner nor its id.
-  const usableTools = async (identity, session) => {
+  // The internal view order needs stable IDs. Public tools omit them. Shared by the shell menu and bff.my-tools@1.
+  const usableTools = async (identity, session, includeId = false) => {
     const visibles = [];
     for (const m of await herramientas.publicadas())
       if ((session.tokens.provider !== "sonda" || m.id === session.tokens.toolId) && await puedeUsar(identity, m, permisoDeHerramienta))
-        visibles.push({ nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, ruta: m.ruta });
+        visibles.push({ ...(includeId ? { id: m.id } : {}), nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, ruta: m.ruta });
     return visibles;
   };
   // The capabilities that the box attends come from the same snapshot of the catalogue as /api/capacidades/v1 (#708).
@@ -697,7 +699,20 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     } catch { if (!res.headersSent) error(503, "unavailable"); else res.end(); }
     return true;
   }
-  async function staticFile(req, res, path, team = false) {
+  // Same signals as /auth/session. AccessStore.forRole has a legacy fallback to the installation seed.
+  // Never apply that fallback to a personal document after an administrator may have closed a section.
+  async function pageFor({ user, plane_connected, capabilities, search, views: useViews }) {
+    if (user?.is_guest !== false || user.role === "client") return null;
+    const levels = user.role ? (await sectionAccess.matrix())[user.role] ?? {} : null;
+    const readable = await permisos.readableModules(user.id).catch(() => new Set());
+    const own = await preferences(
+      () => herramientas ? usableTools(user, { tokens: {} }, true) : [],
+      () => useViews && SERVICES.plane ? views.menuOrder(user) : undefined);
+    return personMenu({ matrix: config.matrix, user, see: id => roles.canSee(user, id, levels), readable,
+      connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
+      events: config.eventos, gallery: Boolean(herramientas), ...own });
+  }
+  async function staticFile(req, res, path, team = false, session = null) {
     const root = await realpath(await distRoot());
     // By default (#952): every v1 page that loads pre.js leaves the browser marked for the new frame, so a module
     // opened first from a bookmark already wears it. The build writes the variant; without it, pre.js as always.
@@ -716,13 +731,26 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (herramientas && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
       const data = asset?.data ?? await readFile(file);
+      if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
+        const page = await pageFor({ user: session.user, plane_connected: session.planeIdentity === true,
+          views: config.views, search: config.buscador,
+          capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } });
+        if (!page || !await store.active(session.id)) return res.writeHead(403).end();
+        // Always a fresh, complete document, including on a conditional, Range or HEAD request.
+        const html = Buffer.from(renderFrame(data.toString("utf8"), page));
+        res.writeHead(200, { "content-type": MIME[".html"], "content-length": html.length, "cache-control": "private, no-store" });
+        return res.end(req.method === "HEAD" ? undefined : html);
+      }
       if (path === "/roles.json" && req.method === "GET") {
         res.setHeader("Content-Type", MIME[".json"]);
         res.setHeader("Accept-Ranges", "bytes");
         if (conditionalEtag(req, res, data)) return;
       }
       return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", asset);
-    } catch { await notFound(req, res); }
+    } catch (error) {
+      if (session && error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+      await notFound(req, res);
+    }
   }
   // «No encontrado». A navigation gets the page of the build (/404.html: static, no session, nothing of the person);
   // anything else (a script, a stylesheet, a fetch) gets the plain text as always.
@@ -1742,8 +1770,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           return res.writeHead(403).end();
         const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];
         if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, config.newFrame === true && config.frameDefault === true ? "/next/invitado/" : "/tu-proyecto/");
+        return await staticFile(req, res, home ? "/shell/" : clean, TEAM_DATA.test(clean), session);
       }
-      return await staticFile(req, res, home ? "/shell/" : clean, TEAM_DATA.test(clean));
+      return await staticFile(req, res, clean, TEAM_DATA.test(clean));
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
@@ -1764,7 +1793,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.puerta) mfa.drain().catch(() => {});
     eventos.podar().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
-  return Object.assign(server, { db, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permisos, flushRevocations });
+  return Object.assign(server, { db, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permisos, flushRevocations });
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.umask(0o077);

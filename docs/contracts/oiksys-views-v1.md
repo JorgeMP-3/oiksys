@@ -16,7 +16,7 @@ Owner: the BFF of OikSys App (`bff` database). The connector does not use views.
 
 | Term | Meaning |
 |---|---|
-| Entry | A destination of the menu, with a stable ID. A section of the shell (`home`, `plan`, `results`, `studio`, `paid`, `webs`), a module (`ads`, `boards`, `crm`) or a team tool (`tool:<id>`, the stable tool ID) |
+| Entry | A destination of the menu, with a stable ID. A section of the shell (`home`, `clients`, `plan`, `results`, `studio`, `paid`, `webs`), a module (`ads`, `boards`, `crm`) or a team tool (`tool:<id>`, the stable tool ID) |
 | Block | A piece of Inicio with a stable ID, published by its owner: for example `ads.clients` (the Ads summary of the person's clients) or `work.today` (what the person has to do today) |
 | View | A named list of entries and a named list of blocks, both in order |
 | Author | The person who created the view. Only the author, or a person who can manage roles, changes or deletes it |
@@ -70,15 +70,19 @@ The BFF resolves the active view on every read, in this order:
    shared.
 2. The starting view that Administration mapped to the person's role: the installed role ID in `role_assignments.role`, read from the database on each request. The catalogue excludes closed or future sections, including Webs.
 3. The installation's default view.
-4. The built-in view: every entry the person may see, in the order of the frame, and the default blocks. This is
-   exactly what a person sees with the flag off, so **nobody starts with an empty page**.
+4. The built-in view uses the installed role's ordered `menu`, filtered by the catalogue. It keeps the default blocks
+   for existing readers. When the role has no order, all the entries in the catalogue are available.
 
 Following a shared view means pointing at it: the follower receives its changes. Copying makes a new private view
 whose author is the person who copied it.
 
 ## 4. What the person sees
 
-Given the active view and the person:
+In the [proposed interface](oiksys-work-v1.md), the server intersects this order with the current personal catalogue
+on every page. Only the tool IDs that are still accessible are translated into names. Omitted entries stay in Todo.
+Inicio is one list and does not render the saved blocks. The editor still accepts them for existing pages.
+
+For the previous frame, given the active view and the person:
 
 - **Menu:** the entries of `menu`, in order, **minus those the person may not see** (same rule as the frame today:
   the access of their role to the section, and the tools the tools API returns for them). For a module entry
