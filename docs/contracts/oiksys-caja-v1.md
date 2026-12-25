@@ -71,9 +71,8 @@ read, 503.
 - **The guard.** The portal puts `/herramientas/guarda.js` as the first script of the document. It removes WebRTC, which
   the policy of Chromium does not stop, any child frame, and the functions that would write a document without it seeing.
   It never lets a link say `dns-prefetch`, `preconnect` or `prerender`: the attribute is not written, and in a text of
-  HTML that says one of those words the links come out as an element that means nothing. Everything else stays as the
-  tool wrote it.
-  `XSLTProcessor` does not exist.
+  HTML that says one of those words the links come out as an element that means nothing. `XSLTProcessor` does not exist.
+  Everything else stays as the tool wrote it.
 
 ## The look of the frame
 
@@ -165,10 +164,9 @@ With its setting on, a tool may ask for an action that is in its manifest and in
 `{v: 1, id, ejecutar: {capacidad, params, cuerpo}}`. **Nothing is done until the person confirms it, outside the box.**
 
 1. The portal asks the owner for a preview and the page shows its text in a dialog, outside the frame, which stays
-   blocked. Only a real click on «Confirmar» goes on. It does nothing
-   during the first second, nor with a press that began in it: the tool chooses when the dialog opens, and could open it
-   under a click already on its way. «Cancelar», closing, or a change of session ends in
-   `cancelada_por_persona`, `cancelada` or `caja_revocada`.
+   blocked. Only a real click on «Confirmar» goes on. It does nothing during the first second, nor with a press that
+   began in it: the tool chooses when the dialog opens, and could open it under a click already on its way. «Cancelar»,
+   closing, or a change of session ends in `cancelada_por_persona`, `cancelada` or `caja_revocada`.
 2. The portal applies it and the tool receives `{resumen}` as `datos`. It never sees the owner's token or the identifier
    of the confirmation.
 
