@@ -1,5 +1,5 @@
 {
-  "owner": "Administración",
+  "owner": "Propietario",
   "subject": "Activa tu cuenta de {company}",
   "body": "Para crear tu contraseña y configurar el segundo factor, abre este enlace en una ventana privada. Caduca en 24 horas.",
   "button": "Activar mi cuenta",

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -44,6 +44,19 @@ test("only omission switches off an integration and a configured Plane still nee
   const mcpUrl = "https://agents.example/mcp";
   assert.throws(() => installationAddresses({ ...SITE, installation, mcpUrl }), /workspaceSlug/);
   assert.equal(installationAddresses({ ...SITE, installation, mcpUrl, workspaceSlug: "shop" }).plane, installation.plane);
+});
+
+test("an accounts service with no page for the second factor: nothing offers one", async () => {
+  assert.equal(SITE.installation.secondFactor, false);
+  assert.equal(INSTALLATION.secondFactor, null);
+  const { profilePage } = await import("../src/render-frame.mjs"), { interfaceGuidePage } = await import("../src/render-frame-guide.mjs");
+  const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
+  assert.doesNotMatch(profilePage({ site: SITE, lockup: "" }), /data-ok-second-factor|segundo-factor/);
+  assert.doesNotMatch(interfaceGuidePage({ site: SITE, lockup: "", matrix }), /segundo factor/i);
+  const settings = { ...SITE.installation };
+  delete settings.secondFactor;
+  assert.match(installationAddresses({ ...SITE, installation: settings }).secondFactor, /^https:/);
+  assert.throws(() => installationAddresses({ ...SITE, installation: { ...settings, secondFactor: "no" } }), /secondFactor/);
 });
 
 async function configFor(t) {
@@ -221,6 +234,12 @@ test("a guest invitation is never a team account, even before delivery or after 
   const login = await server.sessionStore.create({ provider: "oidc", issuer, subject: "initial", user: { id: owner }, mfa: true });
   const cookie = "__Host-nexo=" + login.cookie;
   const { csrf_token } = await (await fetch(base + "/auth/session", { headers: { cookie } })).json();
+  // Without the second factor the invitation is refused, and the answer says that it is for that.
+  const plain = await server.sessionStore.create({ provider: "oidc", issuer, subject: "initial", user: { id: owner }, mfa: false });
+  const refused = await fetch(base + "/api/admin/invitations", { method: "POST",
+    headers: { cookie: "__Host-nexo=" + plain.cookie, origin: INSTALLATION.origin, "content-type": "application/json", "x-csrf-token": plain.csrf },
+    body: JSON.stringify({ nombre: "Inés Oliva", correo: "ines@veta.example", role: "client" }) });
+  assert.deepEqual([refused.status, await refused.json()], [403, { error: { code: "mfa_required" } }]);
   const response = await fetch(base + "/api/admin/invitations", { method: "POST",
     headers: { cookie, origin: INSTALLATION.origin, "content-type": "application/json", "x-csrf-token": csrf_token },
     body: JSON.stringify({ nombre: "Inés Oliva", correo: "ines@veta.example", role: "client" }) });

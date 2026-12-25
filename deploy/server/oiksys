@@ -94,6 +94,8 @@ def setup(args):
     if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
         sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
                  "spaces, dots, middle dots or hyphens.")
+    if not re.fullmatch(r"[^\x00-\x1f@]{0,150}", args.owner_name):
+        sys.exit("Use up to 150 characters for the owner's name, without an address.")
     try:
         logo = args.logo.read_text().strip()
     except (OSError, UnicodeError):
@@ -108,7 +110,8 @@ def setup(args):
     STATE.mkdir(mode=0o700)
     write_json(SETTINGS, dict(PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
                              TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
-                             SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner))
+                             SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner,
+                             OWNER_NAME=args.owner_name.strip()))
     folder = STATE / "secrets"
     folder.mkdir()
 
@@ -137,7 +140,9 @@ def setup(args):
     write_json(SITE / "site.json", {
         "title": "{company} {MARCA}", "issuesEnabled": False,
         "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
-                         "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys"},
+                         "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys",
+                         # Nobody changes their own second factor here: recover does it.
+                         "secondFactor": False},
     })
     shutil.copyfile(Path(__file__).with_name("roles.json"), SITE / "roles.json")
     for path in [SITE, *SITE.rglob("*")]:
@@ -219,7 +224,8 @@ def start():
                 "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
             (Path(folder) / "dist").rename(dist)
     try:
-        compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
+        compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "-e", "OWNER_NAME",
+                "portal", "node", "bootstrap.mjs")
     except subprocess.CalledProcessError:
         print("For an invitation failure check docker logs oiksys-invitations-1. "
               "Use oiksys smtp to correct the relay.", file=sys.stderr)
@@ -384,6 +390,7 @@ def main():
     install.add_argument("name")
     install.add_argument("owner")
     install.add_argument("logo", type=Path)
+    install.add_argument("--owner-name", default="", help="how the lists of people name the owner")
     install.add_argument("--lab", action="store_true")
     for action in (install, commands.add_parser("smtp")):
         action.add_argument("--smtp-host")

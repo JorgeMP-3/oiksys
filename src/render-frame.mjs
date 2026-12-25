@@ -525,11 +525,11 @@ ${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data
 <p class="ok-alert" role="status" data-ok-view-as-notice hidden></p>
 </div>
 </section>` : ""}
-<section class="ok-section" aria-labelledby="ok-s-second" data-ok-second-factor hidden>
+${!INSTALLATION.secondFactor ? "" : `<section class="ok-section" aria-labelledby="ok-s-second" data-ok-second-factor hidden>
 <h2 class="ok-h2" id="ok-s-second">${esc(t.secondFactor.title)}</h2>
 <p class="ok-meta">${esc(t.secondFactor.text)}</p>
 <p><a class="ok-btn" href="${esc(INSTALLATION.secondFactor)}">${esc(t.secondFactor.open)}</a></p>
-</section>
+</section>`}
 <section class="ok-section" aria-labelledby="ok-s-stored" data-ok-stored-section>
 <h2 class="ok-h2" id="ok-s-stored">${esc(T.stored.title)}</h2>
 <p class="ok-meta">${esc(T.stored.text)}</p>

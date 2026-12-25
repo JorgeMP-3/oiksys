@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 // The login's providers are OikSys's own (deploy/iam/configurar.py): only the login's address is the installation's.
 const LOGIN_APP = "/application/o/oiksys-app/", LOGIN_PLANE = "/application/o/oiksys-plane/";
+// Where a person adds or removes their second factor by themselves. An accounts service without that page says
+// `"secondFactor": false`, and nothing offers it.
 const SECOND_FACTOR = "/if/flow/oiksys-segundo-factor/";
 
 function httpsOrigin(value, name) {
@@ -24,6 +26,7 @@ function httpsOrigin(value, name) {
 export function installationAddresses(site) {
   const settings = site?.installation ?? {};
   const origin = httpsOrigin(settings.origin, "origin"), login = httpsOrigin(settings.login, "login");
+  if (![undefined, true, false].includes(settings.secondFactor)) throw new Error("Invalid installation secondFactor: true or false");
   // Absence is explicit in the file. Empty, null or malformed addresses are configuration errors.
   const optional = (object, key) => Object.hasOwn(object, key) ? httpsOrigin(object[key], key) : null;
   const plane = optional(settings, "plane");
@@ -47,7 +50,7 @@ export function installationAddresses(site) {
     origin, host: new URL(origin).host,
     // The BFF's own login callback and the issuer of the identity it signs for the modules: the installation itself.
     oidcCallback: origin + "/auth/oidc/callback", identityIssuer: origin,
-    login, loginIssuer: login + LOGIN_APP, planeLoginIssuer: login + LOGIN_PLANE, secondFactor: login + SECOND_FACTOR,
+    login, loginIssuer: login + LOGIN_APP, planeLoginIssuer: login + LOGIN_PLANE, secondFactor: settings.secondFactor === false ? null : login + SECOND_FACTOR,
     plane, workspace, mcp, vista, vistaHost: vista && new URL(vista).host, correo, vault,
   });
 }
