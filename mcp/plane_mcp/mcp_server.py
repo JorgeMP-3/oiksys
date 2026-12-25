@@ -926,7 +926,8 @@ class PlaneMCP:
 
         ClickUp only gives a name. It is compared with the projects the person sees and with the whole registry, and
         everything called so has to be readable: whoever manages a project can rename it like somebody else's client.
-        A name that belongs to nobody could be a client this person must not know about, so it asks for all of them.
+        A name that belongs to nobody could be a client this person must not know about, so it asks to read and edit all
+        of them: neither permission implies the other.
         The answer is the same in every case, so that it does not tell whether a client exists.
         """
         person = await self.principal(self.current_call())
@@ -936,7 +937,7 @@ class PlaneMCP:
         for name in names:
             owners = [str(p['id']) for p in projects_named(projects, name)]
             owners += registry.named(lambda registered: canonical(registered) == canonical(name))
-            for action, owner in [('leer', owner) for owner in owners] or [('editar', None)]:
+            for action, owner in [('leer', owner) for owner in owners] or [('leer', None), ('editar', None)]:
                 if not await self._permissions.allows(person.user_id, 'plane', action, owner,
                                                       generation=person.generation):
                     raise ToolError('Permission denied')

@@ -182,7 +182,7 @@ def register(server, bridge):
     @server.tool(structured_output=True, annotations=READ)
     async def preview_clickup_import(workspace_slug: Slug, task: Task, project_id: Id | None = None,
                                     subtasks: Subtasks = 'steps') -> dict[str, Any]:
-        """Preview an archived ClickUp campaign by task URL or ID. Resolves its client space or Producción Audiovisual client folder to a readable Plane project, or uses project_id as the destination. The person must be able to read the campaign's client in Plane, also with project_id; a campaign of no known client needs edit access to every client. Returns existing identity, resources, mapping issues and confirm_token. Show the preview before importing. Subtasks become pending Pasos by default; child_items explicitly preserves child pieces. ClickUp is GET-only; credentials never leave the server."""
+        """Preview an archived ClickUp campaign by task URL or ID. Resolves its client space or Producción Audiovisual client folder to a readable Plane project, or uses project_id as the destination. The person must be able to read the campaign's client in Plane, also with project_id; a campaign of no known client needs read and edit access to all clients. Returns existing identity, resources, mapping issues and confirm_token. Show the preview before importing. Subtasks become pending Pasos by default; child_items explicitly preserves child pieces. ClickUp is GET-only; credentials never leave the server."""
         return await run(bridge, workspace_slug, task, project_id, subtasks, preview_only=True)
 
     @server.tool(structured_output=True, annotations=SET)

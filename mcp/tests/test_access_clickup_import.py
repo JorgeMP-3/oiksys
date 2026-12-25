@@ -151,9 +151,10 @@ def test_two_clients_called_the_same_need_both(world):
 @pytest.mark.parametrize('grants,allowed', [
     ({'leer': {NORTE, SUR}, 'editar': {NORTE, SUR}}, False),
     ({'leer': '*', 'editar': {NORTE}}, False),
+    ({'leer': {NORTE, SUR}, 'editar': '*'}, False),
     ({'leer': '*', 'editar': '*'}, True),
 ])
-def test_a_campaign_of_no_known_client_needs_edit_access_to_every_client(world, grants, allowed):
+def test_a_campaign_of_no_known_client_needs_to_read_and_edit_every_client(world, grants, allowed):
     world.of('Grupo Desconocido')
     world.portal.grants = grants
     if allowed:

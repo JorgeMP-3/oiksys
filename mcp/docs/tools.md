@@ -88,12 +88,14 @@ the person twice: that they may read or edit the destination project, and that t
 belongs to. `project_id` chooses the destination and changes nothing in the second check.
 
 The client is the name of the ClickUp space or, inside «Producción Audiovisual», of the folder. The name is compared
-with the Plane projects the person sees and with every client in the portal's registry:
+with the Plane projects the person sees and with every client in the portal's registry. To read it, the connector's
+credential needs [`client_registry: "read"`](../../docs/contracts/oiksys-permisos-v1.md) in the portal; without it every
+import is refused.
 
 | The campaign and each of its subtasks | Needs |
 |---|---|
 | Has the name of one or more clients or projects | `plane · leer` on all of them |
-| Has the name of none | `plane · editar` on every client |
+| Has the name of none | `plane · leer` and `plane · editar`, both on all clients: `"*"`, not a list with every one |
 
 Otherwise the answer is `Permission denied`, also when the registry does not answer. Without `project_id`, a campaign
 that matches no visible project is `project_mapping_required`, as before. Both are the same for a client the person must
