@@ -266,7 +266,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       for (const [url, status, heading] of [["/equipo/", 403, "No tienes permiso para entrar aquí"], ["/webs/", 404, "Esta página no existe"]]) {
         assert.equal((await page.goto(url)).status(), status);
         assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), heading);
-        assert.equal(await page.locator("[data-ok-home]").isVisible(), true);
+        assert.equal(await page.locator(".ok-outside a.ok-btn").isVisible(), true);
         assert.doesNotMatch(await page.locator("body").innerText(), absent);
       }
     } finally { await context.close(); }

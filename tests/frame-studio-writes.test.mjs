@@ -241,6 +241,38 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual(page.alerts(), []);
   });
 
+  await t.test("at most 20 at once, and each format says what happened to it", async (t) => {
+    const many = () => ({ ...studio(), to_review: Array.from({ length: 21 }, (_, i) => ({ what: "format", work_item: { name: `Formato ${i + 1}` }, approval: approval(i + 1) })) });
+    const mixed = (body) => [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item, i) => i
+      ? { execution_id: item.execution_id, status: "failed", error: { code: "author_cannot_approve", status: 403 } } : { execution_id: item.execution_id, status: "approved", review_version: 1 }) }];
+    const page = await openEstudio(t, f.dist, { approvals: true, lists: many, rows: 21, post: mixed });
+    const [button] = page.approveButtons(), [, confirm] = page.dialogs()[0].querySelectorAll("button"), choices = page.choices();
+    await page.choose(...Array.from({ length: 20 }, (_, i) => i + 1));
+    assert.equal(choices[20].disabled, true, "with 20 chosen, one more cannot be");
+    choices[0].checked = false;
+    await choices[0].fire("change");
+    assert.equal(choices[20].disabled, false);
+    await page.choose(21);
+    await button.fire("click");
+    await confirm.fire("click");
+    await page.until(() => /Aprobado · revisión 1/.test(page.content("review").textContent), "the results");
+    assert.equal(page.posts()[0].body.items.length, 20);
+    assert.match(page.content("review").textContent, /No puedes aprobar un formato de tu autoría\./);
+    assert.deepEqual([choices[0].disabled, choices[1].disabled, choices[1].checked], [false, true, false], "only what was not sent can be chosen again");
+  });
+
+  await t.test("an answer that does not say what happened is unknown: said so, and never sent again", async (t) => {
+    const page = await openEstudio(t, f.dist, { approvals: true, post: () => [503, { error: { code: "approval_unavailable" } }] });
+    const [button] = page.approveButtons(), [, confirm] = page.dialogs()[0].querySelectorAll("button");
+    await page.choose(1, 2);
+    await button.fire("click");
+    await confirm.fire("click");
+    await page.until(() => /Resultado desconocido/.test(page.content("review").textContent), "the unknown result");
+    await page.settle();
+    assert.equal(page.posts().length, 1);
+    assert.deepEqual(page.choices().map((input) => input.disabled), [true, true, false]);
+  });
+
   await t.test("el POST responde 401: las listas se vacían, el aviso de sesión terminada sale una vez y ya no se envía nada", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: true, post: () => [401, { error: { code: "invalid_token" } }] });
     const [button] = page.approveButtons(), [dialog] = page.dialogs(), [, confirm] = dialog.querySelectorAll("button"), held = page.choices();

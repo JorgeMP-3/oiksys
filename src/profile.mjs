@@ -1,7 +1,7 @@
 // The server authenticates, validates Origin/CSRF and limits the JSON before it calls this module. The identity comes
 // only from the verified token, never from the body.
 import { DEPARTMENTS, ROLES, validateProfile } from "../public/profile-model.js";
-export { validateProfile, profileBlocks, recommendations, newsRecommendationId } from "../public/profile-model.js";
+export { validateProfile } from "../public/profile-model.js";
 
 // What is stored, as one object. A profile written by the old PATCH is an array: the object first, then each change
 // as a JSON string (see patchProfile). Its parts are merged in order, so the person's last choices are kept and the
