@@ -172,3 +172,64 @@ export function flowOf({ pending, review, approved }, context) {
     return { key, state: "ready", cards, count: { n: cards.length, bound }, more: Boolean(list.cursor) };
   });
 }
+
+// ── The page people work in (pieces-view.js) ─────────────────────────────────────────────────────────────────────
+// The order of the list: first what waits for somebody's yes, then what is being made, what is to be made and, last, what
+// has left Estudio. The path above it (COLUMNS) keeps the order a piece goes through.
+export const GROUPS = ["review", "doing", "todo", "approved"];
+const STEP_IN_ADDRESS = { todo: "hacer", doing: "curso", review: "revision", approved: "publicar" };
+
+/** What the address says: the view, the step, the filters, the open piece and whether several are being approved. */
+export function placeOf(search) {
+  const params = new URLSearchParams(search), view = { rendimiento: "performance", equipo: "team" }[params.get("vista")] ?? "flow";
+  return { view, step: COLUMNS.find((step) => STEP_IN_ADDRESS[step] === params.get("paso")) ?? "", filters: filtersOf(search), open: params.get("abre") || null, sheet: view === "flow" && params.get("aprobar") === "1" };
+}
+/** The query string of a place, with the rest of the address as it was (the choices of the proposal live there). */
+export function addressOf(search, { view = "flow", step = "", filters = {}, open = null, sheet = false }) {
+  const params = new URLSearchParams(search);
+  for (const name of ["vista", "mias", "persona", "proyecto", "tipo", "desde", "hasta", "paso", "aprobar", "abre"]) params.delete(name);
+  for (const [name, value] of new URLSearchParams(pieceAddress(view, filters))) params.set(name, value);
+  for (const [name, value] of [["vista", view === "team" ? "equipo" : view === "performance" ? "rendimiento" : ""], ["paso", STEP_IN_ADDRESS[step]], ["aprobar", sheet ? "1" : ""], ["abre", open]]) if (value) params.set(name, value);
+  const query = params.toString();
+  return query ? "?" + query : "";
+}
+
+const text = (value) => (typeof value === "string" ? value.trim() : ""), people = (value) => (Array.isArray(value) ? value : []).map((one) => ({ id: text(one?.id).toLowerCase() || null, name: text(one?.display_name) })).filter((one) => one.name);
+/**
+ * The list of the page: a group for each step that this person may read, in GROUPS' order, with its rows. A row has the
+ * shape of the ones of Inicio (home-model.js), so the same actions and the same panel serve it.
+ * @param {object} lists  what addPage holds; `pending` and `review` are null for who may not see Estudio, `approved` for who may not see Paid Media
+ * @param {{ today: string, link: Function, projects: object[], words: object, approves: boolean }} o
+ */
+export function groupsOf(lists, { today, link, projects = [], words, approves = false }) {
+  const none = emptyList(), says = (texts) => texts, labels = { untitled: words.untitled, noClient: words.noClient, ...words.kinds, phases: words.phases, openWork: null, what: words.what, review: null, unassigned: words.unassigned, noDue: words.undated, assigned: says, reviewers: says, due: says, late: says, since: says, approvedOn: says };
+  const columns = flowOf({ pending: lists.pending ?? none, review: lists.review ?? none, approved: lists.approved }, { today, link, labels, projects }).filter(({ key }) => (key === "approved" ? lists.approved : lists.pending));
+  const pending = new Map((lists.pending?.rows ?? []).map((item) => [item.work_item?.id, item]));
+  return GROUPS.flatMap((step) => columns.filter(({ key }) => key === step)).map((column) => ({ ...column, rows: column.cards.map((card) => {
+    const { item } = card, own = column.key === "review" ? { ...pending.get(item.work_item?.id), ...item } : item, format = item.approval?.execution_id, blocked = format ? text(item.blocked) || null : null, decides = approves && Boolean(format) && item.what === "format" && !blocked;
+    return { key: format ?? [item.work_item?.id ?? card.name, item.what].filter(Boolean).join("."), source: "pieces", id: format ?? null, step: column.key, title: card.name, name: card.name, href: card.href, kind: own.kind === "video" ? "video" : own.kind === "design" ? "design" : null,
+      client: { id: item.client?.id ?? null, name: text(item.client?.name) || card.client }, people: people(own.assignees), assigned: Array.isArray(own.assignees), reviewers: people(item.reviewers), author: text(item.author?.display_name),
+      format: text(item.format) || (Array.isArray(item.formats) ? item.formats.join(" · ") : ""), said: item.changes ? words.asked : card.step, asked: item.changes?.text ? { text: text(item.changes.text), by: text(item.changes.by?.display_name), at: item.changes.at ?? null } : null,
+      due: card.due?.iso ?? null, late: Boolean(card.due?.late), dated: Boolean(card.due), since: item.since ?? null, approvedAt: item.approved_at ?? null, body: text(item.note), preview: item.preview?.src ? item.preview : null, approval: item.approval ?? null, blocked,
+      actions: [...(decides ? ["approve"] : []), ...(decides && item.can?.includes("changes") ? ["changes"] : []), ...(card.href ? ["openPlane"] : [])] };
+  }) }));
+}
+/** The people a read names, to choose one: who has a piece and who reviews it. */
+export function peopleIn(lists, known = new Map()) {
+  const all = new Map(known);
+  for (const item of [...(lists.pending?.rows ?? []), ...(lists.review?.rows ?? []), ...(lists.approved?.rows ?? [])]) for (const one of people(item.assignees)) if (one.id) all.set(one.id, one.name);
+  return all;
+}
+
+const DAYS = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
+/** The period of the filters: the name of a known one, or «own». The read takes both days or none, and 180 at most. */
+export const periodOf = ({ from, to }, today) => (!from && !to ? "30" : ["90", "180"].find((days) => to === today && from === DAYS(today, 1 - Number(days))) ?? "own");
+export const datesOf = (period, today) => (period === "30" ? { from: "", to: "" } : { from: DAYS(today, 1 - Number(period === "own" ? 60 : period)), to: today });
+export const validDates = ({ from, to }) => (!from && !to) || Boolean(from && to && from <= to && DAYS(from, 179) >= to);
+
+/** One row of «Rendimiento creativo», as figures: a figure without a reading is null, never zero. */
+export function performanceRows(list, { link, words }) {
+  return list.map((item, i) => { const own = item.metrics ?? {}, number = (value) => (value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value));
+    return { key: text(item.work_item?.id ?? item.href) || String(i), title: text(item.work_item?.name ?? item.ad?.name ?? item.creative?.name ?? item.name) || words.untitled, client: text(item.client?.name ?? item.project?.name ?? item.project?.identifier), href: link(item.href ?? item.work_item?.href), currency: text(item.currency) || "EUR", period: item.period ?? null,
+      verdict: ["bien", "vigilar", "mal"].includes(item.verdict?.state ?? item.verdict) ? item.verdict?.state ?? item.verdict : "sin_datos", ...Object.fromEntries(["spend", "impressions", "ctr", "leads", "cpl"].map((name) => [name, number(own[name])])) }; });
+}
