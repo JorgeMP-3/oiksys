@@ -83,7 +83,7 @@ export const profileFailure = (status) => (status === 401 ? "ended" : "failed");
 
 // ── «Lo que puedes ver y hacer» (#946): the person's own grants (GET /api/bff/v1/my-permissions,
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
-// names of GET /api/bff/v1/clientes (oiksys.bff-clientes.v1). Each read arrives as { status, body }; status 0 is
+// names of GET /api/bff/v1/my-clients (oiksys.bff-my-clients.v1). Each read arrives as { status, body }; status 0 is
 // no answer. Nothing here guesses: what could not be read is "down", never «No».
 export const PERMISSION_APPS = Object.keys(T.permissions.apps), PERMISSION_ACTIONS = Object.keys(T.permissions.actions);
 const okRead = (read) => read?.status >= 200 && read.status < 300;
@@ -112,6 +112,8 @@ export function permissionRows(body, clients = null) {
     if (!app) continue;
     const cells = PERMISSION_ACTIONS.map((action) => permissionScope(app.per_client === true, app.actions?.[action], clients));
     if (typeof app.per_client !== "boolean" || cells.includes(null)) return null;
+    // Being in the list of clients is one of several ways to see one: without it there is nothing to say, not a «No».
+    if (id === "clientes" && cells.every((cell) => cell.scope === "none")) continue;
     rows.push({ id, perClient: app.per_client, cells: cells.map((cell, i) => ({ action: PERMISSION_ACTIONS[i], ...cell })) });
   }
   // A native application can define an entirely different set of actions.

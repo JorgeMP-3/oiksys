@@ -5847,7 +5847,7 @@
           "estabilidad": "estable",
           "datos_personales": false,
           "consumidores": [
-            "shell"
+            "devkit"
           ]
         },
         "responses": {
