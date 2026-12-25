@@ -31,7 +31,22 @@ const theirs = () => (over ??= fetch("/auth/session", { credentials: "same-origi
 }).catch((error) => { over = null; throw error; }));
 const another = (session) => Boolean(data.person?.id && session?.user?.id && session.user.id !== data.person.id);
 const closed = new Promise(() => {});
-export const read = (...asked) => get(...asked).catch(async (error) => { if (error.status === 401 && await ended()) return closed; throw error; });
+// Safari cuts what a page is still reading as soon as a link to another one is pressed, and this one stays on screen until
+// the other arrives: that is not a failure to tell. If nobody left after all, it is read again.
+const LEAVING = 8_000;
+let left = -Infinity;
+addEventListener("click", (event) => {
+  const link = event.target.closest?.("a[href]");
+  if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+  if (link.origin === location.origin && link.pathname + link.search !== location.pathname + location.search) left = performance.now();
+});
+export const read = (...asked) => get(...asked).catch(async (error) => {
+  if (error.status === 401 && await ended()) return closed;
+  const wait = left + LEAVING - performance.now();
+  if (error.status || wait <= 0) throw error;
+  await new Promise((done) => setTimeout(done, wait));
+  return read(...asked);
+});
 
 // The session, asked once and only when something needs it: a write needs its token.
 let asked;

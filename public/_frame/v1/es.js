@@ -26,7 +26,7 @@ export default catalogue({
     lede: "Este es tu punto de entrada. Abre tu proyecto en Plane para seguir el trabajo y compartir tus comentarios.",
     loading: "Cargando tus proyectos…",
     projects: "Tus proyectos",
-    none: "Todavía no tienes proyectos compartidos en Plane.",
+    empty: { title: "Todavía no hay ningún proyecto", lede: "Lo verás aquí en cuanto el equipo comparta uno contigo. No tienes que hacer nada." },
     open: "Abrir proyecto en Plane ↗",
     openNamed: (name) => `Abrir ${name} en Plane`,
     guides: "Guías de Plane",
