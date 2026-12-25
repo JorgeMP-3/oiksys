@@ -49,12 +49,12 @@ export function mountCompany(place, { company, needs }) {
     const { logo: one } = draft(), choose = (event) => { takeLogo(event.target.files[0]); event.target.value = ""; };
     return html`<fieldset class="ok-part" @dragover=${(event) => event.preventDefault()} @drop=${(event) => { event.preventDefault(); takeLogo(event.dataTransfer.files[0]); }}>
       <legend>${T.logo.label}</legend>
-      ${one ? html`<div class="ok-grounds">${["light", "dark"].map((ground) => html`<figure data-ground=${ground} data-on=${one.on}><span><img src=${one.src} alt=${T.logo[ground]}></span></figure>`)}</div>` : nothing}
+      ${one ? html`<div class="ok-grounds">${["light", "dark"].map((ground) => html`<figure data-ground=${ground} data-on=${one.on}><span><img src=${one.src} width=${one.width} height=${one.height} alt=${T.logo[ground]}></span></figure>`)}</div>` : nothing}
       <div class="ok-part-do">
         <label class="ok-btn ok-file"><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ?disabled=${ui.reading} @change=${choose}><span>${ui.reading ? T.logo.reading : one ? T.logo.change : T.logo.add}</span></label>
         ${one ? button({ label: T.logo.remove, variant: "quiet", click: () => { ui.colours = []; company.change({ logo: null }); } }) : nothing}
       </div>
-      ${ui.logo ? problemLine(T.logo.problems[ui.logo]) : note(one ? T.logo.on[one.on] : T.logo.drop)}
+      ${ui.logo ? problemLine(T.logo.problems[ui.logo]) : note(!one ? T.logo.drop : one.id === "first" ? "" : T.logo.on[one.on])}
     </fieldset>`;
   }
   function colour() {
@@ -144,7 +144,8 @@ export function mountCompany(place, { company, needs }) {
     const { server, saving } = company.state();
     if (!server.last) return nothing;
     const { at, by, parts } = server.last, items = server.versions.filter((version) => version.parts.length).map((version, i, all) => ({ id: String(version.id), label: i === all.length - 1 && version.id === 1 ? T.back.first : upper(T.back.until(moment(version.until))), hint: T.back.differs(version.parts.map((part) => T.parts[part])), run: () => company.back(version.id) }));
-    if (!items.length) return nothing;
+    // Back where it started, there is nothing to go back from: «Deshacer» has just offered the other way.
+    if (!items.length || !server.versions.some((version) => version.id === 1 && version.parts.length)) return nothing;
     return html`<div class="ok-own-note ok-history"><span>${upper(T.last(moment(at), by || T.someone, parts.map((part) => T.parts[part])))}</span>${items.length === 1 ? button({ label: T.back.one, needs: "company", disabled: saving, click: items[0].run }) : menu({ title: T.back.title, items, trigger: { label: T.back.many, needs: "company", disabled: saving } })}</div>`;
   }
   function trouble() {
