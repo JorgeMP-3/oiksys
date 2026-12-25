@@ -29,10 +29,10 @@ export default {
   sheet: { text: "Marca las que están bien. Quien prepara los anuncios las verá como listas para publicar, con tu nombre.", pick: "Está bien", all: "Marcar todas", calm: "Marcar las que siguen igual", none: "Desmarcar todas",
     approve: (n) => `Aprobar ${plural(n, "pieza", "piezas")}`, nothing: "Marca alguna pieza", limit: "Hasta 20 de una vez.", skipped: (n) => `${plural(n, "pieza en revisión no sale", "piezas en revisión no salen")} aquí: las tuyas las aprueba otra persona y las propuestas se deciden en Plane.`,
     did: (n) => plural(n, "pieza", "piezas"), failed: (n) => `${plural(n, "no se ha aprobado", "no se han aprobado")}: el motivo está en cada una.` },
-  // The version in front, and what has arrived after it.
+  // The version in front, what nobody has answered, and what has arrived after it.
   version: (n) => `versión ${n}`, newer: (n) => `Ha llegado la versión ${n}. Lo que ves es la anterior.`, seeNewer: (n) => `Ver la versión ${n}`,
-  news: { title: (n) => (n ? `Ha llegado después de la versión ${n}` : "Ha llegado después"), approved: "Ha llegado después de aprobarla", row: { message: "Ha llegado un mensaje", change: "Ha cambiado el encargo" }, kinds: { message: (by) => `Mensaje de ${by}`, change: (by) => `Cambio de ${by}` }, somebody: "alguien" },
-  confirm: { version: (n, when) => `Apruebas la versión ${n}, enviada ${when}.`, news: "Ha llegado algo después: míralo antes.", action: (n) => `Aprobar la versión ${n}` },
+  news: { open: "Sin contestar", before: (n) => `, antes de la versión ${n}`, title: (n) => (n ? `Ha llegado después de la versión ${n}` : "Ha llegado después"), approved: "Ha llegado después de aprobarla", row: { open: "Mensaje sin contestar", message: "Ha llegado un mensaje", change: "Ha cambiado el encargo" }, kinds: { message: (by) => `Mensaje de ${by}`, change: (by) => `Cambio de ${by}` }, somebody: "alguien" },
+  confirm: { version: (n, when) => `Apruebas la versión ${n}, enviada ${when.replace(/^las /, "a las ")}.`, open: "Hay un mensaje sin contestar.", news: "Ha llegado algo después: míralo antes.", action: (n) => `Aprobar la versión ${n}` },
   manyDone: "Aprobadas", undo: "Deshacer la aprobación", undone: "De vuelta en revisión", until: (when) => `Puedes deshacerla hasta ${when}.`,
   gone: "Esta pieza ya no está pendiente. Puede que alguien la haya resuelto.",
   back: "Volver a la lista", place: (at, of) => `${at} de ${of} en revisión`, prev: "Anterior", following: "Siguiente",

@@ -59,6 +59,13 @@ export function taskRows(value, { link }) {
 }
 
 /**
+ * Which version of a piece is the one read, and what there is to know before deciding on it, as the server says it: what
+ * the client asked for and nobody has answered, whenever it arrived, and what came after that version. A message that is
+ * not said to be answered is not.
+ */
+export const versionOf = (item) => ({ version: Number.isInteger(item.version?.n) ? { n: item.version.n, at: item.version.at ?? null } : null,
+  news: (Array.isArray(item.news) ? item.news : []).filter((one) => ["message", "change"].includes(one?.kind) && one.at).map((one) => ({ kind: one.kind, by: text(one.by?.display_name ?? one.from), text: text(one.text), at: one.at, open: one.kind === "message" && one.answered !== true })) });
+/**
  * The pieces that wait for a review, from GET /api/sections/studio (`to_review`), for whoever approves
  * (`capabilities.format_approvals`): for the rest it is not a decision of theirs. Only a format with the data of its
  * approval can be decided here; any other piece opens where it lives.
@@ -71,7 +78,7 @@ export function pieceRows(value, { link, approves = false }) {
     const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && can.has("approve");
     const id = text(item.approval?.execution_id) || nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, blocked === "author" ? t.byYou : text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
-      author: text(item.author?.display_name), since: item.since ?? null, preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id ? blocked || null : null, href: link(item.work_item.href), out: true,
+      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id ? blocked || null : null, href: link(item.work_item.href), out: true,
       actions: [...(decides ? ["review", "approve"] : []), ...(decides && can.has("changes") ? ["changes"] : []), ...(item.approval?.execution_id ? ["later"] : []), "openPlane"] });
   });
 }

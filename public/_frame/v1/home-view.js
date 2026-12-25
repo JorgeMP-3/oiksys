@@ -19,9 +19,9 @@ const names = (people) => people.map((person) => person.name).join(", ");
 
 /**
  * @param {Element} place
- * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string }[] }} o
+ * @param {{ home: object, data: object, read: (url: string) => Promise<any>, sheet: () => typeof import("./piece-sheet.js") | null, notes?: { id: string, href?: string }[] }} o  sheet: what is drawn of a piece before it is approved; it is there once there are pieces
  */
-export function mountHome(place, { home, data, read, notes = [] }) {
+export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   const left = settling(place);
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ??
     data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id)?.label;
@@ -65,7 +65,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
       <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(SOURCE_ICON[row.source] ?? "apps")}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${row.title}</b>
-        <span class="ok-row-context">${row.context ? html`<span>${row.context}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
+        <span class="ok-row-context">${row.source === "pieces" ? sheet().markOf(row) : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
       ${when ? html`<span class="ok-row-when" ?data-late=${late} aria-hidden="true">${when}</span>` : nothing}
       <span class="ok-row-do">${view !== "later" && row.actions.includes("later") ? html`<span class="ok-row-wait">${menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, about: row.title, icon: "later", only: true, variant: "quiet", disabled: busy } })}</span>` : nothing}${rowButton(row, view, busy)}</span>
@@ -120,15 +120,16 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   function panel(row, view) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
     const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
-    const approve = () => ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); home.act("approve", row.key); } })) });
+    const approve = () => sheet().askApprove(row, () => home.act("approve", row.key, { approval: row.approval }));
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: true }); };
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
       ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source] ?? "apps")}${row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
+      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source] ?? "apps")}${piece ? sheet().kindOf(row) : row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
+      ${piece ? sheet().newsOf(row) : nothing}
       <div class="ok-panel-do">
         ${main ? button({ label: a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing}

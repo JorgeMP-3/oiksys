@@ -9,15 +9,14 @@ import P from "./es-pieces.js";
 import { count, money } from "../../inicio-anuncios.js";
 import { metricValue } from "../../display-numbers.js";
 import { COLUMNS, performanceRows } from "./pieces-model.js";
+import { askApprove, kindOf, markOf, moment, newsOf } from "./piece-sheet.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, FIRST = 6, EVERY = { who: "0", project_id: "", kind: "all", from: "", to: "" };
 const FUNNEL = html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>`;
 const names = (people) => people.map((one) => one.name).join(", ");
-// «las 16:05», «ayer», «el 22 dic»: a moment inside a sentence.
-const moment = (iso) => { const when = shortMoment(iso); return /^\d\d:/.test(when) ? `las ${when}` : /^\d/.test(when) ? `el ${when}` : when; };
 const approvedOn = (iso) => { const when = shortMoment(iso); return P.approved(/^\d\d:/.test(when) ? "hoy" : /^\d/.test(when) ? `el ${when}` : when); };
 const forDay = (day) => { const when = shortDay(day); return `Para ${/^(hoy|mañana|ayer)$/.test(when) ? when : `el ${when}`}`; };
 /** When a piece is for, or since when it waits: what matters of each step. */
@@ -75,7 +74,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <a class="ok-row-main" href=${pieces.href({ open: row.key })} aria-current=${chosen ? "true" : nothing} @click=${open(chosen ? null : row.key)}>
         <b>${row.title}</b>
         <span class="ok-row-context"><span>${row.client.name}</span>${who ? html`<span>${who}</span>` : nothing}</span>
-        <span class="pz-when">${row.news.length ? html`<span data-warn>${P.news.row[row.news.at(-1).kind]}</span>` : row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
+        <span class="pz-when">${row.news.length ? markOf(row) : row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
       </a>
       <span class="ok-row-do">${row.actions.includes("approve") ? button({ label: a.review, click: () => pieces.go({ open: row.key }) }) : row.step === "approved" && row.href ? linkButton({ label: a.open, href: row.href, out: true }) : nothing}</span>
       ${problem && !chosen ? problemOf(row, problem) : nothing}
@@ -129,7 +128,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
           <label><span class="pz-shot">${row.preview ? html`<img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
             <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
           <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${row.title}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${row.format}</span>` : nothing}</span></a></div>
-          ${news(row)}${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
+          ${newsOf(row)}${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
       ${skipped > 0 && rows.length ? html`<p class="ok-list-note">${s.skipped(skipped)}</p>` : nothing}
       ${rows.length ? html`<div class="pz-bar">${button({ label: T.cancel, click: back })}${button({ label: marked.size ? s.approve(marked.size) : s.nothing, variant: "primary", disabled: working || !marked.size, click: pieces.approveMarked })}</div>` : nothing}
     </section>`;
@@ -175,22 +174,19 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <div class="ok-fill-end">${button({ label: T.cancel, click: () => { pieces.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row), disabled: pieces.state().busy.has(row.key) })}</div>
     </form>`;
   }
-  // What has arrived after the version that is seen, before the buttons: approving without having read it is the mistake.
-  const news = (row) => (row.news.length ? html`<section class="pz-news"><h3>${row.step === "approved" ? P.news.approved : P.news.title(row.version?.n)}</h3>
-    <ul>${row.news.map((one) => html`<li><p><b>${P.news.kinds[one.kind](one.by || P.news.somebody)}</b><span>${shortMoment(one.at)}</span></p>${one.text ? html`<p>${one.text}</p>` : nothing}</li>`)}</ul></section>` : nothing);
   function panel(row, newer) {
     const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = Boolean(newer) || ["denied", "author"].includes(problem?.kind);
     const all = row.step === "review" ? pieces.waiting() : [], at = all.findIndex((one) => one.key === row.key), beside = (step) => all[at + step] && (() => pieces.go({ open: all[at + step].key }, { replace: true }));
-    const approve = () => ask({ title: t.confirm.title(row.title), text: [row.version && P.confirm.version(row.version.n, moment(row.version.at)), row.news.length && P.confirm.news, t.confirm.text].filter(Boolean).join(" "), body: (shut) => askEnd(shut, button({ label: row.version ? P.confirm.action(row.version.n) : t.confirm.action, variant: "primary", click: () => { shut(); pieces.act("approve", row.key); } })) });
+    const approve = () => askApprove(row, () => pieces.act("approve", row.key));
     const write = () => { set({ writing: true }); place.querySelector(".ok-fill textarea")?.focus({ preventScroll: false }); };
     const plane = has("openPlane") && row.href, alone = !has("approve");
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}<span>${t.sources.pieces}${row.version ? html`, ${label("version", P.version(row.version.n))}` : nothing}</span></p>
+      <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${kindOf(row)}</p>
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
         ${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${newer ? html`<p class="ok-problem" role="alert"><span>${P.newer(newer.n)}</span><button type="button" @click=${() => pieces.newest(newer.key)}>${P.seeNewer(newer.n)}</button></p>` : nothing}
-      ${news(row)}
+      ${newsOf(row)}
       ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
         ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy || refused, click: write }) : nothing}

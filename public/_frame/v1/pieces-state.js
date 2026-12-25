@@ -3,7 +3,7 @@
 // step, the filters and the open piece live in the address, so Back, a refresh and a copied link lead to the same place.
 import { SECTION, SOURCE, addPage, addressOf, datesOf, emptyList, peopleIn, periodOf, placeOf, queries, validDates } from "./pieces-model.js";
 import { ORG_READS, dayOf, orgBlock, orgFold, orgNext, orgQuery } from "./org-model.js";
-import { needsOf, perform, problemOf } from "./work-actions.js";
+import { needsOf, perform } from "./work-actions.js";
 
 const APPROVE = "/api/sections/studio/format-approvals", MOST = 20;
 const LISTS = { pending: "pending", review: "to_review", approved: "ready_to_publish" }, LIST_OF = { todo: "pending", doing: "pending", review: "review", approved: "approved" };
@@ -161,7 +161,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
   async function undo(ids = state.done?.undo ?? [], title = state.done?.title) {
     if (!ids.length || ids.some((id) => state.busy.has(id))) return;
     set({ busy: new Set([...state.busy, ...ids]) });
-    const problems = await Promise.all(ids.map((id) => send(`/api/work/v1/pieces/${id}/undo`, {}).then(({ status, body }) => (status === 200 ? null : status === 409 ? { kind: "taken" } : problemOf(status, body)), () => ({ kind: "unknown" }))));
+    const problems = await Promise.all(ids.map((id) => perform(send, "unapprove", { source: "pieces", id }).then(({ problem }) => problem ?? null)));
     const left = ids.filter((_, i) => problems[i] && problems[i].kind !== "taken"), problem = problems.find(Boolean) ?? null;
     set({ busy: new Set([...state.busy].filter((id) => !ids.includes(id))), done: { action: problems.some((one) => !one) ? "undo" : "approve", title, problem, undo: left } });
     if (state.open) go({ open: null }, { replace: true });

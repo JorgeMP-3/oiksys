@@ -118,8 +118,9 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     // What is given to another person is no longer in this list.
     const given = action === "assign" && !input.people?.some((person) => person.id === me), leaves = LEAVES.has(action) || given;
     const focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
+    const back = undoable(action, row, result.body) ? { action, row: now_, until: state.later.get(key) ?? null } : null;
     if (action === "changes") draft(key, "");
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, title: row.title, to: input.name ?? input.until ?? "", needs: needsOf(action, row), undo: undoable(action, row) ? { action, row: now_, until: state.later.get(key) ?? null } : null } });
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { action: given ? "given" : action, title: row.title, to: input.name ?? input.until ?? "", needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
     if (action === "later") set({ later: with_(state.later, key, input.until) });
     else if (action === "back") set({ later: with_(state.later, key, null) });
     else if (action === "assign" && !given) put(key, { people: input.people ?? row.people, revision: result.body?.revision ?? row.revision });
@@ -136,9 +137,11 @@ export function createHome({ sources, later, send, address, me, writes = true, d
     // Taken: the second of two presses finds nothing to take back.
     set({ done: { ...state.done, undo: null } });
     const [action, input] = undoOf(last.action, last.row), result = await perform(send, action, last.row, input);
-    if (!result.ok) return set({ done: { ...state.done, undo: last, problem: result.problem } });
+    // A piece that waits again has another approval: it is read, and also when nobody knows whether it was taken back.
+    if (last.action === "approve") await load(last.row.source);
+    if (!result.ok) return set({ done: { ...state.done, undo: result.problem.kind === "taken" ? null : last, problem: result.problem } });
     if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
-    else {
+    else if (last.action !== "approve") {
       const { source, key } = last.row, back = { ...last.row, revision: result.body?.revision ?? last.row.revision };
       set({ sources: { ...state.sources, [source]: { ...state.sources[source], rows: [...state.sources[source].rows.filter((row) => row.key !== key), back] } } });
     }
