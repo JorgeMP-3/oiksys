@@ -14,7 +14,7 @@ A permission is **application × action → scope of clients**.
 
   | id | What it governs | By client |
   |---|---|---|
-  | `clientes` | Without Plane only, `leer` grants the active client’s name and reference in the directory. It grants no CRM, ad, task or tool data. It defaults to no access | yes |
+  | `clientes` | `leer` grants the active client’s name and reference in the directory. It grants no CRM, ad, task or tool data. It defaults to no access | yes |
   | `plane` | The design work in Plane (projects, orders, attachments) | yes |
   | `anuncios` | The module Anuncios | yes |
   | `crm` | The module CRM | yes |
@@ -25,13 +25,28 @@ A permission is **application × action → scope of clients**.
   person may in `P` **and** in `mcp`. So removing `mcp · editar` leaves the agent reading only, without touching what the
   person does on the web. The consent the person gives to each agent still belongs to the MCP, and it can only narrow
   this, never widen it.
-- **Action**: by default `leer`, `editar` or `borrar`. A catalogue entry can define its own set. They are given separately and **none implies another**.
+- **Action**: by default `leer`, `editar` or `borrar`. A catalogue entry can define its own set. Only `leer` applies to `clientes`. They are given separately and **none implies another**.
 - **Scope**: `"*"` (every client) or a list of client IDs, sorted and with no repeats (500 at most). `[]` is «nothing» and
   is valid in any application. An application that is not by client (`mcp`) only admits `"*"` (yes) or `[]` (no). A
-  per-client list accepts OikSys registry IDs (`cl_` in canonical lowercase) and legacy Plane project UUIDs, including
+  legacy per-client list accepts OikSys registry IDs (`cl_` in canonical lowercase) and legacy Plane project UUIDs, including
   both aliases for the same client. Existing stored lists are not rewritten. Administración's registry picker saves `cl_`
   for newly selected clients. This is additive within `oiksys.permisos.v1`: the JSON shape and UUID behavior remain
   unchanged; no schema migration is needed.
+
+### Client directory
+
+Use **Administración → Permisos → Clientes → Leer** to share a directory entry with a role or person.
+The permission is available in every installation. It takes an active registry ID (`cl_…`) for each client.
+`"*"` includes future active clients. Lists with a Plane UUID and checks using a project ID are invalid (400).
+A specific check for an unknown or archived client denies, including under `"*"`. No existing grant is migrated.
+
+Tools see the direct scope in [my-permissions](oiksys-bff-my-permissions-v1.md). Services with `clientes`
+in their allowed applications, including the connector with `apps: ["*"]`, use the same permission with
+`app=clientes&accion=leer` on `comprobar` and `clientes`. The connector also checks its own MCP permission.
+No directory grant gives an agent permission to read a project or a business application.
+[My clients](oiksys-bff-my-clients-v1.md) combines the direct grant with the pre-existing routes to a client.
+Removing the direct grant leaves those routes intact. Listing a client never adds it to an installed application's
+identity. The application needs its own grant for that action and client, and the person's role must be eligible.
 
 ### The role as a template, exceptions by person
 
@@ -54,12 +69,11 @@ For «may the person X do A on the client C in the app P?»:
 4. Otherwise, **no**.
 
 «It decides» means: yes if the scope is `"*"` or contains C. With no client (a question about the whole app, or an app
-that is not by client), yes only if the scope is `"*"`. C may be the UUID of a Plane project or a client ID `cl_`: the
-bridge below resolves it.
+that is not by client), yes only if the scope is `"*"`. For legacy applications the bridge below accepts both client IDs and project UUIDs.
 
 ### Bridge of time 1: Plane UUID and `cl_` (oiksys-app#297)
 
-Stored lists and the client passed to `comprobar` accept either a Plane project UUID or a `cl_` from the
+For the legacy applications, stored lists and the client passed to `comprobar` accept either a Plane project UUID or a `cl_` from the
 [client registry](oiksys-client-registry-v1.md) (#272). The registry bridge applies these rules:
 
 - First, what is asked: a `cl_` that does not exist in the registry **denies**, also with `"*"`.
@@ -94,6 +108,7 @@ Only with `can_manage_roles` (otherwise 403). The same pattern as `oiksys.access
 
 The panel's `app_actions` overrides `actions` by application ID. `action_labels` maps each installed application's
 action IDs to Spanish labels. `agent_apps` is the list eligible for explicit agent grants (only `leer`).
+The local panel lists installed applications from this live map, including those with no menu or grants yet.
 An application missing from the active catalogue has no effective grants. For installation applications a person
 must also hold a role included by the installation. Grant rows are kept across restarts and deactivation.
 
@@ -153,8 +168,7 @@ of the service. `<user_id>` is the `sub` of `oiksys.identity.v1`.
  "permisos": {"anuncios": {"leer": "*", "editar": ["<uuid>"]}, "mcp": {"leer": "*"}}}
 ```
 
-`GET /internal/permisos/v1/comprobar?persona=<id>&app=<app>&accion=<action>[&cliente=<id>]`, where `cliente` is the UUID of
-a Plane project or a `cl_` ID (in lower case, as the registry gives it):
+`GET /internal/permisos/v1/comprobar?persona=<id>&app=<app>&accion=<action>[&cliente=<id>]`, where `cliente` is a lowercase `cl_` ID. Legacy applications also accept a Plane project UUID.
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "permitido": true, "fuente": "rol"}
@@ -176,7 +190,7 @@ client. The three parameters are required and it admits no others (`cliente` nei
   does not exist, nor an archived client.
 - **`todos: true`** when the scope is `"*"`. Even so, `clientes` brings the resolved list: the active clients of the
   registry at that `registro_version`, and only them (not «also those with no ID»). `"*"` is the same rule as in
-  `comprobar`: yes to every client with a `cl_` in the registry.
+  `comprobar` for active clients in the registry.
 - **`registro_version`** is the `revision` of the registry (`oiksys.client-registry.v1`), and **`permisos_version`** the
   version of the **effective scope**: the rows of `permisos_cambios` (migration 15). They are the snapshots used for the
   reduction, so that a shadow mode does not mix them: **with the same pair, the same list**. `permisos_version` goes up, in
@@ -250,7 +264,7 @@ The Plane-to-person bridge remains available for legacy Plane OAuth connections 
 
 The additive agent interface keeps `schema_version: "oiksys.permisos.v1"`. The `agente` app is not client-scoped;
 its actions are `usar`, `contexto`, `crear` and `administrar`, without implication between them. Admin GET includes
-`app_actions: {"agente": [...]}`. Without Plane the map also contains `"clientes": ["leer"]`. Apps absent from that map use `actions`. Role templates and person exceptions apply
+`app_actions: {"agente": [...]}`. The map also contains `"clientes": ["leer"]`. Apps absent from that map use `actions`. Role templates and person exceptions apply
 normally. An action from another app is invalid.
 
 Agent subjects are registered by the `agente` service with `PUT /internal/permisos/v1/agentes/<agent_id>` and body

@@ -493,6 +493,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       throw error;
     }
   }
+  // A local session may still be in date when authentication ends it, for instance on a failed refresh.
+  // Only for page navigation, use the same entry route as when there was no session to begin with.
+  async function pageSession(req, res) {
+    try { return await authenticated(req, res); }
+    catch (error) {
+      if (error instanceof OAuthError && (error.status === 401 || error.code === "invalid_grant")) return null;
+      throw error;
+    }
+  }
   // Clients switched off from the panel (clientes.pueden_entrar, #205): may this person connect Plane themselves?
   // Before enforcement the panel's classification only denies: a known client is who Plane last said is a guest
   // (identities) or who Administración classifies as a client. Who has never entered through Plane and is not a client
@@ -732,15 +741,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (conditionalEtag(req, res, data)) return;
       }
       return staticResponse(req, res, data, MIME[extname(file)] ?? "application/octet-stream", dynamicRoles ? undefined : asset);
-    } catch { await notFound(req, res); }
+    } catch { await errorPage(req, res, 404); }
   }
-  // «No encontrado». A navigation gets the page of the build (/404.html: static, no session, nothing of the person);
-  // anything else (a script, a stylesheet, a fetch) gets the plain text as always.
-  async function notFound(req, res) {
+  // Use the public error pages for navigations. Keep the status and the private, uncached response.
+  async function errorPage(req, res, status) {
     const navigation = ["GET", "HEAD"].includes(req.method) && (req.headers["sec-fetch-mode"] === "navigate" || /\btext\/html\b/.test(req.headers.accept ?? ""));
-    const page = navigation ? await readFile(join(await distRoot(), "404.html")).catch(() => null) : null;
-    if (!page) return res.writeHead(404).end("No encontrado");
-    res.writeHead(404, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
+    const page = navigation || status === 403 ? await readFile(join(await distRoot(), status + ".html")).catch(() => null) : null;
+    if (!page) return res.writeHead(status).end(status === 404 ? "No encontrado" : undefined);
+    res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
   }
   // /m/<name>/: the page of the shell with the box (session and permission of whoever is looking);
@@ -759,11 +767,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (documento && !pagina && (req.headers["sec-fetch-dest"] !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin")) return noEncontrado();
     if (documento) {
       const local = await store.get(cookies(req).get(COOKIE));
-      if (!local || local.expires <= now()) {
+      const session = local && local.expires > now() && await pageSession(req, res);
+      if (!session) {
         if (!pagina) return noEncontrado();
         return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: `/m/${nombre}/` }) }).end();
       }
-      const session = await authenticated(req, res);
       if (!await puedeUsar(session.user, activa.manifiesto, permisoDeHerramienta)) return noEncontrado();
     }
     if (pagina) {
@@ -1710,16 +1718,21 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
       // The new frame (#946), off by default: /next/ is the entry page without a session and the frame with one.
       const frame = frameRoute(clean, { enabled: config.newFrame === true, live, search: url.search });
-      if (frame?.status) return await notFound(req, res);
+      if (frame?.status) return await errorPage(req, res, 404);
       if (frame?.location) return res.writeHead(302, { location: frame.location }).end();
-      if (frame && !frame.session) return await staticFile(req, res, frame.file);
       // The switch (#952), off by default: the canonical addresses of the ported pages lead to the new frame.
       // Decided on the request target as it was written, before decoding and normalising: «/x/../noticias/» or
       // «/noticias%2f» are not addresses of the table and go on as before.
       const written = (req.url ?? "").split("?", 1)[0];
       const switched = frame || written !== clean ? null : frameDefaultLocation(written, { enabled: config.newFrame === true && config.frameDefault === true, search: url.search });
       if (switched) return res.writeHead(302, { location: switched, "cache-control": "no-store" }).end();
-      if (!live) {
+      const session = live && portalPage && await pageSession(req, res);
+      if (!live || (portalPage && !session)) {
+        if (frame) {
+          const entry = frameRoute(clean, { enabled: true, live: false, search: url.search });
+          if (entry.location) return res.writeHead(302, { location: entry.location }).end();
+          return await staticFile(req, res, entry.file);
+        }
         if (home) return await staticFile(req, res, "/index.html");
         // The internal paths of the BFF are not pages: without their configuration, they still do not exist.
         if (clean.startsWith("/internal/")) return res.writeHead(404).end("No encontrado");
@@ -1745,13 +1758,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       // Choosing the HTML before painting avoids loading internal menus and readers for the guest.
       if (portalPage) {
-        const session = await authenticated(req, res);
         if (!SERVICES.plane && (clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
-          return res.writeHead(403).end();
-        if (!session.user.is_guest && /^\/next\/webs(?:\/index\.html|\/)?$/.test(clean) && !roles.canSee(session.user, "webs"))
-          return res.writeHead(403).end();
+          return await errorPage(req, res, 403);
+        if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
+          if (!VISTA_HOST) return await errorPage(req, res, 404);
+          if (session.user.is_guest || !roles.canSee(session.user, "webs")) return await errorPage(req, res, 403);
+          if (clean.startsWith("/webs") && config.newFrame)
+            return res.writeHead(302, { location: "/next/webs/" + url.search, "cache-control": "no-store" }).end();
+        }
         const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];
-        if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, "/tu-proyecto/");
+        if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, config.newFrame === true && config.frameDefault === true ? "/next/invitado/" : "/tu-proyecto/");
       }
       return await staticFile(req, res, home ? "/shell/" : clean, TEAM_DATA.test(clean));
     } catch (error) {

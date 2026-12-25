@@ -201,6 +201,8 @@ export interface Respuestas {
   clients: ({
     id: string;
     name: string;
+    /** True when only a directory grant lists the client in this response. The page can skip application reads. */
+    directory_only?: boolean;
     /** Only when the caller is a member of the current linked project; otherwise null */
     plane_project_id: string | null;
   })[];

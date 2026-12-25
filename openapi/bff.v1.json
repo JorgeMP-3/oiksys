@@ -504,7 +504,8 @@
                 "tableros",
                 "mcp",
                 "reception",
-                "agente"
+                "agente",
+                "clientes"
               ],
               "description": "Must belong to the installation's active permission catalogue."
             }
@@ -534,7 +535,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "UUID de Plane o identificador cl_ del registro"
+              "description": "Registry ID (cl_…). Legacy applications also accept Plane project UUIDs. The directory (app=clientes) requires a registry ID and accion=leer."
             }
           }
         ],
@@ -705,7 +706,8 @@
                 "plane",
                 "anuncios",
                 "crm",
-                "tableros"
+                "tableros",
+                "clientes"
               ],
               "description": "Must belong to the installation's active permission catalogue."
             }
@@ -5253,7 +5255,8 @@
                     "type": "string"
                   },
                   "role": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Team role from the installation. Without Plane, client creates a guest directly with no team role."
                   }
                 },
                 "required": [
@@ -6252,7 +6255,8 @@
                               "crm",
                               "tableros",
                               "mcp",
-                              "reception"
+                              "reception",
+                              "clientes"
                             ]
                           },
                           "per_client": {
@@ -6328,7 +6332,7 @@
     "/api/bff/v1/my-clients": {
       "get": {
         "operationId": "bff.my-clients",
-        "summary": "The clients the caller may see: Ads · read, CRM · read or membership of the client's current Plane project",
+        "summary": "Active clients visible through directory, Ads or CRM read access or current Plane project membership",
         "x-oiksys-capacidad": {
           "id": "bff.my-clients",
           "version": "1",
@@ -6388,7 +6392,7 @@
             }
           },
           "503": {
-            "description": "Registro de clientes o permisos (anuncios · leer, crm · leer) no disponibles",
+            "description": "Client registry or read permissions for the directory, Ads or CRM unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -6429,6 +6433,10 @@
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "directory_only": {
+                            "type": "boolean",
+                            "description": "True when only a directory grant lists the client in this response. The page can skip application reads."
                           },
                           "plane_project_id": {
                             "type": [

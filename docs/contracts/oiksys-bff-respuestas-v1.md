@@ -1,8 +1,7 @@
-# Versioned answers of the BFF for the catalogue
+# The `schema_version` of some answers of the portal
 
-These operations keep the paths, the checks of session and service, the statuses and the fields of their existing
-contracts. The only addition to their successful answers is `schema_version`; within v1, consumers ignore the fields
-they do not know. Error answers do not change.
+These operations carry `schema_version` in their successful answers, never in an error. Within v1 fields are only added,
+and whoever reads ignores the ones they do not know.
 
 | Operation | `schema_version` | Rest of the answer | Access |
 |---|---|---|---|
@@ -19,8 +18,3 @@ capabilities of the team. The registry audits its writes; the state of Jev is te
 of settings. Parameters, errors and bodies are in the OpenAPI document of the BFF,
 [`oiksys-invitaciones.v1`](oiksys-invitaciones-v1.md), [`oiksys.identity.v1`](oiksys-identity-v1.md) and
 [`oiksys.jev-lectura.v1`](oiksys-jev-lectura-v1.md).
-
-The writes of identities, MFA, roles and invitations are not labelled as capabilities yet: they may have effects on the
-login, and some also on Plane or the mail, which the description of `oiksys-capacidades.v1` cannot state faithfully yet.
-Their answers keep today's shape. The discovery of capabilities is still to be decided; the menu of tools comes from
-#749. The guard the relay uses to ask about the access to a tool is an access check, not a read for the tool.

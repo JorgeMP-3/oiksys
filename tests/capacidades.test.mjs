@@ -251,7 +251,7 @@ test('my permissions over HTTP: own data only, guests 403, fails closed with 503
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'private, no-store');
   const mine = await response.json(), other = await (await f.as(OTHER, path)).json();
   assert.equal(mine.schema_version, 'oiksys.bff-my-permissions.v1');
-  assert.deepEqual(mine.apps.map(a => a.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception']);
+  assert.deepEqual(mine.apps.map(a => a.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception', 'clientes']);
   // Two people, each sees only their own grants.
   assert.deepEqual(scope(mine, 'anuncios', 'leer'), { all: false, clients: [f.A, f.B].sort() });
   assert.deepEqual(scope(mine, 'plane', 'leer'), { all: false, clients: [f.B] });

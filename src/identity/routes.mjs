@@ -191,7 +191,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     const path = req.url?.split('?')[0];
     const target = path?.startsWith(PERSON) ? path.slice(PERSON.length) : null;
     if (![VERIFY, ME, PROBE].includes(path) && target === null) return false;
-    let forbiddenLocation;
+    let forbiddenLocation, signInNext;
     try {
       if (path === PROBE) {
         if (!LOOPBACK.has(req.socket.remoteAddress)) fail(404, 'not_found');
@@ -242,16 +242,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           if (method !== 'GET' || local.tokens.module !== module || !local.tokens.paths?.includes(uri)
             || !await probePerson(db, local, now())) fail(401, 'authentication_required');
         }
+        // forward_auth delivers this response directly. A session can also end while issuing or revalidating a pass.
+        if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);
         if (!local || local.expires <= now()) {
-          // Preserve the BFF's invalid-session cleanup; only its 401 continues, anything else (503) stays.
-          try { await authenticate(req, res); } catch (error) { if (error.status !== 401) throw error; }
-          // A page of the module with no session leads to the sign-in, which returns to it afterwards (#96).
-          // forward_auth delivers this answer as it is; the API stays with 401.
-          const next = ['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/') ? safeNext(target.pathname) : null;
-          if (next) {
-            res.writeHead(302, { location: '/?' + new URLSearchParams({ next }), 'cache-control': 'private, no-store' }).end();
-            return true;
-          }
+          await authenticate(req, res); // Run the BFF's invalid-session cleanup.
           fail(401, 'authentication_required');
         }
         if (Object.hasOwn(IDENTITY_MODULES, module) && ['GET', 'HEAD'].includes(method)
@@ -384,6 +378,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         } else json(res, 200, value);
       }
     } catch (error) {
+      if (signInNext && (error.status === 401 || error.code === 'invalid_grant') && !res.headersSent) {
+        res.writeHead(302, { location: '/?' + new URLSearchParams({ next: signInNext }), 'cache-control': 'private, no-store' }).end();
+        return true;
+      }
       if (error.code === 'module_forbidden' && forbiddenLocation && !res.headersSent) {
         res.writeHead(302, { location: forbiddenLocation, 'cache-control': 'private, no-store' }).end();
         return true;

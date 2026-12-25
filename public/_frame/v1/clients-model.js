@@ -29,13 +29,14 @@ export function chosenOf(search) {
 export function myClientsOf(body) {
   if (body?.schema_version !== "oiksys.bff-my-clients.v1" || !Array.isArray(body.clients)) throw Object.assign(new Error("my_clients_invalid"), { status: 502 });
   return body.clients.filter((client) => typeof client?.id === "string" && CLIENT_ID.test(client.id) && typeof client.name === "string" && client.name.trim())
-    .map((client) => ({ id: client.id, name: client.name.trim(), plane: typeof client.plane_project_id === "string" && UUID.test(client.plane_project_id) ? client.plane_project_id : null }))
+    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.directory_only === true ? { directoryOnly: true } : {}),
+      plane: typeof client.plane_project_id === "string" && UUID.test(client.plane_project_id) ? client.plane_project_id : null }))
     .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }) || (a.id < b.id ? -1 : 1));
 }
 
 /**
  * What the list says when the BFF could not apply Plane membership (`plane_membership_known: false`): the list is
- * exact for Anuncios and the CRM, but a client the person only sees through Plane may be missing. Not an error: one
+ * exact for directory, Anuncios and CRM grants, but a client the person only sees through Plane may be missing. Not an error: one
  * line. `link` when the session has no Plane link (the frame's own line), `down` when Plane did not answer. Without
  * the field (an older BFF) or with true, nothing.
  */
@@ -124,14 +125,54 @@ export function blockFailure(error, { bff = false } = {}) {
   return "down";
 }
 
-/** Block «Anuncios»: `empty` when Anuncios has nothing for the client in the period, else its figures. */
+/**
+ * Block «Anuncios»: `empty` when Anuncios has nothing for the client in the period, else every group it gives (one per
+ * currency and way of counting), in its order, each with its own figures and its own days without data. They are never
+ * added, and what is missing in one is never said of another.
+ */
 export function adsBlockOf(totals) {
   if (!Array.isArray(totals?.groups) || totals.groups.some((group) => decimal(group?.current?.spend) === null || total(group?.current?.leads) === null)) return { kind: "down" };
-  const figures = figuresOf(totals);
-  return figures ? { kind: "ready", figures } : { kind: "empty" };
+  const groups = totals.groups.map((group) => ({ figures: figuresOf({ groups: [group] }), missing: coverageOf(group) }));
+  return groups.length ? { kind: "ready", groups } : { kind: "empty" };
 }
 
 const total = (value) => (Number.isFinite(value) && value >= 0 ? value : null);
+
+/**
+ * The days of the period in which a group of Anuncios has data, when some have none: its figures are then of fewer days
+ * than the period says.
+ * @returns {{ days: number, of: number } | null}  null: every day has data, or Anuncios does not say
+ */
+export function coverageOf(group) {
+  const days = total(group?.coverage?.days_with_rows), of = total(group?.coverage?.requested_days);
+  return days !== null && of !== null && days < of ? { days, of } : null;
+}
+
+// What Jev says of an advert, the ones that ask for a look first, and how many adverts the block names.
+export const VERDICTS = ["bad", "warn", "insufficient", "good", "unknown"], ADS_SHOWN = 5;
+const LOOK = ["bad", "warn"];
+/**
+ * Block «Lo que pide una mirada» (oiksys-ads.ads.v1, GET /clients/<id>/ads?order=attention): how many adverts of the
+ * client Jev has in each verdict, and the ones that are expensive or to be watched, each with its own figures.
+ * `extra`: how many more there are than the ones named. A count Anuncios did not give is not shown, never a zero.
+ */
+export function attentionOf(body) {
+  const counts = body?.kpis?.by_verdict;
+  if (body?.schema !== "oiksys-ads.ads.v1" || !Array.isArray(body.results) || !counts || typeof counts !== "object") return { kind: "down" };
+  const verdicts = VERDICTS.map((id) => ({ id, count: total(counts[id]) })).filter(({ count }) => count > 0);
+  const ads = body.results.filter((ad) => LOOK.includes(ad?.verdict?.class)).slice(0, ADS_SHOWN).map((ad) => ({
+    name: typeof ad.name === "string" && ad.name.trim() ? ad.name.trim() : null, verdict: ad.verdict.class, doubt: ad.verdict.uncertain === true,
+    figures: (Array.isArray(ad.metrics) ? ad.metrics : []).map((group) => ({ currency: group?.currency, spend: decimal(group?.current?.spend), cpl: decimal(group?.current?.cpl) })) }));
+  const asked = verdicts.filter(({ id }) => LOOK.includes(id)).reduce((sum, { count }) => sum + count, 0);
+  return { kind: verdicts.length || ads.length ? "ready" : "empty", verdicts, ads, extra: Math.max(0, asked - ads.length) };
+}
+
+/** The one period every account of the answer was read for (`periods` of oiksys-ads.v1), or null when they differ. */
+export function commonPeriodOf(body) {
+  const periods = Array.isArray(body?.periods) ? body.periods : [], first = periods[0];
+  return first && periodOf(first.from, first.to) && periods.every((period) => period?.from === first.from && period?.to === first.to) ? { from: first.from, to: first.to } : null;
+}
+
 /**
  * Block «Resultados del CRM» (oiksys-ads.crm.v1): each source apart (Anuncios does not add them and neither does
  * this page); `why` when there is nothing to show and the answer says why; `empty` when the CRM has no data.
@@ -229,7 +270,7 @@ export function clientsAddress(search, changes) {
   return text ? "?" + text : "";
 }
 
-export const CLIENT_PERIODS = ["last_30_days", "month", "last_month", "last_90_days"];
+export const CLIENT_PERIODS = ["last_7_days", "last_30_days", "month", "last_month", "last_90_days"];
 /** The URL selects only presets both owner reads accept, using custom dates for the closed windows. */
 export function clientPeriodOf(search, now = new Date()) {
   const asked = new URLSearchParams(search).getAll("periodo");
@@ -238,7 +279,7 @@ export function clientPeriodOf(search, now = new Date()) {
   const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const from = new Date(today), to = new Date(today);
   if (key === "last_month") { from.setUTCDate(1); from.setUTCMonth(from.getUTCMonth() - 1); to.setUTCDate(0); }
-  else { from.setUTCDate(from.getUTCDate() - 90); to.setUTCDate(to.getUTCDate() - 1); }
+  else { from.setUTCDate(from.getUTCDate() - (key === "last_7_days" ? 7 : 90)); to.setUTCDate(to.getUTCDate() - 1); }
   const iso = (date) => date.toISOString().slice(0, 10);
   return { key, query: `period=custom&from=${iso(from)}&to=${iso(to)}` };
 }

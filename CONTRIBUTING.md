@@ -8,12 +8,12 @@
 
 ## How a change is made
 
-1. **A branch from `main`,** with a name that says what it does: `fix-event-order`.
+1. **A branch from `integration`,** with a name that says what it does: `fix-event-order`. The pull request goes against `integration` too.
 2. **One change per pull request.** Moving or renaming goes apart from changing what the program does, so that both can be reviewed.
 3. **Commits that explain themselves:** one line that says what changes, in the imperative, and below it why, if it is not obvious.
 4. **The tests with the change.** A correction brings the test that would have caught it.
 5. **`pnpm test` with zero failures** on your last commit. Paste its last line in the pull request, together with what you checked by hand and what nobody has checked.
-6. **Someone who did not write it reviews it,** and runs the tests again. The owner of the repository merges.
+6. **Someone who did not write it reviews it,** and runs the tests again. What is reviewed is joined in `integration`, and the owner of the repository decides when that goes into `main`.
 
 The tests do not run by themselves when a change is pushed: that line is the evidence.
 

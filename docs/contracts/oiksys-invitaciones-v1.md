@@ -9,7 +9,10 @@ transaction. The address of the invitation is not added to the directory of veri
   `resend_pending`, `cancel_pending`, `cancelled`, `rejected`. `completed` means that the BFF has seen a sign-in with
   that link.
 - `POST /api/admin/invitations`: `{nombre, correo, role}`; 202 with `{id,user_id}`. Before it contacts IAM it creates
-  the active person, their team row and their role, audited, in one transaction. A temporary failure stays pending and
+  the active person and their membership in one audited transaction. Team invitations also assign a role.
+  Without Plane, `role: "client"` invites a guest directly. The BFF writes the guest flag and an audited
+  `client` membership without ever assigning a team role. This requires local membership mode. Plane installations
+  still reject this value (400). A temporary failure stays pending and
   is retried; if the answer is lost, look at the list before repeating.
 - `POST /api/admin/invitations/<id>/resend` and `/cancel`: 202 if the request was saved. IAM refuses both when the
   person has already completed the sign-up. On a temporary failure the BFF retries; sending again invalidates the

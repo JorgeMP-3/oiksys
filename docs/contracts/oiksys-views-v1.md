@@ -1,7 +1,16 @@
 # `oiksys-views.v1` · person-defined views of the portal
 
 > **Status:** built. Storage and API are in the BFF (migration 27) and the editor «Mi vista» in
-> `public/_frame/v1/views.js`. `OIKSYS_BFF_VIEWS` is off by default.
+> `public/_frame/v1/views.js`. On by default.
+
+**On also opens the sharing.** With views on, any member of the team can share a view of their own (`shared: true`), and
+then the whole team sees its name, its description and its author, and can follow or copy it. There is no setting that
+leaves views on and the sharing off.
+
+**An installation turns them off** with `OIKSYS_BFF_VIEWS=0` in the environment of the BFF, and a restart: every route
+of §5 answers 404, `GET /auth/session` carries no `views`, Mi perfil has no «Mi vista» and everybody has the built-in
+view. What was saved stays in the database and is there again when they are turned on. A company without Plane has no
+views: its session never carries `views`, whatever the setting says.
 
 A **view** is an arrangement of the portal: which menu entries a person sees first and in what order, and which
 blocks make up their Inicio. People create views, share them, and follow or copy the views of others, so the portal
@@ -97,7 +106,7 @@ So two people who follow the same view may see different menus and different blo
 ## 5. API (BFF)
 
 All under `/api/views/v1`, with the session of the portal; writes carry the CSRF token. Guests (clients) get 403:
-views are for the team. With `OIKSYS_BFF_VIEWS` unset or `0` every route answers 404 and the frame uses the built-in
+views are for the team. With `OIKSYS_BFF_VIEWS=0` every route answers 404 and the frame uses the built-in
 view.
 
 «Team» means the identity resolves to not-guest now; a guest or an unknown membership gets 403. Every write checks
