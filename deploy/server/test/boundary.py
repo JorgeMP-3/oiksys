@@ -62,7 +62,7 @@ check(portal, "/equipo/", [302])
 check(portal, "/auth/oidc/login", [302])
 for path in ["/auth/session", "/api/admin/invitations", "/source/oiksys-" + revision + ".tar.gz"]:
     check(portal, path, [401], {"X-Oiksys-Identity": "untrusted", "X-Forwarded-Host": login, "Remote-User": "unknown"})
-for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz", "/__entrar", "/auth/login"]:
+for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz", "/__entrar", "/auth/login", "/auth/callback"]:
     check(portal, path, [404])
 for path in ["/", "/if/admin/", "/if/flow/initial-setup/", "/api/v3/flows/executor/initial-setup/",
              "/api/v3/core/users/", "/application/o/token/", "/application/o/oiksys-app/jwks/"]:

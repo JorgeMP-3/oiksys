@@ -139,6 +139,20 @@ def handle(path, data):
         check(user.email == email and user.name == name and user.is_active)
         return {"subject": str(user.uuid), "completada": user.last_login is not None,
                 "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
+    if path == "/suspend":
+        check(set(data) == {"solicitud"})
+        # Only the original invitation can select the account. A replacement
+        # identity link is not authority to close someone else's sessions.
+        user = users.get(attributes__invitation=identifier(data["solicitud"]))
+        sign_out(user)
+        grant = user.attributes.get("grant", {})
+        if user.last_login is None or user.last_login.timestamp() <= grant.get("recovery", 0):
+            reset(user)
+        else:
+            FlowToken.objects.including_expired().filter(user=user).delete()
+            user.attributes.pop("grant", None)
+        user.save()
+        return {"ok": True}
     if path == "/anular":
         check(set(data) == {"solicitud"})
         user = users.filter(attributes__invitation=identifier(data["solicitud"])).first()
