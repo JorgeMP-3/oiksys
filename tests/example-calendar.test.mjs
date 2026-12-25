@@ -30,6 +30,10 @@ test("a store of the portal writes what was done weeks ago on a day and at an ho
     const told = [1, 2, 7, 11, 26, 33, 39, 40].map((days) => daysAgo(days)());
     assert.ok(told.every((time, i) => time < Date.parse(now) && (!i || time <= told[i - 1])), now);
     for (const time of told) assert.ok(!closed(new Date(time).toISOString().slice(0, 10)) && hourOf(time) >= 9 && hourOf(time) < 19, `${now} ${new Date(time).toISOString()}`);
+    // Neither the same hour every day nor the same minute for everything.
+    const minutes = (time) => Math.floor(time / 60_000) % 1440, clock = daysAgo(7);
+    assert.ok(new Set(told.map(minutes)).size >= 6, now);
+    assert.equal(clock() + 60_000, clock());
     t.mock.timers.reset();
   }
 });

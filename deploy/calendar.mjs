@@ -37,8 +37,16 @@ const date = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE });
 /**
  * The clock of who did something `days` ago, for a store of the portal: that day or the day of work before it, at an hour of
  * work. With the clock of now, a company that has been working for weeks says that everything in it was made a minute ago.
+ * Each day has its own hour, and each thing done with the same clock comes a minute after the last one: a record where
+ * every line says the same hour does not look like the work of anybody.
  */
-export const daysAgo = (days) => () => {
-  const now = atWork(Date.now()), today = date.format(now);
-  return now - (Date.parse(today) - Date.parse(workday(today, -days)));
+export const daysAgo = (days) => {
+  let minute = 0;
+  return () => {
+    const now = atWork(Date.now()), today = date.format(now), day = workday(today, -days), asked = plus(today, -days);
+    const [hours, minutes] = clock.format(now).split(":").map(Number), number = (value) => Date.parse(value) / (1440 * MINUTE);
+    // Two days that end on the same day of work keep their order.
+    const at = 605 + (number(day) * 97) % 240 + (number(asked) - number(day)) * 45 + minute++;
+    return now - ((number(today) - number(day)) * 1440 + hours * 60 + minutes - at) * MINUTE;
+  };
 };
