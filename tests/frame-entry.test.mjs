@@ -1,13 +1,11 @@
-// The parallel entry of the new frame (#946): /next/ exists only with the flag, is the entry page without a
-// session and the frame with one, and its menu decides exactly as the v1 rail does.
+// The entry and the pages of the portal (oiksys-frame.v1): /next/ is the sign-in without a session and Inicio with one,
+// each page says what the build puts in it, and the menu is the one of the person's role.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import vm from "node:vm";
 import { frameRoute } from "../src/frame-entry.mjs";
-import { rail } from "../src/rail.mjs";
 import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, profilePage, resultsPage, websPage } from "../src/render-frame.mjs";
 import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
 import { COLUMNS } from "../public/_frame/v1/pieces-model.js";
@@ -30,51 +28,43 @@ import { CSP } from "../src/serve.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
 
-test("frameRoute: without the flag /next/ does not exist; with it, sign-in with no session and frame with one", () => {
-  for (const path of ["/", "/nextel/", "/anuncios/", "/_frame/v1/frame.css", "/siguiente/next/"]) assert.equal(frameRoute(path, { enabled: true, live: true }), null, path);
+test("frameRoute: sign-in with no session and Inicio with one, and nothing else", () => {
+  for (const path of ["/", "/nextel/", "/anuncios/", "/_frame/v1/frame.css", "/siguiente/next/"]) assert.equal(frameRoute(path, { live: true }), null, path);
   for (const live of [false, true]) {
-    for (const path of ["/next", "/next/", "/next/index.html", "/next/entrada/index.html", "/next/x"]) assert.deepEqual(frameRoute(path, { enabled: false, live }), { status: 404 }, path);
-    assert.deepEqual(frameRoute("/next", { enabled: true, live }), { location: "/next/" });
-    for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/x", "/next/index.htm"]) assert.deepEqual(frameRoute(path, { enabled: true, live }), { status: 404 }, path);
+    assert.deepEqual(frameRoute("/next", { live }), { location: "/next/" });
+    for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/x", "/next/index.htm"]) assert.deepEqual(frameRoute(path, { live }), { status: 404 }, path);
   }
   for (const path of ["/next/", "/next/index.html"]) {
-    assert.deepEqual(frameRoute(path, { enabled: true, live: false }), { file: "/next/entrada/index.html", session: false });
-    assert.deepEqual(frameRoute(path, { enabled: true, live: true }), { file: "/next/index.html", session: true });
+    assert.deepEqual(frameRoute(path, { live: false }), { file: "/next/entrada/index.html", session: false });
+    assert.deepEqual(frameRoute(path, { live: true }), { file: "/next/index.html", session: true });
   }
 });
 
-// Two exceptions to this parity. Administración follows who administers (can_manage_roles), not the role's row
-// (tests/roles-what-each-sees.test.mjs): it is left out of the comparison here. And (tests/frame-menu-no-role.test.mjs): without a role, the frame also opens
-// Anuncios, CRM and Tableros to whoever may read them (`readable`). The v1 rail never has those grants, so the parity
-// holds without them, and with them for every role and every guest.
-test("the menu decides the same as the v1 bar for each role, with no role and for a guest", async () => {
-  const chrome = await readFile(join(root, "public/chrome.js"), "utf8");
-  const source = chrome.match(/export (function sectionVisible\([\s\S]*?\n\})/)?.[1];
-  assert.ok(source, "chrome.js ya no exporta sectionVisible");
-  const v1 = vm.runInNewContext(`(${source})`);
+// Two exceptions to the matrix. Administración follows who administers (can_manage_roles), not the role's row
+// (tests/roles-what-each-sees.test.mjs). And without a role, Anuncios, CRM and Tableros open to whoever may read them
+// (`readable`, tests/frame-menu-no-role.test.mjs): with a role, or for a guest, those grants change nothing.
+test("the menu follows the role matrix for each role, with no role and for a guest", () => {
   const people = [...matrix.roles.map((r) => ({ role: r.id, is_guest: r.id === "client" })), { role: null, is_guest: false }, { role: undefined, is_guest: true }];
   const compared = matrix.sections.filter((section) => section.id !== "administration");
+  const allowed = (user, { id, status }) => status !== "soon" && !(id === "webs" && user.is_guest)
+    && (user.role ? ["full", "partial"].includes(matrix.roles.find((r) => r.id === user.role).access[id]) : ["home", "results", "studio", "paid", "webs"].includes(id));
   for (const user of people) {
-    for (const section of compared) assert.equal(sectionVisible(matrix, user, user.role, section.id), v1(matrix, user, user.role, section.id), `${user.role} · ${section.id}`);
-    if (user.role || user.is_guest) for (const section of compared) assert.equal(sectionVisible(matrix, user, user.role, section.id, new Set(["anuncios", "crm", "tableros"])), v1(matrix, user, user.role, section.id), `${user.role} · ${section.id} · con permisos`);
-    // The same entries that the v1 bar paints: the visible sections and the links of the portal.
-    const html = rail({ logo: "", site: { issuesEnabled: true }, matrix });
-    const sections = [...html.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]).filter((id) => id !== "administration" && v1(matrix, user, user.role, id));
-    const portal = [...html.match(/id="nx-nav">(.*?)<\/nav>/s)[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-    // With the pages of the frame, as the rail draws it. Clientes is the frame's own entry (like Help), not a section
-    // of the matrix: it is left out of the comparison, and it is there for the team and never for a guest.
+    const mine = compared.filter((section) => allowed(user, section)).map((section) => section.id);
+    assert.deepEqual(compared.filter((section) => sectionVisible(matrix, user, user.role, section.id)).map((section) => section.id), mine, String(user.role));
+    if (user.role || user.is_guest) assert.deepEqual(compared.filter((section) => sectionVisible(matrix, user, user.role, section.id, new Set(["anuncios", "crm", "tableros"]))).map((section) => section.id), mine, `${user.role} with grants`);
+    // Clientes is the frame's own entry (like Help), not a section of the matrix: for the team, never for a guest.
     const menu = menuFor({ matrix, user, issues: true, pages: { home: "/next/", clients: PAGES.clients } });
     const shown = [...menu.top, ...menu.areas.flatMap((area) => area.items), ...menu.foot].filter((i) => i.id !== "clients");
-    assert.deepEqual(menu.foot, [], `sin la palabra del BFF, ${user.role} no ve Administración`);
-    assert.deepEqual(menu.top.filter((i) => i.id === "clients").map((i) => i.href), user.is_guest ? [] : ["/next/clientes/"], `clientes de ${user.role}`);
-    assert.ok(!matrix.sections.some((s) => s.id === "clients"), "clients is the frame's own, not a section of the matrix");
-    assert.deepEqual(shown.map((i) => i.id).sort(), [...sections].sort(), `secciones de ${user.role}`);
-    assert.deepEqual(menu.help.map((i) => i.href), portal, `portal de ${user.role}`);
+    assert.deepEqual(menu.foot, [], `without the word of the BFF, ${user.role} does not see Administración`);
+    assert.deepEqual(menu.top.filter((i) => i.id === "clients").map((i) => i.href), user.is_guest ? [] : ["/next/clientes/"], `Clientes of ${user.role}`);
+    assert.ok(!matrix.sections.some((s) => s.id === "clients"));
+    assert.deepEqual(shown.map((i) => i.id).sort(), mine.sort(), `sections of ${user.role}`);
+    assert.deepEqual(menu.help.map((i) => i.id), ["aplicaciones", "guias", "noticias", "incidencias", "conexiones"], `help of ${user.role}`);
     for (const item of shown.filter((i) => i.id !== "home")) {
       const section = matrix.sections.find((s) => s.id === item.id);
       assert.equal(item.href, section.status === "module" ? section.href : `/#${item.id}`);
     }
-    assert.ok(menu.areas.every((area) => area.items.length), "un área sin nada visible no sale");
+    assert.ok(menu.areas.every((area) => area.items.length), "an area with nothing in it is not there");
   }
   assert.deepEqual(menuFor({ matrix, user: { role: "paid" }, issues: false }).help.map((i) => i.id), ["aplicaciones", "guias", "noticias", "conexiones"]);
 });
@@ -309,18 +299,7 @@ test("Inicio is the panel: the notices above, the day and the notifications, the
   assert.doesNotMatch(html, /style=|<script(?![^>]* src=)/);
 });
 
-test("the BFF: without the flag, 404 with and without a session; the rest, as always", async (t) => {
-  const f = await bff(t, { construir: true });
-  const cookie = await f.sesion(ANA);
-  for (const path of ["/next", "/next/", "/next/index.html", "/next/entrada/index.html"]) {
-    assert.equal((await f.pedir(path)).status, 404, path);
-    assert.equal((await f.pedir(path, cookie)).status, 404, path);
-  }
-  assert.equal((await f.pedir("/")).status, 200);
-  assert.equal((await f.pedir("/", cookie)).status, 200);
-});
-
-test("the BFF with the flag: sign-in with no session, frame with a session, and nothing else under /next/", async (t) => {
+test("the BFF: sign-in with no session, frame with a session, and nothing else under /next/", async (t) => {
   const f = await bff(t, { construir: true });
   const entry = await f.pedir("/next/");
   assert.equal(entry.status, 200);
@@ -392,13 +371,12 @@ test("frameRoute: a ported page asks for a session, and without it the sign-in r
     "app-plane": "/next/apps/plane/", "app-anuncios": "/next/apps/anuncios/", "app-crm": "/next/apps/crm/", "app-tableros": "/next/apps/tableros/", "app-administracion": "/next/apps/administracion/",
     "app-mcp": "/next/apps/mcp/", "app-correo": "/next/apps/correo/", "app-vault": "/next/apps/vault/", "app-webs": "/next/apps/webs/", "guia-webs": "/next/guias/webs/", "guia-movil": "/next/guias/movil/" });
   for (const path of ["/next/noticias/", "/next/noticias/index.html"]) {
-    assert.deepEqual(frameRoute(path, { enabled: false, live: true }), { status: 404 }, path);
-    assert.deepEqual(frameRoute(path, { enabled: true, live: true }), { file: "/next/noticias/index.html", session: true }, path);
-    assert.deepEqual(frameRoute(path, { enabled: true, live: false }), { location: "/next/?next=%2Fnext%2Fnoticias%2F" }, path);
+    assert.deepEqual(frameRoute(path, { live: true }), { file: "/next/noticias/index.html", session: true }, path);
+    assert.deepEqual(frameRoute(path, { live: false }), { location: "/next/?next=%2Fnext%2Fnoticias%2F" }, path);
   }
   for (const live of [false, true]) {
-    assert.deepEqual(frameRoute("/next/noticias", { enabled: true, live }), { location: "/next/noticias/" });
-    for (const path of ["/next/noticias/x", "/next/noticias/index.htm", "/next/no-portada/", "/next/noticias/entrada/", "/next/conectar/otra/"]) assert.deepEqual(frameRoute(path, { enabled: true, live }), { status: 404 }, path);
+    assert.deepEqual(frameRoute("/next/noticias", { live }), { location: "/next/noticias/" });
+    for (const path of ["/next/noticias/x", "/next/noticias/index.htm", "/next/no-portada/", "/next/noticias/entrada/", "/next/conectar/otra/"]) assert.deepEqual(frameRoute(path, { live }), { status: 404 }, path);
   }
   // The entry accepts that way back: the same rule that entry.js writes.
   assert.match("/next/noticias/", /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/);
@@ -420,7 +398,6 @@ test("Noticias in the new frame: by months, the most recent first, with a filter
   ] });
   assert.match(html, /<body class="ok" data-ok-issues="0" data-ok-current="noticias">/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/page\.js"><\/script>/);
-  assert.match(html, /href="\/noticias\/">Volver al de siempre/);
   assert.deepEqual([...html.matchAll(/<h2 class="ok-h2" id="ok-n-([0-9-]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), [["2026-11", "Noviembre de 2026"], ["2026-10", "Octubre de 2026"]]);
   assert.deepEqual([...html.matchAll(/<h3 class="ok-item-title">([^<]+)/g)].map((m) => m[1]), ["Novedad de noviembre", "Novedad de octubre", "Aviso &lt;b&gt;uno&lt;/b&gt;"]);
   assert.deepEqual([...html.matchAll(/data-ok-filter-value="([^"]+)" aria-pressed="(true|false)">([^<]+)/g)].map((m) => m.slice(1)), [["all", "true", "Todas"], ["plane", "false", "Plane"], ["house", "false", "Avisos de la casa"]]);
@@ -434,7 +411,7 @@ test("Noticias in the new frame: by months, the most recent first, with a filter
   assert.doesNotMatch(empty, /De ejemplo|data-ok-filter-value/);
 });
 
-test("the BFF with the flag serves Noticias in the new frame only with a team session", async (t) => {
+test("the BFF serves Noticias in the new frame only with a team session", async (t) => {
   const f = await bff(t, { construir: true });
   const without = await f.pedir("/next/noticias/");
   assert.deepEqual([without.status, without.headers.get("location")], [302, "/next/?next=%2Fnext%2Fnoticias%2F"]);
@@ -447,9 +424,6 @@ test("the BFF with the flag serves Noticias in the new frame only with a team se
   const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/page\.js\?v=[0-9a-f]{16})"/)[1])).text();
   assert.match(script, /from "\.\/shell\.js\?v=[0-9a-f]{16}"/);
   assert.doesNotMatch(await (await f.pedir("/next/noticias/", await f.sesion(GUEST))).text(), /data-ok-menu/);
-  // Without the flag, the page does not exist even if it is built.
-  const off = await bff(t, { construir: true });
-  assert.equal((await off.pedir("/next/noticias/", await off.sesion(ANA))).status, 404);
 });
 
 test("Guías in the new frame: a main video, a group per tool, the written ones and the player", async () => {
@@ -457,7 +431,6 @@ test("Guías in the new frame: a main video, a group per tool, the written ones 
   const html = guidesPage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>", guides });
   assert.match(html, /<body class="ok" data-ok-issues="0" data-ok-current="guias">/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/guides\.js"><\/script>/);
-  assert.match(html, /href="\/guias\/">Volver al de siempre/);
   // All the guides are there, each one once, with the tool it is filtered by.
   const cards = [...html.matchAll(/<article class="ok-video( is-featured)?" id="v-([a-z0-9-]+)" data-ok-kind="([a-z]+)"/g)].map((m) => [m[2], m[3], Boolean(m[1])]);
   assert.deepEqual(cards.map(([id]) => id).sort(), guides.guides.map((g) => g.id).sort());
@@ -479,7 +452,7 @@ test("Guías in the new frame: a main video, a group per tool, the written ones 
   assert.doesNotMatch(html, /\sstyle=|<style|\.mp4/);
 });
 
-test("the BFF with the flag serves Guías in the new frame, with its versioned script", async (t) => {
+test("the BFF serves Guías in the new frame, with its versioned script", async (t) => {
   const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/guias/")).headers.get("location"), "/next/?next=%2Fnext%2Fguias%2F");
   const html = await (await f.pedir("/next/guias/", await f.sesion(ANA))).text();
@@ -505,7 +478,6 @@ test("Aplicaciones in the new frame: one card per application, in its groups, wi
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = appsPage({ site, lockup: "<svg></svg>", apps, guides });
   assert.match(html, /data-ok-current="aplicaciones">/);
-  assert.match(html, /href="\/aplicaciones\/">Volver al de siempre/);
   assert.deepEqual([...html.matchAll(/<article class="ok-card ok-app-card" id="app-([a-z]+)"/g)].map((m) => m[1]).sort(), apps.map((a) => a.id).sort());
   // Each card opens its application at the same address as today, and its complete card is that of the frame (under the
   // bridge).
@@ -581,7 +553,6 @@ test("WhatsApp agent: only with a verified or accepted number; accepting or revo
 test("Resultados in the new frame: today's form, and the menu leads to it", () => {
   const html = resultsPage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
   assert.match(html, /data-ok-current="results">/);
-  assert.match(html, /href="\/#results">Volver al de siempre/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/report\.js"><\/script>/);
   // The same fields that GET /api/sections/results asks for, all required and with their label.
   for (const name of ["from", "to", "compare_from", "compare_to"]) assert.match(html, new RegExp(`<label for="ok-r-${name}">(Desde|Hasta)</label><input class="ok-input" id="ok-r-${name}" name="${name}" type="date" required>`));
@@ -644,7 +615,6 @@ test("Planificador in the new frame: the empty board that plan.js fills in, with
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = plannerPage({ site, lockup: "<svg></svg>" });
   assert.match(html, /data-ok-current="plan">/);
-  assert.match(html, /href="\/#plan">Volver al de siempre/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/plan\.js"><\/script>/);
   assert.match(html, /<div data-ok-plan data-ok-plane="https:\/\/plane\.oiksys\.example">/);
   // Each gap that the script fills exists once.
@@ -656,7 +626,7 @@ test("Planificador in the new frame: the empty board that plan.js fills in, with
   assert.equal(menuFor({ matrix, user: { role: "paid" }, pages: PAGES }).top.find((item) => item.id === "plan").href, "/next/planificador/");
 });
 
-test("the BFF with the flag serves the Planificador in the new frame, with its script and today's model", async (t) => {
+test("the BFF serves the Planificador in the new frame, with its script and today's model", async (t) => {
   const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/planificador/")).headers.get("location"), "/next/?next=%2Fnext%2Fplanificador%2F");
   const html = await (await f.pedir("/next/planificador/", await f.sesion(ANA))).text();
@@ -672,7 +642,6 @@ test("Paid Media in the new frame: today's filters and one card per list", async
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = departmentPage({ site, lockup: "<svg></svg>", section: "paid" });
   assert.match(html, /data-ok-current="paid">/);
-  assert.match(html, /href="\/#paid">Volver al de siempre/);
   assert.match(html, /<div class="ok-grid is-pairs" data-ok-dept="paid" data-ok-plane="https:\/\/plane\.oiksys\.example">/);
   // One card per list of the answer, with its gap and its «Siguiente página».
   assert.deepEqual([...html.matchAll(/data-ok-block="([a-z_]+)"/g)].map((m) => m[1]), Object.keys(BLOCKS.paid));
@@ -731,7 +700,7 @@ test("the lists of a department: what is missing is not empty, and each row says
   assert.deepEqual([unknown.state, unknown.until, unknown.ads, unknown.links], ["Validez no disponible", null, "Anuncios activos: sin lectura", []]);
 });
 
-test("the BFF with the flag serves Paid Media and Estudio in the new frame", async (t) => {
+test("the BFF serves Paid Media and Estudio in the new frame", async (t) => {
   const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/paid-media/")).headers.get("location"), "/next/?next=%2Fnext%2Fpaid-media%2F");
   const html = await (await f.pedir("/next/paid-media/", await f.sesion(ANA))).text();
@@ -766,7 +735,7 @@ function saidIn(html) {
   return [...main.matchAll(/<(h[1-4]|li|p|td|th|dt|dd|figcaption|code)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => text(m[2])).filter(Boolean);
 }
 
-test("the BFF with the flag serves Cómo se conecta and the guides of connectors in the new frame, with the same as the usual ones", async (t) => {
+test("the BFF serves Cómo se conecta and the guides of connectors in the new frame, with the same as the usual ones", async (t) => {
   const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA);
   const pages = { "/conexiones/": "conexiones", "/conectar/": "guias", "/conectar/plane/": "guias", "/conectar/correo/": "guias", "/conectar/clickup/": "guias" };
   for (const [today, current] of Object.entries(pages)) {
@@ -814,8 +783,6 @@ test("the BFF with the flag serves Cómo se conecta and the guides of connectors
   // Guías and Aplicaciones of the frame send to these pages, not to today's.
   assert.ok((await (await f.pedir("/next/aplicaciones/", cookie)).text()).includes('<a class="ok-link" href="/next/conexiones/">'));
 
-  const off = await bff(t, { construir: true });
-  for (const today of Object.keys(pages)) assert.equal((await off.pedir("/next" + today, await off.sesion(ANA))).status, 404, today);
 });
 
 test("Webs in the new frame: today's screen, with its site, its sheet and the classes of the frame", async () => {
@@ -827,7 +794,7 @@ test("Webs in the new frame: today's screen, with its site, its sheet and the cl
   assert.match(html, /<script type="module" src="\/_frame\/v1\/webs\.js"><\/script>/);
   assert.match(html, /href="\/#webs"/);
   assert.doesNotMatch(html, /style=|<script(?![^>]* src=)/);
-  assert.deepEqual(frameRoute("/next/webs/", { enabled: true, live: false }), { location: "/next/?next=%2Fnext%2Fwebs%2F" });
+  assert.deepEqual(frameRoute("/next/webs/", { live: false }), { location: "/next/?next=%2Fnext%2Fwebs%2F" });
   assert.equal(menuFor({ matrix, user: { role: "studio" }, pages: PAGES }).areas.find((area) => area.id === "studio").items.find((item) => item.id === "webs").href, "/next/webs/");
 
   // /webs.js keeps its markup and its class names; the frame dresses each one. A class it writes and the map does
@@ -848,7 +815,7 @@ test("Webs in the new frame: today's screen, with its site, its sheet and the cl
   assert.match(await readFile(join(root, "public/_frame/v1/webs.js"), "utf8"), /guide: PAGES\["guia-webs"\]/);
 });
 
-test("the BFF with the flag serves Webs in the new frame, with today's module versioned; the API of Webs does not change", async (t) => {
+test("the BFF serves Webs in the new frame, with today's module versioned; the API of Webs does not change", async (t) => {
   const f = await bff(t, { construir: true });
   assert.equal((await f.pedir("/next/webs/")).headers.get("location"), "/next/?next=%2Fnext%2Fwebs%2F");
   assert.equal((await f.pedir("/next/webs")).headers.get("location"), "/next/webs/");

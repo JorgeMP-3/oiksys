@@ -61,9 +61,8 @@ test("el marcado: el documento del marco, sin estilos en línea ni el nombre a m
 
 test("/next/incidencias/ existe solo con el marco encendido y con sesión; /incidencias/ no cambia", async (t) => {
   assert.equal(PAGES.incidencias, "/next/incidencias/");
-  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
-  assert.equal((await off.pedir("/next/incidencias/", await off.sesion(ANA))).status, 404, "con el marco apagado no existe");
   const noSession = await on.pedir("/next/incidencias/", undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fincidencias%2F"]);
   const served = await on.pedir("/next/incidencias/", cookie);

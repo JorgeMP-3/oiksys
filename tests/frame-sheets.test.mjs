@@ -27,7 +27,7 @@ const REWORDED = { "/next/guias/movil/": [
 const DROPPED = { "/next/apps/crm/": ["Ver estado"], "/next/guias/movil/": ["En el móvil"] };
 
 test("cada ficha de aplicación y cada guía escrita es una página del marco, con las palabras de hoy", async (t) => {
-  const on = await bff(t, { construir: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   // Every sheet and written guide the build writes for today's shell is in pages.js, and nothing else is.
   const today = [...(await readdir(join(on.dist, "apps"))).map((id) => `/next/apps/${id}/`), "/next/guias/webs/", "/next/guias/movil/"].sort();
