@@ -135,8 +135,8 @@
       ]
     },
     {
-      "id": "7", "branch": "JorgeMP-3/piece-7-webs-entry",
-      "title": "Webs, sign-in and the page of a guest",
+      "id": "7", "branch": "JorgeMP-3/piece-7-webs-guest",
+      "title": "Webs and the page of a guest",
       "own": [
         "public/_frame/v1/{es-webs,webs,webs-admin,webs-classes,webs-forms,webs-model,webs-pack,webs-state,webs-view,guest,guest-model}.js",
         "public/_frame/v1/{webs,guest}.css",
@@ -196,7 +196,7 @@
     "src/installation.mjs": "0 10",
     "src/permisos.mjs": "0 3 11",
     "src/person-menu.es.mjs": "0 1 10 5 6 13",
-    "src/person-menu.mjs": "0 1 10 11 5 6 13",
+    "src/person-menu.mjs": "0 1 10 9 11 5 6 13",
     "src/render-frame.mjs": "0 1 3 5 6 7",
     "src/render-layout.mjs": "0 1 9 4",
     "src/server.mjs": "0 3 4 11",

@@ -459,14 +459,14 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 
 ### The pieces, in the order they are joined
 
-«Own» is the files that only this piece has, with the lines it adds and takes away. «Shared» is how many files it has a part of. For the two that are cut, the weight is that of the branch.
+«Own» is the files that only this piece has, with the lines it adds and takes away. «Shared» is how many files it has a part of. For the two that are cut, the weight is that of the branch. «Needs» is what a piece does not work without. The branches are made one on another in this order, and the order of those that are not cut yet can still change.
 
 | Order | Piece | What a person can do at the end | Needs | Weight | Which old page goes with it |
 |---:|---|---|---|---|---|
 | 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 129 files. Code: 49 files, +3,056 −524. Tests: +2,007 −836 | The previous Inicio, in its two versions, and the previous Clientes |
 | 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 32 files. Code: 14 files, +636 −26. Tests: +198 −99 | Guías, Noticias, Incidencias |
 | 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
-| 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 28 | – |
+| 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 29 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
 | 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 7, +145 −27. Shared 3 | – |
 | 6 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | Own 33, +2,321 −318. Shared 20 | Administración and Mi perfil of before |
 | 7 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | Own 19, +472 −325. Shared 14 | The previous look inside the tools |
@@ -474,9 +474,9 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 | 9 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 33, +1,601 −28. Shared 11 | – |
 | 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 24, +1,197 −890. Shared 30 | The previous Piezas |
 | 11 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | Own 23, +2,020 −762. Shared 11 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
-| 12 | **7 · Webs, sign-in and the guest's page** | Meet the same product from the first screen | 0 | Own 21, +1,466 −767. Shared 8 | The previous Webs and guest's page |
+| 12 | **7 · Webs and the guest's page** | Upload, compare and decide a website in the new frame. A guest meets the same product | 0 | Own 21, +1,466 −767. Shared 8 | The previous Webs and guest's page |
 | 13 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Own 15, +1,321. Shared 15 | – |
-| Last | **8 · Cleaning** | – (less code) | All | Only takes away | Bandeja, Aplicaciones, Galería and «Cómo se conecta», which no menu offers any more, and the code nobody loads |
+| Last | **8 · Cleaning** | – (less code) | All | Only takes away | Bandeja, Aplicaciones, Galería and «Cómo se conecta», which no menu offers by then, and the code nobody loads |
 
 **0, 1, 10, 9, 2, 3 and 4 serve every company.** So do 11 and 13, once they have a server. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
 
@@ -513,12 +513,12 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 | Before | Now | Why |
 |---|---|---|
 | Eight pieces | Thirteen | The screens brought things that were in no piece: the company's words (10), what an application puts in the pages (11), the examples (12) and «Tu empresa» (13) |
-| 0 included «Más tarde», «Hecho» and the rest, simulated | 0 has only what a server answers today | «Más tarde» and the to-dos touch 28 files and need their server: they are piece 9 |
+| 0 included «Más tarde», «Hecho» and the rest, simulated | 0 has only what a server answers today | «Más tarde» and the to-dos touch 30 files and need their server: they are piece 9 |
 | 0 was pull request 22 | They are not the same | [Below](#piece-0-and-pull-request-22) |
 | 1 was «Ayuda and Todo, complete» | Menú is complete in 0 | The server writes it whole for each person, so there was nothing to add later |
 | Search and keys | Search | The keys came with the frame, in 0 |
-| Each old page goes with its piece | Bandeja, Aplicaciones, Galería and «Cómo se conecta» go in 8 | The proposal still writes them and only took them out of the menu. Bandeja still has «Ver todo», which Inicio does not |
-| Error pages in 7 | They stay as they are | The proposal does not change them |
+| Each old page goes with its piece | Bandeja, Aplicaciones, Galería and «Cómo se conecta» go in 8 | The proposal still writes them, and only took them out of the menu. Bandeja is in Menú until 9 |
+| Sign-in and the error pages in 7 | Sign-in is in 0. The error pages stay as they are | The proposal changes six lines of the first and nothing of the second |
 
 **Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,751, of which 579 are style), Inicio (7 files, +727) and Clientes (6 files, +578 −405).
 
@@ -567,13 +567,12 @@ It goes after piece 4 and before 11. It touches no file of the interface, so it 
 |---|---|---|
 | An application that does not answer covers the whole of Inicio for up to 15 seconds when somebody comes back after a minute. With piece 0 it can happen with any source that hangs | `look`, in `home-state.js` and `work-frame.js` | 0 |
 | The proposal waits for a `can` in each piece to offer «Revisar», and Plane does not send it: in a real company nobody could approve. Piece 0 asks for the permission the server already knows | `pieceRows`, in `home-model.js` | 5 and S4 |
-| The proposal only offers the notices of the agents in the example. Piece 0 offers them where there is Plane | `src/person-menu.mjs` | 0, done |
 | «Tu empresa» is offered in installations that have no server for it | `src/person-menu.mjs` | 13. Done in `installed` (`49f0bc9`) |
 | The 200 rows that Inicio takes from an application were chosen without measuring | `home-model.js` | 11 |
 
 ### Piece 0 and pull request 22
 
-They do not coincide. Both have the frame, Inicio, Clientes and Menú, but #22 (`22b66d6`) is the proposal of the first day: it carries the notice «this is a proposal», the strip of choices, simulated buttons and pictures of pieces, and lacks what was corrected afterwards, such as a name that stayed on screen for somebody who had lost it. **Recommended:** #22 takes the content of piece 0 and keeps its number and its conversation.
+They do not coincide. Both have the frame, Inicio, Clientes and Menú. But #22 (`22b66d6`, 139 files, +7,219 −1,696) still carries what serves to try the proposal: the strip of choices, the buttons that explain why they do not work, the to-dos of the example and the pictures of pieces. And it lacks what the proposal has corrected since: the keyboard of an iPhone over what is being written, and the list of Clientes that says what waits. **Recommended:** #22 takes the content of piece 0 and keeps its number and its conversation.
 
 ### How the branches are made
 
