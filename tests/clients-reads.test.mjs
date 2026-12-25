@@ -1,0 +1,31 @@
+// What the page of a client asks for: nothing about a client that an application does not have.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { clientReads } from "../public/_frame/v1/clients-reads.js";
+
+const ADS = "/api/anuncios/v1", period = { query: "period=last_30_days" };
+const refused = (status) => Object.assign(new Error("refused"), { status });
+function reads(answer) {
+  const asked = [];
+  const own = clientReads({ read: async (url) => {
+    asked.push(url);
+    if (url === "/api/bff/v1/my-clients") return { clients: [] };
+    return answer(url);
+  } });
+  return { asked, clients: () => own.clients().catch(() => null), figures: own.figures, ads: (id) => own.block("ads").read({ id }, period), attention: (id) => own.block("attention").read({ id }, period) };
+}
+
+test("what the list has said that Anuncios does not have is not asked for, and an open client asks only for its own", async () => {
+  const { asked, clients, figures, ads, attention } = reads((url) => { if (url === `${ADS}/clients`) return { clients: [{ id: "cl_a", wall_enabled: true }, { id: "7", oiksys_id: "cl_b", wall_enabled: false }] }; throw refused(503); });
+  await clients();
+  await assert.rejects(ads("cl_none"), { status: 503 });
+  assert.ok(!asked.includes(`${ADS}/clients`), "opened by its address, the list is not read for it");
+  await figures([{ id: "cl_a" }]).catch(() => null);
+  const before = asked.length;
+  await assert.rejects(ads("cl_none"), { status: 404 });
+  await assert.rejects(attention("cl_none"), { status: 404 });
+  assert.equal(asked.length, before);
+  for (const id of ["cl_a", "cl_b"]) await assert.rejects(ads(id), { status: 503 }, "the ones it has are asked for, with either of their names");
+  await clients();
+  await assert.rejects(ads("cl_none"), { status: 503 }, "after reading the clients again, what was known of before does not count");
+});
