@@ -5,14 +5,14 @@ import { handleProfile, ProfileStore, validateProfile } from "../src/profile.mjs
 
 const alice = "00000000-0000-4000-8000-000000000001", bob = "00000000-0000-4000-8000-000000000002";
 
-test("perfil: opciones cerradas, límites y rechazo de PII o permisos", () => {
+test("profile: closed options, limits and refusal of personal data or permissions", () => {
   assert.equal(validateProfile({ proposed_role: "accounts", apps: ["crm"] }).proposed_role, "accounts");
   for (const value of [{ role: "admin" }, { theme: "system" }, { background: "red" }, { proposed_department: "arbitrario" }, { email: "x@example.test" }, { userId: alice }, { permissions: ["admin"] }, { proposed_role: "owner" }, { apps: ["crm", "crm"] }, { interests: ["arbitrario"] }, { block_order: ["crm"] }, { dismissed: ["texto libre"] }, { dismissed: Array.from({ length: 201 }, (_, i) => `app:${i}`) }, null, [], { __proto__: null, proposed_role: "__proto__" }]) assert.throws(() => validateProfile(value));
   // What the interface before let people choose is still read.
   assert.doesNotThrow(() => validateProfile({ block_order: ["today", "pending", "review", "grapheus", "ready", "alerts"], dismissed: ["app:mcp"], background: "warm" }));
 });
 
-test("API perfil: identidad servidor, aislamiento entre usuarios, persistencia entre sesiones y borrado", async t => {
+test("API profile: identity from the server, isolation between users, persistence between sessions and deletion", async t => {
   const db = await testDb(t);
   const call = (method, userId, body) => handleProfile({ method, userId, body, db, csrfToken: "csrf-sintetico" });
   assert.equal((await call("GET", null)).status, 401);
@@ -35,7 +35,7 @@ test("API perfil: identidad servidor, aislamiento entre usuarios, persistencia e
   assert.deepEqual((await db.query("SELECT user_id FROM profiles")).map(r => r.user_id), [bob]);
 });
 
-test("preferencias duraderas en la base compartida, sin correo ni datos de sesión", async t => {
+test("lasting preferences in the shared database, with no address or session data", async t => {
   const db = await testDb(t);
   await new ProfileStore(db).putProfile(alice, { status: "complete", proposed_department: "studio", theme: "dark", background: "cool" });
   // Another instance of the BFF opens its own store on the same database.
@@ -74,7 +74,7 @@ test("PATCH preserves other fields and combines concurrent proposals", async t =
   assert.equal(created.body.profile.status, "new");
 });
 
-// #1396: in production a PATCH stored the profile as an array ([object, "{…}", "{…}"]: postgres.js encoded the jsonb
+// A PATCH used to store the profile as an array ([object, "{…}", "{…}"]: postgres.js encoded the jsonb
 // parameter again), and every later read of that person's profile answered 503.
 test("perfil: un perfil guardado como array se lee mezclado, y el siguiente PATCH lo deja en objeto", async t => {
   const db = await testDb(t);

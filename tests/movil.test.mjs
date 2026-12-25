@@ -70,12 +70,12 @@ async function worker(scope = "https://oiksys.example/") {
   return { get, dispatch, stores, network, reply };
 }
 
-test("el service worker solo guarda recursos con huella y públicos", async () => {
+test("the service worker only keeps resources with a fingerprint and public", async () => {
   const sw = await worker();
   assert.ok(await sw.get("/styles.css?v=0123456789abcdef"));
   assert.ok(await sw.get("/styles.css?v=0123456789abcdef"));
-  assert.equal(sw.network.length, 1, "la segunda vez sale de la caché");
-  assert.equal(await sw.get("/styles.css"), null, "sin huella, a la red sin pasar por el worker");
+  assert.equal(sw.network.length, 1, "the second time it comes from the cache");
+  assert.equal(await sw.get("/styles.css"), null, "without a fingerprint, to the network without going through the worker");
   assert.equal(await sw.get("/api/anuncios/v1/clients/a/ads/b/images/0/list?v=0123456789abcdef"), null);
   assert.equal(await sw.get("/auth/session?v=0123456789abcdef"), null);
   assert.equal(await sw.get("/issues/app.js?v=0123456789abcdef"), null);
@@ -85,7 +85,7 @@ test("el service worker solo guarda recursos con huella y públicos", async () =
   await sw.get("/pagina.js?v=0123456789abcdef", { response: sw.reply("public, immutable", "text/html; charset=utf-8") });
   await sw.get("/mutable.js?v=0123456789abcdef", { response: sw.reply("public, no-cache") });
   const cached = [...sw.stores.get("estatico-v2").keys()].map(url => new URL(url).pathname);
-  assert.deepEqual(cached, ["/styles.css"], "ni lo privado ni el HTML se guardan");
+  assert.deepEqual(cached, ["/styles.css"], "neither what is private nor the HTML is kept");
 });
 
 test("the worker drops the old cache and bypasses its warm keys", async () => {
@@ -101,12 +101,12 @@ test("the worker drops the old cache and bypasses its warm keys", async () => {
   assert.deepEqual([...sw.stores.keys()], ["estatico-v2"]);
 });
 
-test("al salir de la sesión, el service worker se vacía", async () => {
+test("on signing out, the service worker is emptied", async () => {
   const sw = await worker();
   await sw.get("/styles.css?v=0123456789abcdef");
   assert.equal(sw.stores.size, 1);
   const pass = await sw.get("/auth/logout", { method: "POST", mode: "cors", destination: "" });
-  assert.equal(pass, null, "el cierre de sesión va a la red tal cual");
+  assert.equal(pass, null, "the sign-out goes to the network as it is");
   assert.equal(sw.stores.size, 0);
   await sw.get("/styles.css?v=0123456789abcdef");
   await sw.dispatch("message", { data: "vaciar" });

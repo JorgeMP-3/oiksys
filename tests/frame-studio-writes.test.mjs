@@ -173,7 +173,7 @@ async function openEstudio(t, dist, { approvals, post = () => [500, {}], lists =
     content: (key) => page.host.querySelector(`[data-ok-block="${key}"] [data-ok-block-content]`),
     alerts: () => all("[data-ok-dept-error]"),
     hold() { let release; const promise = new Promise((resolve) => { release = resolve; }); held = { promise }; return (status, body) => release([status, body]); },
-    async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `no ha llegado: ${what}`); },
+    async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `it has not arrived: ${what}`); },
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
     async choose(...numbers) { for (const n of numbers) { const input = view.choices()[n - 1]; input.checked = true; await input.fire("change"); } },
   };
@@ -190,9 +190,9 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
   const built = await readFile(join(f.dist, "next/estudio/index.html"), "utf8");
   for (const hook of ['data-ok-dept="studio"', "data-ok-dept-filters", "data-ok-dept-scope", ...KEYS.flatMap((key) => [`data-ok-block="${key}"`, `data-ok-next="${key}"`]), "data-ok-block-content", "data-ok-count",
     'data-ok-view="performance"', 'data-ok-view="flow"', 'name="mine"', 'name="project_id"', 'name="kind"', 'name="from"', 'name="to"', 'src="/_frame/v1/pieces.js'])
-    assert.ok(built.includes(hook), `la página construida ya no trae ${hook}`);
+    assert.ok(built.includes(hook), `the built page no longer brings ${hook}`);
 
-  await t.test("sin la capacidad de aprobar: la lista se pinta, sin casillas ni botón, y nada se puede enviar", async (t) => {
+  await t.test("without the capability to approve: the list is painted, with no checkboxes or button, and nothing can be sent", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: false });
     assert.match(page.content("review").textContent, /Formato 1.*Formato 2.*Formato 3.*Propuesta.*Sin candidatura/s);
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
@@ -201,13 +201,13 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual(page.alerts(), []);
   });
 
-  await t.test("con la capacidad: una casilla por formato con candidatura, y confirmar envía un solo POST con lo elegido", async (t) => {
+  await t.test("with the capability: one checkbox per format with a candidature, and confirming sends a single POST with what was chosen", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: true, post: results });
     // Not for the proposal, not for the format without a candidature.
     assert.deepEqual(page.choices().map((input) => input.getAttribute("aria-label")), ["Seleccionar Formato 1", "Seleccionar Formato 2", "Seleccionar Formato 3"]);
     const [button] = page.approveButtons(), [dialog] = page.dialogs();
     assert.equal(page.approveButtons().length, 1);
-    assert.equal(button.disabled, true, "sin nada elegido, el botón no se puede pulsar");
+    assert.equal(button.disabled, true, "with nothing chosen, the button cannot be pressed");
     await button.fire("click");
     assert.equal(dialog.open, false);
     await page.choose(1, 2);
@@ -223,11 +223,11 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.equal(dialog.open, false);
     await confirm.fire("click");
     await page.settle();
-    assert.deepEqual(page.posts(), [], "cancelar no envía nada, y confirmar con el diálogo cerrado tampoco");
+    assert.deepEqual(page.posts(), [], "cancelling sends nothing, and neither does confirming with the dialog closed");
     // Confirming sends one POST, with the session's CSRF token and exactly the two chosen formats.
     await button.fire("click");
     await confirm.fire("click");
-    await page.until(() => /Aprobado · revisión 1/.test(page.content("review").textContent), "el resultado de la aprobación");
+    await page.until(() => /Aprobado · revisión 1/.test(page.content("review").textContent), "the result of the approval");
     await page.settle();
     assert.equal(page.posts().length, 1);
     const [sent] = page.posts();
@@ -279,12 +279,12 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     await page.choose(1);
     await button.fire("click");
     await confirm.fire("click");
-    await page.until(() => page.alerts().length > 0, "el aviso de sesión terminada");
+    await page.until(() => page.alerts().length > 0, "the notice of the ended session");
     await page.settle();
     assert.equal(page.alerts().length, 1);
     assert.match(page.alerts()[0].textContent, /Tu sesión ha terminado\./);
     assert.equal(page.alerts()[0].querySelector("a").getAttribute("href"), "/next/estudio/");
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual([page.content(key).children, page.count(key)], [[], ""], `la columna ${key} sigue pintada`);
+    for (const key of ["todo", "doing", "review"]) assert.deepEqual([page.content(key).children, page.count(key)], [[], ""], `the column ${key} is still painted`);
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
     // What was on screen is gone from the page, and pressing it again (a click already on its way) sends nothing.
     assert.deepEqual([button.isConnected, dialog.isConnected, held.some((input) => input.isConnected)], [false, false, false]);
@@ -297,39 +297,39 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.equal(page.alerts().length, 1);
   });
 
-  await t.test("una lectura que llega tarde, después del 401, no vuelve a pintar las casillas", async (t) => {
+  await t.test("a read that arrives late, after the 401, does not paint the checkboxes again", async (t) => {
     const write = pending(), page = await openEstudio(t, f.dist, { approvals: true, post: write.post });
     const [button] = page.approveButtons(), [, confirm] = page.dialogs()[0].querySelectorAll("button");
     await page.choose(1);
     await button.fire("click");
     confirm.fire("click");
-    await page.until(() => page.posts().length === 1, "el POST de la aprobación");
+    await page.until(() => page.posts().length === 1, "the POST of the approval");
     // While the approval is on its way, the person asks for the next page of «En revisión»: a second list read, left waiting.
     const late = page.hold(), next = page.host.querySelector('[data-ok-next="review"]');
     assert.equal(next.hidden, false);
     next.fire("click");
-    await page.until(() => page.reads.length === 2, "la segunda lectura de las listas");
+    await page.until(() => page.reads.length === 2, "the second read of the lists");
     assert.equal(page.reads[1], "?cursor_to_review=c2");
     // The 401 arrives first; then the late read answers with formats.
     write.answer(401, { error: { code: "invalid_token" } });
-    await page.until(() => page.alerts().length > 0, "el aviso de sesión terminada");
+    await page.until(() => page.alerts().length > 0, "the notice of the ended session");
     late(200, studio());
     await page.settle();
     assert.equal(page.alerts().length, 1);
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual(page.content(key).children, [], `la columna ${key} se ha vuelto a pintar`);
+    for (const key of ["todo", "doing", "review"]) assert.deepEqual(page.content(key).children, [], `the column ${key} has been painted again`);
     assert.equal(page.posts().length, 1);
   });
 
   // «Without a Plane link» (oiksys-frame.v1): the lists read Plane with the person's account.
-  await t.test("la lectura responde 409 plane_link_required: qué falta y cómo se arregla, sin «Reintentar»; un 503 sigue siendo una caída", async (t) => {
+  await t.test("the read answers 409 plane_link_required: what is missing and how it is fixed, without «Reintentar»; a 503 is still an outage", async (t) => {
     const title = "Falta conectar tu cuenta de Plane", buttons = (page) => page.alerts().flatMap((box) => box.querySelectorAll("button")).length;
     async function answered(status, body) {
       const page = await openEstudio(t, f.dist, { approvals: false }), late = page.hold();
       page.host.querySelector('[data-ok-next="review"]').fire("click");
-      await page.until(() => page.reads.length === 2, "la segunda lectura de las listas");
+      await page.until(() => page.reads.length === 2, "the second read of the lists");
       late(status, body);
-      await page.until(() => page.alerts().length > 0, "el estado de la lectura");
+      await page.until(() => page.alerts().length > 0, "the state of the read");
       return page;
     }
     const self = await answered(409, { error: { code: "plane_link_required", connect: "/auth/plane/connect" } });
@@ -348,7 +348,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.match(down.alerts()[0].textContent, /^No hemos podido cargar más piezas/);
     assert.equal(down.content("review").querySelectorAll("li").length, 5);
     await down.alerts()[0].querySelector("button").fire("click");
-    await down.until(() => down.reads.length === 3, "el reintento de «Ver más»");
+    await down.until(() => down.reads.length === 3, "the retry of «Ver más»");
     assert.equal(down.reads[2], "?cursor_to_review=c2");
   });
   // «Ver N más» and «Ver más» (oiksys-frame.v1): Plane gives a list up to fifty rows a page. A column shows five and
@@ -365,7 +365,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     return { schema_version: "nexo-estudio.v1", pending: many(100, 6, () => ({ phase: "briefing" })), performance: many(200, 7), to_review: many(second ? 400 : 300, 24), next_cursor: { to_review: second ? null : "c2" } };
   };
 
-  await t.test("una columna larga: cinco a la vista, «Ver N más» con lo que queda, y «Ver más» suma la página siguiente", async (t) => {
+  await t.test("a long column: five in view, «Ver N más» with what is left, and «Ver más» adds the next page", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: false, lists: longLists, rows: 24 });
     const next = page.next("review");
     // The whole page is in the column: the button shows it, it does not ask again.
@@ -390,7 +390,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     // The next page is added to the column: nothing is folded again, the focus goes to the first piece that
     // arrived, and with no page left the count is whole and the button leaves.
     await next.fire("click");
-    await page.until(() => page.reads.length === 2 && rowsOf(page, "review").length === 48, "la página siguiente de «En revisión»");
+    await page.until(() => page.reads.length === 2 && rowsOf(page, "review").length === 48, "the next page of «En revisión»");
     assert.equal(page.reads[1], "?cursor_to_review=c2");
     assert.deepEqual([shown(page, "review").length, rests(page, "review").length, next.hidden, page.count("review")], [48, 0, true, "48"]);
     const arrived = rowsOf(page, "review")[24];
@@ -416,7 +416,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
   const paidWith = (rows, cursor = null) => () => [200, { schema_version: "nexo-paid.v1", ready_to_publish: rows, stats: [], alerts: [], offer_alerts: [], next_cursor: { ready_to_publish: cursor } }];
   const text = (page, key) => rowsOf(page, key).map((row) => row.textContent);
 
-  await t.test("el flujo: cada pieza en su columna, con recuentos verdaderos y el retraso dicho en palabras", async (t) => {
+  await t.test("the flow: each piece in its column, with true counts and the delay said in words", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: false, lists: flowLists, rows: 1, paid: paidWith([piece(9, { approved_at: "2026-11-12T10:00:00+00:00", formats: ["1080x1080"] })]) });
     // The columns follow the flow in the document: that is the order of the keyboard and of a narrow screen.
     assert.deepEqual(page.host.children.map((node) => node.getAttribute("data-ok-block")), ["todo", "doing", "review", "approved"]);
@@ -436,14 +436,14 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.equal(page.block("approved").hidden, false);
     // «Ver más» of one of them brings the page of both: the pieces are added, each to its column, and the counts are whole.
     await page.next("doing").fire("click");
-    await page.until(() => page.reads.length === 2 && rowsOf(page, "doing").length === 2, "la página siguiente de las pendientes");
+    await page.until(() => page.reads.length === 2 && rowsOf(page, "doing").length === 2, "the next page of the pending ones");
     assert.equal(page.reads[1], "?cursor_pending=p2");
     assert.deepEqual([text(page, "todo").length, text(page, "doing").length, text(page, "review").length], [2, 2, 1]);
     assert.deepEqual(["todo", "doing"].map((key) => [page.count(key), page.next(key).hidden]), [["2", true], ["2", true]]);
-    assert.deepEqual(page.paidReads, [""], "«Ver más» de Estudio no vuelve a pedir Paid Media");
+    assert.deepEqual(page.paidReads, [""], "«Ver más» of Estudio does not ask Paid Media again");
   });
 
-  await t.test("la columna de aprobadas: solo para quien puede leer Paid Media; si falla, lo dice ella y no la página", async (t) => {
+  await t.test("the column of approved ones: only for whoever can read Paid Media; if it fails, the column says so and not the page", async (t) => {
     // The role's row says no: the column leaves the document and Paid Media is not asked.
     const none = await openEstudio(t, f.dist, { approvals: false, role: "sin-paid" });
     assert.deepEqual([none.block("approved"), none.paidReads, none.alerts()], [null, [], []]);
@@ -451,7 +451,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     const denied = await openEstudio(t, f.dist, { approvals: false, paid: () => [403, { error: { code: "section_forbidden" } }] });
     assert.deepEqual([denied.block("approved"), denied.paidReads.length, denied.alerts(), rowsOf(denied, "review").length], [null, 1, [], 5]);
     await denied.form.fire("submit");
-    await denied.until(() => denied.reads.length === 2 && rowsOf(denied, "review").length === 5, "la segunda lectura");
+    await denied.until(() => denied.reads.length === 2 && rowsOf(denied, "review").length === 5, "the second read");
     assert.equal(denied.paidReads.length, 1);
     // Paid Media is down: only its column says so.
     const down = await openEstudio(t, f.dist, { approvals: false, paid: () => [503, { error: { code: "section_unavailable" } }] });
@@ -462,27 +462,27 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     filtered.form.elements.mine.value = "1";
     Object.assign(filtered.form.elements, { kind: { value: "video" }, project_id: { value: uuid(900) } });
     await filtered.form.fire("submit");
-    await filtered.until(() => filtered.reads.length === 2 && rowsOf(filtered, "approved").length === 1, "la lectura con filtros");
+    await filtered.until(() => filtered.reads.length === 2 && rowsOf(filtered, "approved").length === 1, "the read with filters");
     assert.deepEqual([filtered.reads[1], filtered.paidReads[1]], [`?project_id=${uuid(900)}&mine=1&kind=video`, `?project_id=${uuid(900)}&mine=1`]);
     assert.match(filtered.content("approved").textContent, /El tipo no filtra esta columna\.$/);
     // Its own «Ver más» asks Paid Media, with its own cursor.
     const paged = await openEstudio(t, f.dist, { approvals: false, paid: (search) => paidWith(search ? many(11, 7) : [piece(10)], search ? null : "r2")() });
     assert.deepEqual([paged.count("approved"), paged.next("approved").hidden], ["al menos 1", false]);
     await paged.next("approved").fire("click");
-    await paged.until(() => rowsOf(paged, "approved").length === 8, "la página siguiente de las aprobadas");
+    await paged.until(() => rowsOf(paged, "approved").length === 8, "the next page of the approved ones");
     assert.deepEqual([paged.paidReads, paged.reads.length, paged.count("approved")], [["", "?cursor_ready_to_publish=r2"], 1, "8"]);
     // What the person asked for is in view: the pieces that arrived are not folded behind «Ver N más».
     assert.deepEqual([shown(paged, "approved").length, rests(paged, "approved").length], [8, 0]);
   });
 
-  await t.test("una respuesta que no es la de Estudio no se pinta: la página dice que no ha podido cargar", async (t) => {
+  await t.test("an answer that is not that of Estudio is not painted: the page says it could not load", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: false, lists: () => ({ ...studio(), schema_version: "otra-cosa.v9" }), rows: 0 });
-    await page.until(() => page.alerts().length === 1, "el aviso de la lectura");
+    await page.until(() => page.alerts().length === 1, "the notice of the read");
     assert.match(page.alerts()[0].textContent, /^No hemos podido cargar esta sección/);
     assert.deepEqual(["todo", "doing", "review"].map((key) => [rowsOf(page, key).length, page.content(key).textContent]), Array(3).fill([0, "No hemos podido cargar este bloque."]));
   });
 
-  await t.test("un enlace abre la página ya filtrada: ?mias=1 y ?persona=<id>", async (t) => {
+  await t.test("a link opens the page already filtered: ?mias=1 and ?persona=<id>", async (t) => {
     const mine = await openEstudio(t, f.dist, { approvals: false, search: "?mias=1" });
     assert.deepEqual([mine.reads, mine.paidReads, mine.form.elements.mine.value], [["?mine=1"], ["?mine=1"], "1"]);
     const lists = () => ({ ...studio(), pending: [piece(1, { phase: "briefing", assignees: [{ id: uuid(50), display_name: "Ana" }] })] });
@@ -495,7 +495,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual([loose.reads, loose.form.elements.mine.children.length], [[""], 0]);
   });
 
-  await t.test("los filtros viven en la dirección: aplicar la cambia sin recargar, Atrás vuelve a la anterior y la otra vista los conserva", async (t) => {
+  await t.test("the filters live in the address: applying changes it without a reload, Back returns to the one before and the other view keeps them", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: false, search: `?proyecto=${uuid(900)}&tipo=video&desde=2026-10-01&hasta=2026-10-31` });
     // A shared link opens filtered: the form shows it and the reads carry it (Paid Media has no kind).
     const e = page.form.elements;
@@ -506,16 +506,16 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     // Applying another filter: one more entry in the history, the new reads, no reload.
     Object.assign(e.mine, { value: "1" }); Object.assign(e.kind, { value: "all" }); Object.assign(e.from, { value: "" }); Object.assign(e.to, { value: "" });
     await page.form.fire("submit");
-    await page.until(() => page.reads.length === 2, "la lectura con el filtro nuevo");
+    await page.until(() => page.reads.length === 2, "the read with the new filter");
     assert.deepEqual([page.pushed, page.reads[1], page.reloads], [[`?mias=1&proyecto=${uuid(900)}`], `?project_id=${uuid(900)}&mine=1`, []]);
     assert.equal(link("performance"), `/next/estudio/?vista=rendimiento&mias=1&proyecto=${uuid(900)}`);
     // The same filter again adds nothing to the history.
     await page.form.fire("submit");
-    await page.until(() => page.reads.length === 3, "la lectura repetida");
+    await page.until(() => page.reads.length === 3, "the repeated read");
     assert.equal(page.pushed.length, 1);
     // Back: the address of before, the form as it was and its read; nothing is pushed.
     await page.travel(`?proyecto=${uuid(900)}&tipo=video&desde=2026-10-01&hasta=2026-10-31`);
-    await page.until(() => page.reads.length === 4, "la lectura al volver");
+    await page.until(() => page.reads.length === 4, "the read on going back");
     assert.deepEqual([e.mine.value, e.kind.value, e.from.value, page.reads[3], page.pushed.length], ["0", "video", "2026-10-01", `?project_id=${uuid(900)}&from=2026-10-01&to=2026-10-31&kind=video`, 1]);
     // Back to the other view is another document: the page is read whole.
     await page.travel("?vista=rendimiento");
@@ -525,9 +525,9 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual([loose.reads, loose.form.elements.kind.value], [[""], "all"]);
   });
 
-  // oiksys-app#1297, general review (the same class of failure, looked for in this page): the form and Back were heard
+  // The form and Back were heard
   // only once the role matrix had answered, so a filter applied before that was sent by the browser itself.
-  await t.test("un filtro aplicado antes de que la página sepa sus columnas se queda en ella, y una respuesta que llega tarde no pisa la última", async (t) => {
+  await t.test("a filter applied before the page knows its columns stays in it, and an answer that arrives late does not overwrite the last one", async (t) => {
     let open;
     const page = await openEstudio(t, f.dist, { approvals: false, gate: new Promise((resolve) => { open = resolve; }) }), e = page.form.elements;
     assert.deepEqual(page.reads, []);
@@ -536,19 +536,19 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     // The address has it at once; nothing is read until the columns are known, and then only what was last asked.
     assert.deepEqual([page.pushed, page.reads], [["?mias=1"], []]);
     open(); await page.started;
-    await page.until(() => page.content("review")?.querySelectorAll("li").length === 5, "la primera lectura");
+    await page.until(() => page.content("review")?.querySelectorAll("li").length === 5, "the first read");
     assert.deepEqual([page.reads, page.paidReads], [["?mine=1"], ["?mine=1"]]);
     // Two filters in a row, the first one answered last: its answer (no pieces) is dropped.
     const late = page.hold();
     Object.assign(e.project_id, { value: uuid(900) }); await page.form.fire("submit");
     Object.assign(e.project_id, { value: "" }); await page.form.fire("submit");
-    await page.until(() => page.reads.length === 3 && page.content("review").querySelectorAll("li").length === 5, "la lectura del último filtro");
+    await page.until(() => page.reads.length === 3 && page.content("review").querySelectorAll("li").length === 5, "the read of the last filter");
     const shown = page.content("review").textContent;
     late(200, { ...studio(), pending: [], to_review: [] }); await page.settle();
     assert.deepEqual([page.content("review").textContent, page.pushed.at(-1), page.reads.at(-1)], [shown, "?mias=1", "?mine=1"]);
   });
 
-  await t.test("Rendimiento creativo: la segunda vista, con la misma lectura y su propia lista", async (t) => {
+  await t.test("Rendimiento creativo: the second view, with the same read and its own list", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: true, lists: (search) => ({ ...longLists(search), next_cursor: { performance: search.includes("cursor_performance") ? null : "f2" } }), search: "?vista=rendimiento", wait: "performance", rows: 7 });
     // Only its list is on the page: the columns left the document, and so they are not printed either.
     assert.deepEqual(page.host.children.map((node) => [node.getAttribute("data-ok-block"), node.hidden]), [["performance", false]]);
@@ -556,17 +556,17 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     // The link of the page now leads back to the pieces.
     assert.deepEqual(page.views.children.map((link) => [link.getAttribute("data-ok-view"), link.hidden]), [["performance", true], ["flow", false]]);
     assert.deepEqual([page.choices().length, page.approveButtons().length], [0, 0]);
-    // As before: five rows, «Ver 2 más», and «Siguiente página» replaces the list once they are in view.
+    // Five rows, «Ver 2 más», and «Siguiente página» replaces the list once they are in view.
     const next = page.next("performance");
     assert.deepEqual([shown(page, "performance").length, rests(page, "performance").map((button) => button.textContent), next.hidden], [5, ["Ver 2 más"], true]);
     await rests(page, "performance")[0].fire("click");
     assert.equal(next.hidden, false);
     await next.fire("click");
-    await page.until(() => page.reads.length === 2 && next.hidden, "la página siguiente del rendimiento");
+    await page.until(() => page.reads.length === 2 && next.hidden, "the next page of the performance");
     assert.equal(page.reads[1], "?cursor_performance=f2");
   });
 
-  await t.test("En revisión plegada: aprobar solo toma lo que la persona ve y ha marcado", async (t) => {
+  await t.test("En revisión folded: approving only takes what the person sees and has marked", async (t) => {
     const formats = () => ({ schema_version: "nexo-estudio.v1", pending: [], performance: [], next_cursor: {},
       to_review: Array.from({ length: 8 }, (_, i) => ({ what: "format", work_item: { name: `Formato ${i + 1}` }, approval: approval(i + 1) })) });
     const page = await openEstudio(t, f.dist, { approvals: true, post: results, lists: formats, rows: 8 });
@@ -580,7 +580,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     await button.fire("click");
     assert.doesNotMatch(dialog.textContent, /Formato [678]/);
     await confirm.fire("click");
-    await page.until(() => page.posts().length === 1, "el POST de la aprobación");
+    await page.until(() => page.posts().length === 1, "the POST of the approval");
     await page.settle();
     assert.deepEqual(page.posts()[0].body.items, [1, 2, 3, 4, 5].map(approval));
     // Shown, one of the rest can be chosen and approved on its own.
