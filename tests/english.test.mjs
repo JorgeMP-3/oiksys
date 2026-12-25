@@ -1,0 +1,86 @@
+// The code is written in English (AGENTS.md, «Language»): file names, names, comments, test names and the messages of the
+// assertions. What a person reads on screen stays in Spanish, in the string files, and is not looked at here. A comment
+// explains itself: it does not send anybody to an issue of the previous repository, which is archived.
+//
+// If this fails and the text is Spanish, write it in English. If it quotes the screen, put it between «». If it names a
+// route, a field or a permission of a contract, put it between backticks. ALLOWED is only for a name that none of that fits.
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { isCode, oldIssue, pieces, review, spanishName, spanishText } from "../test-support/english.mjs";
+
+// Words that the dictionary only has in Spanish and are right in the code. Each one with its reason.
+const ALLOWED = {
+  api: "the usual acronym",
+  nexo: "the prefix of technical names that other pieces depend on (`nexo-…`)",
+  cai: "an invented person", dora: "an invented person", luis: "an invented person",
+};
+
+// What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
+const PENDING = [
+  "deploy/", "devkit/", "example/", "mcp/", "modulos/", "public/", "src/",
+];
+// Not ours, or made by a program.
+const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.git)(\/|$)/;
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const allowed = new Set(Object.keys(ALLOWED));
+const files = (await readdir(root, { recursive: true, withFileTypes: true }))
+  .filter((entry) => entry.isFile() && isCode(entry.name))
+  .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, "/"))
+  .filter((file) => !SKIPPED.test(file)).sort();
+const read = async (file) => review(file, await readFile(path.join(root, file), "utf8"), allowed);
+const isPending = (file) => PENDING.some((start) => file.startsWith(start));
+
+test("the code that is not on the pending list is in English and points at no issue of the previous repository", async () => {
+  const looked = files.filter((file) => !isPending(file));
+  assert.ok(looked.length > 0);
+  const wrong = (await Promise.all(looked.map(read))).flat();
+  assert.equal(wrong.length, 0, `${wrong.length} to correct (the top of tests/english.test.mjs says how):\n${wrong.join("\n")}`);
+});
+
+test("every entry of the pending list still has something to translate", async (t) => {
+  for (const start of PENDING) {
+    const left = (await Promise.all(files.filter((file) => file.startsWith(start)).map(read))).flat();
+    t.diagnostic(`${start} ${left.length} left`);
+    assert.notEqual(left.length, 0, `${start} is done: take it off the pending list`);
+  }
+});
+
+test("a sentence is told by its words, not by one name of a contract or one word of both languages", () => {
+  for (const text of ["dada de baja", "ya no había nada", "tampoco en los efectivos", "quitar permiso", "sin sesión",
+    "permisos: el PUT valida y audita", "px de ancho"]) assert.notDeepEqual(spanishText(text), [], text);
+  for (const text of ["no", "a normal total", "the audit goes with kind cliente", "it does not open for whoever has agente · administrar",
+    "only `mostrar` changes", "it says «Volver a Inicio»", "sin_correo stays empty", "GET /api/inicio/avisos answers 404",
+    "the final idea of the panel", "409 version_conflict"]) assert.deepEqual(spanishText(text), [], text);
+});
+
+test("a name is told word by word", () => {
+  for (const name of ["tareasDe", "MAX_AVISOS", "alta-invitada", "nuevoId"]) assert.notDeepEqual(spanishName(name), [], name);
+  for (const name of ["error", "total", "idea", "normalPanel", "MAX_ROWS", "id"]) assert.deepEqual(spanishName(name), [], name);
+  assert.deepEqual(spanishName("nexoKey", new Set(["nexo"])), []);
+});
+
+test("a number of an issue is found, and a colour, a route or a whole address is not", () => {
+  for (const text of ["closed (#446)", "see oiksys-app#7", "since #1024"]) assert.ok(oldIssue(text), text);
+  for (const text of ["#1a2b3c", "/#results", "https://example.test/issues/12#34", "`#123`", "number 446"]) assert.equal(oldIssue(text), null, text);
+});
+
+test("the reader finds each kind of piece, and leaves out the names chosen in another file and the texts of the screen", () => {
+  const kinds = (file, source) => pieces(file, source).map(({ kind, line, text }) => `${line} ${kind} ${text.trim()}`);
+  assert.deepEqual(kinds("tests/a.test.mjs", [
+    'import test from "node:test"; import { leer, crear as make } from "./x.mjs";',
+    "// one",
+    "// two",
+    "const { cliente, tipo: kind } = leer(/\\/\\/ no comment/), url = `https://a.test/${cliente}`; // three",
+    "test(`it reads ${kind}`, () => { assert.equal(cliente, 1, 'the message'); say('Volver'); });",
+  ].join("\n")), ["1 file a", "1 name test", "1 name make", "2 comment one\n two", "4 name kind", "4 name url", "4 comment three", "5 test it reads  …", "5 message the message"]);
+  assert.deepEqual(kinds("a.tsx", "/** doc */\nexport function Panel({ marca }: Props) { return <p title=\"//x\">// no {/* yes */}</p>; }"),
+    ["1 file a", "1 comment * doc", "2 name Panel", "2 comment yes"]);
+  assert.deepEqual(kinds("a.py", '"""One."""\nlimit = 1  # two\ndef go(x):\n    pass'),
+    ["1 file a", "1 comment One.", "2 comment two", "2 name limit", "3 name go"]);
+  assert.deepEqual(kinds("a.css", "p { color: #222; } /* one */"), ["1 file a", "1 comment one"]);
+  assert.deepEqual(kinds("a.sql", "SELECT 1; -- one"), ["1 file a", "1 comment one"]);
+});
