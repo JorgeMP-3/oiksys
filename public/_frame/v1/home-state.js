@@ -86,7 +86,7 @@ export function createHome({ sources, later, finished, send, address, me, writes
   }
   async function look() {
     const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading");
-    const [known, ...found] = await Promise.all([later ? later().catch(() => null) : null, ...ids.map(async (id) => {
+    const [known, , ...found] = await Promise.all([later ? later().catch(() => null) : null, state.finished && readFinished(), ...ids.map(async (id) => {
       try {
         // As many pages as there are on screen.
         const all = { kind: "ready", rows: [], next: null, all: null, pages: 0 };

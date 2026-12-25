@@ -366,6 +366,37 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(body.items.filter((one) => one.title === "Medir la balda").length, 1);
     });
 
+    for (const [company, path] of [["agency", "/next/"], ["workshop", "/next/"]]) open(`what was done is found again after its line has gone, and it can be reopened (${company})`, company, path, async ({ page, focused }) => {
+      const first = page.locator(".ok-row", { has: page.locator(".ok-row-do").getByRole("button", { name: "Hecho" }) }).first(), key = await first.getAttribute("data-key"), title = await first.locator("b").first().textContent();
+      await first.locator(".ok-row-do").getByRole("button", { name: "Hecho" }).click();
+      await page.waitForSelector(row(key), { state: "detached" });
+      await page.reload();
+      await page.waitForSelector(".ok-row, .ok-none");
+      assert.equal(await page.locator(row(key)).count(), 0);
+      await page.getByRole("button", { name: "Ver lo hecho" }).click();
+      const done = page.getByRole("list", { name: "Hecho" }).locator("li", { hasText: title });
+      await done.getByRole("button", { name: /^Reabrir/ }).click();
+      await page.waitForSelector(row(key));
+      await done.waitFor({ state: "detached" });
+      assert.equal(await focused(), key);
+      assert.match(await page.locator(".ok-done").innerText(), /Reabierto/);
+    });
+
+    open("something is written down from the start page where the tasks are in another tool, and left with nobody it says who sees it", "agency", "/next/", async ({ page, focused }) => {
+      const note = async (what, client) => {
+        await page.getByRole("button", { name: "Nuevo pendiente" }).click();
+        await page.getByLabel("Qué hay que hacer").fill(what);
+        if (client) await page.locator(".ok-fill").getByLabel("Cliente").selectOption({ label: client });
+        await page.locator(".ok-fill").getByLabel("Quién lo hace").selectOption({ label: "Nadie" });
+        await page.getByRole("button", { name: "Guardar pendiente" }).click();
+        await page.waitForSelector(".ok-panel", { state: "detached" });
+        return page.locator(".ok-done").innerText();
+      };
+      assert.match(await note("Pedir las fotos"), /Sin nadie: solo lo ves tú/);
+      assert.match(await focused(), /^todos:/, "the focus is in what was written");
+      assert.match(await note("Llamar por el cartel", "Motor Ejemplo"), /Sin nadie: se ve en Motor Ejemplo/);
+    });
+
     open("in the workshop, a new to-do, and the word Plane nowhere", "workshop", "/next/", async ({ page, focused }) => {
       const none = async () => assert.equal(await page.evaluate(() => /plane/i.test(document.title + document.body.innerText + [...document.querySelectorAll("a, [aria-label], [title]")].map((one) => [one.href, one.title, one.ariaLabel]).join())), false, "the word Plane");
       await none();
