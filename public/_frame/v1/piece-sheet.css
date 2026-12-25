@@ -3,6 +3,11 @@
 /* In the list of Inicio it is said whole: when both do not fit in the line, whose the piece is goes to the next one. */
 .ok-row-context:has(> [data-warn]) { flex-wrap: wrap; column-gap: 0.625rem; }
 .ok-row-context > [data-warn] { flex: none; }
+@media (max-width: 59.99rem) {
+  .ok-row-context:has(> [data-warn]) { row-gap: 0.125rem; }
+  .ok-row-context > [data-warn]:first-child { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .ok-row-context > [data-warn]:first-child + span { white-space: normal; overflow-wrap: anywhere; }
+}
 .ok-row-context > [data-warn] + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pz-news { display: grid; gap: 0.5rem; padding: 0.75rem; border-left: 3px solid var(--ok-warn); background: var(--ok-surface-2); font-size: var(--ok-t-small); }
 .ok-panel .pz-news { margin-block: 0.25rem 0.75rem; }

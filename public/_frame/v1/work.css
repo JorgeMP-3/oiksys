@@ -51,7 +51,7 @@
 .ok-work .ok-btn:active { transform: none; }
 
 .ok-views { position: sticky; z-index: 11; top: var(--ok-band); display: flex; gap: 1.5rem; height: var(--ok-views-h); padding: 0 var(--ok-gutter); overflow-x: auto; border-bottom: 1px solid var(--ok-line); background: var(--ok-surface); scrollbar-width: none; }
-.ok-views a { position: relative; display: flex; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
+.ok-views a { position: relative; display: flex; justify-content: center; min-width: 2.75rem; flex-shrink: 0; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
 .ok-views a:hover { color: var(--ok-fg); }
 .ok-views a[aria-current] { color: var(--ok-fg); }
 .ok-views a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--ok-accent); }
@@ -215,6 +215,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-about > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ok-line); }
 .ok-about dt { color: var(--ok-fg-3); }
 .ok-about dd { overflow-wrap: anywhere; }
+.ok-about dd > a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.625rem; max-width: 100%; }
 .ok-shot { display: grid; gap: 0.5rem; justify-items: start; }
 .ok-shot img { display: block; width: auto; max-width: 100%; height: auto; max-height: 27rem; border: 1px solid var(--ok-line); background: var(--ok-surface-2); }
 /* Its height is known before it comes, so nothing under it moves (home-view.js gives both measures). */
@@ -380,15 +381,15 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }
 @media (min-width: 45rem) {
-  .ok-split.is-clients[data-side] { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); }
+  .ok-split:is(.is-clients, .is-results)[data-side] { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); }
   .ok-split.is-clients[data-side] :is(.ok-client-n, .ok-client-next, .ok-client-head, .ok-list-foot) { display: none; }
   .ok-split.is-clients[data-side] .ok-client { min-height: 2.75rem; }
   /* As in the menu: what is chosen is the same white sheet as what it opens, on the ground of the list. */
-  .ok-split.is-clients[data-side] > .ok-list-area { background: var(--ok-list-ground); }
-  .ok-split.is-clients[data-side] > .ok-panel { background: var(--ok-surface); }
+  .ok-split:is(.is-clients, .is-results)[data-side] > .ok-list-area { background: var(--ok-list-ground); }
+  .ok-split:is(.is-clients, .is-results)[data-side] > .ok-panel { background: var(--ok-surface); }
   .ok-panel.is-client > * { width: 100%; max-width: 55rem; }
   .ok-client[data-open], .ok-client[data-open]:hover { z-index: 2; margin-right: -1px; background: var(--ok-surface); }
-  .ok-split.is-clients[data-side] .ok-filter input { background: var(--ok-surface); }
+  .ok-split:is(.is-clients, .is-results)[data-side] .ok-filter input { background: var(--ok-surface); }
   .ok-client[data-open]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ok-accent); }
 }
 @media (min-width: 60rem) {
