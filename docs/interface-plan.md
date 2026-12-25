@@ -8,6 +8,7 @@ It is stage 4 of [the general plan](plan.md). It rests on [the research](interfa
 
 - **From 22 entries to six and «Todo»** (*everything*). Bandeja goes into Inicio, Resumen into Resultados and Piezas, and the rest into Todo and Ayuda. What a company has not installed does not appear.
 - **An application shows itself in three places:** a row in Inicio when it needs somebody, a block in the page of a client, and an entry in Todo. That is what makes the same screens serve an agency and a workshop.
+- **Nobody loses anything they can do today.** An old page goes when its new place does everything it did, for everybody who could open it. [Section 2](#what-hangs-from-them) says where each thing goes.
 - **«Hecho», «Visto» and «Aprobar» are different things**, and today the server can only do some of them. [Section 3](#3-the-actions-and-what-is-behind-them) says which.
 - **The proposal is the frame, Inicio and Clientes**, in two invented companies: the agency and a workshop that does not use Plane.
 
@@ -57,6 +58,25 @@ This comes from the role matrix, the pages and what each one reads. **Nobody has
 
 It is a hypothesis. It is wrong if, in the first week of real use, people go through Todo every day to reach the same place.
 
+### What may go in a person's menu
+
+1. **The server makes one list for each request:** everything this person may open now. It comes from the levels of their role **as Administración has them at that moment**, their own permissions, the tools they may use and what the company has installed. Being signed in is not enough. What cannot be read is not in the list.
+2. **The menu is an order on that list**: the person's own or that of their role, up to six, and the first four on the phone. An order never adds an entry.
+3. **Todo, the search box and Mi perfil use the whole list**, not the six. Mi perfil decides with it which preferences of the applications it shows.
+4. **Somebody of the team without a role** has what they can see today, in the order of the installation's file. **A guest, or an account nobody has classified yet, has no list.**
+
+The first point also corrects something. Today the browser takes the levels from `roles.json`, which is written when the portal is built. If Administración closes Piezas to a role, the entry stays in the menu and the page answers that there is no access.
+
+**Installed** is what the installation says it has, never what an error suggests:
+
+| What | Where it is said |
+|---|---|
+| Plane, mail, passwords | `installed`, in the session ([#14](https://github.com/JorgeMP-3/oiksys/pull/14)). It covers only these three |
+| Anuncios, CRM, Tableros, Webs, Administración | Their section in `roles.json` |
+| Incidencias | `issuesEnabled`, in `site.json` |
+| The tools of the team | Their catalogue |
+| Recepción, agents | Nowhere yet: today the page finds out from a 404. Their signal comes with them, in stage 6 |
+
 ### What each role sees
 
 The order matters: the first four are also the bar of the phone, and from the seventh on they are in Todo. «+» is an application that only counts if the company has installed it.
@@ -76,20 +96,22 @@ The order matters: the first four are also the bar of the phone, and from the se
 
 - **Todo and Ayuda are for the whole team**, always in the same place: below the six. Administración shows only to who administers (`can_manage_roles`), as today: in the agency, the three roles of the table. Mi perfil and «Salir» are under the person's name.
 - **The table is a starting point of each installation, not a rule of the program.** It goes in the installation's `roles.json`, as an ordered list `menu` in each role ([dependency](#7-what-it-needs-from-the-other-stages)). A list never gives access: an entry the person may not see, or that is not installed, is skipped. The names of the entries are also the company's (`menuLabels`, in [#11](https://github.com/JorgeMP-3/oiksys/pull/11)): Piezas and Plan are those of the agency.
-- **People can still arrange their own**, with [`oiksys-views.v1`](contracts/oiksys-views-v1.md), which is built. The order it promises stays: the person's view, the one of their role, the one of the installation, and the built-in one. Only the last changes: today it shows everything, and it will show the `menu` of the role. Two things of the contract change with it: `clients` becomes an entry that can be ordered, and the blocks of Inicio go, because Inicio becomes one list.
+- **People can still arrange their own**, with [`oiksys-views.v1`](contracts/oiksys-views-v1.md), which is built and off by default. The order it promises stays: the person's view, the one of their role, the one of the installation, and the built-in one. Four things of the contract change: the built-in one shows the `menu` of the role instead of everything; what a view does not list goes to Todo instead of staying in its area; `clients` becomes an entry that can be ordered; and the blocks of Inicio go, because Inicio becomes one list. Without Plane the session does not offer views (#14), so there the menu is that of the role.
 
 ### Where each of the 22 ends
+
+**An old page goes when its new place does everything it did, for everybody who could open it, and not before.** Leaving the menu is another thing: the entry moves to Todo, the page stays as it is, and the links that lead to it still work. [Section 6](#6-the-construction) says with which piece each page goes.
 
 | # | Today | Ends in | What happens to it |
 |---:|---|---|---|
 | 1 | Inicio | **Inicio** | It becomes one list. The date in large letters, the card of one application, the five figures and «Accesos rápidos» go. «Tus clientes» is Clientes |
-| 2 | Bandeja | Inicio, view «Ha llegado» | They already show the same notices and figures, from the same reads |
+| 2 | Bandeja | Inicio | They already show the same notices and figures, from the same reads. [Below](#what-hangs-from-them), where each of its parts goes |
 | 3 | Plan | **Plan** | Stays, only with Plane |
 | 4 | Clientes | **Clientes** | Stays, and becomes the page where every application puts its part of a client |
 | 5 | Piezas | **Piezas** | Stays, only with Plane |
 | 6 | Webs | **Webs** | Stays where it is installed |
 | 7 | Plane | Todo, and «Abrir en Plane» in each row | It is another application, not a page |
-| 8 | Resumen | Resultados and Piezas | Its four blocks already have a place: «Listas para publicar» is the last column of Piezas, and the figures, the alerts and the offers are Resultados |
+| 8 | Resumen | Resultados and Piezas | «Listas para publicar» is already the last column of Piezas. The figures, the alerts and the offers go to Resultados. **Until both have them, Resumen stays**, second in the menu of Paid Media and in Todo for the rest |
 | 9 | Anuncios | Todo and the menu of its roles | Only when it is installed |
 | 10 | Tableros | The same | Only when it is installed |
 | 11 | Resultados | **Resultados** | Stays, only with Plane. It opens with the last project and period, not with an empty form |
@@ -100,12 +122,33 @@ The order matters: the first four are also the bar of the phone, and from the se
 | 16 | Aplicaciones | Todo | Its descriptions are the second line of each row. The sheets («Ficha completa») open from there |
 | 17 | Guías | **Ayuda** | |
 | 18 | Noticias | Ayuda | One that asks for something is also a notice in Inicio |
-| 19 | Incidencias | Ayuda, «Contar un problema» | Only when it is installed. What a person reported is followed there |
+| 19 | Incidencias | Ayuda, «Contar un problema» | Only when it is installed. Its page stays, with the list, the administration for whoever has it, and the links that open one problem, the form or that part (`#ver=…`, `#crear`, `#admin`) |
 | 20 | Cómo se conecta | Ayuda | Last, for whoever is curious or administers |
 | 21 | Administración | **Administración** | Stays |
 | 22 | Mi perfil | Under the person's name | |
 
-No address is lost: the ones that go lead to their new place with their filters, as the table of `src/frame-pages.mjs` does today with the older ones.
+No address is lost: the ones that go lead to their new place with their filters, as the table of `src/frame-pages.mjs` does today with the older ones. What follows the `#` never reaches the server, so the new page reads it, as Inicio already does with `/#plan`.
+
+### What hangs from them
+
+What a person can do today inside Bandeja, Inicio and Resumen, and where they will do it:
+
+| Today | Tomorrow |
+|---|---|
+| Bandeja, «Para mí» | Inicio, «Te toca» and what is unread in «Ha llegado» |
+| Bandeja, «Todo» (`?ver=todo`), with the notices already read | Inicio, «Ha llegado», filter «Vistos» |
+| «Ha entrado» (`#ha-entrado`): conversations to classify, and the older ones | «Te toca», filter «Por clasificar», with «Ver más antiguas» |
+| «En mis piezas» (`#en-mis-piezas`), with the link to all of them in Plane | «Ha llegado», with the same link |
+| «Avisos» (`#avisos`) | Those of the departments are signals in «Te toca». Those of the agents, in «Ha llegado» |
+| «Te toca hoy», with its group «Más adelante» for after this week | «Te toca», with the same five groups |
+| «Mi organización»: the open pieces of each person, for whoever sees Estudio | Piezas. The same block moves there with the new Inicio |
+| «Avisos de tus clientes», what the applications say about them | «Ha llegado», and the page of each client |
+| «Tus clientes», with the figures of 30 days | The list of Clientes, which already has them |
+| «Accesos rápidos» and «Tus aplicaciones» | The menu, and Todo |
+| Connecting the account to Plane, proposing one's role | The same lines, above the list of Inicio |
+| Resumen, for somebody who has only that permission (`paid`) | Piezas opens with the column «Listas para publicar» alone, and Resultados with the figures, the alerts and the offers alone |
+
+The last row is a rule: **a page opens with any of the permissions of its parts, and each part keeps its own.** Today Piezas stops if Estudio is denied, although the person may read its last column. Nobody loses a list because it moves, and nobody gains one.
 
 ### The three places of an application
 
@@ -121,59 +164,85 @@ Its actions also go in the search box (`⌘K`). This is what has to be easy to d
 
 ### Four kinds of row, four verbs
 
-Today Bandeja and Inicio mix things that are not the same, and only read. A single button would say something false about most of them.
+Today Bandeja and Inicio mix things that are not the same. The only thing that can be done there is marking an agent's notice as read, in Inicio; the rest are links. A single button would say something false about most of them.
 
 | Kind | Example | Verb | What it does, and for whom | Who can |
 |---|---|---|---|---|
-| **Notice** | Somebody mentioned you. An agent finished | «Visto» | It leaves my list. Nobody else sees a change | Whoever received it |
+| **Notice** | Somebody mentioned you. An agent finished | «Visto» | It leaves what I have unread, and stays in «Vistos». Nobody else sees a change | Whoever received it |
 | **Decision** | A piece waits for your review. A conversation without a client | Its own: «Revisar», «Clasificar» | It decides, for everybody | Whoever was asked and still has the permission |
 | **Work** | A task with a date | «Hecho» | It ends, for the whole team | Whoever can edit it where it lives |
 | **Signal** | Three ads need a look. An offer expired and its ads go on | «Ver» | It opens the list. The row goes when its cause ends, and nobody marks it | Whoever can see that list |
 
-«Más tarde» (*later*) serves for the first three and is personal: it hides the row for me until a day. It never means that something is done.
+«Más tarde» (*later*) serves for the first three and is personal: it hides the row for me until a day. It never means that something is done. It is not «Más adelante», which is the group of what is due after this week.
+
+### What lets a row have a button
+
+A row has a button only if its source gives these three things:
+
+1. **An identifier of its own**, which with the name of the source tells that row from any other. The link does not serve: in the example, nine different tasks have the same one.
+2. **Its version**, if the button changes something for everybody. Without it, nobody knows whether what is changed is what was seen.
+3. **What this person may do with it now**, said by the server. It is asked again when the button is pressed: a permission can be lost with the panel open.
+
+Without the first there is no «Más tarde» either. **Until they are there, the row has only «Abrir»**, and only if its link is valid; if not, it has nothing.
+
+| Source | What it gives today | What its row can have |
+|---|---|---|
+| A format to review | Identifier, version and the print of the file. Whether this person may approve, by half: not that the piece is their own, which is known when they try | «Revisar» |
+| Any other piece to review | A link | «Abrir en Plane» |
+| A conversation to classify | An identifier | «Clasificar», «Más tarde» |
+| A notice of an agent | An identifier | «Visto», «Más tarde» |
+| A task of the day | A link, which can be repeated | «Abrir en Plane». «Hecho» and «Más tarde», when it gives what is missing |
+| A notice of Plane | A link, or not even that | «Abrir en Plane». «Visto» and «Más tarde», the same |
+| A figure of a department, a notice about a client | A link | «Ver» |
+
+What each page needs to receive, field by field, is written by whoever builds the proposal, in its pull request.
 
 **If it cannot be saved.** Nothing disappears before the server says yes. The row stays, with the reason beside it:
 
 | What happened | What it says | What it offers |
 |---|---|---|
 | No permission | The verb was not there | «Abrir», if they may see it |
-| Somebody changed it before | «Luis lo ha cambiado antes», and the row as it is now | The verb again, if it still applies |
+| Somebody changed it before | «Alguien lo ha cambiado antes», and the row as it is now. Who, only if the source says it: the registry of clients does not | The verb again, if it still applies |
+| The permission was lost with the panel open | «Ya no tienes permiso para esto» | «Abrir», if they may still see it. What was written stays, to be copied |
 | The source does not answer | «No se ha guardado» | «Reintentar» |
 | The answer never came | «No se sabe si se ha guardado» | «Comprobar», which reads again. It never sends twice |
 | The company has no such application | Nothing. It is not mentioned | – |
 
 ### What each button needs
 
-Four levels, and the owner should see which one each button has:
+Five levels, and the owner should see which one each button has:
 
 - **Today**: the server of this repository does it.
 - **With its application**: the route is written in a contract, and answers when the application is installed. In this repository only the example simulates it.
 - **New in OikSys**: a table or a route of the portal. It works in any company.
-- **New in Plane too**: besides, a route in the connector, and a change in the additions to Plane, which are not in this repository. Today the portal's permission over Plane is read-only, except to approve formats. Each person has to sign in again once to give the new one.
+- **New to read from Plane**: an address in the additions to Plane, which are not in this repository, that only gives something to read. The portal calls them directly, not through the connector.
+- **New to write in Plane**: an address there that changes something, and a permission to do it. Today the portal reads, and writes only to approve formats.
+
+Two things about writing are **assumed and not checked**, because the additions to Plane have not been read: that it needs a permission of its own, as approving does (`nexo.approve`), and that each person would then sign in again once, as a session keeps the permission it started with. Agents already do some of these things through the connector. That shows Plane allows them, not how the portal would.
 
 | Screen | Button | Main one? | Level | What is behind, or what is missing |
 |---|---|---|---|---|
-| **Inicio** | «Revisar» → «Aprobar» a format | In the panel | **Today** | `POST /api/sections/studio/format-approvals`. It asks for confirmation, checks the version and refuses the author's own |
+| **Inicio** | «Revisar» → «Aprobar» a format | In the panel | **Today** | `POST /api/sections/studio/format-approvals`. Only for a format with the data to approve it, if the session has the permission (`format_approvals`). The page asks for confirmation; the portal checks the permission, the section and that it is not a guest; Plane checks the version and refuses the author's own |
 | | «Ver», «Abrir en Plane» | | **Today** | Links |
-| | «Visto» on an agent's notice | | With its application | `POST /api/agentes/v2/notices/<id>/read` |
+| | «Visto» on an agent's notice | | With its application | `POST /api/agentes/v2/notices/<id>/read`. Inicio already has it, as «Marcar como leído» |
 | | «Clasificar» a conversation | | With its application | It opens the item in Recepción. Without it, in Plane |
-| | «Más tarde» | | New in OikSys | One table: person, source, row, until when |
-| | «Nuevo pendiente» and «Hecho» on it | In a company without Plane | New in OikSys | A small to-do list, as an application. [Decision 2](#8-what-the-owner-decides-and-what-is-least-certain) |
-| | «Hecho», «Asignar» on a task | In the panel | New in Plane too | The connector already does both for agents (`update_work_item`), not for the portal |
-| | «Visto» on a notice of Plane | | New in Plane too | |
-| | «Pedir cambios» on a piece | | New in Plane too | The connector already does it for videos, for agents (`decide_work_item_video_review`) |
+| | «Más tarde» | | New in OikSys | One table: person, source, identifier, until when. For the tasks and notices of Plane it also needs their identifier, new to read |
+| | «Nuevo pendiente» and «Hecho» on it | In a company without Plane | New in OikSys | A small to-do list, as an application. [Decision 3](#8-what-the-owner-decides-and-what-is-least-certain) |
+| | «Hecho», «Asignar» on a task | In the panel | New to write in Plane | Agents already do both, through the connector (`update_work_item`) |
+| | «Visto» on a notice of Plane | | New to write in Plane | |
+| | «Pedir cambios» on a piece | | New to write in Plane | Agents already do it for videos, through the connector (`decide_work_item_video_review`) |
 | **Clientes** | «Nuevo cliente» | Yes, for whoever administers | **Today** | `POST /api/admin/client-registry` |
-| | «Cambiar nombre», «Archivar» | | **Today** | `PATCH`, with the version read: if somebody changed it before, it says so |
+| | «Cambiar nombre», «Archivar» | | **Today**, for whoever administers | `PATCH`, with the version. Only the registry gives it (`GET /api/admin/client-registry`), and only to whoever administers; the list everybody has does not. If somebody changed it before, it says so, without saying who |
 | | Period, filter, open each block | | **Today** | Reads |
 | | «Quién lo ve» | | **Today** | A link to the permissions of Administración |
 | **Piezas** | «Aprobar», one or several | In the panel, and in the bar of the selection | **Today** | Up to 20. Each one is checked apart, and some can fail |
-| | See the piece before approving | | New in Plane too | **Today one approves by the name.** The answer brings no image and does not say beforehand which ones you may not approve |
+| | See the piece before approving | | New to read from Plane | **Today one approves by the name.** The answer brings no image and does not say beforehand which ones you may not approve. It needs no permission to write |
 | **Plan** | «Abrir en Plane» | No main one | **Today** | Creating campaigns stays in Plane |
 | **Resultados** | Period and project, applied when chosen. «Imprimir» | No main one | **Today** | `frame.css` already prepares the paper |
 | **Webs** | «Añadir web», «Publicar versión», «Comparar», «Decidir» | Yes | **Today** | `/api/webs`, by permission |
 | **Todo** | Open. «Crear una herramienta» | Yes, outline | **Today** | It opens the kit's guide. Publishing without copying files is stage 5 |
-| **Ayuda** | «Contar un problema» | Yes | With its application | `POST /api/issues/create`. Without Incidencias it is not shown |
-| **Administración** | «Invitar» | Yes | **Today** | If the company connects its accounts to send invitations. Roles, permissions, clients and the record of changes, too |
+| **Ayuda** | «Contar un problema» | Yes | With its application | `POST /api/issues/create`. It shows only if Incidencias is installed and there is a project where this person may create one (`createRepos`). Its administration, only for whoever has it there |
+| **Administración** | «Invitar» | Yes | **Today** | If the company connects its accounts to send invitations, and the person signed in with a second factor. Roles, permissions, clients and the record of changes, too |
 | **Mi perfil** | Save each block | One per block | **Today** | |
 
 **Where a page has no main button, it has none.** It is not filled with something invented: Plan and Resultados are for reading.
@@ -181,12 +250,12 @@ Four levels, and the owner should see which one each button has:
 **The order of what is missing**, by what it gives for what it costs:
 
 1. **Seeing the piece before approving it**, and knowing beforehand if you may. Approving by the name is the weakest point of the only decision OikSys takes today.
-2. **«Más tarde»**. Small, and it serves every company and every source.
-3. **«Hecho» on a task.** It is what makes Inicio save a trip. «Asignar» comes with the same permission.
+2. **«Más tarde»**. Small, and it serves every company and every source that gives an identifier.
+3. **«Hecho» on a task.** It is what makes Inicio save a trip. «Asignar» is the same kind of change.
 4. **The to-do list of a company without Plane.**
 5. «Pedir cambios», and «Visto» on Plane's notices.
 
-Points 1, 3 and 5 share the same work in the connector and in Plane, so they are asked for once ([decision 1](#8-what-the-owner-decides-and-what-is-least-certain)).
+The first only reads, so it does not wait for anybody to decide whether OikSys writes in Plane. Points 3 and 5 write. They are two decisions, not one ([1 and 2](#8-what-the-owner-decides-and-what-is-least-certain)).
 
 ## 4. The technical base
 
@@ -197,11 +266,11 @@ Points 1, 3 and 5 share the same work in the connector and in Plane, so they are
 | Part | With what | Why |
 |---|---|---|
 | **Pages and addresses** | As today: each page is a document of the server, with ordinary links | Refreshing, going back, bookmarks and permissions already work. The seven destinations outside the frame would stay outside with any other base |
-| **The frame**: menu, name, search, title and main button | HTML written by the server for that person | So that it is there from the first instant and never blinks |
+| **The frame**: menu, name, search, title and main button | HTML written by the server for that person | Each click still loads a new page. What changes is that the page arrives with the menu drawn |
 | **The working area of a page**: list, panel, menus, dialogs | React with the controls of the kit (`devkit/ui`), starting with Inicio and Clientes. It is option C of the comparison | The kit already has the menu, the dialog and the rest, on free pieces (Radix). Tools use it, and Anuncios and CRM used its predecessor |
 | **Pages for reading and simple forms**: Ayuda, Todo, sign-in, the guest's page | HTML and the browser's own controls | They need nothing else |
 
-**The menu, written by the server.** Today each click deletes the menu, the search box and the name, and draws them again after several reads. The server already checks the person before giving each page (`authenticated` in `src/server.mjs`), and the function that decides the menu (`menu-model.js`) already works without a browser. It was tried in a throwaway copy, with some 25 lines: the first image of each page had the 20 links, the name and the search box, in Chromium and in WebKit, where today it has none. Nothing is kept in the browser, so there is nothing to delete on signing out: with another account, and on going back, nothing of the previous person was seen. Optional reads (tools, personal view) get a time limit, and without them the menu comes out with the rest.
+**The menu, written by the server.** Today each click deletes the menu, the search box and the name, and draws them again after several reads. The server already checks the person before giving each page (`authenticated` in `src/server.mjs`), and the function that orders the menu (`menu-model.js`) already works without a browser. What it needs, and does not have today, is [the list of what this person may open](#what-may-go-in-a-persons-menu). It was tried in a throwaway copy, with some 25 lines: the first image of each page had the 20 links, the name and the search box, in Chromium and in WebKit, where today it has none. Nothing is kept in the browser, so there is nothing to delete on signing out: with another account, and on going back, nothing of the previous person was seen. Optional reads (tools, personal view) get a time limit, and without them the menu comes out with the rest. A page with somebody's menu is private and is not stored (`private, no-store`).
 
 With at most nine entries the menu does not need to scroll, so there is no position to remember.
 
@@ -211,7 +280,7 @@ With at most nine entries the menu does not need to scroll, so there is no posit
 
 ### Why the kit, and not our own controls
 
-The review measured the same list by hand and with the kit: 133 lines of page each. The difference is the 72 lines of a menu that would be ours, and that there would be two sets of controls that behave differently. What weighs most here is not the lines. **The aim of OikSys is that anybody makes applications for it with the kit**, and a kit the portal itself does not use falls behind: it has already happened, with its previous look.
+The comparison has the same list passing the same eleven checks with 205 lines made by hand, page and menu, and with 148 made with the kit. The difference is the menu, which would be ours, and that there would be two sets of controls that behave differently. What weighs most here is not the lines. **The aim of OikSys is that anybody makes applications for it with the kit**, and a kit the portal itself does not use falls behind: it has already happened, with its previous look.
 
 What the plan rules out is going on drawing by hand where people write:
 
@@ -230,9 +299,9 @@ React does what `lit-html` does. So if the kit does not pay off, **the way back 
 
 | | |
 |---|---|
-| To download | Some 110 kB compressed the first time, in the review's test. Less than the two typefaces of today (130 kB). Later it comes from the browser |
+| To download | Some 110 kB of JavaScript, compressed, the first time, for that list. Less than the two typefaces of today (130 kB). Later it comes from the browser |
 | To build | A build step for the portal (Vite, which the kit already uses), and importing `devkit/ui/src` from the same repository, without a copy |
-| To correct | After «Más tarde», the kit's menu returns the focus to its button and not to the next row. The dialog needs the form of a sheet from below for the phone |
+| To correct | After «Más tarde», the kit's menu returns the focus to its button and not to the row. The comparison already corrected it, with 15 lines in the page and none in the kit. The dialog needs the form of a sheet from below for the phone |
 | What stays double | Button, field, dialog and table exist in HTML and in the kit. Both take their values from one file, and a test photographs them side by side |
 
 ### What is thrown away, and what stays
@@ -250,13 +319,13 @@ Resumen, Aplicaciones and Galería also go as pages.
 
 At the end of the proposal, with Inicio and Clientes made, each drawn once, with the kit. **The kit stays if the three are true:**
 
-1. **It leaves less code to maintain.** What was written for the kit (adapters, corrections, packaging) takes fewer lines than the controls the two pages take from it. A menu of our own is 72, counted by the review. The others are estimated, and the count says which.
-2. **It works.** It passes the eleven checks of the review, in Chromium and in WebKit, and those of [section 6](#checks-that-are-the-same-for-every-piece). The eleven are of a list like that of Inicio, so they are passed with Inicio, before drawing Clientes.
+1. **It leaves less code to maintain.** What was written for the kit (adapters, corrections, packaging) takes fewer lines than the controls the two pages take from it. A menu of our own is 72. The others are estimated, and the count says which.
+2. **It works.** It passes the eleven checks of the comparison, in Chromium and in WebKit, and those of [section 6](#checks-that-are-the-same-for-every-piece). It passes the eleven in the trial list. Here it has to pass them in Inicio, with its real rows, before drawing Clientes.
 3. **It is not slower.** On the owner's iPhone, from pressing an entry of the menu to being able to press a row, it is not noticeably slower than today.
 
-If one fails, the two pages are drawn again with `lit-html`, over the same models, actions and styles, and with a menu and a sheet of our own.
+If one fails, the two pages are drawn again with `lit-html`, over the same models, actions and styles. The menu and the sheet would come from Basecoat, or be ours.
 
-**Why it is not drawn both ways.** None of the three needs a second drawing: they compare with the controls that are saved, with a list of checks and with today. The review already drew the same list by hand and with the kit, and the test above, of a smaller screen, adds `lit-html`. What stays unknown is how many lines a whole page would have with `lit-html`.
+**Why it is not drawn both ways.** None of the three needs a second drawing: they compare with the controls that are saved, with a list of checks and with today. The comparison already drew the same list by hand, with the kit and with Basecoat, and the test above, of a smaller screen, adds `lit-html`. What stays unknown is how many lines a whole page would have with `lit-html`.
 
 It would go to a permanent application (option D) only if people need something half written to survive a change of page. In this plan it is not needed: the panel is on the same page as the list, and a draft is kept by its page.
 
@@ -272,7 +341,9 @@ It would go to a permanent application (option D) only if people need something 
 
 A test holds it: the first three run in Node without a browser and import neither React nor the kit, and the components make no request.
 
-**Where this differs from the comparison.** There, the kit is tried on Bandeja, in third place, and compared later on a second page. Here Bandeja is a part of Inicio, so the trial comes forward to the proposal, with two pages. A library of ready-made controls without React (Basecoat, option E) is left out: it would be a third set. It would be looked at again if the kit failed because of React and not because of its controls.
+**Where this differs from the comparison.** There, the kit is tried on Bandeja, in third place, and compared later on a second page. Here Bandeja is a part of Inicio, so the trial comes forward to the proposal, with two pages.
+
+**Why not Basecoat** (option E), a library of ready-made controls without React. The comparison has tried it and it is a serious alternative: 6 kB of JavaScript for that list and not 109, without a build step, and its menu also works inside a tool made with React. It is not the first choice because its style sheet (35 kB) changes the rest of the page, its menu needed help to stay on the screen, and the tools, which already use the kit, would have to change controls for there to be only one set. If the kit fails, its controls are tried before writing our own.
 
 ## 5. The proposal
 
@@ -283,7 +354,7 @@ What the owner opens on a Mac and on an iPhone. It is **the real application wit
 | Piece | In the agency | In the workshop |
 |---|---|---|
 | **The frame** | OikSys and the company under it, the menu of the role, Todo, Ayuda, search, the bar of the phone, light and dark | The same, with three entries |
-| **Inicio** | What waits, with tasks, pieces to review, notices and a signal. The panel to approve a piece | Its to-dos, and the notices of its agents |
+| **Inicio** | What waits, with tasks, pieces to review, notices and a signal. The panel to approve a piece | Its to-dos. «Ha llegado» is empty and says so: agents come in stage 6 |
 | **Clientes** | List and page of a client, with Anuncios, CRM, Piezas, Plan and Webs | List and page of a client, with its to-dos and «Lista de cortes» |
 | **Todo** | The whole list, simple | The same |
 
@@ -305,7 +376,7 @@ Piezas was the first candidate: it has the only daily write that already works. 
 | Something to write | A new client, a new name, and what each block allows | Approving, asking for changes |
 | Something to remember | The filter, the period, the open client | The filter, the selection |
 
-**What was difficult in Piezas is not lost:** approving goes in the panel of Inicio, with the same server, one piece at a time. Between the two, the proposal has everything the base has to be tried with: a text half written that must survive, an edit that somebody else made first (`409`), a list of which part fails, and going back to find everything as it was.
+**What was difficult in Piezas is not lost:** approving goes in the panel of Inicio, with the same server, one piece at a time. Between the two, the proposal has everything the base has to be tried with: a text half written that must survive, an edit that somebody else made first (`409`), a permission that is lost with the panel open, a list of which part fails, and going back to find everything as it was.
 
 ### How each screen is
 
@@ -313,8 +384,8 @@ Piezas was the first candidate: it has the only daily write that already works. 
 
 **Inicio.** Two lists, because they last differently:
 
-- «Te toca» (*yours to do*): decisions, work and signals, in the groups «Con retraso», «Hoy», «Esta semana» and «Sin fecha». They stay until they are resolved.
-- «Ha llegado» (*arrived*): notices, newest first. They stay until they are seen.
+- «Te toca» (*yours to do*): decisions, work and signals, in the groups of today: «Con retraso», «Hoy», «Esta semana», «Más adelante» and «Sin fecha». They stay until they are resolved.
+- «Ha llegado» (*arrived*): notices, newest first. They stay until they are seen, and then they are in its filter «Vistos».
 
 What was put off waits in a third, «Más tarde», and comes back alone on its day.
 
@@ -325,6 +396,8 @@ Choosing a row opens it beside the list, or as a page on the phone. In a company
 ![Clientes on the computer: the names on the left and, beside them, the open client, with a block from each application](images/interface-plan/clients-computer.png)
 
 *Also a sketch. In the workshop the blocks are the to-dos of that client and «Lista de cortes».*
+
+In the example Anuncios and CRM are not there, only their entries. Their blocks have simulated figures and say it, and «Abrir» leads to the page that explains it ([#9](https://github.com/JorgeMP-3/oiksys/pull/9)). In a company, «Abrir» is there only if it leads somewhere.
 
 **Todo.** Three groups: the pages of OikSys, the applications (with an arrow if they open outside) and the tools of the team. One line of description each, and a filter.
 
@@ -348,30 +421,37 @@ Each option that is not chosen is deleted, with the bar.
 
 - **In the files of the application**, in a branch from `integration`: `src/render-frame.mjs`, `public/_frame/v1/` and the contract `oiksys-frame-v1.md`. No second version beside it and no drawing tool.
 - **With the drawing apart from the rest**, from the first page ([how](#when-it-is-decided-and-what-would-change-it)).
-- **With the servers of the two examples.** What does not exist yet is answered there, in `deploy/example` and `deploy/workshop`, never in the pages. When the real route comes, the page does not change.
-- **It waits for** the branch `JorgeMP-3/one-interface`, [#11](https://github.com/JorgeMP-3/oiksys/pull/11) and [#14](https://github.com/JorgeMP-3/oiksys/pull/14), which touch the same files. The logo ([#9](https://github.com/JorgeMP-3/oiksys/pull/9)) is already in `integration`. The rows, the menu and the list of actions are files without a screen and can start before.
+- **With the servers of the two examples.** What does not exist yet is answered there, in `deploy/example` and `deploy/workshop`, never in the pages. When the real route comes, the page does not change. It has to simulate:
+  - rows with what [lets them have a button](#what-lets-a-row-have-a-button), also those of Plane, which today have no identifier;
+  - the to-dos of the workshop, and the image of a piece;
+  - **the same clients to read and to write.** Today the list of the example is fixed and its identifiers (`cl_sur`) are not valid for the registry, so a client of the list cannot be renamed and a new one does not appear in it. They have to be the clients of the registry, and the list still gives each person only theirs;
+  - each role as a session of its own. Today `?rol=` changes the role after the server has answered, so it would not prove a menu the server writes.
+- **It waits for** the branch `JorgeMP-3/one-interface` and [#14](https://github.com/JorgeMP-3/oiksys/pull/14), which touch the same files. The logo ([#9](https://github.com/JorgeMP-3/oiksys/pull/9)) and the roles of the installation ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)) are already in `integration`. The rows, the menu and the list of actions are files without a screen and can start before.
 
 ### When it is ready to be shown
 
 - Opened from a Mac and an iPhone, in the two companies, in light and dark, by an agent that did not build it.
 - It passes the [checks that are the same for every piece](#checks-that-are-the-same-for-every-piece).
 - In the agency: from opening it to having approved a piece, two presses and the confirmation. In the workshop, the word Plane does not appear.
+- In both, whoever administers renames a client and still sees the new name after loading the page again; and with an old version, the page says that it was changed before and loses nothing.
 
 ## 6. The construction
 
 If the owner says yes. Each piece can be used the day it is joined, and leaves the rest as it was.
 
-| # | Piece | What a person can do at the end | Needs |
-|---:|---|---|---|
-| 0 | **The proposal** | Work in the frame, Inicio, Clientes and Todo, without the buttons that need something new. The [technical base](#when-it-is-decided-and-what-would-change-it) is decided here | Section 7, stages 1 and 2 |
-| 1 | **Ayuda, and the entries that go** | Find everything in the new place, also from an old address | 0 |
-| 2 | **Search that does things, and keys** | Do any action from `⌘K`, and switch off the keys that type | 0 |
-| 3 | **Administración and Mi perfil** | Let somebody in and give them a permission from a phone | 0 |
-| 4 | **The tools inside the same look** | Open a tool without noticing that the page changes hands | 0, and the kit |
-| 5 | **Piezas** | Approve several, seeing what is approved | 0, and A below |
-| 6 | **Resultados, with what was in Resumen. Plan** | Open Resultados and find the figures there, not a form | 0 |
-| 7 | **Webs, sign-in, the guest's page and the error pages** | Meet the same product from the first screen | 0 |
-| 8 | **Cleaning** | – (less code) | All |
+| # | Piece | What a person can do at the end | Needs | Which old page goes with it |
+|---:|---|---|---|---|
+| 0 | **The proposal** | Work in the frame, Inicio, Clientes and Todo, without the buttons that need something new. The [technical base](#when-it-is-decided-and-what-would-change-it) is decided here | Section 7, stages 1 and 2 | Bandeja |
+| 1 | **Ayuda and Todo, complete** | Find everything in the new place, also from an old address | 0 | Aplicaciones, Galería. Guías, Noticias and «Cómo se conecta» are now parts of Ayuda |
+| 2 | **Search that does things, and keys** | Do any action from `⌘K`, and switch off the keys that type | 0 | – |
+| 3 | **Administración and Mi perfil** | Let somebody in and give them a permission from a phone | 0 | – |
+| 4 | **The tools inside the same look** | Open a tool without noticing that the page changes hands | 0, and the kit | – |
+| 5 | **Piezas**, also for whoever has only the last column | Approve several, seeing what is approved | 0, and A below to see them | – |
+| 6 | **Resultados, with what was in Resumen. Plan** | Open Resultados and find the figures there, not a form | 0 | **Resumen, when 5 and 6 are both in** |
+| 7 | **Webs, sign-in, the guest's page and the error pages** | Meet the same product from the first screen | 0 | – |
+| 8 | **Cleaning** | – (less code) | All | What nobody opens any more |
+
+**Before a page goes**, somebody goes through [what hangs from it](#what-hangs-from-them) as each role, as a person with only one of its permissions, and from its old addresses. The signals of Inicio that lead to Resumen today change on the same day as Resumen.
 
 1 to 4 serve every company and go first. 5 and 6 are only for companies with Plane. If the first company to use it is the agency, 5 goes after 1.
 
@@ -379,11 +459,14 @@ On the side of the server, at the same time, because it touches other files:
 
 | | Piece | Level | Serves |
 |---|---|---|---|
-| A | Reading the image of a piece, and whether this person may approve it | New in Plane too | 5 |
-| B | «Más tarde» | New in OikSys | 0 |
-| C | «Hecho» and «Asignar» on a task | New in Plane too | 0 |
+| A | Reading the image of a piece, and whether this person may approve it | New to read from Plane | 0, 5 |
+| B | «Más tarde». First for the rows that have an identifier | New in OikSys | 0 |
+| B2 | The identifier and the version of the tasks and notices of Plane | New to read from Plane | B, C, E |
+| C | «Hecho» and «Asignar» on a task | New to write in Plane | 0 |
 | D | The to-do list, as the first application of stage 5 | New in OikSys | 0, in the workshop |
-| E | «Pedir cambios» and «Visto» on Plane's notices | New in Plane too | 0, 5 |
+| E | «Pedir cambios» and «Visto» on Plane's notices | New to write in Plane | 0, 5 |
+
+A and B2 only read and do not wait for [decision 2](#8-what-the-owner-decides-and-what-is-least-certain). C and E do.
 
 **A button is added to a page when its piece is joined, not before.** Until then the row has «Abrir».
 
@@ -395,12 +478,13 @@ D is worth being the first application made with one file: it is small, a compan
 |---|---|
 | Everything in its place | The title and the main button have the same coordinates on every page, at 1440, 1024 and 390 px. Today the title has six heights |
 | It does not blink | Menu, search and the person's name are in the first paint of every page. Administración enters in piece 3 and the tools in piece 4: until then they are the exception |
-| Nothing is left behind | After signing out, or with another account, nothing of the previous person is seen, also on going back |
+| Nothing is left behind | After signing out, with another account, or when a permission is taken away, nothing that is no longer theirs is in the first image, also on going back. With personal views and with the pages of the tools too |
+| The menu tells the truth | For each role, for somebody without a role and for a person with only one permission: every entry opens, and what Administración has closed is not there |
 | Nothing jumps | Layout shift (CLS) of 0.1 or less on every page. Today Inicio has 0.32 on the computer and 0.43 on the phone ([how](#how-it-was-measured)) |
 | What waits, in sight | The first row with its verb is seen without moving the page at 390 × 844 |
-| The two companies | Every entry of every role leads somewhere. The workshop never names what it does not have |
+| The two companies | The workshop never names what it does not have |
 | Few kinds of text | At most five sizes and three weights on a screen. Today Inicio has 10 and 7 |
-| It fails well | No permission, changed before, no answer, answer unknown: each one seen on the screen, with the row in its place |
+| It fails well | No permission, permission lost half way, changed before, no answer, answer unknown: each one seen on the screen, with the row in its place |
 | Without a mouse | The whole journey with the keyboard. The focus goes to the next row when one goes away. Contrast in light and dark, with today's test and [axe-core](https://github.com/dequelabs/axe-core), free, for the rest |
 | The two families of browser | Chromium and WebKit, the engine of Safari. Both run in the container with Playwright. It is not an iPhone: that is tried by the owner |
 | The menu is right | [The five precautions of GitLab](interface-research.md#3-the-frame-and-the-navigation): the daily entry of each role is there, the change is explained once in Inicio, Todo has everything, groups have titles, and the settings are where they were looked for |
@@ -412,13 +496,15 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 | Stage | What | Why |
 |---|---|---|
 | **1. One product** | The previous interface goes before the frame is touched. The tools take their `--ox-*` values from `/_shell/v1/shell.css`: that source has to stay until piece 4 | The same files |
-| **2. Any company** | Roles and sections from the installation ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)), plus an ordered `menu` in each role, where `clients` and the tools can be | Section 2 |
-| | What is installed, said by the server (`installed`, in [#14](https://github.com/JorgeMP-3/oiksys/pull/14)) | Not guessing it from an error |
-| | **A permission to see a client that does not belong to an application.** Today a client is seen through Anuncios, CRM or a project of Plane, so in the workshop a carpenter sees a client by having «CRM · leer», of a CRM that is not there | Clientes is for every company |
+| **2. Any company** | Roles, sections, areas and names from the installation: **done**, in `integration` ([#11](https://github.com/JorgeMP-3/oiksys/pull/11)). What is new is an ordered `menu` in each role, where `clients` and the tools can be, and refusing at the start a list that names what does not exist | Section 2 |
+| | The list of what a person may open, made by the server with the levels of that moment | [Section 2](#what-may-go-in-a-persons-menu) |
+| | What is installed, said by the server. [#14](https://github.com/JorgeMP-3/oiksys/pull/14) says it of Plane, mail and passwords | Not guessing it from an error |
+| | A permission to see a client that does not belong to an application: **in #14**, `clientes · leer`, only for a company without Plane | Clientes is for every company |
+| | Views without Plane. #14 does not offer them | So that there too each person can arrange their menu. Until then it is that of the role |
 | **3. Installed** | A real Plane, to approve for real. HTTPS, to put it on the screen of an iPhone | The proposal does not need it |
 | **5. One file per application** | That the file can say its three places: which address gives its rows of Inicio, which one its block of a client, and its entry. And its actions | Otherwise each application is written into the frame |
-| **6. The applications** | Recepción, agents and Incidencias, for «Clasificar», «Visto» and «Contar un problema» | Without them, those rows do not exist |
-| Outside this repository | The additions to Plane, for A, C and E | «New in Plane too» |
+| **6. The applications** | Recepción, agents and Incidencias, for «Clasificar», «Visto» and «Contar un problema», each with its signal that it is installed | Without them, those rows do not exist |
+| Outside this repository | The additions to Plane: to read, for A and B2; to write, for C and E | They are asked for apart |
 
 ## 8. What the owner decides, and what is least certain
 
@@ -426,9 +512,10 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 
 | | Options | Recommended |
 |---|---|---|
-| **1. Whether OikSys writes in Plane** | **a)** It only opens it, as today. **b)** It writes with the person's permission: seeing the piece, «Hecho», «Asignar», «Pedir cambios». It needs work in the additions to Plane, which are in another repository, and that each person signs in again once. **c)** A mark of its own in OikSys, without telling Plane | **b**, starting with seeing the piece and «Hecho». **c** is the cheapest and the worst: there would be two truths about the same task |
-| **2. What a company without Plane has to do in Inicio** | **a)** Nothing: its clients and tools. **b)** A short to-do list of OikSys (what, who, for when, of which client, done), as an application that is installed or not. **c)** Connecting another free task manager | **b**, kept that short. **c** later, for whoever asks: it is another program to install and look after |
-| **3. What each role sees** | The table of [section 2](#what-each-role-sees) | To correct it with whoever knows the team, and again after the first week of real use |
+| **1. Whether a piece is seen in OikSys before approving it** | **a)** No: it is approved by its name, as today, and seen in Plane. **b)** Yes, and it says beforehand if you may not approve it. It only reads. It needs work in the additions to Plane, which are in another repository | **b**, and first. It does not depend on the next one |
+| **2. Whether OikSys writes in Plane more than the approval of formats** | **a)** No: the rest opens Plane, as today. **b)** Yes, with the person's permission: «Hecho», «Asignar», «Pedir cambios», «Visto». It needs work in the same additions, probably a new permission, and that each person signs in again once. **c)** A mark of its own in OikSys, without telling Plane | **b**, starting with «Hecho». **c** is the cheapest and the worst: there would be two truths about the same task |
+| **3. What a company without Plane has to do in Inicio** | **a)** Nothing: its clients and tools. **b)** A short to-do list of OikSys (what, who, for when, of which client, done), as an application that is installed or not. **c)** Connecting another free task manager | **b**, kept that short. **c** later, for whoever asks: it is another program to install and look after |
+| **4. What each role sees** | The table of [section 2](#what-each-role-sees) | To correct it with whoever knows the team, and again after the first week of real use |
 
 The rest is chosen by trying the proposal: the type, the button on the phone, and whether Inicio and Clientes are what was expected.
 
@@ -436,7 +523,7 @@ The rest is chosen by trying the proposal: the type, the button on the phone, an
 
 1. **The menus of section 2.** They come from the permissions of each role, not from seeing anybody work. An hour beside two people would correct them. The method is already there: change the table, not the program.
 2. **Whether «Te toca» and «Ha llegado» are understood as different things.** It is seen in five minutes with the proposal in somebody's hand.
-3. **What it costs in Plane.** Its additions are not here and have not been read. What is said is what the portal and the connector would need on their side.
+3. **What it costs in Plane.** Its additions are not here and have not been read. That writing needs a permission of its own and signing in again is an assumption.
 4. **Whether the page of a client is enough in the workshop.** Today a client there is only a name. With the to-dos and the tool it has something, but it was not made for that.
 5. **The iPhone.** Everything was tried with the engine of Safari on Linux, never on the telephone.
 
@@ -445,7 +532,8 @@ The rest is chosen by trying the proposal: the type, the button on the phone, an
 On 2026-12-25, in a disposable container and with invented data. The machine was shared with other agents, so **no time in milliseconds is given**: only what is there or not, and the jumps.
 
 - **The first image and the jumps:** `integration` at `c6f70c3`, theme `oiksys`, signed in as the person of Paid Media, at 1440 × 900 and 390 × 844. Each page five times, coming from Mi perfil, and the middle value. The first image is what the first `requestAnimationFrame` with a menu in the document sees. The jumps are the sum of `layout-shift`, which only Chromium gives.
-- **The menu of the server:** the same commit with a change that was not kept. It asked the portal itself for the session, the roles and the tools, so its cost is not that of the real one. Personal views, the tool pages and Administración were not tried.
+- **The menu of the server:** the same commit with a change that was not kept. It asked the portal itself for the session, the roles and the tools, so its cost is not that of the real one, and it took the levels from `roles.json`, so it does not prove the list of section 2. Personal views, the tool pages and Administración were not tried.
 - **The selection that is lost, the approval of three formats, creating a client and a problem:** by hand, with Playwright, in the example.
 - **The three ways of drawing:** 30 rows, two selected, one open with a text and something unfolded. An answer arrives with a new row above, one less and one changed, and two more letters are typed. Chromium and WebKit give the same. Lines without blanks or comments, all three written by the same hand. `lit-html` 3.3.1, licence BSD-3-Clause.
-- **What the server can do:** read in the routes, the contracts and the permission levels of the connector. The additions to Plane have not been read.
+- **What the server can do:** read in the routes, the contracts and the tools of the connector, on `integration` at `24b9278`, `JorgeMP-3/one-interface` at `13fdee6` and #14 at `a7bd0e2`. The additions to Plane have not been read.
+- **The figures of the kit and of Basecoat:** those of the comparison at `6b850d8`, not repeated here.
