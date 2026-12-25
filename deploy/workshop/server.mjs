@@ -23,9 +23,9 @@ const people = {
   pendiente: { id: BEA, name: "Bruno Olmo" },
 };
 
-async function directory(db) {
+async function directory(db, directoryPeople) {
   const identities = new IdentityMap({ db });
-  for (const [subject, { id, name, membership }] of Object.entries(people)) {
+  for (const [subject, { id, name, membership }] of Object.entries(directoryPeople)) {
     if (id === OWNER) await identities.firstOwner(issuer, subject, OWNER);
     else {
       await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
@@ -54,7 +54,7 @@ async function publishTool(root) {
     "assets/cuts-CmMe1234.css": await file("style.css") });
 }
 
-export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", extension } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
   const root = await tempDir(t, "workshop-"), dist = join(root, "portal"), dir = join(root, "tools");
@@ -62,7 +62,10 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
   const db = await testDb(t);
   attachToolFixtures(t, dir, db);
   await publishTool(dir);
-  await directory(db);
+  const directoryPeople = { ...people };
+  for (const [key, id] of Object.entries(extension?.people ?? {}))
+    directoryPeople[key] ??= { id, name: extension.names[id], membership: "team" };
+  await directory(db, directoryPeople);
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
@@ -74,15 +77,17 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
   await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const base = "http://127.0.0.1:" + server.address().port;
-  const { enter, forward } = demoTransport("oiksys-workshop", async person => {
+  const transport = demoTransport("oiksys-workshop", async person => {
     const { id, name } = person;
-    const subject = Object.keys(people).find(key => people[key] === person);
+    const subject = Object.keys(directoryPeople).find(key => directoryPeople[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
+  const handle = await extension?.mount({ server, base }, transport);
   return listenDemo(async (req, res) => {
+    if (handle && await handle(req, res)) return;
     const url = new URL(req.url, "http://localhost");
-    if (await enter(req, res, url, { signIn: true, plane: false, person: people.dueno }, people)) return;
-    const { upstream, headers } = await forward(req, base);
+    if (await transport.enter(req, res, url, { signIn: true, plane: false, person: people.dueno }, directoryPeople)) return;
+    const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);
 }

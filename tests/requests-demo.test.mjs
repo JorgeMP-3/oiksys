@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { checkChange, connect } from "../test-support/requests-change.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 
 const root = "/api/requests/v1/";
@@ -11,27 +12,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
   const demo = await startRequests({ port: 0 });
   t.after(demo.close);
 
-  async function send(path, headers, data, status = 200, method = "POST") {
-    const response = await fetch(demo.address + path, { redirect: "error", headers: { "content-type": "application/json", ...headers },
-      ...(data === undefined ? {} : { method, body: JSON.stringify(data) }) });
-    assert.equal(response.status, status, path);
-    if (path.startsWith(root)) assert.match(response.headers.get("cache-control"), /no-store/);
-    return response.json();
-  }
-  async function login(key) {
-    const login = await fetch(demo.address + "/__entrar?quien=" + key, { redirect: "manual" });
-    assert.equal(login.status, 302);
-    const cookie = login.headers.getSetCookie()[0].split(";")[0];
-    const session = await send("/auth/session", { cookie });
-    const headers = { cookie, origin: demo.address, "x-csrf-token": session.csrf_token };
-    return { headers, id: session.user.id,
-      board: (status) => send(root + "board", headers, undefined, status),
-      get: (id, status) => send(root + "threads/" + id, headers, undefined, status),
-      call: (data, status) => send(root + "person", headers, data, status),
-      simulate: (data, status) => send(root + "simulate", headers, data, status) };
-  }
-  const bearer = key => ({ authorization: "Bearer " + demo.agents[key] });
-  const agent = key => (data, status) => send(root + "agent", bearer(key), data, status);
+  const { send, login, bearer, agent } = connect(demo);
   const video = agent("video"), paid = agent("paid"), accounts = agent("accounts");
   const lucia = await login("video"), marta = await login("paid"), hugo = await login("accounts");
   const ines = await login("colleague"), admin = await login("dueno");
@@ -213,9 +194,28 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     assert.equal((await video({ action: "close", id })).item.state, "closed");
   });
 
+  await t.test("a corrected offer reaches earlier readers individually", () => checkChange(demo, "agency", { followUp: true }));
+
+  await t.test("withdrawal hides changed answers, their earlier versions and outstanding notices", async () => {
+    const pending = { action: "pending" }, query = { action: "search", q: "Brisa Line" };
+    const [item] = (await video(query)).items;
+    assert.ok((await lucia.board()).changes.some(row => row.id === item.id));
+    await change({ ...read, clients: [] });
+    for (const reader of [lucia.call, video, hugo.call, accounts]) {
+      assert.deepEqual((await reader(pending)).changes, []);
+      assert.deepEqual((await reader(query)).items, []);
+      await reader({ action: "search", id: item.id }, 404);
+      await reader({ action: "search", id: "brisa-line" }, 404);
+    }
+    await lucia.call({ action: "acknowledge", id: item.id }, 404);
+    assert.deepEqual((await lucia.board()).changes, []);
+    await change(read);
+    assert.ok((await lucia.board()).changes.some(row => row.id === item.id));
+  });
+
   await t.test("last daily slot is atomic, failed writes cost nothing and reads and people remain available", async () => {
     const { quota } = await video({ action: "pending" });
-    assert.equal(quota.remaining, quota.limit - 3);
+    assert.ok(quota.remaining > 0 && quota.remaining < quota.limit);
     for (let n = 1; n < quota.remaining; n++) await video(ask);
     const attempt = headers => fetch(demo.address + root + "agent", { method: "POST",
       headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(ask) });

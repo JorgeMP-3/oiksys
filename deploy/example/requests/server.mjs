@@ -1,16 +1,16 @@
 import { allowedClients } from "../../../src/clientes.mjs";
 import { equalSecret, randomToken } from "../../../src/session-store.mjs";
 import { demoOrigin } from "../../demo.mjs";
-import { actor, names, people, roles, seed } from "./fixtures.mjs";
+import { roster, samples, seed } from "./fixtures.mjs";
 import { createBoard, deny, missing, Rejection, validate } from "./board.mjs";
 
 const root = "/api/requests/v1/";
 const agentPath = root + "agent";
 
-async function scopeFor(store, tx, who) {
+async function scopeFor(store, tx, who, { areas, people }) {
   const id = who.person_id, person = await store.person(id, tx);
   // A move to another team invalidates the demo assignment, including its adapter.
-  if (person?.member_type !== "team" || person.role !== roles[who.area]) deny();
+  if (person?.member_type !== "team" || person.role !== areas[who.area].role) deny();
   await store.comprobarCatalogo(id, tx);
   const clients = await tx.query(`SELECT c.id, c.name, c.state,
     ARRAY(SELECT project_id::text FROM oiksys_plane_owners WHERE client_id=c.id) AS plane_history
@@ -24,9 +24,11 @@ async function scopeFor(store, tx, who) {
     read = read.filter(client => personal.includes(client));
   }
   const grants = { leer: read };
+  const responsible = people[areas[who.area].lead].id === id;
   for (const action of ["ask", "answer", "approve", "close"]) {
     const granted = allowedClients(app?.[action], clients).clientes;
-    const blocked = who.agent && (action === "approve" || person.permisos.mcp?.editar !== "*");
+    const blocked = (!responsible && ["approve", "answer"].includes(action))
+      || (who.agent && (action === "approve" || person.permisos.mcp?.editar !== "*"));
     grants[action] = blocked ? [] : read.filter(client => granted.includes(client));
   }
   return { actor: who, grants, clients: clients.filter(c => read.includes(c.id)).map(({ id, name }) => ({ id, name })) };
@@ -52,12 +54,14 @@ function send(res, status, data) {
     "x-content-type-options": "nosniff" }).end(JSON.stringify(data));
 }
 
-export function createExtension() {
-  const agents = { video: randomToken(), paid: randomToken(), accounts: randomToken() };
-  const run = createBoard();
-  return { people, names, agents, team: [people.accounts, people.colleague], async mount(f, transport) {
+export function createExtension(config) {
+  const { areas } = config;
+  const team = roster(config), { actor, lead, names, ids: people } = team;
+  const agents = Object.fromEntries(Object.entries(areas).filter(([, area]) => area.agent_id).map(([id]) => [id, randomToken()]));
+  return { people, names, agents, team: Object.values(people), async mount(f, transport) {
     const store = f.server.permisosStore;
-    await seed(f.server);
+    await seed(f.server, config);
+    const run = createBoard(samples(config, team, Date.now()), areas);
 
     async function route(req, path) {
       if (path === "/api/requests/health" && req.method === "GET" && !req.headers.authorization) return { ok: true };
@@ -65,7 +69,7 @@ export function createExtension() {
       if (path === agentPath) {
         const key = Object.keys(agents).find(k => equalSecret(req.headers.authorization, "Bearer " + agents[k]));
         if (!key || req.headers.cookie !== undefined) unauthorized();
-        who = actor(key, true);
+        who = lead(key, true);
         command = validate(await body(req), true);
       } else {
         // Never forward a bearer to the example's passwordless person switch,
@@ -82,16 +86,19 @@ export function createExtension() {
         if (!get && (req.headers.origin !== demoOrigin(req) || !equalSecret(req.headers["x-csrf-token"], csrf_token))) deny();
         const key = Object.keys(people).find(k => people[k] === user.id);
         const simulate = path === root + "simulate";
-        if (!key || user.is_guest !== false || (simulate && !Object.hasOwn(agents, key))) deny();
+        if (!key || user.is_guest !== false) deny();
+        const { area } = actor(key);
+        if (simulate && (areas[area].lead !== key || !Object.hasOwn(agents, area))) deny();
         who = actor(key, simulate);
         if (simulate) who.simulated = true;
         command = get ? (detail ? { action: "search", id: detail[1] } : { action: "board" }) : validate(input, simulate);
       }
       const scope = await store.snapshot(async tx => {
-        const current = await scopeFor(store, tx, who);
+        const current = await scopeFor(store, tx, who, config);
         if (command.action === "ask") {
-          const destination = await scopeFor(store, tx, actor(command.to));
-          if (!destination.grants.approve.includes(command.client_id)) missing();
+          if (!Object.hasOwn(areas, command.to) || !current.grants.ask.includes(command.client_id)) missing();
+          const destination = await scopeFor(store, tx, lead(command.to), config);
+          if (!destination.grants.approve.includes(command.client_id) || !destination.grants.answer.includes(command.client_id)) missing();
         }
         return current;
       });
