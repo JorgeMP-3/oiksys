@@ -38,8 +38,8 @@ with what.
   When it cannot be done, the button says so and can be pressed again.
 - **Who is signed in in this browser** is in `localStorage`, in `ok:person`: each written page puts the identifier of its
   person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
-  there, because the browser tells it or because somebody comes back to it, empties itself at once, without waiting for the
-  server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
+  there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
+  without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
 - **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
   sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of

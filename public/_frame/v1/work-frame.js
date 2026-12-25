@@ -26,7 +26,7 @@ const theirs = () => (over ??= fetch("/auth/session", { credentials: "same-origi
   // The sign-in says why they are there (entry.js), and the other tabs find out.
   if (response.status === 401) { try { sessionStorage.setItem("ok:ended", "1"); } catch { /* private mode */ } sign(ENDED); }
   document.body.replaceChildren();
-  location.reload();
+  blank();
   return true;
 }).catch((error) => { over = null; throw error; }));
 const another = (session) => Boolean(data.person?.id && session?.user?.id && session.user.id !== data.person.id);
@@ -113,14 +113,13 @@ export function guard(signal) {
   const id = data.person?.id, again = () => {
     // Whoever comes back after their session ended by itself finds what they had half written.
     if (whose() !== ENDED) forget();
-    document.body.hidden = true;
-    location.reload();
+    blank();
   };
   if (id) sign(id);
   // Where the browser keeps nothing, only the server knows: nothing is seen until it answers.
   const own = id ?? whose(), known = whose() === own;
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
-  addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } }, { signal });
+  addEventListener("pageshow", (event) => { if (event.persisted) blank(); }, { signal });
   addEventListener("storage", (event) => { if (event.key === WHO && (event.newValue ?? "") !== own) again(); }, { signal });
   let since = 0, timer;
   for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => {
@@ -135,24 +134,31 @@ export function guard(signal) {
   addEventListener("online", () => covered && look(), { signal });
 }
 
+// The name of what is open is in the title too. While it may not be seen, what a page writes there is only kept.
+let named = "";
+const hold = () => { if (document.title !== "OikSys") { named = document.title; document.title = "OikSys"; } }, titles = new MutationObserver(hold);
+const untitle = () => { named = document.title; hold(); titles.observe($("title"), { childList: true }); };
+/** Nothing of this page is seen again, its title included: the server is asked for the page that goes here now. */
+function blank() { turn++; document.body.hidden = true; untitle(); location.reload(); }
+
 let covered = null, turn = 0;
 /** What the page had read is not seen; its frame is. What was being written stays where it was, and so does the focus. */
 function cover() {
   if (covered || !$(".ok-stage")) return;
   const note = Object.assign(document.createElement("p"), { className: "ok-covered", textContent: T.loading });
   note.setAttribute("role", "status");
-  covered = { note, title: document.title, focus: document.activeElement };
-  document.title = "OikSys";
+  covered = { note, focus: document.activeElement };
+  untitle();
   document.body.setAttribute("data-ok-covered", "");
   (document.querySelector("dialog[open]") ?? document.body).append(note);
 }
 function uncover() {
-  const { note, title, focus } = covered;
+  const { note, focus } = covered;
   covered = null;
   note.remove();
   document.body.removeAttribute("data-ok-covered");
-  // A page that says in its title what is open has written it again.
-  if (document.title === "OikSys") document.title = title;
+  titles.disconnect();
+  if (document.title === "OikSys") document.title = named;
   if (focus?.isConnected && document.activeElement === document.body) focus.focus({ preventScroll: true });
 }
 const returns = new Set();
