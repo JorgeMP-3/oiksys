@@ -356,7 +356,7 @@ def test_anuncios_down_is_503_not_empty(client, token, fake):
     assert "not an empty result" in call_error(client, token)
 
 
-def test_invalid_actuante_and_stale_cursor_are_explained(client, token, fake):
+def test_an_unknown_person_and_stale_cursor_are_explained(client, token, fake):
     fake["switch"]("get_analysis_heatmap", "get_analysis_wall")
     fake["status"], fake["code"] = 400, "invalid_actuante"
     assert "could not identify the person" in call_error(client, token)
@@ -379,7 +379,7 @@ def test_a_filter_anuncios_does_not_serve_is_an_error_not_dropped(client, token,
     assert "data_origin, link_state" in text and fake["calls"] == []
 
 
-def test_without_actuante_nothing_is_sent(fake, monkeypatch):
+def test_without_a_person_nothing_is_sent(fake, monkeypatch):
     bridge = SimpleNamespace(check=lambda area, access: None)
     with pytest.raises(ToolError, match="Permission denied"):
         asyncio.run(anuncios.get(bridge, f"/{PROJECT}/totals"))

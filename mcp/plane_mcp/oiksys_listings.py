@@ -12,7 +12,7 @@ from plane_mcp.clickup_core.clients import owners
 
 CATALOGS = {'list_projects': 'plane', 'list_project_favorites': 'plane', 'list_analysis_clients': 'anuncios'}
 PERSONAL = 'whoami'
-EVENTOS = 'list_client_changes'  # notices from Eventos; each one is filtered with the snapshot and the registry
+CLIENT_CHANGES = 'list_client_changes'  # notices from Eventos; each one is filtered with the snapshot and the registry
 MAX_PAGES = 100
 
 

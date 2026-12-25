@@ -11,15 +11,15 @@ def test_high_defaults(monkeypatch):
     for n in ('PLANE_MIN', 'NEXO_MIN', 'ISSUES_MIN', 'OAUTH_REGISTRO_H', 'OAUTH_AUTORIZAR_H'):
         monkeypatch.delenv('PLANE_MCP_LIMITE_' + n, raising=False)
     s = config.Settings()
-    assert (s.limite_plane_min, s.limite_nexo_min, s.limite_issues_min) == (6000, 6000, 6000)
-    assert (s.limite_oauth_registro_h, s.limite_oauth_autorizar_h) == (2000, 5000)
+    assert (s.limit_plane_min, s.limit_nexo_min, s.limit_issues_min) == (6000, 6000, 6000)
+    assert (s.limit_oauth_register_h, s.limit_oauth_authorize_h) == (2000, 5000)
 
 
 def test_one_setting_restores_previous_limit(monkeypatch):
     monkeypatch.setenv('PLANE_MCP_LIMITE_PLANE_MIN', '60')
     monkeypatch.setenv('PLANE_MCP_LIMITE_OAUTH_AUTORIZAR_H', '120')
     s = config.Settings()
-    assert s.limite_plane_min == 60 and s.limite_oauth_autorizar_h == 120
+    assert s.limit_plane_min == 60 and s.limit_oauth_authorize_h == 120
 
 
 @pytest.mark.parametrize('value', ['0', '-1', 'many'])
@@ -32,7 +32,7 @@ def test_invalid_limit_prevents_startup(monkeypatch, value):
 def test_default_allows_call_61(monkeypatch):
     monkeypatch.setattr('time.time', lambda: 1_800_000_010)
     with Session(_engine) as session:
-        limit = config.get_settings().limite_plane_min
+        limit = config.get_settings().limit_plane_min
         results = [take_limit(session, 'plane-token-minute', 'token-limits', limit, 60) for _ in range(61)]
         session.commit()
     assert all(results)
@@ -65,7 +65,7 @@ def test_nexo_and_issues_count_per_person(monkeypatch, module):
     mod = importlib.import_module(f'plane_mcp.{module}')
     profile = mod.nexo_profile if module == 'nexo' else mod.issues_profile
     monkeypatch.setattr('time.time', lambda: 1_800_000_250)
-    monkeypatch.setattr(config.get_settings(), f'limite_{module}_min', 1)
+    monkeypatch.setattr(config.get_settings(), f'limit_{module}_min', 1)
     with Session(_engine) as session:
         a, b = _two_connections(session, f'person-{module}')
         c = _two_connections(session, f'other-{module}')[0]
@@ -82,7 +82,7 @@ def test_plane_counts_per_person(monkeypatch):
     from types import SimpleNamespace
     from plane_mcp import plane
     monkeypatch.setattr('time.time', lambda: 1_800_000_370)
-    monkeypatch.setattr(config.get_settings(), 'limite_plane_min', 1)
+    monkeypatch.setattr(config.get_settings(), 'limit_plane_min', 1)
     with Session(_engine) as session:
         a, b = _two_connections(session, 'person-plane')
     class NetworkAttempt(Exception):

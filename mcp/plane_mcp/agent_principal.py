@@ -99,7 +99,7 @@ def bot_credential():
 
 def module_token():
     from plane_mcp.config import get_settings
-    return _secret(get_settings().agentes_service_token_file, minimum=32)
+    return _secret(get_settings().agents_service_token_file, minimum=32)
 
 
 def authority_client():
@@ -237,7 +237,7 @@ async def execute(*, assertion, keys, name, arguments, engine, authority_http, p
             if not agent_assertion.consume(session, claims):
                 reason = 'replay'
                 raise PermissionError(reason)
-            permitted = take_limit(session, 'agent-minute', claims['agent_id'], get_settings().limite_plane_min, 60)
+            permitted = take_limit(session, 'agent-minute', claims['agent_id'], get_settings().limit_plane_min, 60)
             session.commit()
         if not permitted:
             reason = 'rate_limit'

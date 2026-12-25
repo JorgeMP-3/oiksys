@@ -149,7 +149,7 @@ def test_v1_plane_capabilities_require_work_even_with_analysis_write(monkeypatch
     async def scenario():
         settings = get_settings()
         monkeypatch.setattr(settings, 'consent_areas_v2_enabled', False)
-        monkeypatch.setattr(settings, 'capacidades', '1')
+        monkeypatch.setattr(settings, 'capability_tools', '1')
         with Session(_engine) as db:
             db.add(connection('{"work":"none","structure":"write","analysis":"write"}'))
             db.commit()
@@ -219,7 +219,7 @@ def test_crm_event_uses_the_crm_ceiling_only_in_v2(monkeypatch):
     assert events.allowed(notice, photo, Registry(), levels)
 
 
-def test_v1_has_no_tableros_tool_or_capability_twin():
+def test_v1_has_no_boards_tool_or_capability_twin():
     from plane_mcp.oiksys_tool_policies import POLICIES
     assert all(app != 'tableros' for app, _ in POLICIES.values())
     assert all(twin['meta']['dueno'] != 'tableros'

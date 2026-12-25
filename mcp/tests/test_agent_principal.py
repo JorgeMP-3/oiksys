@@ -158,7 +158,7 @@ def agents(client, tmp_path, monkeypatch):
     keys = tmp_path / 'keys.json'
     keys.write_text(json.dumps(signer.jwks))
     monkeypatch.setattr(settings, 'agent_public_keys_file', str(keys))
-    monkeypatch.setattr(settings, 'agentes_service_token_file',
+    monkeypatch.setattr(settings, 'agents_service_token_file',
                         str(secret_file(tmp_path, 'module', 'synthetic-module-token-' + 'm' * 32)))
     monkeypatch.setattr(settings, 'agent_plane_token_file',
                         str(secret_file(tmp_path, 'bot', 'synthetic-bot-credential')))

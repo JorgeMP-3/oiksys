@@ -14,9 +14,10 @@ import { isCode, oldIssue, pieces, review, spanishName, spanishText } from "../t
 
 // Words that the dictionary only has in Spanish and are right in the code. Each one with its reason.
 const ALLOWED = {
-  api: "the usual acronym", nano: "the unit, a billionth",
+  api: "the usual acronym", iban: "the usual acronym", nano: "the unit, a billionth",
+  minio: "the name of a program",
   nexo: "the prefix of technical names that other pieces depend on (`nexo-…`)",
-  anuncios: "the name of a piece of the product", levante: "an invented client",
+  anuncios: "the name of a piece of the product", cendra: "an invented brand", levante: "an invented client",
   bruno: "an invented person", cai: "an invented person", carla: "an invented person", dora: "an invented person",
   luis: "an invented person",
 };
@@ -29,15 +30,16 @@ const KEPT = {
 
 // What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
 const PENDING = [
-  "mcp/",
   // Other branches are changing these or importing them. They follow when those are in.
   "deploy/example/server.mjs", "modulos/equipo/", "public/_frame/", "public/inicio-anuncios.js",
   "src/auth-oidc/emergencia.mjs", "src/auth-oidc/identity-map.mjs", "src/auth-oidc/puerta-altas.mjs", "src/clientes.mjs", "src/config.mjs",
   "src/eventos-salida.mjs", "src/installation.mjs", "src/invitaciones.mjs", "src/migraciones/", "src/my-clients.mjs",
   "src/permisos.mjs", "src/server.mjs", "src/session-store.mjs",
 ];
-// Files whose name is an address: pages, tools and installed modules ask for them by it. Their content is looked at.
+// Files whose name is an address: pages, tools, installed modules and the programs that connect ask for them by it. Their
+// content is looked at.
 const SERVED = new Set([
+  "mcp/web/widgets/piezas.html", "mcp/web/widgets/resultados.html",
   "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
   ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
 ]);

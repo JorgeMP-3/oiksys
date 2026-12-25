@@ -36,7 +36,7 @@ def test_every_tool_has_a_policy(monkeypatch):
     from mcp.server.mcpserver import MCPServer
     from plane_mcp.tools import client_changes
     for enabled in (False, True):
-        monkeypatch.setattr(client_changes, 'get_settings', lambda: SimpleNamespace(eventos_enabled=enabled))
+        monkeypatch.setattr(client_changes, 'get_settings', lambda: SimpleNamespace(events_enabled=enabled))
         bridge = PlaneMCP()
         registered = {tool.name for tool in asyncio.run(MCPServer.list_tools(bridge.server))}
         assert registered <= set(POLICIES) | DYNAMIC_TOOLS
