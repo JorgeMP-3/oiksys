@@ -126,14 +126,6 @@ class ToolAudit(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now, index=True)
 
 
-class CrmImportClaim(SQLModel, table=True):
-    """Atomic connection/request identity, retaining hashes after a rejected action."""
-    id: str = Field(primary_key=True)
-    action_id: str = Field(foreign_key='agentaction.id', unique=True)
-    payload_hash: str
-    token_hash: str
-
-
 class MonthOfferClaim(SQLModel, table=True):
     """One reviewed plan and bounded per-piece outcomes per connection/request."""
     id: str = Field(primary_key=True)

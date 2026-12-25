@@ -129,8 +129,9 @@ only exists if it is on in Plane. Leads and opportunities are never added togeth
 - `performance`: pieces with linked ads: `work_item`, `creative`, `period`, `metrics`, `verdict` and `href`.
 
 `estudio-aporta-ia` is `{schema_version, workspace_slug, aporta_ia}`: how pieces went with and without creative memory.
-`estudio-orientacion` has `orientacion_creativa`, including the original metrics schema version from Plane. Both are asked for apart, when
-opened, because they are slow. Neither has cursors.
+`estudio-orientacion` passes through `orientacion_creativa` from Plane. The portal requires
+`orientacion_creativa.schema_version` to equal `grapheus.orientation-metrics.v1`.
+Both sections are slow, so the portal requests each one separately when opened. Neither has cursors.
 
 ### `paid`
 

@@ -109,12 +109,13 @@ def test_disabled_capabilities_keep_the_native_tool_contract(monkeypatch):
         bridge._identity, bridge._permissions = Identity(), Permissions()
         monkeypatch.setattr(bridge, 'current_call', lambda: CALL)
         monkeypatch.setattr(get_settings(), 'capacidades', '0')
-        rows = [tool.model_dump(mode='json', by_alias=True, exclude_none=True)
-                for tool in await bridge.server.list_tools()]
-        assert rows and not any(row['name'].startswith('cap_') for row in rows)
-        from plane_mcp import anuncios
         monkeypatch.setattr(get_settings(), 'anuncios_tools', ','.join(anuncios.READS))
-        catalog = {tool.name: tool for tool in await bridge.server.list_tools()}
+        # Pin the complete native catalog for this read-only permission snapshot.
+        tools = await bridge.server.list_tools()
+        rows = [tool.model_dump(mode='json', by_alias=True, exclude_none=True) for tool in tools]
+        assert rows == json.loads((Path(__file__).parent / 'fixtures/read-tools.json').read_text())
+        catalog = {tool.name: tool for tool in tools}
+        assert not any(name.startswith('cap_') for name in catalog)
         from plane_mcp.mcp_server import ADS_CLIENT_READS
         for name in ADS_CLIENT_READS & catalog.keys():
             prop = catalog[name].input_schema['properties']['project_id']
