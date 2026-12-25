@@ -37,7 +37,7 @@ async function bff(t) {
     c[key] = (await registry.create(OWNER, { name, ...(project ? { plane_project_id: project } : {}) }, ok)).id;
   await registry.update(OWNER, c.moved, { version: 1, plane_project_id: P(7) }, ok);
   await registry.update(OWNER, c.archived, { version: 1, state: 'archived' }, ok);
-  const store = server.permisosStore, owner = { id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true };
+  const store = server.permissionsStore, owner = { id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true };
   const authorized = tx => server.roleStore.effective({ id: OWNER, is_guest: false }, tx);
   async function grant(user, app, clients) {
     const { version } = (await store.read(owner)).body;
@@ -70,8 +70,8 @@ test('my clients: each rule alone lists a client, nothing else does, and two peo
   assert.deepEqual(await f.list(BEA), [{ id: c.none, name: 'None', plane_project_id: null }]);
   // Grants on another app do not list a client.
   await f.grant(BEA, 'crm', []);
-  const { version } = (await f.server.permisosStore.read({ id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true })).body;
-  await f.server.permisosStore.update({ id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true }, { version, changes: [
+  const { version } = (await f.server.permissionsStore.read({ id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true })).body;
+  await f.server.permissionsStore.update({ id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true }, { version, changes: [
     { kind: 'persona', user_id: BEA, app: 'tableros', action: 'leer', clients: '*' }, { kind: 'persona', user_id: BEA, app: 'plane', action: 'leer', clients: '*' },
     { kind: 'persona', user_id: BEA, app: 'anuncios', action: 'editar', clients: '*' }] }, tx => f.server.roleStore.effective({ id: OWNER, is_guest: false }, tx));
   assert.deepEqual(await f.list(BEA), [], 'Tableros, Plane panel or Ads · edit list nothing');
@@ -151,7 +151,7 @@ test('my clients: 401, 403 guest, probe session refused, 400 with a parameter, 4
 });
 
 test('my clients: 503 when any reading fails, never a partial list', async t => {
-  const f = await bff(t), { c } = f, store = f.server.permisosStore, clients = store.clients.bind(store);
+  const f = await bff(t), { c } = f, store = f.server.permissionsStore, clients = store.clients.bind(store);
   await f.grant(ANA, 'anuncios', [c.ads]); await f.grant(ANA, 'crm', [c.crm]); f.projects.set(ANA, [P(3)]);
   assert.equal((await f.list(ANA)).length, 3);
   for (const failing of ['anuncios', 'crm', 'clientes']) {

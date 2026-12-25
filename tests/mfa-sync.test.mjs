@@ -5,7 +5,7 @@ import { testDb } from "../test-support/pg.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { SettingsStore } from "../src/ajustes.mjs";
 import { MfaSync } from "../src/mfa-sync.mjs";
-import { PuertaError } from "../src/auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "../src/auth-oidc/puerta-altas.mjs";
 
 test('the drains of the second factor do not overlap', async () => {
   let calls = 0, release, start;
@@ -28,7 +28,7 @@ const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import
 test("a promotion first removes the exemption and a demotion retries it afterwards", async t => {
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
-  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new IamGateError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix, () => time), roles = new RoleStore(db, matrix, [owner.id], () => time, settings);
   const mfa = new MfaSync({ db, roles, puerta: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
@@ -56,7 +56,7 @@ test("a promotion first removes the exemption and a demotion retries it afterwar
 test("settings and exceptions of a person require the second factor before saving", async t => {
   const db = await testDb(t), calls = [];
   let available = false;
-  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new IamGateError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const mfa = new MfaSync({ db, roles, puerta: door, issuer }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
@@ -101,7 +101,7 @@ test('an answer of the identity service with no confirmation does not allow a pr
 test('if the identity service fails halfway through a setting, the change is neither saved nor queued', async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   let calls = 0;
-  const door = { async orden() { if (++calls === 2) throw new PuertaError(503, 'iam_unavailable'); return { ok: true }; } };
+  const door = { async orden() { if (++calls === 2) throw new IamGateError(503, 'iam_unavailable'); return { ok: true }; } };
   const mfa = new MfaSync({ db, roles, puerta: door, issuer }); roles.mfa = settings.mfa = mfa;
   const other = '00000000-0000-4000-8000-000000000004', otherSubject = '00000000-0000-4000-8000-000000000005';
   for (const [id, sub] of [[person, subject], [other, otherSubject]]) {
@@ -121,7 +121,7 @@ test("granting or removing agente · administrar synchronizes the second factor,
   const { PermisosStore } = await import("../src/permisos.mjs");
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
-  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new IamGateError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix, () => time), roles = new RoleStore(db, matrix, [owner.id], () => time, settings);
   const mfa = new MfaSync({ db, roles, puerta: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
   const permissions = new PermisosStore(db, matrix, roles, () => time);

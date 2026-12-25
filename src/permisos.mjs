@@ -8,15 +8,15 @@ import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clien
 import { availableName } from "../devkit/modules/application.mjs";
 import { APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
 
-export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
+export const PERMISSIONS_SCHEMA = "oiksys.permisos.v1";
 export { APPS, ACTIONS, APP_ACTIONS };
 export const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
 const app = id => APPS.find(a => a.id === id);
-async function publicadas(registro) {
-  if (!registro || typeof registro.publicadas !== "function") throw new Error("herramientas_no_disponibles");
-  const list = await registro.publicadas();
+async function publishedTools(registry) {
+  if (!registry || typeof registry.published !== "function") throw new Error("herramientas_no_disponibles");
+  const list = await registry.published();
   if (!Array.isArray(list) || list.some(item => !UUID.test(item?.id ?? ""))) throw new Error("herramientas_no_disponibles");
   return list.filter(item => item.publicacion.nivel !== "personal");
 }
@@ -46,7 +46,7 @@ function put(tree, key, appId, action, value) { ((tree[key] ??= {})[appId] ??= {
 const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history
   FROM oiksys_clients c`;
 
-export class PermisosStore {
+export class PermissionsStore {
   // roles: the RoleStore, which gives each person's current role with the same snapshot as the transaction.
   constructor(db, matrix, roles, now = Date.now) {
     this.db = db; this.roles = roles; this.now = now;
@@ -92,25 +92,25 @@ export class PermisosStore {
   }
   async version(handle = this.db) { return (await handle.query("SELECT count(*)::int AS n FROM permisos_audit"))[0].n; }
 
-  async read(actor, registro = null) {
+  async read(actor, registry = null) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
-    const herramientas = registro ? await publicadas(registro) : null;
+    const publishedNow = registry ? await publishedTools(registry) : null;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-      const body = { schema_version: PERMISOS_SCHEMA, version: await this.version(tx), apps: APPS, actions: ACTIONS, app_actions: APP_ACTIONS,
+      const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: APPS, actions: ACTIONS, app_actions: APP_ACTIONS,
         agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
         roles: this.editable, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");
       body.agent_grants = await this.agentGrants(tx);
-      if (herramientas) {
-        const published = new Map(herramientas.map(tool => [tool.id, tool])), roles = {}, personas = {};
+      if (publishedNow) {
+        const published = new Map(publishedNow.map(tool => [tool.id, tool])), roles = {}, people = {};
         const registered = await tx.query("SELECT id, name, title, state FROM tool_registry ORDER BY name, id");
         const tools = registered.map(tool => ({ id: tool.id, nombre: tool.name, titulo: published.get(tool.id)?.titulo ?? tool.title,
           state: tool.state === "retired" ? "retired" : published.has(tool.id) ? "published" : "unpublished" }));
         const missing = new Set();
         for (const [table, target, subject, legacy] of [["permisos_herramientas_rol", roles, "role", false],
-          ["permisos_herramientas_persona", personas, "user_id", false], ["legacy_tool_role_grants", roles, "role", true],
-          ["legacy_tool_person_grants", personas, "user_id", true]]) {
+          ["permisos_herramientas_persona", people, "user_id", false], ["legacy_tool_role_grants", roles, "role", true],
+          ["legacy_tool_person_grants", people, "user_id", true]]) {
           for (const row of await tx.query(`SELECT ${subject}, herramienta, permitido FROM ${table}${subject === "user_id" ? ` WHERE NOT EXISTS (SELECT 1 FROM sonda_principales s WHERE s.id=${table}.user_id)` : ""}`)) {
             const id = legacy ? `legacy:${Buffer.from(row.herramienta).toString("base64url")}` : row.herramienta;
             (target[row[subject]] ??= {})[id] = row.permitido;
@@ -118,7 +118,7 @@ export class PermisosStore {
             else if (!published.has(id)) missing.add(id);
           }
         }
-        Object.assign(body, { herramientas: tools, herramientas_no_publicadas: [...missing].sort(), herramientas_roles: roles, herramientas_personas: personas });
+        Object.assign(body, { herramientas: tools, herramientas_no_publicadas: [...missing].sort(), herramientas_roles: roles, herramientas_personas: people });
       }
       return { status: 200, body };
     });
@@ -126,19 +126,19 @@ export class PermisosStore {
 
   // authorized(tx): the actor's current role, read again inside the transaction (guest or not, role, session and OIDC
   // anchor), or null. It is currentActor of src/acceso.mjs.
-  async update(actor, body, authorized, registro = null) {
+  async update(actor, body, authorized, registry = null) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
     const changes = body?.changes, seen = new Set(), invalid = { status: 400, body: { error: "invalid_permissions" } };
     if (!Number.isInteger(body?.version) || !Array.isArray(changes) || !changes.length || changes.length > 200) return invalid;
     const clean = [];
-    const hayHerramientas = changes.some(c => c && Object.hasOwn(c, "herramienta"));
-    if (hayHerramientas && !registro) return { status: 503, body: { error: "herramientas_no_disponibles" } };
-    const disponibles = hayHerramientas ? new Set((await publicadas(registro)).map(tool => tool.id)) : null;
+    const hasTools = changes.some(c => c && Object.hasOwn(c, "herramienta"));
+    if (hasTools && !registry) return { status: 503, body: { error: "herramientas_no_disponibles" } };
+    const available = hasTools ? new Set((await publishedTools(registry)).map(tool => tool.id)) : null;
     for (const c of changes) {
       if (c && Object.hasOwn(c, "herramienta")) {
         const allowed = c.kind === "rol" ? ["kind", "role", "herramienta", "action", "permitido"] : ["kind", "user_id", "herramienta", "action", "permitido"];
         if (Object.keys(c).some(key => !allowed.includes(key)) || typeof c.herramienta !== "string" || !(UUID.test(c.herramienta) || (c.permitido === null && /^legacy:[A-Za-z0-9_-]{1,2048}$/.test(c.herramienta)))
-          || (!disponibles.has(c.herramienta) && c.permitido !== null) || c.action !== "usar"
+          || (!available.has(c.herramienta) && c.permitido !== null) || c.action !== "usar"
           || ![true, false, null].includes(c.permitido)
           || (c.kind === "rol" ? !this.editable.some(r => r.id === c.role) : c.kind !== "persona" || !UUID.test(c.user_id ?? ""))) return invalid;
         const subject = c.kind === "rol" ? c.role : c.user_id.toLowerCase(), key = [c.kind, subject, "herramienta", c.herramienta].join("\u0000");
@@ -209,7 +209,7 @@ export class PermisosStore {
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
       await this.write(tx, actor.id, clean.filter(c => !c.herramienta && c.kind !== "agente"), templates, exceptions, unreadable);
       await this.writeAgents(tx, actor.id, clean.filter(c => c.kind === "agente"));
-      await this.writeHerramientas(tx, actor.id, clean.filter(c => c.herramienta));
+      await this.writeTools(tx, actor.id, clean.filter(c => c.herramienta));
       if (mfa) await this.mfaAfter(tx, mfa);
       return { status: 200, body: { version: await this.version(tx) } };
     });
@@ -281,11 +281,11 @@ export class PermisosStore {
   async agent(id, tx) {
     const [subject] = await tx.query("SELECT state FROM agent_subjects WHERE agent_id=$1", [id]);
     const grants = (await this.agentGrants(tx, id))[id] ?? {};
-    const permisos = Object.fromEntries(Object.entries(grants).flatMap(([app, actions]) => {
+    const permissions = Object.fromEntries(Object.entries(grants).flatMap(([app, actions]) => {
       const filtered = Object.fromEntries(Object.entries(actions).filter(([, value]) => value === "*" || value.length));
       return Object.keys(filtered).length ? [[app, filtered]] : [];
     }));
-    return { state: subject?.state ?? null, permisos };
+    return { state: subject?.state ?? null, permisos: permissions };
   }
   async checkAgent(id, appId, action, client) {
     return this.snapshot(async tx => {
@@ -295,7 +295,7 @@ export class PermisosStore {
       return { permitido: client === null ? granted === "*" : clientAllowed(granted, client, index), fuente: "agente" };
     });
   }
-  async writeHerramientas(tx, actorId, changes) {
+  async writeTools(tx, actorId, changes) {
     for (let c of changes) {
       const legacy = c.herramienta.startsWith("legacy:");
       const table = legacy ? (c.kind === "rol" ? "legacy_tool_role_grants" : "legacy_tool_person_grants")
@@ -317,18 +317,18 @@ export class PermisosStore {
   }
 
   // The shell validates the name against the published registry; a failed read propagates to its caller.
-  async puedeUsarHerramienta(personaId, nombre, handle = this.db) {
-    if (!UUID.test(personaId ?? "") || !UUID.test(nombre ?? "")) return false;
-    if (handle === this.db) return this.snapshot(tx => this.puedeUsarHerramienta(personaId, nombre, tx));
-    const person = await this.person(personaId, handle);
+  async mayUseTool(personId, name, handle = this.db) {
+    if (!UUID.test(personId ?? "") || !UUID.test(name ?? "")) return false;
+    if (handle === this.db) return this.snapshot(tx => this.mayUseTool(personId, name, tx));
+    const person = await this.person(personId, handle);
     if (person?.member_type !== "team") return false;
-    const [own] = await handle.query("SELECT permitido FROM permisos_herramientas_persona WHERE user_id=$1 AND herramienta=$2", [personaId.toLowerCase(), nombre]);
+    const [own] = await handle.query("SELECT permitido FROM permisos_herramientas_persona WHERE user_id=$1 AND herramienta=$2", [personId.toLowerCase(), name]);
     if (own) {
       if (typeof own.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
       return own.permitido;
     }
     if (!this.editable.some(role => role.id === person.role)) return false;
-    const [role] = await handle.query("SELECT permitido FROM permisos_herramientas_rol WHERE role=$1 AND herramienta=$2", [person.role, nombre]);
+    const [role] = await handle.query("SELECT permitido FROM permisos_herramientas_rol WHERE role=$1 AND herramienta=$2", [person.role, name]);
     if (!role) return false;
     if (typeof role.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
     return role.permitido;
@@ -356,15 +356,15 @@ export class PermisosStore {
   }
   // What was seeded in advance for somebody who first signs in as a guest (#328): it is withdrawn in the same way as a
   // PUT (write, with its audit and its version). roles.seen calls it with the lock.
-  async retirarLatentes(tx, userId) {
+  async withdrawSeeded(tx, userId) {
     const { tree, invalid } = await this.exceptionRows(tx, userId);
     const clean = Object.entries(tree[userId] ?? {}).flatMap(([app, actions]) =>
       Object.keys(actions).map(action => ({ kind: "persona", subject: userId, app, action, clients: null })));
     await this.write(tx, "bff:alta-invitada", clean, {}, tree, invalid);
-    const herramientas = await tx.query("SELECT herramienta FROM permisos_herramientas_persona WHERE user_id=$1", [userId]);
+    const tools = await tx.query("SELECT herramienta FROM permisos_herramientas_persona WHERE user_id=$1", [userId]);
     const legacy = await tx.query("SELECT herramienta FROM legacy_tool_person_grants WHERE user_id=$1", [userId]);
-    await this.writeHerramientas(tx, "bff:alta-invitada", [...herramientas.map(row => row.herramienta), ...legacy.map(row => `legacy:${Buffer.from(row.herramienta).toString("base64url")}`)]
-      .map(herramienta => ({ kind: "persona", subject: userId, herramienta, permitido: null })));
+    await this.writeTools(tx, "bff:alta-invitada", [...tools.map(row => row.herramienta), ...legacy.map(row => `legacy:${Buffer.from(row.herramienta).toString("base64url")}`)]
+      .map(tool => ({ kind: "persona", subject: userId, herramienta: tool, permitido: null })));
   }
 
   // Effective permissions of a person, with the source of each one. null: unknown, removed or a guest.
@@ -375,14 +375,14 @@ export class PermisosStore {
     if (synthetic) {
       if (synthetic.expires <= this.now()) return null;
       const rows = await handle.query("SELECT app, action, clients FROM permisos_persona WHERE user_id=$1", [id]);
-      const permisos = {}, sources = {};
+      const permissions = {}, sources = {};
       for (const row of rows) {
         if (synthetic.concedido && ["anuncios", "tableros"].includes(row.app) && row.action === "leer"
           && row.clients === JSON.stringify([synthetic.cliente])) {
-          permisos[row.app] = { leer: [synthetic.cliente] }; sources[row.app] = { leer: "persona" };
+          permissions[row.app] = { leer: [synthetic.cliente] }; sources[row.app] = { leer: "persona" };
         }
       }
-      return { member_type: "team", role: null, permisos, sources };
+      return { member_type: "team", role: null, permisos: permissions, sources };
     }
     const mode = await this.roles.membership?.current(handle);
     const [row] = mode === '1' ? [] : await handle.query("SELECT is_guest FROM identities WHERE user_id=$1", [id]);
@@ -393,23 +393,23 @@ export class PermisosStore {
     if ((await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
     const { role } = await this.roles.effective({ id, is_guest: false }, handle);
     const template = role ? (await this.templates(handle, role))[role] ?? {} : {}, own = (await this.exceptions(handle, id))[id] ?? {};
-    const permisos = {}, sources = {};
+    const permissions = {}, sources = {};
     for (const { id: appId } of APPS) for (const action of actionsFor(appId)) {
       if (INSTALLED.has(appId) && !INSTALLED.get(appId).roles.includes(role)) continue;
       const fromPerson = own[appId]?.[action], value = fromPerson !== undefined ? fromPerson : template[appId]?.[action];
       if (value === undefined) continue;
       ((sources[appId] ??= {})[action] = fromPerson !== undefined ? "persona" : "rol");
       // [] is «taken away»: it decides, but nothing is granted.
-      if (value === "*" || value.length) ((permisos[appId] ??= {})[action] = value);
+      if (value === "*" || value.length) ((permissions[appId] ??= {})[action] = value);
     }
-    return { member_type: "team", role: role ?? null, permisos, sources };
+    return { member_type: "team", role: role ?? null, permisos: permissions, sources };
   }
   async snapshot(callback) {
     return this.db.tx(async tx => { await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"); return callback(tx); });
   }
   // Discovery tells an explicit revocation from an unreadable scope, even with an empty catalogue. The APIs of
   // permissions keep their existing rule: an unreadable exception denies without falling back to the role.
-  async comprobarCatalogo(userId, tx) {
+  async checkCatalogue(userId, tx) {
     const person = await this.person(userId, tx);
     if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
     const { invalid } = await this.exceptionRows(tx, userId.toLowerCase());
@@ -432,13 +432,13 @@ export class PermisosStore {
     const read = async tx => {
       const registry = client === null ? null : await tx.query(REGISTRY);
       const found = await this.person(userId, tx), granted = found?.permisos[appId]?.[action];
-      let permitido = false;
+      let allowed = false;
       if (found?.member_type === "team" && granted !== undefined) {
-        if (client === null) permitido = granted === "*";
-        else if (appId === "clientes") permitido = allowedClients(granted, registry).clientes.includes(client);
-        else permitido = clientAllowed(granted, client, registryIndex(registry));
+        if (client === null) allowed = granted === "*";
+        else if (appId === "clientes") allowed = allowedClients(granted, registry).clientes.includes(client);
+        else allowed = clientAllowed(granted, client, registryIndex(registry));
       }
-      return { permitido, fuente: found?.sources[appId]?.[action] ?? "ninguna" };
+      return { permitido: allowed, fuente: found?.sources[appId]?.[action] ?? "ninguna" };
     };
     return tx ? read(tx) : this.snapshot(read);
   }
@@ -489,12 +489,12 @@ export function parseServices(text, report = console.error) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Object.keys(raw).length) throw new Error("invalid_permisos_services");
   const hashes = new Set();
   for (const [name, value] of Object.entries(raw)) {
-    const apps = value?.apps, scopes = value?.scopes ?? [], directorio = value?.directorio, jev = value?.jev, agentSubjects = value?.agent_subjects;
+    const apps = value?.apps, scopes = value?.scopes ?? [], directory = value?.directorio, jev = value?.jev, agentSubjects = value?.agent_subjects;
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(name) || !/^[0-9a-f]{64}$/.test(value?.token_sha256 ?? "") || hashes.has(value.token_sha256)
       || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent"].includes(s))
       || scopes.includes("mcp-connect-consent") && name !== "mcp"
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
-      || ![undefined, "read"].includes(directorio) || ![undefined, "productor"].includes(jev)
+      || ![undefined, "read"].includes(directory) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length
       || !(apps.length === 1 && apps[0] === "*") && apps.some(a => !app(a) && !availableName(a))) throw new Error("invalid_permisos_services");
     hashes.add(value.token_sha256);
@@ -504,7 +504,7 @@ export function parseServices(text, report = console.error) {
     // A withdrawn application cannot retain its other scopes via a stale credential.
     if (apps.length && (!allowed.length || (apps.includes(name) && !app(name)))) continue;
     out.set(name, { name, hash: Buffer.from(value.token_sha256, "hex"), apps: allowed, scopes,
-      directorio: directorio === "read", jev: jev === "productor", agentSubjects: agentSubjects === "write" });
+      directorio: directory === "read", jev: jev === "productor", agentSubjects: agentSubjects === "write" });
   }
   return out;
 }
@@ -525,8 +525,8 @@ function send(req, res, body) {
 }
 
 // services: the Map of parseServices, or null (API off: 404). isProxy(req): the connection comes from the peer «proxy».
-export function createPermisosService({ store, services, isProxy }) {
-  return async function handlePermisos(req, res) {
+export function createPermissionsService({ store, services, isProxy }) {
+  return async function handlePermissions(req, res) {
     const url = req.url ?? "", path = url.split("?")[0];
     if (path !== PREFIX.slice(0, -1) && !path.startsWith(PREFIX)) return false;
     try {
@@ -554,7 +554,7 @@ export function createPermisosService({ store, services, isProxy }) {
         if (url !== path) fail(400, "invalid_request");
         if (!service.apps.length) fail(403, "app_forbidden");
         const found = await store.snapshot(tx => store.agent(agentId, tx));
-        return send(req, res, { schema_version: PERMISOS_SCHEMA, agent_id: agentId, state: found.state,
+        return send(req, res, { schema_version: PERMISSIONS_SCHEMA, agent_id: agentId, state: found.state,
           permisos: Object.fromEntries(Object.entries(found.permisos).filter(([a]) => service.apps.includes(a))) }), true;
       }
       const person = PERSON.exec(path)?.[1];
@@ -563,26 +563,26 @@ export function createPermisosService({ store, services, isProxy }) {
         if (url !== path) fail(400, "invalid_request");
         if (!service.apps.length) fail(403, "app_forbidden");
         const found = await store.snapshot(tx => store.person(person, tx));
-        const permisos = Object.fromEntries(Object.entries(found?.member_type === "team" ? found.permisos : {}).filter(([a]) => service.apps.includes(a)));
-        return send(req, res, { schema_version: PERMISOS_SCHEMA, user_id: person.toLowerCase(), member_type: found?.member_type ?? null,
-          role: found?.member_type === "team" ? found.role : null, permisos }), true;
+        const permissions = Object.fromEntries(Object.entries(found?.member_type === "team" ? found.permisos : {}).filter(([a]) => service.apps.includes(a)));
+        return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: person.toLowerCase(), member_type: found?.member_type ?? null,
+          role: found?.member_type === "team" ? found.role : null, permisos: permissions }), true;
       }
       const list = path === PREFIX + "clientes";
       if (!list && path !== PREFIX + "comprobar") fail(404, "not_found");
       const params = new URLSearchParams(url.slice(path.length + 1)), keys = [...params.keys()];
       if (keys.some(k => !["persona", "app", "accion", ...list ? [] : ["cliente", "agente"]].includes(k)) || new Set(keys).size !== keys.length) fail(400, "invalid_request");
-      const persona = params.get("persona"), agent = params.get("agente"), appId = params.get("app"), action = params.get("accion"), client = params.get("cliente");
-      if ((agent === null ? !UUID.test(persona ?? "") : persona !== null || !AGENT_ID.test(agent)) || !app(appId) || !actionsFor(appId).includes(action) || (client !== null && (!validClient(appId, client) || !app(appId).por_cliente)))
+      const personId = params.get("persona"), agent = params.get("agente"), appId = params.get("app"), action = params.get("accion"), client = params.get("cliente");
+      if ((agent === null ? !UUID.test(personId ?? "") : personId !== null || !AGENT_ID.test(agent)) || !app(appId) || !actionsFor(appId).includes(action) || (client !== null && (!validClient(appId, client) || !app(appId).por_cliente)))
         fail(400, "invalid_request");
       // «clientes» only makes sense in an app by client: in the MCP, the question is «comprobar» with no client.
       if (list && !app(appId).por_cliente) fail(400, "invalid_request");
       if (!service.apps.includes(appId)) fail(403, "app_forbidden");
-      if (agent !== null) return send(req, res, { schema_version: PERMISOS_SCHEMA, ...await store.checkAgent(agent, appId, action, client) }), true;
-      if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [persona.toLowerCase()])).length
+      if (agent !== null) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.checkAgent(agent, appId, action, client) }), true;
+      if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [personId.toLowerCase()])).length
         && (service.name !== appId || !["anuncios", "tableros"].includes(appId))) fail(404, "not_found");
-      if (list) return send(req, res, { schema_version: PERMISOS_SCHEMA, user_id: persona.toLowerCase(), app: appId, accion: action,
-        ...await store.clients(persona, appId, action) }), true;
-      return send(req, res, { schema_version: PERMISOS_SCHEMA, ...await store.check(persona, appId, action, client) }), true;
+      if (list) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: personId.toLowerCase(), app: appId, accion: action,
+        ...await store.clients(personId, appId, action) }), true;
+      return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.check(personId, appId, action, client) }), true;
     } catch (error) {
       const status = [400, 401, 403, 404, 405, 503].includes(error.status) ? error.status : 503;
       res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" })

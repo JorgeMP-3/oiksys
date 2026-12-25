@@ -3,7 +3,7 @@ import { SERVICES } from "./installation.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { IdentityMap } from "./auth-oidc/identity-map.mjs";
-import { PuertaError } from "./auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "./auth-oidc/puerta-altas.mjs";
 
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 const MAX_ATTEMPTS = 5;
@@ -14,8 +14,8 @@ const check = (ok, status, code, field) => { if (!ok) throw new InvitationError(
 const expiry = result => Number.isSafeInteger(result.expires_at) && result.expires_at > 0 ? result.expires_at : null;
 
 export class Invitations {
-  constructor({ db, puerta, roles, issuer, now = Date.now }) {
-    this.db = db; this.puerta = puerta; this.roles = roles; this.issuer = issuer; this.now = now;
+  constructor({ db, puerta: iamGate, roles, issuer, now = Date.now }) {
+    this.db = db; this.puerta = iamGate; this.roles = roles; this.issuer = issuer; this.now = now;
   }
   async list() {
     const rows = await this.db.query(`SELECT v.id, v.user_id, v.name, v.email, v.role,
@@ -56,9 +56,9 @@ export class Invitations {
     return required;
   }
   async create(actor, body, authorized) {
-    const { nombre, correo, role } = body ?? {};
-    check(typeof nombre === "string" && nombre.trim().length > 0 && nombre.trim().length <= 150
-      && !/[\x00-\x1f]/.test(nombre), 400, "invalid_invitation", "nombre");
+    const { nombre: name, correo, role } = body ?? {};
+    check(typeof name === "string" && name.trim().length > 0 && name.trim().length <= 150
+      && !/[\x00-\x1f]/.test(name), 400, "invalid_invitation", "nombre");
     check(typeof correo === "string" && correo.length <= 254 && EMAIL.test(correo), 400, "invalid_invitation", "correo");
     const guest = role === "client";
     check(this.roles.matrix.roles.some(r => r.id === role) && (!guest || !SERVICES.plane), 400, "invalid_invitation", "role");
@@ -75,7 +75,7 @@ export class Invitations {
         WHERE lower(v.email)=lower($1) AND v.state<>'cancelled' AND (v.state<>'rejected' OR u.status='active')
         UNION ALL SELECT 1 FROM oiksys_identities WHERE lower(email)=lower($1) LIMIT 1`, [correo])).length, 409, "email_taken");
       await tx.run("INSERT INTO oiksys_users (id, plane_user_id, status, created) VALUES ($1,NULL,'active',$2)", [userId, now]);
-      await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,$3)", [userId, nombre.trim(), guest]);
+      await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,$3)", [userId, name.trim(), guest]);
       // Local guest access starts in this transaction, before the invitation can be delivered.
       if (!SERVICES.plane) check(await this.roles.membership?.current(tx) === "1", 503, "membership_unavailable");
       if (!SERVICES.plane || (await tx.query("SELECT 1 FROM local_membership_seed UNION ALL SELECT 1 FROM local_membership_mode WHERE mode='1'")).length) {
@@ -89,7 +89,7 @@ export class Invitations {
         await tx.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,NULL,$3,$4)", [actor.id, userId, role, now]);
       }
       await tx.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,plane_requested)
-        VALUES ($1,$2,$3,$4,$5,$6,'pending',$1,$7,$7,$7,$8)`, [id, userId, nombre.trim(), correo, role, actor.id, now, planeRequested]);
+        VALUES ($1,$2,$3,$4,$5,$6,'pending',$1,$7,$7,$7,$8)`, [id, userId, name.trim(), correo, role, actor.id, now, planeRequested]);
       await this.audit(tx, actor.id, id, "created");
       await this.recordEnrollmentPolicy(tx, { id, actor: actor.id, user_id: userId });
     });
@@ -162,9 +162,9 @@ export class Invitations {
           result = await this.puerta.orden("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required });
         }
         if (row.state === "pending" ? !(result && typeof result.subject === "string" && UUID.test(result.subject)) : result?.ok !== true)
-          throw new PuertaError(503, "iam_invalid_response");
+          throw new IamGateError(503, "iam_invalid_response");
       } catch (error) {
-        if (!(error instanceof PuertaError)) throw error;
+        if (!(error instanceof IamGateError)) throw error;
         const rejected = error.code === "iam_rejected" || row.attempts + 1 >= MAX_ATTEMPTS;
         await tx.run("UPDATE invitations SET state=$2, attempts=attempts+1, next_attempt=$3, updated=$4, failure_reason=$5 WHERE id=$1",
           [id, rejected ? "rejected" : row.state, this.now() + Math.min(3600000, 30000 * 2 ** Math.min(row.attempts, 7)), this.now(),

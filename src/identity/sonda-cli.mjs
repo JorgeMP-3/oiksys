@@ -1,8 +1,8 @@
 // It is run with docker exec in the BFF; cookies and bodies live only in memory.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { RegistroHerramientas } from '../herramientas.mjs';
-import { privateFile, loadDatabaseConfig, loadHerramientasConfig } from '../config.mjs';
+import { PublishedTools } from '../herramientas.mjs';
+import { privateFile, loadDatabaseConfig, loadToolsConfig } from '../config.mjs';
 import { INSTALLATION } from '../installation.mjs';
 import { connect, ready } from '../db.mjs';
 import { startProbe, endProbe, probePaths, removeAllProbes, filteredCorrectly } from './sonda.mjs';
@@ -23,8 +23,8 @@ try {
     await removeAllProbes({ db, key });
     console.log('Sondas retiradas');
   } else {
-  const config = module === 'herramienta' ? loadHerramientasConfig() : null;
-  const registry = config ? new RegistroHerramientas({ ...config, db }) : null;
+  const config = module === 'herramienta' ? loadToolsConfig() : null;
+  const registry = config ? new PublishedTools({ ...config, db }) : null;
   probe = await startProbe({ db, key, module, client, file, registry });
   const get = async (path, session, body = false) => {
     const headers = { host: INSTALLATION.host };
@@ -49,7 +49,7 @@ try {
     verify(first.status, 200, 'A: menu'); verify(second.status, 200, 'B: menu');
     if (!filteredCorrectly(module, file, first.data, second.data)) throw new Error('filtrado incorrecto');
     console.log('Menu filtering: correct');
-    const active = await registry.activa(file);
+    const active = await registry.active(file);
     async function asset(dir, prefix = '') {
       for (const entry of await readdir(dir, { withFileTypes: true })) {
         const name = prefix ? `${prefix}/${entry.name}` : entry.name;

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { paginaHerramienta } from "../src/herramientas.mjs";
+import { toolPage } from "../src/herramientas.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let run = 0;
@@ -46,7 +46,7 @@ test("the box names the tool's frame with the mark, the theme and the mode of th
   assert.match(code, /const aspecto = okFrame === "next" && [^\n]* \? `ok:frame=next;theme=\$\{okTheme\};mode=\$\{okMode\}` : null;/);
   assert.match(code, /Object\.assign\(puesto\.cloneNode\(false\), \{ name: aspecto \}\)/);
   assert.doesNotMatch(code, /sandbox|setAttribute|allow-same-origin|createElement/);
-  const page = paginaHerramienta({ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, {});
+  const page = toolPage({ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, {});
   assert.match(page, /<iframe data-caja data-src="\/m\/ejemplo\/index\.html" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Ejemplo"><\/iframe>/);
   assert.doesNotMatch(page, /<iframe[^>]* name=/);
 });

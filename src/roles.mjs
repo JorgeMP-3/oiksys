@@ -38,7 +38,7 @@ export class RoleStore {
       const [known] = await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR UPDATE", [identity.id]);
       if (legacyGuest && known?.is_guest === false) await forgetPerson(tx, [identity.id]);
       await tx.run(upsert, row);
-      if (fresh && !known) await this.permisos.retirarLatentes(tx, identity.id);
+      if (fresh && !known) await this.permisos.withdrawSeeded(tx, identity.id);
     });
     const effectiveIdentity = localGuest === undefined ? identity : { ...identity, is_guest: localGuest, local_membership: true };
     return { ...effectiveIdentity, ...await this.effective(effectiveIdentity) };

@@ -21,7 +21,7 @@ async function recover(db, config, issuer, owner) {
     await map.audit(tx, 'host', 'recovery_requested', target.user_id, issuer, target.subject);
     return target;
   });
-  const result = await config.puertaAltas.orden('recover', {
+  const result = await config.iamGate.orden('recover', {
     subject: person.subject, email, solicitud: randomUUID(),
   });
   if (result?.ok !== true) throw new Error();
@@ -47,11 +47,11 @@ try {
   if (process.argv[2] === 'recover') {
     await recover(db, config, issuer, id);
   } else if (process.argv[2] === 'resend' && existing) {
-    await config.puertaAltas.orden('reenviar', { subject: existing.subject, solicitud: randomUUID() });
+    await config.iamGate.orden('reenviar', { subject: existing.subject, solicitud: randomUUID() });
   } else if (!existing) {
     if (!process.env.FIRST_ADMIN || (await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length)
       throw new Error('Expected the original owner link');
-    const { subject } = await config.puertaAltas.orden('invitar', {
+    const { subject } = await config.iamGate.orden('invitar', {
       solicitud: id, correo: process.env.FIRST_ADMIN, nombre: text.owner, admin: true,
     });
     await new IdentityMap({ db }).firstOwner(issuer, subject, id);

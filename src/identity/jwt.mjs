@@ -88,15 +88,15 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
     modules: audiences,
     allowsMember: (module, type) => policies.get(module)?.includes(type) === true,
     jwk: { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' },
-    issue({ user, authorization_version, audience, startedAt, now = Date.now(), canal, herramienta, intento, personalTokenExpires }) {
+    issue({ user, authorization_version, audience, startedAt, now = Date.now(), canal, herramienta: tool, intento, personalTokenExpires }) {
       const claims = { iss: IDENTITY_ISSUER, aud: audience, sub: user.id, member_type: user.member_type,
         email: user.email, email_verified: user.email_verified, language: user.language,
         authorization_version, iat: Math.floor(startedAt / 1000), nbf: Math.floor(startedAt / 1000),
         exp: Math.floor(startedAt / 1000) + IDENTITY_TTL, jti: randomUUID() };
-      if (canal !== undefined || herramienta !== undefined) Object.assign(claims, { canal, herramienta });
+      if (canal !== undefined || tool !== undefined) Object.assign(claims, { canal, herramienta: tool });
       if (intento !== undefined) claims.intento = intento;
       if (personalTokenExpires !== undefined) {
-        check(canal === undefined && herramienta === undefined && intento === undefined);
+        check(canal === undefined && tool === undefined && intento === undefined);
         claims.exp = Math.min(claims.exp, Math.floor(personalTokenExpires / 1000));
         claims.canal = 'token_personal';
       }

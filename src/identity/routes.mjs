@@ -10,7 +10,7 @@ const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROB
 const PERSON = '/internal/identity/v1/people/';
 // Agentes paths (#1530): the proxy matches them decoded, case-insensitive and with merged slashes, so only the canonical
 // form is accepted (null: ambiguous, refused with 400); 'hermes' is Hermes's panel, which always needs the factor.
-export function agentesPath(pathname) {
+export function agentsPath(pathname) {
   let normal;
   try { normal = decodeURIComponent(pathname); } catch { return null; }
   normal = posix.normalize(normal.toLowerCase().replace(/\/{2,}/g, '/'));
@@ -104,7 +104,7 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login, #153) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database (#225): withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientesPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor (#1530). Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
@@ -114,7 +114,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
   const checkApplication = async (id, user) => {
     if (INSTALLED.has(id) && await applicationAllowed?.(id, user) !== true) fail(403, 'module_forbidden');
   };
-  const agentesGate = async (session, userId, hermes = false, visible = false) => {
+  const agentsGate = async (session, userId, hermes = false, visible = false) => {
     if (typeof secondFactor !== 'function') fail(503, 'identity_unavailable');
     if (await secondFactor(session, userId, hermes) === true) return;
     let holder = false;
@@ -147,16 +147,16 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     // Installed applications only get registry IDs, never the person's Plane projects.
     if (INSTALLED.has(module)) value.clients = [];
     let shadow;
-    if (INSTALLED.has(module) || clientesPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
+    if (INSTALLED.has(module) || clientsPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
       const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : module;
       const mapped = CLIENT_MODULES.includes(mappedModule);
       const compute = async () => {
         if (!mapped) return { clientes: [] };
-        const result = await panelClients(value.user.id, mappedModule, value.clients, !tool && clientesPanel === 'sombra', value.user.member_type === 'client');
+        const result = await panelClients(value.user.id, mappedModule, value.clients, !tool && clientsPanel === 'sombra', value.user.member_type === 'client');
         if (value.user.member_type === 'client') result.clientes = [];
         return result;
       };
-      if (clientesPanel === 'sombra' && !tool && !INSTALLED.has(module)) {
+      if (clientsPanel === 'sombra' && !tool && !INSTALLED.has(module)) {
         if (mapped) shadow = compute;
       } else {
         const result = await compute();
@@ -235,7 +235,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (INSTALLED.has(module) && (rawPath !== target.pathname || /%|\/\//.test(rawPath)
           || (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');
         // The raw path first: the URL parser already resolved dot segments that the proxy cleans differently.
-        if (module === 'agente' && (rawPath !== target.pathname || agentesPath(rawPath) === null)) fail(400, 'invalid_request');
+        if (module === 'agente' && (rawPath !== target.pathname || agentsPath(rawPath) === null)) fail(400, 'invalid_request');
         const cookies = (req.headers.cookie ?? '').split(';').filter(part => part.slice(0, part.indexOf('=')).trim() === '__Host-nexo');
         const local = cookies.length === 1 ? await sessions.get(cookies[0].slice(cookies[0].indexOf('=') + 1)) : null;
         if (local?.tokens?.provider === 'sonda') {
@@ -300,7 +300,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (!await sessions.active(local.id)) fail(401, 'authentication_required');
         if (revalidate && !await revalidate(local)) { cache.delete(key); fail(401, 'authentication_required'); }
         // The reason is shown only on Hermes's panel: ordinary Agentes keeps the generic refusal.
-        if (module === 'agente') { const hermes = agentesPath(rawPath) === 'hermes'; await agentesGate(local, entry.user, hermes, hermes); }
+        if (module === 'agente') { const hermes = agentsPath(rawPath) === 'hermes'; await agentsGate(local, entry.user, hermes, hermes); }
         await checkApplication(module, entry.user);
         if (own && (entry.user !== toolUser || (await b2.resolve(toolName))?.id !== tool.id)) fail(404, 'not_found');
         res.writeHead(204, { 'x-oiksys-identity': entry.token, 'cache-control': 'private, no-store' }).end();
@@ -349,7 +349,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           }
         }
         delete value._tool;
-        if (claims.aud === 'agente') await agentesGate(row.session_id ? await sessions.byId(row.session_id) : null, value.user.id);
+        if (claims.aud === 'agente') await agentsGate(row.session_id ? await sessions.byId(row.session_id) : null, value.user.id);
         if (membershipMode && (value._membership_mode ?? 'legacy') !== await membershipMode()) fail(401, 'invalid_identity');
         delete value._membership_mode;
         if (membership) {

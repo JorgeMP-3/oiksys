@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, writeFile, chmod, symlink, link, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig, loadPermisosConfig, loadClientRegistryConfig } from "../src/config.mjs";
+import { loadConfig, loadPermissionsConfig, loadClientRegistryConfig } from "../src/config.mjs";
 import { sectionParams } from "../src/sections.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 const OWNER="00000000-0000-4000-8000-000000000001";
@@ -51,28 +51,28 @@ test("own login: off without its secret; with it, a configurable issuer and its 
 });
 test("permissions: with no file there is no service API; with it, private, valid and only with the identity of modules",async t=>{
   const dir=await tempDir(t,"nexo-permisos-"), file=join(dir,"servicios"), identity={isInternalRequest:()=>true};
-  assert.equal(await loadPermisosConfig({},identity),null);
+  assert.equal(await loadPermissionsConfig({},identity),null);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"a".repeat(64),apps:["*"]}}),{mode:0o600});
   const env={OIKSYS_PERMISOS_SERVICES_FILE:file};
-  assert.deepEqual([...(await loadPermisosConfig(env,identity)).services.keys()],["mcp"]);
-  await assert.rejects(()=>loadPermisosConfig(env,undefined),/identidad/);
-  await chmod(file,0o644); await assert.rejects(()=>loadPermisosConfig(env,identity),/privado/); await chmod(file,0o600);
-  await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermisosConfig(env,identity));
+  assert.deepEqual([...(await loadPermissionsConfig(env,identity)).services.keys()],["mcp"]);
+  await assert.rejects(()=>loadPermissionsConfig(env,undefined),/identidad/);
+  await chmod(file,0o644); await assert.rejects(()=>loadPermissionsConfig(env,identity),/privado/); await chmod(file,0o600);
+  await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermissionsConfig(env,identity));
 });
 test("removed applications leave no credentials in either internal API and never block active services", async t => {
   const file = join(await tempDir(t, "inactive-application-"), "services");
   const env = { OIKSYS_PERMISOS_SERVICES_FILE: file };
   const inactive = { cita: { token_sha256: "a".repeat(64), apps: ["cita"], client_registry: "read", directorio: "read" } };
   await writeFile(file, JSON.stringify(inactive), { mode: 0o600 });
-  assert.equal(await loadPermisosConfig(env, undefined), null);
+  assert.equal(await loadPermissionsConfig(env, undefined), null);
   assert.equal(await loadClientRegistryConfig(env, undefined), null);
   await writeFile(file, JSON.stringify({ ...inactive, mcp: { token_sha256: "b".repeat(64), apps: ["crm", "cita"] } }));
   const identity = { isInternalRequest: () => true };
-  const { services } = await loadPermisosConfig(env, identity);
+  const { services } = await loadPermissionsConfig(env, identity);
   assert.deepEqual([...services.keys()], ["mcp"]);
   assert.deepEqual(services.get("mcp").apps, ["crm"]);
   assert.deepEqual([...(await loadClientRegistryConfig(env, identity)).services.keys()], ["mcp"]);
-  assert.equal(await loadPermisosConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), null);
+  assert.equal(await loadPermissionsConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), null);
 });
 
 test("section filters preserve opaque cursor and restrict dates, identity and granularity",()=>{
@@ -115,7 +115,7 @@ test('the gate requires the own login and a private token different from the OID
   await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /OIKSYS_BFF_IAM_ORIGIN/);
   env.OIKSYS_BFF_IAM_ORIGIN = 'http://192.0.2.59:8082';
   const config = await loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token });
-  assert.equal(config.puertaAltas.origin, 'http://192.0.2.59:8082');
+  assert.equal(config.iamGate.origin, 'http://192.0.2.59:8082');
   await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: oidc }), /inode/);
   await chmod(token, 0o644);
   await assert.rejects(() => loadConfig({ ...env, NEXO_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /privado/);
@@ -157,9 +157,9 @@ test('membership flag defaults off and accepts only shadow or authority modes', 
 
 test('adopted enrollment resend flag defaults off and accepts only 0 or 1', async t => {
   const {env}=await external(t);
-  assert.equal((await loadConfig(env)).altasResend, false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'0'})).altasResend, false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'1'})).altasResend, true);
+  assert.equal((await loadConfig(env)).adoptedResend, false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'0'})).adoptedResend, false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'1'})).adoptedResend, true);
   await assert.rejects(()=>loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'yes'}), /OIKSYS_BFF_ALTAS_RESEND/);
 });
 

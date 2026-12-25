@@ -7,29 +7,29 @@ import { INSTALLATION } from "./installation.mjs";
 // Reports are only kept from the installation's own pages: the shell and its login.
 const SHELL_HOST = new URL(INSTALLATION.origin).hostname, IAM_HOST = new URL(INSTALLATION.login).hostname;
 
-const DIRECTIVAS = new Set("base-uri child-src connect-src default-src font-src form-action frame-ancestors frame-src img-src manifest-src media-src object-src script-src script-src-elem script-src-attr style-src style-src-elem style-src-attr worker-src upgrade-insecure-requests require-trusted-types-for trusted-types".split(" "));
-const PAGINAS = new Set(["aplicaciones", "guias", "noticias", "incidencias", "shell", "tu-proyecto", "auth", ...MODULE_PAGES]);
+const DIRECTIVES = new Set("base-uri child-src connect-src default-src font-src form-action frame-ancestors frame-src img-src manifest-src media-src object-src script-src script-src-elem script-src-attr style-src style-src-elem style-src-attr worker-src upgrade-insecure-requests require-trusted-types-for trusted-types".split(" "));
+const KNOWN_PAGES = new Set(["aplicaciones", "guias", "noticias", "incidencias", "shell", "tu-proyecto", "auth", ...MODULE_PAGES]);
 
 // The pages of the new frame (/next/…, public/_frame/v1/pages.js). A report from one of them is counted under that
 // page, so the reports say which screen of the frame broke the policy; before, every one of them fell under «/[otra]/».
-const MARCO = Object.values(PAGES).filter(path => path !== PAGES.home).sort((a, b) => b.length - a.length);
+const FRAME_PAGES = Object.values(PAGES).filter(path => path !== PAGES.home).sort((a, b) => b.length - a.length);
 
 /**
  * The page a report is counted under, from the path of its document. Only known names: any other segment can be an
  * identifier or personal data (the page of one client, /next/clientes/<id>/, is counted under the list).
  */
-export function paginaDeInforme(pathname) {
+export function reportPage(pathname) {
   const first = pathname.split("/")[1];
   if (first === "next") {
     const path = pathname.endsWith("/") ? pathname : pathname + "/";
-    return path === PAGES.home ? PAGES.home : MARCO.find(page => path.startsWith(page)) ?? "/next/[otra]/";
+    return path === PAGES.home ? PAGES.home : FRAME_PAGES.find(page => path.startsWith(page)) ?? "/next/[otra]/";
   }
-  return PAGINAS.has(first) ? `/${first}/` : first ? "/[otra]/" : "/";
+  return KNOWN_PAGES.has(first) ? `/${first}/` : first ? "/[otra]/" : "/";
 }
 
-function normalizar(body, modern) {
+function normalise(body, modern) {
   const directive = modern ? body?.effectiveDirective : body?.["effective-directive"] ?? body?.["violated-directive"];
-  if (!DIRECTIVAS.has(directive)) return null;
+  if (!DIRECTIVES.has(directive)) return null;
   const blocked = modern ? body?.blockedURL : body?.["blocked-uri"];
   const document = modern ? body?.documentURL : body?.["document-uri"];
   let page;
@@ -38,7 +38,7 @@ function normalizar(body, modern) {
   if (!((page.protocol === "https:" && [SHELL_HOST, IAM_HOST].includes(page.hostname)) || (page.protocol === "http:" && local))) return null;
   const doc = page.hostname === IAM_HOST ? "iam" : "shell";
   // Only names of known paths: an arbitrary segment may be an identifier or personal data.
-  const path = doc === "iam" ? "/" : paginaDeInforme(page.pathname);
+  const path = doc === "iam" ? "/" : reportPage(page.pathname);
   let origin = null;
   if (["inline", "eval", "wasm-eval", "data", "blob", "self"].includes(blocked)) origin = blocked;
   else try {
@@ -50,7 +50,7 @@ function normalizar(body, modern) {
 
 // After a refusal nothing more is read or drained: it stops listening, asks to close the connection and the socket is
 // destroyed when the answer is sent. So an endless body costs the BFF no work after the 413, 415 or 429.
-function cortar(req, res, error) {
+function cutOff(req, res, error) {
   req.removeAllListeners("data");
   req.pause();
   if (res) {
@@ -61,23 +61,23 @@ function cortar(req, res, error) {
   return error;
 }
 
-export function colectorCsp(now = Date.now) {
+export function cspCollector(now = Date.now) {
   let start = now(), count = 0;
-  const agregados = new Map(), recientes = [];
+  const aggregated = new Map(), recent = [];
   return {
     async recibir(req, res) {
       const time = now();
       if (time < start || time - start >= 60_000) { start = time; count = 0; }
-      if (++count > 120) throw cortar(req, res, new OAuthError(429, "rate_limited"));
+      if (++count > 120) throw cutOff(req, res, new OAuthError(429, "rate_limited"));
       const type = (req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
-      if (!["application/csp-report", "application/reports+json"].includes(type)) throw cortar(req, res, new OAuthError(415, "unsupported_media_type"));
+      if (!["application/csp-report", "application/reports+json"].includes(type)) throw cutOff(req, res, new OAuthError(415, "unsupported_media_type"));
       const declared = Number(req.headers["content-length"]);
-      if (declared > 16384) throw cortar(req, res, new OAuthError(413, "body_too_large"));
+      if (declared > 16384) throw cutOff(req, res, new OAuthError(413, "body_too_large"));
       const chunks = []; let size = 0;
       const bytes = await new Promise((resolve, reject) => {
         req.on("data", chunk => {
           size += chunk.length;
-          if (size > 16384) { chunks.length = 0; reject(cortar(req, res, new OAuthError(413, "body_too_large"))); }
+          if (size > 16384) { chunks.length = 0; reject(cutOff(req, res, new OAuthError(413, "body_too_large"))); }
           else chunks.push(chunk);
         });
         req.on("end", () => resolve(Buffer.concat(chunks)));
@@ -88,17 +88,17 @@ export function colectorCsp(now = Date.now) {
       // Safari sends one report in the modern form under the older type, so there the form is told by its content.
       const list = type === "application/reports+json", modern = list || value?.type === "csp-violation";
       const reports = list ? (Array.isArray(value) ? value.filter(v => v?.type === "csp-violation").map(v => v.body) : []) : [modern ? value.body : value?.["csp-report"]];
-      const items = reports.map(v => normalizar(v, modern));
+      const items = reports.map(v => normalise(v, modern));
       if (!items.length || items.some(v => !v)) throw new OAuthError(400, "invalid_report");
       for (const item of items) {
         const key = JSON.stringify(item);
-        if (!agregados.has(key) && agregados.size >= 100) agregados.delete(agregados.keys().next().value);
-        const previous = agregados.get(key) ?? 0;
-        agregados.delete(key); agregados.set(key, previous + 1);
-        recientes.push({ ...item, recibido: new Date(time).toISOString() });
-        if (recientes.length > 100) recientes.shift();
+        if (!aggregated.has(key) && aggregated.size >= 100) aggregated.delete(aggregated.keys().next().value);
+        const previous = aggregated.get(key) ?? 0;
+        aggregated.delete(key); aggregated.set(key, previous + 1);
+        recent.push({ ...item, recibido: new Date(time).toISOString() });
+        if (recent.length > 100) recent.shift();
       }
     },
-    leer() { return { schema_version: "oiksys.csp-informes.v1", agregados: [...agregados].map(([key, total]) => ({ ...JSON.parse(key), total })), recientes: [...recientes].reverse() }; }
+    leer() { return { schema_version: "oiksys.csp-informes.v1", agregados: [...aggregated].map(([key, total]) => ({ ...JSON.parse(key), total })), recientes: [...recent].reverse() }; }
   };
 }

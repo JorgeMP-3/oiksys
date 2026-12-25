@@ -20,7 +20,7 @@ import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
-import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
+import { packagedCatalogue } from "../../src/capacidades.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
@@ -553,7 +553,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const closers = [], t = { after: (fn) => closers.push(fn) };
   f = await bff(t, { construir: !dist, dist, buscador: true, views: true, names,
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
-      || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)), catalogo: catalogoEmpaquetado });
+      || f.server.permissionsStore.mayUseTool(person, id, tx)), catalogo: packagedCatalogue });
   Object.assign(options, { signIn, person });
   [newsMode, viewsMode] = [news, views];
   await publishExamples();

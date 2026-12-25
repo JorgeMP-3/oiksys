@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Invitations } from "../src/invitaciones.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { PuertaError } from "../src/auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "../src/auth-oidc/puerta-altas.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
 const owner = { id: "00000000-0000-4000-8000-000000000001", can_manage_roles: true, is_owner: true };
@@ -15,7 +15,7 @@ test('a failure that lasts stops being retried and asks for attention', async t 
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, calls = 0;
   const store = new Invitations({ db, roles, issuer, now: () => clock,
-    puerta: { async orden() { calls++; throw new PuertaError(503, 'iam_unavailable'); } } });
+    puerta: { async orden() { calls++; throw new IamGateError(503, 'iam_unavailable'); } } });
   await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
   for (let hour = 0; hour < 40; hour++) { clock += 3600000; await store.drain(); }
   assert.equal(calls, 5);
@@ -37,7 +37,7 @@ test('two overlapping drains make one call and respect the next time limit', asy
   const store = new Invitations({ db, roles, issuer, now: () => clock, puerta: { async orden() {
     calls++;
     if (calls === 2) { start(); await waiting; }
-    throw new PuertaError(503, 'iam_unavailable');
+    throw new IamGateError(503, 'iam_unavailable');
   } } });
   const { id } = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
   clock += 30000;
@@ -66,7 +66,7 @@ test("an invitation keeps its role and retries with the same request after a fai
   let online = false, clock = 1000;
   const door = { async orden(order, data) {
     calls.push({ order, data });
-    if (!online) throw new PuertaError(503, "iam_unavailable");
+    if (!online) throw new IamGateError(503, "iam_unavailable");
     return { subject };
   } };
   const roles = new RoleStore(db, matrix, [owner.id]);
@@ -90,7 +90,7 @@ test('each resend uses a new key, which it keeps if the answer is lost', async t
   const calls = [], door = { async orden(order, data) {
     calls.push({ order, data });
     if (order === 'invitar') return { subject };
-    if (fail) { fail = false; throw new PuertaError(503, 'iam_unavailable'); }
+    if (fail) { fail = false; throw new IamGateError(503, 'iam_unavailable'); }
     return { ok: true };
   } };
   const store = new Invitations({ db, roles, puerta: door, issuer, now: () => clock });
@@ -109,7 +109,7 @@ test("a pending cancellation is retried without sending the invitation again", a
   let clock = 1000, online = false;
   const door = { async orden(order, data) {
     calls.push({ order, data });
-    if (!online) throw new PuertaError(503, "iam_unavailable");
+    if (!online) throw new IamGateError(503, "iam_unavailable");
     return { ok: true };
   } };
   const roles = new RoleStore(db, matrix, [owner.id]);
@@ -182,7 +182,7 @@ test('retrying after the limit invites again with the same key and the counter a
   let clock = 1000, online = false;
   const calls = [], store = new Invitations({ db, roles, issuer, now: () => clock, puerta: { async orden(order, data) {
     calls.push({ order, data });
-    if (!online) throw new PuertaError(503, 'iam_unavailable');
+    if (!online) throw new IamGateError(503, 'iam_unavailable');
     return { subject };
   } } });
   const { id } = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
@@ -219,7 +219,7 @@ test('retrying a resend that reached the limit repeats the resend with its key, 
   const calls = [], store = new Invitations({ db, roles, issuer, now: () => clock, puerta: { async orden(order, data) {
     calls.push({ order, data });
     if (order === 'invitar') return { subject };
-    if (!online) throw new PuertaError(503, 'iam_unavailable');
+    if (!online) throw new IamGateError(503, 'iam_unavailable');
     return { ok: true };
   } } });
   const { id } = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
@@ -237,7 +237,7 @@ test('retrying a resend that reached the limit repeats the resend with its key, 
 test('a refusal of the identity service (address taken) cannot be retried', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let calls = 0;
-  const store = new Invitations({ db, roles, issuer, puerta: { async orden() { calls++; throw new PuertaError(409, 'iam_rejected'); } } });
+  const store = new Invitations({ db, roles, issuer, puerta: { async orden() { calls++; throw new IamGateError(409, 'iam_rejected'); } } });
   const { id, user_id } = await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true);
   const [row] = await store.list();
   assert.equal(row.state, 'rejected'); assert.equal(row.retryable, false);

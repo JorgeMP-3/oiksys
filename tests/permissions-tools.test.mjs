@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
 import { bff, publicar, manifiesto } from '../test-support/herramientas.mjs';
 import { PUBLIC_ORIGIN } from '../src/oauth-client.mjs';
-import { PermisosStore } from '../src/permisos.mjs';
+import { PermissionsStore } from '../src/permisos.mjs';
 import { RoleStore } from '../src/roles.mjs';
 import { testDb } from '../test-support/pg.mjs';
 
@@ -11,12 +11,12 @@ const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import
 const OWNER='00000000-0000-4000-8000-000000000001', ANA='00000000-0000-4000-8000-000000000002',
   BEA='00000000-0000-4000-8000-000000000003', GUEST='00000000-0000-4000-8000-000000000004';
 const TOOL_NAME='resumen-clientes', OTHER_NAME='otra-herramienta', TOOL='11111111-1111-4111-8111-111111111111', OTHER='22222222-2222-4222-8222-222222222222';
-const registry={publicadas:async()=>[{id:TOOL,nombre:TOOL_NAME,titulo:'Resumen',publicacion:{nivel:'general'}},
+const registry={published:async()=>[{id:TOOL,nombre:TOOL_NAME,titulo:'Resumen',publicacion:{nivel:'general'}},
   {id:OTHER,nombre:OTHER_NAME,titulo:'Otra',publicacion:{nivel:'grupo',roles:['paid']}}]};
 
 async function setup(t) {
   const db=await testDb(t), roles=new RoleStore(db,matrix,[OWNER]);
-  const store=new PermisosStore(db,matrix,roles,()=>1000);
+  const store=new PermissionsStore(db,matrix,roles,()=>1000);
   await db.run("INSERT INTO tool_registry VALUES ($1,$2,'Resumen','active'),($3,$4,'Otra','active')", [TOOL, TOOL_NAME, OTHER, OTHER_NAME]);
   for (const [id,guest] of [[OWNER,false],[ANA,false],[BEA,false],[GUEST,true]]) await roles.seen({id,display_name:'Persona',is_guest:guest});
   for (const id of [ANA,BEA]) await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)",[id,OWNER]);
@@ -32,7 +32,7 @@ const role=(value,tool=TOOL)=>({kind:'rol',role:'paid',herramienta:tool,action:'
 const person=(id,value,tool=TOOL)=>({kind:'persona',user_id:id,herramienta:tool,action:'usar',permitido:value});
 
 test('use per tool: it denies by default, inherits and applies the exception by person', async t=>{
-  const f=await setup(t), allowed=(id,tool=TOOL)=>f.store.puedeUsarHerramienta(id,tool);
+  const f=await setup(t), allowed=(id,tool=TOOL)=>f.store.mayUseTool(id,tool);
   assert.equal(await allowed(ANA),false); assert.equal(await allowed(GUEST),false);
   assert.equal((await f.put([role(true)])).status,200);
   assert.equal(await allowed(ANA),true); assert.equal(await allowed(BEA),true); assert.equal(await allowed(ANA,OTHER),false);
@@ -68,8 +68,8 @@ test('administration: a single catalogue, atomic writes and audit/versions', asy
   assert.equal((await f.put([role(true,'no-publicada'),{kind:'rol',role:'paid',app:'crm',action:'leer',clients:'*'}])).status,400);
   assert.equal((await f.store.read(f.owner)).body.version,beforeInvalid, 'no partial change');
   assert.equal((await f.put([role(true)],null)).status,503);
-  await assert.rejects(f.store.read(f.owner,{publicadas:async()=>{throw new Error('sin registro');}}));
-  const personal={publicadas:async()=>[{id:TOOL,nombre:TOOL_NAME,titulo:'Personal',publicacion:{nivel:'personal'}}]};
+  await assert.rejects(f.store.read(f.owner,{published:async()=>{throw new Error('sin registro');}}));
+  const personal={published:async()=>[{id:TOOL,nombre:TOOL_NAME,titulo:'Personal',publicacion:{nivel:'personal'}}]};
   const orphaned = (await f.store.read(f.owner,personal)).body;
   assert.ok(orphaned.herramientas.some(item => item.id === TOOL && item.state === 'unpublished'));
   assert.deepEqual(orphaned.herramientas_no_publicadas,[TOOL]);
@@ -95,16 +95,16 @@ test('a failure of the database goes up; a person who has just become a guest ke
   await f.db.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,0)",[GUEST,TOOL,OWNER]);
   await f.roles.seen({id:GUEST,display_name:'Invitada',is_guest:true});
   assert.deepEqual(await f.db.query('SELECT permitido FROM permisos_herramientas_persona WHERE user_id=$1',[GUEST]),[]);
-  assert.equal(await f.store.puedeUsarHerramienta(GUEST,TOOL),false);
+  assert.equal(await f.store.mayUseTool(GUEST,TOOL),false);
   const broken={query:async()=>{throw new Error('sin base');}};
-  await assert.rejects(f.store.puedeUsarHerramienta(ANA,TOOL,broken));
+  await assert.rejects(f.store.mayUseTool(ANA,TOOL,broken));
 });
 
 
 test('an unreadable decision passes the error on instead of denying it in silence', async t => {
   const f=await setup(t), original=f.store.person.bind(f.store);
   f.store.person=async()=>({member_type:'team',role:'paid'});
-  await assert.rejects(f.store.puedeUsarHerramienta(ANA,TOOL,{query:async()=>[{permitido:'no-legible'}]}), /permiso_herramienta_invalido/);
+  await assert.rejects(f.store.mayUseTool(ANA,TOOL,{query:async()=>[{permitido:'no-legible'}]}), /permiso_herramienta_invalido/);
   f.store.person=original;
 });
 
@@ -173,7 +173,7 @@ test('unmatched legacy grants remain visible, grant nothing and can be removed',
   const orphan = snapshot.herramientas.find(item => item.nombre === name);
   assert.equal(orphan.state, 'orphan');
   assert.equal(snapshot.herramientas_roles.paid[orphan.id], true);
-  assert.equal(await f.store.puedeUsarHerramienta(ANA, orphan.id), false);
+  assert.equal(await f.store.mayUseTool(ANA, orphan.id), false);
   assert.equal((await f.put([role(null, orphan.id)])).status, 200);
   assert.equal((await f.db.query('SELECT count(*)::int AS n FROM legacy_tool_role_grants'))[0].n, 0);
 });
@@ -182,6 +182,6 @@ test('removing an installation role also removes its old tool grants', async t =
   const { db, roles, put } = await setup(t);
   assert.equal((await put([role(true)])).status, 200);
   const reduced = { ...matrix, roles: matrix.roles.filter(entry => entry.id !== 'paid') };
-  const store = new PermisosStore(db, reduced, roles);
-  assert.equal(await store.puedeUsarHerramienta(ANA, TOOL), false);
+  const store = new PermissionsStore(db, reduced, roles);
+  assert.equal(await store.mayUseTool(ANA, TOOL), false);
 });

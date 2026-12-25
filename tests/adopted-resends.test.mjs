@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { testDb } from '../test-support/pg.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
 import { AdoptedResends } from '../src/adopted-resends.mjs';
-import { PuertaError } from '../src/auth-oidc/puerta-altas.mjs';
+import { IamGateError } from '../src/auth-oidc/puerta-altas.mjs';
 import { auditLog } from '../src/registro.mjs';
 
 const issuer = 'https://id.oiksys.test/application/o/oiksys-app/';
@@ -54,7 +54,7 @@ test('an answer that also says when the link expires is a sent mail, and one wit
 test('ambiguous failure is retried with the same UUID and a later explicit resend gets a new one', async t => {
   let failed = false;
   const { person, subject, calls, store } = await fixture(t, () => {
-    if (!failed) { failed = true; throw new PuertaError(503, 'iam_unavailable'); }
+    if (!failed) { failed = true; throw new IamGateError(503, 'iam_unavailable'); }
     return { ok: true };
   });
   let clock = 1000; store.now = () => clock;
@@ -89,7 +89,7 @@ test('only authorized actors and unchanged unentered adoptions can be requested'
 });
 
 test('a queued request is rejected if the adopted identity changes before its retry', async t => {
-  const { db, person, calls, store } = await fixture(t, () => { throw new PuertaError(503, 'iam_unavailable'); });
+  const { db, person, calls, store } = await fixture(t, () => { throw new IamGateError(503, 'iam_unavailable'); });
   let clock = 1000; store.now = () => clock;
   const request = randomUUID();
   await store.resend(actor, person, request, async () => true);

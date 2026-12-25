@@ -1,4 +1,4 @@
-export const CSP_INFORMES = "; report-uri /api/bff/v1/csp-informes; report-to csp";
+export const CSP_REPORTS = "; report-uri /api/bff/v1/csp-informes; report-to csp";
 export const REPORTING_ENDPOINTS = 'csp="/api/bff/v1/csp-informes"';
 
 // The built files on their own, with the CSP of the portal and no session: a preview, and what the tests of a page open.
@@ -81,7 +81,7 @@ export async function staticResponse(req, res, data, type, asset) {
   return res.end(req.method === 'HEAD' ? undefined : data);
 }
 
-export const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src " + (INSTALLATION.vista ?? "'none'") + "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + CSP_INFORMES;
+export const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src " + (INSTALLATION.vista ?? "'none'") + "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + CSP_REPORTS;
 const types = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",

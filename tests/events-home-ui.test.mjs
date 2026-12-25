@@ -12,7 +12,7 @@ import { build } from "../test-support/build.mjs";
 import { createBffServer } from "../src/server.mjs";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
-import { RECIBIR, firmar } from "../src/eventos.mjs";
+import { RECEIVE_PATH, sign } from "../src/eventos.mjs";
 import { handleProfile } from "../src/profile.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { PUBLIC_ORIGIN, INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
@@ -51,9 +51,9 @@ async function setup(t, events) {
     await server.roleStore.seen({ id, is_guest: false, display_name: "Persona de prueba" });
     assert.equal((await server.roleStore.confirm(owner, id, "paid")).status, 200);
     await handleProfile({ method: "PUT", userId: id, db: server.db, body: { status: "skipped" } });
-    const { version } = (await server.permisosStore.read(owner)).body;
+    const { version } = (await server.permissionsStore.read(owner)).body;
     const as = tx => server.roleStore.effective({ id: OWNER, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
-    assert.equal((await server.permisosStore.update(owner, { version, changes: [{ kind: "persona", user_id: id, app: "crm", action: "leer", clients: [project] }] }, as)).status, 200);
+    assert.equal((await server.permissionsStore.update(owner, { version, changes: [{ kind: "persona", user_id: id, app: "crm", action: "leer", clients: [project] }] }, as)).status, 200);
     return id;
   }
   // Synthetic Eventos: the signed POST of §7, like the dispatcher.
@@ -63,8 +63,8 @@ async function setup(t, events) {
       origen: "salida", entidad: { tipo: "fuente_crm", id: `crm:${randomUUID()}`, cliente: client }, secuencia: null,
       actor: { tipo: "automatizacion", id: "crmnav", via: "servicio" }, ocurrido_en: new Date(Date.now() - 20 * 60_000).toISOString(),
       correlacion: null, datos: { cambio: change, lote: change, origen: "crmnav", desde: "2026-11-03", hasta: "2026-11-04" } });
-    const response = await fetch(origin + RECIBIR, { method: "POST", body, headers: { "content-type": "application/json", "webhook-id": id,
-      "webhook-timestamp": String(ts), "webhook-signature": firmar(SECRET, id, ts, body), "oiksys-suscripcion": "bff-inicio-crm",
+    const response = await fetch(origin + RECEIVE_PATH, { method: "POST", body, headers: { "content-type": "application/json", "webhook-id": id,
+      "webhook-timestamp": String(ts), "webhook-signature": sign(SECRET, id, ts, body), "oiksys-suscripcion": "bff-inicio-crm",
       "oiksys-evento-tipo": "crm.resultados.actualizados" } });
     return response.status;
   }

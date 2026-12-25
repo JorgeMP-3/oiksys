@@ -441,13 +441,13 @@ test('both BFF slots use the same database mode in the permissions snapshot', as
   await new ClientRegistry(f.db, () => 1).create(OWNER, { name: 'Synthetic client' }, async () => true);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer',$2,$3,0)", [MEMBER, JSON.stringify('*'), OWNER]);
   await f.db.run("INSERT INTO local_membership VALUES ($1,'client')", [MEMBER]);
-  const before = await f.server.permisosStore.clients(MEMBER, 'anuncios', 'leer');
+  const before = await f.server.permissionsStore.clients(MEMBER, 'anuncios', 'leer');
   assert.equal(before.clientes.length, 1);
   const second = createBffServer({ ...f.config, membershipMode: '1' }, { db: f.db, fetchImpl: f.fetchImpl });
   second.listen(0, '127.0.0.1'); await once(second, 'listening'); t.after(() => close(second));
   assert.equal(await second.membershipReady, true);
   const [oldSlot, newSlot] = await Promise.all([
-    f.server.permisosStore.clients(MEMBER, 'anuncios', 'leer'), second.permisosStore.clients(MEMBER, 'anuncios', 'leer')
+    f.server.permissionsStore.clients(MEMBER, 'anuncios', 'leer'), second.permissionsStore.clients(MEMBER, 'anuncios', 'leer')
   ]);
   assert.deepEqual(oldSlot, newSlot);
   assert.deepEqual(oldSlot.clientes, []);
@@ -457,7 +457,7 @@ test('both BFF slots use the same database mode in the permissions snapshot', as
   rollback.listen(0, '127.0.0.1'); await once(rollback, 'listening'); t.after(() => close(rollback));
   assert.equal(await rollback.membershipReady, true);
   const [afterOld, afterNew] = await Promise.all([
-    f.server.permisosStore.clients(MEMBER, 'anuncios', 'leer'), second.permisosStore.clients(MEMBER, 'anuncios', 'leer')
+    f.server.permissionsStore.clients(MEMBER, 'anuncios', 'leer'), second.permissionsStore.clients(MEMBER, 'anuncios', 'leer')
   ]);
   assert.deepEqual(afterOld, afterNew);
   assert.equal(afterOld.clientes.length, 1);
@@ -1138,7 +1138,7 @@ test("permissions (oiksys.permisos.v1): the panel reads and writes with CSRF, it
   assert.equal((await put(owner.cookie,"otro",{version:0,changes:[change]})).status,403,"without CSRF");
   assert.equal((await put(owner.cookie,csrf,{version:0,changes:[change]},"https://otro.example")).status,403,"another Origin");
   assert.deepEqual(await (await put(owner.cookie,csrf,{version:0,changes:[change]})).json(),{version:1});
-  assert.equal(await f.server.permisosStore.check(MEMBER,"anuncios","leer").then(r=>r.permitido),true);
+  assert.equal(await f.server.permissionsStore.check(MEMBER,"anuncios","leer").then(r=>r.permitido),true);
   const [entry]=(await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries;
   assert.deepEqual([entry.kind,entry.scope,entry.app,entry.operation,entry.after,entry.target.display_name],["permiso","persona","anuncios","leer","*","Miembro"]);
   const memberCsrf=(await (await f.authenticated(member.cookie,"/auth/session")).json()).csrf_token;

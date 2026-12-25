@@ -2,17 +2,17 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { newClientId } from "./clientes.mjs";
 
-export async function emitirCliente(tx, cliente, acciones, actor, at) {
-  const persona = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(actor);
-  const sobre = { schema_version: "oiksys.eventos.v1", id: "ev_" + newClientId().slice(3),
+export async function emitClient(tx, client, actions, actor, at) {
+  const person = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(actor);
+  const envelope = { schema_version: "oiksys.eventos.v1", id: "ev_" + newClientId().slice(3),
     tipo: "oiksys.cliente.cambiado", version_tipo: 2, emisor: "oiksys", origen: "salida",
-    entidad: { tipo: "cliente", id: cliente.id, cliente: cliente.id }, secuencia: cliente.version,
-    actor: persona ? { tipo: "persona", id: actor, via: "web" } : { tipo: "desconocido", id: null, via: "servicio" },
+    entidad: { tipo: "cliente", id: client.id, cliente: client.id }, secuencia: client.version,
+    actor: person ? { tipo: "persona", id: actor, via: "web" } : { tipo: "desconocido", id: null, via: "servicio" },
     ocurrido_en: new Date(at).toISOString(), correlacion: null,
-    datos: { acciones, estado: cliente.state, link_version: cliente.plane?.link_version ?? null,
-      proyecto_plane: cliente.plane?.project_id ?? null } };
+    datos: { acciones: actions, estado: client.state, link_version: client.plane?.link_version ?? null,
+      proyecto_plane: client.plane?.project_id ?? null } };
   await tx.run("INSERT INTO eventos_salida (id,tipo,version_tipo,entidad_id,secuencia,sobre) VALUES ($1,$2,$3,$4,$5,$6::jsonb)",
-    [sobre.id, sobre.tipo, 2, cliente.id, cliente.version, sobre]);
+    [envelope.id, envelope.tipo, 2, client.id, client.version, envelope]);
 }
 
 const encode = (txid, seq) => Buffer.from(`${txid}.${seq}`).toString("base64url");
@@ -24,16 +24,16 @@ function decode(value) {
   if (id > 18446744073709551615n || seq > 9223372036854775807n) throw new Error("invalid_request");
   return [id, seq];
 }
-export async function leerSalida(db, desde, limite) {
-  if (!Number.isInteger(limite) || limite < 1 || limite > 500) throw new Error("invalid_request");
+export async function readOutbox(db, after, limit) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error("invalid_request");
   return db.tx(async tx => {
     await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-    const [poda] = await tx.query("SELECT txid::text, seq FROM eventos_salida_poda");
-    let [id, seq] = desde === null ? (poda ? [BigInt(poda.txid), BigInt(poda.seq)] : [0n, 0n]) : decode(desde);
-    if (poda && (id < BigInt(poda.txid) || (id === BigInt(poda.txid) && seq < BigInt(poda.seq)))) throw new Error("cursor_expired");
+    const [pruned] = await tx.query("SELECT txid::text, seq FROM eventos_salida_poda");
+    let [id, seq] = after === null ? (pruned ? [BigInt(pruned.txid), BigInt(pruned.seq)] : [0n, 0n]) : decode(after);
+    if (pruned && (id < BigInt(pruned.txid) || (id === BigInt(pruned.txid) && seq < BigInt(pruned.seq)))) throw new Error("cursor_expired");
     // Qualify the column so ORDER BY uses xid8, not the text returned for the cursor.
-    const rows = await tx.query("SELECT txid::text, seq, sobre FROM eventos_salida WHERE (txid,seq) > ($1::text::xid8,$2::bigint) AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY eventos_salida.txid,seq LIMIT $3", [String(id), String(seq), limite + 1]);
-    const mas = rows.length > limite, page = rows.slice(0, limite);
+    const rows = await tx.query("SELECT txid::text, seq, sobre FROM eventos_salida WHERE (txid,seq) > ($1::text::xid8,$2::bigint) AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY eventos_salida.txid,seq LIMIT $3", [String(id), String(seq), limit + 1]);
+    const more = rows.length > limit, page = rows.slice(0, limit);
     if (page.length) { id = BigInt(page.at(-1).txid); seq = BigInt(page.at(-1).seq); }
     const [health] = await tx.query(`SELECT
       least((SELECT count(*) FROM (
@@ -47,10 +47,10 @@ export async function leerSalida(db, desde, limite) {
         FROM eventos_salida WHERE (txid,seq) > ($1::text::xid8,$2::bigint)
         ORDER BY eventos_salida.txid,seq LIMIT 1), 0) AS oldest_unread_age_s`, [String(id), String(seq)]);
     const horizon = Object.fromEntries(Object.entries(health).map(([key, value]) => [key, Math.max(0, value)]));
-    return { schema_version: "oiksys.eventos.salida.v1", eventos: page.map(r => r.sobre), cursor: encode(id, seq), hay_mas: mas, horizon };
+    return { schema_version: "oiksys.eventos.salida.v1", eventos: page.map(r => r.sobre), cursor: encode(id, seq), hay_mas: more, horizon };
   });
 }
-export async function podarSalida(db) {
+export async function pruneOutbox(db) {
   return db.tx(async tx => {
     await tx.query("LOCK TABLE eventos_salida_poda IN EXCLUSIVE MODE");
     const [last] = await tx.query("SELECT txid::text, seq FROM eventos_salida WHERE creado_en < now() - interval '30 days' AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY eventos_salida.txid DESC, seq DESC LIMIT 1");
@@ -59,8 +59,8 @@ export async function podarSalida(db) {
     await tx.run("INSERT INTO eventos_salida_poda (unica,txid,seq) VALUES (true,$1::text::xid8,$2) ON CONFLICT (unica) DO UPDATE SET txid=excluded.txid,seq=excluded.seq", [last.txid, last.seq]);
   });
 }
-export function createSalidaService({ db, config, isProxy }) {
-  let ultimaPoda = 0;
+export function createOutboxService({ db, config, isProxy }) {
+  let lastPruned = 0;
   return async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;
@@ -75,8 +75,8 @@ export function createSalidaService({ db, config, isProxy }) {
     const q = url.searchParams, limit = q.get("limite") ?? "100";
     if ([...q.keys()].some(k => !["desde", "limite"].includes(k)) || q.getAll("desde").length > 1 || q.getAll("limite").length > 1 || !/^\d+$/.test(limit)) return error(400, "invalid_request");
     try {
-      const result = await leerSalida(db, q.get("desde"), Number(limit));
-      if (Date.now() - ultimaPoda > 3600000) { ultimaPoda = Date.now(); await podarSalida(db).catch(() => {}); }
+      const result = await readOutbox(db, q.get("desde"), Number(limit));
+      if (Date.now() - lastPruned > 3600000) { lastPruned = Date.now(); await pruneOutbox(db).catch(() => {}); }
       return reply(200, result);
     } catch (e) {
       if (e.message === "invalid_request") return error(400, e.message);

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { ClientRegistry } from '../src/clientes.mjs';
-import { emitirCliente, leerSalida, podarSalida } from '../src/eventos-salida.mjs';
+import { emitClient, readOutbox, pruneOutbox } from '../src/eventos-salida.mjs';
 import { testDb } from '../test-support/pg.mjs';
 
 const actor = '00000000-0000-4000-8000-000000000001', project = '11111111-1111-4111-8111-111111111111';
@@ -57,7 +57,7 @@ for event in json.load(sys.stdin): validator.validate(event)
     assert.equal(schema.status, 0, schema.stderr);
   });
   await waitForStableOutput(db);
-  const first = await leerSalida(db, null, 1), second = await leerSalida(db, first.cursor, 1);
+  const first = await readOutbox(db, null, 1), second = await readOutbox(db, first.cursor, 1);
   assert.equal(first.horizon.blocked_count, 0);
   assert.equal(first.horizon.blocked_age_s, 0);
   assert.equal(first.hay_mas, true); assert.deepEqual(first.eventos, [rows[0]]); assert.deepEqual(second.eventos, [rows[1]]);
@@ -69,23 +69,23 @@ test('one event per page across transaction IDs 9 and 10, including the pruning 
   await db.query(`INSERT INTO eventos_salida (id,tipo,version_tipo,entidad_id,secuencia,sobre,txid,creado_en)
     SELECT 'event' || n, 'test', 1, 'client', n, jsonb_build_object('n', n), n::text::xid8, now() - interval '31 days'
     FROM generate_series(9, 10) AS n`);
-  const first = await leerSalida(db, null, 1);
+  const first = await readOutbox(db, null, 1);
   assert.deepEqual(first.eventos, [{ n: 9 }]);
   assert.equal(first.hay_mas, true);
-  const second = await leerSalida(db, first.cursor, 1);
+  const second = await readOutbox(db, first.cursor, 1);
   assert.deepEqual(second.eventos, [{ n: 10 }]);
   assert.equal(second.hay_mas, false);
 
-  await podarSalida(db);
-  await assert.rejects(leerSalida(db, first.cursor, 1), /cursor_expired/);
-  const after = await leerSalida(db, null, 1);
+  await pruneOutbox(db);
+  await assert.rejects(readOutbox(db, first.cursor, 1), /cursor_expired/);
+  const after = await readOutbox(db, null, 1);
   assert.equal(after.cursor, second.cursor);
   assert.deepEqual(after.eventos, []);
 });
 
 test('stable rows: an earlier transaction confirmed late is not lost', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requires independent PostgreSQL connections'}, async t => {
   const db = await testDb(t);
-  const start = await leerSalida(db, null, 10);
+  const start = await readOutbox(db, null, 10);
   let release, ready, failed;
   const opened = new Promise((resolve, reject) => { ready = resolve; failed = reject; });
   const proceed = new Promise(resolve => { release = resolve; });
@@ -93,7 +93,7 @@ test('stable rows: an earlier transaction confirmed late is not lost', {skip: !p
   let slowPid, slowSeq;
   const slow = db.tx(async tx => {
     slowPid = (await tx.query('SELECT pg_backend_pid() AS pid'))[0].pid;
-    await emitirCliente(tx, clientOf('cl_00000000000000000000000001'), ['client_created'], actor, Date.now());
+    await emitClient(tx, clientOf('cl_00000000000000000000000001'), ['client_created'], actor, Date.now());
     slowSeq = (await tx.query('SELECT seq FROM eventos_salida'))[0].seq;
     ready();
     await proceed;
@@ -104,20 +104,20 @@ test('stable rows: an earlier transaction confirmed late is not lost', {skip: !p
     await db.tx(async tx => {
       const fastPid = (await tx.query('SELECT pg_backend_pid() AS pid'))[0].pid;
       assert.notEqual(fastPid, slowPid);
-      await emitirCliente(tx, clientOf('cl_00000000000000000000000002'), ['client_created'], actor, Date.now());
+      await emitClient(tx, clientOf('cl_00000000000000000000000002'), ['client_created'], actor, Date.now());
       assert.ok((await tx.query('SELECT seq FROM eventos_salida'))[0].seq > slowSeq);
     });
-    const first = await leerSalida(db, start.cursor, 10);
+    const first = await readOutbox(db, start.cursor, 10);
     assert.deepEqual(first.eventos, []);
     assert.equal(first.cursor, start.cursor);
   } finally { release(); await slow; }
   await waitForStableOutput(db);
-  const second = await leerSalida(db, start.cursor, 1);
+  const second = await readOutbox(db, start.cursor, 1);
   assert.deepEqual(second.eventos.map(e => e.entidad.id), ['cl_00000000000000000000000001']);
   assert.equal(second.hay_mas, true);
-  const third = await leerSalida(db, second.cursor, 1);
+  const third = await readOutbox(db, second.cursor, 1);
   assert.deepEqual(third.eventos.map(e => e.entidad.id), ['cl_00000000000000000000000002']);
-  assert.deepEqual((await leerSalida(db, third.cursor, 10)).eventos, []);
+  assert.deepEqual((await readOutbox(db, third.cursor, 10)).eventos, []);
 });
 
 test('a transaction in another database delays the stable output horizon', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requires real Postgres'}, async t => {
@@ -136,14 +136,14 @@ test('a transaction in another database delays the stable output horizon', {skip
     await started;
     client = await new ClientRegistry(db, () => Date.now(), true).create(actor, {name: 'A'}, yes);
     await db.query("UPDATE eventos_salida SET creado_en = now() - interval '24 days'");
-    const stalled = await leerSalida(db, null, 10);
+    const stalled = await readOutbox(db, null, 10);
     assert.deepEqual(stalled.eventos, []);
     assert.equal(stalled.horizon.blocked_count, 1);
     assert.ok(stalled.horizon.blocked_age_s >= 24 * 86400);
     assert.ok(stalled.horizon.oldest_unread_age_s >= 24 * 86400);
   } finally { release(); await blocker; }
   await waitForStableOutput(db);
-  assert.deepEqual((await leerSalida(db, null, 10)).eventos.map(e => e.entidad.id), [client.id]);
+  assert.deepEqual((await readOutbox(db, null, 10)).eventos.map(e => e.entidad.id), [client.id]);
 });
 
 test('horizon diagnostics stay bounded with a large blocked backlog', {skip: !process.env.OIKSYS_TEST_PG_URL && 'requires real Postgres'}, async t => {
@@ -165,7 +165,7 @@ test('horizon diagnostics stay bounded with a large blocked backlog', {skip: !pr
       if (sql.includes('AS blocked_count')) diagnostic = {sql, args};
       return tx.query(sql, args);
     }}))};
-    const page = await leerSalida(observed, null, 10);
+    const page = await readOutbox(observed, null, 10);
     assert.deepEqual(page.eventos, []);
     assert.equal(page.horizon.blocked_count, 100);
     assert.ok(page.horizon.blocked_age_s >= 120 && page.horizon.blocked_age_s < 3600);
@@ -209,7 +209,7 @@ test('horizon diagnostics remain bounded with retained read history', {skip: !pr
       if (sql.includes('AS blocked_count')) diagnostic = {sql, args};
       return tx.query(sql, args);
     }}))};
-    const page = await leerSalida(observed, cursor, 10);
+    const page = await readOutbox(observed, cursor, 10);
     assert.equal(page.horizon.blocked_count, 100);
     const explain = async () => {
       const [result] = await db.query('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + diagnostic.sql, diagnostic.args);
@@ -278,12 +278,12 @@ test('the retention expires the earlier cursor without changing the next event',
   const db = await testDb(t), registry = new ClientRegistry(db, () => 1761900000000, true);
   await registry.create(actor, {name:'A'}, yes);
   await waitForStableOutput(db);
-  const before = await leerSalida(db, null, 1);
+  const before = await readOutbox(db, null, 1);
   await db.query("UPDATE eventos_salida SET creado_en = now() - interval '31 days'");
   await registry.create(actor, {name:'B'}, yes);
   await waitForStableOutput(db);
-  await podarSalida(db);
-  await assert.rejects(leerSalida(db, 'MC4w', 10), /cursor_expired/);
-  const page = await leerSalida(db, before.cursor, 10);
+  await pruneOutbox(db);
+  await assert.rejects(readOutbox(db, 'MC4w', 10), /cursor_expired/);
+  const page = await readOutbox(db, before.cursor, 10);
   assert.equal(page.eventos.length, 1);
 });

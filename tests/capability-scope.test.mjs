@@ -94,9 +94,9 @@ before(async () => {
     identity: { isInternalRequest: async (_req, peer) => peer === 'proxy' && proxy.on },
     // Most capabilities use a Plane session. Invitation reads also require an OikSys session with MFA.
     oidc: { client: new OidcClient({ secret: 'synthetic-' + 'o'.repeat(48), issuer: ISSUER, redirectUri: ORIGIN + '/auth/oidc/callback', internalOrigin: 'http://127.0.0.1:9' }), entrada: false },
-    puertaAltas: { async orden() { throw new Error('no IAM in this test'); } },
+    iamGate: { async orden() { throw new Error('no IAM in this test'); } },
     // Off by default: on here so that the proof of every administration operation meets its check and not a 404.
-    altasResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true },
+    adoptedResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true },
   { db, now: () => NOW, catalogo: async () => SNAPSHOT, fetchImpl: async (url, options) => {
     const id = tokens.get(options.headers.authorization.slice(7));
     // Plane answers /nexo/estudio as the session's own person: Ana has one piece on P1, everybody else none.
@@ -119,7 +119,7 @@ before(async () => {
   const registry = new ClientRegistry(db, () => NOW), ok = async () => true, c = {};
   for (const [key, name, project] of [['A', 'Alpha', P1], ['B', 'Beta', P2], ['C', 'Gamma', undefined], ['D', 'Delta', undefined]])
     c[key] = (await registry.create(OWNER, { name, ...(project ? { plane_project_id: project } : {}) }, ok)).id;
-  const store = server.permisosStore, owner = { id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true };
+  const store = server.permissionsStore, owner = { id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true };
   const { version } = (await store.read(owner)).body;
   assert.equal((await store.update(owner, { version, changes: [
     { kind: 'persona', user_id: ANA, app: 'anuncios', action: 'leer', clients: [c.A] },

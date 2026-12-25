@@ -9,13 +9,13 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { EventosStore, createEventosService, firmar, verificar, parseSecretos, leerSobre, RECIBIR, MAX_GRUPOS, TIPOS, PODA_CADA_MS } from "../src/eventos.mjs";
-import { PermisosStore } from "../src/permisos.mjs";
+import { EventsStore, createEventsService, sign, verify, parseSecrets, readEnvelope, RECEIVE_PATH, MAX_GROUPS, TYPES, PRUNE_EVERY_MS } from "../src/eventos.mjs";
+import { PermissionsStore } from "../src/permisos.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { createBffServer } from "../src/server.mjs";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
-import { loadEventosConfig } from "../src/config.mjs";
+import { loadEventsConfig } from "../src/config.mjs";
 import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -44,7 +44,7 @@ function envelope({ cliente, hours = 1, source = randomUUID(), ...over } = {}) {
 function deliver(url, body, { secreto: secret = SECRET, suscripcion = "bff-inicio-crm", ts = Math.floor(NOW / 1000), id = body.id, headers = {} } = {}) {
   const text = typeof body === "string" ? body : JSON.stringify(body);
   return fetch(url, { method: "POST", body: text, headers: { "content-type": "application/json", "webhook-id": id,
-    "webhook-timestamp": String(ts), "webhook-signature": firmar(secret, id, ts, text), "oiksys-suscripcion": suscripcion,
+    "webhook-timestamp": String(ts), "webhook-signature": sign(secret, id, ts, text), "oiksys-suscripcion": suscripcion,
     "oiksys-evento-tipo": body.tipo ?? "", ...headers } });
 }
 
@@ -53,7 +53,7 @@ async function people(t) {
   for (const [id, name, is_guest] of [[OWNER, "Propietaria", false], [ANA, "Ana", false], [BEA, "Bea", false], [NOBODY, "Nadie", false], [GUEST, "Cliente", true]])
     await roles.seen({ id, display_name: name, is_guest });
   for (const id of [ANA, BEA, NOBODY]) await db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [id, OWNER]);
-  const permissions = new PermisosStore(db, matrix, roles, () => NOW);
+  const permissions = new PermissionsStore(db, matrix, roles, () => NOW);
   const as = tx => roles.effective({ id: OWNER, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const owner = { id: OWNER, is_owner: true, role: "admin", can_manage_roles: true };
   const put = async changes => {
@@ -72,11 +72,11 @@ async function people(t) {
 }
 
 async function receiver(t, { eventos = { secretos: new Map([["bff-inicio-crm", [SECRET]], ["bff-inicio-anuncios", [OTHER, SECRET]]]) }, proxy = true } = {}) {
-  const base = await people(t), store = new EventosStore(base.db, base.permissions, () => NOW);
-  const handler = createEventosService({ store, eventos, isProxy: async (req, purpose) => purpose === "proxy" && proxy, now: () => NOW });
+  const base = await people(t), store = new EventsStore(base.db, base.permissions, () => NOW);
+  const handler = createEventsService({ store, eventos, isProxy: async (req, purpose) => purpose === "proxy" && proxy, now: () => NOW });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(418).end(); });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => new Promise(r => server.close(r)));
-  const url = `http://127.0.0.1:${server.address().port}${RECIBIR}`;
+  const url = `http://127.0.0.1:${server.address().port}${RECEIVE_PATH}`;
   const rows = async () => base.db.query("SELECT id, mostrar FROM eventos_avisos ORDER BY recibido_en, id");
   return { ...base, store, url, rows };
 }
@@ -86,23 +86,23 @@ test("signature: the vectors shared with Python verify in the BFF, and nothing e
   assert.equal(vectors.schema, "oiksys.eventos.vectores-firma.v1");
   for (const vector of vectors.casos) {
     const body = Buffer.from(vector.cuerpo, "utf8"), headers = { id: vector.id, timestamp: String(vector.timestamp), firma: vector.firma };
-    assert.equal(vector.secretos.map(s => firmar(s, vector.id, vector.timestamp, body)).join(" "), vector.firma, vector.nota);
-    assert.ok(verificar(vector.secretos, headers, body, vector.timestamp * 1000), vector.nota);
+    assert.equal(vector.secretos.map(s => sign(s, vector.id, vector.timestamp, body)).join(" "), vector.firma, vector.nota);
+    assert.ok(verify(vector.secretos, headers, body, vector.timestamp * 1000), vector.nota);
     // Rotation: it is enough that one of the secrets known by the BFF matches one of the entries.
-    for (const s of vector.secretos) assert.ok(verificar([s], headers, body, vector.timestamp * 1000), vector.nota);
-    assert.ok(!verificar(vector.secretos, headers, Buffer.concat([body, Buffer.from(" ")]), vector.timestamp * 1000), "a changed body");
-    assert.ok(!verificar(vector.secretos, { ...headers, id: vector.id + "x" }, body, vector.timestamp * 1000), "another id");
-    assert.ok(!verificar(vector.secretos, { ...headers, timestamp: String(vector.timestamp + 1) }, body, vector.timestamp * 1000), "another timestamp");
-    assert.ok(!verificar([OTHER], headers, body, vector.timestamp * 1000), "another secret");
-    assert.ok(verificar(vector.secretos, headers, body, (vector.timestamp + 300) * 1000), "exactly 5 min is still valid");
-    assert.ok(!verificar(vector.secretos, headers, body, (vector.timestamp + 301) * 1000), "more than 5 min");
-    assert.ok(!verificar(vector.secretos, headers, body, (vector.timestamp - 301) * 1000), "from the future");
-    assert.ok(!verificar(vector.secretos, { ...headers, firma: vector.firma.replaceAll("v1,", "v2,") }, body, vector.timestamp * 1000), "another version");
+    for (const s of vector.secretos) assert.ok(verify([s], headers, body, vector.timestamp * 1000), vector.nota);
+    assert.ok(!verify(vector.secretos, headers, Buffer.concat([body, Buffer.from(" ")]), vector.timestamp * 1000), "a changed body");
+    assert.ok(!verify(vector.secretos, { ...headers, id: vector.id + "x" }, body, vector.timestamp * 1000), "another id");
+    assert.ok(!verify(vector.secretos, { ...headers, timestamp: String(vector.timestamp + 1) }, body, vector.timestamp * 1000), "another timestamp");
+    assert.ok(!verify([OTHER], headers, body, vector.timestamp * 1000), "another secret");
+    assert.ok(verify(vector.secretos, headers, body, (vector.timestamp + 300) * 1000), "exactly 5 min is still valid");
+    assert.ok(!verify(vector.secretos, headers, body, (vector.timestamp + 301) * 1000), "more than 5 min");
+    assert.ok(!verify(vector.secretos, headers, body, (vector.timestamp - 301) * 1000), "from the future");
+    assert.ok(!verify(vector.secretos, { ...headers, firma: vector.firma.replaceAll("v1,", "v2,") }, body, vector.timestamp * 1000), "another version");
   }
 });
 
 test("secrets: the shape of Eventos, with one or two whsec_ of 32 bytes per subscription", () => {
-  const ok = parseSecretos(JSON.stringify({ schema: "oiksys.eventos.secretos.v1", suscripciones: { "bff-inicio-crm": [SECRET, OTHER] } }));
+  const ok = parseSecrets(JSON.stringify({ schema: "oiksys.eventos.secretos.v1", suscripciones: { "bff-inicio-crm": [SECRET, OTHER] } }));
   assert.deepEqual([...ok], [["bff-inicio-crm", [SECRET, OTHER]]]);
   const short = "whsec_" + Buffer.alloc(24).toString("base64");
   for (const bad of [{ schema: "x", suscripciones: { "bff-inicio-crm": [SECRET] } }, { schema: "oiksys.eventos.secretos.v1", suscripciones: {} },
@@ -110,15 +110,15 @@ test("secrets: the shape of Eventos, with one or two whsec_ of 32 bytes per subs
     { schema: "oiksys.eventos.secretos.v1", suscripciones: { "bff-inicio-crm": [SECRET, OTHER, SECRET] } },
     { schema: "oiksys.eventos.secretos.v1", suscripciones: { "BFF": [SECRET] } },
     { schema: "oiksys.eventos.secretos.v1", suscripciones: { "bff-inicio-crm": [SECRET] }, extra: 1 }])
-    assert.throws(() => parseSecretos(JSON.stringify(bad)));
+    assert.throws(() => parseSecrets(JSON.stringify(bad)));
 });
 
 test("flag: off (by default), no file is read; on, it requires an identity and its private file", async () => {
-  assert.equal(await loadEventosConfig({}, null), null);
-  assert.equal(await loadEventosConfig({ OIKSYS_BFF_EVENTOS: "0", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: "/no/existe" }, null), null);
-  await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "si" }, {}));
-  await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /identidad/);
-  await assert.rejects(loadEventosConfig({ OIKSYS_BFF_EVENTOS: "1" }, {}));
+  assert.equal(await loadEventsConfig({}, null), null);
+  assert.equal(await loadEventsConfig({ OIKSYS_BFF_EVENTOS: "0", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: "/no/existe" }, null), null);
+  await assert.rejects(loadEventsConfig({ OIKSYS_BFF_EVENTOS: "si" }, {}));
+  await assert.rejects(loadEventsConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /identidad/);
+  await assert.rejects(loadEventsConfig({ OIKSYS_BFF_EVENTOS: "1" }, {}));
 });
 
 test("receive: off or outside the internal listener, 404 and nothing is written", async t => {
@@ -190,14 +190,14 @@ test("receive: what is repeated by webhook-id and what is late by sequence, 2xx 
 test("receive: retention of 30 days, deleted by the reception itself", async t => {
   const base = await people(t);
   let now = NOW;
-  const store = new EventosStore(base.db, base.permissions, () => now);
-  const old = leerSobre(envelope({ cliente: base.A }), null) ?? null;
+  const store = new EventsStore(base.db, base.permissions, () => now);
+  const old = readEnvelope(envelope({ cliente: base.A }), null) ?? null;
   assert.equal(old, null, "without a webhook-id that matches, it is not valid");
   const ev = envelope({ cliente: base.A });
-  assert.equal(await store.recibir(leerSobre(ev, ev.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.recibir(readEnvelope(ev, ev.id), "bff-inicio-crm"), "guardado");
   now += 30 * 24 * HOUR + 1;
   const other = envelope({ cliente: base.A });
-  assert.equal(await store.recibir(leerSobre(other, other.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.recibir(readEnvelope(other, other.id), "bff-inicio-crm"), "guardado");
   assert.deepEqual((await base.db.query("SELECT id FROM eventos_avisos")).map(r => r.id), [other.id]);
 });
 
@@ -261,7 +261,7 @@ function checkSubscriptions(toml) {
   }
   const types = [...ofBff.values()].flat();
   assert.equal(new Set(types).size, types.length, "a type cannot be in two subscriptions of the BFF");
-  assert.deepEqual(Object.fromEntries(Object.entries(TIPOS).map(([type, t]) => [type, t.suscripcion])),
+  assert.deepEqual(Object.fromEntries(Object.entries(TYPES).map(([type, t]) => [type, t.suscripcion])),
     Object.fromEntries([...ofBff].flatMap(([id, types]) => types.map(type => [type, id]))));
 }
 
@@ -278,15 +278,15 @@ test("TIPOS: each type of Inicio, with the subscription of the BFF that brings i
 test("prune: deletes what is older than 30 days, once an hour at most", async t => {
   const base = await people(t);
   let now = NOW;
-  const store = new EventosStore(base.db, base.permissions, () => now);
+  const store = new EventsStore(base.db, base.permissions, () => now);
   const old = envelope({ cliente: base.A }), fresh = envelope({ cliente: base.A });
-  assert.equal(await store.recibir(leerSobre(old, old.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.recibir(readEnvelope(old, old.id), "bff-inicio-crm"), "guardado");
   now += 30 * 24 * HOUR;
-  assert.equal(await store.recibir(leerSobre(fresh, fresh.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.recibir(readEnvelope(fresh, fresh.id), "bff-inicio-crm"), "guardado");
   assert.equal(await store.podar(), 0, "exactly 30 days is still kept");
   now += 1;
   assert.equal(await store.podar(), 0, "it already pruned less than an hour ago");
-  now += PODA_CADA_MS;
+  now += PRUNE_EVERY_MS;
   assert.equal(await store.podar(), 1);
   assert.deepEqual((await base.db.query("SELECT id FROM eventos_avisos")).map(r => r.id), [fresh.id]);
 });
@@ -317,7 +317,7 @@ test("Inicio: each person sees only the clients they may read, checked on readin
   assert.deepEqual([seen.tipo, seen.cliente.id, seen.enlace, seen.detalle], ["anuncios.anuncio.detectado", B,
     `/anuncios/?cliente=${B}&anuncio=${ad}`, { con_encargo: true }]);
   // A limit of groups, with hay_mas.
-  for (let i = 0; i < MAX_GRUPOS + 2; i++) assert.equal(await effect(await deliver(url, envelope({ cliente: B }))), "guardado");
+  for (let i = 0; i < MAX_GROUPS + 2; i++) assert.equal(await effect(await deliver(url, envelope({ cliente: B }))), "guardado");
   await put([{ kind: "persona", user_id: BEA, app: "anuncios", action: "leer", clients: [P2] }]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM eventos_avisos WHERE mostrar")).at(0).n, 16);
   const bea = await store.inicio(BEA);
@@ -353,7 +353,7 @@ async function bff(t, settings) {
 
 test("BFF off: the route to receive and that of Inicio give 404, the session offers no notices and nothing is written", async t => {
   const { origin, as, A, db } = await bff(t, null);
-  assert.equal((await deliver(origin + RECIBIR, envelope({ cliente: A }))).status, 404);
+  assert.equal((await deliver(origin + RECEIVE_PATH, envelope({ cliente: A }))).status, 404);
   assert.equal((await as(ANA, "/api/inicio/avisos")).status, 404);
   const session = await (await as(ANA, "/auth/session")).json();
   assert.equal(session.capabilities.eventos_avisos, false);
@@ -375,8 +375,8 @@ test("BFF off: its timer prunes what was left from when it was on", async t => {
 test("BFF on, from end to end: Eventos delivers, Ana sees it in her Inicio and Bea does not", async t => {
   const { origin, as, A, B } = await bff(t, { secretos: new Map([["bff-inicio-crm", [SECRET]]]) });
   const ev = envelope({ cliente: A });
-  assert.deepEqual([(await deliver(origin + RECIBIR, ev)).status, (await deliver(origin + RECIBIR, ev)).status], [200, 200]);
-  assert.equal((await deliver(origin + RECIBIR, ev, { secreto: OTHER })).status, 401);
+  assert.deepEqual([(await deliver(origin + RECEIVE_PATH, ev)).status, (await deliver(origin + RECEIVE_PATH, ev)).status], [200, 200]);
+  assert.equal((await deliver(origin + RECEIVE_PATH, ev, { secreto: OTHER })).status, 401);
   assert.equal((await (await as(ANA, "/auth/session")).json()).capabilities.eventos_avisos, true);
   const ana = await as(ANA, "/api/inicio/avisos");
   assert.equal(ana.headers.get("cache-control"), "private, no-store");
@@ -393,12 +393,12 @@ test("Meta ≠ CRM is only shown with editar on that client, and fails closed if
   const { A, put, store } = await receiver(t);
   const ev = envelope({ cliente: A, tipo: "anuncios.cliente.hueco_crm_detectado", emisor: "anuncios", secuencia: 739000,
     entidad: { tipo: "cliente", id: A, cliente: A }, datos: { desde: "2026-10-01", hasta: "2026-10-07" } });
-  await store.recibir(leerSobre(ev, ev.id), "bff-inicio-anuncios");
+  await store.recibir(readEnvelope(ev, ev.id), "bff-inicio-anuncios");
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "leer", clients: [P1] }]);
   assert.equal((await store.inicio(ANA)).avisos.length, 0);
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "editar", clients: [P1] }]);
   assert.equal((await store.inicio(ANA)).avisos[0].tipo, "anuncios.cliente.hueco_crm_detectado");
-  const broken = new EventosStore(store.db, { clients: async () => { throw new Error("unavailable"); } }, () => NOW);
+  const broken = new EventsStore(store.db, { clients: async () => { throw new Error("unavailable"); } }, () => NOW);
   await assert.rejects(broken.inicio(ANA));
 });
 
@@ -410,7 +410,7 @@ test('no CRM gap events means no edit-permission lookup', async t => {
     if (action === 'editar') throw new Error('unexpected edit lookup');
     return { clientes: [] };
   } };
-  const store = new EventosStore(base.db, permissions, () => NOW);
+  const store = new EventsStore(base.db, permissions, () => NOW);
   assert.deepEqual((await store.inicio(ANA)).avisos, []);
   assert.ok(calls.length > 0 && calls.every(([, action]) => action === 'leer'));
 });

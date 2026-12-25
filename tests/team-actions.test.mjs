@@ -13,7 +13,7 @@ async function fixture(t) {
   await db.run("INSERT INTO oiksys_users (id,status,created) VALUES ($1,'active',0)", [PERSON]);
   const person = { id: PERSON, role: 'paid', is_guest: false }, session = { id: 'synthetic-session' };
   const tool = { id: TOOL, nombre: 'demo', version: '1.0.0', publicacion: { nivel: 'general' }, capacidades: [{ id: 'crm.test', version: '1' }] };
-  const cap = { tipo: 'accion', dueno: 'crm', ruta: '/api/crm/v1/test/{target}', enRuta: ['target'], query: [], patrones: {}, titulo: 'Test' };
+  const cap = { tipo: 'accion', dueno: 'crm', ruta: '/api/crm/v1/test/{target}', pathParams: ['target'], query: [], patrones: {}, titulo: 'Test' };
   const state = { now: Date.parse('2026-11-16T10:00:00Z'), enabled: true, allowed: true, guest: false, hasAction: true, version: '1.0.0', effects: 0, requests: [], offline: false, unavailableTarget: null, hold: null, lose: 0, loseConsult: false, dropBefore: 0, stale: false, receipts: new Map(), intents: new Map(), invalid: new Set(), invalidKeys: new Set(), tokens: 0 };
   const owner = async (_url, options) => {
     const body = JSON.parse(options.body), key = options.headers['idempotency-key']; state.requests.push(body.modo);
@@ -41,7 +41,7 @@ async function fixture(t) {
     if (state.lose) { state.lose--; throw new Error('lost response'); }
     return Response.json(state.receipts.get(key));
   };
-  const actions = new TeamActions({ db, secretStore, registry: { activa: async () => ({ manifiesto: { ...tool, version: state.version, capacidades: state.hasAction ? tool.capacidades : [] } }) },
+  const actions = new TeamActions({ db, secretStore, registry: { active: async () => ({ manifiesto: { ...tool, version: state.version, capacidades: state.hasAction ? tool.capacidades : [] } }) },
     granted: async () => state.allowed, catalog: async () => new Map([['crm.test@1', cap]]), sign: async () => 'assertion',
     signAttempt: async (_row, mode) => { if (state.guest && mode !== 'consultar') throw new Error('guest'); return state.guest ? 'guest-attempt' : 'attempt-assertion'; },
     personById: async () => ({ ...person, is_guest: state.guest }), fetchImpl: owner, proxyOrigin: 'http://proxy:8081', enabled: () => state.enabled, now: () => state.now });

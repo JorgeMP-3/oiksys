@@ -2,12 +2,12 @@
 import { randomUUID } from 'node:crypto';
 import { CLIENT_ID } from '../clientes.mjs';
 import { SessionStore } from '../session-store.mjs';
-import { NOMBRE, RESERVADOS } from '../herramientas.mjs';
+import { TOOL_NAME, RESERVADOS } from '../herramientas.mjs';
 
 const MODULES = new Set(['anuncios', 'tableros']);
 export function probePaths(module, client, file) {
   if (module === 'herramienta') {
-    if (!CLIENT_ID.test(client ?? '') || !NOMBRE.test(file ?? '') || RESERVADOS.has(file)) throw new Error('invalid probe');
+    if (!CLIENT_ID.test(client ?? '') || !TOOL_NAME.test(file ?? '') || RESERVADOS.has(file)) throw new Error('invalid probe');
     return [`/m/${file}/`, '/api/herramientas/v1'];
   }
   if (!MODULES.has(module) || !CLIENT_ID.test(client ?? '')) throw new Error('sonda inválida');
@@ -28,7 +28,7 @@ export async function probePerson(db, session, now = Date.now()) {
 }
 export async function startProbe({ db, key, module, client, file, registry, now = Date.now }) {
   const paths = probePaths(module, client, file), ids = [randomUUID(), randomUUID()], expiry = now() + 130_000;
-  const tool = module === 'herramienta' ? await registry?.activa(file) : null;
+  const tool = module === 'herramienta' ? await registry?.active(file) : null;
   return db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
     const expired = await tx.query('SELECT id FROM sonda_principales WHERE expires <= $1', [now()]);

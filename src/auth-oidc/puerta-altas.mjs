@@ -1,9 +1,9 @@
 // The door for new people inside IAM: it never follows redirects or gives the credential to another origin.
-export class PuertaError extends Error {
+export class IamGateError extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
 
-export class PuertaAltas {
+export class IamGate {
   constructor({ token, origin, fetchImpl = fetch }) {
     if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new Error("Token de puerta inválido");
     const url = new URL(origin);
@@ -17,12 +17,12 @@ export class PuertaAltas {
     try {
       response = await this.fetch(this.origin + "/" + orden, { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
         headers: { authorization: "Bearer " + this.token, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(data) });
-    } catch { throw new PuertaError(503, "iam_unavailable"); }
-    if (response.status >= 500 || [401, 403, 404, 429].includes(response.status)) throw new PuertaError(503, "iam_unavailable");
-    if (!response.ok) throw new PuertaError(409, "iam_rejected");
+    } catch { throw new IamGateError(503, "iam_unavailable"); }
+    if (response.status >= 500 || [401, 403, 404, 429].includes(response.status)) throw new IamGateError(503, "iam_unavailable");
+    if (!response.ok) throw new IamGateError(409, "iam_rejected");
     let result;
-    try { result = await response.json(); } catch { throw new PuertaError(503, "iam_unavailable"); }
-    if (!result || typeof result !== "object" || Array.isArray(result)) throw new PuertaError(503, "iam_unavailable");
+    try { result = await response.json(); } catch { throw new IamGateError(503, "iam_unavailable"); }
+    if (!result || typeof result !== "object" || Array.isArray(result)) throw new IamGateError(503, "iam_unavailable");
     return result;
   }
 }

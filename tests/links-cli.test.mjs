@@ -2,7 +2,7 @@
 // (tests/bff-oidc.test.mjs). The audit of the link with Plane keeps both UUIDs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { run, USO } from "../src/auth-oidc/vinculos.mjs";
+import { run, USAGE } from "../src/auth-oidc/vinculos.mjs";
 import { IdentityMap } from "../src/auth-oidc/identity-map.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
@@ -17,7 +17,7 @@ test("the CLI only reads: ver; any write shows the usage and touches nothing", a
   assert.equal(seen.issuer, ISSUER); assert.equal(seen.subject, SUB); assert.equal(seen.plane_user_id, PLANE);
   const before = (await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n;
   for (const argv of [["enlazar", ISSUER, "otro", PLANE, "--actor", ADMIN], ["retirar", ISSUER, SUB, "--actor", ADMIN], ["desactivar", PLANE], ["ver", "a", "b"], []])
-    assert.deepEqual(await run(argv, { db }), { code: 2, out: USO }, argv.join(" "));
+    assert.deepEqual(await run(argv, { db }), { code: 2, out: USAGE }, argv.join(" "));
   assert.equal((await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n, before);
   const { generation, ...linked } = await map.resolve(ISSUER, SUB);
   assert.match(generation, /^[0-9a-f-]{36}$/);

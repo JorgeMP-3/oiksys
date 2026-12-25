@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBffServer } from "../src/server.mjs";
-import { validarManifiesto } from "../src/herramientas.mjs";
+import { validateManifest } from "../src/herramientas.mjs";
 import { ToolRegistry, bundleDigest } from "../src/tool-registry.mjs";
 import { build } from "./build.mjs";
 import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
@@ -19,7 +19,7 @@ export const OWNER = "00000000-0000-4000-8000-000000000001", ANA = "00000000-000
 
 const fixtureRegistries = new Map();
 export async function registerFixture(root, manifest, dir) {
-  const db = fixtureRegistries.get(root), valid = validarManifiesto(manifest);
+  const db = fixtureRegistries.get(root), valid = validateManifest(manifest);
   if (!db || !valid) return;
   const registry = new ToolRegistry(db);
   const [existing] = await db.query("SELECT id FROM tool_registry WHERE name=$1 AND state='active'", [manifest.nombre]);
@@ -83,7 +83,7 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
     ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", buscador, views,
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
-    db, now, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
+    db, now, toolPermission: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
       return permiso(personId, tool?.name, toolId, tx);

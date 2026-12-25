@@ -66,7 +66,7 @@ const ROUTER_LINES = {
 
 // Extracts the operations from the routing of the BFF, including those with no capability.
 function bffRoutes(routers) {
-  const {server, permisos, directorio, identity, jev, eventosSalida} = routers;
+  const {server, permisos, directorio, identity, jev, eventsOutbox: eventosSalida} = routers;
   const found = new Set(), add = (method, path) => found.add(`${method} ${path}`);
   function capture(source, regex, name) { const m = source.match(regex); assert.ok(m, name); return m[1]; }
   function literal(source, variable) {

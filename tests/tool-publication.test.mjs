@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
 import { publish } from "../deploy/herramientas/publish.mjs";
-import { RegistroHerramientas } from "../src/herramientas.mjs";
+import { PublishedTools } from "../src/herramientas.mjs";
 import { OWNER } from "../test-support/herramientas.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -108,17 +108,17 @@ function interrupted(db, afterCommit = false) {
 
 test("a failed commit can be retried without losing the active version, identity or grant", async t => {
   const root = await tempDir(t, "registered-"), src = await tempDir(t, "review-");
-  const save = await source(src), db = await testDb(t), reader = new RegistroHerramientas({ db, dir: root });
+  const save = await source(src), db = await testDb(t), reader = new PublishedTools({ db, dir: root });
   const first = { command: "publish", source: src };
   await save("1.0.0", "Primera");
   first.digest = await review(src);
   const fail = (operation, after) => publish({ db: interrupted(db, after), root }, operation);
   await assert.rejects(fail(first), /before_commit/);
-  assert.deepEqual(await reader.publicadas(), []);
+  assert.deepEqual(await reader.published(), []);
   assert.deepEqual(await readdir(root), []);
   assert.deepEqual(await db.query("SELECT id FROM tool_registry"), []);
   await assert.rejects(fail(first, true), /after_commit/);
-  assert.deepEqual(await reader.publicadas(), []);
+  assert.deepEqual(await reader.published(), []);
   const [{ id }] = await db.query("SELECT id FROM tool_registry");
   assert.equal((await publish({ db, root }, first)).id, id);
   await db.run("INSERT INTO permisos_herramientas_rol VALUES ('paid',$1,true,'admin',0)", [id]);
@@ -127,7 +127,7 @@ test("a failed commit can be retried without losing the active version, identity
   const stillWorking = async () => {
     assert.equal(await readlink(join(root, "libreta", "actual")), "1.0.0");
     assert.equal(String((await reader.fichero("libreta", "index.html")).datos), "Primera");
-    assert.equal((await reader.activa("libreta")).manifiesto.id, id);
+    assert.equal((await reader.active("libreta")).manifiesto.id, id);
   };
   await assert.rejects(fail(next), /before_commit/);
   await stillWorking();
@@ -148,7 +148,7 @@ test("a failed commit can be retried without losing the active version, identity
   await publish({ db, root }, { ...first, command: "update", id });
   await stillWorking();
   await assert.rejects(fail({ command: "withdraw", id }, true), /after_commit/);
-  assert.deepEqual(await reader.publicadas(), []);
+  assert.deepEqual(await reader.published(), []);
   assert.deepEqual(await readdir(root), [".retired-" + id]);
 });
 

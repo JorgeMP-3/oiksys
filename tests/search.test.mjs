@@ -63,12 +63,12 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
   const run = async includeHidden => {
     const permissions = {
       snapshot: fn => fn({query: async () => includeHidden ? [...hiddenClients, allowedClient] : [allowedClient]}),
-      comprobarCatalogo: async () => {},
+      checkCatalogue: async () => {},
       clients: async person => ({clientes: person === ANA ? [allowedClient.id] : []})
     };
-    const tools = {publicadas: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
+    const tools = {published: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
     const toolPermission = async (person, id) => person === ANA && id === allowedTool.id;
-    const adapters = searchAdapters({permisos: permissions, herramientas: tools, permisoHerramienta: toolPermission});
+    const adapters = searchAdapters({permisos: permissions, herramientas: tools, toolPermission});
     const context = id => ({identity:{id, role:'paid', is_guest:false}, session:{tokens:{}}, query:'match'});
     return [await search(adapters, context(ANA)), await search(adapters, context(OWNER))];
   };
@@ -103,7 +103,7 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.deepEqual(body.fuentes[1].resultados.map(x=>x.url),['/m/allowed/']);
   assert.doesNotMatch(JSON.stringify(body),/secret|ungranted|unpublished|retired/i);
   const owner={id:OWNER,is_owner:true,role:'admin',can_manage_roles:true};
-  const permissions=f.server.permisosStore, state=(await permissions.read(owner)).body;
+  const permissions=f.server.permissionsStore, state=(await permissions.read(owner)).body;
   const grant=await permissions.update(owner,{version:state.version,changes:[{kind:'persona',user_id:ANA,app:'anuncios',action:'leer',clients:['11111111-1111-4111-8111-111111111111']}]},tx=>f.server.roleStore.effective({id:OWNER,is_guest:false},tx));
   assert.equal(grant.status,200);
   const visible=await (await f.pedir(PATH,cookie)).json();
@@ -118,7 +118,7 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.deepEqual(found.fuentes[0].resultados.map(item => item.url), [`/next/clientes/?cliente=${client.id}`]);
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
     assert.equal((await f.pedir(path,cookie)).status,400);
-  f.server.permisosStore.clients=async()=>{throw Error('private');};
+  f.server.permissionsStore.clients=async()=>{throw Error('private');};
   const partial=await (await f.pedir(PATH,cookie)).json();
   assert.equal(partial.fuentes[0].estado,'error'); assert.equal(partial.fuentes[1].estado,'ok');
 });

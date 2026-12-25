@@ -2,7 +2,7 @@
 // 26 of Crockford's base32, opaque and never reused) and zero or one current link to a Plane project, versioned and
 // with history. The modules read it through the internal listener; whoever administers edits it.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { emitirCliente } from "./eventos-salida.mjs";
+import { emitClient } from "./eventos-salida.mjs";
 
 export const SCHEMA = "oiksys.client-registry.v1", LINKS_SCHEMA = "oiksys.client-registry.links.v1";
 export const CLIENT_ID = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
@@ -53,7 +53,7 @@ const view = row => ({
 });
 
 export class ClientRegistry {
-  constructor(db, now = Date.now, salida = false) { this.db = db; this.now = now; this.salida = salida; }
+  constructor(db, now = Date.now, outbox = false) { this.db = db; this.now = now; this.salida = outbox; }
 
   // The whole registry, from a single snapshot. The same for the panel and for the modules.
   async list() {
@@ -112,9 +112,9 @@ export class ClientRegistry {
       await tx.run("INSERT INTO oiksys_clients VALUES ($1, $2, 'active', 1, $3, $3)", [id, name, at]);
       await this.audit(tx, at, actorId, id, "client_created", null, name);
       if (project) await this.link(tx, id, null, project, actorId, reason, at);
-      const cliente = view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]);
-      if (this.salida) await emitirCliente(tx, cliente, ["client_created", ...(project ? ["plane_linked"] : [])], actorId, at);
-      return cliente;
+      const client = view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]);
+      if (this.salida) await emitClient(tx, client, ["client_created", ...(project ? ["plane_linked"] : [])], actorId, at);
+      return client;
     });
   }
 
@@ -139,11 +139,11 @@ export class ClientRegistry {
       if (changes[2]) await this.link(tx, id, row.link_version === null ? null : { link_version: Number(row.link_version), project_id: current }, project, actorId, reason, at);
       await tx.run("UPDATE oiksys_clients SET name=$2, state=$3, version=version+1, updated_at=$4 WHERE id=$1",
         [id, changes[0] ? name : row.name, changes[1] ? body.state : row.state, at]);
-      const cliente = view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]);
-      const acciones = [changes[0] && "client_renamed", changes[1] && (body.state === "archived" ? "client_archived" : "client_restored"),
+      const client = view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]);
+      const actions = [changes[0] && "client_renamed", changes[1] && (body.state === "archived" ? "client_archived" : "client_restored"),
         changes[2] && (project ? "plane_linked" : "plane_unlinked")].filter(Boolean);
-      if (this.salida) await emitirCliente(tx, cliente, acciones, actorId, at);
-      return cliente;
+      if (this.salida) await emitClient(tx, client, actions, actorId, at);
+      return client;
     });
   }
 
@@ -164,7 +164,7 @@ export class ClientRegistry {
         await tx.run("INSERT INTO oiksys_clients VALUES ($1, $2, 'active', 1, $3, $3)", [id, name, at]);
         await this.audit(tx, at, actor, id, "client_created", null, name);
         await this.link(tx, id, null, project, actor, "alta inicial desde Anuncios", at);
-        if (this.salida) await emitirCliente(tx, view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]), ["client_created", "plane_linked"], actor, at);
+        if (this.salida) await emitClient(tx, view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]), ["client_created", "plane_linked"], actor, at);
         report.push({ plane_project_id: project, id, action: "created", name });
       }
       if (!apply) throw Object.assign(new Error("ensayo"), { rehearsal: true });

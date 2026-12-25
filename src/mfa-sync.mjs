@@ -1,10 +1,10 @@
-import { PuertaError } from "./auth-oidc/puerta-altas.mjs";
+import { IamGateError } from "./auth-oidc/puerta-altas.mjs";
 import { UUID } from "./roles.mjs";
 
 // Every caller keeps bff.ajustes until it finishes: so a delayed demotion does not undo a promotion.
 export class MfaSync {
-  constructor({ db, roles, puerta, issuer, now = Date.now }) {
-    Object.assign(this, { db, roles, puerta, issuer, now });
+  constructor({ db, roles, puerta: iamGate, issuer, now = Date.now }) {
+    Object.assign(this, { db, roles, puerta: iamGate, issuer, now });
   }
   async subject(tx, userId) {
     return (await tx.query(`SELECT i.subject FROM oiksys_identities i JOIN oiksys_users u ON u.id=i.user_id
@@ -68,10 +68,10 @@ export class MfaSync {
         const required = await this.required(tx, userId, person?.role ?? null, values);
         try {
           const response = await this.puerta.orden("grupo-mfa", { subject, opcional: !required });
-          if (response?.ok !== true) throw new PuertaError(503, "iam_unavailable");
+          if (response?.ok !== true) throw new IamGateError(503, "iam_unavailable");
         }
         catch (error) {
-          if (!(error instanceof PuertaError)) throw error;
+          if (!(error instanceof IamGateError)) throw error;
           await tx.run("UPDATE mfa_sync_queue SET attempts=attempts+1,next_attempt=$2 WHERE user_id=$1",
             [userId, this.now() + Math.min(3600000, 30000 * 2 ** Math.min(job.attempts, 7))]);
           return;

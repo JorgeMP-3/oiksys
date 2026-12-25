@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { PermisosStore, createPermisosService, parseServices, tokenHash, scope } from "../src/permisos.mjs";
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash, scope } from "../src/permisos.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { auditLog } from "../src/registro.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -24,7 +24,7 @@ async function setup(t) {
     await roles.seen({ id, display_name: name, is_guest });
   for (const [id, role] of [[PAID, "paid"], [ADMIN2, "management"]])
     await db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [id, role, OWNER]);
-  const store = new PermisosStore(db, matrix, roles, () => 1000);
+  const store = new PermissionsStore(db, matrix, roles, () => 1000);
   // authorized: the actor's role in force, as currentActor does in the server.
   const as = actor => tx => roles.effective({ id: actor.id, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const put = (actor, version, changes) => store.update(actor, { version, changes }, as(actor));
@@ -210,7 +210,7 @@ async function service(t, store, { proxy = true, services } = {}) {
     anuncios: { token_sha256: tokenHash(tokens.anuncios), apps: ["anuncios"] },
     agente: { token_sha256: tokenHash(tokens.agente), apps: ["plane", "agente"], agent_subjects: "write" },
     identity: { token_sha256: tokenHash(tokens.identity), apps: [], scopes: ["identidad:resolve"] } })) : null;
-  const handler = createPermisosService({ store, services, isProxy: async (req, purpose) => purpose === "proxy" && proxy });
+  const handler = createPermissionsService({ store, services, isProxy: async (req, purpose) => purpose === "proxy" && proxy });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(418).end(); });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => new Promise(r => server.close(r)));
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -364,8 +364,8 @@ test("permissions: the withdrawal from the guest and a PUT wait for each other; 
   assert.deepEqual((await put(owner, 0, [{ kind: "persona", user_id: SEED, app: "mcp", action: "leer", clients: "*" }])).body, { version: 1 });
   let release, entered;
   const gate = new Promise(r => { release = r; }), inside = new Promise(r => { entered = r; });
-  const original = store.retirarLatentes.bind(store);
-  store.retirarLatentes = async (tx, id) => { entered(); await gate; return original(tx, id); };
+  const original = store.withdrawSeeded.bind(store);
+  store.withdrawSeeded = async (tx, id) => { entered(); await gate; return original(tx, id); };
   const seen = roles.seen({ id: SEED, display_name: "Invitada", is_guest: true });
   await inside;   // the withdrawal already has the lock and has not written yet
   const stale = put(owner, 1, [{ kind: "persona", user_id: PAID, app: "mcp", action: "leer", clients: "*" }]);

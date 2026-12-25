@@ -58,7 +58,7 @@ async function configFor(t) {
   await assert.rejects(loadConfig({ ...env, NEXO_OIDC_ENTRADA: "0" }), /Enable OIDC/);
   await assert.rejects(loadConfig({ ...env, NEXO_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
   const config = await loadConfig(env);
-  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel],
+  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientsPanel],
     [undefined, null, "1", "1"]);
   return config;
 }
@@ -206,7 +206,7 @@ test("a guest invitation is never a team account, even before delivery or after 
   let invitation;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
     exchange: async () => ({ issuer, subject, name: "Inés Oliva", mfa: false }) };
-  config.puertaAltas = { orden: async (operation, body) => {
+  config.iamGate = { orden: async (operation, body) => {
     assert.equal(operation, "invitar");
     invitation = body.solicitud;
     assert.equal(body.admin, false);
