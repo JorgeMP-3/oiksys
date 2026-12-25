@@ -68,7 +68,7 @@ export function pieceRows(value, { link, approves = false }) {
   const items = Array.isArray(value.to_review) ? value.to_review : value.to_review?.items;
   if (!Array.isArray(items)) invalid("studio");
   return (approves ? items : []).filter((item) => text(item?.work_item?.name)).map((item) => {
-    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && (!Array.isArray(item.can) || can.has("approve"));
+    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && can.has("approve");
     const id = text(item.approval?.execution_id) || nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, blocked === "author" ? t.byYou : text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
       author: text(item.author?.display_name), since: item.since ?? null, preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id ? blocked || null : null, href: link(item.work_item.href), out: true,

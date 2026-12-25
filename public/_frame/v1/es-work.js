@@ -84,7 +84,7 @@ export default {
   actions: {
     done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",
     back: "Traer ahora", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", back: "De vuelta en tu lista", saved: "Guardado", checked: "Sí se guardó",
+    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", back: "De vuelta en tu lista", saved: "Guardado", checked: "Sí se guardó", left: "Ya no está en tu lista",
       given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, until: (day) => `Aplazado hasta ${day}` },
   },
   problems: {

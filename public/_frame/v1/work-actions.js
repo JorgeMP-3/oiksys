@@ -70,17 +70,20 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
  * @returns {(item: object) => Promise<{ ok: true, item: object } | { ok: false, problem: { kind: string } } | null>}  null: one is already on its way
  */
 export function todoMaker(send, kept = { get: () => null, set() {} }, { uuid = () => crypto.randomUUID() } = {}) {
-  const KEY = "todo-request";
-  let busy = false, last = JSON.parse(kept.get(KEY) ?? "null");
+  // One for each to-do that nobody knows whether it was saved: another one in between does not make this one forgotten.
+  const KEY = "todo-requests", pending = JSON.parse(kept.get(KEY) ?? "{}"), keep = () => kept.set(KEY, Object.keys(pending).length ? JSON.stringify(pending) : null);
+  let busy = false;
   return async (item) => {
     if (busy) return null;
     const content = JSON.stringify(item);
-    if (last?.content !== content) kept.set(KEY, JSON.stringify(last = { content, id: uuid() }));
+    pending[content] ??= uuid();
+    keep();
     busy = true;
-    const answer = await send("/api/work/v1/todos", { ...item, request_id: last.id }).catch(() => null);
+    const answer = await send("/api/work/v1/todos", { ...item, request_id: pending[content] }).catch(() => null);
     busy = false;
     if (![200, 201].includes(answer?.status)) return { ok: false, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } };
-    kept.set(KEY, last = null);
+    delete pending[content];
+    keep();
     return { ok: true, item: answer.body.item };
   };
 }

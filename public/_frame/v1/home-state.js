@@ -135,8 +135,10 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     left.delete(key);
     set({ busy: left });
     if (!read || state.sources[source].kind !== "ready") return;
-    const saved = action === "later" ? state.later.get(key) === input.until : action === "back" ? !state.later.has(key) : !now_ || (action === "seen" ? !now_.unread : action === "assign" ? now_.people.some((person) => person.id === input.person) : false);
-    set({ problems: with_(state.problems, key, saved ? null : { kind: "notSaved", action, input }), ...(saved ? { gone: null, done: { action: "checked", title: row.title, needs: null, undo: null } } : {}) });
+    const saved = action === "later" ? state.later.get(key) === input.until : action === "back" ? !state.later.has(key) : Boolean(now_) && (action === "seen" ? !now_.unread : action === "assign" && now_.people.some((person) => person.id === input.person));
+    // A row that is no longer here may have gone for another reason: only that is known, and only that is said.
+    const said = saved ? "checked" : now_ ? null : "left";
+    set({ problems: with_(state.problems, key, said ? null : { kind: "notSaved", action, input }), ...(said ? { gone: null, done: { action: said, title: row.title, needs: null, undo: null } } : {}) });
   }
   /** «Nuevo pendiente»: saved once, however many times it is pressed. @returns the problem, or null */
   async function create(item) {
