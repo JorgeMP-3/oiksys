@@ -82,7 +82,9 @@ export function previousLook(file, bytes, withoutCompany = text => text) {
     // Technical paths, schema names, identifiers and CSS properties containing nexo remain valid.
     const markup = text.replaceAll('\\"', '"');
     const visible = /(?:>|(?:aria-label|alt|title)=["']|"(?:short_name|name)"\s*:\s*")[^<>"'\n]{0,160}(?<![\w/.-])Nexo(?![\w/.-])/i;
-    if (/\.(?:html|svg|json|webmanifest)$/i.test(file) && visible.test(markup)) found.add("visible Nexo");
+    // The installer and the connector also return HTML from Python.
+    const page = /\.(?:html|svg|json|webmanifest)$/i.test(file) || (file.endsWith(".py") && /<html\b/i.test(markup));
+    if (page && visible.test(markup)) found.add("visible Nexo");
     let style = text.replace(/\/\*[\s\S]*?\*\//g, "");
     if (file.endsWith(".css")) style = withoutCompany(style);
     // Warning ink and its matching background, in the frame and the module's equivalent tokens.

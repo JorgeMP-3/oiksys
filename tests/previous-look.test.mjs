@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { glob, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
@@ -29,31 +30,65 @@ test("the retired look is recognised independently of the file name, case and op
   assert.deepEqual(previousLook("doc.md", Buffer.from("Example (#982), also #850.")), []);
   assert.deepEqual(previousLook("screen.html", Buffer.from('<a href="/nexo/me">nexo-avisos.v1</a>')), []);
   assert.deepEqual(previousLook("screen.html", Buffer.from("<title>Entrar en Nexo</title>")), ["visible Nexo"]);
+  const email = 'message.add_alternative("""<html><strong>Nexo</strong></html>""", subtype="html")';
+  assert.deepEqual(previousLook("invitations.py", Buffer.from(email)), ["visible Nexo"]);
   const nav = JSON.stringify({ rail: '<aside aria-label="Navegación de Nexo"></aside>' });
   assert.deepEqual(previousLook("nav.json", Buffer.from(nav)), ["visible Nexo"]);
 });
 
-test("the product documentation, kit, modules and assets hidden by the example installation", async () => {
-  const problems = [];
-  const patterns = [
-    "docs/**/*", "public/**/*", "test-support/recording/*", "deploy/workshop/{cut,public}/**/*", "deploy/workshop/theme.css",
-    // The connector also sends short HTML responses directly from Python after consent.
-    "mcp/plane_mcp/**/*.py", "src/**/*.{css,mjs}",
-    "{devkit,ejemplo,modulos,mcp/web}/**/*.{css,svg,html,png,webp,avif,ico,gif,jpg,jpeg,mp4,webm,woff,woff2,otf,ttf,tsx,jsx,js,ts}",
-    "{devkit/ui,devkit/simulador,ejemplo/src,modulos,mcp/web/src}/**/*.mjs",
-  ];
-  for await (const file of glob(patterns, { cwd: root, exclude: ["**/node_modules/**", "**/dist/**", "**/dist-widgets/**"], withFileTypes: true })) {
-    if (!file.isFile()) continue;
-    const path = join(file.parentPath, file.name), name = path.slice(root.length);
-    const found = previousLook(name, await readFile(path));
+// Expand each pattern separately. A hit in another directory must never hide a renamed source tree.
+async function requiredFiles(pattern) {
+  const files = [];
+  const exclude = ["**/node_modules/**", "**/dist/**", "**/dist-widgets/**", "**/__pycache__/**"];
+  for await (const file of glob(pattern, { cwd: root, exclude, withFileTypes: true })) {
+    if (file.isFile()) files.push(join(file.parentPath, file.name).slice(root.length));
+  }
+  assert.ok(files.length, `No files matched ${pattern}`);
+  return files;
+}
+
+async function checkSources(patterns) {
+  const files = new Set(), problems = [];
+  for (const pattern of patterns) for (const name of await requiredFiles(pattern)) files.add(name);
+  for (const name of files) {
+    const found = previousLook(name, await readFile(join(root, name)));
     if (found.length) problems.push(`${name}: ${found.join(", ")}`);
   }
   assert.deepEqual(problems, []);
+}
+
+test("the product documentation, kit, modules and assets hidden by the example installation", async () => {
+  const web = "css,svg,html,png,webp,avif,ico,gif,jpg,jpeg,mp4,webm,woff,woff2,otf,ttf,tsx,jsx,js,ts";
+  await checkSources([
+    "docs/**/*", "public/**/*", "test-support/recording/*",
+    // Both demos must still be found by the portal build below. The workshop has no alternate theme.
+    "deploy/example/site.json", "deploy/workshop/site.json", "deploy/workshop/**/*", "deploy/workshop/cut/**/*",
+    // The connector also sends short HTML responses directly from Python after consent.
+    "mcp/plane_mcp/**/*.py", "src/**/*.{css,mjs}",
+    // Include .mjs in the UI directories only. The kit and connector tests contain retired colour samples.
+    `devkit/**/*.{${web}}`, `mcp/web/**/*.{${web}}`,
+    "devkit/simulator/**/*.mjs", "devkit/simulator/shell/*.css", "devkit/ui/**/*.mjs",
+    ...["example", "example/src", "modulos", "mcp/web/src"].map(dir => `${dir}/**/*.{${web},mjs}`),
+  ]);
 });
+
+// Once the installer ships, require both the sign-in theme and the HTML invitation in addition to its other assets.
+if (existsSync(join(root, "deploy/server"))) {
+  test("the installer sign-in page and invitation email", async () => {
+    const pages = ["deploy/server/iam/theme.css", "deploy/server/iam/invitations.py"];
+    await checkSources([...pages, "deploy/server/iam/**/*"]);
+    for (const page of pages) {
+      const source = await readFile(join(root, page), "utf8");
+      assert.match(source, /#0047ff\b/i, `${page} lost the OikSys blue`);
+      for (const family of ["Archivo", "JetBrains Mono"])
+        assert.ok(source.includes(family), `${page} lost ${family}`);
+    }
+  });
+}
 
 // Installation settings are read when the modules load. Each build gets a fresh process, just as each
 // example does at startup. The workshop serves only the OikSys build.
-for await (const site of glob("deploy/*/site.json", { cwd: root })) {
+for (const site of await requiredFiles("deploy/*/site.json")) {
   const installation = join(root, site, "..");
   test(`${site}: the portal build and every address served from it`, async t => {
     const dist = await tempDir(t, "previous-look-");

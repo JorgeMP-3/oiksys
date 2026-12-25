@@ -45,7 +45,7 @@ async function fromProxy(address, path, cookie = "") {
 test("pnpm start: the owner's home page and the example tool with its clients", async (t) => {
   const address = await start(t);
   await t.test("the published example tool has no retired design", async () => {
-    const { files, problems } = await inspectTree(fileURLToPath(new URL("../ejemplo/dist/", import.meta.url)));
+    const { files, problems } = await inspectTree(fileURLToPath(new URL("../example/dist/", import.meta.url)));
     assert.ok(files.has("index.html"));
     assert.deepEqual(problems, []);
   });
