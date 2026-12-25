@@ -98,6 +98,13 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
   Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
+  An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
+  This offers a reversible action in the list and the detail, with the supplied button and success
+  labels. It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
+  No URL is read from the item. On success the application returns `{revision, done}` with the
+  new version and omits the row on the next read. Undo posts `done: false` with that new version,
+  then refreshes the source. The application checks both read and write scopes, version and
+  permission to undo. Without the explicit action the row only offers to open the application.
 - `interfaz.cliente` becomes `endpoint` on a block with ID `app:<nombre>`. A GET with `?client=<cl_…>`
   returns `{schema_version: "oiksys-work.v1", client_id, items: [{label, text}]}`. Both fields are plain
   strings. A mismatched client is an error. Empty items, 403 or 404 omit the block. The link opens

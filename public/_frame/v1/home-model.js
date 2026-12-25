@@ -174,14 +174,19 @@ export function todoRows(value) {
   });
 }
 
-/** A manifest's interfaz.inicio. These rows open in their own application. No HTML, arbitrary URLs or writes. */
+/** Only the installed home endpoint can receive its own optional, reversible completion. */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  return value.items.filter(item => text(item?.id) && text(item.title)).map(item =>
-    row(source, item.id, "decision", { title: text(item.title), label: app.label, icon: app.icon, body: text(item.text),
+  return value.items.filter(item => text(item?.id) && text(item.title)).map(item => {
+    const action = item.completion, label = text(action?.label), past = text(action?.past);
+    const completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
+      ? { endpoint: app.home, label, past } : null;
+    return row(source, item.id, "decision", { title: text(item.title), label: app.label, icon: app.icon, body: text(item.text),
       client: clientOf(item.client), context: text(item.context), due: day(item.due),
-      href: app.href + "?item=" + encodeURIComponent(item.id), actions: ["open"] }));
+      ...(completion && { completion, revision: item.revision }),
+      href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
+  });
 }
 
 /** What this person put off (GET /api/work/v1/later): the key of each row and the day it comes back. */

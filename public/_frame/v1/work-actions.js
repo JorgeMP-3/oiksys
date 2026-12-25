@@ -16,7 +16,9 @@ export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[ac
 
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
-  done: (row, { undo = false } = {}) => [`${own(row)}/done`, versioned(row, { done: !undo })],
+  done: (row, { undo = false } = {}) => row.completion
+    ? [row.completion.endpoint, versioned(row, { id: row.id, done: !undo })]
+    : [`${own(row)}/done`, versioned(row, { done: !undo })],
   assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
   // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go.
   edit: (row, { title, due, client, person }) => [`${own(row)}/edit`, versioned(row, { title, due, client_id: client, assignee_id: person })],

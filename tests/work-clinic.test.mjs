@@ -9,6 +9,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/clinic/", import.meta.url));
 const { startClinic } = await import("../deploy/clinic/server.mjs");
 const { applicationRows } = await import("../public/_frame/v1/home-model.js");
+const { createHome } = await import("../public/_frame/v1/home-state.js");
 const { clientReads } = await import("../public/_frame/v1/clients-reads.js");
 const { book } = await import("../deploy/clinic/book.mjs");
 const { loadInstallation, validateMatrix } = await import("../src/installation-roles.mjs");
@@ -87,6 +88,7 @@ test("five people, four jobs, one directory and separate appointment and clinica
     const tobi = rows.find(row => row.title === "Tobi llega a las 10:30: en ayunas");
     assert.ok(tobi);
     assert.equal(tobi.icon, "calendar");
+    assert.equal(tobi.completion?.label, ["admin", "reception"].includes(role) ? "Ha llegado" : undefined);
     const visit = await person.request(tobi.href);
     assert.equal(visit.headers.get("cache-control"), "private, no-store");
     assert.match(await visit.text(), /class="visit" aria-current="true"/);
@@ -96,6 +98,28 @@ test("five people, four jobs, one directory and separate appointment and clinica
   }
 
   const { admin, vet, assistant, reception } = people;
+  const app = (await reception.page()).data.catalogue.flatMap(group => group.items).find(item => item.id === "appointments");
+  const home = createHome({
+    sources: { "app:appointments": async () => applicationRows(await reception.json(app.home), app) },
+    address: { search: () => "", push() {}, replace() {} },
+    send: async (url, body) => {
+      const response = await reception.request(url, body);
+      return { status: response.status, body: await response.json() };
+    },
+  });
+  await home.start();
+  const luna = home.state().sources["app:appointments"].rows.find(row => row.title.startsWith("Luna "));
+  const action = { id: luna.id, revision: luna.revision, done: true };
+  await assistant.json(app.home, action, 403);
+  assert.ok(await home.act("done", luna.key));
+  assert.equal(home.find(luna.key), null);
+  assert.equal((await admin.json(app.home)).items.some(item => item.id === luna.id), false);
+  assert.ok((await admin.json(visits)).items.find(item => item.id === luna.id).arrived);
+  await admin.json(app.home, action, 409);
+  await admin.json(app.home, { ...action, done: false, revision: 1 }, 403);
+  await home.undo();
+  assert.equal(home.find(luna.key).revision, 2);
+  assert.equal((await admin.json(app.home)).items[0].id, luna.id);
   const profile = await (await admin.request("/next/perfil/")).text();
   assert.doesNotMatch(profile, /Un paciente no está en la tabla/);
   const config = await admin.json("/api/admin/config");

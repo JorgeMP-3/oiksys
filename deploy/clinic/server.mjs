@@ -48,6 +48,7 @@ async function directory(db) {
     if (app) {
       grants.push([app.id, "leer"]);
       if (["admin", "vet"].includes(role)) grants.push([app.id, "historia"]);
+      if (["admin", "reception"].includes(role)) grants.push([app.id, "llegada"]);
     }
     for (const [module, action] of grants) {
       await db.run("INSERT INTO permisos_rol VALUES ($1,$2,$3,$4,$5,0)", [role, module, action, JSON.stringify(read), owner]);

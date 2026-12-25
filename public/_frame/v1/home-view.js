@@ -54,7 +54,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     if (!id) return nothing;
     if (["review", "classify", "see"].includes(id)) return button({ label: a[id], about: row.title, needs: needsOf(id, row), click: () => home.go({ view, open: row.key }) });
     if (id === "openPlane" || id === "open") return row.href ? linkButton({ label: a.open, href: row.href, out: row.out }) : nothing;
-    return button({ label: a[id], about: row.title, needs: needsOf(id, row), disabled, click: () => home.act(id, row.key) });
+    return button({ label: row.completion?.label ?? a[id], about: row.title, needs: needsOf(id, row), disabled, click: () => home.act(id, row.key) });
   }
   function problemOfRow(row, problem) {
     const way = wayOut(problem);
@@ -136,7 +136,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${piece ? html`${sheet().newerOf(newer, () => { seen.front = null; draw(); })}${sheet().newsOf(row)}` : nothing}
       <div class="ok-panel-do">
-        ${main ? button({ label: a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing}
+        ${main ? button({ label: row.completion?.label ?? a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing}
         ${has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing}
         ${has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing}
@@ -208,7 +208,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     </article>`;
   }
 
-  const doneName = ({ action, to }) => (action === "given" || action === "givenNew" ? a.did.given(to) : action === "later" ? a.did.until(namedDay(to)) : action === "classify" && to ? a.did.classifiedIn(to) : a.did[action]);
+  const doneName = ({ action, to, undo }) => undo?.row?.completion?.past ?? (action === "given" || action === "givenNew" ? a.did.given(to) : action === "later" ? a.did.until(namedDay(to)) : action === "classify" && to ? a.did.classifiedIn(to) : a.did[action]);
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
