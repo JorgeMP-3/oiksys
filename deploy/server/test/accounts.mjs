@@ -11,12 +11,13 @@ import copy from "../iam/es.json" with { type: "json" };
 const settings = JSON.parse(await readFile("/var/lib/oiksys/settings.json", "utf8"));
 assert.equal(settings.LAB, "1");
 const origin = "https://" + settings.PORTAL, login = "https://" + settings.LOGIN;
-const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
-  "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
 const pictures = "test-results/install";
 await mkdir(pictures, { recursive: true });
 
 async function invitation(email) {
+  // A restore or release switch recreates the private network.
+  const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+    "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
   const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path)).json();
   for (let attempt = 0; attempt < 20; attempt++) {
     const { messages } = await api("messages");
@@ -98,6 +99,7 @@ async function enroll(email) {
     await submit(page);
     await page.getByText(copy.tooShort, { exact: false }).first().waitFor();
     await passwords.first().waitFor();
+    console.log("The short password was explained in Spanish and could be corrected in place");
   }
   await passwords.first().fill(password);
   await passwords.nth(1).fill(password);
@@ -169,6 +171,8 @@ async function signOut(admin) {
   await admin.locator("[data-ok-login]").click();
   await loginField(admin).waitFor();
   assert.equal(new URL(admin.url()).origin, login);
+  assert.ok(!(await admin.locator('input[type="password"]:visible').first().inputValue()));
+  await admin.screenshot({ path: pictures + "/signed-out.png" });
   console.log("Sign-in required credentials again in the same browser");
 }
 
@@ -183,10 +187,16 @@ async function recover(admin, guest) {
   await loginField(admin).waitFor();
   const again = await enroll(settings.FIRST_ADMIN);
   assert.equal((await session(again)).owner, true);
+  reset("luz@workshop.test");
+  assert.equal((await session(guest)).status, 401);
+  const returning = await enroll("luz@workshop.test");
+  assert.deepEqual(await session(returning), { status: 200, owner: false, role: "client", guest: true });
+  await source(returning);
+  assert.equal((await session(again)).owner, true);
   const audited = execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", "bff", "-tAc",
     "SELECT count(*) FROM oiksys_identity_audit WHERE actor='host' AND action='recovery_sent'"], { encoding: "utf8" });
-  assert.ok(Number(audited) >= 1);
-  console.log("Recovery replaced both factors, closed both sessions and retained the owner role");
+  assert.ok(Number(audited) >= 2);
+  console.log("Recovery replaced both factors, closed both sessions and retained the owner and guest roles");
   await signOut(again);
 }
 
