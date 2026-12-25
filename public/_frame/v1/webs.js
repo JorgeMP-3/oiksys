@@ -20,7 +20,7 @@ if (session && host) {
     webs.hide();
     host.replaceChildren(el("div", { class: "ok-alert is-warn", role: "alert" }, el("div", {}, el("b", { text: T.frame.noSession })), el("a", { class: "ok-btn is-sm is-primary", href: location.pathname, text: T.frame.again })));
   }
-  // The request helper /webs.js expects from its page (get() in /shell.js): JSON, the HTTP status and the BFF's
+  // The request helper /webs.js expects from its page: JSON, the HTTP status and the BFF's
   // code on a failure, and "authentication_required" when the session is gone.
   async function request(path, options = {}) {
     if (!live) throw new Error("authentication_required");

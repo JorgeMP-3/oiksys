@@ -122,7 +122,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     assert.equal(page.headers.get("cache-control"), "private, no-store");
     const html = await page.text();
     assert.match(html, status === 403 ? /No tienes permiso para entrar aquí/ : /Esta página no existe/);
-    assert.match(html, /<main class="ok-outside">[\s\S]*<a class="ok-btn is-primary" href="\/">Volver a Inicio<\/a>/);
+    assert.match(html, status === 403 ? /<main class="ok-outside">[\s\S]*<a class="ok-btn is-primary" href="\/">Volver a Inicio<\/a>/ : /<main class="ok-outside">[\s\S]*<a class="ok-btn is-primary" href="\/">Ir a Inicio<\/a>/);
     assert.doesNotMatch(html, /data-ok-menu|data-local|\bPlane\b/);
   }
   assert.equal((await get("/api/admin/invitations", admin)).status, 404);
