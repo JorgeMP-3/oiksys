@@ -455,7 +455,7 @@ let clientsGeneration = 0;
 async function clients(section, me, notice = "", pending = false) {
   const mine = ++clientsGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
-  section.replaceChildren(el("h2", "ok-h2", "Clientes"),
+  section.replaceChildren(el("h2", "ok-h2", ES.directory.title),
     el("p", "adm-help", local ? ES.local.clients : `Los clientes invitados en Plane, aparte del equipo. Aquí se decide si entran en ${MARCA}; sus proyectos se comparten en Plane.`), status);
   let check = null;
   if (pending) {
@@ -496,10 +496,10 @@ async function clients(section, me, notice = "", pending = false) {
   try {
     if (list.status !== 200) throw new Error();
     rows = parseClients(list.body);
-  } catch { section.append(el("p", "adm-status", list.status === 403 ? message(403) : "La lista de clientes no está disponible ahora.")); return; }
-  if (!rows.length) { section.append(el("p", "adm-help", "Todavía no ha entrado ningún cliente.")); return; }
+  } catch { section.append(el("p", "adm-status", list.status === 403 ? message(403) : ES.directory.accountsDown)); return; }
+  if (!rows.length) { section.append(el("p", "adm-help", ES.directory.nobody)); return; }
   const table = el("table", "ok-table is-dense"), thead = el("thead"), head = el("tr"), body = el("tbody");
-  const th = el("th", undefined, "Cliente"); th.scope = "col"; head.append(th); thead.append(head); table.append(thead, body);
+  const th = el("th", undefined, ES.directory.name); th.scope = "col"; head.append(th); thead.append(head); table.append(thead, body);
   for (const row of rows) { const tr = el("tr"), name = el("th", undefined, row.name); name.scope = "row"; tr.append(name); body.append(tr); }
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table); section.append(wrap);
 }
@@ -567,7 +567,7 @@ async function access(section, me, notice = "", pending = false) {
 // Permisos (oiksys.permisos.v1, #256): the template of each role and the exceptions of each person, by app, action and
 // clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
 // uncertain write leaves the block read-only until «Comprobar», like the others.
-const KIND_LABEL = { none: "Nada", all: "Todos los clientes", some: "Algunos clientes" };
+const KIND_LABEL = { none: "Nada", all: ES.directory.all, some: ES.directory.some };
 const APP_NOTE = { mcp: ES.connectorPermission, clientes: local ? null : ES.directoryPermission };
 let permisosGeneration = 0;
 const permisosView = { mode: "rol", role: null, person: null, agent: null };
@@ -592,7 +592,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   try { if (roles.status === 200) people = parseRoles(roles.body).filter(u => !u.guest).sort((a, b) => a.name.localeCompare(b.name, "es")); } catch {}
   let projects;
   try { if (registry.status !== 200) throw new Error(); projects = parseRegistryClients(registry.body); }
-  catch { status.textContent = "El registro de clientes no está disponible ahora. Vuelve a cargar para editar permisos."; return; }
+  catch { status.textContent = ES.directory.down; return; }
   if (local) {
     // Built-in entries come from the page. The live catalogue also includes applications without a menu or grants.
     const installed = new Set([...main.dataset.apps.split(" "), ...Object.keys(result.body.action_labels ?? {})]);
@@ -634,7 +634,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
   bar.append(modes, pick);
   const summary = el("p", "adm-perm-who"), grid = el("div", "adm-perm-grid");
   section.append(bar, summary, grid, pendingNote);
-  if (!projects.length) section.append(el("p", "adm-help", "No hay clientes activos en el registro para elegir uno a uno."));
+  if (!projects.length) section.append(el("p", "adm-help", ES.directory.empty));
 
   // A cell: selector of scope and, with «Algunos clientes», the list to tick.
   function cell(kind, key, app, action, locked) {
@@ -659,10 +659,10 @@ async function permisos(section, me, session, notice = "", pending = false) {
     if (kind === "persona" && read.invalid.has(cellKey(key, app.id, action)) && !draft.touched?.has(cellKey(key, app.id, action)))
       box.append(el("p", "adm-perm-warn", "Esta excepción no se entiende y ahora deniega. Elige un valor y guarda para repararla."));
     if (select.value === "some") {
-      const list = el("fieldset", "adm-perm-clients"), legend = el("legend", "adm-visually-hidden", `Clientes para ${app.label}, ${app.labels?.[action] ?? ACTION_LABEL[action]}`);
+      const list = el("fieldset", "adm-perm-clients"), legend = el("legend", "adm-visually-hidden", `${ES.directory.for} ${app.label}, ${app.labels?.[action] ?? ACTION_LABEL[action]}`);
       list.append(legend);
       const chosen = new Set(Array.isArray(current) ? current : []);
-      const options = [...projects, ...[...chosen].filter(id => !names.has(id)).map(id => ({ id, name: "cliente " + id.slice(0, 8) }))];
+      const options = [...projects, ...[...chosen].filter(id => !names.has(id)).map(id => ({ id, name: ES.directory.one + " " + id.slice(0, 8) }))];
       for (const project of options) {
         const row = el("label", "adm-perm-client"), input = el("input"); input.type = "checkbox"; input.checked = chosen.has(project.id);
         input.id = `${id}-${project.id}`;
@@ -951,7 +951,7 @@ async function start() {
   tabs();
   const session = await call("/auth/session");
   if (session.status !== 200) {
-    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, "Clientes"], [jevBlock, "Lectura de Jev"], [accessSection, "Roles y secciones"], [permisosSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
+    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, ES.directory.title], [jevBlock, "Lectura de Jev"], [accessSection, "Roles y secciones"], [permisosSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
     return;
   }
   // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.

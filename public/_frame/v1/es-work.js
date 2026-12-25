@@ -2,7 +2,9 @@
 // them. Scripts and pages read it from here; no text of these screens is written anywhere else.
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-export default {
+import { catalogue, agree } from "./client-words.js";
+
+export default catalogue({
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (company) => (company ? `OikSys, ${company}. Ir a Inicio` : "OikSys. Ir a Inicio"),
     all: "Todo", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
@@ -50,9 +52,9 @@ export default {
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,
     figuresDown: "Anuncios no responde: la lista va sin cifras.", noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
-    empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso a uno."], emptyNew: ["Todavía no hay clientes", "Crea el primero con «Nuevo cliente»."],
+    empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso."], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
     denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Pídeselo a quien administra."], down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."],
-    unknown: ["No encontramos ese cliente", "Puede estar archivado, o no estar entre los que puedes ver."], choose: "Periodo",
+    unknown: ["No encontramos ese cliente", agree("Puede estar archivado, o no estar entre los que puedes ver.", "Puede estar archivada, o no estar entre las que puedes ver.")], choose: "Periodo",
     periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
     noPlane: "No tiene un proyecto de Plane en el que estés: aquí no salen sus piezas ni su plan.", link: "Para ver sus piezas y su plan, conecta tu cuenta de Plane.",
     directoryOnly: "Tienes acceso a su ficha, pero no a sus datos en las aplicaciones.", reference: "Copiar su referencia",
@@ -63,17 +65,17 @@ export default {
       figures: (spend, cpl) => `${spend} de gasto, ${cpl} por lead`, none: "Ningún anuncio caro ni por vigilar.", empty: "Ningún anuncio en entrega en este periodo.", more: (n) => `Y ${n} más en Anuncios.` },
     crm: { name: "CRM", source: "Fuente", leads: "Leads", appointments: "Citas", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por cita", cps: "Coste por venta", unnamed: "Fuente sin nombre", incomplete: "faltan datos", unknown: "Sin dato",
       apart: "Las fuentes no se suman: pueden repetir personas.", empty: "Sin datos en este periodo.",
-      why: { unlinked: "Este cliente aún no está enlazado con el CRM.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
+      why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
     plan: { name: (month) => `Plan de ${month}`, pieces: "Piezas", published: "Publicadas", alerts: "Con alertas", empty: "Sin piezas este mes.", big: "Este mes tiene demasiadas piezas para contarlas aquí." },
     studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", more: (n) => `y ${n} más` },
     webs: { empty: "Sin webs publicadas." }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú" },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
-      changed: (name) => `Alguien lo ha cambiado antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: "Alguien lo ha archivado antes.",
+      changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       archive: (name) => `¿Archivar ${name}?`, archiveAbout: "Deja de salir en las listas. No se borra nada y puedes deshacerlo." },
-    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: "Archivado", todo: "Pendiente guardado", reference: "Referencia copiada", notCopied: "No se ha podido copiar. La referencia es" },
+    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: agree("Archivado", "Archivada"), todo: "Pendiente guardado", reference: "Referencia copiada", notCopied: "No se ha podido copiar. La referencia es" },
   },
   todo: {
-    new: "Nuevo pendiente", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: "Ninguno", save: "Guardar pendiente",
+    new: "Nuevo pendiente", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente",
     missing: "Escribe qué hay que hacer.", saved: "Pendiente guardado.",
   },
   actions: {
@@ -96,6 +98,6 @@ export default {
     todos: "Necesita la lista de pendientes de OikSys, que aún no está hecha.",
     agents: "Funciona cuando la empresa tiene instalados los agentes.",
     reception: "Funciona cuando la empresa tiene instalada Recepción.",
-    toolAlone: "Se abre sin este cliente", toolClient: "Necesita que la herramienta sepa qué cliente tienes abierto. Hoy se abre sin él.",
+    toolAlone: "Se abre sin este cliente", toolClient: "La herramienta necesita la referencia del cliente. Hoy se abre sin ella.",
   },
-};
+});

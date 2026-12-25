@@ -15,7 +15,7 @@ const uuid = value => typeof value === "string" && UUID.test(value);
 export const TABS = [
   { id: "personas", label: "Personas", selector: "[data-people]" },
   { id: "altas", label: "Altas y bajas", selector: "[data-accounts]" },
-  { id: "clientes", label: "Clientes", selector: "[data-clients]" },
+  { id: "clientes", label: ES.directory.title, selector: "[data-clients]" },
   { id: "adopcion", label: "Adopción", selector: "[data-adoption]" },
   { id: "ajustes", label: "Ajustes", selector: "[data-panel-blocks]" },
   { id: "jev", label: "Lectura de Jev", selector: "[data-jev]" },
@@ -260,7 +260,7 @@ export function parseClients(body) {
 // Saving the settings of clients (#235): as in Altas y bajas, only a 200 with its version states anything; 409 (another
 // change), 400, 401 and 403 are final; the rest leaves the tab read-only.
 export function configOutcome(status, body) {
-  if (status === 200 && Number.isInteger(body?.version)) return { message: "Guardado. Vale desde la siguiente petición de cada cliente.", settled: true };
+  if (status === 200 && Number.isInteger(body?.version)) return { message: ES.directory.saved, settled: true };
   if ([400, 401, 403, 409].includes(status)) return { message: { 400: "Algún valor no es válido. No se ha guardado nada.", 401: accountMessage(401),
     403: accountMessage(403), 409: "Alguien cambió estos ajustes mientras tanto. Los he vuelto a cargar: revísalos y guarda otra vez." }[status], settled: true };
   return { message: accountMessage(0), settled: false };
@@ -419,10 +419,10 @@ export function choiceValue(kind, choice, current) {
 }
 // names: Map(id → name of the project), if it is known. A client with no name shows with the start of its id.
 export function scopeLabel(value, names = new Map()) {
-  if (value === "*") return "todos los clientes";
+  if (value === "*") return ES.directory.allScope;
   if (!Array.isArray(value) || !value.length) return "nada";
-  const shown = value.slice(0, 3).map(id => names.get(id) ?? "cliente " + id.slice(0, 8));
-  return (value.length === 1 ? "1 cliente: " : `${value.length} clientes: `) + shown.join(", ") + (value.length > 3 ? "…" : "");
+  const shown = value.slice(0, 3).map(id => names.get(id) ?? ES.directory.one + " " + id.slice(0, 8));
+  return `${value.length} ${value.length === 1 ? ES.directory.one : ES.directory.many}: ` + shown.join(", ") + (value.length > 3 ? "…" : "");
 }
 // What holds for a person in an app and action, and where it comes from: the same as the BFF's resolution.
 export function effectiveScope(draft, roleId, userId, app, action) {
