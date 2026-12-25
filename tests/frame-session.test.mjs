@@ -152,7 +152,8 @@ test("in a browser, every page: nothing of the person stays, and the way back le
     // The sign-in is in its place, says why, and nothing of the person or of the module is there, not even in the title.
     const signIn = async (path) => {
       await page.locator("[data-ok-login-plane]").waitFor();
-      assert.ok(await page.locator('[data-ok-notice="sesion-terminada"]').isVisible(), path);
+      // entry.js writes it once the page has loaded.
+      await page.locator('[data-ok-notice="sesion-terminada"]').waitFor().catch(() => assert.fail(`${path}: it does not say why`));
       assert.equal(await page.locator(".ok-menu, .ok-who, [data-ok-search], dialog, #ok-data, [data-ok-frame], [data-oiksys-shell]").count(), 0, path);
       assert.doesNotMatch(await page.title(), /Grupo|Inicio|Módulo/, path);
     };
@@ -211,7 +212,7 @@ test("in a browser, every page: nothing of the person stays, and the way back le
     const { context, page, client, open } = await visit(WIDE);
     now.fails = [/^\/api\/anuncios\//, 401];
     await open(client);
-    assert.equal(await page.getByText(F.noSession).count(), 0);
+    assert.equal(await page.getByText(WORK.frame.sessionEnded).count(), 0);
     assert.ok(await page.locator(".ok-side .ok-menu a").count() > 3);
     await page.getByText(WORK.clients.blockDown("Anuncios")).first().waitFor();
     await context.close();

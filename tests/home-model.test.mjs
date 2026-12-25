@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, byClient, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -112,4 +112,19 @@ test("what somebody decided is said only when it is known whole, and without a n
   assert.deepEqual(say({ action: "approve", title: "Cartel", by: { id: "u1", name: "Olga" }, at: "2026-12-25T10:30:00Z" }), { action: "approve", title: "Cartel", by: "Olga", by_id: "u1", at: "2026-12-25T10:30:00Z" });
   assert.deepEqual(say({ action: "done", title: "Cartel", by: null, at: null }), { action: "done", title: "Cartel", by: "", by_id: null, at: null });
   assert.deepEqual([say({ action: "exploded", title: "Cartel" }), say({ action: "done" }), outcomeOf(null)], [null, null, null]);
+});
+
+test("the list of Clientes gets what Inicio has about each one: any source, in its order, and nothing for who has nothing", () => {
+  const clients = [{ id: "cl_1", name: "Uno" }, { id: "cl_2", name: "Dos", plane: "p2" }, { id: "cl_3", name: "Tres" }, { id: "cl_4", name: "Igual" }, { id: "cl_5", name: "Igual" }], open = { link: (href) => href };
+  const rows = [
+    ...todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Medir", due: "2026-12-29", client: { id: "cl_1", name: "Uno" } }, { id: "d2", title: "Llamar", due: "2026-12-26", client: { id: "cl_1", name: "Uno" } }] }),
+    // Plane names the project, and Recepción only the name: it counts when it can only be of one.
+    ...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "w", name: "Carrusel" }, project: { id: "p2", name: "Otro nombre" }, approval: { execution_id: "e1" }, can: ["approve"] }] }, { ...open, approves: true }),
+    ...receptionRows({ schema_version: "oiksys.reception.summary.v1", items: ["Tres", "Igual"].map((name) => ({ id: "r" + name, title: "Hola", client_name: name, unassigned: false })) }),
+    ...signalRows({ schema_version: "nexo-paid.v1", alerts: { items: ["cl_1", "cl_2", "cl_2"].map((id, i) => ({ ad: { name: "ad" + i }, client: { id, name: id } })) } }, { results: "/r/", pieces: "/p/" }),
+  ];
+  const said = byClient(listsOf(rows, new Map([["todos:d2", "2027-01-04"]]), { now }), clients), of = (id) => (said.get(id) ?? []).map((one) => [one.place, one.title]);
+  assert.deepEqual(of("cl_1"), [["mine", "Un anuncio necesita que lo mires"], ["mine", "Medir"], ["later", "Llamar"]]);
+  assert.deepEqual(of("cl_2"), [["mine", "Carrusel"], ["mine", "2 anuncios necesitan que los mires"]]);
+  assert.deepEqual([of("cl_3"), of("cl_4"), of("cl_5")], [[["arrived", "Hola"]], [], []]);
 });

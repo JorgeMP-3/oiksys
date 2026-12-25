@@ -2,9 +2,9 @@
 // draws it (home-view.js). Which sources there are, the server says it in the page.
 import { data, session, read, send, drafts, band, returned, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { agentRows, applicationRows, clientRows, countOf, doneRows, laterOf, notificationRows, ownPieceRows, pieceRows, planeLink, incomingReader, outcomeOf, signalRows, taskRows, todoRows } from "./home-model.js";
+import { countOf, doneRows, outcomeOf } from "./home-model.js";
+import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
-import { readAgentNotices } from "../../agent-notices.js";
 import { mountHome } from "./home-view.js";
 import { pageOfFragment } from "./menu-model.js";
 
@@ -16,30 +16,13 @@ startFrame({ own: () => home.found() });
 // fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 const may = (what) => (data.can ?? []).includes(what);
-const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
+const { sources, later } = homeReads({ data, read, pages: PAGES });
+// What is known of a piece before approving it comes with the pieces: without that source, nothing of Piezas is loaded.
 let sheet = null;
-const READS = {
-  tasks: async () => taskRows(await read("/api/sections/plan"), { link }),
-  // What is known of a piece before approving it comes with the pieces: without that source, nothing of Piezas is loaded.
-  pieces: async () => {
-    const [mine, all, own] = await Promise.all([read("/api/sections/studio?mine=1"), may("approve") ? read("/api/sections/studio") : null, import("./piece-sheet.js")]);
-    sheet = own;
-    return [...ownPieceRows(mine, { page: PAGES.pieces ?? PAGES.studio }).map((one) => ({ ...one, plane: link(one.plane) })), ...(all ? pieceRows(all, { link, approves: true }) : [])];
-  },
-  reception: incomingReader({ read, link }),
-  signals: async () => signalRows(await read("/api/sections/paid"), { results: PAGES.results, pieces: PAGES.pieces ?? PAGES.studio }),
-  notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
-  agents: async () => agentRows(await readAgentNotices()),
-  clients: async () => clientRows(await read("/api/inicio/avisos")),
-  todos: async () => todoRows(await read("/api/work/v1/todos")),
-};
-const applications = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
-for (const app of applications) {
-  if (app.home) READS["app:" + app.id] = async () => applicationRows(await read(app.home), app);
-}
-const sources = Object.fromEntries((data.sources ?? []).filter(id => Object.hasOwn(READS, id)).map(id => [id, READS[id]]));
+const { pieces } = sources;
+if (pieces) sources.pieces = async () => { const [rows, own] = await Promise.all([pieces(), import("./piece-sheet.js")]); sheet = own; return rows; };
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
-const home = createHome({ sources, me: data.person?.id, writes: "todos" in sources && may("todos"), later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), finished: !may("done") ? undefined : () => read("/api/work/v1/done").then(doneRows),
+const home = createHome({ sources, me: data.person?.id, writes: "todos" in sources && may("todos"), later, finished: !may("done") ? undefined : () => read("/api/work/v1/done").then(doneRows),
   outcome: !may("outcome") ? undefined : (key) => { const at = key.indexOf(":"); return read(`/api/work/v1/outcome?${new URLSearchParams({ source: key.slice(0, at), id: key.slice(at + 1) })}`).then(outcomeOf); }, send, address, drafts });
 
 const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
