@@ -7,27 +7,15 @@ import { SERVICES } from "./installation.mjs";
 import T from "../public/_frame/v1/es.js";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
 
+import { APPS as modules, ACTIONS, APP_ACTIONS as actions, AGENT_APPS } from "./modules.mjs";
+
 export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
-// A fixed catalogue: adding an app is additive within v1. The MCP has no areas of its own: what an agent may do in P is
-// what its person may in P and in «mcp».
-export const APPS = [
-  // A standalone company can share a directory entry without granting any business application's data.
-  ...(SERVICES.plane ? [] : [{ id: "clientes", label: T.clients.title, por_cliente: true }]),
-  { id: "plane", label: "Plane", por_cliente: true },
-  { id: "anuncios", label: "Anuncios", por_cliente: true },
-  { id: "crm", label: "CRM", por_cliente: true },
-  { id: "tableros", label: "Tableros", por_cliente: true },
-  { id: "mcp", label: "Agentes (MCP)", por_cliente: false },
-  // oiksys.reception.v1 §6: not per client; an item has no client until a person decides.
-  { id: "reception", label: "Recepción", por_cliente: false },
-  { id: "agente", label: "Agentes", por_cliente: false },
-];
-export const ACTIONS = ["leer", "editar", "borrar"];
-export const APP_ACTIONS = { ...(SERVICES.plane ? {} : { clientes: ["leer"] }), agente: ["usar", "contexto", "crear", "administrar"] };
+export { ACTIONS };
+export const APPS = SERVICES.plane ? modules : [{ id: "clientes", label: T.clients.title, por_cliente: true }, ...modules];
+export const APP_ACTIONS = SERVICES.plane ? actions : { clientes: ["leer"], ...actions };
 const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
-const AGENT_APPS = ["plane", "anuncios", "crm", "tableros"];
 const app = id => APPS.find(a => a.id === id);
 async function publicadas(registro) {
   if (!registro || typeof registro.publicadas !== "function") throw new Error("herramientas_no_disponibles");
