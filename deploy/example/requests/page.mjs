@@ -14,7 +14,6 @@ export async function pageFiles(root) {
   const lockup = brandLockup({ site: SITE, mark: await mark("oiksys-mark-small.svg"), wordmark: await mark("oiksys-wordmark.svg") });
   const files = new Map(), folder = new URL("./public/", import.meta.url);
   for (const name of await readdir(folder)) files.set(root + name, { type: TYPES[name.split(".").at(-1)], body: await readFile(new URL(name, folder)) });
-  files.set(root + "words.js", { type: TYPES.js, body: await readFile(new URL("words.mjs", import.meta.url)) });
   return {
     file: path => files.get(path) ?? null,
     /** @param {{ agent: boolean }} o  whether this person has an agent to write to */

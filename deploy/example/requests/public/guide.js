@@ -1,0 +1,75 @@
+// The guide of the demonstration, over any page of the portal: who one is, what comes next and what is real. It only
+// moves from one person to another and says what has happened; what is done is done in the page, as anybody would.
+import { drafts, read, returned, send } from "/_frame/v1/work-frame.js";
+import { icon } from "/_frame/v1/work-controls.js";
+import { html, nothing, render } from "/_frame/v1/lib/lit-html.js";
+import T from "./texts.js";
+
+const t = T.guide, strip = document.querySelector("[data-rq-guide]"), home = strip.dataset.rqGuide, API = "/api/requests/v1/";
+const place = strip.querySelector("[data-rq-next]"), opener = strip.querySelector("[data-rq-open]"), SEEN = "guide-seen";
+let story = null, failed = false, busy = false;
+const step = (id) => home + "step/" + id;
+
+const box = document.createElement("dialog");
+box.className = "rq-guide";
+box.setAttribute("aria-labelledby", "rq-guide-title");
+document.body.append(box);
+box.addEventListener("close", () => { opener.setAttribute("aria-expanded", "false"); drafts.set(SEEN, "1"); });
+box.addEventListener("click", (event) => event.target === box && box.close());
+function open() { draw(); box.showModal(); opener.setAttribute("aria-expanded", "true"); box.scrollTop = 0; box.querySelector("h2").focus({ preventScroll: true }); }
+opener.addEventListener("click", () => (box.open ? box.close() : open()));
+
+const later = async (work) => { if (busy) return; busy = true; failed = false; draw(); try { await work(); } catch { failed = true; } busy = false; await again(); draw(); };
+const control = async (body) => { const answer = await send(API + "demo", body); if (answer.status !== 200) throw new Error(String(answer.status)); dispatchEvent(new Event("focus")); };
+/** Everything as on the first day, and the first person again. What was half written of the story before leaves with it. */
+const restart = () => later(async () => {
+  await control({ restart: true });
+  try { for (const key of Object.keys(sessionStorage)) if (key.startsWith("ok:draft:")) sessionStorage.removeItem(key); } catch { /* private mode */ }
+  location.assign(home + "?rol=" + story.steps[0].who);
+  await new Promise(() => {});
+});
+
+const name = (one) => (one.id === "draft" ? t.steps.draft(one.name) : t.steps[one.id](one.name));
+function next() {
+  const now = story?.steps.find((one) => one.now);
+  if (!now) return nothing;
+  if (now.id === "draft") return html`<span class="rq-busy" role="status">${t.working}</span>`;
+  // Whoever is already that person does it in the page: the guide only takes them to the place.
+  return html`<a class="rq-next" href=${step(now.id)}>${now.who === story.me ? t.go : t.next(now.name)}</a>`;
+}
+const stepLine = (one, index) => html`<li ?data-done=${one.done} ?data-now=${one.now}><span class="rq-n" aria-hidden="true">${one.done ? icon("check") : index + 1}</span>
+  <div><b>${name(one)}${one.done ? html`<span class="ok-sr"> · ${t.done}</span>` : nothing}</b><p>${one.text}</p></div>
+  ${one.id !== "draft" && one.now ? html`<a class="rq-do is-now" href=${step(one.id)}>${one.who === story.me ? t.go : t.be(one.name)}</a>` : nothing}</li>`;
+const option = ([title, about, does], act) => html`<li><div><b>${title}</b><p>${about}</p></div>${act(does)}</li>`;
+const truth = ([title, text], dots = false) => html`<div><dt class=${dots ? "is-dots" : ""}>${title}</dt><dd>${text}</dd></div>`;
+function guide() {
+  if (!story) return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${() => box.close()}>${t.close}</button></header><p>${failed ? t.failed : ""}</p>`;
+  const { steps, people, agent, acted, other, me, writer } = story, link = (id) => (label) => html`<a class="rq-do" href=${step(id)}>${label}</a>`;
+  return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${() => box.close()}>${t.close}</button></header>
+    <div class="rq-intro"><p>${story.intro}</p><p>${t.invented(story.name)}</p></div>
+    ${failed ? html`<p class="rq-failed" role="alert">${t.failed}</p>` : nothing}
+    <ol class="rq-story">${steps.map(stepLine)}</ol>${steps.every((one) => one.done) ? html`<p role="status">${t.all}</p>` : nothing}
+    <h3>${t.more}</h3><ul class="rq-options">
+      ${acted == null ? nothing : option([t.write[0], t.write[1](writer), t.write[2]], link("write"))}
+      ${option(t.order, link("order"))}
+      ${acted && agent ? html`<li><div><b>${t.agents(agent.name)}</b><p>${t.agentsAbout}</p></div><div class="rq-modes" role="group" aria-label=${agent.name}>${Object.entries(t.modes).map(([mode, label]) => html`<button type="button" aria-pressed=${String(agent.mode === mode)} ?disabled=${busy} @click=${() => later(() => control({ area: agent.area, mode }))}>${label}</button>`)}</div></li>` : nothing}
+      ${other ? html`<li><div><b>${t.other}</b></div><a class="rq-do" href=${other}>${t.openOther}</a></li>` : nothing}
+      <li><div><b>${t.restart}</b><p>${t.restartAbout}</p></div><button type="button" class="rq-do" ?disabled=${busy} @click=${restart}>${t.restart}</button></li></ul>
+    <h3>${t.people}</h3><ul class="rq-people">${people.map((one) => html`<li><a href=${home + "?rol=" + one.key} aria-current=${one.key === me ? "true" : nothing}><span>${one.name}</span><small>${one.key === me ? t.isYou : one.area}</small></a></li>`)}</ul>
+    <h3>${t.truth}</h3><dl class="rq-truth">${truth(t.real)}${acted == null ? nothing : truth(acted ? t.acted : t.actedNot)}${truth(t.made)}${truth(t.dots, true)}</dl>`;
+}
+function draw() { render(next(), place); if (box.open || !box.firstChild) render(guide(), box); }
+
+let last = 0;
+async function again() {
+  last = Date.now();
+  try { story = await read(API + "guide"); failed = false; } catch { if (!story) failed = true; }
+  draw();
+}
+returned(again);
+addEventListener("requests:changed", again);
+// While an agent is working the next step comes by itself.
+setInterval(() => { if (!document.hidden && Date.now() - last >= (story?.steps.some((one) => one.now && one.id === "draft") ? 1500 : 5000)) again(); }, 500);
+await again();
+// The first time, whoever opens the link sees what this is before anything else.
+if (!drafts.get(SEEN) && story && !story.steps.some((one) => one.done)) open();

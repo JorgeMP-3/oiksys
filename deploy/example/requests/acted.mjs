@@ -3,7 +3,7 @@
 // The page says so wherever one of them speaks. The shape is the one of docs/contracts/oiksys-requests-my-agent-v1.md.
 import { randomUUID } from "node:crypto";
 import { Rejection } from "./board.mjs";
-import { related } from "./words.mjs";
+import { related } from "./public/words.js";
 import T from "./public/texts.js";
 
 const t = T.acted, LIMIT = { errands: 10, starts: 20 };
@@ -14,7 +14,7 @@ const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
  * @param {{ config: object, team: object, perform: (key: string, command: object) => Promise<object>, pace?: number }} o
  *   perform: one of the five actions, as the agent of whoever is responsible for an area. It rejects like the route does.
  */
-export function actedDesk({ config: { areas, order }, team, perform, pace = 2600 }) {
+export function actedDesk({ config: { areas, order, change }, team, perform, pace = 2600 }) {
   let world;
   const keyOf = area => areas[area].lead, now = () => new Date().toISOString();
   const withAgent = Object.keys(areas).filter(id => areas[id].agent_id);
@@ -137,7 +137,7 @@ export function actedDesk({ config: { areas, order }, team, perform, pace = 2600
       if (own) own.writes = await perform(key, { action: "search" }).then(({ quota: { limit, remaining } }) => ({ limit, remaining }), () => null);
       const code = !own ? "forbidden" : own.mode === "off" ? "agent_off" : own.mode === "spent" || own.errands >= LIMIT.errands || own.starts >= LIMIT.starts ? "daily_limit"
         : own.turns.some(turn => turn.kind === "errand" && ["waiting", "working"].includes(turn.state)) ? "busy" : null;
-      return { acted: true, agent: own ? shown(area, reads) : null, accepts: !code, code, quota: own ? quotaOf(area) : null, example: null,
+      return { acted: true, agent: own ? shown(area, reads) : null, accepts: !code, code, quota: own ? quotaOf(area) : null, example: own && area === change.from ? change.followUp : null,
         turns: mine.map(({ clients: _, ...turn }) => turn), agents: withAgent.map(id => shown(id, reads)) };
     },
     async write(key, text) { const { clients: _, ...turn } = write(key, text); return { turn }; },

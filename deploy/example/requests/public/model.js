@@ -1,0 +1,91 @@
+// What a list of requests means for whoever looks at it. No screen here, and nothing about permissions: only what came.
+import { related } from "./words.js";
+import T from "./texts.js";
+
+const GOING = ["open", "waiting"], first = (name) => String(name ?? "").split(" ")[0];
+export const areaOf = (board, id) => board.areas.find((area) => area.id === id) ?? { id, name: "", lead: "", agent: null, clients: [] };
+export const clientName = (board, id) => board.clients.find((client) => client.id === id)?.name ?? "";
+/** The person behind whoever signs: an agent asks for whoever is responsible for its area. */
+export const personOf = (actor, board) => (actor.agent ? areaOf(board, actor.area).lead || actor.name : actor.name);
+const isMine = (row, board) => row.requester.person_id === board.actor.person_id;
+
+/** «En curso», in the order in which it matters to this person. A request is in one place only. */
+export function groups(board) {
+  const mine = board.items.filter((row) => row.next_action).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0);
+  const taken = new Set(mine.map((row) => row.id)), changed = board.changes.filter((row) => !taken.has(row.id));
+  for (const row of changed) taken.add(row.id);
+  const rest = board.items.filter((row) => row.state !== "closed" && !taken.has(row.id)), waits = (row) => isMine(row, board) && GOING.includes(row.state);
+  return [["mine", mine], ["changed", changed], ["waiting", rest.filter(waits)], ["others", rest.filter((row) => !waits(row))]].map(([id, rows]) => ({ id, rows }));
+}
+
+/** The answers in force. One that points to another, or that is being asked again, is not a second one. */
+export const answers = (board) => board.items.filter((row) => row.answer && !row.reference && !GOING.includes(row.state) && row.answer.holds_today !== false);
+const said = (row) => [row.subject, [row.text, row.answer.text, row.answer.source, row.replaces?.answer.text].join(" ")];
+const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** What was typed, as it is, or the words it shares: whoever searches does not know how the other one wrote it. */
+export function search(board, q) {
+  const all = answers(board), text = plain(q.trim());
+  if (!text) return all;
+  const exact = all.filter((row) => plain(said(row).join(" ")).includes(text));
+  return exact.length ? exact : related(q, all, said);
+}
+/** Answers of the same client, and of the same area when there is one, that speak about the same thing. */
+export const matching = (board, text, { client_id, to }) => related(text, answers(board).filter((row) => row.client_id === client_id && (!to || row.to === to)), said).slice(0, 2);
+/** Whether somebody is already asking if this answer still holds. */
+export const asking = (board, id) => board.items.find((row) => GOING.includes(row.state) && row.reference?.id === id) ?? null;
+
+const JUST = 25_000;
+/** What the agent of the area that was asked is doing with it: preparing, off, spent, human (it no longer answers) or null. */
+export function doing(row, mine, now = Date.now()) {
+  if (row.state !== "open") return null;
+  if (row.needs_human) return "human";
+  const agent = mine?.agents.find((one) => one.area === row.to);
+  if (!agent) return null;
+  if (["off", "spent"].includes(agent.state)) return agent.state;
+  // The ones that were already there wake nobody up. A new one takes it some seconds to notice.
+  return agent.request_id === row.id || (!row.sample && row.agent_rounds <= row.rounds.length && now - Date.parse(row.updated_at ?? row.created_at) < JUST) ? "preparing" : null;
+}
+
+/** What a row says besides its subject. */
+export function rowWords(row, board, mine) {
+  const t = T.row, area = areaOf(board, row.to), what = doing(row, mine);
+  if (row.next_action === "approve") return t.mineReview;
+  if (row.next_action === "answer") return what === "preparing" ? t.minePreparing : row.needs_human ? t.mineTurned : t.mineAnswer(first(personOf(row.requester, board)));
+  if (row.next_action === "close") return t.mineClose;
+  if (row.state === "waiting") return t.review(first(area.lead));
+  if (row.state === "answered") return t.answered(first(personOf(row.requester, board)));
+  return what === "preparing" ? t.preparing(area.agent) : t.has(first(area.lead));
+}
+/** Who has the ball, in one sentence, for whoever is reading. */
+export function ballWords(row, board, mine) {
+  const t = T.ball, area = areaOf(board, row.to), what = doing(row, mine), lead = first(area.lead);
+  if (row.next_action === "approve") return t.you.approve;
+  if (row.next_action === "close") return t.you.close;
+  if (row.next_action === "answer") return { preparing: t.you.preparing, off: t.you.answerOff, spent: t.you.answerSpent, human: t.you.human }[what] ?? t.you.answer;
+  if (row.state === "closed") return t.closed;
+  if (row.state === "answered") return t.close(first(personOf(row.requester, board)));
+  if (row.state === "waiting") return t.review(lead);
+  return { preparing: t.preparing(area.agent), off: t.off(area.agent, lead), spent: t.spent(area.agent, lead), human: t.human(lead) }[what] ?? t.has(lead, area.name);
+}
+
+/** The thread, in order: who did what, and what they wrote. */
+export function events(row) {
+  const list = [{ what: "asked", who: row.requester, at: row.created_at, text: row.text }];
+  const reply = (draft, by, answer, confirms, replaces) => {
+    if (by) list.push({ what: "prepared", who: by, at: draft?.created_at ?? null, text: draft?.text ?? null, source: draft?.source ?? null, sheet: draft?.sheet ?? null, hidden: !draft });
+    if (!answer) return;
+    if (confirms) return list.push({ what: "confirms", who: answer.confirmed_by ?? answer.author, at: answer.last_confirmed_at });
+    list.push({ what: !by ? "answered" : draft && draft.text !== answer.text ? "corrected" : "approved", who: answer.author, at: answer.created_at, text: answer.text, source: answer.source, sheet: answer.sheet, replaces });
+  };
+  for (const { draft, draft_by, answer, feedback } of row.rounds) {
+    reply(draft, draft_by, answer);
+    list.push({ what: "back", who: feedback.author, at: feedback.created_at, text: feedback.text });
+  }
+  const last = row.answer?.revision > row.rounds.length ? row.answer : null;
+  reply(row.draft, row.draft_by, last, row.confirms, row.replaces);
+  if (row.state === "closed") list.push({ what: "closed", who: row.closed_by, at: row.closed_at });
+  return list;
+}
+/** What the notice is about: the answer this person had, and the one there is. */
+export const before = (row) => row.replaces?.answer ?? row.rounds.at(-1)?.answer ?? null;
+export { first };
