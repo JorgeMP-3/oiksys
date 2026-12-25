@@ -67,15 +67,29 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(".ok-panel", { state: "detached" });
     });
 
-    open("mine, a colleague's and a client's are one gesture each, and the address says it", PAGE, async ({ page }) => {
+    open("the filters share one button on a phone and stay in the address", PAGE, async ({ page }) => {
+      const filters = page.getByRole("button", { name: /^Filtrar/ });
+      assert.equal(await filters.isVisible(), !wide);
+      assert.equal(await page.locator(".pz-path").isVisible(), wide);
+      if (!wide) {
+        assert.ok((await page.locator(".ok-row").first().boundingBox()).y < 260);
+        await filters.click();
+        await page.getByRole("dialog").getByLabel("Paso", { exact: true }).selectOption("review");
+        await page.getByRole("button", { name: "Ver las piezas" }).click();
+        await page.getByRole("button", { name: "Filtrar · 1" }).click();
+        await page.getByRole("button", { name: "Quitar filtros" }).click();
+      }
       await page.getByRole("button", { name: "Mías" }).click();
       await page.waitForFunction(() => document.querySelectorAll(".ok-row").length === 1);
       assert.match(page.url(), /mias=1/);
+      if (!wide) await page.getByRole("button", { name: "Ver las piezas" }).click();
       await page.goBack();
       await page.waitForFunction(() => document.querySelectorAll(".ok-row").length > 5);
-      await page.locator(".pz-choose select").first().selectOption({ label: "Luis Pardo" });
+      if (!wide) await filters.click();
+      const choices = page.locator(wide ? ".pz-choose select" : "dialog .pz-filters select");
+      await choices.first().selectOption({ label: "Luis Pardo" });
       await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => one.textContent.includes("Luis Pardo")));
-      await page.locator(".pz-choose select").nth(1).selectOption({ label: "Concesionario Norte" });
+      await choices.nth(1).selectOption({ label: "Concesionario Norte" });
       await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => /Norte.*Luis/s.test(one.textContent)));
       const names = await page.locator(".ok-row b").allInnerTexts();
       await page.goto(page.url());
