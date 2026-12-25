@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { freeName, grantText, keysOf, meantBy, orderOf, placesOf } from "../public/_frame/v1/profile-rows.js";
+import { roleMenu } from "../public/_frame/v1/profile-rows.js";
 import { rolesOf } from "../src/render-profile.mjs";
 
 const some = (action, count) => ({ action, scope: "some", count, names: ["Uno"], unnamed: count - 1 });
@@ -40,4 +41,12 @@ test("Qué ve cada puesto says who administers by the list, never by the row, an
   const matrix = { administrators: ["admin"], sections: [{ id: "home", label: "Inicio" }, { id: "webs", label: "Webs", status: "ready" }, { id: "team", label: "Equipo", status: "soon" }, { id: "administration", label: "Administración", status: "module" }],
     roles: [{ id: "admin", label: "Encargada", menu: ["home", "tool:a"], access: { webs: "full", administration: "none" } }, { id: "shop", label: "Tienda", access: { administration: "full" } }, { id: "client", label: "Cliente", access: {} }] };
   assert.deepEqual(rolesOf(matrix).map(({ id, full, none, menu }) => [id, full, none, menu]), [["admin", ["Webs", "Administración"], [], ["Inicio", "tool:a"]], ["shop", [], ["Webs", "Administración"], []]]);
+});
+
+test("a company rename reaches role menus and grants without rewriting the installation or other names", () => {
+  const matrix = { roles: [{ id: "vet", menu: ["clients", "tool:cuts"] }], sections: [] };
+  const catalogue = [{ id: "pages", items: [{ id: "clients", label: "Animales" }] }, { id: "tools", items: [{ id: "tool:cuts", label: "Pacientes citados" }] }];
+  assert.deepEqual(roleMenu(rolesOf(matrix)[0].menu, catalogue), ["Animales", "Pacientes citados"]);
+  const view = { kind: "ready", rows: [{ id: "clientes", label: "Pacientes", cells: [{ action: "leer", scope: "all" }] }] };
+  assert.equal(placesOf({ catalogue, view }).open[0].label, "Animales");
 });

@@ -137,6 +137,20 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await Promise.all([page.waitForEvent("load"), back()]);
       assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 0);
     });
+    open("an offline menu tap explains why the current page stays open", "/next/todo/", async ({ page }) => {
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        const link = page.locator((width < 960 ? ".ok-bar" : ".ok-side") + ' a[href="/next/"]').first();
+        await page.context().setOffline(true);
+        await link.click();
+        await page.getByText("Necesitas conexión para abrir esta página.").waitFor();
+        assert.equal(new URL(page.url()).pathname, "/next/todo/");
+        await page.context().setOffline(false);
+        await page.getByText("Necesitas conexión para abrir esta página.").waitFor({ state: "hidden" });
+      }
+      await page.locator('.ok-side .ok-menu a[href="/next/"]').click();
+      await page.waitForURL(/\/next\/$/);
+    });
 
     open("the page does not move while it loads", "/next/todo/", async ({ page, origin }) => {
       if (name.startsWith("webkit")) return; // It does not measure it.

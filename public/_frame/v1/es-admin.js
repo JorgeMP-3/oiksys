@@ -13,12 +13,12 @@ export default catalogue({
   missing: (names) => `No responde ${list(names)}. Lo demás está al día.`,
   sources: { access: "el acceso a las páginas", config: "los ajustes", clients: "la lista de clientes", accounts: "el estado de las cuentas", factor: "el segundo factor", invites: "las invitaciones", membership: "quién es del equipo", guests: "las personas de clientes", whatsapp: "WhatsApp", adopted: "los correos de entrada", departures: "los accesos por cerrar en Plane", tokens: "los accesos temporales" },
   filter: "Buscar a alguien", noMatch: "Nadie se llama así.", unnamed: "Sin nombre", nobody: ["Todavía no hay nadie", "Invita a la primera persona."], choose: "No encontramos a esa persona", chooseAbout: "Puede haberse anulado su invitación.",
-  groups: { asks: "Pendiente de ti", team: "Equipo", invited: "Aún no han entrado", guests: "De clientes", agents: "Agentes", out: "Sin acceso" },
+  groups: { asks: "Pendiente de ti", team: "Equipo", invited: "Aún no han entrado", guests: "De fuera del equipo", agents: "Agentes", out: "Sin acceso" },
   cols: { name: "Persona", role: "Puesto", sees: "Ve", apart: "Aparte de su puesto", status: "Acceso" },
-  kinds: { team: "Del equipo", guest: "De un cliente", unknown: "Sin clasificar", agent: "Agente", paused: "En pausa", role: "Puesto", owner: "Del equipo, titular del portal", setting: "Ajuste" },
+  kinds: { team: "Del equipo", guest: "De fuera del equipo", unknown: "Sin clasificar", agent: "Agente", paused: "En pausa", role: "Puesto", owner: "Del equipo, titular del portal", setting: "Ajuste" },
   noRole: "Sin puesto", sees: (names) => first(names, 4), nothing: "Nada todavía", apart: { more: (names) => `además, ${names}`, less: (names) => `sin ${names}` },
   status: { in: "Entra", invited: "Invitación enviada", failed: "Invitación sin enviar", out: "Sin acceso", plane: "Entra con Plane", none: "Sin cuenta", unknown: "Sin dato" },
-  asks: { failed: "Su invitación no ha salido", unknown: "Di si es del equipo o de un cliente", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
+  asks: { failed: "Su invitación no ha salido", unknown: "Di si es del equipo o de fuera", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
   you: "Tú",
   facts: { role: "Puesto", status: "Acceso", mail: "Correo", factor: "Segundo factor", plane: "Plane", whatsapp: "WhatsApp", people: "Personas", admins: "Administra" },
   statusAbout: {
@@ -53,7 +53,7 @@ export default catalogue({
 
   // ── Preguntas y formularios. Cada una dice a quién y qué ──
   forms: {
-    invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De un cliente: solo ve lo suyo" },
+    invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo." },
     opens: (sees, pages) => (sees.length || pages.length ? `Con este puesto ve ${list([...pages, ...sees])}.` : "Este puesto todavía no da nada."),
     until: { title: (name) => `Último día de ${name}`, text: "Para quien viene unos días: el servidor le quitaría el acceso esa noche. Hoy hay que quitárselo a mano.", yes: "" },
     role: { title: (name) => `Puesto de ${name}`, text: "Verá lo que dé su nuevo puesto. Sus permisos propios se quedan como están.", yes: "Cambiar puesto", proposed: "es lo que ha dicho" },
@@ -64,7 +64,7 @@ export default catalogue({
     resend: { title: (name) => `¿Reenviar la invitación a ${name}?`, text: (mail) => `Llega otra vez a ${mail}. El enlace anterior deja de servir.`, yes: "Reenviar" },
     retry: { title: (name) => `¿Volver a intentar la invitación de ${name}?`, text: (mail) => `Se envía a ${mail}.`, yes: "Volver a intentar" },
     factor: { title: (name, on) => (on ? `¿Exigir segundo factor a ${name}?` : `¿Quitar la exigencia de segundo factor a ${name}?`), text: (on) => (on ? "La próxima vez que entre tendrá que confirmarlo con su móvil o su llave." : "Se le pedirá solo si lo exige su puesto."), yes: (on) => (on ? "Exigir" : "Quitar exigencia") },
-    type: { title: (name) => `¿De dónde es ${name}?`, text: "Quien es del equipo puede tener un puesto. Quien es de un cliente solo ve lo suyo.", yes: "Guardar", team: "Del equipo", client: "De un cliente" },
+    type: { title: (name) => `¿De dónde es ${name}?`, text: "Quien es del equipo puede tener un puesto. Quien es de fuera solo ve lo suyo.", yes: "Guardar", team: "Del equipo", client: "De fuera del equipo" },
     link: { title: (name) => `Unir una cuenta de OikSys a ${name}`, text: (name) => `Quien entre con esa cuenta entrará como ${name}. Es el identificador de su usuario en el servicio de cuentas, no su correo.`, yes: "Unir cuenta", subject: "Identificador de la cuenta" },
     unlink: { title: (name) => `¿Separar la cuenta de OikSys de ${name}?`, text: "No podrá entrar con ella y se cierran las sesiones abiertas. Su cuenta de Plane no cambia. Se puede volver a unir.", yes: "Separar cuenta" },
     whatsapp: { title: (name) => `Vincular el WhatsApp de ${name}`, text: "Con el número que te haya dado. Después lo acepta esa persona desde su perfil.", yes: "Vincular", number: "Número con prefijo" },
@@ -76,7 +76,7 @@ export default catalogue({
     adopt: { title: (n, back) => (back ? `¿Deshacer la unión de ${plural(n, "cuenta", "cuentas")}?` : `¿Unir ${plural(n, "cuenta", "cuentas")}?`), text: (names, back) => `${names}. ${back ? "Se separan sus cuentas y se quedan sin acceso a OikSys. Solo toca lo que hizo este mismo plan." : "Desde ahora se entra con la cuenta de OikSys. Se hace de una en una y se para en la primera que falle."}`, yes: (back) => (back ? "Deshacer" : "Unir") },
     config: { title: "¿Guardar y dejar de administrar?", text: "Tu puesto ya no estará entre los que administran: perderás el acceso a esta página.", yes: "Guardar" },
   },
-  menu: { role: "Cambiar puesto", factorOn: "Exigir segundo factor", factorOff: "Quitar la exigencia de segundo factor", type: "Cambiar si es del equipo o de un cliente", link: "Unir una cuenta de OikSys", unlink: "Separar su cuenta de OikSys", whatsapp: "Vincular su WhatsApp", whatsappOk: "Confirmar su WhatsApp", whatsappOff: "Quitar su WhatsApp", adopted: "Reenviar su correo de entrada", until: "Poner un último día", resend: "Reenviar invitación", retry: "Volver a intentar", cancelInvite: "Anular invitación", off: "Quitar el acceso", on: "Devolver el acceso", type2: "Decir de dónde es" },
+  menu: { role: "Cambiar puesto", factorOn: "Exigir segundo factor", factorOff: "Quitar la exigencia de segundo factor", type: "Cambiar si es del equipo o de fuera", link: "Unir una cuenta de OikSys", unlink: "Separar su cuenta de OikSys", whatsapp: "Vincular su WhatsApp", whatsappOk: "Confirmar su WhatsApp", whatsappOff: "Quitar su WhatsApp", adopted: "Reenviar su correo de entrada", until: "Poner un último día", resend: "Reenviar invitación", retry: "Volver a intentar", cancelInvite: "Anular invitación", off: "Quitar el acceso", on: "Devolver el acceso", type2: "Decir de dónde es" },
   need: { name: "Escribe su nombre.", email: "Escribe su correo entero, con la arroba.", role: "Elige un puesto.", thing: "Elige qué permiso.", action: "Marca al menos una cosa.", clients: "Marca al menos un cliente.", same: "Es lo que ya tiene.", type: "Elige una de las dos.", subject: "No es un identificador: son 32 letras y números en cinco grupos separados por guiones.", number: "Escribe el número entero, con el signo + y el prefijo del país." },
   problems: {
     changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora: revísalo y vuelve a guardar.", own: "Tus propios permisos los cambia otra persona que administre.", secondFactor: "Para esto tienes que haber entrado con segundo factor.", taken: "Ese correo ya tiene cuenta o una invitación.", login: "El servicio de cuentas no responde. No se ha guardado.",
@@ -94,7 +94,7 @@ export default catalogue({
   settings: {
     company: ["Tu empresa", "Su nombre, su marca, sus palabras, sus puestos y sus aplicaciones."], companyNeeds: "La página se está haciendo aparte. Cuando esté, se abre desde aquí.",
     admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Quien es titular del portal administra siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
-    guests: ["Personas de clientes", "Lo que pueden hacer las personas invitadas de un cliente."], entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Lectura de Jev", "Qué mira Jev cada mañana y cada tarde, y cuánto lleva gastado."],
+    guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Lectura de Jev", "Qué mira Jev cada mañana y cada tarde, y cuánto lleva gastado."],
     tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos."], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace."],
   },
   settingNames: { "administran.roles": ["Quién administra", ""], "mfa.roles": ["Segundo factor", ""], "clientes.pueden_entrar": ["Pueden entrar", "Si lo quitas, su cuenta sigue ahí y ven que su acceso no está activo."], "personas.incluir_clientes": ["Salen en el directorio del equipo", ""], "entrada.un_boton": ["Un solo botón, «Entrar»", "Con la cuenta de OikSys. Entrar con Plane queda solo para una emergencia."], "jev.imagenes": ["Las imágenes de los anuncios", "Además de sus cifras."], "jev.fotogramas": ["Los fotogramas de los vídeos", "Necesita las imágenes y tiene su propio tope de gasto."] },
@@ -103,7 +103,7 @@ export default catalogue({
     result: { failed: (n, of) => `La última lectura falló en ${n} de ${plural(of, "cliente", "clientes")}.`, over: (n, of) => `La última lectura se quedó sin presupuesto en ${n} de ${plural(of, "cliente", "clientes")}.`, origin: "La última lectura no pudo leer estos ajustes y usó los anteriores.", other: "La última lectura se hizo con otros ajustes. Los de aquí valen desde la próxima." } },
   tokens: { none: "Nadie ha creado ninguno.", until: (when) => `Caduca ${when}`, past: "Caducado", gone: "Retirado", take: "Retirar", used: "Qué se ha hecho con ellos", more: "Ver más", down: "No se han podido leer.", acts: { create: "creó el acceso", revoke: "retiró el acceso", use: "usó el acceso" }, nothing: "Todavía nada." },
   adoption: { plan: "Plan", review: "Revisar", bad: "Ese plan no vale: no se hará nada.", people: (n) => plural(n, "persona en el plan", "personas en el plan"), join: "Unir", back: "Deshacer", done: "Unida", again: "Ya estaba unida", undone: "Separada y sin acceso", failed: "No se ha hecho", lost: "No se sabe si se ha hecho: comprueba a esta persona antes de repetir", stopped: "Se ha parado aquí. Las siguientes no se han tocado." },
-  guests: { none: "Todavía no ha entrado nadie de un cliente.", who: "Quiénes son" },
+  guests: { none: "Todavía no ha entrado nadie de fuera del equipo.", who: "Quiénes son" },
 
   // ── Registro ──
   record: {
@@ -111,7 +111,7 @@ export default catalogue({
     role: (who, whom, before, after) => `${who} cambió el puesto de ${whom}: de ${before} a ${after}`, firstRole: (who, whom, after) => `${who} dio a ${whom} el puesto ${after}`,
     setting: (who, what, after) => `${who} cambió «${what}»: ${after}`, level: (who, role, section, after) => `${who} cambió la página ${section} para ${role}: ${after}`,
     permit: (who, whom, thing, action, before, after) => `${who} cambió ${thing} (${action}) ${whom}: antes, ${before}; ahora, ${after}`, personOf: (name) => `de ${name}`, roleOf: (role) => `del puesto ${role}`, agentOf: (name) => `del agente ${name}`,
-    type: (who, whom, after) => `${who} dijo que ${whom} es ${after}`, types: { team: "del equipo", client: "de un cliente" }, client: (who, verb, name) => `${who} ${verb} ${name}`,
+    type: (who, whom, after) => `${who} dijo que ${whom} es ${after}`, types: { team: "del equipo", client: "de fuera del equipo" }, client: (who, verb, name) => `${who} ${verb} ${name}`,
     clientVerbs: { client_created: "creó el cliente", client_renamed: "cambió el nombre del cliente", client_archived: "archivó el cliente", client_restored: "recuperó el cliente", plane_linked: "unió a Plane el cliente", plane_unlinked: "separó de Plane el cliente" },
     verbs: {
       user_disabled: "quitó el acceso a", user_active: "devolvió el acceso a", identity_linked: "unió la cuenta de", identity_unlinked: "separó la cuenta de", user_created: "creó la cuenta de", user_created_from_plane: "creó desde Plane la cuenta de", user_adopted: "unió con Plane la cuenta de", plane_linked: "unió con Plane a",

@@ -91,3 +91,11 @@ test("the reason of a refusal is read in both shapes of error", () => {
   assert.equal(whyNot(403, { error: { code: "mfa_required" } }).kind, "secondFactor");
   assert.deepEqual(whyNot(400, { error: { code: "invalid_invitation", field: "correo" } }), { kind: "invalid", field: "email" });
 });
+
+test("Administración uses the current menu title for the registry alone", () => {
+  const body = { schema_version: "oiksys.permisos.v1", version: 1, apps: [{ id: "clientes", label: "Pacientes" }, { id: "citas", label: "Citas" }] };
+  for (const clientsTitle of ["Animales", "Obras"]) {
+    assert.deepEqual(permitsOf(body, { clientsTitle }).apps.map(app => app.label), [clientsTitle, "Citas"]);
+  }
+  assert.equal(permitsOf(body).apps[0].label, "Pacientes");
+});

@@ -13,7 +13,7 @@ const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clie
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, hash: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ id: string, owner: boolean, role: string | null }} o.me
- * @param {{ local: boolean, issuer: string, installed: string[], uuid?: () => string }} o.where  local: a company without Plane
+ * @param {{ local: boolean, clientsTitle?: string, issuer: string, installed: string[], uuid?: () => string }} o.where  local: a company without Plane
  */
 export function createAdmin({ read, send, address, me, where }) {
   const listeners = new Set(), { local, uuid = () => crypto.randomUUID() } = where;
@@ -27,7 +27,7 @@ export function createAdmin({ read, send, address, me, where }) {
 
   /** From the answers to what is drawn. Plane answers last and only adds a word: nothing moves when it comes. */
   function derive(answers) {
-    const permits = permitsOf(answers.permits, { local, installed: where.installed }), body = (id) => answers[id] ?? null;
+    const permits = permitsOf(answers.permits, { local, installed: where.installed, clientsTitle: where.clientsTitle }), body = (id) => answers[id] ?? null;
     const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local }), config = body("config"), known = clientsOf(body("clients"));
     return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access: body("access"), config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
   }

@@ -7,7 +7,7 @@ import W from "./es-work.js";
 import T from "./es-profile.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, untilOf } from "./profile-rows.js";
+import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, roleMenu, untilOf } from "./profile-rows.js";
 import { shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, label, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
@@ -188,8 +188,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
 
   function postsPart() {
     const p = T.posts, id = ui.role ?? user()?.role ?? about.roles[0].id, one = about.roles.find((role) => role.id === id) ?? about.roles[0];
-    // The tools of the team are known by their name in the catalogue of whoever looks.
-    const tool = (name) => (name.startsWith("tool:") ? data.catalogue?.flatMap((own) => own.items).find((item) => item.id === name)?.label : name), menuOf = one.menu.map(tool).filter(Boolean);
+    const menuOf = roleMenu(one.menu, data.catalogue, W.titles.clients);
     return panel({ sign: "team", title: p.title }, html`
       <div class="ok-fill"><label><span>${p.pick}</span><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></label></div>
       <dl class="ok-about">

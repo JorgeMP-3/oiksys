@@ -2,7 +2,6 @@
 // account. The build writes what the installation knows (its roles, its guides, its plugins); what depends on the person
 // is read by profile.js. What a company without Plane does not have is not in the document.
 import P from "../public/_frame/v1/es-profile.js";
-import F from "../public/_frame/v1/es.js";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import { workDocument } from "./render-layout.mjs";
 import { framed } from "./render-frame.mjs";
@@ -19,8 +18,8 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&
  */
 export function rolesOf(matrix) {
   const sections = matrix.sections.filter((section) => section.id !== "home" && section.status !== "soon"), name = (section) => sectionName(matrix, section);
-  // A tool keeps its id: its name is not known by the build.
-  const nameOf = (id) => (id.startsWith("tool:") ? id : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : id === "clients" ? F.frame.entries.clients : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
+  // The company can rename its client list after the build. Resolve it and tool names from the current catalogue.
+  const nameOf = (id) => (id === "clients" || id.startsWith("tool:") ? id : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
   return matrix.roles.filter((role) => role.id !== "client").map((role) => {
     const level = (id) => (id === "administration" ? (matrix.administrators?.includes(role.id) ? "full" : "none") : ["full", "partial"].includes(role.access?.[id]) ? role.access[id] : "none");
     const by = (wanted) => sections.filter((section) => level(section.id) === wanted);
