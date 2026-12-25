@@ -1,0 +1,81 @@
+// What the page of Peticiones makes of what the server says: whose turn it is, the thread and what is found. No browser.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import T from "../deploy/example/requests/public/texts.js";
+import { answers, asking, ballWords, before, doing, events, groups, matching, rowWords, search } from "../deploy/example/requests/public/model.js";
+
+const at = (hour) => `2026-12-25T${String(hour).padStart(2, "0")}:00:00.000Z`;
+const lucia = { id: "1", person_id: "1", name: "Lucía Prado", area: "video", agent: false }, marta = { id: "2", person_id: "2", name: "Marta Gil", area: "paid", agent: false };
+const agent = { id: "ag", person_id: "2", name: "Agente de Paid media", area: "paid", agent: true };
+const reply = (text, more = {}) => ({ text, source: "Ficha", author: marta, created_at: at(9), last_confirmed_at: at(9), revision: 1, holds_today: true, sheet: null, ...more });
+const row = (id, more) => ({ id, client_id: "sur", to: "paid", kind: "question", subject: "Precio de la escapada Salina", text: "¿Sigue valiendo?", due: null, state: "open", requester: lucia,
+  created_at: at(8), draft: null, draft_by: null, answer: null, rounds: [], agent_rounds: 0, reference: null, next_action: null, needs_human: false, closed_by: null, closed_at: null, ...more });
+const board = (items, more = {}) => ({ actor: lucia, clients: [{ id: "sur", name: "Hotel" }], items, changes: [], grants: { ask: ["sur"] },
+  areas: [{ id: "video", name: "Vídeo", lead: "Lucía Prado", agent: "Agente de Lucía", clients: ["sur"] }, { id: "paid", name: "Paid media", lead: "Marta Gil", agent: "Agente de Paid media", clients: ["sur"] }], ...more });
+const desk = (state, request_id = null) => ({ agents: [{ area: "paid", state, request_id }] });
+
+test("each request is in one place, and what is one's own comes first", () => {
+  const items = [row("wait"), row("close", { state: "answered", answer: reply("249 €"), next_action: "close" }), row("team", { requester: { ...lucia, id: "7", person_id: "7", name: "Inés Río" } }), row("old", { state: "closed", answer: reply("239 €") }), row("due", { state: "waiting", next_action: "approve", due: "2026-12-25" })];
+  const shown = groups(board(items, { changes: [items[1], row("news", { state: "closed", answer: reply("Otra") })] }));
+  assert.deepEqual(shown.map(({ id, rows }) => [id, rows.map((one) => one.id)]), [["mine", ["due", "close"]], ["changed", ["news"]], ["waiting", ["wait"]], ["others", ["team"]]]);
+});
+
+test("a person knows who has it, also when the agent is off, has nothing left or has already tried twice", () => {
+  const now = Date.parse(at(9)), one = row("a"), all = board([one]);
+  assert.equal(doing(one, null), null);
+  assert.equal(doing(one, desk("off"), now), "off");
+  assert.equal(doing(one, desk("spent"), now), "spent");
+  assert.equal(doing(one, desk("busy", "a"), now), "preparing");
+  assert.equal(doing(one, desk("busy", "another"), now), null);
+  // A new one takes an agent some seconds to notice, and the ones of the first day wake nobody up.
+  assert.equal(doing(row("b", { created_at: new Date(now - 5000).toISOString() }), desk("ready"), now), "preparing");
+  assert.equal(doing(row("b", { created_at: new Date(now - 5000).toISOString(), sample: true }), desk("ready"), now), null);
+  assert.equal(doing(row("b", { needs_human: true }), desk("ready"), now), "human");
+  assert.equal(ballWords(one, all, desk("off")), "El agente de Paid media está apagado. La petición espera, y Marta puede contestarla a mano.");
+  assert.equal(ballWords(one, all, null), "La tiene Marta, de Paid media.");
+  assert.equal(rowWords(row("c", { state: "waiting", draft_by: agent }), all, null), "Falta que Marta la apruebe");
+  assert.equal(ballWords(row("c", { next_action: "answer" }), { ...all, actor: marta }, desk("spent")), T.ball.you.answerSpent);
+});
+
+test("the thread says who did each thing, and never what this person may not read", () => {
+  const draft = { text: "249 €", source: "Ficha 2", author: agent, created_at: at(9), id: "d" };
+  const what = (one) => events(one).map((event) => event.what);
+  assert.deepEqual(what(row("a", { state: "waiting", draft_by: agent })), ["asked", "prepared"]);
+  assert.equal(events(row("a", { state: "waiting", draft_by: agent }))[1].hidden, true);
+  assert.deepEqual(what(row("a", { state: "answered", draft, draft_by: agent, answer: reply("249 €") })), ["asked", "prepared", "approved"]);
+  assert.deepEqual(what(row("a", { state: "answered", draft, draft_by: agent, answer: reply("250 €") })), ["asked", "prepared", "corrected"]);
+  assert.deepEqual(what(row("a", { state: "closed", answer: reply("249 €"), closed_by: lucia, closed_at: at(10) })), ["asked", "answered", "closed"]);
+  assert.deepEqual(what(row("a", { state: "answered", draft, draft_by: agent, answer: reply("239 €"), confirms: "old" })), ["asked", "prepared", "confirms"]);
+  // Given back, and answered again by a person.
+  const back = { draft, draft_by: agent, answer: reply("249 €"), feedback: { text: "¿Hasta cuándo?", author: lucia, created_at: at(10) } };
+  assert.deepEqual(what(row("a", { rounds: [back], answer: back.answer })), ["asked", "prepared", "approved", "back"]);
+  assert.deepEqual(what(row("a", { rounds: [back], state: "answered", answer: reply("Hasta enero", { revision: 2 }) })), ["asked", "prepared", "approved", "back", "answered"]);
+  assert.equal(before(row("a", { rounds: [back] })).text, "249 €");
+  assert.equal(before(row("a", { replaces: { id: "old", answer: reply("239 €") }, rounds: [back] })).text, "239 €");
+});
+
+test("only the answer in force is found, with the words of whoever searches or with others", () => {
+  const saved = row("now", { state: "closed", answer: reply("La escapada cuesta 249 € para dos."), replaces: { id: "old", answer: reply("239 €", { holds_today: false }) } });
+  const all = board([saved, row("again", { reference: { id: "now", answer: saved.answer } }), row("same", { state: "answered", answer: saved.answer, reference: { id: "now", answer: saved.answer } }), row("other", { subject: "Logotipo sobre fotos oscuras", text: "¿Cuál?", state: "closed", answer: reply("La blanca.") })]);
+  const ids = (rows) => rows.map((one) => one.id);
+  assert.deepEqual(ids(answers(all)), ["now", "other"]);
+  assert.deepEqual(ids(search(all, "ESCAPADA")), ["now"]);
+  // Whoever remembers the old figure gets to the one that took its place.
+  assert.deepEqual(ids(search(all, "239")), ["now"]);
+  assert.deepEqual(ids(search(all, "cuánto vale la escapada Salina")), ["now"]);
+  assert.deepEqual(ids(search(all, "bicicletas")), []);
+  assert.deepEqual(ids(matching(all, "precio de la escapada", { client_id: "sur", to: "paid" })), ["now"]);
+  assert.deepEqual(ids(matching(all, "precio de la escapada", { client_id: "north" })), []);
+  assert.equal(asking(all, "now").id, "again");
+});
+
+test("what is read on screen is in its file, and nothing there is of one company", async () => {
+  const folder = new URL("../deploy/example/requests/public/", import.meta.url);
+  for (const name of ["page.js", "store.js", "model.js", "view.js", "forms.js", "my-agent.js", "guide.js"]) {
+    const code = (await readFile(new URL(name, folder), "utf8")).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, "");
+    assert.doesNotMatch(code, /[áéíóúñ¿¡]/i, name);
+  }
+  const said = JSON.stringify(T, (_, value) => (typeof value === "function" ? String(value) : value));
+  assert.doesNotMatch(said, /Lucía|Marta|Hugo|Inés|Paid|Salina|Ejemplo/);
+});
