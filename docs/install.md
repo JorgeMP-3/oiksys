@@ -18,7 +18,7 @@ read -r revision
 git switch --detach "$revision"
 ```
 
-Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, middle dots and hyphens are allowed. Spell out other punctuation such as `&`, as in **Muebles Ñandú y Faro**. The installer asks for the SMTP password without echo. It generates every other service credential locally.
+Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, middle dots and hyphens are allowed. Spell out other punctuation such as `&`, as in **Muebles Ñandú y Faro**. The installer asks for the name of the owner, as the rest will read it (`--owner-name "Irene Roble"` avoids the question), and for the SMTP password without echo. It generates every other service credential locally.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
@@ -35,9 +35,10 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 - Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. Sign in with the invited address, password and a fresh code. The owner administers the portal. The Authentik console is private.
 - Invitations expire in 24 hours. **Continuar** consumes the link. If you close the window before finishing, request a replacement. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
-- Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
-- Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
-- Use **Dar de baja** and confirm. The next request from an open portal session is refused. Re-entry stays blocked until a deliberate reactivation. The Authentik account and the portal's audit history remain.
+- Inicio offers what to start with: the first client, the team and the first to-do. Every role of the team sees the list of clients from the first day, and a guest never does. Change it in **Administración → Puestos**, for a role, or in **Personas**, for one person. The installer gives that permission once, on the first start, and never puts it back.
+- Open **Administración** at `/equipo/` and press **Invitar**. Enter a name, address and the least privileged role needed. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
+- Choose **Invitado** directly for a guest. **Cambiar si es del equipo o de fuera**, in the menu of a person, changes an existing account on its next request.
+- Use **Quitar el acceso**, in the menu of a person, and confirm. The next request from an open portal session is refused. Re-entry stays blocked until a deliberate reactivation. The Authentik account and the portal's audit history remain.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
 

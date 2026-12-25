@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { PermisosStore, createPermisosService, parseServices, tokenHash } from "../src/permisos.mjs";
+import { PermisosStore, createPermisosService, firstPermissions, parseServices, tokenHash } from "../src/permisos.mjs";
 import { ClientRegistry, allowedClients } from "../src/clientes.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -21,6 +21,20 @@ const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222
   P5 = "55555555-5555-4555-8555-555555555555";
 const NO_CLIENT = "cl_00000000000000000000000000";
 const tokens = { anuncios: "anuncios-" + "a".repeat(40), crm: "crm-" + "c".repeat(40), tableros: "tableros-" + "t".repeat(40) };
+
+test("a new installation lets every role of the team see the clients, a guest none, and Administración takes it away", async t => {
+  const db = await testDb(t), roles = new RoleStore(db, matrix, [OWNER]), store = new PermisosStore(db, matrix, roles, () => 1000);
+  await firstPermissions(db, matrix);
+  for (const [id, is_guest] of [[OWNER, false], [PAID, false], [GUEST, true]]) await roles.seen({ id, display_name: "Ana", is_guest });
+  await db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [PAID, OWNER]);
+  const client = await new ClientRegistry(db, () => 1).create(OWNER, { name: "Coral" }, async () => true);
+  const sees = async id => (await store.clients(id, "clientes", "leer")).clientes;
+  assert.deepEqual([await sees(PAID), await sees(GUEST)], [[client.id], []]);
+  assert.equal((await store.check(PAID, "clientes", "editar", client.id)).permitido, false);
+  const { version } = (await store.read(owner)).body, as = async () => ({ is_owner: true });
+  assert.equal((await store.update(owner, { version, changes: [{ kind: "rol", role: "paid", app: "clientes", action: "leer", clients: null }] }, as)).status, 200);
+  assert.deepEqual(await sees(PAID), []);
+});
 
 async function setup(t, { proxy = true } = {}) {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [OWNER]);

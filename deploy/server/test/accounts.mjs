@@ -146,6 +146,10 @@ const session = page => page.evaluate(async () => {
   return { status: response.status, owner: user?.is_owner, role: user?.role, guest: user?.is_guest };
 });
 
+// The menu under the person's own name, in the side column of a wide screen and at the top of a phone.
+const account = page => page.locator("[data-ok-who] > summary:visible").click();
+const row = (page, name) => page.locator("li.adm-row").filter({ hasText: name });
+
 async function source(page) {
   const release = "/var/lib/oiksys/release/";
   const hash = (await readFile(release + "revision", "utf8")).trim();
@@ -169,9 +173,9 @@ async function signOut(admin) {
     await wait(500);
     await route.continue();
   }, { times: 1 });
-  await admin.locator("a[data-ok-me]").click();
+  await account(admin);
   const signedOut = admin.waitForResponse(r => r.url() === origin + "/auth/logout" && r.request().method() === "POST");
-  await admin.locator("[data-ok-logout]").click();
+  await admin.locator("[data-ok-logout]:visible").click();
   assert.equal((await signedOut).status(), 200);
   await admin.locator("[data-ok-login]").waitFor();
   assert.equal((await session(admin)).status, 401);
@@ -212,19 +216,18 @@ async function check() {
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
   await admin.locator('a[href="/equipo/"]:visible').first().click();
-  await admin.goto(origin + "/equipo/#altas");
-  await admin.locator("[data-panel][data-local]").waitFor();
-  await admin.locator(".adm-inv-form").waitFor();
+  await row(admin, settings.OWNER_NAME || "Administración").waitFor();
   async function invite(name, email, role) {
     step = "invite " + name;
-    const form = admin.locator(".adm-inv-form");
-    await form.locator('[name="nombre"]').fill(name);
-    await form.locator('[name="correo"]').fill(email);
+    await admin.locator('[data-ok-action="invite"]').click();
+    const form = admin.getByRole("dialog").locator("form");
+    await form.getByLabel("Nombre", { exact: true }).fill(name);
+    await form.getByLabel("Correo", { exact: true }).fill(email);
     await form.locator("select").selectOption(role);
     const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
-    await form.locator("button").click();
+    await form.getByRole("button", { name: "Enviar invitación" }).click();
     assert.equal((await created).status(), 202);
-    await admin.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
+    await row(admin, name).getByText("Invitación enviada").waitFor();
     const saved = await admin.evaluate(async email => {
       const { invitations } = await (await fetch("/api/admin/invitations")).json();
       return invitations.find(row => row.email === email);
@@ -235,9 +238,7 @@ async function check() {
   }
   await invite("Sol Taller", "sol@workshop.test", "member");
   await invite("Luz Visita", "luz@workshop.test", "client");
-  step = "check guest classification before enrolment";
-  const membership = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
-  assert.equal(await membership.inputValue(), "client");
+  await row(admin, "Luz Visita").getByText("De fuera del equipo", { exact: true }).waitFor();
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
@@ -249,7 +250,8 @@ async function check() {
   await guest.screenshot({ path: pictures + "/guest.png" });
   step = "check the source archive";
   await source(guest);
-  await employee.locator("a[data-ok-me]").click();
+  await account(employee);
+  await employee.locator('a[href="/next/perfil/"]:visible').click();
   await source(employee);
   await employee.locator('a[href^="/source/"]').scrollIntoViewIfNeeded();
   await employee.screenshot({ path: pictures + "/source.png" });
@@ -260,10 +262,11 @@ async function check() {
   console.log("Employee and guest could sign in and could not administer");
   step = "revoke employee";
   await admin.reload();
-  const remove = admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByRole("button", { name: "Dar de baja" });
-  await remove.click();
+  await row(admin, "Sol Taller").locator("a").click();
+  await admin.getByRole("button", { name: "Más acciones" }).last().click();
+  await admin.getByRole("menuitem", { name: "Quitar el acceso" }).click();
   const removed = admin.waitForResponse(r => r.url() === origin + "/api/admin/identities" && r.request().method() === "POST");
-  await admin.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Quitar el acceso" }).click();
   assert.equal((await removed).status(), 200);
   assert.equal((await session(employee)).status, 401);
   step = "try the removed account with the same SSO session";
@@ -278,14 +281,13 @@ async function check() {
     await rehearse(async label => {
       step = label;
       await admin.reload();
-      await admin.locator(".adm-inv-form").waitFor();
+      await row(admin, "Luz Visita").waitFor();
       assert.equal((await session(admin)).owner, true);
       assert.equal((await session(guest)).guest, true);
       assert.equal((await session(employee)).status, 401);
       await guest.reload();
       await source(guest);
-      await admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByText("De baja", { exact: true }).waitFor();
-      await admin.locator(".adm-inv-list li").filter({ hasText: "Sol Taller" }).getByText("Alta completada").waitFor();
+      await row(admin, "Sol Taller").getByText("Sin acceso", { exact: true }).waitFor();
       // The guest page shows the exact revision in its source link.
       const evidence = ["updated", "rolled-back", "failed-update"].includes(label) ? guest : admin;
       await evidence.screenshot({ path: pictures + "/" + label + ".png" });
@@ -302,7 +304,7 @@ try {
   for (const page of pages) {
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")
-      console.error((await page.locator("[data-accounts]").allTextContents()).map(s => s.slice(0, 360)));
+      console.error((await page.locator("li.adm-row").allTextContents()).map(s => s.replace(/\s+/g, " ").slice(0, 360)));
     console.error(await page.locator("input:visible, button:visible").evaluateAll(nodes =>
       nodes.map(n => [n.localName, n.name, n.type, n.autocomplete]).slice(0, 15)));
   }

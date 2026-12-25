@@ -185,7 +185,7 @@ class Installation(unittest.TestCase):
         self.assertFalse((portal / "brand/oiksys/logo-oiksys-horizontal.svg").exists())
         self.assertFalse((portal / "brand/nexo").exists())
         self.assertIn("data-ok-admin", (portal / "equipo/index.html").read_text())
-        self.assertIn("PLANE = null", (portal / "equipo/installation.js").read_text())
+        self.assertIn('data-installed="clientes"', (portal / "equipo/index.html").read_text())
         for page in ("next/invitado", "next/perfil"):
             html = (portal / page / "index.html").read_text()
             self.assertIn("/source/oiksys-" + revision + ".tar.gz", html)

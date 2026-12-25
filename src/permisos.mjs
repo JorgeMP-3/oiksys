@@ -617,3 +617,15 @@ export function createPermisosService({ store, services, isProxy }) {
     }
   };
 }
+
+/**
+ * What a new installation starts with. Administering grants no client: without a first permission nobody would see the
+ * first client, not even whoever registers it, nor could they give it to anybody. Every role of the team starts by
+ * seeing the clients, and Administración changes it from then on. Only for an installation nobody has entered yet.
+ */
+export async function firstPermissions(db, matrix) {
+  const store = new PermisosStore(db, matrix, null);
+  const changes = store.editable.map(({ id }) => ({ kind: "rol", role: id, app: "clientes", action: "leer", clients: "*" }));
+  const { status } = await store.update({ id: "host", can_manage_roles: true }, { version: await store.version(), changes }, async () => ({ is_owner: true }));
+  if (status !== 200) throw new Error("Expected the first permissions");
+}
