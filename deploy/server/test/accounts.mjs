@@ -211,7 +211,9 @@ async function check() {
       await source(guest);
       await admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByText("De baja", { exact: true }).waitFor();
       await admin.locator(".adm-inv-list li").filter({ hasText: "Sol Taller" }).getByText("Alta completada").waitFor();
-      await admin.screenshot({ path: pictures + "/" + label + ".png" });
+      // The guest page shows the exact revision in its source link.
+      const evidence = ["updated", "rolled-back", "failed-update"].includes(label) ? guest : admin;
+      await evidence.screenshot({ path: pictures + "/" + label + ".png" });
     });
   }
 }
