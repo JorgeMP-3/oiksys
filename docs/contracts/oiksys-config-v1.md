@@ -40,8 +40,7 @@ It answers 403 if whoever asks does not administer. If they do, it answers 200 w
   - `roles`: a list, with no repeats, of values of `options`.
 
   A new type is added here before it is used, so that the panel knows how to draw it.
-- **`value`:** the value in force. With no saved row, or if the saved one is no longer valid (for example, a role that
-  left the matrix), it is `default`.
+- **`value`** is the value in force. With no saved row it is `default`. Saved role lists keep only current team roles, even when none remain. An invalid saved list becomes empty. A malformed boolean uses its default.
 - **`version`:** counts the audited changes of the owner.
 - **`group`** (optional, additive): the tab of the panel where the setting goes. Today `clientes` (the tab Clientes) and
   `jev` (the tab Lectura de Jev, #634); with no `group` it goes in Ajustes. A panel that does not know it draws them all
@@ -67,7 +66,7 @@ Each changed key leaves an audit row with who, the key, the previous value, the 
 
 | Key | At first | What it does |
 |---|---|---|
-| `administran.roles` | `admin`, `management`, `administration` | The roles that confirm roles, add and remove people and change settings (`can_manage_roles` in `/auth/session`). Owners always administer. A client never does. It counts from the next request, without closing sessions |
+| `administran.roles` | `administrators` in the installation matrix, empty when omitted. The example uses `admin`, `management`, `administration` | The roles that confirm roles, add and remove people and change settings (`can_manage_roles` in `/auth/session`). Owners always administer. A client never does. It counts from the next request, without closing sessions |
 | `mfa.roles` | `[]` | Roles that must use a second factor, besides those who administer. If IAM cannot remove the exception of the group, a new obligation is not saved. When it is lifted, the exception is synchronized afterwards and retried |
 | `personas.incluir_clientes` | `false` | Whether Plane's guest clients appear in the list of people (`/api/admin/roles`). Group `clientes` |
 | `clientes.pueden_entrar` | `true` | Whether guest clients see their data in OikSys. With `false`, the `/auth/session` of a guest gives `client_access: false` and `projects: []` (for the notice and the way out) and the rest of `/api/` gives them 403; it counts from their next request. The team notices nothing and the client's Plane account does not change. Plane says who is a guest: if Plane does not answer, its last classification (#226) counts until the first request with Plane back; «Dar de baja» (`/api/admin/identities`, `desactivar`) closes at once the sessions of the own login, only where it is offered (linked team members, never oneself or the owners); it does not close sessions that are only Plane's, and for a client with the own login the panel offers no individual removal and does not revoke the session. Group `clientes` (oiksys#133) |

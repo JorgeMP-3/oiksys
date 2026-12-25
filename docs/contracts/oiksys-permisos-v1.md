@@ -34,7 +34,7 @@ A permission is **application × action → scope of clients**.
 
 ### The role as a template, exceptions by person
 
-- **Template of a role**: for each role of the team (those of `content/roles.json` except `client`), a scope by
+- **Template of a role**: for each role of the team (those of the installation’s `roles.json` except `client`), a scope by
   application and action. **No row, nothing**: the first template is empty.
 - **Exception of a person**: for a person of the team, a scope that **replaces** that of their role in that application
   and action. Giving is an exception with more clients (or `"*"`); taking away, one with fewer or with `[]`. An exception

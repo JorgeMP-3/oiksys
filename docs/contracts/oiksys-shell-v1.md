@@ -198,7 +198,7 @@ At 720 px or less the shared rail exposes the menu button and a direct **Mi perf
 - Nothing changes in the shell and the hook means nothing to it: a module without the link is as before. Anuncios
   (classic wall) and Administración have it; each ships in its module's own release.
 
-Each module is a section of `content/roles.json` with `"status": "module"`, its `href` and its `health`:
+Each module is a section of the installation’s `roles.json` with `"status": "module"`, its `href` and its `health`:
 
 ```json
 {"id":"ads","label":"Anuncios","group":"general","status":"module","icon":"ads",

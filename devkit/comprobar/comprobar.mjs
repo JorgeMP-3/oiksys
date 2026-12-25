@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { teamRoles } from "../installation.mjs";
 import { cargarCatalogo } from "../catalogo/catalogo.mjs";
 import { diferenciasOiksys } from "../bin/preparar.mjs";
 
@@ -109,7 +110,6 @@ export function comprobarManifiesto(dir, catalogo = cargarCatalogo()) {
   if (!exactas(m.dueno, ["nombre", "correo"]) || m.dueno.nombre?.length > 120 || m.dueno.correo?.length > 254) errores.push("dueno: solo nombre y correo, de hasta 120 y 254 caracteres");
   if ([m.titulo, m.descripcion, m.dueno?.nombre, m.dueno?.correo].some((v) => typeof v === "string" && /[\u0000-\u001f\u007f]/.test(v))) errores.push("los textos del manifiesto no admiten caracteres de control");
   if (m.tipo === "herramienta-ligera" && m.datos_propios !== null) errores.push("datos_propios: null en una herramienta ligera");
-  const roles = ["admin", "management", "studio", "paid", "accounts", "agile", "administration"];
   const niveles = ["personal", "grupo", "general"];
   if (!m.publicacion || !niveles.includes(m.publicacion.nivel)) errores.push("publicacion.nivel: personal, grupo o general");
   else if (m.publicacion.nivel === "grupo" && !(Array.isArray(m.publicacion.roles) && m.publicacion.roles.length)) errores.push("publicacion.roles: con nivel grupo, la lista de roles");
@@ -117,7 +117,12 @@ export function comprobarManifiesto(dir, catalogo = cargarCatalogo()) {
   if (niveles.includes(m.publicacion?.nivel)) {
     const grupo = m.publicacion.nivel === "grupo";
     if (!exactas(m.publicacion, grupo ? ["nivel", "roles"] : ["nivel"])) errores.push("publicacion: campos inesperados o ausentes");
-    if (grupo && Array.isArray(m.publicacion.roles) && m.publicacion.roles.some((r) => !roles.includes(r))) errores.push(`publicacion.roles: roles válidos: ${roles.join(", ")}`);
+    if (grupo && Array.isArray(m.publicacion.roles)) {
+      try {
+        const roles = teamRoles();
+        if (m.publicacion.roles.some((r) => !roles.includes(r))) errores.push(`publicacion.roles: roles válidos: ${roles.join(", ")}`);
+      } catch { errores.push("publicacion.roles: no se pudo leer roles.json de la instalación"); }
+    }
     if (m.publicacion.nivel !== "personal") {
       if (m.nombre === "mi-herramienta") errores.push("nombre: sustituye el nombre de ejemplo antes de publicar");
       if (m.titulo === "Mi herramienta") errores.push("titulo: sustituye el título de ejemplo antes de publicar");

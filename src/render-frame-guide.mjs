@@ -7,7 +7,8 @@
 // The names the texts mention are never written by hand: they are the menu's and the pages' own (es.js).
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { AREAS, FOOT, HELP, TOP } from "../public/_frame/v1/menu-model.js";
+import { guideMenu } from "./render-frame-menu.mjs";
+import { menuAreas, planeArea, sectionName, FOOT, HELP, TOP } from "../public/_frame/v1/menu-model.js";
 import { ALIASES } from "./frame-pages.mjs";
 import { WRITTEN_GUIDES } from "./pages.mjs";
 import { GROUPS } from "./rail.mjs";
@@ -25,19 +26,20 @@ export function interfaceRows({ matrix, site }) {
   const sections = Object.fromEntries((matrix?.sections ?? []).filter((s) => s.status !== "soon").map((s) => [s.id, s]));
   const entry = (place) => (id) => {
     const s = sections[id];
-    return s && { id, before: [railGroup[s.group], s.label], place, label: f.entries[id] ?? s.label, href: s.status === "module" ? s.href : PAGES[id] };
+    return s && { id, before: [railGroup[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[id] };
   };
   const plane = installation(site).plane;
   // As in menuFor: a section that is in none of the lists goes to the top of the menu.
-  const placed = new Set([...TOP, ...FOOT, ...AREAS.flatMap((area) => area.entries)]);
+  const areas = menuAreas(matrix);
+  const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
   // Clientes is the frame's own entry, right after TOP (menuFor): nothing of the v1 rail led to it.
   const own = { id: "clients", before: [t.fresh], place: t.top, label: f.entries.clients, href: PAGES.clients };
   // Bandeja too, right after Inicio (menuFor).
   const tray = { id: "tray", before: [t.fresh], place: t.top, label: f.entries.tray, href: PAGES.tray };
   const rows = [...TOP.slice(0, 1).map(entry(t.top)), tray, ...TOP.slice(1).map(entry(t.top)), own, ...Object.keys(sections).filter((id) => !placed.has(id)).map(entry(t.top)),
-    ...AREAS.flatMap((area) => [...area.entries.map(entry(f.groups[area.id])),
-      // Plane opens from Estudio, outside the portal, where the installation names its address (menuFor).
-      area.id === "studio" && plane ? { id: "plane", before: [t.plane], place: f.groups.studio, label: f.entries.plane, href: plane, out: true } : null]),
+    !areas.length && plane ? { id: "plane", before: [t.plane], place: t.top, label: f.entries.plane, href: plane, out: true } : null,
+    ...areas.flatMap((area) => [...area.entries.map(entry(area.label ?? f.groups[area.id])),
+      area === planeArea(areas) && plane ? { id: "plane", before: [t.plane], place: area.label ?? f.groups[area.id], label: f.entries.plane, href: plane, out: true } : null]),
     ...FOOT.map(entry(t.foot)),
     ...HELP.filter(([id]) => id !== "incidencias" || site?.issuesEnabled).map(([id]) => ({ id, before: [t.portal, f.help[id]], place: f.groups.help, label: f.help[id], href: PAGES[id] }))];
   return rows.filter(Boolean);
@@ -59,10 +61,10 @@ export function aliasRows({ matrix }) {
 }
 
 export function interfaceGuidePage({ site, lockup, matrix }) {
-  const t = T.interfaceGuide, f = T.frame, g = T.guides, label = Object.fromEntries((matrix?.sections ?? []).map((s) => [s.id, s.label]));
+  const t = T.interfaceGuide, f = T.frame, g = T.guides;
   // The names the texts mention are the menu's own.
-  const names = { home: label.home, tray: f.entries.tray, plan: f.entries.plan, clients: f.entries.clients, studio: f.groups.studio, paid: f.groups.paid, administration: label.administration, help: f.groups.help,
-    ads: label.ads, crm: label.crm, boards: label.boards, profile: f.profile, look: T.profile.look, logout: f.logout,
+  const names = { ...guideMenu(matrix), tray: f.entries.tray, clients: f.entries.clients, help: f.groups.help,
+    profile: f.profile, look: T.profile.look, logout: f.logout,
     role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: f.help.incidencias,
     tools: f.groups.tools, prefs: T.profile.prefs, views: T.views.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
@@ -88,7 +90,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
 </header>
 <section class="ok-section" aria-labelledby="ok-s-changes">
 <h2 class="ok-h2" id="ok-s-changes">${esc(t.changesTitle)}</h2>
-${items(t.changes)}
+${items(t.changes.filter(([, text]) => text !== "{applications}" || names.applications))}
 </section>
 <section class="ok-section" aria-labelledby="ok-s-profile">
 <h2 class="ok-h2" id="ok-s-profile">${say(t.profileTitle)}</h2>
