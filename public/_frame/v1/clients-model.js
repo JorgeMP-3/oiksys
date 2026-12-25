@@ -124,24 +124,27 @@ export function blockFailure(error, { bff = false } = {}) {
   return "down";
 }
 
-/** Block «Anuncios»: `empty` when Anuncios has nothing for the client in the period, else its figures. */
+/**
+ * Block «Anuncios»: `empty` when Anuncios has nothing for the client in the period, else every group it gives (one per
+ * currency and way of counting), in its order, each with its own figures and its own days without data. They are never
+ * added, and what is missing in one is never said of another.
+ */
 export function adsBlockOf(totals) {
   if (!Array.isArray(totals?.groups) || totals.groups.some((group) => decimal(group?.current?.spend) === null || total(group?.current?.leads) === null)) return { kind: "down" };
-  const figures = figuresOf(totals);
-  return figures ? { kind: "ready", figures } : { kind: "empty" };
+  const groups = totals.groups.map((group) => ({ figures: figuresOf({ groups: [group] }), missing: coverageOf(group) }));
+  return groups.length ? { kind: "ready", groups } : { kind: "empty" };
 }
 
 const total = (value) => (Number.isFinite(value) && value >= 0 ? value : null);
 
 /**
- * The days of the period that have data, when some have none: the figures of the block are then of fewer days than the
- * period says. Of the groups Anuncios gives (one per currency and way of counting), the one with most days missing.
+ * The days of the period in which a group of Anuncios has data, when some have none: its figures are then of fewer days
+ * than the period says.
  * @returns {{ days: number, of: number } | null}  null: every day has data, or Anuncios does not say
  */
-export function coverageOf(totals) {
-  const short = (Array.isArray(totals?.groups) ? totals.groups : []).map((group) => ({ days: total(group?.coverage?.days_with_rows), of: total(group?.coverage?.requested_days) }))
-    .filter(({ days, of }) => days !== null && of !== null && days < of);
-  return short.sort((a, b) => (b.of - b.days) - (a.of - a.days))[0] ?? null;
+export function coverageOf(group) {
+  const days = total(group?.coverage?.days_with_rows), of = total(group?.coverage?.requested_days);
+  return days !== null && of !== null && days < of ? { days, of } : null;
 }
 
 // What Jev says of an advert, the ones that ask for a look first, and how many adverts the block names.

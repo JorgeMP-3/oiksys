@@ -344,8 +344,9 @@ guests): the frame hides its link back to today's shell on that signal, since th
 - **«Lo que {marca} guarda de tu perfil»** shows everything the stored profile holds of the person (`storedOf` in the
   frame's `profile-model.js`), from the same `GET /api/profile` as Tu rol: the proposal, and what they chose in the
   previous interface. «Borrar lo guardado» asks first and then sends `DELETE /api/profile`, with the CSRF token. The
-  proposal goes with it and Tu rol starts again; the confirmed role, the permissions and the views do not change. A
-  `new` document says that nothing is stored; one that cannot be read says so, and there is nothing to delete.
+  proposal goes with it and Tu rol starts again; the confirmed role, the permissions and the views do not change. An
+  answer with `profile: null` is empty and says that nothing is stored, whatever its `status`: a saved proposal can also
+  be `new`. One that cannot be read says so, and there is nothing to delete.
 - **Tu rol** opens Mi perfil. It shows the role who administers confirmed (`user.role` of the session:
   «Confirmado», or «Sin confirmar» when there is none) and what the person proposes, and lets them propose a role
   and, optionally, a department. The proposal lives where it always did: `GET`/`PUT /api/profile`, the document
@@ -424,7 +425,7 @@ own (404). Served only with both settings of the switch on; otherwise a guest ge
 | `client_access: false` | «Acceso no activo», with whom to ask, and nothing else |
 | `client_access: false`, and Plane can still be connected | «Termina de entrar», with the button that connects it |
 | Not a guest | Their own Inicio: their role in Plane has just changed |
-| `installed.plane: false` | «Acceso de invitado», with whom to ask, or «Tu acceso no está activo» with `client_access: false`. No project, no guide and nothing to connect |
+| `installed.plane: false` | A greeting with their name, and whom to ask («Acceso de invitado» when the session has no name), or «Tu acceso no está activo» with `client_access: false`. No project, no guide and nothing to connect |
 | 401, or `authenticated: false` | «Tu sesión ha terminado», with the way to sign in |
 | Any other failure, or an answer without the exact values: `authenticated`, `is_guest` and `client_access` as booleans, `projects` as a list and, with Plane, `workspace.slug` | That it could not be read, with «Reintentar». No project is shown: what cannot be read is a no |
 
@@ -690,7 +691,7 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
 
   | Block | Read | Shows |
   |---|---|---|
-  | Anuncios | `GET /api/anuncios/v1/clients/<cl_>/totals?<period query>` | spend, leads, cost per lead and the change against the previous equivalent period; «Cifras incompletas: con datos X de Y días» when `coverage` of an account has fewer `days_with_rows` than `requested_days`; «Abrir en Anuncios» → `/anuncios/?cliente=<cl_>` |
+  | Anuncios | `GET /api/anuncios/v1/clients/<cl_>/totals?<period query>` | each group of the answer (one per currency and way of counting) apart, never added: its spend, leads, cost per lead and the change against the previous equivalent period, and under them its own «Cifras incompletas: con datos X de Y días» when its `coverage` has fewer `days_with_rows` than `requested_days`. With several, each has the heading «Gasto en <currency>»; «Abrir en Anuncios» → `/anuncios/?cliente=<cl_>` |
   | Lo que pide una mirada | `GET /api/anuncios/v1/clients/<cl_>/ads?<period query>&order=attention&limit=5` (`oiksys-ads.ads.v1`) | how many adverts Jev has in each verdict (one that Anuncios did not count is left out, never a zero), and up to five that are expensive or to be watched, each with its spend and cost per lead, «Jev duda» when Jev is not sure, and how many more there are |
   | Resultados del CRM | `GET /api/anuncios/v1/clients/<cl_>/crm?<period query>` (`oiksys-ads.crm.v1`) | `ok`: the dates of its `from` and `to`, then leads, appointments and sales of each source apart (a total the CRM did not give is «sin dato»); `unlinked`, `no_window`, `not_in_crm`: one sentence each; labelled «según el CRM, leído por Anuncios» |
   | Plan | `GET /api/sections/planner?month=<YYYY-MM>&project_id=<plane_project_id>`, following its cursors | the month's pieces, how many are published and how many carry an alert of Plan |

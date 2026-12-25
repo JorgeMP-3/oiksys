@@ -284,6 +284,7 @@
 .ok .ok-card > .ok-metrics, .ok .ok-card > [aria-busy] > .ok-metrics { margin-inline: calc(-1 * var(--ok-sp-5)); border-inline: 0; border-radius: 0; background: none; box-shadow: none; }
 .ok .ok-card .ok-metric { background: none; }
 .ok .ok-card a.ok-metric:hover { background: var(--ok-surface-2); }
+.ok .ok-item-title + .ok-metrics { margin-top: var(--ok-sp-3); }
 .ok .ok-card > .ok-metrics:first-child { margin-top: calc(-1 * var(--ok-sp-4)); border-top: 0; }
 .ok .ok-card > .ok-metrics:last-child { border-bottom: 0; margin-bottom: calc(-1 * var(--ok-sp-4)); }
 .ok .ok-card .ok-figure { font-size: var(--ok-t-figure-sm); }

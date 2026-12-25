@@ -11,7 +11,7 @@ import { connectHref, planeLinkNeeded, planeLinkOfSession, planeLinkState } from
 import { nameAdministrators } from "./admins-model.js";
 import { planeLink } from "./work-model.js";
 import { batchAnswers, batchMissing, count, delta, money } from "./inicio-model.js";
-import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, clientPeriodOf, clientsAddress, commonPeriodOf, coverageOf, listFilter, listFilterOf, FILTER_MAX, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, FILTER_FROM, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, crmBlockOf, currentMonth, everyDenied, listFailure, listFigures, matching, membershipNotice, merge, monthName,
+import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, clientPeriodOf, clientsAddress, commonPeriodOf, listFilter, listFilterOf, FILTER_MAX, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, FILTER_FROM, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, crmBlockOf, currentMonth, everyDenied, listFailure, listFigures, matching, membershipNotice, merge, monthName,
   myClientsOf, planBlockOf, studioBlockOf } from "./clients-model.js";
 
 const t = T.clients, ADS = "/api/anuncios/v1", PERIOD = "last_30_days", PLANNER_PAGES = 20;
@@ -312,12 +312,13 @@ if (root) {
         adsAnswer = shown.kind === "ready" ? value : null;
         if (shown.kind === "down") return null;
         if (shown.kind === "empty") return [el("p", { class: "ok-meta", text: t.ads.empty })];
-        const f = shown.figures, missing = coverageOf(value);
-        return [el("dl", { class: "ok-metrics" }, figure(t.ads.leads, count(f.leads), change(f.change.leads)),
+        return shown.groups.flatMap(({ figures: f, missing }) => [
+          shown.groups.length > 1 && el("h3", { class: "ok-item-title", text: t.ads.group(f.currency) }),
+          el("dl", { class: "ok-metrics" }, figure(t.ads.leads, count(f.leads), change(f.change.leads)),
           figure(t.ads.spend, money(f.spend, f.currency), delta(f.change.spend) && el("span", { class: "ok-delta", text: delta(f.change.spend) })),
           figure(t.ads.cpl, f.cpl == null ? "—" : money(f.cpl, f.currency), change(f.change.cpl, { lowerIsBetter: true }))),
           missing && el("p", { class: "ok-meta", "data-ok-coverage": "", text: t.ads.coverage(missing.days, missing.of) }),
-          f.otherGroups > 0 && el("p", { class: "ok-meta", text: t.ads.otherGroups }), f.synthetic && el("p", { class: "ok-meta", text: t.synthetic })].filter(Boolean);
+          f.synthetic && el("p", { class: "ok-meta", text: t.synthetic })]).filter(Boolean);
       } });
     block({ key: "attention", heading: t.attention.title, source: t.attention.source, rangeOf: commonPeriodOf, href: ads, open: t.attention.open,
       ask: () => read(`${ADS}/clients/${id}/ads?${period.query}&order=attention&limit=${ADS_SHOWN}`),
