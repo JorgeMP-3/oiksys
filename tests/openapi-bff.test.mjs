@@ -319,8 +319,11 @@ test('OpenAPI shows the example catalogue without restricting installations to i
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const ids = APPS.filter(app => app.id !== 'agente').map(app => app.id), perClient = APPS.filter(app => app.por_cliente).map(app => app.id);
   const param = (path, name) => spec.paths[path].get.parameters.find(p => p.name === name).schema.examples;
-  assert.deepEqual(spec.paths['/api/bff/v1/my-permissions'].get.responses['200'].content['application/json']
-    .schema.properties.apps.items.properties.id.examples, ids);
+  const appSchema = doc => doc.paths['/api/bff/v1/my-permissions'].get.responses['200'].content['application/json']
+    .schema.properties.apps.items;
+  assert.deepEqual(appSchema(spec).properties.id.examples, ids);
+  assert.deepEqual(appSchema(JSON.parse(await read('devkit/catalogo/capacidades.openapi.json'))), appSchema(spec));
+  assert.deepEqual(appSchema(JSON.parse(await read('deploy/example/capabilities.json')).catalogo), appSchema(spec));
   assert.deepEqual(param('/internal/permisos/v1/comprobar', 'app'), APPS.map(a => a.id));
   // «clientes» only answers for per-client apps (src/permisos.mjs).
   assert.deepEqual(param('/internal/permisos/v1/clientes', 'app'), perClient);

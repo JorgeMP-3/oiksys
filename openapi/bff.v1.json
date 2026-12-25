@@ -6280,6 +6280,19 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "action_labels": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            }
                           }
                         },
                         "required": [

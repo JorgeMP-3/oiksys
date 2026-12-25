@@ -76,6 +76,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const { loadInstallation } = await import("../src/installation-roles.mjs");
   const { paginaDeInforme } = await import("../src/csp-informes.mjs");
   const { parsePermisos } = await import("../modulos/equipo/web/admin-model.js");
+  const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
   assert.equal(paginaDeInforme("/citas/una-persona"), "/citas/");
   assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }]);
   for (const name of ["cita", "citas"]) {
@@ -112,8 +113,13 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.equal((await store.check(ANA, "cita", "leer", clients[1])).permitido, false);
   assert.equal((await store.check(BEA, "cita", "leer", clients[0])).permitido, false);
   const own = await (await f.pedir("/api/bff/v1/my-permissions", ana)).json();
+  const excluded = await (await f.pedir("/api/bff/v1/my-permissions", bea)).json();
+  assert.equal(excluded.apps.some(app => app.id === "cita"), false);
   assert.deepEqual(own.apps.find(app => app.id === "cita"), { id: "cita", per_client: true,
+    label: manifest.titulo, action_labels: manifest.acceso.acciones,
     actions: { leer: { all: false, clients: [clients[0]] }, confirmar: { all: false, clients: [] } } });
+  const row = permissionRows(own).find(r => r.id === "cita");
+  assert.deepEqual(row.cells.map(cell => [cell.label, cell.scope]), [["Leer", "some"], ["Confirmar", "none"]]);
   assert.equal((await verify(owner)).status, 204);
   assert.equal((await verify(bea)).status, 403);
   assert.equal((await verify(ana, "/api/cita/otro")).status, 403);

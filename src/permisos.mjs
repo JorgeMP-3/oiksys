@@ -419,6 +419,7 @@ export class PermisosStore {
     if (revision.length !== 1) throw new Error("registro_no_disponible");
     await tx.query(REGISTRY);
     await tx.query("SELECT count(*)::int AS n FROM permisos_cambios");
+    return person;
   }
   // «May X do A on the client C in the app P?». With no client, only with "*". C is the UUID of a Plane project or a
   // client ID `cl_` (bridge of time 1, oiksys-app#297): both, and each element of the stored list, are reduced to the
