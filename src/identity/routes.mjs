@@ -1,3 +1,4 @@
+import T from "../es.mjs";
 import { MODULE_PATHS, CLIENT_MODULES, INSTALLED } from "../modules.mjs";
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -42,27 +43,10 @@ const fail = (status, code) => { throw Object.assign(new Error(code), { status, 
 // Hermes's panel only (the own agent): a holder of
 // agente · administrar whose session lacks the second factor reads why, in a page of its own when the browser navigates.
 // Same 403 and no script; any other request gets the JSON code. Everyone else keeps the generic refusal.
-export const SECOND_FACTOR_MESSAGE = 'Completa el segundo factor para entrar';
+export const SECOND_FACTOR_MESSAGE = T.secondFactor.message;
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export function secondFactorPage(addFactor = INSTALLATION.secondFactor) {
-  return `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${SECOND_FACTOR_MESSAGE}</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:3rem 1rem;color:#1f2430;background:#f6f7f9}main{max-width:32rem;margin:0 auto}h1{font-size:1.5rem;margin:0 0 .75rem}a{color:#0b57d0}p{margin:0 0 1rem}</style>
-</head>
-<body>
-<main>
-<h1>${SECOND_FACTOR_MESSAGE}</h1>
-<p>Tu cuenta puede administrar los agentes. Para abrir este panel, vuelve a entrar y confirma tu segundo factor. Si aún no lo tienes, añádelo primero.</p>
-<p><a href="${escapeHtml(addFactor)}">Añadir el segundo factor</a></p>
-<p><a href="/">Volver al inicio</a></p>
-</main>
-</body>
-</html>
-`;
+  return T.secondFactor.page(SECOND_FACTOR_MESSAGE, escapeHtml(addFactor));
 }
 const SECOND_FACTOR_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
