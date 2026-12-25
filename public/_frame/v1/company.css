@@ -95,7 +95,8 @@
 .ok-work .ok-panel.is-look { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; padding-bottom: 1rem; }
 .ok-look-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
 .ok-look-top label { display: grid; flex: 1 1 14rem; gap: 0.25rem; min-width: 0; max-width: 24rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.ok-look-top select { width: 100%; min-height: 2.75rem; padding: 0 0.625rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 500 1rem / 1 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-look-top .ok-select { display: flex; flex: 1; min-width: 0; }
+.ok-look-top select { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 2.25rem 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 500 1rem / 1 var(--ok-font); color-scheme: var(--ok-scheme); }
 .ok-look { position: relative; flex: 1; min-height: 20rem; overflow: hidden; }
 .ok-look iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; background: var(--ok-surface); transform-origin: 0 0; box-shadow: 0 0 0 1px var(--ok-line); }
 .ok-look iframe[data-next] { opacity: 0; pointer-events: none; }

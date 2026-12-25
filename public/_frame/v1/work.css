@@ -544,7 +544,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-ask > dl dt { color: var(--ok-fg-3); }
 .ok-ask-close { position: absolute; top: 0.75rem; right: 0.75rem; }
 .ok-ask-end { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
-.ok-choices-list :is(a, button) { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0; border: 0; border-top: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 400 1rem / 1.2 var(--ok-font); text-align: left; text-decoration: none; }
+.ok-choices-list :is(a, button) { display: flex; align-items: center; gap: 0.75rem; width: calc(100% + 1rem); min-height: 3.25rem; margin: 0 -0.5rem; padding: 0 0.5rem; border: 0; border-top: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 400 1rem / 1.2 var(--ok-font); text-align: left; text-decoration: none; }
 @media (max-width: 44.99rem) {
   .ok-ask { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; padding: 1.25rem 1rem calc(1rem + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 0; }
   .ok-ask-end > * { flex: 1; }

@@ -10,7 +10,7 @@ export default {
   parts: { name: "el nombre", logo: "el logotipo", colour: "el color", noun: "la palabra", roles: "los puestos", applications: "las aplicaciones" },
   pending: (parts) => `Sin guardar: ${list(parts)}`,
   last: (day, who, parts) => `${day}, ${who} cambió ${list(parts)}.`, someone: "alguien",
-  back: { one: "Volver a como estaba", many: "Volver a…", title: "Volver a como estaba", until: (day) => `Hasta ${day}`, first: "Como al principio", differs: (parts) => `Cambia ${list(parts)}` },
+  back: { one: "Volver a como estaba", many: "Volver atrás", title: "¿Hasta dónde quieres volver?", before: (parts) => `Antes de cambiar ${list(parts)}`, called: (name) => `Cuando se llamaba «${name}»`, same: "Antes de guardar", first: "Como al principio" },
   did: { save: "Guardado en esta prueba", back: "Restaurado en esta prueba" },
   denied: ["Esto lo cambia quien administra", "Tu cuenta no puede cambiar los datos de la empresa."], down: ["No se han podido cargar los datos de la empresa", "Suele volver en unos minutos."],
   problems: { conflict: (who) => `${who || "Alguien"} ha guardado otros cambios antes. Los tuyos siguen aquí: revísalos y vuelve a guardar.`, lost: "No se llegó a guardar.", check: "Comprobar" },

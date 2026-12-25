@@ -12,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 export function guestPage({ site, lockup, guides }) {
   const t = T.guestPage, { theme, plane, logo } = installation(site);
   // Until the session is read. In a company without Plane there is no project to speak of.
-  const first = plane ? { page: t.pageTitle, title: t.title, lede: t.lede, status: t.loading } : { page: `${t.alone.title} · {marca}`, title: t.alone.title, lede: "", status: "" };
+  const first = plane ? { page: t.pageTitle, title: t.title, lede: "", status: t.loading } : { page: `${t.alone.title} · {marca}`, title: t.alone.title, lede: "", status: "" };
   // Only the guide that explains how to read a project, where there is Plane: the ones about managing the work are for the team.
   const shown = plane ? guides.guides.filter((guide) => guide.id === "plane" && guide.tool === "plane") : [];
   const card = (guide) => `<article class="ok-card ok-block"><h3 class="ok-item-title">${esc(guide.title)}</h3><p>${esc(guide.text)}</p>

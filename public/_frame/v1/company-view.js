@@ -139,11 +139,13 @@ export function mountCompany(place, { company, needs }) {
   }
 
   // ── Around them ──
+  /** How a version is told from the others: by what was changed after it and, when that was the name, by the name it had. */
+  const wasSo = ({ changed, name }) => (!changed?.length ? T.back.same : changed.join() === "name" ? T.back.called(name) : T.back.before(changed.map((part) => T.parts[part])));
   /** What was changed last, and the way back: one step or, with more of them, to any. */
   function history() {
     const { server, saving } = company.state();
     if (!server.last) return nothing;
-    const { at, by, parts } = server.last, items = server.versions.filter((version) => version.parts.length).map((version, i, all) => ({ id: String(version.id), label: i === all.length - 1 && version.id === 1 ? T.back.first : upper(T.back.until(moment(version.until))), hint: T.back.differs(version.parts.map((part) => T.parts[part])), run: () => company.back(version.id) }));
+    const { at, by, parts } = server.last, items = server.versions.filter((version) => version.parts.length).map((version, i, all) => ({ id: String(version.id), label: i === all.length - 1 && version.id === 1 ? T.back.first : wasSo(version), hint: moment(version.until), run: () => company.back(version.id) }));
     // Back where it started, there is nothing to go back from: «Deshacer» has just offered the other way.
     if (!items.length || !server.versions.some((version) => version.id === 1 && version.parts.length)) return nothing;
     return html`<div class="ok-own-note ok-history"><span>${upper(T.last(moment(at), by || T.someone, parts.map((part) => T.parts[part])))}</span>${items.length === 1 ? button({ label: T.back.one, needs: "company", disabled: saving, click: items[0].run }) : menu({ title: T.back.title, items, trigger: { label: T.back.many, needs: "company", disabled: saving } })}</div>`;
@@ -159,7 +161,7 @@ export function mountCompany(place, { company, needs }) {
     if (preview && !(narrow.matches && !company.state().looking)) look.show({ preview, as: person.role, device: narrow.matches ? "phone" : device, title: T.look.frame(person.name) });
     return html`<aside class="ok-panel is-look" aria-label=${T.look.title}>
       <header class="ok-look-top">
-        <label><span>${T.look.as}</span><select @change=${(event) => company.lookAs(event.target.value)}>${server.people.map((one) => html`<option value=${one.role} .selected=${one.role === person.role}>${T.look.person(one.name, draft().roles[one.role].label || "…")}</option>`)}</select></label>
+        <label><span>${T.look.as}</span><span class="ok-select"><select @change=${(event) => company.lookAs(event.target.value)}>${server.people.map((one) => html`<option value=${one.role} .selected=${one.role === person.role}>${T.look.person(one.name, draft().roles[one.role].label || "…")}</option>`)}</select></span></label>
         <div class="ok-seg-pair" role="group" aria-label=${T.look.device}>${["phone", "computer"].map((id) => html`<button type="button" class="ok-chip" aria-pressed=${String(device === id)} @click=${() => company.device(id)}>${T.look[id]}</button>`)}</div>
       </header>
       ${previewDown ? problemLine(T.look.down) : nothing}
