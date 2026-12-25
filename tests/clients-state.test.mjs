@@ -218,6 +218,19 @@ test("a client taken from somebody who does nothing leaves when they come back t
   assert.deepEqual(clients.state().list, { kind: "denied", clients: [] });
 });
 
+test("after more than a minute away what was just done is not named any more", async () => {
+  const { clients } = setup({ search: "?cliente=" + ID(1) });
+  await clients.start();
+  clients.tell("rename", "Uno");
+  await clients.fresh();
+  assert.equal(clients.state().done.title, "Uno");
+  await clients.fresh(true);
+  assert.equal(clients.state().done, null);
+  clients.tell("unsaved", "Medir");
+  await clients.fresh(true);
+  assert.equal(clients.state().done.title, "Medir", "what was not saved is their own");
+});
+
 test("the draft that goes is the one of the client it was saved for", async () => {
   const waits = [], { clients } = setup({ search: "?cliente=" + ID(1), send: () => new Promise((resolve) => waits.push(resolve)) });
   await clients.start();

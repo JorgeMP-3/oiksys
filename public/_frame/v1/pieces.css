@@ -63,6 +63,12 @@
 .is-pieces .ok-list-foot a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ok-link); font-weight: 500; text-decoration: none; }
 .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 3.5rem minmax(0, 1fr); }
 .is-pieces .ok-row-do:empty { display: none; }
+/* With very large type the title takes the width, and what to do goes under it, as in every list (work.css). */
+@container ok-list (max-width: 17rem) {
+  .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 2.5rem minmax(0, 1fr); align-items: start; }
+  .is-pieces .ok-row-do { grid-column: 2; }
+  .pz-thumb { width: 2.5rem; height: 2.5rem; }
+}
 
 /* ── The open piece: its turn among the ones that wait ──────────────────── */
 .pz-turn { display: flex; align-items: center; margin-left: auto; color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }

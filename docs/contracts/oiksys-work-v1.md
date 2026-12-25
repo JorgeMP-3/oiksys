@@ -186,7 +186,8 @@ link to it. It is new and only the example answers it: the page asks when `can` 
 `source` and `id` are those of the row. `action` is `approve` or `changes` for a piece, `done` for a task or a to-do, and
 `classify` for a conversation. `by` or `at` is `null` when it is not known, and the page then says «Alguien» or leaves the
 moment out. It asks for the same permission as the list the row was in. What still waits, does not exist or this person may
-not see gives the same 404, and the page only says that it no longer waits.
+not see gives the same 404, and the page only says that it no longer waits. It is asked again each time somebody comes back
+to the tab, like the lists.
 
 `GET /api/work/v1/people` gives the team members who can receive work.
 
