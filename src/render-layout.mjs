@@ -43,8 +43,8 @@ ${glyph("search")}
 <button class="ok-btn is-quiet is-icon is-sm ok-search-close" type="button" data-ok-search-close>${glyph("close")}<span class="ok-sr">${esc(s.close)}</span></button>
 </div>
 <div class="ok-search-panel" data-ok-search-panel hidden>
-<p class="ok-search-note" role="status" data-ok-search-note></p>
 <div class="ok-search-list" role="listbox" id="ok-search-list" aria-label="${esc(s.results)}" data-ok-search-list></div>
+<p class="ok-search-note" role="status" data-ok-search-note></p>
 </div>
 </div>`;
 

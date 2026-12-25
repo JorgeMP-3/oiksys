@@ -16,7 +16,7 @@ export default catalogue({
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", written: "Habías escrito:", loading: "Cargando…", more: "Más acciones",
   home: {
     views: { mine: "Te toca", arrived: "Avisos", later: "Más tarde" },
-    groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", others: "Espera a otra persona" }, byYou: "Hecha por ti",
+    groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", others: "Espera a otra persona" }, byYou: "Hecha por ti", askedBack: "Cambios pedidos",
     sources: { tasks: "Tarea", todos: "Pendiente", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", spent: "Gastado", ads: "Anuncios" },
     nobody: "Nadie", late: (day) => `${day}, con retraso`, noClient: "Sin cliente", you: "Tú",

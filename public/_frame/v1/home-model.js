@@ -65,6 +65,24 @@ export function taskRows(value, { link }) {
  */
 export const versionOf = (item) => ({ version: Number.isInteger(item.version?.n) ? { n: item.version.n, at: item.version.at ?? null } : null,
   news: (Array.isArray(item.news) ? item.news : []).filter((one) => ["message", "change"].includes(one?.kind) && one.at).map((one) => ({ kind: one.kind, by: text(one.by?.display_name ?? one.from), text: text(one.text), at: one.at, open: one.kind === "message" && one.answered !== true })) });
+/** Which piece an address or a row is about: what is reviewed or, before there is something to review, the work itself. */
+export const pieceKeyOf = (item) => item.approval?.execution_id ?? [item.work_item?.id ?? text(item.work_item?.name), item.what].filter(Boolean).join(".");
+/**
+ * The pieces this person is making that cannot wait: late, for today, or sent back with changes. The rest is in Piezas.
+ * @param {object} value  GET /api/sections/studio?mine=1
+ * @param {{ page: string, now?: Date }} o  page: the address of Piezas
+ */
+export function ownPieceRows(value, { page, now = new Date() }) {
+  if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) invalid("studio");
+  const items = Array.isArray(value.pending) ? value.pending : value.pending?.items, reviews = Array.isArray(value.to_review) ? value.to_review : value.to_review?.items ?? [];
+  if (!Array.isArray(items)) invalid("studio");
+  const today = localDay(now), waiting = new Set(reviews.map((item) => item?.work_item?.id));
+  return items.filter((item) => text(item?.work_item?.name) && !waiting.has(item.work_item.id) && (item.changes || (day(item.due_date) && day(item.due_date) <= today))).map((item) => {
+    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), key = pieceKeyOf(item), asked = item.changes ? { by: text(item.changes.by?.display_name), text: text(item.changes.text) } : null;
+    return row("pieces", key, "work", { title: name, name, client, context: [asked && t.askedBack, client?.name].filter(Boolean).join(" · "), due: day(item.due_date), body: asked ? [asked.by, asked.text].filter(Boolean).join(": ") : "", waits: Boolean(asked), people: peopleOf(item.assignees),
+      format: text(item.format), preview: item.preview ?? null, ...versionOf(item), plane: item.work_item.href ?? null, href: `${page}?abre=${encodeURIComponent(key)}`, actions: ["open"] });
+  });
+}
 /**
  * The pieces that wait for a review, from GET /api/sections/studio (`to_review`), for whoever approves
  * (`capabilities.format_approvals`): for the rest it is not a decision of theirs. Only a format with the data of its
@@ -208,7 +226,9 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * @param {Map<string, string>} later  laterOf
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
  */
-export function listsOf(rows, later = new Map(), { now = new Date() } = {}) {
+export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
+  // A piece that is also one of the tasks of Plane is said once, as the task.
+  const tasks = new Set(all.filter((one) => one.source === "tasks" && one.href).map((one) => one.href)), rows = all.filter((one) => !(one.plane && tasks.has(one.plane)));
   const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
   const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.blocked === "author" ? "others" : one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }));
