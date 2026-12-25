@@ -72,6 +72,20 @@ export class SessionStore {
     return this.db.run("UPDATE sessions SET tokens=$2 WHERE id=$1", [id, this.encrypt(tokens, id)]);
   }
   async remove(id) { await this.db.run("DELETE FROM sessions WHERE id=$1", [id]); }
+  // Called under the identity lock, in the transaction that removes access.
+  // Person IDs live inside the encrypted payload, including the OIDC anchor of a connected session.
+  async revokePerson(userId, planeUserId = null) {
+    const now = this.now();
+    for (const { id, tokens } of await this.db.query("SELECT id, tokens FROM sessions WHERE expires>$1", [now])) {
+      const current = this.decrypt(tokens, id);
+      if ((current.oidc?.user_id ?? current.user?.id) !== userId &&
+          !(planeUserId && !current.provider && current.user?.id === planeUserId)) continue;
+      await this.queueRevoke({ id, tokens: current });
+      await this.db.run("DELETE FROM identity_snapshots WHERE session_id=$1", [id]);
+    }
+    await this.db.run(`WITH removed AS (DELETE FROM emergency_codes WHERE user_id=$1 RETURNING issuance)
+      UPDATE emergency_issuances SET revoked_at=$2 WHERE id IN (SELECT issuance FROM removed)`, [userId, now]);
+  }
   // Withdraws the session and queues what the database has NOW, not the caller's copy: another instance may have
   // rotated the refresh between their read and this deletion. With no row, the caller's copy is only queued if there is
   // no revocation with that id yet: an old copy never overwrites a newer one. A session of the own login (provider

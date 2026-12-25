@@ -47,7 +47,7 @@ their clients, their permissions and, if they administer, everything in Administ
    ```
 
 3. Use the same `OIKSYS_INSTALLATION_DIR` for the build, portal and kit. Run `pnpm migrate` before
-   upgrading a database to schema 33. Build with `pnpm build` and start the portal. After any change, restart
+   starting the upgraded portal to bring the database to the required schema. Build with `pnpm build` and start the portal. After any change, restart
    the portal to read a new snapshot. Rebuild to refresh the static guides and error pages.
 4. In Administración, grant actions to a role or person. A menu entry only announces the application.
    The portal checks role eligibility and a live grant before delivering an identity. Each API must also

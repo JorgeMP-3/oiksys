@@ -35,7 +35,7 @@ import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES, INSTALLED } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
 import { OidcError } from "./auth-oidc/client.mjs";
-import { startLogin, finishLogin } from "./auth-oidc/flow.mjs";
+import { startLogin, finishLogin, FLOW_TTL } from "./auth-oidc/flow.mjs";
 import { IdentityMap, IdentityError } from "./auth-oidc/identity-map.mjs";
 import { wanted as wantedPlaneLinks, diff as diffPlaneLinks, apply as applyPlaneLinks } from "./plane-oidc-link.mjs";
 import { auditLog, auditQuery } from "./registro.mjs";
@@ -250,7 +250,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const oauth = SERVICES.plane && new OAuthClient({ secret: config.secret, fetchImpl: (...args) => timed("plane", () => fetchImpl(...args)), now, formatApprovalsEnabled: config.formatApprovalsEnabled });
   // Own login: only with config.oidc. Without it, the paths /auth/oidc/* do not exist and an OIDC session
   // already created stops being valid on its next request.
-  const identities = config.oidc ? new IdentityMap({ db, now }) : null;
+  const identities = config.oidc ? new IdentityMap({ db, now, owners: roles.owners }) : null;
   const invitations = identities && config.puertaAltas ? new Invitations({ db, puerta: config.puertaAltas, roles,
     issuer: config.oidc.client.issuer, now }) : null;
   const adoptedResends = invitations && config.altasResend === true ? new AdoptedResends({ db, puerta: config.puertaAltas,
@@ -1055,18 +1055,26 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // saved, there is no entry (503), so that an address the identity provider no longer verifies does not go on
         // receiving mail. Tied to the person and to the generation that resolve gave: if the link changed meanwhile,
         // there is no session.
-        try { await identities.recordEmail(claims.issuer, claims.subject, claims, person); }
-        catch (error) { throw error instanceof IdentityError ? new OAuthError(401, "identity_changed") : error; }
-        const old = await store.get(cookies(req).get(COOKIE));
-        if (old) await retire(old);
-        // Local accounts may never have had a directory row. This name is for display only.
-        // Leave the legacy flag closed, so switching installations cannot grant team access.
-        if (!SERVICES.plane) await db.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,true) ON CONFLICT (user_id) DO NOTHING",
-          [person.id, claims.name ?? ""]);
         const attempt = Boolean(SERVICES.plane && config.planeAutolink && person.plane_user_id);
-        const session = await store.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
-          ...(claims.sid ? { sid: claims.sid } : {}),
-          user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && claims.reauthenticated_at !== null ? { reauthenticatedAt: claims.reauthenticated_at } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
+        const session = await identities.tx(async tx => {
+          // Serialize the last link check and session creation with disabling and recovery.
+          // A sign-in already in flight cannot cross a disable followed by a quick reactivation.
+          if (!SERVICES.plane && (await tx.query(`SELECT 1 FROM oiksys_identity_audit WHERE user_id=$1
+            AND action IN ('user_disabled','recovery_requested','recovery_sent') AND at >= $2 LIMIT 1`,
+            [person.id, flow.expires - FLOW_TTL])).length) throw new OAuthError(401, "identity_changed");
+          const map = new IdentityMap({ db: tx, now });
+          try { await map.recordEmail(claims.issuer, claims.subject, claims, person); }
+          catch (error) { throw error instanceof IdentityError ? new OAuthError(401, "identity_changed") : error; }
+          const sessions = new SessionStore({ db: tx, key: config.key, now });
+          const old = await sessions.get(cookies(req).get(COOKIE));
+          if (old) await sessions.queueRevoke(old);
+          // The local name is for display only. Keep the legacy guest flag closed.
+          if (!SERVICES.plane) await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,true) ON CONFLICT (user_id) DO NOTHING",
+            [person.id, claims.name ?? ""]);
+          return sessions.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
+            ...(claims.sid ? { sid: claims.sid } : {}),
+            user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && claims.reauthenticated_at !== null ? { reauthenticatedAt: claims.reauthenticated_at } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
+        });
         res.setHeader("set-cookie", [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
         const next = safeNext(flow.next) ?? "/";
         if (attempt) {
@@ -1302,8 +1310,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           // Everything that makes the actor valid, again when writing: their role, their session and their OIDC anchor.
           const authorized = async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          let suspension;
           const sync = {
             before: async (tx, order, data) => {
+              if (!SERVICES.plane && invitations && order === "activar") {
+                try { await invitations.beforeActivation(tx, data.user_id); }
+                catch (error) {
+                  if (error instanceof InvitationError) throw new IdentityError(error.code);
+                  throw new OAuthError(503, "iam_unavailable");
+                }
+              }
               if (order === "enlazar") {
                 if (typeof data.plane_user_id !== "string" || !UUID.test(data.plane_user_id)) throw new IdentityError("invalid_user");
                 if ((data.nombre !== undefined && (typeof data.nombre !== "string" || data.nombre.length > 150 || /[\x00-\x1f]/.test(data.nombre)))
@@ -1334,6 +1350,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               }
             },
             after: async (tx, order, data, result) => {
+              if (result && ["desactivar", "deshacer-adopcion", "activar"].includes(order)) {
+                const id = order === "deshacer-adopcion" ? data.plane_user_id : data.user_id;
+                const [person] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [id]);
+                await new SessionStore({ db: tx, key: config.key, now }).revokePerson(id, person.plane_user_id);
+                if (!SERVICES.plane && invitations && order === "desactivar") suspension = await invitations.suspend(tx, id, identity.id);
+              }
               if (order === "enlazar") {
                 const userId = result.id;
                 await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,false) ON CONFLICT (user_id) DO NOTHING",
@@ -1369,6 +1391,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             if (!(error instanceof IdentityError)) throw error;
             return json(res, error.code === "forbidden" ? 403 : 400, { error: { code: error.code } });
           }
+          if (suspension) await invitations.process(suspension);
           if (!touched) return json(res, 200, { orden: body?.orden, resultado });
           const after = await planeLinks(new Set([...touched, ...await planeLinkPeople(body)]));
           const plane = await applyPlaneLinks(config.planeLink.client, diffPlaneLinks(before, after));
