@@ -213,4 +213,12 @@ In practice: **four or five authors and two reviewers**.
 
 ## What the owner decides
 
-DECISIONS
+| Decision | What I recommend | What waits for it |
+|---|---|---|
+| Whether what is in `integration` goes into `main` | Yes, after opening the demonstration | The next round, which starts from `main` |
+| Where the first real installation goes, and who enters first | A machine of its own in the company's server; the owner and two or three people with different roles; no client data for the first two weeks | The end of stage 3, and with it the order of stages 5 and 6 |
+| Which of the [ideas](#what-could-be-added) are built | B, C, D and the demonstration of A | Only each one of them |
+| The design of the interface, and the logo | They are shown apart, each with its own demonstration | Stage 4 |
+| Whose name goes next to the licences | One name, person or company, for every part | Stage 7 |
+| When the repository is opened | When the first installation has held real work for a month | Stage 7, last point |
+| Whether the commands of the kit have English names too (`create` besides `crear`) | No. Whoever types them reads Spanish, and it would be a second set of names to keep | Nothing |
