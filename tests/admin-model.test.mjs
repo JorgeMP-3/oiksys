@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, adoptionOf, asks, groupOf, locked, mayDo, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
+import { addressOf, adoptionOf, asks, groupOf, locked, mayDo, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
 import { ACTIONS, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
 
 const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`, client = (letter) => "cl_" + letter.repeat(26), ME = id(1), ANA = id(2), NEW = id(3);
@@ -98,4 +98,16 @@ test("Administración uses the current menu title for the registry alone", () =>
     assert.deepEqual(permitsOf(body, { clientsTitle }).apps.map(app => app.label), [clientsTitle, "Citas"]);
   }
   assert.equal(permitsOf(body).apps[0].label, "Pacientes");
+});
+
+test("an invitation describes the current scope of every named action, including those withheld", () => {
+  const permits = permitsOf({ schema_version: "oiksys.permisos.v1", version: 1,
+    apps: [{ id: "visits", label: "Visitas", por_cliente: true }],
+    app_actions: { visits: ["leer", "notes"] }, action_labels: { visits: { leer: "Ver citas", notes: "Ver notas" } },
+    templates: { assistant: { visits: { leer: [NORTH] } } },
+  });
+  const scopes = () => roleScopes(permits, "assistant").map(({ action, value }) => [action, value]);
+  assert.deepEqual(scopes(), [["leer", [NORTH]], ["notes", []]]);
+  permits.templates.assistant.visits = { leer: "*", notes: [SOUTH] };
+  assert.deepEqual(scopes(), [["leer", "*"], ["notes", [SOUTH]]]);
 });

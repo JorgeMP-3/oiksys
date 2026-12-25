@@ -75,6 +75,13 @@ export function reasons(permits, target) {
 /** The applications by their name, once each: what the list says of a person. */
 export const seen = ({ given, role }) => [...new Set([...given, ...role].map((line) => line.thing.label))];
 
+/** In a role preview include each named action of a scoped application, even the ones the role cannot use. */
+export function roleScopes(permits, id) {
+  const role = { kind: "role", id };
+  return permits.apps.filter(thing => thing.byClient && Object.keys(thing.names).length)
+    .flatMap(thing => thing.actions.map(action => ({ thing, action, value: valueOf(permits, role, thing, action).value })));
+}
+
 /** What the server is sent. For a person, the same as their role is «as their role»: it follows it from then on. */
 export function permitChange(permits, target, thing, action, value) {
   const { role } = valueOf(permits, target, thing, action), who = { person: { kind: "persona", user_id: target.id }, role: { kind: "rol", role: target.id }, agent: { kind: "agente", agent_id: target.id } }[target.kind];

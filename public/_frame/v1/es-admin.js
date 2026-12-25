@@ -54,7 +54,8 @@ export default catalogue({
   // ── Preguntas y formularios. Cada una dice a quién y qué ──
   forms: {
     invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo." },
-    opens: (sees, pages) => (sees.length || pages.length ? `Con este puesto ve ${list([...pages, ...sees])}.` : "Este puesto todavía no da nada."),
+    denied: "· Sin acceso",
+    opens: (sees, pages) => (sees.length || pages.length ? `Con este puesto ve ${list([...new Set([...pages, ...sees])])}.` : "Este puesto todavía no da nada."),
     until: { title: (name) => `Último día de ${name}`, text: "Para quien viene unos días: el servidor le quitaría el acceso esa noche. Hoy hay que quitárselo a mano.", yes: "" },
     role: { title: (name) => `Puesto de ${name}`, text: "Verá lo que dé su nuevo puesto. Sus permisos propios se quedan como están.", yes: "Cambiar puesto", proposed: "es lo que ha dicho" },
     take: { title: (thing, name) => `¿Quitar ${thing} a ${name}?`, own: (verbs, thing, which) => `Dejará de poder ${verbs} ${thing}${which ? `, ${which}` : ""}.`, role: (role, what) => `Se quedará con lo que da su puesto, ${role}: ${what}.`, of: (names) => (names.length ? `Dejan de tenerlo ${first(names, 4)}.` : "Hoy nadie tiene este puesto."), yes: "Quitar" },

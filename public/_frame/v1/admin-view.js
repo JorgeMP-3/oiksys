@@ -6,7 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
-import { LEVELS, GROUPS, levelOf, permitChange, reasons, seen, thingOf, valueOf } from "./admin-model.js";
+import { LEVELS, GROUPS, levelOf, permitChange, reasons, roleScopes, seen, thingOf, valueOf } from "./admin-model.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -23,7 +23,7 @@ export function mountAdmin(place, { admin, data }) {
   let question = null;
   const state = () => admin.state(), roleName = (id) => state().roles.find((role) => role.id === id)?.label ?? (id ? id : A.noRole), name = (one) => one.name || A.unnamed;
   const names = (ids) => { const known = new Map(state().clients.map((one) => [one.id, one.name])); return ids.map((id) => known.get(id) ?? p.client); };
-  const verb = (thing, action) => { const own = p.actions[action] ?? thing.names[action] ?? action; return own; };
+  const verb = (thing, action) => { const own = thing.names[action] ?? p.actions[action] ?? action; return own; };
   const scope = (thing, value) => (!value.length ? p.nothing : !thing.byClient ? "" : value === "*" ? p.all : p.some(names(value)));
   const says = (thing, actions, value) => { const what = A.list(actions.map((action, i) => (i ? verb(thing, action).toLowerCase() : verb(thing, action)))), which = scope(thing, value); return which ? `${what}, ${which}` : what; };
   const status = (one) => A.status[one.status];
@@ -34,7 +34,7 @@ export function mountAdmin(place, { admin, data }) {
   const row = (one, inside) => html`<li class="ok-client adm-row" data-key=${one.id} ?data-open=${one.id === state().open}>${main(one, inside)}</li>`;
   function personRow(one) {
     const why = reasons(state().permits, one), wants = one.kind === "person" ? admin.asks(one) : null, agent = one.kind === "agent", sees = seen(why);
-    const given = [...new Set(why.given.map((line) => line.thing.label))], taken = [...new Set(why.taken.map((line) => line.thing.label))], apart = agent ? [] : [given.length ? A.apart.more(A.first(given, 2)) : "", taken.length ? A.apart.less(A.first(taken, 2)) : ""].filter(Boolean);
+    const given = [...new Set(why.given.map((line) => line.thing.label))], taken = [...new Set(why.taken.map((line) => line.thing.label))], apart = agent ? [] : [given.length ? (given.length === sees.length ? p.given(why.given.length) : A.apart.more(A.first(given, 2))) : "", taken.length ? A.apart.less(A.first(taken, 2)) : ""].filter(Boolean);
     return row(one, html`<b>${name(one)}${one.mine ? html`<small> ${A.you}</small>` : nothing}</b>
       <span class="adm-role">${agent ? (one.paused ? A.kinds.paused : A.kinds.agent) : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : roleName(one.role)}</span>
       <span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>
@@ -77,7 +77,15 @@ export function mountAdmin(place, { admin, data }) {
   }
   const lines = (target, title, rows, group, fixed, before = nothing) => (!rows.length && before === nothing ? nothing : html`<div class="adm-why" data-why=${group}>${title ? html`<h4>${title}</h4>` : nothing}<ul class="ok-todos">${before}${repeat(bundles(rows), (line) => line.key, (line) => lineOf(target, line, group, fixed))}</ul></div>`);
   /** What somebody will see with a role, before it is given to them. */
-  const opens = (id) => { const role = state().roles.find((one) => one.id === id); return role ? html`<p class="ok-fill-note" role="status">${f.opens(seen(reasons(state().permits, { kind: "role", id })), sections().filter((one) => levelOf(state().access, id, one.id) !== "none").map((one) => one.label))}</p>` : nothing; };
+  const opens = (id) => {
+    const { roles, permits, access } = state();
+    if (!roles.some(role => role.id === id)) return nothing;
+    const pages = sections().filter(one => levelOf(access, id, one.id) !== "none").map(one => one.label);
+    return html`<div class="ok-fill-note" role="status">
+      <p>${f.opens(seen(reasons(permits, { kind: "role", id })), pages)}</p>
+      ${roleScopes(permits, id).map(({ thing, action, value }) => html`<p>${verb(thing, action)} ${value.length ? scope(thing, value) : f.denied}</p>`)}
+    </div>`;
+  };
   const sections = () => (state().access?.sections ?? []).filter((one) => one.editable);
   function pagesOf(role) {
     const open = sections().map((one) => [one, levelOf(state().access, role, one.id)]).filter(([, level]) => level !== "none").map(([one, level]) => (level === "partial" ? `${one.label} (${A.levels.partial.toLowerCase()})` : one.label));
