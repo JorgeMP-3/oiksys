@@ -127,6 +127,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await api("/api/work/v1/todos", "POST", { request_id: "00000000-0000-4000-8000-0000000000a1", title: "Llamar por el cartel", client_id: await client(page, "Concesionario Norte").getAttribute("data-key"), due: null, assignee_id: null });
       await client(page, "Concesionario Norte").getByRole("link").click();
       assert.match(await page.locator('[data-block="todos"] li', { hasText: "Llamar por el cartel" }).innerText(), /Sin asignar/);
+      await page.getByLabel("Añadir un pendiente").fill("Pedir las fotos");
+      await page.getByText("Se guarda en OikSys, no en Plane").waitFor();
       const rows = page.locator('[data-block="reception"] li');
       await rows.first().waitFor();
       const messages = await rows.allInnerTexts();

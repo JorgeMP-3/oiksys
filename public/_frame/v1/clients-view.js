@@ -154,8 +154,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
     <form class="ok-add" @submit=${add}>
       <label><span class="ok-sr">${t.todos.add}</span><input type="text" maxlength="200" enterkeyhint="done" placeholder=${t.todos.add} .value=${ui.text} @input=${(event) => { Object.assign(ui, { text: event.target.value, problem: null }); clients.draft(ui.text); draw(); }}></label>
       ${ui.text.trim() ? button({ label: t.todos.save, type: "submit", needs: "todos" }) : nothing}
-      ${ui.text.trim() && data.plane ? html`<p class="ok-fill-note">${T.write.stays}</p>` : nothing}
     </form>
+    ${ui.text.trim() && data.plane ? html`<p class="ok-quiet">${T.todo.stays}</p>` : nothing}
     ${ui.problem ? problemLine(problemText(ui.problem)) : nothing}`;
   }
   /** Whether a block can say anything of this client: some need it to be in Plane. */

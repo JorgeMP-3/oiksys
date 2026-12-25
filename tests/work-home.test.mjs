@@ -386,6 +386,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const note = async (what, client) => {
         await page.getByRole("button", { name: "Nuevo pendiente" }).click();
         await page.getByLabel("Qué hay que hacer").fill(what);
+        assert.match(await page.locator(".ok-fill").innerText(), /Se guarda en OikSys, no en Plane/);
         if (client) await page.locator(".ok-fill").getByLabel("Cliente").selectOption({ label: client });
         await page.locator(".ok-fill").getByLabel("Quién lo hace").selectOption({ label: "Nadie" });
         await page.getByRole("button", { name: "Guardar pendiente" }).click();
