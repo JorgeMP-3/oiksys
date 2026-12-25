@@ -1,0 +1,12 @@
+{
+  "schema": "oiksys-modulo.v1", "nombre": "requests", "tipo": "aplicacion", "version": "1.0.0",
+  "titulo": "Peticiones", "descripcion": "Preguntas, encargos y problemas del equipo.", "ruta": "/requests/",
+  "dueno": { "nombre": "Equipo de ejemplo", "correo": "equipo@example.invalid" },
+  "capacidades": [], "permisos": [], "datos_propios": null,
+  "publicacion": { "nivel": "general" },
+  "servidor": { "salud": "/api/requests/health", "protegida": "/api/requests/v1/board", "timeout_s": 5 },
+  "acceso": { "por_cliente": true, "acciones": {
+    "leer": "Leer", "ask": "Pedir", "answer": "Preparar borradores", "approve": "Aprobar", "close": "Cerrar"
+  } },
+  "interfaz": { "menu": false }
+}

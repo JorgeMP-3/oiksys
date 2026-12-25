@@ -1,0 +1,54 @@
+{
+  "ownerName": "Olga Ejemplo", "guestName": "Cliente invitado",
+  "areas": {
+    "video": { "name": "Vídeo", "role": "studio", "lead": "video", "agent": "Agente de Lucía", "agent_id": "ag_vvvvvvvvvvvvvvvvvvvv" },
+    "paid": { "name": "Paid media", "role": "paid", "lead": "paid", "agent": "Agente de Paid media", "agent_id": "ag_pppppppppppppppppppp" },
+    "accounts": { "name": "Cuentas", "role": "accounts", "lead": "accounts", "agent": "Agente de Cuentas", "agent_id": "ag_cccccccccccccccccccc" }
+  },
+  "people": {
+    "video": { "id": "00000000-0000-4000-8000-000000000002", "name": "Lucía Prado", "area": "video", "client": "sur" },
+    "paid": { "id": "00000000-0000-4000-8000-000000000003", "name": "Marta Gil", "area": "paid", "client": "sur" },
+    "accounts": { "id": "00000000-0000-4000-8000-000000000006", "name": "Hugo Sáez", "area": "accounts", "client": "north" },
+    "colleague": { "id": "00000000-0000-4000-8000-000000000007", "name": "Inés Río", "area": "video", "client": "sur" }
+  },
+  "clients": {
+    "sur": { "id": "cl_00000000000000000000000001", "name": "Grupo Ejemplo Sur" },
+    "north": { "id": "cl_00000000000000000000000002", "name": "Concesionario Norte" }
+  },
+  "change": {
+    "id": "brisa-line", "client": "sur", "from": "video", "to": "paid", "previousRequester": "colleague",
+    "subject": "Cuota de la oferta Brisa Line",
+    "question": "¿Qué cuota mensual lleva la oferta Brisa Line de Grupo Ejemplo Sur?",
+    "previous": "La cuota de Brisa Line es de 239 € al mes.",
+    "previousSource": "Ficha Brisa Line · revisión 1 · SUR-12",
+    "followUp": "Las piezas de Brisa Line ya están aprobadas a 239 €. Antes de publicarlas, ¿sigue vigente esa cuota?",
+    "current": "La cuota de Brisa Line baja a 225 € al mes. Hay que revisar las piezas antes de publicarlas.",
+    "source": "Ficha Brisa Line · revisión 2 · SUR-12"
+  },
+  "work": [
+    ["question", "¿Qué oferta destacamos en el cierre?", "Estoy montando la última cartela del carrusel."],
+    ["assignment", "Preparar una portada sin precio", "Para la versión sin promoción del anuncio de taller."],
+    ["problem", "Se corta la línea legal", "En el móvil la última línea queda debajo del botón."],
+    ["question", "¿Podemos usar la foto de la feria?", "Nos falta una imagen para la cabecera.",
+      "Sí, solo en la cabecera de la web hasta enero.", "Cesión de imágenes · Feria · p. 2"],
+    ["assignment", "Adaptar el vídeo al formato cuadrado", "Hace falta una versión para el catálogo.",
+      "La prueba cuadrada ya está en la carpeta de revisión.", "Catálogo · Prueba 04"],
+    ["problem", "La ficha de la oferta no abre", "El enlace de la pieza del lunes devuelve un error.",
+      "El destino correcto figura en la segunda fila de la hoja.", "Plan de medios · Destinos · fila 2"],
+    ["question", "¿Cuál es el color de la campaña?", "Para el marco de las fotos de equipo.",
+      "Usamos azul oscuro sobre blanco.", "Guía de marca · Paleta de invierno"],
+    ["assignment", "Separar las pistas de voz y música", "Hay que preparar una versión sin locución.",
+      "Hay dos pistas independientes en el proyecto.", "Proyecto de radio · Mezcla 03"],
+    ["problem", "El mapa apunta al taller antiguo", "La vista previa muestra otra calle.",
+      "La segunda versión de la ficha ya incluye la sede nueva.", "Directorio de sedes · revisión 2"],
+    ["question", "¿Dónde colocamos el precio?", "Para la pieza vertical de financiación.",
+      "Encima del botón, con el plazo debajo en la misma cartela.", "Guía de financiación · Ejemplo B"],
+    ["assignment", "Guardar una copia sin rótulos", "Para que el equipo pueda reutilizar las tomas.",
+      "La copia limpia está en el archivo de diciembre.", "Archivo de vídeo · Diciembre · máster 2"],
+    ["problem", "No se lee el teléfono", "En pantallas pequeñas se pierde el contraste.",
+      "La plantilla clara ya incluye una banda oscura detrás del número.", "Plantillas · Contacto · v3"]
+  ],
+  "guides": [
+    { "client": "north", "source": "Manual de marca Norte · §3", "text": "En las piezas de taller, usar el logotipo azul sobre fondo blanco." }
+  ]
+}

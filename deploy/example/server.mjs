@@ -215,7 +215,7 @@ const sourceMode = path => ({
   "/api/sections/notifications": feedMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
 })[path];
 
-async function answer(req, res) {
+async function answer(req, res, people) {
   const url = new URL(req.url, "http://localhost");
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
@@ -310,7 +310,7 @@ async function answer(req, res) {
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
   if (await webs.answer(req, res, url)) return;
-  if (await transport.enter(req, res, url, options, PEOPLE)) return;
+  if (await transport.enter(req, res, url, options, people)) return;
   if (await admin(req, res, url)) return;
   if (await work(req, res, url)) return url.pathname === "/demo/restart" && res.statusCode === 200 ? webs.restart() : undefined;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
@@ -386,18 +386,19 @@ async function answer(req, res) {
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, extension } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
   f = await bff(t, { construir: !dist, dist, buscador: true, views: () => viewsMode === "si",
-    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientesPanel: "1",
+    members: { ...members, ...Object.fromEntries((extension?.team ?? []).map(id => [id, 15])) }, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientesPanel: "1",
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
     projects: personProjects,
     renderFrame: companyFrame("agency", page => company.configure(page)), services: adminServices,
     catalogo: catalogoEmpaquetado });
-  Object.assign(options, { signIn, person });
+  const people = { ...PEOPLE, ...extension?.people };
+  Object.assign(options, { signIn, person, roles: { ...accounts, ...extension?.people } });
   started = Date.now();
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
   await publishExamples();
@@ -413,7 +414,8 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     links: (text, origin) => withOwnPlane(webs.page(text, origin), origin) });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
-  return listenDemo(company.around(answer), port, host, closers);
+  const handle = await extension?.mount({ server: f.server, base: f.base, transport, company, clients });
+  return listenDemo(company.around(async (req, res) => await handle?.(req, res) || answer(req, res, people)), port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
