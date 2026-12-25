@@ -18,6 +18,6 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
-/** The system's visible focus (the same as .ox-btn in shell.css): an ink outline and a yellow halo. */
+/** The system's visible focus an outline (--ox-focus) and a halo (--ox-focus-halo). */
 export const focusRing =
   "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus focus-visible:shadow-[0_0_0_5px_var(--ox-focus-halo)]";

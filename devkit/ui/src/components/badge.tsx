@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "../cn";
 
-/* States with the system's semantic colours; yellow is not a state. A pill; with `dot`, a dot in front (the colour
+/* States with the system's semantic colours; the accent is not a state. A pill; with `dot`, a dot in front (the colour
    never goes alone: always with its text). */
 const tones = {
   neutral: "border-line bg-surface-2 text-fg-2",

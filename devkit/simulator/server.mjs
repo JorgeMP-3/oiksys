@@ -206,7 +206,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     if (p === "/_shell/v1/shell.css") return serveText(res, tokens, ".css");
     if (["/_shell/v1/pre.js", "/_shell/v1/marca.js", "/_shell/v1/shell.js"].includes(p)) return serveFile(res, path.join(HERE, "shell", path.basename(p)));
     if (p === "/styles.css") return serveFile(res, path.join(HERE, "shell", "base.css"));
-    if (p === "/nexo-ui.css") return serveText(res, "/* empty in the simulator */\n", ".css");
+    if (p === "/nexo-ui.css") return serveText(res, "/* empty: only tools made before 2026-12-26 link it */\n", ".css");
     if (p === "/manifest.webmanifest") return serveText(res, JSON.stringify({ name: es.title, start_url: "/" }), ".webmanifest");
 
     // Control of the simulator ----------------------------------------------------------------------------------------

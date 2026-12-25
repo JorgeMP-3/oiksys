@@ -13,7 +13,7 @@ import { cn } from "../cn";
        <Line dataKey="anterior" {...chartTheme.reference} />
        <Bar dataKey="gasto" {...chartTheme.bar(0)} />
    
-   Rules (validated with the palette): one series goes in ink over a yellow area (light) or in yellow (dark); several,
+   Rules (validated with the palette): one series goes in chartTheme.line over chartTheme.area; several,
    with seriesColor(0…4) in that order, without skipping or repeating, and with a legend (ChartLegend). More than five:
    group the rest in «Otros» (seriesColor(5) is its grey). A single Y axis. No animations. The text of axes, legends and
    tooltip is in ink or muted, never in the colour of the series. */
@@ -50,7 +50,7 @@ export const chartTheme = {
     isAnimationActive: false,
     wrapperStyle: { outline: "none" },
   },
-  /** A single series as an area: ink (light) or yellow (dark) over soft yellow. */
+  /** A single series as an area: its line, over the same area much softer. */
   area: { type: "monotone", stroke: "var(--ox-chart-line)", strokeWidth: 2, fill: "var(--ox-chart-area)", fillOpacity: 0.18, dot: false, activeDot, isAnimationActive: false },
   /** The previous period or a reference: grey and dashed. */
   reference: { type: "monotone", stroke: "var(--ox-chart-ref)", strokeWidth: 1.5, strokeDasharray: "4 4", dot: false, activeDot: false, isAnimationActive: false },

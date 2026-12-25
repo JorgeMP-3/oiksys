@@ -2,7 +2,7 @@ import * as React from "react";
 import { Slot } from "radix-ui";
 import { cn, focusRing } from "../cn";
 
-/* Yellow (primary) only for the screen's main action (the shell's contract, visual system). */
+/* The accent (primary) only for the screen's main action (the shell's contract, visual system). */
 const variants = {
   primary: "bg-accent text-accent-ink shadow-[inset_0_-1px_0_rgb(0_0_0/0.12)] hover:bg-accent-hover active:bg-accent-press",
   secondary: "border-line-strong bg-surface text-fg shadow-1 hover:border-fg-3 hover:bg-surface-2",

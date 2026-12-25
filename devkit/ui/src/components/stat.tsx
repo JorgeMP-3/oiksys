@@ -82,8 +82,8 @@ export type StatProps = Omit<React.ComponentProps<"div">, "children"> & {
   /** What it is compared with: «frente a los 30 días anteriores». */
   period?: React.ReactNode;
   /**
-   * The screen's highlighted figure (only one): with a thin yellow line below in light; yellow, without a line, in
-   * dark. The same as the shell's .ox-hero-n.
+   * The screen's highlighted figure (only one): in the colour and with the line below that
+   * --ox-hero-num and --ox-hero-bar say.
    */
   emphasis?: boolean;
   /** A skeleton of the same height while it loads (CLS 0). */
