@@ -1,4 +1,4 @@
-"""Attachment upload regression and server-transfer checks (#525)."""
+"""Attachment upload regression and server-transfer checks."""
 import asyncio
 import base64
 import json

@@ -6,6 +6,7 @@ import { discover } from "./modules/application.mjs";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import es from "./bin/es.mjs";
 
 // A standalone kit can ship the public roles.json beside installation.json.
 // Older kits and installations without a matrix use the same defaults as the portal.
@@ -41,9 +42,11 @@ export function teamRoles() {
 }
 
 export function installation(file = process.env.OIKSYS_KIT_INSTALLATION || new URL("installation.json", import.meta.url)) {
-  const { origin, proposals } = JSON.parse(readFileSync(file, "utf8"));
-  if (typeof origin !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/.test(origin)) throw new Error("installation.json: origin tiene que ser una dirección https sin ruta");
-  if (proposals !== null && !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(proposals ?? "")) throw new Error("installation.json: proposals tiene que ser dueño/repositorio o null");
+  let value;
+  try { value = JSON.parse(readFileSync(file, "utf8")); } catch { throw new Error(es.installationUnreadable); }
+  const { origin, proposals } = value ?? {};
+  if (typeof origin !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/.test(origin)) throw new Error(es.installationOrigin);
+  if (proposals !== null && !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(proposals ?? "")) throw new Error(es.installationProposals);
   return { origin, proposals };
 }
 export const { origin: ORIGIN, proposals: PROPOSALS } = installation();

@@ -41,7 +41,9 @@ For a tool built with the kit see [the tool contract](contracts/oiksys-modulo-v1
 5. Remove the folder and restart. Missing or invalid files produce a diagnostic with the path and field.
    No menu, signing or effective grant survives for that application. The database retains its rows for
    reinstatement. Keep an ID permanently associated with the same application. Revoke its grants before
-   retirement. Removing its key from `roles.json` disables the application too.
+   retirement. Removing its key from `roles.json` disables the application too. The portal reports stale
+   signing, peer and permission references. Delete these references when retiring an application.
+   If two entries use the same path or ID, the first valid entry in `roles.json` keeps it.
 
 Run `node --test --test-global-setup=test-support/tmp.mjs tests/installed-application.test.mjs` to try
 the portal in Chromium with three users, two clients, a signed assertion and an immediate revocation.
@@ -68,3 +70,8 @@ including installations without `applications`. The example's existing module se
 Built-in names are reserved for the corresponding product components. Newly installed applications use the
 [application variant](contracts/oiksys-modulo-v1.md#installation-applications) of the kit manifest.
 The installation controls activation, roles and agent eligibility. Publication requests cannot grant access.
+
+Existing tool bundles and manifests remain valid. When developing a tool with a newer kit, run
+`./devkit/devkit preparar <tool-directory>` from the repository root before checking it. This refreshes
+the generated `oiksys/` directory, including the client types for application-defined actions.
+It leaves the tool's manifest and source files unchanged.

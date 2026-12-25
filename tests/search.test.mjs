@@ -61,14 +61,14 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
   const allowedTool = tool('00000000-0000-4000-8000-000000000010', 'Match visible');
   const hiddenTools = Array.from({length:12}, (_, i) => tool(`00000000-0000-4000-8000-${String(i + 20).padStart(12, '0')}`, `Match hidden ${i}`));
   const run = async includeHidden => {
-    const permisos = {
+    const permissions = {
       snapshot: fn => fn({query: async () => includeHidden ? [...hiddenClients, allowedClient] : [allowedClient]}),
       comprobarCatalogo: async () => {},
       clients: async person => ({clientes: person === ANA ? [allowedClient.id] : []})
     };
-    const herramientas = {publicadas: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
-    const permisoHerramienta = async (person, id) => person === ANA && id === allowedTool.id;
-    const adapters = searchAdapters({permisos, herramientas, permisoHerramienta});
+    const tools = {publicadas: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
+    const toolPermission = async (person, id) => person === ANA && id === allowedTool.id;
+    const adapters = searchAdapters({permisos: permissions, herramientas: tools, permisoHerramienta: toolPermission});
     const context = id => ({identity:{id, role:'paid', is_guest:false}, session:{tokens:{}}, query:'match'});
     return [await search(adapters, context(ANA)), await search(adapters, context(OWNER))];
   };
@@ -93,7 +93,7 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.equal((await f.pedir(PATH)).status,401);
   const cookie=await f.sesion(ANA), res=await f.pedir(PATH,cookie);
   assert.equal(res.status,200); assert.equal(res.headers.get('cache-control'),'private, no-store');
-  // Server-Timing (#947): fixed names and durations only; never the query, a client or a person.
+  // Server-Timing: fixed names and durations only; never the query, a client or a person.
   const timing=res.headers.get('server-timing');
   assert.match(timing,/^total;dur=\d+\.\d{2}(?:, (?:oiksys-db|plane);dur=\d+\.\d{2})*$/);
   assert.match(timing,/oiksys-db/);

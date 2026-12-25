@@ -3,7 +3,7 @@
 import { constants } from "node:fs";
 import { lstat, mkdir, mkdtemp, open, readdir, readlink, rename, rm, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { comprobarBuild, comprobarManifiesto, comprobarSecretos } from "../../devkit/comprobar/comprobar.mjs";
+import { checkBuild, checkManifest, checkSecrets } from "../../devkit/check/check.mjs";
 import { documentoAdmisible, NOMBRE, SEGMENTO, TIPOS, validarManifiesto } from "../../src/herramientas.mjs";
 import { bundleDigest } from "../../src/tool-registry.mjs";
 
@@ -41,16 +41,16 @@ export async function withBundle(root, source, b2, use) {
     const raw = await regularFile(join(source, FILE));
     new TextDecoder("utf-8", { fatal: true }).decode(raw);
     await writeFile(join(stage, FILE), raw);
-    const { errores, manifiesto } = comprobarManifiesto(stage);
-    const manifest = validarManifiesto(manifiesto, { b2 });
-    check(!errores.length && manifest, "invalid_manifest");
+    const { errors, manifest: sourceManifest } = checkManifest(stage);
+    const manifest = validarManifiesto(sourceManifest, { b2 });
+    check(!errors.length && manifest, "invalid_manifest");
     check(manifest.publicacion.nivel !== "personal", "personal_tool");
     await copyBuild(join(source, "dist"), dist);
     for (const name of ["index.html", ...(manifest.bloques ?? []).map(b => b.documento)]) {
       check((await lstat(join(dist, name)).catch(() => null))?.isFile(), "missing_document");
     }
-    check(!comprobarSecretos(stage).errores.length, "secret_in_bundle");
-    check(!comprobarBuild(stage, manifest).errores.length, "invalid_build");
+    check(!checkSecrets(stage).errors.length, "secret_in_bundle");
+    check(!checkBuild(stage, manifest).errors.length, "invalid_build");
     await rename(join(stage, FILE), join(dist, FILE));
     return await use({ manifest, dist, digest: await bundleDigest(dist) });
   } finally { await rm(stage, { recursive: true, force: true }); }

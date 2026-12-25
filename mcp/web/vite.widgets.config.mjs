@@ -12,43 +12,43 @@ export const WIDGETS = {
   anuncios: 'widgets/anuncios.html',
   resultados: 'widgets/resultados.html',
 };
-const enLinea = texto => texto.replace(/<\/(script|style)/gi, '<\\/$1');
+const inlineText = text => text.replace(/<\/(script|style)/gi, '<\\/$1');
 
-function unSoloHtml() {
+function singleHtml() {
   return {
-    name: 'oiksys-widget-en-linea',
+    name: 'oiksys-inline-widget',
     enforce: 'post',
     // @oiksys/ui asks for a manifest for modules; a widget does not need it.
     config: () => ({ build: { manifest: false } }),
     generateBundle(_, bundle) {
       for (const html of Object.values(bundle).filter(f => f.type === 'asset' && f.fileName.endsWith('.html'))) {
-        let fuente = String(html.source);
-        fuente = fuente.replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, ruta) => {
-          const chunk = bundle[ruta.startsWith(BASE) ? ruta.slice(BASE.length) : ruta];
-          if (chunk?.type !== 'chunk') throw new Error(`widget: falta el script ${ruta}`);
+        let source = String(html.source);
+        source = source.replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, path) => {
+          const chunk = bundle[path.startsWith(BASE) ? path.slice(BASE.length) : path];
+          if (chunk?.type !== 'chunk') throw new Error(`widget: missing script ${path}`);
           delete bundle[chunk.fileName];
-          return `<script type="module">${enLinea(chunk.code)}</script>`;
+          return `<script type="module">${inlineText(chunk.code)}</script>`;
         });
-        fuente = fuente.replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, (_, ruta) => {
-          const css = bundle[ruta.startsWith(BASE) ? ruta.slice(BASE.length) : ruta];
-          if (css?.type !== 'asset') throw new Error(`widget: falta la hoja ${ruta}`);
+        source = source.replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, (_, path) => {
+          const css = bundle[path.startsWith(BASE) ? path.slice(BASE.length) : path];
+          if (css?.type !== 'asset') throw new Error(`widget: missing stylesheet ${path}`);
           delete bundle[css.fileName];
-          return `<style>${enLinea(String(css.source))}</style>`;
+          return `<style>${inlineText(String(css.source))}</style>`;
         });
-        if (/<(script|link)[^>]+(src|href)=/i.test(fuente)) throw new Error(`widget: ${html.fileName} aún carga algo de fuera`);
+        if (/<(script|link)[^>]+(src|href)=/i.test(source)) throw new Error(`widget: ${html.fileName} still loads external resources`);
         // The entry lives in widgets/; the server reads plane_mcp/widgets/<name>.html.
         delete bundle[html.fileName];
-        this.emitFile({ type: 'asset', fileName: html.fileName.split('/').pop(), source: fuente });
+        this.emitFile({ type: 'asset', fileName: html.fileName.split('/').pop(), source: source });
       }
-      for (const nombre of Object.keys(bundle)) if (!nombre.endsWith('.html')) delete bundle[nombre];
+      for (const name of Object.keys(bundle)) if (!name.endsWith('.html')) delete bundle[name];
     },
   };
 }
 
 export default defineConfig(({ mode }) => {
-  if (!Object.hasOwn(WIDGETS, mode)) throw new Error(`widget: «${mode}» no está en WIDGETS`);
+  if (!Object.hasOwn(WIDGETS, mode)) throw new Error(`widget: «${mode}» is absent from WIDGETS`);
   return {
-    plugins: [tailwindcss(), oiksysUi({ base: BASE }), unSoloHtml()],
+    plugins: [tailwindcss(), oiksysUi({ base: BASE }), singleHtml()],
     build: {
       outDir: 'dist-widgets',
       emptyOutDir: false,  // build-widgets.mjs empties the folder once, before the first one

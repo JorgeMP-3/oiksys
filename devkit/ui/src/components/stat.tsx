@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "../cn";
+import es from "../es";
 
 /* KPI: label, figure, change with sign and colour, and its period (like the shell's .ox-kpi and .ox-delta). The colour
    says whether the change is good, not whether it goes up: for CPL, going down is good (`better="down"`). The figure is
@@ -20,7 +21,7 @@ export type DeltaUnit = "%" | "pp";
 export function formatDelta(value: number, unit: DeltaUnit = "%"): string {
   const n = Math.abs(value) < 0.05 ? 0 : value;
   const sign = n > 0 ? "+" : n < 0 ? "−" : "";
-  return `${sign}${nf.format(Math.abs(n))} ${unit === "pp" ? "p. p." : "%"}`;
+  return `${sign}${nf.format(Math.abs(n))} ${unit === "pp" ? es.percentagePoints : "%"}`;
 }
 
 /** Which way is good for a figure; "none" if it is neither good nor bad (spend, impressions). */
@@ -54,7 +55,7 @@ export function Delta({
 }: React.ComponentProps<"span"> & { percent?: number; better?: Better; unit?: DeltaUnit; tone?: DeltaTone }) {
   const t = tone ?? (percent === undefined ? "neutral" : deltaTone(percent, better));
   const dir = percent === undefined ? 0 : Math.abs(percent) < 0.05 ? 0 : Math.sign(percent);
-  const Icono = dir > 0 ? ArrowUpRight : dir < 0 ? ArrowDownRight : Minus;
+  const Icon = dir > 0 ? ArrowUpRight : dir < 0 ? ArrowDownRight : Minus;
   return (
     <span
       data-slot="delta"
@@ -62,7 +63,7 @@ export function Delta({
       className={cn("inline-flex h-5 w-fit items-center gap-0.5 rounded-full pr-1.5 pl-1 text-s leading-none font-semibold whitespace-nowrap tabular-nums", tones[t], className)}
       {...props}
     >
-      <Icono aria-hidden className="size-3.5 shrink-0" strokeWidth={2.25} />
+      <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2.25} />
       {children ?? (percent === undefined ? "—" : formatDelta(percent, unit))}
     </span>
   );

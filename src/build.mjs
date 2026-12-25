@@ -30,8 +30,9 @@ import { connectClickupFramePage, connectCorreoFramePage, connectHubPage, connec
 import { NOMBRES, carpeta, marcar } from "./marca.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
-import { INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
-import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
+import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
+import { localHomePage, localGuestPage, localAdminPage } from "./render-local.mjs";
+import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -104,7 +105,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   const contentText = (text) => installationText(marcar(text, marca)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
   const brand = marca === "Nexo" ? "nexo" : carpeta(marca);
   // Validate before deleting dist: a missing or invalid input cancels the whole build.
-  const plugins = await loadPlugins(pluginsFile), matrix = MATRIX;
+  const complete = SERVICES.plane && SERVICES.correo && SERVICES.vault;
+  const plugins = complete ? await loadPlugins(pluginsFile) : null, matrix = MATRIX;
   const [apps, routes, news, logo, symbol, allGuides, issuesApp, websApp] = await Promise.all([
     readContent("content/apps.json"),
     readContent("content/connections.json"),
@@ -129,8 +131,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   const welcomeOptions = { apps: [...apps, ...extra], guides, matrix, plugins, site, logo };
   const architectureFile = apps[0]?.architecture;
   if (!/^[a-z0-9-]+\.json$/.test(architectureFile ?? "") || apps.some(app => app.architecture !== architectureFile)) throw new Error("Catalog must link one architecture file");
-  const architecture = architectureModel(await readContent(`content/${architectureFile}`), [...apps,issuesApp,websApp], site);
-  if (!site.issuesEnabled) {
+  const architecture = complete ? architectureModel(await readContent(`content/${architectureFile}`), [...apps,issuesApp,websApp], site) : null;
+  if (architecture && !site.issuesEnabled) {
     architecture.apps = architecture.apps.filter(app => app.id !== "issues");
     architecture.nodes = architecture.nodes.filter(node => !["issues","github"].includes(node.id));
     architecture.edges = architecture.edges.filter(edge => ![edge.from,edge.to].some(id => ["issues","github"].includes(id)));
@@ -162,16 +164,45 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), marcar(own, marca));
     else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
   }
+  if (!SERVICES.plane) {
+    // The legacy mobile dashboard reads projects. A home-screen icon must open the installed home page.
+    const path = join(outDir, "manifest.webmanifest"), manifest = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, JSON.stringify({ ...manifest, start_url: "./next/", short_name: site.installation.name,
+      description: site.installation.name }));
+  }
   await writeFile(join(outDir, "art.css"), (await Promise.all(artCss.map(f => readFile(join(root, "public/art", f), "utf8")))).join("\n"));
-  await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));
+  await writeFile(join(outDir, "roles.json"), publicRoles(BASE_MATRIX));
   // Contract v1 of the shell for the modules: the bar already painted, with the visible name of this output.
   await writeFile(join(outDir, "_shell/v1/nav.json"), JSON.stringify({ version: 1, rail: withBase(marcar(rail({ logo, site, matrix }), marca), basePath) }));
-  await writeFile(join(outDir, "build-metadata.json"), JSON.stringify({ plugins: plugins.source }));
-  await writeFile(join(outDir, "search-index.json"), marcar(JSON.stringify(searchIndex({ apps, extra, guides, site })), marca));
+  await writeFile(join(outDir, "build-metadata.json"), JSON.stringify({ plugins: plugins?.source ?? null }));
+  await writeFile(join(outDir, "search-index.json"), marcar(JSON.stringify(complete ? searchIndex({ apps, extra, guides, site }) : []), marca));
   await mkdir(join(outDir, "guias"), { recursive: true });
   await writeFile(join(outDir, "guias/videos.json"), JSON.stringify(videosManifest(guides)));
 
-  const pages = {
+  const common = { site, lockup: frameBrand };
+  const entry = entryPage({ ...common, mark: frameMark, company: frameCompany, ownOnly: !SERVICES.plane });
+  const pages = !complete ? {
+    "index.html": entry,
+    "next/entrada/index.html": entry,
+    "next/index.html": SERVICES.plane ? framePage(common) : localHomePage(common),
+    "next/clientes/index.html": clientsPage(common),
+    "next/herramientas/index.html": toolsPage(common),
+    "next/perfil/index.html": profilePage({ ...common, local: !SERVICES.plane, guides: false }),
+    "next/noticias/index.html": newsPage({ ...common, news, apps: [] }),
+    "tu-proyecto/index.html": SERVICES.plane ? clientPage({ logo, guides }) : localGuestPage(common),
+    "404.html": notFoundPage(common),
+    ...(site.issuesEnabled ? { "next/incidencias/index.html": issuesPage(common) } : {}),
+    ...(matrix.sections.some(section => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
+    ...(SERVICES.plane ? {
+      "next/planificador/index.html": plannerPage(common),
+      "next/bandeja/index.html": trayPage(common),
+      "next/estudio/index.html": departmentPage({ ...common, section: "studio" }),
+      "next/paid-media/index.html": departmentPage({ ...common, section: "paid" }),
+      "next/resultados/index.html": resultsPage(common),
+      "next/conectar/plane/index.html": connectPlaneFramePage(common),
+    } : {}),
+    ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectCorreoFramePage(common) } : {}),
+  } : {
     // At the root, the front page with no session; under /nexo/ (Plane's proxy) the personal front page stays.
     "index.html": publicHomePage({ apps, site, logo, symbol }),
     // The new frame behind OIKSYS_BFF_NEW_FRAME (#946): without the flag the BFF does not serve them.
@@ -215,11 +246,18 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     "conectar/correo/index.html": connectCorreoPage({ apps, site, logo }),
     "conectar/clickup/index.html": connectClickupPage({ apps, site, logo }),
   };
-  for (const app of apps) pages[`apps/${app.id}/index.html`] = appPage({ app, apps, site, logo });
+  if (!SERVICES.plane && matrix.sections.some(section => section.id === "administration")) {
+    const team = join(outDir, "equipo");
+    await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
+    await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;\n`);
+    await writeFile(join(team, "marca.js"), marcar('export const MARCA = "{marca}";\n', marca));
+    pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
+  }
+  if (complete) for (const app of apps) pages[`apps/${app.id}/index.html`] = appPage({ app, apps, site, logo });
   // The same sheets and written guides as pages of the new frame (src/render-frame-sheets.mjs), one for each of pages.js.
   const sheets = { "guia-webs": () => websGuidePage({ site, lockup: frameBrand }), "guia-movil": () => mobileGuidePage({ site, lockup: frameBrand }),
     ...Object.fromEntries([...apps, websApp].map((app) => [`app-${app.id}`, () => appSheetPage({ site, lockup: frameBrand, app, model: architecture, guides })])) };
-  for (const [key, address] of Object.entries(PAGES)) {
+  if (complete) for (const [key, address] of Object.entries(PAGES)) {
     if (!/^(app|guia)-/.test(key)) continue;
     const today = address.slice("/next/".length) + "index.html";
     if (!pages[today] || !sheets[key]) throw new Error(`pages.js: ${key} has no page of today at /${today}`);
@@ -234,7 +272,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   }
 
   await writeFile(join(outDir, "profile-catalog.json"), JSON.stringify({
-    apps: apps.map(app => ({ id: app.id, name: app.name, audience: app.audience,
+    apps: (complete ? apps : []).map(app => ({ id: app.id, name: app.name, audience: app.audience,
       activation_url: app.activation_url == null ? null : resolveUrl(app.activation_url, site),
       help_url: app.help_url == null ? null : resolveUrl(app.help_url, site),
       recommendations: app.recommendations?.map(item => ({ ...item,

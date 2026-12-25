@@ -1,5 +1,7 @@
-"""Personal-token heatmaps retain hourly semantics through MCP/OAuth."""
-from test_m3_tools import native, BASE, PROJECT
+"""Anuncios heatmaps retain hourly semantics through MCP/OAuth."""
+from ad_reports import report
+from plane_fixture import BASE, PROJECT
+from test_anuncios_reads import fake
 from test_oauth import _register, _tokens, _call
 
 
@@ -21,9 +23,8 @@ def heatmap():
                         "data_origin": "synthetic", "account_ids": ["synthetic-account"], "cells": cells}]}
 
 
-def test_heatmap_compact_ranks_spend_and_keeps_day_hour_totals(client, native):
-    path = f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/heatmap/"
-    native["routes"][("GET", path)] = heatmap()
+def test_heatmap_compact_ranks_spend_and_keeps_day_hour_totals(client, report):
+    report["response"] = heatmap()
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_heatmap", {**BASE, "filters": {"search": "Chosen"}})
     assert result["retention_days"] == 14 and result["windows"] == heatmap()["windows"]
@@ -36,14 +37,13 @@ def test_heatmap_compact_ranks_spend_and_keeps_day_hour_totals(client, native):
     assert group["totals_by_hour"][2]["value"] == "30.00"
     assert group["totals_by_hour"][3]["value"] == "0.00"
     assert group["totals_by_hour"][5]["value"] is None
-    assert len(native["calls"]) == 1 and native["calls"][0].url.params["search"] == "Chosen"
+    assert len(report["calls"]) == 1 and report["calls"][0]["search"] == "Chosen"
 
 
-def test_heatmap_detail_keeps_168_cells_and_ratios_use_sums(client, native):
-    path = f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/heatmap/"
+def test_heatmap_detail_keeps_168_cells_and_ratios_use_sums(client, report):
     value = heatmap()
     value["groups"][0]["cells"][2]["ambiguous"] = True
-    native["routes"][("GET", path)] = value
+    report["response"] = value
     token = _tokens(client, _register(client), "person-a")["access_token"]
     for metric, expected in [("ctr", "1.90"), ("cpm", "30.00"), ("clicks", 19), ("impressions", 1000)]:
         result = _call(client, token, "get_analysis_heatmap", {**BASE, "metric": metric, "detail": True})
@@ -56,7 +56,7 @@ def test_heatmap_detail_keeps_168_cells_and_ratios_use_sums(client, native):
     assert result["groups"][0]["totals_by_hour"][2]["value"] is None
 
 
-def test_heatmap_keeps_groups_and_bounds_rankings_without_dropping_totals(client, native):
+def test_heatmap_keeps_groups_and_bounds_rankings_without_dropping_totals(client, report):
     from copy import deepcopy
     value = heatmap()
     for hour in range(6, 14):
@@ -66,7 +66,7 @@ def test_heatmap_keeps_groups_and_bounds_rankings_without_dropping_totals(client
     second["definition"] = {"attribution_window": "1d_click"}
     second["cells"][2]["spend"] = "100.00"
     value["groups"].append(second)
-    native["routes"][("GET", f"/api/v1/workspaces/synthetic/projects/{PROJECT}/analysis/user/wall/heatmap/")] = value
+    report["response"] = value
     token = _tokens(client, _register(client), "person-a")["access_token"]
     result = _call(client, token, "get_analysis_heatmap", BASE)
     eur, usd = result["groups"]
@@ -79,7 +79,7 @@ def test_heatmap_keeps_groups_and_bounds_rankings_without_dropping_totals(client
     assert len(eur["totals_by_hour"]) == 24 and len(eur["totals_by_day"]) == 7
 
 
-def test_heatmap_discovery_and_validation_are_read_only(client, native):
+def test_heatmap_discovery_and_validation_are_read_only(client, report):
     from test_oauth import _rpc
     token = _tokens(client, _register(client), "person-a")["access_token"]
     tools = _rpc(client, token, "tools/list").json()["result"]["tools"]
@@ -91,10 +91,11 @@ def test_heatmap_discovery_and_validation_are_read_only(client, native):
     for args in ({"metric": "leads"}, {"metric": "cpl"}, {"filters": {"cursor": "opaque"}}, {"project_id": "bad"}):
         result = _rpc(client, token, "tools/call", {"name": "get_analysis_heatmap", "arguments": {**BASE, **args}}).json()["result"]
         assert result["isError"]
-    assert native["calls"] == []
+    assert report["calls"] == []
 
 
-def test_heatmap_consent_and_native_errors_do_not_write_or_retry(client, native):
+def test_heatmap_consent_and_errors_do_not_write_or_retry(client, fake):
+    fake["switch"]("get_analysis_heatmap")
     import json
     from sqlmodel import Session, select
     from plane_mcp.db import _engine
@@ -107,16 +108,16 @@ def test_heatmap_consent_and_native_errors_do_not_write_or_retry(client, native)
         session.add(connection)
         session.commit()
     result = _rpc(client, token, "tools/call", {"name": "get_analysis_heatmap", "arguments": BASE}).json()["result"]
-    assert result["isError"] and not native["calls"]
+    assert result["isError"] and not fake["calls"]
     with Session(_engine) as session:
         connection = session.exec(select(AgentConnection)).one()
         connection.levels = json.dumps({"analysis": "read"})
         session.add(connection)
         session.commit()
     for index, status in enumerate((401, 403, 404, 409, 429), 1):
-        native["status"] = status
+        fake["status"] = status
         result = _rpc(client, token, "tools/call", {"name": "get_analysis_heatmap", "arguments": BASE}).json()["result"]
         assert result["isError"] and "must not be disclosed" not in json.dumps(result)
-        assert len(native["calls"]) == index
+        assert len(fake["calls"]) == index
     with Session(_engine) as session:
         assert session.exec(select(AgentAction)).all() == []

@@ -103,6 +103,9 @@ A 503 does not become a login, and these modules do not decide to end a session 
 
 Cut 1 changes the authority without breaking v1. The existing fields and old response shape remain valid during migration; this section describes planned behavior, not a deployment. The portal record precedes this contract change.
 
+- `GET /api/admin/membership` adds `is_owner` to each person. The panel omits the guest option for configured owners.
+  `PUT /api/admin/membership` refuses `member_type: "client"` for any configured owner (400 `invalid_membership`),
+  including changes made by another administrator. A failed refresh cannot invalidate the result of a confirmed update.
 - `member_type` retains its `team` / `client` values in the JWT and `user`. The BFF stores each person's classification, managed and audited in Administración. With `OIKSYS_BFF_MIEMBRO_LOCAL=1`, it is authoritative for module admission and the guest exclusion in `oiksys.permisos.v1`. An unclassified person is not represented as `team` or silently classified: deny team features and reject identity issuance with 403 until an administrator classifies them. A classification change applies on the next request, including existing sessions: `verify` must not reuse a stale assertion or snapshot; `/me` rejects an already issued assertion whose classification no longer matches. This overrides the 15-second reuse rule above for membership changes. Seed once from current values, compare before and after, and resolve every unexplained change before switching. The database migration is additive.
 - Add optional `clientes: [{id: "cl_…", nivel: "read"}]` to `/me`. For the mapped audience application, include only active clients in [the registry](oiksys-client-registry-v1.md) for which the person has `leer` in [the panel](oiksys-permisos-v1.md); resolve grants using that contract's bridge. Unknown or archived clients are excluded, including under `*`. An empty grant gives an empty list; guests have no grants under permissions v1. Sort by ID without duplicates. `nivel` grants no edit or admin action: each destination API still checks its own action and scope. No Plane call is needed to build the list.
 - Audience mapping for `clientes`: `anuncios` → `anuncios`, `crm` → `crm`, `tableros` → `tableros`. For `equipo`, `issues` and `eventos` there is no corresponding client-scoped application: in state `1` emit `clientes: []` without querying an unsupported application; in `0` and `sombra` omit the field as for all audiences. This empty list does not alter module admission or the consumer's own authorization. Other audiences have no implicit mapping and follow the same empty/omitted rule until an additive mapping is specified.
@@ -167,13 +170,16 @@ The BFF makes that call before its public router, reusing `authenticated()`. **W
 and its table of snapshots are not created, no identity key is opened and those paths are not enabled.** The existing
 login, session, roles and paths keep their behaviour.
 
-To enable it, all these entries are required, with no default values for peers or key:
+The installation supplies the signing key and the proxy peer. Built-in audiences require an explicit policy
+and peer. Each [installed application](../one-file-per-module.md) gets a team-only policy and defaults to
+its ID as the DNS peer. Removing its key or folder disables it on restart. The portal reports and ignores
+stale policies and peer overrides for applications outside the active catalogue.
 
 | Setting | Content |
 | --- | --- |
-| `OIKSYS_IDENTITY_MODULES` | JSON of policies: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Absent, empty or `{}` turns the integration off. |
+| `OIKSYS_IDENTITY_MODULES` | JSON of policies: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Absent, empty or `{}` enables no built-in audience. |
 | `OIKSYS_IDENTITY_KEY_FILE`, `OIKSYS_IDENTITY_KID` | Path of an external private RSA key and its identifier; the modules receive only the matching public JWK. |
-| `OIKSYS_IDENTITY_PEERS` | JSON with exactly `proxy` and the enabled modules, each with a non-empty list of specific IPs or container names (`proxy`, `anuncios-a`, `anuncios-b`…). No CIDR, wildcards, URLs or listening IP. |
+| `OIKSYS_IDENTITY_PEERS` | JSON with `proxy`, the enabled built-ins and any application peer overrides, each with a non-empty list of specific IPs or container names (`proxy`, `anuncios-a`, `anuncios-b`…). No CIDR, wildcards, URLs or listening IP. |
 
 The peers are checked against `socket.remoteAddress`, normalizing mapped IPv4 and IPv6; a normalized IP or a name cannot
 belong to more than one purpose (proxy or module). `X-Forwarded-For`, Host and other headers grant no trust. **The only
@@ -219,3 +225,11 @@ owner to authorize using `clientes`.
 
 `bff.my-pieces` needs the viewer's Plane session, which a personal token does not carry. Its kit broker returns
 `503 plane_session_required`; the shell-session route remains available.
+
+## Own accounts in an installation without Plane
+
+When `installation.plane` is omitted, the own OIDC login must be open. The BFF enforces local membership and panel client scopes. A verified issuer and subject must resolve to an active, previously linked account. Successful login may add a display name to the directory. It never grants team membership. Administrators still need MFA. Setup of the first owner is an [offline operation](../without-plane.md#first-sign-in) on a fresh directory, outside the authentication routes.
+
+The current `local_membership` row is authoritative on each request. Only `team` can use team permissions. `client` is a guest. A missing row keeps the guest landing page and gives no module assertion, role grants, tools or client data, even for an owner identifier. The permissions API keeps its unknown value for that person. A missing or unreadable local membership mode fails closed. An old Plane identity or project list is never a fallback in this mode.
+
+`/auth/session` keeps `user.plane_role: null`, `user.projects: []`, `plane_connected: false` and `plane_connectable: false`. See the [installation flags](oiksys-frame-v1.md#installations-with-optional-services). A configured Plane that is unreachable or has no link for a particular person retains its original v1 semantics. Local accounts can be invited or deactivated with the existing administration APIs. Plane-specific identity orders are unavailable here.

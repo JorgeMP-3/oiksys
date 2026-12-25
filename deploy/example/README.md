@@ -6,7 +6,9 @@ It opens with the look of OikSys. That of the company is in Mi perfil → Aspect
 
 Anuncios, CRM, Tableros and Plane are applications of their own and are not here: their entries of the menu open [a page that says so](app-pages.mjs).
 
-An **installation** is one folder like this one:
+For a company without Plane, use the [workshop example](../workshop/README.md) or follow the [installation guide](../../docs/without-plane.md).
+
+An **installation** is one folder like this one.
 
 | File | What it says |
 |---|---|
@@ -26,7 +28,7 @@ OIKSYS_INSTALLATION_DIR=../my-company pnpm build
 OIKSYS_INSTALLATION_DIR=../my-company pnpm start
 ```
 
-The people, the clients and the figures come from [`server.mjs`](server.mjs), whichever folder you use. The first `pnpm start` also builds [the example tool](../../ejemplo/README.md), which is then at `/m/ejemplo/`; after changing it, build it again with `pnpm build` in its folder.
+The people, the clients and the figures come from [`server.mjs`](server.mjs), whichever folder you use. The first `pnpm start` also builds [the example tool](../../example/README.md), which is then at `/m/ejemplo/`; after changing it, build it again with `pnpm build` in its folder.
 
 ![The example tool inside the portal, with its three clients](../../docs/images/example-tool-desktop.png)
 

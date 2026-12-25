@@ -1,5 +1,5 @@
 // Postgres for tests, with the migrations of the BFF already applied.
-// - By default, PGlite (real Postgres in WASM): a template database per process and a clone per test.
+// - By default, PGlite (real Postgres in WASM): a snapshot per process and a private database per test.
 // - With OIKSYS_TEST_PG_URL (a real Postgres, with a synthetic password), a disposable database per test: several
 //   connections and real locks between instances.
 import { randomBytes } from "node:crypto";
@@ -7,10 +7,11 @@ import { PGlite } from "@electric-sql/pglite";
 import postgres from "postgres";
 import { BIGINT, fromPglite, fromPostgres, migrate } from "../src/db.mjs";
 
-const OPTIONS = { parsers: { 20: Number } };
-let template;
+// A single connection to a small in-memory fixture needs little page cache.
+const OPTIONS = { parsers: { 20: Number }, initDbStartParams: ["-c", "shared_buffers=8MB"] };
+let snapshot;
 
-async function realDb(t, url) {
+async function realDb(t, url, empty) {
   const name = "bff_test_" + randomBytes(6).toString("hex");
   const admin = postgres(url, { max: 1, onnotice: () => {} });
   await admin.unsafe(`CREATE DATABASE ${name}`);
@@ -22,19 +23,33 @@ async function realDb(t, url) {
     await admin.end();
   };
   // If migrate fails (for example, a gap in the migrations), everything is closed: an open connection hangs the suite.
-  try { await migrate(db); } catch (error) { await drop(); throw error; }
+  try { if (!empty) await migrate(db); } catch (error) { await drop(); throw error; }
   t?.after?.(drop);
   return db;
 }
 
-export async function testDb(t) {
-  if (process.env.OIKSYS_TEST_PG_URL) return realDb(t, process.env.OIKSYS_TEST_PG_URL);
-  template ??= PGlite.create(OPTIONS).then(async base => {
-    try { await migrate(fromPglite(base)); } catch (error) { await base.close(); throw error; }
-    return base;
+// PGlite.clone() dumps the source on every call. Capture the migrated state
+// once, before the first caller can write, then let that caller own the database.
+async function memoryDb() {
+  if (snapshot) return PGlite.create({ ...OPTIONS, loadDataDir: await snapshot });
+  const first = PGlite.create(OPTIONS);
+  snapshot = first.then(async base => {
+    try {
+      await migrate(fromPglite(base));
+      return await base.dumpDataDir("none");
+    } catch (error) {
+      await base.close();
+      throw error;
+    }
   });
-  const base = await template;
-  const db = fromPglite(await base.clone());
+  await snapshot;
+  return first;
+}
+
+// Migration tests start empty and install their own previous schema.
+export async function testDb(t, { empty = false } = {}) {
+  if (process.env.OIKSYS_TEST_PG_URL) return realDb(t, process.env.OIKSYS_TEST_PG_URL, empty);
+  const db = fromPglite(empty ? await PGlite.create(OPTIONS) : await memoryDb());
   t?.after?.(() => db.close());
   return db;
 }

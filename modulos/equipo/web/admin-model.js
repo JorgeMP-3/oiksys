@@ -164,7 +164,7 @@ export function confirmText(row, action) {
 // is never linked by email address.
 export const LOGIN_ISSUER = LOGIN + "/application/o/oiksys-app/";
 // Where a person whose Plane membership was deactivated is recovered by hand (Administración and the panel).
-export const PLANE_HOME = PLANE + "/";
+export const PLANE_HOME = PLANE === null ? null : PLANE + "/";
 export function parseSubject(text) {
   const value = String(text ?? "").trim().toLowerCase();
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null;
@@ -234,7 +234,12 @@ export const CUT_NOW = "Este ajuste se aplica en cuanto Plane confirma quién es
   + " A los clientes este panel no les ofrece una baja individual ni cierra su sesión; su acceso a Plane se gestiona en Plane.";
 export const PENDING = "Espera un momento y pulsa «Comprobar» antes de volver a operar.";
 
-export function roleMessage(status) { return status === 200 ? "" : accountMessage(status); }
+// A failed refresh says nothing about a preceding write. Preserve the result already confirmed by the server.
+export function roleMessage(status, notice = "") {
+  if (status === 200) return notice;
+  const reason = status === 401 ? accountMessage(401) : status === 403 ? ES.classification.denied : ES.classification.unavailable;
+  return [notice, reason].filter(Boolean).join(" ");
+}
 
 export function accountMessage(status) {
   if (status === 401) return "Tu sesión ha terminado. Vuelve a entrar.";

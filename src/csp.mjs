@@ -1,7 +1,7 @@
 import { INSTALLATION } from "./installation.mjs";
 
 // The only frame a page may carry is a preview on the installation's own Vista host.
-const PREVIEW = new RegExp(`^${INSTALLATION.vista.replace(/[.]/g, "\\.")}/[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,79}/$`);
+const PREVIEW = INSTALLATION.vista && new RegExp(`^${INSTALLATION.vista.replace(/[.]/g, "\\.")}/[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,79}/$`);
 
 // Build guard for documents served in Plane's origin. Navigation links may leave
 // the portal; executable content and loaded resources must remain local.
@@ -21,7 +21,7 @@ export function assertCspSafeHtml(html, label = "HTML") {
       attrs.set(attr[1].toLowerCase(), attr[2] ?? attr[3] ?? attr[4] ?? "");
     }
     if (name === "style" || attrs.has("style") || [...attrs.keys()].some((key) => /^on/i.test(key))) fail("inline style or event handler");
-    if (name === "iframe" && (attrs.has("srcdoc") || !PREVIEW.test(attrs.get("src") ?? ""))) fail("unsupported iframe source");
+    if (name === "iframe" && (attrs.has("srcdoc") || !PREVIEW?.test(attrs.get("src") ?? ""))) fail("unsupported iframe source");
     if (["base", "object", "embed"].includes(name)) fail(`unsupported element ${name}`);
     if (name === "script" && !attrs.get("src")) fail("inline script");
     if (attrs.has("srcset")) fail("srcset needs explicit CSP review");

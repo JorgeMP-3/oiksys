@@ -17,7 +17,7 @@ test("the administrator publishes, updates and retires a reviewed build in a run
       { env: { ...process.env, OIKSYS_EXAMPLE_ADMIN_DIR: directory } });
     return JSON.parse(stdout);
   };
-  const manifest = JSON.parse(await readFile("ejemplo/oiksys-modulo.json"));
+  const manifest = JSON.parse(await readFile("example/oiksys-modulo.json"));
   Object.assign(manifest, { nombre: "libreta", titulo: "Libreta", ruta: "/m/libreta/", capacidades: [], permisos: [] });
   const dist = join(src, "dist");
   await mkdir(dist, { recursive: true });

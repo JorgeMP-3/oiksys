@@ -5,7 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
 
-import { CONFIGURED } from "./installation-roles.mjs";
+import { availableName } from "../devkit/modules/application.mjs";
 import { APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
 
 export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
@@ -419,6 +419,7 @@ export class PermisosStore {
     if (revision.length !== 1) throw new Error("registro_no_disponible");
     await tx.query(REGISTRY);
     await tx.query("SELECT count(*)::int AS n FROM permisos_cambios");
+    return person;
   }
   // «May X do A on the client C in the app P?». With no client, only with "*". C is the UUID of a Plane project or a
   // client ID `cl_` (bridge of time 1, oiksys-app#297): both, and each element of the stored list, are reduced to the
@@ -479,7 +480,7 @@ export class PermisosStore {
 // given service by service and `apps: ["*"]` does not imply it. `jev: "productor"` is that of oiksys.jev-lectura.v1
 // (#634): reading Jev's settings and leaving its state; with it, `apps` may be empty. Its own parser reads other keys
 // (client_registry, that of oiksys.client-registry.v1).
-export function parseServices(text) {
+export function parseServices(text, report = console.error) {
   const raw = JSON.parse(text), out = new Map();
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Object.keys(raw).length) throw new Error("invalid_permisos_services");
   const hashes = new Set();
@@ -491,9 +492,14 @@ export function parseServices(text) {
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
       || ![undefined, "read"].includes(directorio) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length
-      || !(apps.length === 1 && apps[0] === "*") && apps.some(a => !app(a) && !CONFIGURED.includes(a))) throw new Error("invalid_permisos_services");
+      || !(apps.length === 1 && apps[0] === "*") && apps.some(a => !app(a) && !availableName(a))) throw new Error("invalid_permisos_services");
     hashes.add(value.token_sha256);
-    out.set(name, { name, hash: Buffer.from(value.token_sha256, "hex"), apps: apps[0] === "*" ? APPS.filter(a => a.id !== "agente").map(a => a.id) : apps.filter(app), scopes,
+    const allowed = apps[0] === "*" ? APPS.filter(a => a.id !== "agente").map(a => a.id) : apps.filter(app);
+    for (const id of apps) if (id !== "*" && !app(id))
+      report("Ignoring OIKSYS_PERMISOS_SERVICES_FILE." + name + ".apps entry " + id + " because the application is not enabled in roles.json");
+    // A withdrawn application cannot retain its other scopes via a stale credential.
+    if (apps.length && (!allowed.length || (apps.includes(name) && !app(name)))) continue;
+    out.set(name, { name, hash: Buffer.from(value.token_sha256, "hex"), apps: allowed, scopes,
       directorio: directorio === "read", jev: jev === "productor", agentSubjects: agentSubjects === "write" });
   }
   return out;

@@ -15,7 +15,11 @@ The common required fields in the table below still apply with these specific ru
 
 - `nombre` must match the directory name. `ruta` is exactly `/<path>/`, where the path is a single
   identifier following the name syntax. Neither can claim another active application's ID or path, a portal
-  route or a built-in ID. Both are reserved for the portal and kit. A conflict excludes both applications.
+  route, a built-in ID or a menu alias such as `ads` or `boards`. The first valid entry in the order of
+  `roles.json` keeps its ID and path. The portal and kit reject a later collision and identify the conflicting
+  field and the existing owner. A rejected file reserves nothing.
+- `titulo` cannot be a built-in application title or an existing module section label, even with a change
+  in capitalization or surrounding whitespace.
 - `publicacion`, `capacidades` and `permisos` document requests. They confer no access or service credential,
   and never register a capability. A native server enforces each capability contract separately.
 - `datos_propios` is null or an object with `base` (1–60 characters), `que` (1–280), `datos_personales`
@@ -24,16 +28,7 @@ The common required fields in the table below still apply with these specific ru
   nonempty lower-case alphanumeric, hyphen or underscore segments, at most 200 characters overall.
   `timeout_s` is an integer from 1 through 60.
 - `acceso` is required. `por_cliente` is boolean and `acciones` maps 1–32 action IDs
-  (`^[a-z][a-z0-9-]{0,31}# `oiksys-modulo.v1` for tools and installation applications
-
-Each tool has an `oiksys-modulo.json` in its root that says what it is, who answers for it and what it asks for. The
-kit's `devkit comprobar`, whoever reviews it and the portal read it. **Asking for something grants nothing:**
-permissions are given to each person in Administración and checked by the API that answers.
-
-What a tool may read is in [`oiksys-capacidades.v1`](oiksys-capacidades-v1.md). The kit that makes and checks one is
-[`devkit/`](../../devkit/README.md).
-
-) to Spanish labels of 1–60 characters. Object prototype names are reserved.
+  (`^[a-z][a-z0-9-]{0,31}$`) to Spanish labels of 1–60 characters. Object prototype names are reserved.
 - `interfaz` is required. `menu` (boolean) declares a page. False means API only. Optional `inicio`
   and `cliente` are endpoints under the same API prefix for rows in Inicio and a client block.
   The latter requires client scope. Optional `busqueda` lists distinct action IDs for search. These
@@ -88,6 +83,8 @@ A field that is not here is an error. Within v1 only optional fields are added.
 4. A pnpm lockfile, exact versions, `minimumReleaseAge` of 14 days or more and no install scripts.
 5. No secrets.
 6. The tests pass, including «without permission nothing is shown», against the simulator.
+   A B2 also needs, in `servidor/`, a test with «isolation» in its name and one with «retention». A comment, or a test
+   with nothing inside, does not count.
 
 A change in `capacidades`, `permisos`, `datos_propios` or `tipo` gets a full review. One in the page, the texts, `area`
 or `bloques` gets a light one, unless it brings a new capability. Going from `personal` to `grupo` or `general` is a
@@ -125,7 +122,7 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 
 - `persona`: of whoever is asking. Nobody else reads or changes it.
 - `herramienta`: of everyone who may use the tool.
-- `cliente`: each row has a `cl_…`, and only who sees that client in `clientes_de` (`anuncios`, `crm` or `tableros`)
+- `cliente`: each row has a `cl_…`, and only who sees that client in `clientes_de` (`anuncios`, `crm`, `tableros` or an installed per-client application with `leer`)
   reads it. The server asks `GET /internal/identity/v1/me` on each request. A client the person does not see is 404.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the

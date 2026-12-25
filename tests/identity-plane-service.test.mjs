@@ -32,7 +32,7 @@ async function fixture(t, { proxy = true, configured = true } = {}) {
   return { db, map, get };
 }
 
-test('resuelve vínculo activo distinto de Plane y cambia generación al recrearlo', async t => {
+test('resolves an active link other than Plane\'s and changes the generation when it is created again', async t => {
   const { db, map, get } = await fixture(t);
   const { id } = await map.createUser(ISSUER, 'synthetic-sub', ADMIN);
   assert.notEqual(id, PLANE);
@@ -45,7 +45,7 @@ test('resuelve vínculo activo distinto de Plane y cambia generación al recrear
   assert.match(first.generation, /^[0-9a-f-]{36}$/);
   assert.equal((await (await get()).json()).generation, first.generation);
   await db.run("UPDATE oiksys_users SET plane_link_generation=gen_random_uuid() WHERE id=$1", [id]);
-  assert.equal((await (await get()).json()).generation, first.generation, 'la generación no se puede cambiar sin cambiar el vínculo');
+  assert.equal((await (await get()).json()).generation, first.generation, 'the generation cannot change without changing the link');
   await db.run('UPDATE oiksys_users SET plane_user_id=NULL WHERE id=$1', [id]);
   assert.equal((await get()).status, 404);
   await map.linkPlane(id, PLANE, ADMIN);
@@ -54,15 +54,15 @@ test('resuelve vínculo activo distinto de Plane y cambia generación al recrear
   assert.equal((await get()).status, 404);
   await map.setStatus(id, 'active', ADMIN);
   await map.unlink(ISSUER, 'synthetic-sub', ADMIN);
-  assert.equal((await get()).status, 200, 'el vínculo de Plane es independiente del login IAM');
+  assert.equal((await get()).status, 200, 'the link with Plane is independent of the login of the identity service');
 });
 
-test('la capacidad es independiente de apps y exige peer, credencial, método y ruta exactos', async t => {
+test('the capability is independent of the apps and requires the exact peer, credential, method and route', async t => {
   const { map, get } = await fixture(t);
   await map.linkPlaneUser(ISSUER, 'synthetic-sub', PLANE, ADMIN);
   assert.equal((await get()).status, 200);
   const noScope = await get(URL + PLANE, WILDCARD);
-  assert.equal(noScope.status, 403, 'apps:* no concede identidad:resolve');
+  assert.equal(noScope.status, 403, 'apps:* does not grant identidad:resolve');
   assert.deepEqual(await noScope.json(), { error: { code: 'scope_forbidden' } });
   assert.equal((await get(URL + PLANE, '')).status, 401);
   assert.equal((await get(URL + PLANE + '?x=1')).status, 400);
@@ -77,7 +77,7 @@ test('la capacidad es independiente de apps y exige peer, credencial, método y 
   assert.throws(() => parseServices(JSON.stringify({ x: { token_sha256: tokenHash(TOKEN), apps: ['*'], scopes: ['identidad:resolve', 'identidad:resolve'] } })));
 });
 
-test('un fallo del BFF responde 503 sin datos internos', async t => {
+test('a failure of the BFF answers 503 with no internal data', async t => {
   const services = parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(TOKEN), apps: [], scopes: ['identidad:resolve'] } }));
   const handler = createPlaneIdentityService({ db: { query: async () => { throw new Error('synthetic sensitive detail'); } },
     services, isProxy: async () => true });

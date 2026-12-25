@@ -10,8 +10,8 @@ import httpx
 import pytest
 
 from plane_mcp import anuncios
-from test_a8_anuncios import CLIENT, fake, token, PREFIX, ANALYSIS, anuncios_ad, anuncios_wall
-from test_m3_tools import native, BASE, PROJECT
+from test_anuncios_reads import CLIENT, fake, token, PREFIX, anuncios_ad, anuncios_wall
+from plane_fixture import native, BASE, PROJECT
 from test_oauth import _call
 
 NO_BRAND = "none"
@@ -147,16 +147,6 @@ def test_workspace_wall_sends_the_campaign_brand(client, token, fake):
     assert params.get("campaign_brand") == "cendra" and "brand" not in params
 
 
-def test_with_analysis_the_brand_filter_does_not_change(client, token, native, fake):
-    native["routes"][("GET", ANALYSIS + "wall/")] = {"schema": "analysis.wall.v1", "project_id": PROJECT,
-                                                     "count": 0, "results": []}
-    fake["switch"]()  # Analysis is the source: without `campaign_brand`, as today
-    _call(client, token, "get_analysis_wall", {**BASE, "filters": {"brand": "brumela"}})
-    assert fake["calls"] == []
-    params = dict(native["calls"][-1].url.params)
-    assert params.get("brand") == "brumela" and "campaign_brand" not in params
-
-
 def provenance_rows(**extra):
     """Brumela from the campaign without `campaign_brand.source`; `extra` adds what Anuncios puts at the first level."""
     return [{**ADS[1], "campaign_brand": dict(BRUMELA), **extra}]
@@ -208,15 +198,3 @@ def test_the_single_ad_gives_the_campaign_brand_with_anuncios(client, token, fak
     assert {k: v for k, v in result["ad"].items() if k not in ("id", "name")} == expected
     full = _call(client, token, "get_analysis_ad", {**BASE, "ad_id": AD_ID})["ad"]
     assert {k: full.get(k) for k in expected} == expected
-
-
-def test_with_analysis_the_single_ad_does_not_announce_a_brand(client, token, native, fake):
-    # The Analysis detail brings no brand: the column does not come out, instead of a `null` that would read «Sin
-    # marca».
-    native["routes"][("GET", ANALYSIS + f"ads/{AD_ID}/")] = {
-        "schema": "analysis.ads.v1", "project_id": PROJECT, "mode": "ads", "account": {},
-        "ad": {"id": AD_ID, "name": "Sintético 2"}}
-    fake["switch"]()
-    result = _call(client, token, "get_analysis_ad", {**BASE, "ad_id": AD_ID, "fields": ["name", "brand"]})
-    assert result["ad"] == {"id": AD_ID, "name": "Sintético 2"}
-    assert fake["calls"] == []

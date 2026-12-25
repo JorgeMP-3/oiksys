@@ -2,12 +2,13 @@ import * as React from "react";
 import { Select as SelectPrimitive, ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn, focusRing } from "../cn";
+import es from "../es";
 
 /* The wall's filter bar: client, period, account and search, all at the same height (h-control) and with the same box
    as the shell's .ox-sel: the muted label inside and the value in ink. From md it sticks to the top when scrolling, so
    that a long wall can be narrowed without going back to the start; not on a phone, where it would take half the
    screen. What goes on the right (view, order), in FilterBarEnd. */
-export function FilterBar({ className, sticky = true, label = "Filtros", ...props }: React.ComponentProps<"div"> & { sticky?: boolean; label?: string }) {
+export function FilterBar({ className, sticky = true, label = es.filters, ...props }: React.ComponentProps<"div"> & { sticky?: boolean; label?: string }) {
   return (
     <div
       role="group"
@@ -34,7 +35,7 @@ export function FilterSelect({
   options,
   value,
   onValueChange,
-  placeholder = "Todos",
+  placeholder = es.all,
   className,
   contentClassName,
   disabled,
@@ -54,12 +55,12 @@ export function FilterSelect({
       <SelectPrimitive.Trigger
         aria-labelledby={`${id}-l`}
         data-slot="filter-select"
-        className={cn(box, focusRing, "cursor-pointer pr-2 disabled:cursor-default disabled:opacity-55 data-[placeholder]:[&>[data-valor]]:text-fg-3", className)}
+        className={cn(box, focusRing, "cursor-pointer pr-2 disabled:cursor-default disabled:opacity-55 data-[placeholder]:[&>[data-value]]:text-fg-3", className)}
       >
         <span id={`${id}-l`} className="shrink-0 text-s text-fg-3">
           {label}
         </span>
-        <span data-valor className="min-w-0 truncate font-medium">
+        <span data-value className="min-w-0 truncate font-medium">
           <SelectPrimitive.Value placeholder={placeholder} />
         </span>
         <SelectPrimitive.Icon asChild>
@@ -101,7 +102,7 @@ export function FilterSelect({
 
 /** Search, with the same box: magnifier, field and a button to empty it when it has text. */
 export function FilterSearch({
-  label = "Buscar",
+  label = es.search,
   value,
   onValueChange,
   placeholder,
@@ -127,7 +128,7 @@ export function FilterSearch({
       {value && (
         <button
           type="button"
-          aria-label="Vaciar la búsqueda"
+          aria-label={es.clearSearch}
           onClick={() => onValueChange("")}
           className={cn("-mr-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-xs text-fg-3 hover:bg-surface-2 hover:text-fg", focusRing)}
         >

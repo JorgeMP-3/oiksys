@@ -8,19 +8,24 @@ from plane_mcp import consent_v2_backfill as migration
 pytestmark=pytest.mark.oiksys_guard
 
 @pytest.mark.parametrize('modern',[False,True])
-@pytest.mark.parametrize('kind',['crm_import','month_campaign','unlink_analysis_ad'])
+@pytest.mark.parametrize('kind',['month_campaign','unlink_analysis_ad'])
 def test_native_owned_undo_keeps_v1_write_consent(monkeypatch,modern,kind):
     async def scenario():
         bridge=setup_undo(monkeypatch,modern=modern,kind=kind,allow_delete=False)
         with Session(_engine) as db:
             action=db.get(AgentAction,ACTION)
             action.area='work' if kind=='month_campaign' else 'analysis'
-            action.tool={'crm_import':'apply_crm_import','month_campaign':'clone_month_campaign','unlink_analysis_ad':'link_analysis_ad'}[kind]
+            action.tool={'month_campaign':'clone_month_campaign','unlink_analysis_ad':'link_analysis_ad'}[kind]
             db.add(action);db.commit()
-        if kind=='crm_import':
-            from plane_mcp.tools import _crm_import as helper
-            function='undo_import'
-        elif kind=='month_campaign':
+        if kind == 'unlink_analysis_ad':
+            from plane_mcp.config import get_settings
+            monkeypatch.setattr(get_settings(), 'anuncios_tools', 'link_analysis_ad')
+            with Session(_engine) as db:
+                action = db.get(AgentAction, ACTION)
+                action.undo_data = json.dumps({'source': 'anuncios'})
+                db.add(action)
+                db.commit()
+        if kind=='month_campaign':
             from plane_mcp.tools import _month_campaign as helper
             function='undo_month_campaign'
         else:
@@ -29,10 +34,10 @@ def test_native_owned_undo_keeps_v1_write_consent(monkeypatch,modern,kind):
         invoked=[]
         async def native(*a,**kw):
             invoked.append(True)
-            return {'status':'preview' if kind=='crm_import' else 'undone'}
+            return {'status':'undone'}
         monkeypatch.setattr(helper,function,native)
         result=await bridge.server.call_tool('undo_change',{'action_id':ACTION})
-        assert invoked and result['status'] in ('preview','undone')
+        assert invoked and result['status'] == 'undone'
     asyncio.run(scenario())
 
 def test_backup_retained_if_commit_starts_then_raises_before_completion(tmp_path,monkeypatch):

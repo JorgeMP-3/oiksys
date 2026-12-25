@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
-from plane_mcp import issues_profile, marca, plane, tokens
+from plane_mcp import issues_profile, branding, plane, tokens
 from plane_mcp.config import decrypt, get_settings
 from plane_mcp.db import _engine, take_limit
 from plane_mcp.models import AgentConnection
@@ -55,7 +55,7 @@ def access_context(value):
 async def metadata():
     return {'resource': issues_profile.resource_url(), 'authorization_servers': [tokens.issuer()],
             'scopes_supported': [issues_profile.SCOPE], 'bearer_methods_supported': ['header'],
-            'resource_name': f'{await marca.nombre()} Issues identity'}
+            'resource_name': f'{await branding.product_name()} Issues identity'}
 
 
 @router.get('/nexo/issues/me')

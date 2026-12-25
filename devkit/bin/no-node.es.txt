@@ -1,0 +1,3 @@
+✘ Node: no disponible (necesitas 24 o posterior).
+  macOS: instala Node desde https://nodejs.org/ o ejecuta brew install node@24
+  Linux: instala Node 24 o posterior desde https://nodejs.org/

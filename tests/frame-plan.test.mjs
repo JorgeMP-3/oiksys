@@ -101,8 +101,8 @@ test("Plan renders only the existing read, preserves the address and keeps incom
     assert.deepEqual(page.went, ["reload"]);
   });
 
-  // oiksys-app#1297, general review: a filter chosen while another month was being read reached the address only
-  // when the answer arrived, as something the page settled: no entry was added and the month's entry was replaced.
+  // A filter chosen while another month is being read is a step of the person's: it has to reach the address at once
+  // and add an entry, not when the answer arrives, as something the page settled.
   await t.test("a filter chosen while a month is being read is a step of the history at once; the answer only settles on it", async () => {
     const page = await open();
     await page.answer(fixture);

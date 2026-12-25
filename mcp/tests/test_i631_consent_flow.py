@@ -81,7 +81,7 @@ def test_consent_commits_oauth_and_outbox_once_and_recovers_the_same_result(clie
         levels = json.loads(connection.levels)
         assert levels['work'] == levels['structure'] == levels['plane'] == 'read'
         assert levels['analysis'] == levels['anuncios'] == 'none' and levels['crm'] == 'write'
-        assert levels['mcp'] == 'write' and levels['grapheus'] == 'none'
+        assert levels['mcp'] == 'write'
         assert {e.kind for e in db.exec(select(ConsentOutbox)).all()} == {'accepted', 'completed'}
         code = db.get(OAuthCode, tokens.digest(first))
         assert code and code.connection_id == record.connection_id

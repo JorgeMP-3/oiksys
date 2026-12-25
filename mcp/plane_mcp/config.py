@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     issues_client_secret: str = Field(default='', repr=False)
     issues_client_secret_file: str = ''
     nexo_format_approvals_enabled: bool = Field(default=False, validation_alias='NEXO_FORMAT_APPROVALS_ENABLED')
-    # The analysis* reads served by Anuncios. Whoever administers the installation provides the token, which is read on
-    # each call; the switch is the list of tools that read from Anuncios (empty: all stay on Analysis).
+    # The tools served by Anuncios. Whoever administers the installation provides the token, which is read on
+    # each call; the list is empty by default, so no ad tool is available.
     anuncios_service_url: str = Field(default='', validation_alias='ANUNCIOS_SERVICE_URL')
     anuncios_service_token_file: str = Field(default='', validation_alias='ANUNCIOS_SERVICE_TOKEN_FILE')
     anuncios_tools: str = Field(default='', validation_alias='ANUNCIOS_TOOLS')

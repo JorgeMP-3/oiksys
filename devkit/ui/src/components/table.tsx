@@ -74,7 +74,7 @@ export function TableHead({
   children,
   ...props
 }: React.ComponentProps<"th"> & { numeric?: boolean; sort?: TableSort; onSort?: () => void }) {
-  const Icono = sort === "ascending" ? ArrowUp : sort === "descending" ? ArrowDown : ChevronsUpDown;
+  const Icon = sort === "ascending" ? ArrowUp : sort === "descending" ? ArrowDown : ChevronsUpDown;
   return (
     <th
       data-slot="table-head"
@@ -94,7 +94,7 @@ export function TableHead({
           className={cn("-mx-1 inline-flex cursor-pointer items-center gap-1 rounded-xs px-1 py-0.5 hover:text-fg", numeric && "flex-row-reverse", focusRing)}
         >
           {children}
-          <Icono aria-hidden className={cn("size-3.5 shrink-0", sort === "none" || !sort ? "opacity-50" : "")} />
+          <Icon aria-hidden className={cn("size-3.5 shrink-0", sort === "none" || !sort ? "opacity-50" : "")} />
         </button>
       ) : (
         children

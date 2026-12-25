@@ -1,16 +1,19 @@
+import { SERVICES } from "./installation.mjs";
+
 // The legacy boolean is retained independently from the local classification.
 export class Membership {
-  constructor(db, mode = '0', report = counts => console.warn(JSON.stringify({ event: 'membership_shadow', ...counts }))) {
+  constructor(db, mode = '0', report = counts => console.warn(JSON.stringify({ event: 'membership_shadow', ...counts })), ownerIds = []) {
     if (!['0', 'sombra', '1'].includes(mode)) throw new Error('Invalid membership mode');
     this.db = db;
     this.mode = mode;
+    this.owners = new Set(ownerIds.map(id => id.toLowerCase()));
     this.report = report;
     this.counts = { compared: 0, differences: 0, failures: 0 };
   }
 
   async current(handle = this.db) {
     const [row] = await handle.query('SELECT mode FROM local_membership_mode WHERE id=1');
-    if (!row || !['0', 'sombra', '1'].includes(row.mode)) throw new Error('membership_mode_unavailable');
+    if (!row || !['0', 'sombra', '1'].includes(row.mode) || (!SERVICES.plane && row.mode !== '1')) throw new Error('membership_mode_unavailable');
     return row.mode;
   }
 
@@ -55,7 +58,7 @@ export class Membership {
 
   async change(actor, userId, type, authorized, now = Date.now, beforeChange = async () => {}, afterChange = async () => {}) {
     if (!actor.can_manage_roles || typeof userId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(userId)
-        || !['team', 'client'].includes(type)) return { status: 400, body: { error: 'invalid_membership' } };
+        || !['team', 'client'].includes(type) || (type === 'client' && this.owners.has(userId))) return { status: 400, body: { error: 'invalid_membership' } };
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       const live = await authorized(tx);

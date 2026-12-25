@@ -105,7 +105,7 @@ if (roleHost) {
     const role = select("ok-role-role", r.role, ROLE_OPTIONS, state.role), department = select("ok-role-department", r.department, DEPARTMENT_OPTIONS, state.department);
     const save = el("button", { class: "ok-btn is-primary", type: "submit", text: r.save });
     const problem = el("p", { class: "ok-alert is-bad", role: "alert", text: r.failed, hidden: true });
-    const form = el("form", { class: "ok-form" }, el("div", { class: "ok-form-row" }, role.field, department.field), el("p", { class: "ok-hint", text: r.hint }), problem, el("p", {}, save));
+    const form = el("form", { class: "ok-form" }, el("div", { class: "ok-form-row" }, role.field, department.field), el("p", { class: "ok-hint", text: session.installed?.plane === false ? T.local.proposal : r.hint }), problem, el("p", {}, save));
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       // One save at a time: while it is on its way the button does nothing.
@@ -188,8 +188,8 @@ if (permissionsHost) {
   const names = (row) => {
     const some = row.cells.filter((cell) => cell.scope === "some" && cell.names);
     if (!some.length) return null;
-    return el("details", { class: "ok-more" }, el("summary", { text: p.clientsOf(p.apps[row.id]) }),
-      ...some.map((cell) => el("p", {}, el("b", { text: p.actions[cell.action] + ": " }), [...cell.names, ...(cell.unnamed ? [p.unnamed(cell.unnamed)] : [])].join(", "))));
+    return el("details", { class: "ok-more" }, el("summary", { text: p.clientsOf(row.label ?? p.apps[row.id]) }),
+      ...some.map((cell) => el("p", {}, el("b", { text: (cell.label ?? p.actions[cell.action]) + ": " }), [...cell.names, ...(cell.unnamed ? [p.unnamed(cell.unnamed)] : [])].join(", "))));
   };
   const toolsPart = (tools) => {
     if (!tools) return [];
@@ -211,7 +211,10 @@ if (permissionsHost) {
     if (view.kind === "hidden") { section.hidden = true; return permissionsHost.replaceChildren(); }
     if (view.kind === "ended") return permissionsHost.replaceChildren(el("p", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again })));
     if (view.kind === "down") return permissionsHost.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: p.down }), retryButton()));
-    permissionsHost.replaceChildren(...[table(view.rows), view.namesUnread && el("p", { class: "ok-meta", role: "status", text: p.namesUnread }),
+    const custom = view.rows.filter(row => row.label).map(row => el("div", {},
+      el("h3", { class: "ok-label", text: row.label }),
+      ...row.cells.map(cell => el("p", {}, el("b", { text: cell.label + " " }), badge(cell)))));
+    permissionsHost.replaceChildren(...[table(view.rows.filter(row => !row.label)), ...custom, view.namesUnread && el("p", { class: "ok-meta", role: "status", text: p.namesUnread }),
       ...view.rows.map(names), ...toolsPart(view.tools)].filter(Boolean));
   }
   load();

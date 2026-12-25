@@ -7,7 +7,7 @@ import { SettingsStore } from "../src/ajustes.mjs";
 import { MfaSync } from "../src/mfa-sync.mjs";
 import { PuertaError } from "../src/auth-oidc/puerta-altas.mjs";
 
-test('no se solapan los drains de MFA', async () => {
+test('the drains of the second factor do not overlap', async () => {
   let calls = 0, release, start;
   const started = new Promise(resolve => { start = resolve; });
   const waiting = new Promise(resolve => { release = resolve; });
@@ -25,12 +25,12 @@ const person = "00000000-0000-4000-8000-000000000002", subject = "00000000-0000-
 const issuer = "https://id.oiksys.test/application/o/oiksys-app/";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url)));
 
-test("un ascenso quita primero la excepción y una degradación la reintenta después", async t => {
+test("a promotion first removes the exemption and a demotion retries it afterwards", async t => {
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
-  const puerta = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix, () => time), roles = new RoleStore(db, matrix, [owner.id], () => time, settings);
-  const mfa = new MfaSync({ db, roles, puerta, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, puerta: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
@@ -53,12 +53,12 @@ test("un ascenso quita primero la excepción y una degradación la reintenta des
   assert.equal((await db.query("SELECT count(*)::int AS n FROM mfa_sync_queue"))[0].n, 0);
 });
 
-test("ajustes y excepciones de persona exigen MFA antes de guardar", async t => {
+test("settings and exceptions of a person require the second factor before saving", async t => {
   const db = await testDb(t), calls = [];
   let available = false;
-  const puerta = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
-  const mfa = new MfaSync({ db, roles, puerta, issuer }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, puerta: door, issuer }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
@@ -78,7 +78,7 @@ test("ajustes y excepciones de persona exigen MFA antes de guardar", async t => 
   assert.deepEqual(calls.at(-1), { order: 'grupo-mfa', subject, opcional: false });
 });
 
-test("una persona solo de Plane puede cambiar de rol sin inventar una identidad IAM", async t => {
+test("a person only of Plane can change role without an identity being invented in the identity service", async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const mfa = new MfaSync({ db, roles, puerta: null, issuer }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
@@ -87,7 +87,7 @@ test("una persona solo de Plane puede cambiar de rol sin inventar una identidad 
   assert.equal((await db.query('SELECT count(*)::int AS n FROM mfa_sync_queue'))[0].n, 0);
 });
 
-test('una respuesta sin confirmación de IAM no permite ascender', async t => {
+test('an answer of the identity service with no confirmation does not allow a promotion', async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const mfa = new MfaSync({ db, roles, puerta: { async orden() { return {}; } }, issuer }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
@@ -98,11 +98,11 @@ test('una respuesta sin confirmación de IAM no permite ascender', async t => {
   assert.equal((await roles.effective({ id: person })).role, 'paid');
 });
 
-test('si IAM falla a mitad de un ajuste no se guarda ni se encola el cambio', async t => {
+test('if the identity service fails halfway through a setting, the change is neither saved nor queued', async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   let calls = 0;
-  const puerta = { async orden() { if (++calls === 2) throw new PuertaError(503, 'iam_unavailable'); return { ok: true }; } };
-  const mfa = new MfaSync({ db, roles, puerta, issuer }); roles.mfa = settings.mfa = mfa;
+  const door = { async orden() { if (++calls === 2) throw new PuertaError(503, 'iam_unavailable'); return { ok: true }; } };
+  const mfa = new MfaSync({ db, roles, puerta: door, issuer }); roles.mfa = settings.mfa = mfa;
   const other = '00000000-0000-4000-8000-000000000004', otherSubject = '00000000-0000-4000-8000-000000000005';
   for (const [id, sub] of [[person, subject], [other, otherSubject]]) {
     await db.run("INSERT INTO identities VALUES ($1,'Persona',false)", [id]);
@@ -115,21 +115,22 @@ test('si IAM falla a mitad de un ajuste no se guarda ni se encola el cambio', as
   assert.equal((await db.query('SELECT count(*)::int AS n FROM mfa_sync_queue'))[0].n, 0);
 });
 
-// #1530: agente · administrar (Hermes's panel, keys, terminal) needs the second factor like an administrator.
-test("conceder o quitar agente · administrar sincroniza el MFA, por excepción o por plantilla", async t => {
+// agente · administrar (the panel of the agents, their keys and their terminal) needs the second factor like an
+// administrator.
+test("granting or removing agente · administrar synchronizes the second factor, by exception or by template", async t => {
   const { PermisosStore } = await import("../src/permisos.mjs");
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
-  const puerta = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix, () => time), roles = new RoleStore(db, matrix, [owner.id], () => time, settings);
-  const mfa = new MfaSync({ db, roles, puerta, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
-  const permisos = new PermisosStore(db, matrix, roles, () => time);
+  const mfa = new MfaSync({ db, roles, puerta: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
+  const permissions = new PermisosStore(db, matrix, roles, () => time);
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
   await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,1)", [person, owner.id]);
   const me = async () => ({ ...owner, role: null });
-  const put = async change => permisos.update(owner, { version: await permisos.version(), changes: [change] }, me);
+  const put = async change => permissions.update(owner, { version: await permissions.version(), changes: [change] }, me);
   const own = clients => ({ kind: "persona", user_id: person, app: "agente", action: "administrar", clients });
   const template = clients => ({ kind: "rol", role: "paid", app: "agente", action: "administrar", clients });
   const queued = async () => (await db.query("SELECT count(*)::int AS n FROM mfa_sync_queue"))[0].n;
@@ -139,7 +140,7 @@ test("conceder o quitar agente · administrar sincroniza el MFA, por excepción 
   // The write never calls IAM: it saves and queues under the one lock; the drain tells IAM, retrying while it is down.
   assert.equal((await put(own("*"))).status, 200);
   assert.deepEqual(calls, []);
-  assert.equal((await permisos.check(person, "agente", "administrar")).permitido, true);
+  assert.equal((await permissions.check(person, "agente", "administrar")).permitido, true);
   assert.equal(await required(), true);
   assert.equal(await queued(), 1);
   await mfa.drain();
@@ -184,21 +185,21 @@ test("conceder o quitar agente · administrar sincroniza el MFA, por excepción 
   assert.equal(await queued(), 1);
 });
 
-test("una escritura de permisos rechazada no encola nada (#1530)", async t => {
+test("a refused write of permissions queues nothing", async t => {
   const { PermisosStore } = await import("../src/permisos.mjs");
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const mfa = new MfaSync({ db, roles, puerta: { async orden() { throw new Error("IAM must not be called"); } }, issuer }); roles.mfa = settings.mfa = mfa;
-  const permisos = new PermisosStore(db, matrix, roles);
+  const permissions = new PermisosStore(db, matrix, roles);
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
   await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,1)", [person, owner.id]);
   const change = [{ kind: "persona", user_id: person, app: "agente", action: "administrar", clients: "*" }];
   const queued = async () => (await db.query("SELECT count(*)::int AS n FROM mfa_sync_queue"))[0].n;
-  assert.equal((await permisos.update(owner, { version: 0, changes: change }, async () => null)).status, 403, "refused by the live authorization");
+  assert.equal((await permissions.update(owner, { version: 0, changes: change }, async () => null)).status, 403, "refused by the live authorization");
   assert.equal(await queued(), 0);
-  assert.equal((await permisos.update(owner, { version: 7, changes: change }, async () => ({ ...owner, role: null }))).status, 409);
+  assert.equal((await permissions.update(owner, { version: 7, changes: change }, async () => ({ ...owner, role: null }))).status, 409);
   assert.equal(await queued(), 0);
-  assert.equal((await permisos.update(owner, { version: 0, changes: change }, async () => ({ ...owner, role: null }))).status, 200);
+  assert.equal((await permissions.update(owner, { version: 0, changes: change }, async () => ({ ...owner, role: null }))).status, 200);
   assert.equal(await queued(), 1);
 });

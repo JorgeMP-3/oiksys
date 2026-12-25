@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { PGlite } from '@electric-sql/pglite';
-import { available, fromPglite, migrate, ready, schemaVersion, splitStatements } from '../src/db.mjs';
+import { testDb } from '../test-support/pg.mjs';
+import { available, migrate, ready, schemaVersion, splitStatements } from '../src/db.mjs';
 
 test('migration 10 is applied over existing access, permissions and register without changing their data', async t => {
-  const pg = await PGlite.create(), db = fromPglite(pg);
-  t.after(() => db.close());
+  const db = await testDb(t, { empty: true });
   const migrations = await available();
   assert.deepEqual(migrations.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]);
   await db.query('CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
