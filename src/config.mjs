@@ -184,13 +184,13 @@ export async function loadConfig(env = process.env) {
   if (![undefined, "", "0", "1"].includes(env.OIKSYS_BFF_PLANE_AUTOLINK)) throw new Error("OIKSYS_BFF_PLANE_AUTOLINK inválido");
   const planeAutolink = env.OIKSYS_BFF_PLANE_AUTOLINK === "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_BUSCADOR)) throw new Error("Invalid OIKSYS_BFF_BUSCADOR");
-  const buscador = env.OIKSYS_BFF_BUSCADOR === "1";
+  const buscador = env.OIKSYS_BFF_BUSCADOR !== "0";
   const { newFrame, frameDefault } = SERVICES.plane ? frameSettings(env) : { newFrame: true, frameDefault: true };
   if (!SERVICES.plane && (planeAutolink || formatApprovalsEnabled || env.OIKSYS_BFF_PLANE_LINK_URL || env.OIKSYS_BFF_PLANE_LINK_TOKEN_FILE))
     throw new Error("Plane integrations require installation.plane");
   // Person-defined views (oiksys-views.v1, #981). Off: /api/views/v1 does not exist and the frame uses its built-in view.
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_VIEWS)) throw new Error("Invalid OIKSYS_BFF_VIEWS");
-  const views = env.OIKSYS_BFF_VIEWS === "1";
+  const views = env.OIKSYS_BFF_VIEWS !== "0";
   for (const [name, expected] of Object.entries({ NEXO_PUBLIC_ORIGIN: PUBLIC_ORIGIN, NEXO_OAUTH_PUBLIC_ORIGIN: ISSUER,
     NEXO_OAUTH_ISSUER: ISSUER, NEXO_OAUTH_INTERNAL_ORIGIN: INTERNAL_ORIGIN, NEXO_OAUTH_CLIENT_ID: "nexo",
     NEXO_OAUTH_SCOPE: loginScope(formatApprovalsEnabled), NEXO_OAUTH_RESOURCE: RESOURCE })) {

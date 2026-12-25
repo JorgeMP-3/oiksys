@@ -1,7 +1,7 @@
 // OikSys frame v1 · Mi perfil, without the DOM. «Mi agente»: what the WhatsApp agent block shows, decided from
 // GET /api/whatsapp-binding with the rules of today's profile (whatsappControls in /profile.js). «Tu rol»: the
 // role and department a person proposes, kept in the same document as today's profile (GET/PUT /api/profile).
-import { DEPARTMENTS, ROLES, emptyProfile } from "../../profile-model.js";
+import { APPLICATIONS, BACKGROUNDS, BLOCKS, DEPARTMENTS, INTERESTS, ROLES, THEMES, emptyProfile } from "../../profile-model.js";
 import T from "./es.js";
 
 /**
@@ -44,6 +44,21 @@ export function roleState(user, profile) {
 export function withProposal(profile, { role, department }) {
   const base = profile ?? emptyProfile();
   return { ...base, proposed_role: known(ROLES, role), proposed_department: known(DEPARTMENTS, department), status: base.status === "new" ? "complete" : base.status };
+}
+
+/**
+ * Everything the stored profile says of the person, in words: the proposal and what they chose in the previous
+ * interface. A choice this installation no longer names is shown by its ID: what is stored is never hidden.
+ * @param {object | null} profile  `profile` of GET /api/profile
+ * @returns {null | { id: string, values: string[] }[]}  null: nothing is stored. `values` empty: not chosen
+ */
+export function storedOf(profile) {
+  if (!profile || typeof profile !== "object") return null;
+  const name = (options, id) => (Object.hasOwn(options, id) ? options[id] : String(id));
+  const one = (options, id) => (typeof id === "string" && id ? [name(options, id)] : []), many = (options, ids) => (Array.isArray(ids) ? ids.map((id) => name(options, id)) : []);
+  return [["role", one(ROLES, profile.proposed_role)], ["department", one(DEPARTMENTS, profile.proposed_department)], ["theme", one(THEMES, profile.theme)], ["background", one(BACKGROUNDS, profile.background)],
+    ["apps", many(APPLICATIONS, profile.apps)], ["interests", many(INTERESTS, profile.interests)], ["blocks", many(BLOCKS, profile.block_order)], ["dismissed", Array.isArray(profile.dismissed) && profile.dismissed.length ? [String(profile.dismissed.length)] : []]]
+    .map(([id, values]) => ({ id, values }));
 }
 
 /**

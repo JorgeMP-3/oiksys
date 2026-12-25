@@ -49,7 +49,7 @@ function asksSearch(event) {
   if (typing(event.target) && event.target !== searchInput()) return false;
   return event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey);
 }
-function showSearch() {
+function showSearch(session) {
   const box = $("[data-ok-search]");
   if (!box) return;
   search = box;
@@ -58,7 +58,7 @@ function showSearch() {
   box.querySelector("[data-ok-search-open]").addEventListener("click", openSearch);
   const input = searchInput();
   // A script that did not arrive is asked again the next time the person comes to the box.
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { ended: sessionEnded, from: event.relatedTarget, menu: menuReady, groups: t.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { ended: sessionEnded, from: event.relatedTarget, menu: menuReady, groups: t.groups, sheets: !Object.values(session.installed ?? {}).includes(false) }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
 }
 
@@ -137,7 +137,7 @@ const frameIsDefault = (session) => session.frame_default === true;
 // The person's view (oiksys-views.v1), read once per page and only when the session says Views are on
 // (`views: true`, as `search`): with them off no page asks for it. `on`: the read answered. Without them, or when the
 // read fails, the menu and Inicio are the frame's own.
-let viewRead, viewsOn = false, ownMenu;
+let viewRead, viewsOn = false, ownMenu, menuSource, previewed = "";
 export const activeView = () => (viewRead ??= !viewsOn ? Promise.resolve({ on: false, active: null })
   : read("/api/views/v1/active", { timeout: 8_000 }).then((active) => ({ on: true, active }), () => ({ on: false, active: null })));
 // A view that puts a team tool on top names it by its stable ID: the catalogue says its address.
@@ -151,11 +151,31 @@ function drawMenu(menu) {
   const help = el("details", { class: "ok-nav-more", open: menu.help.some((item) => item.id === current) }, el("summary", {}, icon(ICONS.guides), el("span", { id: "ok-g-help", text: t.groups.help })), list(menu.help, "ok-g-help"));
   host.replaceChildren(list(menu.top), ...menu.areas.flatMap((area) => group(area.id, area.items, area.label)), ...group("tools", menu.tools), help);
   host.removeAttribute("aria-busy");
+  // The links at the foot are a navigation of their own, named; with none (most people) there is no empty landmark.
+  const foot = $("[data-ok-menu-foot]");
+  foot.replaceChildren(list(menu.foot));
+  for (const [name, value] of [["role", "navigation"], ["aria-label", t.navFoot]]) menu.foot.length ? foot.setAttribute(name, value) : foot.removeAttribute(name);
 }
 // After Mi perfil → Mi vista changed which view applies: the menu follows it without a reload.
 export async function applyView(active) {
   viewRead = Promise.resolve({ on: true, active });
-  if (ownMenu) drawMenu(await withView(ownMenu, active));
+  if (ownMenu && !previewed) drawMenu(await withView(ownMenu, active));
+}
+
+/**
+ * Draws the menu of another role («Ver como» in Mi perfil), or the person's own again with an empty `role`. It changes
+ * what this page shows and nothing else: the person, their session and their permissions stay the same.
+ * @returns {Promise<object | null>} the menu now on screen, or null while the person's own is not known
+ */
+export async function previewMenu(role) {
+  if (!ownMenu) return null;
+  previewed = role;
+  if (!role) { const { active } = await activeView(); if (!previewed) drawMenu(await withView(ownMenu, active)); return ownMenu; }
+  // Who administers is a setting that this page cannot read for another role: the installation's own list stands for it.
+  const manages = menuSource.matrix.administrators?.includes(role) === true;
+  const menu = menuFor({ ...menuSource, user: { is_guest: false, role, can_manage_roles: manages }, tools: [], readable: undefined });
+  drawMenu(menu);
+  return menu;
 }
 
 // A person without a role sees Anuncios, CRM and Tableros when their own grants let them read them. Only they ask,
@@ -176,15 +196,12 @@ async function loadMenu(session) {
   let tools = [];
   if (session.capabilities?.herramientas) tools = await read("/api/herramientas/v1", { timeout: 10_000 }).then((r) => r?.herramientas ?? [], () => []);
   const plane = host.dataset.okPlane, workspace = session.workspace?.slug;
-  const menu = menuFor({ matrix, user, tools, installed: session.installed, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
+  menuSource = { matrix, user, tools, installed: session.installed, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
     plane: plane && workspace ? `${plane}/${encodeURIComponent(workspace)}/` : "", readable: await grants,
-    gallery: session.capabilities?.herramientas === true });
+    gallery: session.capabilities?.herramientas === true };
+  const menu = menuFor(menuSource);
   ownMenu = menu;
   drawMenu(await withView(menu, (await activeView()).active));
-  // The links at the foot are a navigation of their own, named; with none (most people) there is no empty landmark.
-  const foot = $("[data-ok-menu-foot]");
-  foot.replaceChildren(list(menu.foot));
-  for (const [name, value] of [["role", "navigation"], ["aria-label", t.navFoot]]) menu.foot.length ? foot.setAttribute(name, value) : foot.removeAttribute(name);
   menuKnown(menu);
   $("[data-ok-role]").textContent = matrix.roles.find((role) => role.id === user.role)?.label ?? "";
 }
@@ -195,21 +212,21 @@ async function loadMenu(session) {
  *   it is not asked twice; and a signal that takes back the page-wide listeners (bridge.js, when this rejects).
  * @returns the session of the person, or null when there is none to work with (the page then shows why).
  */
-export async function startFrame({ session: known, signal, guestPage = false } = {}) {
+export async function startFrame({ session: known, signal } = {}) {
   wire(signal);
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
-  // The guest page shares the frame but never leaves the team navigation mark in a shared browser.
-  if (Boolean(user.is_guest) !== guestPage) { location.replace("/"); return null; }
-  remember(!guestPage);
+  // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
+  if (user.is_guest) { location.replace("/"); return null; }
+  remember(true);
   // What belongs to the time both frames live side by side (the preview line of the top bar, the way to today's
   // preferences in Mi perfil) comes hidden in the markup, so the default state never flashes it.
-  if (!guestPage && !frameIsDefault(session)) for (const node of document.querySelectorAll("[data-ok-old]")) node.hidden = false;
+  if (!frameIsDefault(session)) for (const node of document.querySelectorAll("[data-ok-old]")) node.hidden = false;
   // What a page says only where something is on for this session (the written guide: the search box, Mi vista).
   for (const [name, on] of [["search", session.search === true], ["views", session.views === true]]) if (on) for (const node of document.querySelectorAll(`[data-ok-if="${name}"]`)) node.hidden = false;
   // Search is on only when the session says so (oiksys-busqueda.v1 is behind a flag of the BFF).
-  if (!guestPage && session.search === true) showSearch();
+  if (session.search === true) showSearch(session);
 
   const name = user.display_name || user.name || "";
   $("[data-ok-name]").textContent = name;
@@ -227,19 +244,6 @@ export async function startFrame({ session: known, signal, guestPage = false } =
     location.assign(HOME);
   });
 
-  if (guestPage) {
-    // No directory, tools, projects or team navigation on an invitation.
-    document.querySelector("[data-ok-menu]").replaceChildren();
-    document.querySelector("[data-ok-menu]").removeAttribute("aria-busy");
-    document.querySelector("[data-ok-role]").textContent = T.local.guest;
-    for (const link of document.querySelectorAll("[data-ok-me], [data-ok-top-me]")) {
-      link.removeAttribute("href");
-      link.removeAttribute("title");
-    }
-    document.querySelector("[data-ok-top-me] .ok-sr").textContent = T.local.guest;
-    document.querySelector("[data-ok-rail-open]").hidden = true;
-    return session;
-  }
   // Asked beside the role matrix, so the menu does not wait for one after the other.
   viewsOn = session.views === true;
   activeView();
