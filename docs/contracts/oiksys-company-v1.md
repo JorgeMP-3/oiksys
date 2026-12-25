@@ -61,6 +61,8 @@ answered with what was saved, not with a conflict.
 
 ## The logo
 
+In the proposal the company name stays as text under OikSys. A logo appears at sign-in and in the company preview.
+
 One person sends it and everybody loads it, so it is never served as it came:
 
 - the browser draws it again as a PNG of at most 640 × 320, whatever the format, so a script inside an SVG goes no further;

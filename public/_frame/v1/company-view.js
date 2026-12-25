@@ -6,7 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-company.js";
 import W from "./es-work.js";
 import { clientText } from "./client-words.js";
-import { colourOf, IN_MENU, IN_TABS, isLong, NAME_MAX, nounOf, nounProblem, ROLE_MAX, tidy, WORD_MAX } from "./company-model.js";
+import { colourOf, IN_MENU, IN_TABS, NAME_MAX, nounOf, nounProblem, ROLE_MAX, tidy, WORD_MAX } from "./company-model.js";
 import { createLook } from "./company-preview.js";
 import { readLogo } from "./company-logo.js";
 import { problemText } from "./work-actions.js";
@@ -184,7 +184,7 @@ export function mountCompany(place, { company, needs }) {
         ${pending()}
       </section>
       ${looks()}
-      ${doneLine({ done: done && { title: T.everyone, needs: "company" }, name: done && T.did[done.action], undo: done?.undo && (() => company.back(done.undo)), dismiss: company.dismiss })}
+      ${doneLine({ done, name: done && T.did[done.action], undo: done?.undo && (() => company.back(done.undo)), dismiss: company.dismiss })}
     </div>`, place);
     // The focus: to what is not right, and to the title when the preview takes the screen or leaves it.
     if (state.shown && state.shown !== seen.shown) place.querySelector("[aria-invalid], .ok-problem")?.focus?.();

@@ -11,7 +11,7 @@ export default {
   pending: (parts) => `Sin guardar: ${list(parts)}`,
   last: (day, who, parts) => `${day}, ${who} cambió ${list(parts)}.`, someone: "alguien",
   back: { one: "Volver a como estaba", many: "Volver a…", title: "Volver a como estaba", until: (day) => `Hasta ${day}`, first: "Como al principio", differs: (parts) => `Cambia ${list(parts)}` },
-  did: { save: "Guardado", back: "Como estaba" }, everyone: "Ya lo ve toda la empresa",
+  did: { save: "Guardado en esta prueba", back: "Restaurado en esta prueba" },
   denied: ["Esto lo cambia quien administra", "Tu cuenta no puede cambiar los datos de la empresa."], down: ["No se han podido cargar los datos de la empresa", "Suele volver en unos minutos."],
   problems: { conflict: (who) => `${who || "Alguien"} ha guardado otros cambios antes. Los tuyos siguen aquí: revísalos y vuelve a guardar.`, lost: "No se llegó a guardar.", check: "Comprobar" },
 
