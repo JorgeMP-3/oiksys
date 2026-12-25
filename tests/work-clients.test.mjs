@@ -95,20 +95,22 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("a new client is created, opened and archived, and archiving can be undone", "/next/clientes/", async ({ page }) => {
+      // What another engine created is archived, and its name is still taken.
+      const alba = `Autos de Alba ${name}`;
       await page.getByRole("button", { name: "Nuevo cliente" }).click();
       await page.getByRole("button", { name: "Crear cliente" }).click();
       assert.match(await page.getByRole("alert").innerText(), /Escribe el nombre/);
-      await page.getByLabel("Nombre del cliente").fill("Autos de Alba");
+      await page.getByLabel("Nombre del cliente").fill(alba);
       await page.getByRole("button", { name: "Crear cliente" }).click();
-      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Autos de Alba");
+      await page.waitForFunction((title) => document.querySelector("#ok-client-title")?.textContent === title, alba);
       for (const again of [true, false]) {
         await page.getByRole("button", { name: "Más acciones" }).click();
         await page.getByRole(wide ? "menuitem" : "button", { name: "Archivar" }).click();
         await page.getByRole("dialog").getByRole("button", { name: "Archivar" }).click();
-        await client(page, "Autos de Alba").waitFor({ state: "detached" });
+        await client(page, alba).waitFor({ state: "detached" });
         if (!again) break;
         await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
-        await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Autos de Alba");
+        await page.waitForFunction((title) => document.querySelector("#ok-client-title")?.textContent === title, alba);
       }
     });
 
