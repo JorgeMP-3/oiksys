@@ -38,7 +38,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     after(() => browser?.close());
     const open = (title, use) => test(title, t => openOn(t, { browser, context, origin: demo.address, path: "/next/?rol=paid", ready: ".ok-band" }, use));
 
-    open("the frame stays in place through a module and Back, including an entry under Todo", async ({ page, origin }) => {
+    open("the frame stays in place through a module and Back, including an entry under Menú", async ({ page, origin }) => {
       for (const [width, height] of [[1440, 900], [390, 844]]) {
         await page.setViewportSize({ width, height });
         await ready(page);
@@ -52,11 +52,11 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.goBack();
         await ready(page);
         assert.deepEqual(await frame(page), home);
-        for (const [path, title, marked] of [["/tableros/", "Tableros", "Tableros"], ["/crm/", "CRM", "Todo"]]) {
+        for (const [path, title, marked] of [["/tableros/", "Tableros", "Tableros"], ["/crm/", "CRM", "Menú completo"]]) {
           await page.goto(origin + path);
           await ready(page);
           assert.deepEqual(await frame(page), home);
-          assert.deepEqual(await active(page), [marked, "Todo"]);
+          assert.deepEqual(await active(page), [marked, "Menú"]);
           assert.equal(await page.locator(".ok-band-title").textContent(), title);
           assert.equal(await page.locator("main h1").count(), 1);
           assert.equal(await page.locator(".ok-skel, .ok-rail").count(), 0);

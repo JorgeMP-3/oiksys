@@ -11,6 +11,7 @@ import { frameChrome } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
+import WORK from "../public/_frame/v1/es-work.js";
 import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -144,7 +145,7 @@ test("the band carries the search combobox with no inline code", () => {
   const { top } = frameChrome({ site: {}, lockup: "" });
   assert.match(top, /<div class="ok-search-box" data-ok-search>/);
   const [input] = top.match(/<input[^>]*data-ok-search-input>/);
-  for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${T.hint}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
+  for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${WORK.frame.search}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
   assert.match(top, /<div class="ok-search-list" role="listbox" id="ok-search-list"/);
   assert.match(top, /<kbd aria-hidden="true" data-ok-search-keys>Ctrl K<\/kbd>/);
   assert.match(top, /<p class="ok-search-note" role="status" data-ok-search-note><\/p>/);
