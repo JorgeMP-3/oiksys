@@ -226,12 +226,10 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         if (owner) {
           await open("/equipo/");
           await pictures(page, "admin", mobile);
-          for (const tab of await page.getByRole("tab").all()) {
-            await tab.click();
-            assert.doesNotMatch(await page.getByRole("tabpanel").innerText(), absent);
+          for (const view of ["", "?ver=puestos", "?ver=registro", "?ver=ajustes"]) {
+            await open("/equipo/" + view);
+            assert.doesNotMatch(await page.locator("main").innerText(), absent);
           }
-          await page.getByRole("tab", { name: "Altas y bajas" }).click();
-          await page.getByLabel("Clasificación de Mateo Lino").waitFor();
         }
       });
     });
@@ -248,7 +246,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
         assert.doesNotMatch(await panel.innerText(), /Anuncios|CRM|Tableros|Recepción|Agentes|MCP/);
         await panel.getByRole("button", { name: "Dar un permiso" }).click();
-        await dialog.getByLabel("Qué", { exact: true }).selectOption({ label: "Clientes" });
+        await dialog.locator("select").selectOption({ label: "Clientes" });
         await dialog.getByLabel(added).check();
         await dialog.getByRole("button", { name: "Dar un permiso" }).click();
         await admin.getByText("Permiso dado").waitFor();
@@ -313,7 +311,10 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
         await admin.locator(".adm-row", { hasText: "Lucía Roble" }).getByRole("link").click();
         assert.match(await panel.innerText(), /titular del portal/);
-        assert.equal(await panel.getByRole("button", { name: "Más" }).count(), 0);
+        // Nobody closes the access of the owner, nor changes where they are from.
+        await panel.getByRole("button", { name: "Más" }).click();
+        assert.deepEqual(await admin.getByRole("menuitem").allInnerTexts(), ["Exigir segundo factor"]);
+        await admin.keyboard.press("Escape");
         await admin.locator(".adm-row", { hasText: "Bruno Olmo" }).getByRole("link").click();
         await panel.getByRole("button", { name: "Decir de dónde es" }).click();
         await dialog.getByLabel("Del equipo").check();

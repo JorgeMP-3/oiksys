@@ -29,8 +29,8 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
     if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
     if (entry.kind === "permiso") {
       const { permits } = state(), thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };
-      const value = (one) => (one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes : one === false ? A.no : scope(thing, one) || A.yes).replace(/^de /, "");
-      return r.permit(actor, entry.scope === "rol" ? r.roleOf(roleName(entry.role)) : entry.scope === "agente" ? r.agentOf(target) : target, thing.label, verb(thing, entry.operation).toLowerCase(), value(entry.before), value(entry.after));
+      const value = (one) => (one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes.toLowerCase() : one === false ? A.no.toLowerCase() : scope(thing, one) || A.yes.toLowerCase()).replace(/^de /, "");
+      return r.permit(actor, entry.scope === "rol" ? r.roleOf(roleName(entry.role)) : entry.scope === "agente" ? r.agentOf(permits.agentList.find((one) => one.id === entry.target?.id)?.name ?? target) : r.personOf(target), thing.label, verb(thing, entry.operation).toLowerCase(), value(entry.before), value(entry.after));
     }
     return r.verbs[entry.action] ? `${actor} ${r.verbs[entry.action]} ${target}` : r.other(actor, entry.action, entry.target ? target : "");
   }

@@ -43,10 +43,12 @@ test("a standalone owner can grant an application without a menu its first clien
   const panel = owner.locator(".ok-panel"), dialog = owner.locator("dialog[open]"), pick = (name) => dialog.getByLabel(name, { exact: true });
   assert.doesNotMatch(await panel.innerText(), /Plane|Anuncios|CRM|Tableros|Citas/);
   await panel.getByRole("button", { name: "Dar un permiso" }).click();
-  const things = await pick("Qué").locator("option").allInnerTexts();
+  const thing = dialog.locator("select");
+  await thing.waitFor();
+  const things = await thing.locator("option").allInnerTexts();
   assert.ok(things.includes("Citas"));
   assert.doesNotMatch(things.join(" "), /Plane|Anuncios|CRM|Tableros/);
-  await pick("Qué").selectOption({ label: "Citas" });
+  await thing.selectOption({ label: "Citas" });
   assert.deepEqual(await dialog.getByRole("group", { name: "Qué puede hacer" }).getByRole("checkbox").count(), 2);
   assert.equal(await pick("Editar").count(), 0);
   assert.equal(await pick(initial[0].name).isChecked(), false);
