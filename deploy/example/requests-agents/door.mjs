@@ -116,7 +116,8 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
     }
     desk.seen(area, { program: typeof program === "string" ? program.slice(0, 40) : null, left: data.quota.remaining });
     const errand = desk.waiting(area), key = row => `${round} ${area} ${unchanged(row)}`;
-    if (!desk.goes(area, round)) return nothing;
+    const pass = desk.pass(area, round);
+    if (!pass) return nothing;
     // An example that nobody has touched is there to be read, and starts nobody.
     const row = errand ? null : data.items.find(one => !(one.sample && !one.updated_at) && (tried.get(key(one)) ?? 0) < TRIES);
     if (!errand && !row) return nothing;
@@ -127,8 +128,8 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
         if (errand) desk.end(errand, { code: "daily_limit" });
         return no(429, "daily_limit", { why, id: row?.id ?? null, quota });
       }
-      // Switched off, or started again, in the meantime. The start stays counted: if in doubt, less is left.
-      if (!desk.goes(area, round)) { budget.free(area, kept); return nothing; }
+      // In the meantime somebody has switched it, or started everything again, or the errand has ended. Nobody starts, so it is given back.
+      if (desk.pass(area, round) !== pass || (errand && errand.state !== "waiting")) { budget.free(area, kept); budget.back(area, kept, Boolean(errand)); return nothing; }
       const { turn: record, text } = desk.begin(area, errand, row), own = randomBytes(32).toString("base64url"), until = now() + TURN;
       if (row) tried.set(key(row), (tried.get(key(row)) ?? 0) + 1);
       turns.set(own, { credential, instance, area, id: row?.id ?? null, client: row?.client_id ?? null, key: row && key(row), kept, until, record });

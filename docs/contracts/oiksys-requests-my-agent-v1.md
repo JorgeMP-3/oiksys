@@ -27,7 +27,7 @@ Reading spends nothing. Ask every 2 seconds while a turn is `waiting` or `workin
 | `agent` | The agent of whoever is signed in. `null` for a person without one: only the person responsible for an area has it |
 | `accepts`, `code` | Whether something can be written now and, if not, the code the `POST` would answer |
 | `quota` | What is left today in Madrid. `null` while the agent is off: nobody knows it then, and unknown is not zero |
-| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. Can be `null` |
+| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. It names a client, so it is `null` for whoever may not read that client now. It can also be `null` for other reasons |
 | `turns` | What this person's agent has done, newest first, 20 at most |
 | `agents` | One for each area, with the same fields as `agent`, for the page of a request: what the agent that has been asked is doing |
 
@@ -66,7 +66,7 @@ A **turn** is one start of the program, from beginning to end.
 | `request_id` | The request that started it, in `open` and `answered`. What an errand asks for is in its `ask` steps |
 | `errand_id` | In `answered`, the errand that request came from, to show the two together. `null` if it is not known |
 | `state` | `waiting`, `working`, `done` or `failed` |
-| `steps` | Each action as it ends, in order. `search` and `pending` say how many they found in `count`. `returned` marks an `answer` that gives an answer back instead of preparing one. `ok: false` carries the server's `code`. The words are the page's |
+| `steps` | Each action as it ends, in order. `search` and `pending` say how many they found in `count`: a `search` for one request by its id says 1. In the others it is `null`. `returned` marks an `answer` that gives an answer back instead of preparing one. `ok: false` carries the server's `code`. The words are the page's |
 | `answer` | The last thing the agent says to its person. `null` until it ends |
 | `code` | Why it failed: `daily_limit`, nothing was left when its turn came; `timeout`, four minutes; `stopped`, the agent was closed halfway; `failed`, the program broke |
 | `usage` | Tokens, and seconds of work. `null` when the program did not get to say it, which is not zero |
@@ -74,6 +74,8 @@ A **turn** is one start of the program, from beginning to end.
 **One errand usually makes two turns.** In the first the agent asks another area and ends. When a person of that area approves the answer, a second turn starts by itself, `answered`, with the same `errand_id`: that one brings the figure. It can be minutes or hours later.
 
 A turn is shown only while the person may read every client it read about. If they lose that access, it disappears from the list.
+
+**What each kind can reach.** An `errand` can use every client that its area may read now, because nobody has chosen one: what a person writes decides what the agent looks at. An `open` or `answered` turn is tied to its request: it reads only that client, and answers, gives back or closes only that request.
 
 ## POST: writing to one's own agent
 
@@ -91,13 +93,13 @@ A turn is shown only while the person may read every client it read about. If th
 | 409 | `agent_off` | Its program is not running. Nothing is kept: the page leaves the text where it was |
 | 409 | `busy` | An errand of this person is still `waiting` or `working`. One at a time |
 | 429 | `daily_limit` | No errands, starts or writes left today. Comes with `quota` |
-| 503 | `unavailable` | The server cannot answer now |
+| 503 | `unavailable` | The server cannot answer now, or the requests were starting again. Nothing is kept |
 
 An errand sent while the agent answers another request is accepted and waits for it.
 
 ## The limits of the day
 
-Three, for each area and Madrid day, and all of them have to have room before a model starts:
+Three, for each area and Madrid day. Starts and writes need room before any model starts. Errands, only before one that a person asks for here: ten errands leave ten starts for what arrives.
 
 - **Starts**, 20: every turn, of any kind, also the one that breaks.
 - **Writes**, 20: what the agent asks, answers and closes. A turn that starts has one kept for it.

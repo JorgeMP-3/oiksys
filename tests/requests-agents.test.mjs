@@ -183,9 +183,10 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     // Until now it has read nothing of anybody.
     assert.equal((await page([])).turns.length, 1);
     await mcp(credential, "tools/call", { name: "search", arguments: { q: CHANGE.subject } });
+    await mcp(credential, "tools/call", { name: "search", arguments: { id: CHANGE.id } });
     await end(credential);
     const [shown] = (await page([CLIENT])).turns;
-    assert.deepEqual([shown.id, shown.state, shown.answer, shown.steps.map(step => [step.action, step.count])], [turn.id, "done", "Hecho.", [["pending", 0], ["search", 1]]]);
+    assert.deepEqual([shown.id, shown.state, shown.answer, shown.steps.map(step => [step.action, step.count])], [turn.id, "done", "Hecho.", [["pending", 0], ["search", 1], ["search", 1]]]);
     assert.deepEqual((await page([])).turns, []);
     const again = (await page([CLIENT], { text: "¿Y ahora?" })).turn;
     clock.now += 16_000;
@@ -261,7 +262,39 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     await desk.restart();
     open_();
     assert.deepEqual((await starting).data, { turn: null });
-    assert.deepEqual([(await next(answers)).data.turn.id, budget.look(ANSWERS).starts.remaining], [id, 17]);
+    assert.deepEqual([(await next(answers)).data.turn.id, budget.look(ANSWERS).starts.remaining], [id, 18]);
+  });
+
+  test("what the guide ends while the count is being read stays ended, and starts and spends nothing", async t => {
+    const now = () => Date.UTC(2026, 11, 25, 9), wait = () => new Promise(done => setTimeout(done, 60));
+    for (const [mode, code, posted] of [["off", "stopped", "agent_off"], ["spent", "daily_limit", "daily_limit"], ["restart", undefined, "unavailable"]]) {
+      let gate = null, release;
+      const budget = openBudget({ now }), slowly = name => async (...args) => { const answer = budget[name](...args); await gate; return answer; };
+      const hold = () => { gate = new Promise(done => { release = () => { gate = null; done(); }; }); };
+      const slow = { ...budget, look: slowly("look"), start: slowly("start") }, desk = openDesk({ budget: slow, now }), { asks, next } = await open(t, { budget: slow, desk });
+      const guide = async () => { if (mode === "restart") return desk.restart(); await desk.set(ASKS, mode); await desk.set(ASKS, "on"); }, turns = async () => (await desk.page({ area: ASKS, clients: [CLIENT] })).turns;
+      await next(asks);
+      // An errand about to start. Its agent is on again when the count answers, and it goes on ended.
+      await desk.write(ASKS, "Un encargo.");
+      hold();
+      const starting = next(asks);
+      await wait();
+      await guide();
+      release();
+      assert.deepEqual((await starting).data, { turn: null }, mode);
+      assert.deepEqual((await turns()).map(turn => [turn.state, turn.code, turn.started_at]), code ? [["failed", code, null]] : [], mode);
+      assert.deepEqual([budget.look(ASKS).starts.remaining, budget.look(ASKS).errands.remaining, budget.look(ASKS).writes.remaining], [20, 10, 20], mode);
+      // An errand about to be taken. The switch is left where the guide has put it.
+      const before = (await turns()).length;
+      hold();
+      const writing = desk.write(ASKS, "Otro encargo.").catch(error => error.body.error.code);
+      await wait();
+      if (mode === "restart") await desk.restart(); else await desk.set(ASKS, mode);
+      release();
+      assert.equal(await writing, posted, mode);
+      await desk.set(ASKS, "on");
+      assert.deepEqual([(await next(asks)).data, (await turns()).length], [{ turn: null }, before], mode);
+    }
   });
 
   // agent.mjs, the program that watches, with one that is not Claude but answers as it does.

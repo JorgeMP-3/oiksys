@@ -32,7 +32,7 @@ const ask = name => async (area, ...rest) => {
   return answer;
 };
 const quietly = name => (...args) => { ask(name)(...args).catch(() => {}); };
-const budget = { look: ask("look"), start: ask("start"), write: ask("write"), undo: quietly("undo"), free: quietly("free") };
+const budget = { look: ask("look"), start: ask("start"), write: ask("write"), undo: quietly("undo"), free: quietly("free"), back: quietly("back") };
 
 const desk = openDesk({ budget });
 const server = o["stand-in"] ? await startStandIn() : await (await import("./portal.mjs")).startPortal({ desk, host: o["page-host"], port: Number(o["page-port"]), ...(o.dist && { dist: o.dist }) });

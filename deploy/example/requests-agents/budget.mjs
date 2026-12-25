@@ -32,6 +32,8 @@ export function openBudget({ now = Date.now, ...limits } = {}) {
     },
     /** The server refused that write. `kept`: the turn goes on and keeps it. */
     undo(area, date, kept = false) { const used = of(area, date); used.writes--; if (kept) used.kept++; },
+    /** A start that spent nothing: no program ran, or its account had no room. `date` is the day it was counted in. */
+    back(area, date, errand = false) { const used = of(area, date); used.starts--; if (errand) used.errands--; return look(area); },
     /** The turn ended without using the write it kept. */
     free(area, date) { of(area, date).kept--; },
     /** What another process remembers of this day, after coming back. The highest counts. */
