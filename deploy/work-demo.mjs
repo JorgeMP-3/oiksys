@@ -2,7 +2,7 @@
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
 // and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
-import { atWork, workday } from "./calendar.mjs";
+import { onWorkday, workday } from "./calendar.mjs";
 import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
@@ -94,7 +94,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   const today = () => madrid.format(now());
   const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
   const due = (value) => (typeof value === "number" ? workday(firstDay, value, { saturdays: fixtures?.saturdays }) : value ?? null);
-  const ago = (hours) => new Date(atWork(start - hours * 3600_000)).toISOString();
+  const ago = (hours) => new Date(onWorkday(start - hours * 3600_000, start)).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");

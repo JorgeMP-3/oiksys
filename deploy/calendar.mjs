@@ -34,6 +34,15 @@ export function atWork(time) {
 }
 
 const date = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE });
+/** The same, for what was done some days ago: a weekend or a holiday is folded too, into the last hour of the day of work before it. */
+export function onWorkday(time, now = Date.now()) {
+  const today = date.format(now), told = atWork(time), day = date.format(told);
+  if (day === today || !closed(day)) return told;
+  const [hours, minutes] = clock.format(told).split(":").map(Number), before = workday(today, (Date.parse(day) - Date.parse(today)) / (1440 * MINUTE));
+  const days = (Date.parse(day) - Date.parse(before)) / (1440 * MINUTE);
+  // Four days in a row at most: a quarter of an hour each, after what was done that evening.
+  return told - (days * 1440 + hours * 60 + minutes - 1140 - (days - 1) * 14 - (hours * 60 + minutes - 540) / 45) * MINUTE;
+}
 /**
  * The clock of who did something `days` ago, for a store of the portal: that day or the day of work before it, at an hour of
  * work. With the clock of now, a company that has been working for weeks says that everything in it was made a minute ago.
