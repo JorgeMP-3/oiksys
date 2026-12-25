@@ -8,7 +8,7 @@ The portal, the connector and the kit are here. These other pieces stayed in the
 |---|---|
 | Anuncios, CRM, Tableros, Recepción, agents | The agency includes the modules in its menu and simulates unavailable services. The workshop omits them. In the agency, the figures the portal reads from Anuncios are invented |
 | A Plane with the additions the connector and some screens use | The agency simulates it. The workshop runs without it. The Plane connector still needs a compatible Plane for its own sign-in |
-| The command that publishes a tool (`deploy/herramientas`) | The kit takes a tool as far as the proposal. The gallery of the example company shows a stand-in and, once built, [the example tool](../example/README.md) |
+| Running a B2 tool’s database and server | [The publisher](../deploy/herramientas/README.md) manages reviewed web bundles and their identities |
 | Incidencias (the module) | The page is here; the example company answers for the module |
 | Eventos (the module) | The server's side is here, with the files of the module that its tests use |
 | Equipo (the module's service) | The portal serves Administración directly without Plane. The example agency simulates the additional Plane directory and removals |

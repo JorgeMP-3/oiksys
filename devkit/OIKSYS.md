@@ -15,7 +15,7 @@ OikSys is for any company. The name, the brand and the data of each one belong t
 
 ## Where it stands today
 
-OikSys is in development and no company runs it yet. The portal starts with an invented company. Of the applications a tool reads from, this repository only has what they promise to answer: the catalogue. The simulator of the kit answers in their place with invented data, so **a tool can be built and tried whole on your computer**. Publishing it is not possible yet ([`publishing.md`](publishing.md)).
+OikSys is in development and no company runs it yet. The portal starts with an invented company. Of the applications a tool reads from, this repository only has what they promise to answer: the catalogue. The simulator of the kit answers in their place with invented data, so **a tool can be built and tried whole on your computer**. An administrator can [publish a reviewed build](publishing.md) in the example portal.
 
 ## The example: a marketing agency for car dealers
 
@@ -52,7 +52,7 @@ People see the Spanish ones on the screen.
 | To keep something of your own, such as notes or a list | **Yes, on your computer:** a full module, with its server and its database |
 | To change something in another application | **Only to try it.** A tool proposes an action and the person confirms it. The catalogue has one, commenting on an ad, and it works in the simulator |
 | To try the tool with your real data | **Not yet.** The kit is ready to read with a personal key of the portal, but there is no portal in service that gives one |
-| To put it in the portal for others | **Not yet** ([`publishing.md`](publishing.md)) |
+| To put it in the portal for others | An administrator [publishes a reviewed build](publishing.md) and grants access |
 
 If what the person wants needs something that is not here, propose the version that only reads, and help them write the request ([`AGENTS.md`](AGENTS.md), «If something is missing»).
 
@@ -62,6 +62,6 @@ If what the person wants needs something that is not here, propose the version t
 2. **Try:** `pnpm dev` opens it inside the simulator. Change the test person and make something fail.
 3. **Check:** `devkit comprobar` looks for secrets, for anything from outside, for reads it does not declare, and runs its tests.
 4. **Propose:** `devkit proponer` prepares the text for whoever maintains the OikSys of your company.
-5. **Review and publish:** not possible yet.
+5. **Review and publish.** An administrator publishes the reviewed tool and grants access.
 
 Writing a permission in the manifest does not grant it: each read is done as the person who opens the tool.

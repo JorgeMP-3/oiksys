@@ -154,6 +154,16 @@ anywhere else in OikSys is an action of the catalogue, with its preview and its 
 
 ## Identity of a publication
 
+The [administrator command](../../deploy/herramientas/README.md) publishes a reviewed build, switches versions by
+UUID and retires a publication. The command accepts no personal builds. It never grants access.
+
+The reviewer runs `check DIR` on a fresh build. The result includes `name`, `version` and `digest`, the registry's
+SHA-256 over the paths and bytes of the published files including the manifest. Record the 64 lowercase hexadecimal
+characters with the review. Both `publish DIR DIGEST` and `update UUID DIR DIGEST` compare this value with a private
+copy before registration. The publisher rejects missing resources referenced directly by HTML pages and blocks.
+The installed version stays in service until registration commits and the active link switches atomically.
+The operator may retry the same reviewed build after an interruption. An unreadable bundle is unavailable on its own.
+
 The portal gives each tool a UUID when it is first registered. Permissions, data and bundles belong to that UUID. A
 rename keeps it. A name used again after a retirement gets a new UUID, without permissions or data. If the bundle, the
 registry and the active link do not match, it is not served.

@@ -111,7 +111,6 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 | `needs web/` and `needs Node and web/`, in the connector | Nothing: the same checks run in another place of the same part |
 | `Grapheus congelado` | Nothing: that block of the portal is retired |
 | `previous BFF source fixture` | A copy of an older version of the server |
-| `deploy/herramientas`, in the kit | The command that publishes tools, which is not here yet |
 | `Python jsonschema package is not available` | The package `python3-jsonschema`, in Ubuntu |
 
 ## Where things are
@@ -122,6 +121,7 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 | `public/` | What the browser loads. `_frame/v1` is the interface; `_shell/v1` is what tools and modules load to look like it |
 | `content/` | The texts and catalogues of the product, in Spanish |
 | `modulos/` | What the portal needs of two modules: Equipo (the Administración page) and Eventos (notices between pieces) |
+| `deploy/herramientas/` | [Publish, update or withdraw a reviewed tool](deploy/herramientas/README.md) |
 | `deploy/example/` | The invented agency with Plane |
 | `deploy/workshop/` | The invented carpentry workshop with its own roles, clients and cutting calculator |
 | `mcp/` | The connector for agents |

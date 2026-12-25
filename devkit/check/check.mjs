@@ -294,20 +294,21 @@ export function checkBuild(dir, manifest = {}) {
   const errors = [];
   const dist = path.join(dir, "dist");
   if (!existsSync(path.join(dist, "index.html"))) return { errors: [es.noBuild] };
-  for (const rel of listFiles(dist, () => true, dist)) {
+  // Source exclusions do not apply to the bytes a browser will receive.
+  const files = listFiles(dist, f => /\.(html|m?js|css)$/i.test(f), dist, new Set());
+  for (const rel of files) {
     const t = readFileSync(path.join(dist, rel), "utf8");
-    if (rel.endsWith(".html")) errors.push(...csp(t, `dist/${rel}`));
-    if (rel.endsWith(".css")) {
+    if (/\.html$/i.test(rel)) errors.push(...csp(t, `dist/${rel}`));
+    if (/\.css$/i.test(rel)) {
       const m = t.match(/(@import\s+(url\()?["']?|url\(\s*["']?)(https?:)?\/\/[^)"'\s]+/i);
       if (m) errors.push(es.buildAsksOther(rel, m[0].slice(0, 60)));
     }
-    if (/\.m?js$/.test(rel)) {
-      const m = t.match(/\b(import\s*\(\s*|from\s*)["'](https?:)?\/\/[^"']+["']/);
+    if (/\.m?js$/i.test(rel)) {
+      const m = t.match(/\b(import\s*(?:\(\s*)?|from\s*)["'](https?:)?\/\/[^"']+["']/i);
       if (m) errors.push(es.buildImportsOther(rel, m[0].slice(0, 60)));
     }
   }
   const blocks = Array.isArray(manifest.bloques) ? manifest.bloques : [];
-  const files = listFiles(dist, f => /\.(html|js|css)$/i.test(f), dist);
   for (const b of blocks) {
     if (typeof b?.documento !== "string" || b.documento.split("/").some(x => !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(x) || x === "." || x === "..")) continue;
     const document = path.join(dist, b.documento);
